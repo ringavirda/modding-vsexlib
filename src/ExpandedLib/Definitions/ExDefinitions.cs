@@ -68,6 +68,7 @@ public static class ExDefinitions {
     DecorateBlock(def);
     TrackProvider(_blockProviders, def.Location.ToString(), providerAssembly);
     _blocks.Register(def);
+    ExReleases.Touch();
   }
 
   /// <summary>Registers (or replaces) a code-first item definition.</summary>
@@ -78,6 +79,7 @@ public static class ExDefinitions {
     Decorate(def);
     TrackProvider(_itemProviders, def.Location.ToString(), providerAssembly);
     _items.Register(def);
+    ExReleases.Touch();
   }
 
   /// <summary>Registers (or replaces) a code-first recipe file.</summary>
@@ -111,11 +113,104 @@ public static class ExDefinitions {
     providers[location] = providerAssembly;
   }
 
-  /// <summary>Every registered block definition.</summary>
-  public static IReadOnlyCollection<ExBlockDef> Blocks => _blocks.Values;
+  /// <summary>Every registered block definition the domain ships, which leaves out the withheld
+  /// ones (<see cref="Withheld"/>).</summary>
+  public static IReadOnlyCollection<ExBlockDef> Blocks => ShippedView().Blocks;
 
-  /// <summary>Every registered item definition.</summary>
-  public static IReadOnlyCollection<ExItemDef> Items => _items.Values;
+  /// <summary>Every registered item definition the domain ships, which leaves out the withheld
+  /// ones (<see cref="Withheld"/>).</summary>
+  public static IReadOnlyCollection<ExItemDef> Items => ShippedView().Items;
+
+  /// <summary>Every registered block and item definition whose release its domain does not ship
+  /// (<see cref="ExReleases"/>). A def with only some variants withheld is not listed; see
+  /// <see cref="ExReleases.WithheldCodes"/>.</summary>
+  public static IReadOnlyCollection<IExDef> Withheld => ShippedView().Withheld;
+
+  internal sealed record ReleaseView(
+    List<ExBlockDef> Blocks,
+    List<ExItemDef> Items,
+    List<IExDef> Withheld,
+    HashSet<string> Codes
+  );
+
+  private static readonly object _viewGate = new();
+  private static ReleaseView? _view;
+  private static int _viewVersion = -1;
+
+  // The shipped and withheld split of every registered def, rebuilt once per ExReleases.Version.
+  internal static ReleaseView ShippedView() {
+    lock (_viewGate) {
+      int version = ExReleases.Version;
+      if (_view != null && _viewVersion == version)
+        return _view;
+      var view = new ReleaseView(
+        [],
+        [],
+        [],
+        new HashSet<string>(StringComparer.Ordinal)
+      );
+      foreach (ExBlockDef def in _blocks.Values)
+        if (
+          Classify(
+            def.Domain,
+            def.Code,
+            def.ReleaseName,
+            def.VariantReleases,
+            def.ExpandedCodes,
+            view.Codes
+          )
+        )
+          view.Withheld.Add(def);
+        else
+          view.Blocks.Add(def);
+      foreach (ExItemDef def in _items.Values)
+        if (
+          Classify(
+            def.Domain,
+            def.Code,
+            def.ReleaseName,
+            def.VariantReleases,
+            def.ExpandedCodes,
+            view.Codes
+          )
+        )
+          view.Withheld.Add(def);
+        else
+          view.Items.Add(def);
+      _view = view;
+      _viewVersion = version;
+      return view;
+    }
+  }
+
+  // Whether the whole def is withheld; adds every withheld code of the def to `codes`.
+  private static bool Classify(
+    string domain,
+    string code,
+    string? release,
+    IReadOnlyList<ExVariantRelease> variants,
+    Func<IEnumerable<string>> expanded,
+    HashSet<string> codes
+  ) {
+    string owner = domain + ":" + code;
+    if (release != null && ExReleases.IsWithheld(domain, release, owner)) {
+      foreach (string c in expanded())
+        codes.Add(c);
+      return true;
+    }
+    foreach (ExVariantRelease v in variants) {
+      if (!ExReleases.IsWithheld(domain, v.Release, owner))
+        continue;
+      foreach (string c in expanded())
+        if (
+          v.Wildcards.Any(w =>
+            ExReleases.Matches(w, domain, c[(domain.Length + 1)..])
+          )
+        )
+          codes.Add(c);
+    }
+    return false;
+  }
 
   /// <summary>Every registered recipe file.</summary>
   public static IReadOnlyCollection<ExRecipeDef> Recipes => _recipes.Values;
@@ -137,6 +232,7 @@ public static class ExDefinitions {
     _blockDecorators.Clear();
     _injected.Clear();
     InjectionRan = false;
+    ExReleases.Touch();
   }
 
   /// <summary>Records that injection ran and which locations it covered.</summary>
@@ -383,15 +479,14 @@ public static class ExDefinitions {
   public static IEnumerable<(
     AssetLocation location,
     IAsset asset
-  )> BuildBlockAssets(IAssetOrigin origin) =>
-    BuildAssets(_blocks.Values, origin);
+  )> BuildBlockAssets(IAssetOrigin origin) => BuildAssets(Blocks, origin);
 
   /// <summary>Item-side sibling of <see cref="BuildBlockAssets"/>: one
   /// <c>{domain}:itemtypes/{code}.json</c> synthetic asset per registered item def.</summary>
   public static IEnumerable<(
     AssetLocation location,
     IAsset asset
-  )> BuildItemAssets(IAssetOrigin origin) => BuildAssets(_items.Values, origin);
+  )> BuildItemAssets(IAssetOrigin origin) => BuildAssets(Items, origin);
 
   /// <summary>Recipe-side sibling of <see cref="BuildBlockAssets"/>: one
   /// <c>{domain}:recipes/{category}/{name}.json</c> synthetic asset per registered recipe file.</summary>

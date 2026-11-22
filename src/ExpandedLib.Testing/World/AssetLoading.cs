@@ -87,6 +87,29 @@ public sealed partial class TestWorld {
     string? gamePath = null
   ) => Load(modPaths, gamePath, ["*"], asGame: true);
 
+  /// <summary>As <see cref="LoadAsGame"/>, with the shipped release of each domain in force: the harness
+  /// ships every release, and this load clears that override so each mod's declaration
+  /// (<see cref="ExpandedLib.Definitions.ExShipsAttribute"/>) decides which definitions register.</summary>
+  /// <remarks>The override is restored when the load ends, so <c>ExDefinitions.Blocks</c> read afterwards
+  /// shows every def again; the world's registries hold the shipped set.</remarks>
+  /// <param name="modPaths">As <see cref="LoadAsGame"/> takes them.</param>
+  /// <param name="gamePath">As <see cref="LoadAsGame"/> takes it.</param>
+  /// <returns>This world, as <see cref="LoadAsGame"/> returns it.</returns>
+  /// <exception cref="InvalidOperationException">As <see cref="LoadAsGame"/> throws it.</exception>
+  /// <exception cref="JsonReaderException">As <see cref="LoadAsGame"/> throws it.</exception>
+  public TestWorld LoadAsShipped(
+    IReadOnlyList<string> modPaths,
+    string? gamePath = null
+  ) {
+    string? prior = ExReleases.Override;
+    ExReleases.Override = null;
+    try {
+      return LoadAsGame(modPaths, gamePath);
+    } finally {
+      ExReleases.Override = prior;
+    }
+  }
+
   /// <summary>As <see cref="LoadAssets(IReadOnlyList{string}, string)"/>, and the vanilla survival
   /// blocktype and itemtype files that define <paramref name="vanillaCodes"/> load with the mods.</summary>
   /// <param name="modPaths">As the public overload takes them.</param>
