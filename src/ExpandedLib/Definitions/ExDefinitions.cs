@@ -239,8 +239,7 @@ public static class ExDefinitions {
     _blockDecorators.Clear();
     _injected.Clear();
     InjectionRan = false;
-    _droppedRecipeNames.Clear();
-    DroppedRecipes = 0;
+    ClearRecipeDrops();
     ExReleases.Touch();
   }
 
@@ -507,13 +506,13 @@ public static class ExDefinitions {
   /// is withheld; a wildcard's <c>allowedVariants</c> loses the values whose code is withheld. A
   /// withheld def whose variant group is sourced from a worldproperty has no known codes and owns
   /// every code equal to its own or starting with it and a hyphen, unless another def's longer code
-  /// owns that code.</remarks>
+  /// owns that code. The checks read what this build withheld and dropped until the next build or
+  /// <see cref="Clear"/>.</remarks>
   public static IEnumerable<(
     AssetLocation location,
     IAsset asset
   )> BuildRecipeAssets(IAssetOrigin origin) {
-    _droppedRecipeNames.Clear();
-    DroppedRecipes = 0;
+    ClearRecipeDrops();
     ReleaseView view = ShippedView();
     ExRecipeDrops? drops =
       view.Codes.Count == 0 && view.OpenBases.Count == 0
@@ -535,6 +534,7 @@ public static class ExDefinitions {
         json = drops.Filter(
           def.Domain,
           def.Category,
+          def.Location.ToShortString(),
           json,
           _droppedRecipeNames
         );
@@ -552,8 +552,40 @@ public static class ExDefinitions {
       );
     }
     DroppedRecipes = drops?.Dropped ?? 0;
+    _lastDrops = drops;
     return built;
   }
+
+  private static ExRecipeDrops? _lastDrops;
+
+  // Forgets what the last BuildRecipeAssets dropped.
+  internal static void ClearRecipeDrops() {
+    _droppedRecipeNames.Clear();
+    DroppedRecipes = 0;
+    _lastDrops = null;
+  }
+
+  // Whether the last BuildRecipeAssets withheld every code `code` names; false after a ship-all build.
+  internal static bool NamesOnlyWithheld(string code) =>
+    _lastDrops?.OnlyWithheld(code) == true;
+
+  // Whether `code` is a withheld code, a dropped recipe id, or a code a dropped recipe names; false
+  // after a ship-all build.
+  internal static bool NamesWithheldContent(string code) =>
+    _lastDrops is { } drops
+    && (
+      drops.OnlyWithheld(code)
+      || drops.DroppedIds.Contains(code)
+      || drops.DroppedCodes.Contains(code)
+    );
+
+  // The index `position` of a recipe among the `count` entries of `file` had before the last build
+  // dropped entries; `position` when that build kept a different number of entries.
+  internal static int PositionBeforeDrops(string file, int position, int count) =>
+    _lastDrops?.KeptPositions.GetValueOrDefault(file) is { } kept
+    && kept.Length == count
+      ? kept[position]
+      : position;
 
   private static readonly HashSet<string> _droppedRecipeNames = new(
     StringComparer.OrdinalIgnoreCase

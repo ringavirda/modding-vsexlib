@@ -32,30 +32,66 @@ internal sealed class ExRecipeDrops {
     _known = [.. registered.Concat(withheld).Distinct()];
   }
 
-  // The file's JSON without its dropped entries; null when a drop left nothing in it. The name of
-  // every dropped grid entry goes to `names`.
+  // `{file}#{index}` of every dropped entry, index counting the file's JObject entries.
+  internal HashSet<string> DroppedIds { get; } = new(StringComparer.Ordinal);
+
+  // Every code a dropped entry names in its output or an ingredient, `domain:code` qualified.
+  internal HashSet<string> DroppedCodes { get; } = new(StringComparer.Ordinal);
+
+  // Per file that lost an entry and kept one, the index before the drops of each kept JObject entry.
+  internal Dictionary<string, int[]> KeptPositions { get; } =
+    new(StringComparer.Ordinal);
+
+  // The file's JSON without its dropped entries, null when a drop left nothing; dropped grid names go
+  // to `names`, and the dropped ids and codes and the kept positions to the members above.
   internal JToken? Filter(
     string domain,
     string category,
-    JToken file,
+    string file,
+    JToken json,
     ISet<string> names
   ) {
-    if (file is JArray array) {
+    if (json is JArray array) {
       int before = array.Count;
-      foreach (JToken entry in array.ToList())
-        if (Drops(entry)) {
+      int index = 0;
+      bool dropped = false;
+      List<int> kept = [];
+      foreach (JToken entry in array.ToList()) {
+        List<string> codes = ReferencedCodes(entry);
+        bool drops = Drops(entry);
+        if (drops) {
           RecordName(domain, category, entry, names);
           entry.Remove();
           Dropped++;
-        }
+          dropped = true;
+          if (entry is JObject)
+            DroppedIds.Add($"{file}#{index}");
+          DroppedCodes.UnionWith(codes);
+        } else if (entry is JObject)
+          kept.Add(index);
+        if (entry is JObject)
+          index++;
+      }
+      if (dropped && array.Count > 0)
+        KeptPositions[file] = [.. kept];
       return array.Count == 0 && before > 0 ? null : array;
     }
-    if (!Drops(file))
-      return file;
-    RecordName(domain, category, file, names);
+    List<string> singleCodes = ReferencedCodes(json);
+    if (!Drops(json))
+      return json;
+    RecordName(domain, category, json, names);
+    DroppedIds.Add($"{file}#0");
+    DroppedCodes.UnionWith(singleCodes);
     Dropped++;
     return null;
   }
+
+  private static List<string> ReferencedCodes(JToken entry) => [
+    .. References(entry)
+      .Select(r => (string?)r["code"])
+      .OfType<string>()
+      .Select(c => c.Contains(':') ? c : "game:" + c),
+  ];
 
   // Both the name as written and its domain-qualified form, which is how the game and a craft
   // sequence name the recipe.
@@ -107,7 +143,7 @@ internal sealed class ExRecipeDrops {
 
   // An exact code is withheld or not; a wildcard (or {placeholder}) is when it matches at least one
   // known code and every match is withheld.
-  private bool OnlyWithheld(string code) {
+  internal bool OnlyWithheld(string code) {
     string full = code.Contains(':') ? code : "game:" + code;
     if (IsWithheld(full))
       return true;

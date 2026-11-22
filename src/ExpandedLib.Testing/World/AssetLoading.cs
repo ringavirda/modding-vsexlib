@@ -91,7 +91,8 @@ public sealed partial class TestWorld {
   /// ships every release, and this load clears that override so each mod's declaration
   /// (<see cref="ExpandedLib.Definitions.ExShipsAttribute"/>) decides which definitions register.</summary>
   /// <remarks>The override is restored when the load ends, so <c>ExDefinitions.Blocks</c> read afterwards
-  /// shows every def again; the world's registries hold the shipped set.</remarks>
+  /// shows every def again; the world's registries hold the shipped set, and the record of what the shipped
+  /// build dropped is cleared, so checks run afterwards see every recipe.</remarks>
   /// <param name="modPaths">As <see cref="LoadAsGame"/> takes them.</param>
   /// <param name="gamePath">As <see cref="LoadAsGame"/> takes it.</param>
   /// <returns>This world, as <see cref="LoadAsGame"/> returns it.</returns>
@@ -107,6 +108,7 @@ public sealed partial class TestWorld {
       return LoadAsGame(modPaths, gamePath);
     } finally {
       ExReleases.Override = prior;
+      ExDefinitions.ClearRecipeDrops();
     }
   }
 

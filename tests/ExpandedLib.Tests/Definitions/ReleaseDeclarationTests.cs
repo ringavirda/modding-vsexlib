@@ -42,4 +42,20 @@ public class ReleaseDeclarationTests : IDisposable {
 
     Assert.Equal("*", ExReleases.Override);
   }
+
+  [Fact]
+  public void LoadAsShipped_forgets_the_shipped_drops_after_a_throw() {
+    ExReleases.Declare("relchk", "alpha", ["alpha", "later"]);
+    ExDefinitions.RegisterItem(
+      ExItemDef.Create("relchk", "held").Release("later")
+    );
+    ExDefinitions.BuildRecipeAssets(new ExDefinitionOrigin());
+    Assert.True(ExDefinitions.NamesOnlyWithheld("relchk:held"));
+
+    Assert.ThrowsAny<Exception>(() =>
+      new TestWorld().LoadAsShipped(["/nonexistent/mod"], "/nonexistent/game")
+    );
+
+    Assert.False(ExDefinitions.NamesOnlyWithheld("relchk:held"));
+  }
 }
