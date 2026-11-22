@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using Vintagestory.API.Common;
 using Vintagestory.API.Util;
 
 namespace ExpandedLib.Definitions;
@@ -21,6 +22,10 @@ public static class ExReleases {
     string,
     (string Ships, string[] Order)
   > _declared = new(StringComparer.Ordinal);
+  private static readonly Dictionary<
+    string,
+    List<(string Release, string[] Names)>
+  > _pages = new(StringComparer.Ordinal);
   private static readonly HashSet<string> _logged = new(StringComparer.Ordinal);
   private static string? _override;
   private static string? _env = Environment.GetEnvironmentVariable(
@@ -50,9 +55,32 @@ public static class ExReleases {
     Touch();
   }
 
+  /// <summary>Marks the handbook descriptors <c>config/handbook/{name}.json</c> of
+  /// <paramref name="domain"/> as belonging to <paramref name="release"/>; a client whose domain
+  /// does not ship it drops them before the handbook reads them. Replaces an earlier marking of the
+  /// same domain and release.</summary>
+  /// <param name="domain">The asset domain.</param>
+  /// <param name="release">The release the pages belong to; one the domain's order does not name
+  /// is logged and the pages stay.</param>
+  /// <param name="names">The descriptors' file names without folder or extension.</param>
+  public static void MarkPages(
+    string domain,
+    string release,
+    IEnumerable<string> names
+  ) {
+    string[] listed = [.. names];
+    lock (Gate) {
+      if (!_pages.TryGetValue(domain, out var marks))
+        _pages[domain] = marks = [];
+      marks.RemoveAll(m => m.Release == release);
+      marks.Add((release, listed));
+    }
+  }
+
   /// <summary>The full <c>domain:code</c> of every code of a withheld def and every withheld
   /// variant code of a shipped def, from each def's explicit variant groups. A group sourced from
-  /// a worldproperty has no known states: a def holding one contributes no codes.</summary>
+  /// a worldproperty has no known states: a def holding one contributes no codes, so a recipe
+  /// entry naming only its codes is not dropped.</summary>
   public static IReadOnlySet<string> WithheldCodes =>
     ExDefinitions.ShippedView().Codes;
 
@@ -77,6 +105,28 @@ public static class ExReleases {
 
   internal static void Touch() => Version++;
 
+  // The descriptor locations of every marked page whose release is later than the shipped one.
+  internal static List<AssetLocation> WithheldPages() {
+    var found = new List<AssetLocation>();
+    (string Domain, string Release, string[] Names)[] marks;
+    lock (Gate)
+      marks =
+      [
+        .. _pages.SelectMany(d =>
+          d.Value.Select(m => (d.Key, m.Release, m.Names))
+        ),
+      ];
+    foreach (var (domain, release, names) in marks)
+      if (IsWithheld(domain, release, domain + " handbook pages"))
+        found.AddRange(
+          names.Select(n => new AssetLocation(
+            domain,
+            "config/handbook/" + n + ".json"
+          ))
+        );
+    return found;
+  }
+
   internal static void DeclareFrom(
     System.Reflection.Assembly asm,
     string domain
@@ -89,6 +139,13 @@ public static class ExReleases {
         ships.Ships,
         ships.Order is { Length: > 0 } ? ships.Order : [ships.Ships]
       );
+    foreach (
+      ExReleasePagesAttribute pages in Attribute.GetCustomAttributes(
+        asm,
+        typeof(ExReleasePagesAttribute)
+      )
+    )
+      MarkPages(domain, pages.Release, pages.Names);
   }
 
   // Whether `release` of `domain` is later than the shipped one. A release the order does not

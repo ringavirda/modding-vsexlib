@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using ExpandedLib.Registries;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Definitions;
@@ -232,6 +233,8 @@ public static class ExDefinitions {
     _blockDecorators.Clear();
     _injected.Clear();
     InjectionRan = false;
+    _droppedRecipeNames.Clear();
+    DroppedRecipes = 0;
     ExReleases.Touch();
   }
 
@@ -489,12 +492,68 @@ public static class ExDefinitions {
   )> BuildItemAssets(IAssetOrigin origin) => BuildAssets(Items, origin);
 
   /// <summary>Recipe-side sibling of <see cref="BuildBlockAssets"/>: one
-  /// <c>{domain}:recipes/{category}/{name}.json</c> synthetic asset per registered recipe file.</summary>
+  /// <c>{domain}:recipes/{category}/{name}.json</c> synthetic asset per registered recipe file, less
+  /// the entries that name only withheld codes.</summary>
+  /// <remarks>An entry whose output or any ingredient names only withheld codes
+  /// (<see cref="ExReleases"/>) is left out, and a file left empty by it is not emitted. An exact code
+  /// is withheld when it is in <see cref="ExReleases.WithheldCodes"/>; a wildcard or
+  /// <c>{placeholder}</c> when it matches at least one registered code of its domain and every match
+  /// is withheld; a wildcard's <c>allowedVariants</c> loses the values whose code is withheld. A def
+  /// whose variant group is sourced from a worldproperty has no known codes, so entries naming only
+  /// its codes stay.</remarks>
   public static IEnumerable<(
     AssetLocation location,
     IAsset asset
-  )> BuildRecipeAssets(IAssetOrigin origin) =>
-    BuildAssets(_recipes.Values, origin);
+  )> BuildRecipeAssets(IAssetOrigin origin) {
+    _droppedRecipeNames.Clear();
+    DroppedRecipes = 0;
+    ReleaseView view = ShippedView();
+    ExRecipeDrops? drops =
+      view.Codes.Count == 0
+        ? null
+        : new ExRecipeDrops(
+          view.Codes,
+          view.Blocks.SelectMany(d => d.ExpandedCodes())
+            .Concat(view.Items.SelectMany(d => d.ExpandedCodes()))
+        );
+    var built = new List<(AssetLocation location, IAsset asset)>();
+    foreach (ExRecipeDef def in _recipes.Values) {
+      JToken? json = def.ToJson();
+      if (drops != null)
+        json = drops.Filter(
+          def.Domain,
+          def.Category,
+          json,
+          _droppedRecipeNames
+        );
+      if (json == null)
+        continue;
+      built.Add(
+        (
+          def.Location,
+          ExSyntheticAsset.Create(
+            def.Location,
+            Encoding.UTF8.GetBytes(json.ToString()),
+            origin
+          )
+        )
+      );
+    }
+    DroppedRecipes = drops?.Dropped ?? 0;
+    return built;
+  }
+
+  private static readonly HashSet<string> _droppedRecipeNames = new(
+    StringComparer.OrdinalIgnoreCase
+  );
+
+  // The names, as written and domain-qualified, of the grid recipes the last BuildRecipeAssets left
+  // out for a withheld code.
+  internal static IReadOnlySet<string> DroppedRecipeNames =>
+    _droppedRecipeNames;
+
+  // How many recipe entries the last BuildRecipeAssets left out.
+  internal static int DroppedRecipes { get; private set; }
 
   // Serializes each def to a synthetic asset at its own Location.
   private static IEnumerable<(
