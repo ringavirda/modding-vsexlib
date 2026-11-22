@@ -13,15 +13,22 @@ internal sealed class ExRecipeDrops {
 
   private readonly IReadOnlySet<string> _withheld;
   private readonly List<string> _known;
+  private readonly IReadOnlySet<string> _openBases;
+  private readonly IReadOnlyCollection<string> _allBases;
 
   internal int Dropped { get; private set; }
 
-  // `registered` is every code the shipped defs expand to; withheld codes are known as well.
+  // `registered` is every code the shipped defs expand to, withheld codes are known as well;
+  // `openBases` and `allBases` are the `domain:code` of unexpandable withheld defs and of all.
   internal ExRecipeDrops(
     IReadOnlySet<string> withheld,
-    IEnumerable<string> registered
+    IEnumerable<string> registered,
+    IReadOnlySet<string> openBases,
+    IReadOnlyCollection<string> allBases
   ) {
     _withheld = withheld;
+    _openBases = openBases;
+    _allBases = allBases;
     _known = [.. registered.Concat(withheld).Distinct()];
   }
 
@@ -102,7 +109,7 @@ internal sealed class ExRecipeDrops {
   // known code and every match is withheld.
   private bool OnlyWithheld(string code) {
     string full = code.Contains(':') ? code : "game:" + code;
-    if (_withheld.Contains(full))
+    if (IsWithheld(full))
       return true;
     string pattern = Placeholder.Replace(full, "*");
     if (pattern == full && !full.Contains('*'))
@@ -110,10 +117,30 @@ internal sealed class ExRecipeDrops {
     bool any = false;
     foreach (string known in _known)
       if (WildcardUtil.Match(pattern, known)) {
-        if (!_withheld.Contains(known))
+        if (!IsWithheld(known))
           return false;
         any = true;
       }
     return any;
   }
+
+  private bool IsWithheld(string full) {
+    if (_withheld.Contains(full))
+      return true;
+    foreach (string open in _openBases)
+      if (
+        Owns(open, full)
+        && !_allBases.Any(b => b.Length > open.Length && Owns(b, full))
+      )
+        return true;
+    return false;
+  }
+
+  private static bool Owns(string baseCode, string full) =>
+    full == baseCode
+    || (
+      full.Length > baseCode.Length
+      && full.StartsWith(baseCode, StringComparison.Ordinal)
+      && full[baseCode.Length] == '-'
+    );
 }

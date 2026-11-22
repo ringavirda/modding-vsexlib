@@ -131,7 +131,8 @@ public static class ExDefinitions {
     List<ExBlockDef> Blocks,
     List<ExItemDef> Items,
     List<IExDef> Withheld,
-    HashSet<string> Codes
+    HashSet<string> Codes,
+    HashSet<string> OpenBases
   );
 
   private static readonly object _viewGate = new();
@@ -148,6 +149,7 @@ public static class ExDefinitions {
         [],
         [],
         [],
+        new HashSet<string>(StringComparer.Ordinal),
         new HashSet<string>(StringComparer.Ordinal)
       );
       foreach (ExBlockDef def in _blocks.Values)
@@ -160,9 +162,11 @@ public static class ExDefinitions {
             def.ExpandedCodes,
             view.Codes
           )
-        )
+        ) {
           view.Withheld.Add(def);
-        else
+          if (!def.ExpandedCodes().Any())
+            view.OpenBases.Add(def.Domain + ":" + def.Code);
+        } else
           view.Blocks.Add(def);
       foreach (ExItemDef def in _items.Values)
         if (
@@ -174,9 +178,11 @@ public static class ExDefinitions {
             def.ExpandedCodes,
             view.Codes
           )
-        )
+        ) {
           view.Withheld.Add(def);
-        else
+          if (!def.ExpandedCodes().Any())
+            view.OpenBases.Add(def.Domain + ":" + def.Code);
+        } else
           view.Items.Add(def);
       _view = view;
       _viewVersion = version;
@@ -498,9 +504,10 @@ public static class ExDefinitions {
   /// (<see cref="ExReleases"/>) is left out, and a file left empty by it is not emitted. An exact code
   /// is withheld when it is in <see cref="ExReleases.WithheldCodes"/>; a wildcard or
   /// <c>{placeholder}</c> when it matches at least one registered code of its domain and every match
-  /// is withheld; a wildcard's <c>allowedVariants</c> loses the values whose code is withheld. A def
-  /// whose variant group is sourced from a worldproperty has no known codes, so entries naming only
-  /// its codes stay.</remarks>
+  /// is withheld; a wildcard's <c>allowedVariants</c> loses the values whose code is withheld. A
+  /// withheld def whose variant group is sourced from a worldproperty has no known codes and owns
+  /// every code equal to its own or starting with it and a hyphen, unless another def's longer code
+  /// owns that code.</remarks>
   public static IEnumerable<(
     AssetLocation location,
     IAsset asset
@@ -509,12 +516,17 @@ public static class ExDefinitions {
     DroppedRecipes = 0;
     ReleaseView view = ShippedView();
     ExRecipeDrops? drops =
-      view.Codes.Count == 0
+      view.Codes.Count == 0 && view.OpenBases.Count == 0
         ? null
         : new ExRecipeDrops(
           view.Codes,
           view.Blocks.SelectMany(d => d.ExpandedCodes())
-            .Concat(view.Items.SelectMany(d => d.ExpandedCodes()))
+            .Concat(view.Items.SelectMany(d => d.ExpandedCodes())),
+          view.OpenBases,
+          [
+            .. _blocks.Values.Select(d => d.Domain + ":" + d.Code),
+            .. _items.Values.Select(d => d.Domain + ":" + d.Code),
+          ]
         );
     var built = new List<(AssetLocation location, IAsset asset)>();
     foreach (ExRecipeDef def in _recipes.Values) {

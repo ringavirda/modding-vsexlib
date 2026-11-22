@@ -79,8 +79,8 @@ public static class ExReleases {
 
   /// <summary>The full <c>domain:code</c> of every code of a withheld def and every withheld
   /// variant code of a shipped def, from each def's explicit variant groups. A group sourced from
-  /// a worldproperty has no known states: a def holding one contributes no codes, so a recipe
-  /// entry naming only its codes is not dropped.</summary>
+  /// a worldproperty has no known states: a def holding one contributes no codes, and a recipe
+  /// entry naming its codes is dropped by prefix instead (<see cref="ExDefinitions.BuildRecipeAssets"/>).</summary>
   public static IReadOnlySet<string> WithheldCodes =>
     ExDefinitions.ShippedView().Codes;
 

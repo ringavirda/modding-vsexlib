@@ -177,10 +177,26 @@ public class ReleaseRecipeTests : IDisposable {
   }
 
   [Fact]
-  public void A_def_with_a_worldproperty_group_has_no_codes_so_its_entries_stay() {
-    Grid("g", ("worldprop", "game:stick", $"{Domain}:ingot-copper"));
+  public void A_withheld_def_with_a_worldproperty_group_drops_entries_naming_its_codes_by_prefix() {
+    Grid(
+      "g",
+      ("prefixed", $"{Domain}:ingot-a-b", "game:stick"),
+      ("unrelated", $"{Domain}:ingots-a", "game:stick")
+    );
 
-    Assert.Equal(["worldprop"], Names(Emitted("g")));
+    Assert.Equal(["unrelated"], Names(Emitted("g")));
+  }
+
+  [Fact]
+  public void A_shipped_def_with_a_longer_code_keeps_its_own_codes_from_the_prefix() {
+    ExDefinitions.RegisterItem(ExItemDef.Create(Domain, "ingot-x"));
+    Grid(
+      "g",
+      ("shipped", $"{Domain}:ingot-x-y", "game:stick"),
+      ("withheld", $"{Domain}:ingot-z-y", "game:stick")
+    );
+
+    Assert.Equal(["shipped"], Names(Emitted("g")));
   }
 
   [Fact]
