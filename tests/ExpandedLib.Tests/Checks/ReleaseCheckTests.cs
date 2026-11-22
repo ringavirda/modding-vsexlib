@@ -35,7 +35,8 @@ public sealed class ReleaseCheckTests : IDisposable {
     );
     ExRecipeDef def = ExRecipeDef.Create(Domain, "grid", "g");
     foreach (
-      (string name, string output, string ingredient) in new[] {
+      (string name, string output, string ingredient) in new[]
+      {
         ("first", $"{Domain}:kept", "game:stick"),
         ("second", $"{Domain}:held", "game:plantedingredient"),
         ("third", $"{Domain}:kept", "game:flint"),
@@ -56,10 +57,7 @@ public sealed class ReleaseCheckTests : IDisposable {
   private static string[] Positions(JToken file, string at) =>
     [
       .. GridRecipeShapeCheck
-        .Recipes(
-          new RecipeStubSource().RecipeFile(at, (JArray)file),
-          Domain
-        )
+        .Recipes(new RecipeStubSource().RecipeFile(at, (JArray)file), Domain)
         .Select(e => e.At),
     ];
 

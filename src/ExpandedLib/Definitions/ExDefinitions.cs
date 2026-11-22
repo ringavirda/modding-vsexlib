@@ -581,7 +581,11 @@ public static class ExDefinitions {
 
   // The index `position` of a recipe among the `count` entries of `file` had before the last build
   // dropped entries; `position` when that build kept a different number of entries.
-  internal static int PositionBeforeDrops(string file, int position, int count) =>
+  internal static int PositionBeforeDrops(
+    string file,
+    int position,
+    int count
+  ) =>
     _lastDrops?.KeptPositions.GetValueOrDefault(file) is { } kept
     && kept.Length == count
       ? kept[position]

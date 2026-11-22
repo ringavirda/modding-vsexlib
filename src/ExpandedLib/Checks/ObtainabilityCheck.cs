@@ -41,14 +41,18 @@ public static class ObtainabilityCheck {
     var made = new Made(loaded, game.RecipeOutputs);
     var errors = new List<string>();
     foreach (ExlibChecks.Declaration declared in ExlibChecks.Produced())
-      if (!made.Declare(loaded, declared.Code) && declared.Domain == domain
+      if (
+        !made.Declare(loaded, declared.Code)
+        && declared.Domain == domain
         && !ExDefinitions.NamesOnlyWithheld(declared.Code)
       )
         errors.Add(
           $"{declared.Code} (made by {declared.Source}): matches no loaded block or item"
         );
     foreach (ExlibChecks.Gather gathered in ExlibChecks.GatheredDeclared())
-      if (!made.Declare(loaded, gathered.Pattern) && gathered.Domain == domain
+      if (
+        !made.Declare(loaded, gathered.Pattern)
+        && gathered.Domain == domain
         && !ExDefinitions.NamesOnlyWithheld(gathered.Pattern)
       )
         errors.Add(

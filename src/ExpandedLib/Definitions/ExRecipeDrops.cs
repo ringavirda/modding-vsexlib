@@ -86,12 +86,13 @@ internal sealed class ExRecipeDrops {
     return null;
   }
 
-  private static List<string> ReferencedCodes(JToken entry) => [
-    .. References(entry)
-      .Select(r => (string?)r["code"])
-      .OfType<string>()
-      .Select(c => c.Contains(':') ? c : "game:" + c),
-  ];
+  private static List<string> ReferencedCodes(JToken entry) =>
+    [
+      .. References(entry)
+        .Select(r => (string?)r["code"])
+        .OfType<string>()
+        .Select(c => c.Contains(':') ? c : "game:" + c),
+    ];
 
   // Both the name as written and its domain-qualified form, which is how the game and a craft
   // sequence name the recipe.
