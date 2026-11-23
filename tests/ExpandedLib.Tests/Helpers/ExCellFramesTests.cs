@@ -37,12 +37,14 @@ public class ExCellFramesTests {
       }
   }
 
+  // Fails when the same-face turn spins the part about its own face's axis instead of leaving it, which still carries the face centre onto itself.
   [Fact]
   public void Turn_to_the_same_face_is_the_identity() {
     foreach (BlockFacing f in BlockFacing.ALLFACES)
       Assert.Equal(Mat4f.Create(), ExCellFrames.Turn(f, f));
   }
 
+  // Fails when Turn hands out one cached array per face pair, which a caller that edits it would corrupt for the next.
   [Fact]
   public void Turn_returns_a_new_array_each_call() =>
     Assert.NotSame(

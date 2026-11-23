@@ -1011,3 +1011,5 @@ ExpandedLib.Industry.Metals.MetalDef.OffHandForms.get -> System.Collections.Gene
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.set -> void
 ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.get -> float[]?
 ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.init -> void
+ExpandedLib.Industry.MechanicalPower.IMpEnergySense
+ExpandedLib.Industry.MechanicalPower.IMpEnergySense.SenseAt(byte slot, Vintagestory.API.MathTools.BlockFacing! face) -> int

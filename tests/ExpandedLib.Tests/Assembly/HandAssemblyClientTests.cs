@@ -307,6 +307,7 @@ public class HandAssemblyClientTests {
     Assert.Equal(0.5 + 5, m[2] * 0.5 + m[6] * 0.5 + m[10] * 1 + m[14], 4);
   }
 
+  // Fails when a ghost given no frame is still turned by a default one.
   [Fact]
   public void A_ghost_with_no_frame_is_the_plain_translation() {
     float[] m = HandAssemblyClient.GhostModel(3, -2, 5, null);

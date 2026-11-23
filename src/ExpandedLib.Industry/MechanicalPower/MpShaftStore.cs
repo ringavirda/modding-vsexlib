@@ -58,6 +58,11 @@ internal sealed partial class MpShaftStore {
 
   private readonly Dictionary<(int, int), int> _edgeIndex = [];
 
+  /// <summary>The nodes of joint <paramref name="edge"/> and the face each crosses on its own cell, null for a link joint.</summary>
+  internal (int A, int B, BlockFacing? FaceA, BlockFacing? FaceB) EdgeAt(
+    int edge
+  ) => (_edges[edge].A, _edges[edge].B, _ends[edge].FaceA, _ends[edge].FaceB);
+
   public int NodeCount => _nodes;
 
   public int GroupCount => _groups;

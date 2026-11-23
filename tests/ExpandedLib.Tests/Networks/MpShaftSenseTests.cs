@@ -1,0 +1,241 @@
+using System.Collections.Generic;
+using ExpandedLib.Industry.MechanicalPower;
+using ExpandedLib.Networks;
+using ExpandedLib.Testing;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using Xunit;
+
+namespace ExpandedLib.Tests;
+
+/// <summary>
+/// The sense a run's turning parts are drawn with across junctions: <see cref="IMpEnergySense"/> read by
+/// <see cref="MpShaftNetwork"/> when it names each cell's run.
+/// </summary>
+public class MpShaftSenseTests {
+  private class Cell : BlockEntity, IMpEnergyStorage, IMpEnergyProducer {
+    public float Drive { get; set; }
+
+    public float Inertia => 1f;
+
+    public float DriveTorque(float speed) => Drive;
+  }
+
+  private sealed class Junction : Cell, IMpEnergySense {
+    public Dictionary<BlockFacing, int> Senses { get; } = [];
+
+    public int SenseAt(byte slot, BlockFacing face) =>
+      Senses.GetValueOrDefault(face, 1);
+  }
+
+  private sealed class Frame : BlockEntity, IMpEnergyLink, IMpEnergySense {
+    public NodeKey From => NodeKey.Port(Pos, 0);
+
+    public NodeKey To => NodeKey.Port(Pos, 1);
+
+    public float Ratio => 1f;
+
+    public int Sign => 1;
+
+    public float CapNm => 1000f;
+
+    public float Efficiency => 1f;
+
+    public bool Engaged => true;
+
+    public int SenseAt(byte slot, BlockFacing face) =>
+      slot == NodeKey.PortBase + 1 && face == BlockFacing.NORTH ? -1 : 1;
+  }
+
+  private sealed class CellMember : BEBehaviorNetworkMember {
+    public CellMember(BlockEntity be, string connectors)
+      : base(be) {
+      NetworkType = "mpshaft";
+      DeclareConnectors(connectors);
+    }
+  }
+
+  private sealed class FrameMember : BEBehaviorNetworkMember, INetworkMember {
+    public FrameMember(BlockEntity be, string connectors)
+      : base(be) {
+      NetworkType = "mpshaft";
+      DeclareConnectors(connectors);
+    }
+
+    IReadOnlyList<byte> INetworkMember.Slots(
+      IBlockAccessor world,
+      BlockPos pos
+    ) => [NodeKey.PortBase, NodeKey.PortBase + 1];
+
+    IEnumerable<NodeCrossing> INetworkMember.Crossings(
+      IBlockAccessor world,
+      NodeKey key
+    ) {
+      yield return new NodeCrossing(
+        key.Slot == NodeKey.PortBase ? BlockFacing.WEST : BlockFacing.SOUTH
+      );
+    }
+  }
+
+  private static int _ids = 900;
+
+  private static TestWorld NewWorld() {
+    var w = new TestWorld();
+    w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
+    return w;
+  }
+
+  private static void Put(
+    TestWorld w,
+    BlockPos pos,
+    BlockEntity be,
+    BEBehaviorNetworkMember member
+  ) {
+    be.Behaviors.Add(member);
+    be.Behaviors.Add(new BEBehaviorTurningParts(be));
+    int id = _ids++;
+    w.Place(pos, TestBlocks.Configure(new Block(), $"test:sense{id}", id), be);
+    w.Initialize(be);
+  }
+
+  private static void Put(TestWorld w, BlockPos pos, Cell cell, string faces) =>
+    Put(w, pos, cell, new CellMember(cell, faces));
+
+  private static MpShaftNetwork Run(TestWorld w, BlockPos pos) =>
+    (MpShaftNetwork)w.NetworkAt(pos)!;
+
+  private static void Tick(TestWorld w, BlockPos pos, int times = 1) {
+    for (int i = 0; i < times; i++)
+      Run(w, pos).OnTick(w.Accessor, 0.2f, w.Networks);
+  }
+
+  private static float Drawn(TestWorld w, BlockPos pos) {
+    var tree = new TreeAttribute();
+    w.GetBlockEntity(pos)!.ToTreeAttributes(tree);
+    return ((ITreeAttribute)tree["turnRun"])
+      .GetTreeAttribute("s0")
+      .GetFloat("r");
+  }
+
+  private static readonly BlockPos A = new(0, 0, 0);
+  private static readonly BlockPos J = new(1, 0, 0);
+  private static readonly BlockPos B = new(1, 0, 1);
+
+  private static (TestWorld World, Junction Junction) Branch() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.SOUTH] = -1;
+    Put(w, A, new Cell { Drive = 50f }, "e");
+    Put(w, J, junction, "ws");
+    Put(w, B, new Cell(), "n");
+    return (w, junction);
+  }
+
+  // Fails when RefreshAnchors passes the store's ratio alone, without the drawn sense.
+  [Fact]
+  public void A_branch_past_a_junction_turns_with_the_junctions_sense() {
+    var (w, _) = Branch();
+    using (w) {
+      Tick(w, A);
+
+      Assert.Equal(1f, Drawn(w, A));
+      Assert.Equal(1f, Drawn(w, J));
+      Assert.Equal(-1f, Drawn(w, B));
+    }
+  }
+
+  // Fails when BuildJoints leaves _anchorTopology as it was, so a rebuilt store with the same topology count keeps the old senses.
+  [Fact]
+  public void The_sense_reverses_with_the_through_end() {
+    var (w, junction) = Branch();
+    using (w) {
+      Tick(w, A, 3);
+      var store = Run(w, A).Store;
+      int branch = store.IndexOf(NodeKey.Centre(B));
+      float ratio = store.RatioOf(branch);
+      float speed = store.NodeSpeed(branch);
+      Assert.Equal(-1f, Drawn(w, B));
+
+      junction.Senses[BlockFacing.SOUTH] = 1;
+      w.Networks.Relink(w.Accessor, J);
+      Tick(w, A);
+
+      Assert.Equal(1f, Drawn(w, B));
+      store = Run(w, A).Store;
+      branch = store.IndexOf(NodeKey.Centre(B));
+      Assert.Equal(ratio, store.RatioOf(branch));
+      Assert.True(store.NodeSpeed(branch) > 0f);
+    }
+  }
+
+  // Fails when a junction's sense is taken without the drawn sense that reached it.
+  [Fact]
+  public void Two_junctions_on_a_path_multiply() {
+    var w = NewWorld();
+    var j1 = new Junction();
+    var j2 = new Junction();
+    j1.Senses[BlockFacing.EAST] = -1;
+    j2.Senses[BlockFacing.EAST] = -1;
+    using (w) {
+      Put(w, new BlockPos(0, 0, 0), new Cell { Drive = 50f }, "e");
+      Put(w, new BlockPos(1, 0, 0), j1, "we");
+      Put(w, new BlockPos(2, 0, 0), new Cell(), "we");
+      Put(w, new BlockPos(3, 0, 0), j2, "we");
+      Put(w, new BlockPos(4, 0, 0), new Cell(), "w");
+
+      Tick(w, A);
+
+      Assert.Equal(-1f, Drawn(w, new BlockPos(2, 0, 0)));
+      Assert.Equal(1f, Drawn(w, new BlockPos(4, 0, 0)));
+    }
+  }
+
+  // Fails when a later path overwrites the sense of a node already reached.
+  [Fact]
+  public void A_ring_that_disagrees_keeps_its_first_sense() {
+    var w = NewWorld();
+    var f = new Junction();
+    f.Senses[BlockFacing.SOUTH] = -1;
+    var c = new BlockPos(0, 0, 1);
+    var d = new BlockPos(1, 0, 1);
+    using (w) {
+      Put(w, A, new Junction { Drive = 100f }, "es");
+      Put(w, J, f, "ws");
+      Put(w, d, new Junction(), "wn");
+      Put(w, c, new Junction(), "ne");
+
+      Tick(w, A, 3);
+      var signs = new[] { Drawn(w, A), Drawn(w, J), Drawn(w, c), Drawn(w, d) };
+      Tick(w, A, 3);
+
+      Assert.Equal([1f, 1f, 1f, 1f], signs);
+      Assert.Equal(
+        signs,
+        new[] { Drawn(w, A), Drawn(w, J), Drawn(w, c), Drawn(w, d) }
+      );
+      Assert.True(Run(w, A).Speed > 0f);
+    }
+  }
+
+  // Fails when a link multiplies by the sense of the node it reaches instead of carrying the sense unchanged.
+  [Fact]
+  public void A_link_carries_the_sense_unchanged() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.EAST] = -1;
+    var frame = new Frame();
+    var far = new BlockPos(1, 0, 1);
+    using (w) {
+      Put(w, new BlockPos(-2, 0, 0), new Cell { Drive = 50f }, "e");
+      Put(w, new BlockPos(-1, 0, 0), junction, "we");
+      Put(w, A, new Cell(), "we");
+      Put(w, J, frame, new FrameMember(frame, "ws"));
+      Put(w, far, new Cell(), "n");
+
+      Tick(w, A);
+
+      Assert.Equal(-1f, Drawn(w, far));
+    }
+  }
+}
