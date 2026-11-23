@@ -484,9 +484,16 @@ public sealed class ExBlockDef : IExDef {
   /// neither plainly nor by type from its <c>blockmaterial</c>, as vanilla's blocks of that material carry them:
   /// Metal, Ceramic, Stone and Ore (no place), Wood, Gravel and Soil. Another or no material leaves the def
   /// as it is.</summary>
-  public ExBlockDef SoundsFromMaterial() {
-    if ((string?)_root["blockmaterial"] is not { } material)
-      return this;
+  public ExBlockDef SoundsFromMaterial() =>
+    (string?)_root["blockmaterial"] is { } material
+      ? SoundsFromMaterial(material)
+      : this;
+
+  /// <summary>As <see cref="SoundsFromMaterial()"/>, with the sound set of <paramref name="material"/> in place
+  /// of the def's <c>blockmaterial</c>: for a block that mines as one material and is made of another.</summary>
+  /// <param name="material">An <c>EnumBlockMaterial</c> name: Metal, Ceramic, Stone, Ore, Wood, Gravel or Soil.
+  /// Another name leaves the def as it is.</param>
+  public ExBlockDef SoundsFromMaterial(string material) {
     (string? Place, string? Break, string? Hit, string? Walk)? set =
       material switch {
         "Metal" => (

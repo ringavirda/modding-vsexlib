@@ -940,3 +940,4 @@ ExpandedLib.Definitions.ExBlockDef.MoveCreativeTab(string! from, string! to) -> 
 ExpandedLib.Definitions.ExBlockDef.ParticleTexture(string! key) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.ParticleTexture(string! key, string! baseTexture) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial() -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial(string! material) -> ExpandedLib.Definitions.ExBlockDef!

@@ -703,6 +703,20 @@ public class ExBlockDefTests {
     Assert.Null(json["sounds"]);
   }
 
+  // Fails when the named material is ignored for the def's own blockmaterial.
+  [Fact]
+  public void SoundsFromMaterial_by_name_overrides_the_blockmaterial() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Ceramic)
+      .SoundsFromMaterial("Metal")
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/chute", (string?)sounds["break"]);
+    Assert.Equal("game:block/chute", (string?)sounds["place"]);
+  }
+
   // Fails when ParticleTexture does not write particlesTextureCode.
   [Fact]
   public void ParticleTexture_names_the_key_and_optionally_defines_it() {
