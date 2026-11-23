@@ -963,8 +963,12 @@ ExpandedLib.Definitions.ExReleasePagesAttribute.ExReleasePagesAttribute(string! 
 ExpandedLib.Definitions.ExReleasePagesAttribute.Names.get -> string![]!
 ExpandedLib.Definitions.ExReleasePagesAttribute.Release.get -> string!
 static ExpandedLib.Definitions.ExReleases.MarkPages(string! domain, string! release, System.Collections.Generic.IEnumerable<string!>! names) -> void
-ExpandedLib.Definitions.ExReleasePagesModSystem
-ExpandedLib.Definitions.ExReleasePagesModSystem.ExReleasePagesModSystem() -> void
-override ExpandedLib.Definitions.ExReleasePagesModSystem.AssetsLoaded(Vintagestory.API.Common.ICoreAPI! api) -> void
-override ExpandedLib.Definitions.ExReleasePagesModSystem.ExecuteOrder() -> double
-override ExpandedLib.Definitions.ExReleasePagesModSystem.ShouldLoad(Vintagestory.API.Common.EnumAppSide side) -> bool
+ExpandedLib.Definitions.ExReleaseAssetsAttribute
+ExpandedLib.Definitions.ExReleaseAssetsAttribute.ExReleaseAssetsAttribute(string! release, params string![]! paths) -> void
+ExpandedLib.Definitions.ExReleaseAssetsAttribute.Paths.get -> string![]!
+ExpandedLib.Definitions.ExReleaseAssetsAttribute.Release.get -> string!
+static ExpandedLib.Definitions.ExReleases.MarkAssets(string! domain, string! release, params string![]! paths) -> void
+ExpandedLib.Definitions.ExReleaseAssetsModSystem
+ExpandedLib.Definitions.ExReleaseAssetsModSystem.ExReleaseAssetsModSystem() -> void
+override ExpandedLib.Definitions.ExReleaseAssetsModSystem.AssetsLoaded(Vintagestory.API.Common.ICoreAPI! api) -> void
+override ExpandedLib.Definitions.ExReleaseAssetsModSystem.ExecuteOrder() -> double

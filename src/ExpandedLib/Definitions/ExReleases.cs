@@ -26,6 +26,10 @@ public static class ExReleases {
     string,
     List<(string Release, string[] Names)>
   > _pages = new(StringComparer.Ordinal);
+  private static readonly Dictionary<
+    string,
+    List<(string Release, string[] Paths)>
+  > _assets = new(StringComparer.Ordinal);
   private static readonly HashSet<string> _logged = new(StringComparer.Ordinal);
   private static string? _override;
   private static string? _env = Environment.GetEnvironmentVariable(
@@ -74,6 +78,28 @@ public static class ExReleases {
         _pages[domain] = marks = [];
       marks.RemoveAll(m => m.Release == release);
       marks.Add((release, listed));
+    }
+  }
+
+  /// <summary>Marks asset files of <paramref name="domain"/> as belonging to
+  /// <paramref name="release"/>; a process whose domain does not ship it drops them from the asset
+  /// manager before the game's patch loader reads <c>patches/</c>, and the test harness's shipped
+  /// load does the same. Replaces an earlier marking of the same domain and release.</summary>
+  /// <param name="domain">The asset domain.</param>
+  /// <param name="release">The release the files belong to; one the domain's order does not name
+  /// is logged and the files stay.</param>
+  /// <param name="paths">Paths relative to the domain's assets root, with the extension, such as
+  /// <c>patches/vanilla/workitem-steel.json</c>.</param>
+  public static void MarkAssets(
+    string domain,
+    string release,
+    params string[] paths
+  ) {
+    lock (Gate) {
+      if (!_assets.TryGetValue(domain, out var marks))
+        _assets[domain] = marks = [];
+      marks.RemoveAll(m => m.Release == release);
+      marks.Add((release, [.. paths]));
     }
   }
 
@@ -127,6 +153,23 @@ public static class ExReleases {
     return found;
   }
 
+  // The locations of every marked asset file whose release is later than the shipped one.
+  internal static List<AssetLocation> WithheldAssets() {
+    var found = new List<AssetLocation>();
+    (string Domain, string Release, string[] Paths)[] marks;
+    lock (Gate)
+      marks =
+      [
+        .. _assets.SelectMany(d =>
+          d.Value.Select(m => (d.Key, m.Release, m.Paths))
+        ),
+      ];
+    foreach (var (domain, release, paths) in marks)
+      if (IsWithheld(domain, release, domain + " assets"))
+        found.AddRange(paths.Select(p => new AssetLocation(domain, p)));
+    return found;
+  }
+
   internal static void DeclareFrom(
     System.Reflection.Assembly asm,
     string domain
@@ -146,6 +189,13 @@ public static class ExReleases {
       )
     )
       MarkPages(domain, pages.Release, pages.Names);
+    foreach (
+      ExReleaseAssetsAttribute assets in Attribute.GetCustomAttributes(
+        asm,
+        typeof(ExReleaseAssetsAttribute)
+      )
+    )
+      MarkAssets(domain, assets.Release, assets.Paths);
   }
 
   // Whether `release` of `domain` is later than the shipped one. A release the order does not

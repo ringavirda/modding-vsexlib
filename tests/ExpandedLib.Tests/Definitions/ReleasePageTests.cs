@@ -33,7 +33,7 @@ public class ReleasePageTests : IDisposable {
     ExReleases.MarkPages(Domain, "alpha", ["early"]);
     var all = Assets("steam", "early", "free");
 
-    int dropped = ExReleasePagesModSystem.Drop(all);
+    int dropped = ExReleaseAssetsModSystem.Drop(all);
 
     Assert.Equal(1, dropped);
     Assert.Equal(
@@ -47,7 +47,7 @@ public class ReleasePageTests : IDisposable {
     ExReleases.DeclareFrom(typeof(ReleasePageTests).Assembly, Domain);
     var all = Assets("relpage-attr");
 
-    Assert.Equal(1, ExReleasePagesModSystem.Drop(all));
+    Assert.Equal(1, ExReleaseAssetsModSystem.Drop(all));
   }
 
   [Fact]
@@ -57,7 +57,7 @@ public class ReleasePageTests : IDisposable {
     ExReleases.Override = "*";
     var all = Assets("steam");
 
-    Assert.Equal(0, ExReleasePagesModSystem.Drop(all));
+    Assert.Equal(0, ExReleaseAssetsModSystem.Drop(all));
     Assert.Single(all);
   }
 }

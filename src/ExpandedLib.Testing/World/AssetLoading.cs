@@ -90,8 +90,10 @@ public sealed partial class TestWorld {
   /// <summary>As <see cref="LoadAsGame"/>, with the shipped release of each domain in force: the harness
   /// ships every release, and this load clears that override so each mod's declaration
   /// (<see cref="ExpandedLib.Definitions.ExShipsAttribute"/>) decides which definitions register.</summary>
-  /// <remarks>The override is restored when the load ends, so <c>ExDefinitions.Blocks</c> read afterwards
-  /// shows every def again; the world's registries hold the shipped set, and the record of what the shipped
+  /// <remarks>The override and the <c>EXLIB_RELEASE</c> value are cleared for the load and restored when it
+  /// ends, so <c>ExDefinitions.Blocks</c> read afterwards shows every def again; asset files marked with a
+  /// withheld release (<see cref="ExpandedLib.Definitions.ExReleaseAssetsAttribute"/>) are dropped before the
+  /// patch loader runs; the world's registries hold the shipped set, and the record of what the shipped
   /// build dropped is cleared, so checks run afterwards see every recipe.</remarks>
   /// <param name="modPaths">As <see cref="LoadAsGame"/> takes them.</param>
   /// <param name="gamePath">As <see cref="LoadAsGame"/> takes it.</param>
@@ -103,11 +105,14 @@ public sealed partial class TestWorld {
     string? gamePath = null
   ) {
     string? prior = ExReleases.Override;
+    string? priorEnv = ExReleases.Env;
     ExReleases.Override = null;
+    ExReleases.Env = null;
     try {
       return LoadAsGame(modPaths, gamePath);
     } finally {
       ExReleases.Override = prior;
+      ExReleases.Env = priorEnv;
       ExDefinitions.ClearRecipeDrops();
     }
   }
@@ -207,6 +212,7 @@ public sealed partial class TestWorld {
       // before the AssetsLoaded stage; the patch loader reads each file it patches that way.
       ReflectionHelpers.SetField(mgr, "allAssetsLoaded", true);
       new ExDefinitionModSystem().AssetsLoaded(loaderApi);
+      ExReleaseAssetsModSystem.Drop(mgr.AllAssets);
       RunVanillaLoader(
         loaderApi,
         "Vintagestory.ServerMods.NoObf.ModJsonPatchLoader"
