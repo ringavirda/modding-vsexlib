@@ -15,6 +15,11 @@ public interface IMpEnergyProducer {
   /// <paramref name="speed"/> (rad/s); zero or negative. The implicit shaft step reads it; 0 by
   /// default.</summary>
   float DriveSlope(float speed) => 0f;
+
+  /// <summary>+1 when the producer drives its node forward, -1 when it drives it backward. An "mpshaft" run
+  /// passes <see cref="DriveTorque"/> and <see cref="DriveSlope"/> the node's speed taken in this sense and
+  /// applies the torque along it; an "mpenergy" run does not read it. +1 by default.</summary>
+  int DriveSense => 1;
 }
 
 /// <summary>A node that stores energy: a flywheel, or the small inherent inertia of a cast-iron

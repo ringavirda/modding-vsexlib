@@ -44,6 +44,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private NodeKey?[] _anchors = [];
   private float[] _sentSpeed = [];
   private int _anchorTopology = -1;
+  private float[] _drawn = [];
   private int _sendTicks;
 
   /// <summary>Overrides <c>MpShaftFailure</c> for this run when set.</summary>
@@ -206,14 +207,14 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (_anchors[g] is not { } least || AnchorOrder(key, least) < 0)
         _anchors[g] = key;
     }
-    float[] drawn = DrawnSenses(world);
+    _drawn = DrawnSenses(world);
     foreach (var (key, node) in Store.Nodes)
       EntityOf(world, key.Pos)
         ?.GetBehavior<BEBehaviorTurningParts>()
         ?.SetRun(
           key.Slot,
           _anchors[Store.GroupOf(node)]!.Value,
-          Store.RatioOf(node) * drawn[node]
+          Store.RatioOf(node) * _drawn[node]
         );
     _anchorTopology = Store.Topology;
     _sendTicks = AngleSendTicks;
@@ -292,6 +293,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   }
 
   private void SetNodeData(IBlockAccessor world) {
+    if (_anchorTopology != Store.Topology)
+      RefreshAnchors(world);
     foreach (var (edge, link) in _links) {
       int output = Store.IndexOf(link.To);
       float ratio = Store.RatioOf(output);
@@ -323,10 +326,14 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       var producer =
         be as IMpEnergyProducer
         ?? be?.Behaviors?.OfType<IMpEnergyProducer>().FirstOrDefault();
+      int sense = (producer?.DriveSense ?? 1) < 0 ? -1 : 1;
+      if (_drawn[node] < 0f)
+        sense = -sense;
       Store.SetDrive(
         node,
-        producer?.DriveTorque(w) ?? 0f,
-        producer?.DriveSlope(w) ?? 0f
+        producer?.DriveTorque(sense * w) ?? 0f,
+        producer?.DriveSlope(sense * w) ?? 0f,
+        sense
       );
       Store.SetLoad(
         node,

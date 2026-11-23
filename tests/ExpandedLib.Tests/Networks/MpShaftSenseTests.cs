@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
@@ -19,7 +20,17 @@ public class MpShaftSenseTests {
 
     public float Inertia => 1f;
 
-    public float DriveTorque(float speed) => Drive;
+    public int DriveSense { get; set; } = 1;
+
+    public float LastSpeed { get; private set; } = float.NaN;
+
+    public float MinSpeed { get; private set; } = float.PositiveInfinity;
+
+    public float DriveTorque(float speed) {
+      LastSpeed = speed;
+      MinSpeed = MathF.Min(MinSpeed, speed);
+      return Drive;
+    }
   }
 
   private sealed class Junction : Cell, IMpEnergySense {
@@ -236,6 +247,43 @@ public class MpShaftSenseTests {
       Tick(w, A);
 
       Assert.Equal(-1f, Drawn(w, far));
+    }
+  }
+
+  // Fails when SetDrive ignores its sense (the node turns forward), or when SetNodeData hands DriveTorque the node's speed instead of the speed in the producer's sense.
+  [Fact]
+  public void A_producer_driving_backward_turns_its_node_backward() {
+    var w = NewWorld();
+    var cell = new Cell { Drive = 50f, DriveSense = -1 };
+    using (w) {
+      Put(w, A, cell, "e");
+      Put(w, J, new Cell(), "w");
+
+      Tick(w, A, 5);
+
+      Assert.True(Run(w, A).Store.NodeSpeed(0) < 0f);
+      Assert.True(cell.MinSpeed >= 0f);
+      Assert.True(cell.LastSpeed > 0f);
+    }
+  }
+
+  // Fails when SetNodeData takes the producer's sense without the drawn sense of its node.
+  [Fact]
+  public void A_producer_past_a_reversing_junction_turns_with_the_drawn_sense() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.SOUTH] = -1;
+    using (w) {
+      Put(w, A, new Cell(), "e");
+      Put(w, J, junction, "ws");
+      Put(w, B, new Cell { Drive = 50f }, "n");
+
+      Tick(w, A, 5);
+
+      var store = Run(w, A).Store;
+      float speed = store.NodeSpeed(store.IndexOf(NodeKey.Centre(B)));
+      Assert.True(speed < 0f);
+      Assert.True(speed * Drawn(w, B) > 0f);
     }
   }
 }
