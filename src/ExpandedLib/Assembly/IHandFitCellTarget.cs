@@ -26,7 +26,12 @@ public sealed record HandFitPlan(
 /// <summary>One mesh of a fit's ghost.</summary>
 /// <param name="Mesh">The mesh, in block units like a block's own mesh. The target returns the same instance while the ghost does not change, so the client uploads it once.</param>
 /// <param name="Place">Where the mesh's origin lies, in blocks from the corner of the principal's cell.</param>
-public sealed record HandFitMesh(MeshData Mesh, Vec3d Place);
+/// <param name="Frame">16 floats, a <see cref="Mat4f"/> (column-major) rotation in world axes about the cell centre, drawn in place of the block's own rotation (the model is T(corner + Place) * T(0.5) * Frame * T(-0.5)); null keeps the block's own rotation.</param>
+public sealed record HandFitMesh(
+  MeshData Mesh,
+  Vec3d Place,
+  float[]? Frame = null
+);
 
 /// <summary>What a fitted part gives back when it is taken off.</summary>
 /// <param name="Parts">The held part and its companions, as stacks.</param>

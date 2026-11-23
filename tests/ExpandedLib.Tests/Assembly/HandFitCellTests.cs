@@ -68,6 +68,33 @@ public class HandFitCellTests {
     Assert.Same(scene.Post.Meshes, meshes);
   }
 
+  // Fails when the aim hands the target's ghost the cell centre instead of the hit the player aims.
+  [Fact]
+  public void The_ghost_is_asked_at_the_aimed_hit() {
+    var scene = CellScene.Standing();
+    float[] low = ExCellFrames.Turn(BlockFacing.SOUTH, BlockFacing.EAST);
+    float[] high = ExCellFrames.Turn(BlockFacing.SOUTH, BlockFacing.WEST);
+    scene.Post.FrameAt = at => at.Hit.Z < 0.5 ? low : high;
+
+    foreach ((double z, float[] want) in new[] { (0.25, low), (0.75, high) }) {
+      HandFitAim.Cell aim = HandFitAim.OfCell(
+        scene.World.Accessor,
+        Filler,
+        new Vec3d(0.5, 0.5, z),
+        scene.Player.ActiveSlot.Itemstack!,
+        out _
+      )!;
+
+      IReadOnlyList<HandFitMesh>? meshes = HandAssemblyFitGhost.Of(
+        Substitute.For<ICoreClientAPI>(),
+        aim,
+        scene.Player.ActiveSlot.Itemstack!
+      );
+
+      Assert.Equal(want, Assert.Single(meshes!).Frame);
+    }
+  }
+
   #endregion
 
   #region Server
@@ -417,6 +444,7 @@ public class HandFitCellTests {
     public string? RefusedCode;
     public bool PlansNothing;
     public HandFitPoint? PlannedAt;
+    public System.Func<HandFitPoint, float[]?>? FrameAt;
     public readonly IReadOnlyList<HandFitMesh> Meshes =
     [
       new HandFitMesh(new MeshData(), new Vec3d(1, 0, 0)),
@@ -445,7 +473,10 @@ public class HandFitCellTests {
       HandFitPoint at,
       ItemStack held,
       HandFitPlan plan
-    ) => Meshes;
+    ) =>
+      FrameAt == null
+        ? Meshes
+        : [new HandFitMesh(Meshes[0].Mesh, Meshes[0].Place, FrameAt(at))];
 
     public bool Fit(
       IWorldAccessor world,

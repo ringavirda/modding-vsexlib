@@ -906,7 +906,6 @@ ExpandedLib.Assembling.HandFitPlan.Companions.init -> void
 ExpandedLib.Assembling.HandFitPlan.Fasteners.get -> int
 ExpandedLib.Assembling.HandFitPlan.Fasteners.init -> void
 ExpandedLib.Assembling.HandFitMesh
-ExpandedLib.Assembling.HandFitMesh.HandFitMesh(Vintagestory.API.Client.MeshData! Mesh, Vintagestory.API.MathTools.Vec3d! Place) -> void
 ExpandedLib.Assembling.HandFitMesh.Mesh.get -> Vintagestory.API.Client.MeshData!
 ExpandedLib.Assembling.HandFitMesh.Mesh.init -> void
 ExpandedLib.Assembling.HandFitMesh.Place.get -> Vintagestory.API.MathTools.Vec3d!
@@ -941,3 +940,8 @@ ExpandedLib.Structures.CollectibleBehaviorMegablockPreview.CollectibleBehaviorMe
 static ExpandedLib.Structures.CollectibleBehaviorMegablockPreview.Footprint(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.Block! held, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> (System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>! Clear, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>! Refuse)
 ExpandedLib.Definitions.ExItemDef.MoveCreativeTab(string! from, string! to) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExBlockDef.MoveCreativeTab(string! from, string! to) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Assembling.HandFitMesh.HandFitMesh(Vintagestory.API.Client.MeshData! Mesh, Vintagestory.API.MathTools.Vec3d! Place, float[]? Frame = null) -> void
+ExpandedLib.Assembling.HandFitMesh.Frame.get -> float[]?
+ExpandedLib.Assembling.HandFitMesh.Frame.init -> void
+ExpandedLib.Helpers.ExCellFrames
+static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFacing! from, Vintagestory.API.MathTools.BlockFacing! to) -> float[]!
