@@ -196,9 +196,14 @@ public partial class BlockStructureFiller
   /// <param name="pos">Position of the filler cell.</param>
   /// <returns>The principal block's resistance read at the principal's position, or this block's
   /// resistance on fallback.</returns>
-  public override float GetResistance(IBlockAccessor blockAccessor, BlockPos pos) {
+  public override float GetResistance(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) {
     if (
-      blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller { Principal: { } pp }
+      blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller {
+        Principal: { } pp
+      }
     ) {
       Block principal = blockAccessor.GetBlock(pp);
       if (principal.Id != 0 && principal != this)
