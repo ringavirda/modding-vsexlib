@@ -13,11 +13,18 @@ namespace ExpandedLib.Assembling;
 internal sealed class HandAssemblyClient : IRenderer {
   private const int RecomputeMs = 100;
 
+  /// <summary>The stage the ghosts and rings draw at, on the composed scene.</summary>
+  internal const EnumRenderStage Stage = EnumRenderStage.Opaque;
+
+  /// <summary>The order within <see cref="Stage"/>; vanilla's own users run up to 0.7.</summary>
+  internal const double Order = 0.5;
+
   private readonly ICoreClientAPI _capi;
   private readonly HandAssemblyControl _control;
   private readonly HandAssemblyHudDialog _hud;
   private readonly HandAssemblyCapGhost _capGhost = new();
   private readonly Dictionary<MeshData, MeshRef> _fitMeshes = [];
+  private readonly Dictionary<int, MultiTextureMeshRef> _ghosts = [];
   private readonly Matrixf _model = new();
 
   private bool _hudShown;
@@ -30,11 +37,11 @@ internal sealed class HandAssemblyClient : IRenderer {
     _hud = new HandAssemblyHudDialog(capi);
     capi.Input.InWorldAction += OnAction;
     capi.Event.RegisterGameTickListener(_ => Refresh(), RecomputeMs);
-    capi.Event.RegisterRenderer(this, EnumRenderStage.Opaque, "handassembly");
+    capi.Event.RegisterRenderer(this, Stage, "handassembly");
     capi.Event.LeaveWorld += Clear;
   }
 
-  public double RenderOrder => 0.5;
+  public double RenderOrder => Order;
 
   public int RenderRange => 24;
 
@@ -408,6 +415,20 @@ internal sealed class HandAssemblyClient : IRenderer {
     render.GlToggleBlend(false);
   }
 
+  /// <summary>The mesh of <paramref name="block"/> as the world draws it: <c>block.Shape</c> with the variant's rotation, never <c>ShapeInventory</c>.</summary>
+  internal static MeshData GhostMesh(ITesselatorAPI tesselator, Block block) {
+    tesselator.TesselateBlock(block, out MeshData mesh);
+    return mesh;
+  }
+
+  private MultiTextureMeshRef Ghost(Block block) {
+    if (!_ghosts.TryGetValue(block.Id, out MultiTextureMeshRef? uploaded))
+      _ghosts[block.Id] = uploaded = _capi.Render.UploadMultiTextureMesh(
+        GhostMesh(_capi.Tesselator, block)
+      );
+    return uploaded;
+  }
+
   private void DrawGhost(EntityPlayer entity) {
     if (
       _control.Shown is not { } shown
@@ -430,7 +451,7 @@ internal sealed class HandAssemblyClient : IRenderer {
     DrawMarks(shader, shown, x, y, z);
     DrawProjected(
       shader,
-      _capi.TesselatorManager.GetDefaultBlockMeshRef(shown.Block),
+      Ghost(shown.Block),
       GhostColor(shown.Block.GetColor(_capi, cell), _control.Short),
       x,
       y,
@@ -467,7 +488,7 @@ internal sealed class HandAssemblyClient : IRenderer {
   }
 
   public void Dispose() {
-    _capi.Event.UnregisterRenderer(this, EnumRenderStage.Opaque);
+    _capi.Event.UnregisterRenderer(this, Stage);
     foreach (MeshRef? ring in _rings)
       ring?.Dispose();
     _white?.Dispose();
@@ -475,6 +496,9 @@ internal sealed class HandAssemblyClient : IRenderer {
     foreach (MeshRef uploaded in _fitMeshes.Values)
       uploaded.Dispose();
     _fitMeshes.Clear();
+    foreach (MultiTextureMeshRef ghost in _ghosts.Values)
+      ghost.Dispose();
+    _ghosts.Clear();
     _hud.Dispose();
   }
 }
