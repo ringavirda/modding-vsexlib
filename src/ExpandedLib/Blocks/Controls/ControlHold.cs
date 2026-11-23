@@ -113,9 +113,11 @@ public static class ControlHold {
       || BlockControls.Find(principal, latch)?.Track == null
     )
       return false;
-    if (world.Side == EnumAppSide.Server) {
+    if (world.Side == EnumAppSide.Server)
+    {
       BlockSelection? stored = controls.HandUsingBlockSel;
-      if (stored.Position.Equals(cellSel.Position)) {
+      if (stored.Position.Equals(cellSel.Position))
+      {
         controls.HandUsingBlockSel = null!;
         return false;
       }
@@ -190,7 +192,8 @@ public static class ControlHold {
   }
 
 #if GAME_GE_1_22
-  private static BlockSelection WithId(BlockSelection sel, string id) {
+  private static BlockSelection WithId(BlockSelection sel, string id)
+  {
     BlockSelection copy = sel.Clone();
     copy.SelectionBoxId = id;
     return copy;
@@ -202,7 +205,8 @@ public static class ControlHold {
     BlockPos principalPos,
     IPlayer player,
     string latch
-  ) {
+  )
+  {
     if (player.Entity is not { } body)
       return false;
     Vec3d origin = body.Pos.XYZ.Add(body.LocalEyePos);
@@ -236,7 +240,8 @@ public static class ControlHold {
     double x2,
     double y2,
     double z2
-  ) {
+  )
+  {
     double near = 0;
     double far = double.PositiveInfinity;
     return Slab(origin.X, dir.X, x1, x2, ref near, ref far)
@@ -251,7 +256,8 @@ public static class ControlHold {
     double hi,
     ref double near,
     ref double far
-  ) {
+  )
+  {
     if (System.Math.Abs(d) < 1e-12)
       return o >= lo && o <= hi;
     double a = (lo - o) / d;

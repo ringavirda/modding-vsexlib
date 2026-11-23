@@ -545,15 +545,32 @@ public class StructureFillerBehaviorTests {
   public void A_filler_cancel_ends_like_the_principals(
     EnumItemUseCancelReason reason
   ) {
-    var w = NewWorldWithMegastructure(out BlockPos principal, out BlockPos[] footprint, cancelMega: true);
+    var w = NewWorldWithMegastructure(
+      out BlockPos principal,
+      out BlockPos[] footprint,
+      cancelMega: true
+    );
     var mega = (CancelMega)w.GetBlock(principal);
     var player = w.Player();
 
-    bool direct = mega.OnBlockInteractCancel(0.4f, w.World, player.Player, Selection(principal), reason);
+    bool direct = mega.OnBlockInteractCancel(
+      0.4f,
+      w.World,
+      player.Player,
+      Selection(principal),
+      reason
+    );
     var onPrincipal = mega.Cancels.Single();
     mega.Cancels.Clear();
     BlockPos cell = footprint[0];
-    bool viaFiller = w.GetBlock(cell).OnBlockInteractCancel(0.4f, w.World, player.Player, Selection(cell), reason);
+    bool viaFiller = w.GetBlock(cell)
+      .OnBlockInteractCancel(
+        0.4f,
+        w.World,
+        player.Player,
+        Selection(cell),
+        reason
+      );
 
     Assert.Equal(direct, viaFiller);
     var onFiller = Assert.Single(mega.Cancels);
@@ -733,7 +750,10 @@ public class StructureFillerBehaviorTests {
 
   /// <summary>A megablock whose cancel is recorded and answers false, as a constructable principal's does not.</summary>
   private sealed class CancelMega : BlockFilledMegastructure {
-    public readonly List<(BlockPos Pos, EnumItemUseCancelReason Reason)> Cancels = [];
+    public readonly List<(
+      BlockPos Pos,
+      EnumItemUseCancelReason Reason
+    )> Cancels = [];
 
     public override int StructureAngle => 0;
 

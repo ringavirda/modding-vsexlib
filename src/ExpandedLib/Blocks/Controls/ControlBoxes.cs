@@ -166,9 +166,10 @@ public static class ControlBoxes {
     float z2 = System.Math.Min(box.Z2 - north.Z, 1f);
     if (x1 >= x2 || y1 >= y2 || z1 >= z2)
       return null;
-    return ExOrientation.RotateBoxes([new Cuboidf(x1, y1, z1, x2, y2, z2)], angle)[
-      0
-    ];
+    return ExOrientation.RotateBoxes(
+      [new Cuboidf(x1, y1, z1, x2, y2, z2)],
+      angle
+    )[0];
   }
 
   private static Cuboidf[] WithTracked(
@@ -182,7 +183,10 @@ public static class ControlBoxes {
       return selection;
     var all = new List<Cuboidf>(selection);
     foreach (BlockControl control in BlockControls.Of(principal)) {
-      if (control.Track == null || StateOf(entity, control.Id) == ControlState.Hidden)
+      if (
+        control.Track == null
+        || StateOf(entity, control.Id) == ControlState.Hidden
+      )
         continue;
       if (ClipToCell(TrackedAt(control, entity), north, angle) is { } clipped)
         all.Add(WithId(clipped, control.Id));
@@ -213,7 +217,12 @@ public static class ControlBoxes {
     var boxes = new List<Cuboidf>();
     AddPieces(boxes, own?.Boxes, id, new Vec3i(0, 0, 0));
     if (principal is IFillerHost host)
-      foreach (KeyValuePair<(int, int, int), CellBoxes> row in TableOf(principal, host).North) {
+      foreach (
+        KeyValuePair<(int, int, int), CellBoxes> row in TableOf(
+          principal,
+          host
+        ).North
+      ) {
         Vec3i off = ExOrientation.RotateOffset(
           row.Key.Item1,
           row.Key.Item2,
@@ -439,7 +448,8 @@ public static class ControlBoxes {
     Block block,
     IBlockAccessor accessor,
     BlockPos pos
-  ) {
+  )
+  {
     PlacedCell? cell = PlacedFor(block, out int angle);
     if (cell == null)
       return null;
