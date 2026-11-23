@@ -476,6 +476,9 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Sense.get -> int
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.SetFreewheeling(bool freewheeling, float inputSpeed) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Sign.get -> int
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.SlipTorque(float relativeSpeed) -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Take(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int sense) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.TakesLine.get -> bool
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.TakesLine.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Thrown.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Thrown.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.To.get -> ExpandedLib.Networks.NodeKey
