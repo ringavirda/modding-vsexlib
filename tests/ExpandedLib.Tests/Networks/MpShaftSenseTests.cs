@@ -156,6 +156,24 @@ public class MpShaftSenseTests {
     }
   }
 
+  // Fails when Read drops the drawn sense from DrawnSpeedRadS.
+  [Fact]
+  public void The_drawn_speed_follows_the_drawn_sense() {
+    var (w, _) = Branch();
+    using (w) {
+      Tick(w, A, 3);
+      var run = Run(w, A);
+
+      var before = run.Read(NodeKey.Centre(J));
+      var past = run.Read(NodeKey.Centre(B));
+
+      Assert.True(before.SpeedRadS > 0f);
+      Assert.Equal(before.SpeedRadS, before.DrawnSpeedRadS);
+      Assert.True(past.SpeedRadS > 0f);
+      Assert.Equal(-past.SpeedRadS, past.DrawnSpeedRadS);
+    }
+  }
+
   // Fails when BuildJoints leaves _anchorTopology as it was, so a rebuilt store with the same topology count keeps the old senses.
   [Fact]
   public void The_sense_reverses_with_the_through_end() {
