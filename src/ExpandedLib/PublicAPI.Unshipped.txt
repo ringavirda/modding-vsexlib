@@ -64,7 +64,32 @@ ExpandedLib.Blocks.BEBehaviorClipActions.SetTarget(string! clip, float fraction)
 ExpandedLib.Blocks.BlockControl
 ExpandedLib.Blocks.BlockControl.AlsoIds.get -> string![]!
 ExpandedLib.Blocks.BlockControl.AlsoIds.init -> void
-ExpandedLib.Blocks.BlockControl.BlockControl(string! Id, string! Kind, string![]! AlsoIds, int Stage = 0) -> void
+ExpandedLib.Blocks.BlockControl.BlockControl(string! Id, string! Kind, string![]! AlsoIds, int Stage = 0, ExpandedLib.Blocks.ControlTrack? Track = null) -> void
+ExpandedLib.Blocks.BlockControl.Track.get -> ExpandedLib.Blocks.ControlTrack?
+ExpandedLib.Blocks.BlockControl.Track.init -> void
+ExpandedLib.Blocks.IControlPose
+ExpandedLib.Blocks.IControlPose.ControlPose.get -> (string! Clip, float Frame)?
+ExpandedLib.Blocks.ControlTrack
+ExpandedLib.Blocks.ControlTrack.BoxAt(string? clip, float frame) -> Vintagestory.API.MathTools.Cuboidf!
+ExpandedLib.Blocks.ControlTrack.Clips.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Blocks.ControlTrackKey[]!>!
+ExpandedLib.Blocks.ControlTrack.Clips.init -> void
+ExpandedLib.Blocks.ControlTrack.ControlTrack(Vintagestory.API.MathTools.Cuboidf! Rest, System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Blocks.ControlTrackKey[]!>! Clips) -> void
+ExpandedLib.Blocks.ControlTrack.Rest.get -> Vintagestory.API.MathTools.Cuboidf!
+ExpandedLib.Blocks.ControlTrack.Rest.init -> void
+ExpandedLib.Blocks.ControlTrackKey
+ExpandedLib.Blocks.ControlTrackKey.Box.get -> Vintagestory.API.MathTools.Cuboidf!
+ExpandedLib.Blocks.ControlTrackKey.Box.init -> void
+ExpandedLib.Blocks.ControlTrackKey.ControlTrackKey() -> void
+ExpandedLib.Blocks.ControlTrackKey.ControlTrackKey(float Frame, Vintagestory.API.MathTools.Cuboidf! Box) -> void
+ExpandedLib.Blocks.ControlTrackKey.Frame.get -> float
+ExpandedLib.Blocks.ControlTrackKey.Frame.init -> void
+ExpandedLib.Blocks.ControlHold
+const ExpandedLib.Blocks.ControlHold.AimGraceVoxels = 1 -> float
+const ExpandedLib.Blocks.ControlHold.ClickToleranceVoxels = 1.5 -> float
+static ExpandedLib.Blocks.ControlHold.Keeps(Vintagestory.API.Common.Block! principal, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! principalPos, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! sel) -> bool
+static ExpandedLib.Blocks.ControlHold.Latched(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! sel) -> string?
+static ExpandedLib.Blocks.ControlHold.Relatch(Vintagestory.API.Common.Block! principal, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.MathTools.BlockPos! principalPos, Vintagestory.API.Common.BlockSelection! cellSel, Vintagestory.API.Common.EnumItemUseCancelReason reason) -> bool
+override ExpandedLib.Structures.BlockStructureFiller.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
 ExpandedLib.Blocks.BlockControl.Id.get -> string!
 ExpandedLib.Blocks.BlockControl.Id.init -> void
 ExpandedLib.Blocks.BlockControl.Kind.get -> string!
