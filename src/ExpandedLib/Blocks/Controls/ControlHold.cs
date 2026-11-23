@@ -4,12 +4,8 @@ using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Blocks;
 
-/// <summary>
-/// Keeps a held click on a tracked control on that control while its box moves: validates the click that
-/// starts it, latches the hold on the control's box id, and refuses the game's cancel when the aim only slipped
-/// across a cell boundary. Every member answers as if the hold stands on 1.21 and earlier, where boxes carry no
-/// id: <c>Keeps</c> is true and <c>Relatch</c> false.
-/// </summary>
+/// <summary>Keeps a held click on a tracked control on that control while its box moves. Before 1.22, where
+/// boxes carry no id, <c>Keeps</c> is true and <c>Relatch</c> false.</summary>
 public static class ControlHold {
   /// <summary>How far, in voxels (1/16 block) on each face, a click may lie outside a tracked control's box
   /// at the server's pose and still count. Covers the frames the box moves between the client's last sync and
