@@ -271,6 +271,22 @@ public sealed class ExBlockDef : IExDef {
     return this;
   }
 
+  /// <summary>Names the texture key the break particles take their colour from (<c>particlesTextureCode</c>).
+  /// Without it the game takes the face's key, else the first of the block's own textures, and a block with
+  /// no textures bursts colourless. The key must be one of the block's textures, set by <c>Texture</c> or
+  /// <c>TextureByType</c>.</summary>
+  /// <param name="key">A key of the block's <c>textures</c>.</param>
+  public ExBlockDef ParticleTexture(string key) =>
+    Set("particlesTextureCode", key);
+
+  /// <summary>Adds the texture <paramref name="key"/> -&gt; <paramref name="baseTexture"/> to
+  /// <c>textures</c> and names it as the particle colour (<see cref="ParticleTexture(string)"/>). Pick a key the
+  /// block's shape does not use, so the texture draws nothing.</summary>
+  /// <param name="key">A new key of the block's <c>textures</c>.</param>
+  /// <param name="baseTexture">The texture, e.g. <c>game:block/metal/ingot/iron</c>.</param>
+  public ExBlockDef ParticleTexture(string key, string baseTexture) =>
+    Texture(key, baseTexture).ParticleTexture(key);
+
   /// <summary>Shorthand for <c>Texture("all", baseTexture)</c>.</summary>
   public ExBlockDef TextureAll(string baseTexture) =>
     Texture("all", baseTexture);
@@ -463,6 +479,72 @@ public sealed class ExBlockDef : IExDef {
       "game:block/anvil",
       "game:walk/stone"
     );
+
+  /// <summary>Fills each of <c>sounds.place</c>, <c>break</c>, <c>hit</c> and <c>walk</c> that the def sets
+  /// neither plainly nor by type from its <c>blockmaterial</c>, as vanilla's blocks of that material carry them:
+  /// Metal, Ceramic, Stone and Ore (no place), Wood, Gravel and Soil. Another or no material leaves the def
+  /// as it is.</summary>
+  public ExBlockDef SoundsFromMaterial() {
+    if ((string?)_root["blockmaterial"] is not { } material)
+      return this;
+    (string? Place, string? Break, string? Hit, string? Walk)? set =
+      material switch {
+        "Metal" => (
+          "game:block/chute",
+          "game:block/chute",
+          "game:block/chute",
+          "game:walk/stone"
+        ),
+        "Ceramic" => (
+          "game:block/ceramicplace",
+          "game:block/ceramicbreak",
+          "game:block/ceramichit",
+          "game:walk/stone"
+        ),
+        "Stone" or "Ore" => (
+          null,
+          "game:block/rock-break-pickaxe",
+          "game:block/rock-hit-pickaxe",
+          "game:walk/stone"
+        ),
+        "Wood" => (
+          "game:block/planks",
+          "game:block/planks",
+          "game:block/planks",
+          "game:walk/wood"
+        ),
+        "Gravel" => (
+          "game:block/gravel",
+          "game:block/gravel",
+          "game:block/gravel",
+          "game:walk/gravel"
+        ),
+        "Soil" => (
+          "game:block/dirt",
+          "game:block/dirt",
+          "game:block/dirt",
+          "game:walk/grass"
+        ),
+        _ => null,
+      };
+    if (set is not { } sounds)
+      return this;
+    SoundIfAbsent("place", sounds.Place);
+    SoundIfAbsent("break", sounds.Break);
+    SoundIfAbsent("hit", sounds.Hit);
+    SoundIfAbsent("walk", sounds.Walk);
+    return this;
+  }
+
+  private void SoundIfAbsent(string type, string? assetPath) {
+    if (assetPath == null)
+      return;
+    if (_root["sounds"] is JObject sounds) {
+      if (sounds.ContainsKey(type) || sounds.ContainsKey(type + "ByType"))
+        return;
+    }
+    Sound(type, assetPath);
+  }
 
   /// <summary>Adds a per-tool hit/break sound override under <c>sounds.byTool.{tool}</c>.</summary>
   public ExBlockDef SoundByTool(EnumTool tool, string hit, string breakSound) {

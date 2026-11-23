@@ -660,4 +660,61 @@ public class ExBlockDefTests {
       .Create("d", "c")
       .RootKeyByType("combustiblepropsbytype", "*-raw", 1);
   }
+
+  // Fails when SoundsFromMaterial overwrites a sound the def already set.
+  [Fact]
+  public void SoundsFromMaterial_fills_absent_sounds_and_keeps_explicit_ones() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Metal)
+      .Sound("break", "game:block/custom")
+      .SoundsFromMaterial()
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/custom", (string?)sounds["break"]);
+    Assert.NotNull(sounds["hit"]);
+    Assert.Equal("game:walk/stone", (string?)sounds["walk"]);
+  }
+
+  // Fails when SoundsFromMaterial ignores a breakByType map.
+  [Fact]
+  public void SoundsFromMaterial_respects_a_byType_sound() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Wood)
+      .SoundByType("break", "*-a", "game:block/snow")
+      .SoundsFromMaterial()
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Null(sounds["break"]);
+    Assert.Equal("game:block/planks", (string?)sounds["hit"]);
+  }
+
+  // Fails when an unknown material gets sounds.
+  [Fact]
+  public void SoundsFromMaterial_leaves_an_unknown_material_alone() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Plant)
+      .SoundsFromMaterial()
+      .ToJson();
+    Assert.Null(json["sounds"]);
+  }
+
+  // Fails when ParticleTexture does not write particlesTextureCode.
+  [Fact]
+  public void ParticleTexture_names_the_key_and_optionally_defines_it() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .ParticleTexture("mainmaterial", "game:block/metal/ingot/iron")
+      .ToJson();
+
+    Assert.Equal("mainmaterial", (string?)json["particlesTextureCode"]);
+    Assert.Equal(
+      "game:block/metal/ingot/iron",
+      (string?)json["textures"]!["mainmaterial"]!["base"]
+    );
+  }
 }
