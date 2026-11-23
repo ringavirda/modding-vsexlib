@@ -25,9 +25,8 @@ public static class BeltMesh {
   private readonly record struct Sample(
     float Cu,
     float Cv,
-    float Radius,
-    float Angle,
-    float HalfStep
+    float Inner,
+    float Angle
   );
 
   /// <summary>The angle the strap wraps round each rim, in radians.</summary>
@@ -140,9 +139,12 @@ public static class BeltMesh {
       1,
       (int)MathF.Ceiling(wrap / (MathF.Tau / SegmentsPerTurn) - 1e-4f)
     );
-    float half = wrap / segments / 2f;
-    for (int i = 0; i <= segments; i++)
-      path.Add(new Sample(cu, cv, rim, start + wrap * i / segments, half));
+    float step = wrap / segments;
+    float chordRadius = rim / MathF.Cos(step / 2f);
+    path.Add(new Sample(cu, cv, rim, start));
+    for (int i = 0; i < segments; i++)
+      path.Add(new Sample(cu, cv, chordRadius, start + step * (i + 0.5f)));
+    path.Add(new Sample(cu, cv, rim, start + wrap));
   }
 
   private static (float, float) InPlane(
@@ -157,18 +159,12 @@ public static class BeltMesh {
       _ => (x, y),
     };
 
-  // Inner-face radius at a sample: the chord to the next sample is tangent to the rim.
-  private static float InnerRadius(Sample s) =>
-    s.Radius / MathF.Cos(s.HalfStep);
-
-  private static (float, float) InnerPoint(Sample s) {
-    float r = InnerRadius(s);
-    return (s.Cu + r * MathF.Cos(s.Angle), s.Cv + r * MathF.Sin(s.Angle));
-  }
+  private static (float, float) InnerPoint(Sample s) =>
+    (s.Cu + s.Inner * MathF.Cos(s.Angle), s.Cv + s.Inner * MathF.Sin(s.Angle));
 
   // The four corners of the strap's cross-section at one path sample, in blocks.
   private static Vec3f[] Section(EnumAxis axis, Sample sample) {
-    float inner = InnerRadius(sample);
+    float inner = sample.Inner;
     float outer = inner + StrapThickness;
     float cos = MathF.Cos(sample.Angle),
       sin = MathF.Sin(sample.Angle);

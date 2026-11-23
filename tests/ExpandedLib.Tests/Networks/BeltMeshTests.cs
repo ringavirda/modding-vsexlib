@@ -248,6 +248,16 @@ public class BeltMeshTests {
   }
 
   [Fact]
+  public void Size_1_strap_between_floor_shafts_stays_within_its_cell_row() {
+    const float rim = 7.7463f / 16f;
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, new Vec3i(0, 0, 3), rim, rim);
+
+    Vec3f[] vs = Vertices(mesh);
+    Assert.All(vs, v => Assert.InRange(v.Y, 0f, 1f));
+    Assert.Equal(rim + BeltMesh.StrapThickness, vs.Max(v => v.Y) - 0.5f, 1e-5f);
+  }
+
+  [Fact]
   public void Size_1_strap_stays_inside_its_cell_row() {
     MeshData mesh = BeltMesh.Build(
       EnumAxis.X,
