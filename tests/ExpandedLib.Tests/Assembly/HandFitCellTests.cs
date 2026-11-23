@@ -197,6 +197,82 @@ public class HandFitCellTests {
 
   #endregion
 
+  #region Refusal
+
+  // Fails when OfCell drops the plan on a code: the refused fit loses its plan, its ghost and its refusal.
+  [Fact]
+  public void A_refused_cell_fit_keeps_its_ghost_in_the_refused_colour() {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+    HandAssemblyControl control = scene.Control(out _, out _);
+
+    control.Refresh(scene.World.World, scene.Player.Player, scene.Aim);
+
+    Assert.Equal(Filler, control.FitAt);
+    Assert.NotNull(control.FitCell);
+    Assert.Equal("testrefused", control.FitCell.Refusal);
+    Assert.Equal("testrefused", control.FitRefusal);
+    Assert.True(control.Short);
+    Assert.Equal(
+      ProjectionColors.Refused,
+      HandAssemblyClient.GhostColor(0, control.Short)
+    );
+  }
+
+  // Fails when Press sends the cell fit while FitRefusal is set.
+  [Fact]
+  public void A_press_on_a_refused_cell_fit_shows_the_code_and_sends_nothing() {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+    HandAssemblyControl control = scene.Control(
+      out HandAssemblyControlTests.SentPackets channel,
+      out List<string> refusals
+    );
+
+    Assert.True(
+      control.Press(scene.World.World, scene.Player.Player, scene.Aim, true)
+    );
+
+    Assert.Equal(["testrefused"], refusals);
+    Assert.Empty(channel.Sent);
+  }
+
+  // Keeps today's drop of a null plan; no mutation of its own beyond the aim-keeping test's.
+  [Fact]
+  public void A_null_plan_with_a_code_still_drops_the_aim() {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+    scene.Post.PlansNothing = true;
+    HandAssemblyControl control = scene.Control(out _, out _);
+
+    control.Refresh(scene.World.World, scene.Player.Player, scene.Aim);
+
+    Assert.Null(control.FitAt);
+    Assert.Null(control.FitCell);
+    Assert.Null(control.FitRefusal);
+  }
+
+  #endregion
+
+  #region Server
+
+  // Fails when FitCell reads only a null plan as a refusal: the refused fit is made and spends the held item.
+  [Fact]
+  public void The_server_refuses_a_refused_cell_fit_and_spends_nothing() {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+
+    Assert.Equal("testrefused", scene.Fit()?.Code);
+
+    Assert.False(scene.Post.Fitted);
+    Assert.Equal(3, scene.Player.ActiveSlot.StackSize);
+    Assert.Equal(10, scene.Carried(scene.Bolt));
+    Assert.Equal(3, scene.Carried(scene.Washer));
+    Assert.Equal(0, scene.Wear);
+  }
+
+  #endregion
+
   private sealed class CellScene {
     private CellScene(int washers) {
       World = new TestWorld();
@@ -256,6 +332,24 @@ public class HandFitCellTests {
           Spec.Replace("\"perFit\":2", $"\"perFit\":2,\"takeOff\":\"{tool}\"")
         )
       );
+
+    public BlockSelection Aim =>
+      new() {
+        Position = Filler,
+        Face = BlockFacing.UP,
+        HitPosition = new Vec3d(0.5, 0.5, 0.5),
+      };
+
+    public HandAssemblyControl Control(
+      out HandAssemblyControlTests.SentPackets channel,
+      out List<string> refusals
+    ) {
+      var sent = new HandAssemblyControlTests.SentPackets();
+      var shown = new List<string>();
+      channel = sent;
+      refusals = shown;
+      return new HandAssemblyControl(sent, (code, _) => shown.Add(code));
+    }
 
     public static CellScene Standing(int washers = 3) => new(washers);
 
@@ -320,6 +414,8 @@ public class HandFitCellTests {
     public string CompanionCode = "test:washer";
     public int CompanionCount = 2;
     public string? RemovalTool;
+    public string? RefusedCode;
+    public bool PlansNothing;
     public HandFitPoint? PlannedAt;
     public readonly IReadOnlyList<HandFitMesh> Meshes =
     [
@@ -334,7 +430,9 @@ public class HandFitCellTests {
       out string? failureCode
     ) {
       PlannedAt = at;
-      failureCode = null;
+      failureCode = RefusedCode;
+      if (PlansNothing)
+        return null;
       return new HandFitPlan(
         [new HandFitCompanion(CompanionCode, CompanionCount)],
         2

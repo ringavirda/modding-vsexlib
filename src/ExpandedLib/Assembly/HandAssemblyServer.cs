@@ -777,6 +777,8 @@ internal static class HandAssemblyServer {
       || HandAssemblySpec.Of(accessor.GetBlock(cell)) is not { } spec
     )
       return Refusal(why ?? NoFit);
+    if (aim.Refusal != null)
+      return Refusal(aim.Refusal);
 
     bool creative = HandAssemblyGate.IsCreative(player);
     ItemSlot toolSlot = player.Entity.LeftHandItemSlot;
@@ -830,6 +832,8 @@ internal static class HandAssemblyServer {
     BlockPos cell,
     HandFitAim.Cell aim
   ) {
+    if (aim.Refusal != null)
+      return Refusal(aim.Refusal);
     if (HandAssemblySpec.Of(aim.PrincipalBlock) is not { } spec)
       return Refusal(NoFit);
 

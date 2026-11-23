@@ -9,8 +9,8 @@ public interface IHandFitTarget {
   /// <param name="accessor">The accessor of the world the block stands in.</param>
   /// <param name="pos">The cell of the placed block.</param>
   /// <param name="held">The stack in the player's main hand; never null, count at least 1.</param>
-  /// <param name="failureCode">When the result is null, the placement failure code the player is shown, without the <c>game:placefailure-</c> prefix; null otherwise.</param>
-  /// <returns>The block that would stand at <paramref name="pos"/>, or null when the held item does not fit here.</returns>
+  /// <param name="failureCode">The placement failure code the player is shown, without the <c>game:placefailure-</c> prefix. With a null result it names why the item does not fit here. With a block it refuses the fit: the block is shown as a ghost in the refused colour with the code, and the fit is never made. Null when the fit is accepted.</param>
+  /// <returns>The block that would stand at <paramref name="pos"/>, or null when the held item does not fit here and no ghost is shown.</returns>
   Block? FitResult(
     IBlockAccessor accessor,
     BlockPos pos,

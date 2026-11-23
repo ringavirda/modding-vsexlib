@@ -133,7 +133,10 @@ internal sealed class HandAssemblyClient : IRenderer {
         plan?.Companions.Select(c =>
             (HandAssemblyServer.ItemName(_capi.World, c.Code, null), c.Count)
           )
-          .ToList()
+          .ToList(),
+        _control.FitRefusal is { } refusal
+          ? HandAssemblyServer.Line(null, refusal)
+          : null
       )
     );
   }
