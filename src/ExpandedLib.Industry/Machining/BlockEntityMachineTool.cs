@@ -229,14 +229,15 @@ public abstract class BlockEntityMachineTool
     );
   }
 
-  /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block, and leaves the block's own
-  /// mesh to be drawn. The piece after a cut is drawn at the anchor of the step whose job yields it. Adds nothing when
-  /// the work slot is empty, no anchor applies or the kind declares a spindle, whose piece a block-entity renderer draws.</summary>
-  /// <returns>Always false.</returns>
+  /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block. The piece after a cut is
+  /// drawn at the anchor of the step whose job yields it. Adds nothing when the work slot
+  /// is empty, no anchor applies or the kind declares a spindle, whose piece a block-entity renderer draws.</summary>
+  /// <returns>The behaviours' answer: true leaves the block's own mesh out of the chunk while an animator draws it.</returns>
   public override bool OnTesselation(
     ITerrainMeshPool mesher,
     ITesselatorAPI tesselator
   ) {
+    bool skip = base.OnTesselation(mesher, tesselator);
     if (
       Api is ICoreClientAPI capi
       && MachineToolRenderer.DrawsInChunk(Kind)
@@ -259,7 +260,7 @@ public abstract class BlockEntityMachineTool
         )
       );
     }
-    return false;
+    return skip;
   }
 
   private MachineAnchor? MountAnchor(ItemStack piece) {
