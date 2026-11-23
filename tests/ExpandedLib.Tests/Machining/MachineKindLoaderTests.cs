@@ -15,7 +15,7 @@ public class MachineKindLoaderTests {
     {
       "schema": 1,
       "kinds": [
-        { "code": "test:lathe", "ratedSpeed": 4, "standing": 2.5, "fixture": true,
+        { "code": "test:lathe", "ratedSpeed": 4, "standing": 2.5,
           "anchors": { "chuck": { "origin": [1, 2, 3], "rotation": [0, 90, 0], "scale": 0.5 } },
           "steps": {
             "turn": { "motion": "rotary", "power": 360, "tooling": "cutter", "anchor": "chuck",
@@ -184,7 +184,6 @@ public class MachineKindLoaderTests {
 
     Assert.Equal(4f, kind!.RatedSpeed);
     Assert.Equal(2.5f, kind.StandingNm);
-    Assert.True(kind.Fixture);
     MachineKindStep turn = kind.StepOf("turn")!;
     Assert.Equal(CutMotion.Rotary, turn.Motion);
     Assert.Equal(360f, turn.Power);
@@ -273,7 +272,7 @@ public class MachineKindLoaderTests {
     MachineKindRegistry registry = Registry(Lathe);
     var other = new MachineKindSet(
       1,
-      [new MachineKind("test:lathe", 9f, 0f, false, [], [])]
+      [new MachineKind("test:lathe", 9f, 0f, [], [])]
     );
 
     Assert.Contains("test:lathe", Assert.Single(registry.Contribute(other)));

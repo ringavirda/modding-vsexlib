@@ -23,7 +23,7 @@ public sealed record MachiningHand(string Machine, string Recipe);
 /// <param name="Energy">Energy the cut takes, J, or null to derive it from the removed mass and the material.</param>
 /// <param name="MinTier">Temper floor of the fitted tool. 0 when any will do.</param>
 /// <param name="Wear">Points of wear the job costs its fitted tool. At least 0.</param>
-/// <param name="Fixture">Exact code of an item the job needs present and never consumes, or null.</param>
+/// <param name="Fixture">Exact code of the diagram item that picks this job among several on one input when held in the off hand, never consumed, or null.</param>
 /// <param name="Machines">Machine kind codes the job is limited to; empty offers it at every kind with the step.</param>
 /// <param name="Byproducts">What the job leaves besides its output.</param>
 /// <param name="Hand">The bench route that does the same job, or null.</param>

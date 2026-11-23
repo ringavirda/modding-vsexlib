@@ -24,8 +24,9 @@ namespace ExpandedLib.Industry.Machining;
 /// <remarks>
 /// A kind that declares <see cref="MachineFeed.Held"/> feed, the default, cuts only while a player holds its feed control
 /// through <see cref="Hold"/>; a <see cref="MachineFeed.Self"/> kind is started and stopped.
-/// Slots: work 0, tool 1, chips 2 (take-only) and, when the kind declares a fixture, fixture 3. The work slot
-/// holds one piece. The run is read at <see cref="DriveCell"/> through <see cref="ReadDrive"/>.
+/// Slots: work 0, tool 1, chips 2 (take-only). The work slot holds one piece. An input with several jobs waits
+/// mounted until <see cref="Hold"/> finds a diagram of one of them in the holding player's off hand; that diagram
+/// fixes the job for the piece. The run is read at <see cref="DriveCell"/> through <see cref="ReadDrive"/>.
 /// Each tick credits its real seconds times the calendar's speed of time and speed multiplier; an unloaded chunk runs no
 /// tick and a calendar jump adds no seconds, so neither credits, and a world with no calendar credits nothing.
 /// </remarks>
@@ -41,9 +42,6 @@ public abstract class BlockEntityMachineTool
   /// <summary>Slot index of the chips: byproducts and a worn tool's drop. Take-only.</summary>
   public const int ChipsSlot = 2;
 
-  /// <summary>Slot index of the fixture, present only when the kind declares one.</summary>
-  public const int FixtureSlot = 3;
-
   // Real milliseconds between ticks; a tick credits its own real seconds scaled to game seconds.
   private const int TickMs = 250;
 
@@ -56,7 +54,7 @@ public abstract class BlockEntityMachineTool
   private readonly Dictionary<string, long> _holds = [];
   private string? _piece;
   private string? _step;
-  private string? _fixture;
+  private string? _diagram;
   private double _joules;
   private MountedPieceRenderer? _pieceRenderer;
   private MachineCutVerdict _verdict;
@@ -133,8 +131,6 @@ public abstract class BlockEntityMachineTool
         MachineSlotSpec.Input(stack => MachineTool.KindOf(stack) != null),
         MachineSlotSpec.Output(),
       ];
-      if (Kind?.Fixture == true)
-        specs.Add(MachineSlotSpec.AnyInput());
       return [.. specs];
     }
   }
@@ -145,7 +141,7 @@ public abstract class BlockEntityMachineTool
       .Bool("toolCutting", () => _cutting, v => _cutting = v)
       .String("toolPiece", () => _piece, v => _piece = v)
       .String("toolStep", () => _step, v => _step = v)
-      .String("toolFixture", () => _fixture, v => _fixture = v)
+      .String("toolDiagram", () => _diagram, v => _diagram = v)
       .Double("toolJoules", () => _joules, v => _joules = v)
       .Enum("toolVerdict", () => _verdict, v => _verdict = v);
 
@@ -335,18 +331,22 @@ public abstract class BlockEntityMachineTool
   }
 
   /// <summary>Begins or refreshes <paramref name="playerUid"/>'s hold on the feed control of a held kind and engages
-  /// the machine. The hold lapses on the cut tick once <see cref="HoldLapseMs"/> pass without a refresh. Holds are not
+  /// the machine. When the mounted input has several jobs and none is fixed yet, a diagram of one of them in the
+  /// player's off hand fixes it for this piece; the diagram stays with the player. The hold lapses on the cut tick once <see cref="HoldLapseMs"/> pass without a refresh. Holds are not
   /// saved. Does nothing on a self-fed kind or a block that names no declared kind. Server side.</summary>
   /// <param name="playerUid">Unique id of the holding player.</param>
   public void Hold(string playerUid) {
     if (Kind is not { Feed: MachineFeed.Held } || Api is null)
       return;
     _holds[playerUid] = Api.World.ElapsedMilliseconds;
-    if (_running)
-      return;
-    _running = true;
-    SyncPiece();
-    MarkDirty();
+    bool changed = SyncPiece();
+    changed |= FixDiagram(playerUid);
+    if (!_running) {
+      _running = true;
+      changed = true;
+    }
+    if (changed)
+      MarkDirty();
   }
 
   /// <summary>Ends <paramref name="playerUid"/>'s hold; the machine disengages with the last one and keeps its joules.
@@ -403,17 +403,89 @@ public abstract class BlockEntityMachineTool
     string? code = Inventory[WorkSlot].Itemstack?.Collectible?.Code?.ToString();
     if (code is null || Kind is not { } kind)
       return (null, null);
-    string? fixture = kind.Fixture
-      ? Inventory[FixtureSlot].Itemstack?.Collectible?.Code?.ToString()
-      : null;
     foreach (MachineKindStep step in kind.Steps) {
-      MachiningJob? job =
-        Jobs.Job(step.Step, code, fixture)
-        ?? Jobs.JobsFor(step.Step, code).FirstOrDefault();
-      if (job is not null && MachineCut.OffersTo(job, kind))
-        return (job, step);
+      List<MachiningJob> offered = OfferedJobs(kind, step.Step, code);
+      if (offered.Count == 0)
+        continue;
+      MachiningJob job =
+        offered.Count == 1
+          ? offered[0]
+          : offered.FirstOrDefault(j => SameCode(j.Fixture, _diagram))
+            ?? offered.FirstOrDefault(j => j.Fixture is null)
+            ?? offered[0];
+      return (job, step);
     }
     return (null, null);
+  }
+
+  private List<MachiningJob> OfferedJobs(
+    MachineKind kind,
+    string? step,
+    string? code
+  ) => [.. Jobs.JobsFor(step, code).Where(j => MachineCut.OffersTo(j, kind))];
+
+  private static bool SameCode(string? a, string? b) =>
+    a is not null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+  private bool DiagramMet(MachiningJob? job, MachineKind kind) =>
+    job?.Fixture is null
+    || SameCode(job.Fixture, _diagram)
+    || OfferedJobs(kind, job.Step, job.Input).Count == 1;
+
+  private bool FixDiagram(string playerUid) {
+    if (
+      _diagram is not null
+      || Kind is not { } kind
+      || Inventory[WorkSlot].Itemstack?.Collectible?.Code?.ToString()
+        is not { } code
+    )
+      return false;
+    string? held = Api
+      .World.PlayerByUid(playerUid)
+      ?.Entity?.LeftHandItemSlot?.Itemstack?.Collectible?.Code?.ToString();
+    if (held is null)
+      return false;
+    foreach (MachineKindStep step in kind.Steps) {
+      List<MachiningJob> offered = OfferedJobs(kind, step.Step, code);
+      if (offered.Count == 0)
+        continue;
+      if (
+        offered.Count > 1
+        && offered.FirstOrDefault(j => SameCode(j.Fixture, held)) is { } pick
+      ) {
+        _diagram = pick.Fixture;
+        _joules = 0d;
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  /// <summary>The names of the diagrams one of which the player must hold in the off hand for the mounted piece's cut to begin.</summary>
+  /// <returns>The names, one per job; empty when the work slot is empty, the piece has no job here, one job or a job already fixed.</returns>
+  public IReadOnlyList<string> DiagramsNeeded() {
+    if (
+      _diagram is not null
+      || Kind is not { } kind
+      || Inventory[WorkSlot].Itemstack?.Collectible?.Code?.ToString()
+        is not { } code
+    )
+      return [];
+    foreach (MachineKindStep step in kind.Steps) {
+      List<MachiningJob> offered = OfferedJobs(kind, step.Step, code);
+      if (offered.Count == 0)
+        continue;
+      return offered.Count < 2
+        ? []
+        :
+        [
+          .. offered
+            .Where(j => j.Fixture is not null)
+            .Select(j => Stack(j.Fixture!, 1)?.GetName() ?? j.Fixture!),
+        ];
+    }
+    return [];
   }
 
   private MachineToolSpec? ToolSpec() =>
@@ -435,19 +507,11 @@ public abstract class BlockEntityMachineTool
     MachineKindStep? step,
     float speed
   ) {
-    bool fixture =
-      job?.Fixture is { } code
-      && kind.Fixture
-      && string.Equals(
-        Inventory[FixtureSlot].Itemstack?.Collectible?.Code?.ToString(),
-        code,
-        StringComparison.OrdinalIgnoreCase
-      );
     return MachineCut.Verdict(
       job,
       kind,
       ToolSpec(),
-      fixture,
+      DiagramMet(job, kind),
       job is null || ChipsAccept(job.Byproducts),
       speed
     );
@@ -456,20 +520,18 @@ public abstract class BlockEntityMachineTool
   private bool SyncPiece() {
     string? piece = Inventory[WorkSlot]
       .Itemstack?.Collectible?.Code?.ToString();
-    (MachiningJob? job, MachineKindStep? kindStep) = CurrentJob();
-    string? step = kindStep?.Step;
-    string? fixture = job?.Fixture;
-    if (piece == _piece && step == _step && fixture == _fixture)
+    string? step = CurrentJob().Step?.Step;
+    if (piece == _piece && step == _step)
       return false;
     _piece = piece;
     _step = step;
-    _fixture = fixture;
+    _diagram = null;
     _joules = 0d;
     return true;
   }
 
   private void OnSlotModified(int slot) {
-    if ((slot == WorkSlot || slot == FixtureSlot) && SyncPiece())
+    if (slot == WorkSlot && SyncPiece())
       MarkDirty(true);
   }
 
@@ -558,9 +620,8 @@ public abstract class BlockEntityMachineTool
     if (MachineToolWear.Apply(Inventory[ToolSlot], job.Wear) is { } spent)
       PutInChips(spent);
     _piece = result.Collectible.Code.ToString();
-    (MachiningJob? next, MachineKindStep? nextStep) = CurrentJob();
-    _step = nextStep?.Step;
-    _fixture = next?.Fixture;
+    _step = CurrentJob().Step?.Step;
+    _diagram = null;
     _joules = 0d;
   }
 
@@ -675,7 +736,7 @@ public abstract class BlockEntityMachineTool
       ),
       MachineCutVerdict.NoFixture => Lang.Get(
         "exlib:machine-tool-info-nofixture",
-        Stack(job.Fixture!, 1)?.GetName() ?? job.Fixture
+        string.Join(" / ", DiagramsNeeded())
       ),
       MachineCutVerdict.ChipsFull => Lang.Get("exlib:machine-tool-info-chips"),
       MachineCutVerdict.NoDrive => Lang.Get("exlib:machine-tool-info-nodrive"),

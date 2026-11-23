@@ -930,7 +930,7 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     MachineKindRegistry.Shared.Contribute(
       new MachineKindSet(
         MachineKindSet.CurrentSchema,
-        [new MachineKind("walk:lathe", 4f, 0f, false, [], [])]
+        [new MachineKind("walk:lathe", 4f, 0f, [], [])]
       )
     );
     MachiningJobRegistry.Shared.Contribute(

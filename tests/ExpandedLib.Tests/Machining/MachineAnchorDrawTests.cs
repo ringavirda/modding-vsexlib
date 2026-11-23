@@ -113,7 +113,6 @@ public sealed class MachineAnchorDrawTests : IDisposable
       "drawfix:lathe",
       10f,
       0f,
-      false,
       [Table, Side, End],
       [
         new MachineKindStep(

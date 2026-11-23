@@ -71,7 +71,6 @@ public enum MachineFeed {
 /// <param name="Code">Domain-qualified code, e.g. <c>iiex:lathe</c>; one namespace across mods.</param>
 /// <param name="RatedSpeed">Port speed at which each step's power is delivered, rad/s. Above 0.</param>
 /// <param name="StandingNm">Torque the machine costs while engaged, N*m. 0 or more.</param>
-/// <param name="Fixture">Whether the machine has a fixture slot.</param>
 /// <param name="Anchors">The mount points, by name.</param>
 /// <param name="Steps">The steps it does, in declaration order.</param>
 /// <param name="Feed">Whether a player must hold the feed control for the cut to run. Defaults to <see cref="MachineFeed.Held"/>.</param>
@@ -81,7 +80,6 @@ public sealed record MachineKind(
   string Code,
   float RatedSpeed,
   float StandingNm,
-  bool Fixture,
   IReadOnlyList<MachineAnchor> Anchors,
   IReadOnlyList<MachineKindStep> Steps,
   MachineFeed Feed = MachineFeed.Held,
@@ -118,7 +116,6 @@ public sealed record MachineKind(
     string.Equals(Code, other.Code, StringComparison.OrdinalIgnoreCase)
     && RatedSpeed == other.RatedSpeed
     && StandingNm == other.StandingNm
-    && Fixture == other.Fixture
     && Feed == other.Feed
     && Anchors.SequenceEqual(other.Anchors)
     && Steps.SequenceEqual(other.Steps)

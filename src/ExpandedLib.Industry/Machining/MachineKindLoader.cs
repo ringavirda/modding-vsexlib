@@ -21,7 +21,6 @@ internal sealed class MachineKindLoader
     "code",
     "ratedSpeed",
     "standing",
-    "fixture",
     "feed",
     "anchors",
     "steps",

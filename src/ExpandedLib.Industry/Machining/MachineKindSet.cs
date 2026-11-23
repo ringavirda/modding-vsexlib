@@ -199,7 +199,6 @@ public sealed record MachineKindSet(
           code,
           ratedSpeed,
           standing,
-          kindNode["fixture"].AsBool(false),
           anchors,
           steps,
           feed,
