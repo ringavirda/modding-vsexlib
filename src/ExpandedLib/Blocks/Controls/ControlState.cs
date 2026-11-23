@@ -25,6 +25,14 @@ public interface IControlStates {
   ControlState? StateOf(string controlId);
 }
 
+/// <summary>Implemented by a principal's block entity to name the pose its tracked controls stand in, so their
+/// selection boxes follow the drawing.</summary>
+public interface IControlPose {
+  /// <summary>The clip and frame the machine is posed at, or null at rest. Read on physics threads through the
+  /// box lookups, so it must read synced state only and must not block or mutate.</summary>
+  (string Clip, float Frame)? ControlPose { get; }
+}
+
 /// <summary>Implemented by a principal's block entity to answer the collision of its cells from the entity's
 /// state, for a body whose shape follows its contents. The answer replaces the cell's row collision; the
 /// selection stays the row's.</summary>

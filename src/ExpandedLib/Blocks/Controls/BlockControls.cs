@@ -13,11 +13,15 @@ namespace ExpandedLib.Blocks;
 /// <param name="AlsoIds">Ids a click on this control's box may also act as, in the order they are tried.</param>
 /// <param name="Stage">The construction stage that builds the control's part; 0 when it stands from the
 /// start. The control is hidden while the stage is above the completed one.</param>
+/// <param name="Track">The box of a control that moves with the machine's pose, null for a control whose boxes are
+/// fixed rows of its cells. A tracked control keeps no box in those rows; <see cref="ControlBoxes"/> composes it
+/// from the principal's <see cref="IControlPose"/>.</param>
 public sealed record BlockControl(
   string Id,
   string Kind,
   string[] AlsoIds,
-  int Stage = 0
+  int Stage = 0,
+  ControlTrack? Track = null
 );
 
 /// <summary>Reads a block's <c>attributes.controls</c> table.</summary>
