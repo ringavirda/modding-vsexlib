@@ -345,6 +345,19 @@ public class SetupAssemblyStepTests {
     Assert.Contains("takes \"face\"", e.Message);
   }
 
+  // Fails when the takeoff step holds the fit tool of a piece that names a take-off tool: the wrench is then refused and the step fails.
+  [Fact]
+  public void TakeOffStep_HoldsTheTakeOffToolTheSpecNames() {
+    Exception? failure = Record.Exception(() =>
+      BuildInline(
+        "[{ \"place\": { \"code\": \"setupasm:keyed-straight-we\", \"at\": [0, 0, 0], \"face\": \"u\", \"arms\": \"ew\" } },"
+          + " { \"takeoff\": { \"at\": [0, 0, 0] } }]"
+      )
+    );
+
+    Assert.Null(failure);
+  }
+
   private static readonly string FitFixturePath = Path.Combine(
     RepoPaths.Root,
     "tests",

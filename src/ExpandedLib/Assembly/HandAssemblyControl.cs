@@ -205,7 +205,7 @@ internal sealed class HandAssemblyControl {
     } else if (
         selection != null
         && HandAssemblySpec.Of(accessor.GetBlock(selection.Position)) is { } aimed
-        && HandAssemblyServer.HoldsTool(main, aimed.Tool)
+        && HandAssemblyServer.HoldsTool(main, aimed.TakeOffTool)
         && IsFixed(accessor, selection.Position)
       ) {
       _takeOff = selection.Position.Copy();
@@ -335,7 +335,7 @@ internal sealed class HandAssemblyControl {
       || HandAssemblySpec.Of(accessor.GetBlock(principal)) is not { } spec
       || target.FittedAt(accessor, principal, new HandFitPoint(pos, _hit))
         is not { } removal
-      || !HandAssemblyServer.HoldsTool(main, removal.Tool ?? spec.Tool)
+      || !HandAssemblyServer.HoldsTool(main, removal.Tool ?? spec.TakeOffTool)
     )
       return false;
     _takeOff = pos.Copy();

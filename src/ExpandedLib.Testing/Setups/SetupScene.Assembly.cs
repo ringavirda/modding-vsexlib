@@ -117,9 +117,9 @@ public sealed partial class SetupScene
       )
         is { Tool: { } tool }
     )
-      spec = spec with { Tool = tool };
+      spec = spec with { TakeOff = tool };
     Dictionary<string, int> before = ExCarried.Totals(Player.Player);
-    Player.Hold(ToolFor(step.Path, spec));
+    Player.Hold(ToolFor(step.Path, spec with { Tool = spec.TakeOffTool }));
     bool sneaking = Player.Sneaking;
     Player.Sneaking = true;
     AssemblyResult? refused;

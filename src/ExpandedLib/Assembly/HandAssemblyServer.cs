@@ -262,10 +262,10 @@ internal static class HandAssemblyServer {
 
     bool creative = HandAssemblyGate.IsCreative(player);
     ItemSlot toolSlot = player.InventoryManager.ActiveHotbarSlot;
-    if (!creative && !HoldsTool(toolSlot, spec.Tool))
+    if (!creative && !HoldsTool(toolSlot, spec.TakeOffTool))
       return Refusal(
         NeedsToolMain,
-        ToolNoun(world, spec.Tool, LanguageOf(player))
+        ToolNoun(world, spec.TakeOffTool, LanguageOf(player))
       );
     if (!player.Entity.Controls.Sneak)
       return Refusal(Fixed);
@@ -332,7 +332,7 @@ internal static class HandAssemblyServer {
     var at = new HandFitPoint(cell, new Vec3d(take.HitX, take.HitY, take.HitZ));
     if (target.FittedAt(accessor, principal, at) is not { } removal)
       return Refusal(NotFixed);
-    string tool = removal.Tool ?? spec.Tool;
+    string tool = removal.Tool ?? spec.TakeOffTool;
     if (!creative && !HoldsTool(toolSlot, tool))
       return Refusal(NeedsToolMain, ToolNoun(world, tool, LanguageOf(player)));
     if (!player.Entity.Controls.Sneak)

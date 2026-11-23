@@ -165,6 +165,22 @@ public class HandFitCellTests {
     Assert.False(scene.Post.Fitted);
   }
 
+  // Fails when a fitted part whose removal names no tool is taken off with the fit's tool, not the spec's take-off tool.
+  [Fact]
+  public void FitTakeOff_WithoutItsOwnToolWantsTheTakeOffTool() {
+    var scene = CellScene.Fitted();
+    scene.SpecTakeOff("test:crowbar-*");
+    scene.World.RegisterItem("test:crowbar-iron").Durability = 100;
+
+    Assert.Equal(
+      HandAssemblyServer.NeedsToolMain,
+      scene.TakeOff(withTool: true, tool: "test:hammer-iron")!.Code
+    );
+    Assert.True(scene.Post.Fitted);
+    Assert.Null(scene.TakeOff(withTool: true, tool: "test:crowbar-iron"));
+    Assert.False(scene.Post.Fitted);
+  }
+
   // Fails when the tool in the main hand is not required: a take-off with the tool elsewhere changes nothing.
   [Fact]
   public void FitTakeOff_RefusedWithoutTool() {
@@ -233,6 +249,14 @@ public class HandFitCellTests {
         JToken.Parse(Spec.Replace("test:wrench-*", tool))
       );
 
+    /// <summary>Gives the principal's block a take-off tool apart from its fit tool.</summary>
+    public void SpecTakeOff(string tool) =>
+      Post.Attributes = new JsonObject(
+        JToken.Parse(
+          Spec.Replace("\"perFit\":2", $"\"perFit\":2,\"takeOff\":\"{tool}\"")
+        )
+      );
+
     public static CellScene Standing(int washers = 3) => new(washers);
 
     /// <summary>A scene after a fit on the filler: shaft 2 held, 8 bolts, 1 washer carried, the target holding the part.</summary>
@@ -267,7 +291,10 @@ public class HandFitCellTests {
     public AssemblyResult? TakeOff(bool withTool = true, string? tool = null) {
       Player.Sneaking = true;
       Player.Hotbar[3].Itemstack = new ItemStack(
-        tool == null ? Wrench : World.RegisterItem(tool)
+        tool == null
+          ? Wrench
+          : World.World.GetItem(new AssetLocation(tool))
+            ?? World.RegisterItem(tool)
       );
       Player.Select(withTool ? 3 : 0);
       return HandAssemblyServer.TakeOff(
