@@ -111,7 +111,7 @@ ExpandedLib.Blocks.ClipPose.Frame = 0 -> ExpandedLib.Blocks.ClipPose
 ExpandedLib.Blocks.ClipPose.Lock = 3 -> ExpandedLib.Blocks.ClipPose
 ExpandedLib.Blocks.ClipPose.Play = 1 -> ExpandedLib.Blocks.ClipPose
 ExpandedLib.Blocks.ClipPose.Run = 2 -> ExpandedLib.Blocks.ClipPose
-ExpandedLib.Blocks.ConstructedAnimator.ConstructedAnimator(Vintagestory.API.Common.BlockEntity! be, System.Func<string!>? cacheKey = null, System.Action<Vintagestory.GameContent.BlockEntityAnimationUtil!, Vintagestory.API.Client.MeshData!>? onAnimatorBuilt = null, System.Func<Vintagestory.API.Client.ITexPositionSource?>? texSource = null, System.Func<string![]?, string![]?>? composeElements = null) -> void
+ExpandedLib.Blocks.ConstructedAnimator.ConstructedAnimator(Vintagestory.API.Common.BlockEntity! be, System.Func<string!>? cacheKey = null, System.Action<Vintagestory.GameContent.BlockEntityAnimationUtil!, Vintagestory.API.Client.MeshData!>? onAnimatorBuilt = null, System.Func<Vintagestory.API.Client.ITexPositionSource?>? texSource = null, System.Func<string![]?, string![]?>? composeElements = null, System.Func<string![]?>? hideElements = null) -> void
 ExpandedLib.Blocks.ConstructedAnimator.Initialize(System.Action? repose = null) -> void
 ExpandedLib.Blocks.ControlBox
 ExpandedLib.Blocks.ControlBox.Box.get -> Vintagestory.API.MathTools.Cuboidf!
