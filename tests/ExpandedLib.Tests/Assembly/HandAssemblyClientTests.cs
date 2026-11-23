@@ -130,6 +130,13 @@ public class HandAssemblyClientTests {
 
   #region The ghost's mesh and stage
 
+  // Fails when the ghost is drawn at an earlier stage or order than vanilla's after-OIT renderers.
+  [Fact]
+  public void Ghost_DrawsAfterOitAndAfterVanillasUsers() {
+    Assert.Equal(EnumRenderStage.AfterOIT, HandAssemblyClient.Stage);
+    Assert.True(HandAssemblyClient.Order > 0.7);
+  }
+
 #if GAME_GE_1_22
   private const string BarJson =
     "{\"textures\":{\"all\":\"t:block/x\"},\"elements\":[{\"name\":\"bar\",\"from\":[7,0,0],\"to\":[9,2,16],"

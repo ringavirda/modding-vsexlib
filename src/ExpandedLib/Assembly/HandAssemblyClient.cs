@@ -14,10 +14,10 @@ internal sealed class HandAssemblyClient : IRenderer {
   private const int RecomputeMs = 100;
 
   /// <summary>The stage the ghosts and rings draw at, on the composed scene.</summary>
-  internal const EnumRenderStage Stage = EnumRenderStage.Opaque;
+  internal const EnumRenderStage Stage = EnumRenderStage.AfterOIT;
 
   /// <summary>The order within <see cref="Stage"/>; vanilla's own users run up to 0.7.</summary>
-  internal const double Order = 0.5;
+  internal const double Order = 0.9;
 
   private readonly ICoreClientAPI _capi;
   private readonly HandAssemblyControl _control;
