@@ -10,15 +10,20 @@ namespace ExpandedLib.Assembling;
 /// <param name="PerJoint">Count of <paramref name="Fastener"/> items one joint spends, at least 1.</param>
 /// <param name="Cap">Item code of the cap held in the main hand, with the tool in the off hand, to close an open crossing of the part, wildcards allowed; null when the part takes no cap.</param>
 /// <param name="PerFit">Count of <paramref name="Fastener"/> items one fit onto the placed part spends through <see cref="IHandFitTarget"/>; 0 for a fit that spends none, though it still asks the tool.</param>
+/// <param name="TakeOff">Item code of the tool held in the main hand to take the part off, wildcards allowed; null, the default, for <paramref name="Tool"/>. Caps are not parts: a cap fits and comes off with <paramref name="Tool"/>.</param>
 public sealed record HandAssemblySpec(
   string Tool,
   string Fastener,
   int PerJoint,
   string? Cap = null,
-  int PerFit = 0
+  int PerFit = 0,
+  string? TakeOff = null
 ) {
   /// <summary>The attribute key the spec is stored under.</summary>
   public const string AttributeKey = "handAssembly";
+
+  /// <summary>The tool held in the main hand to take a part off: <see cref="TakeOff"/> when set, else <see cref="Tool"/>.</summary>
+  public string TakeOffTool => TakeOff ?? Tool;
 
   /// <summary>Reads the spec a block declares.</summary>
   /// <param name="block">The block to read; its <c>Attributes</c> may be null.</param>
@@ -33,20 +38,23 @@ public sealed record HandAssemblySpec(
     if (string.IsNullOrEmpty(tool) || string.IsNullOrEmpty(fastener))
       return null;
     string? cap = attribute["cap"].AsString();
+    string? takeOff = attribute["takeOff"].AsString();
     return new HandAssemblySpec(
       tool,
       fastener,
       attribute["perJoint"].AsInt(1),
       string.IsNullOrEmpty(cap) ? null : cap,
-      attribute["perFit"].AsInt(0)
+      attribute["perFit"].AsInt(0),
+      string.IsNullOrEmpty(takeOff) ? null : takeOff
     );
   }
 
   /// <summary>One stack per registered item the tool pattern matches, for interaction-help icons. Computed once per pattern and world, then read from the world's object cache.</summary>
   /// <param name="world">The world whose items are matched.</param>
+  /// <param name="pattern">Item code of the tool, wildcards allowed.</param>
   /// <returns>The stacks; empty when no item matches.</returns>
-  internal ItemStack[] ToolStacks(IWorldAccessor world) {
-    string key = "exlib:handAssemblyTool:" + Tool;
+  internal static ItemStack[] ToolStacks(IWorldAccessor world, string pattern) {
+    string key = "exlib:handAssemblyTool:" + pattern;
     if (
       world.Api.ObjectCache.TryGetValue(key, out object? cached)
       && cached is ItemStack[] stacks
@@ -57,7 +65,8 @@ public sealed record HandAssemblySpec(
     [
       .. world
         .Items.Where(i =>
-          i is { Code: not null } && WildcardUtil.Match(Tool, i.Code.ToString())
+          i is { Code: not null }
+          && WildcardUtil.Match(pattern, i.Code.ToString())
         )
         .Select(i => new ItemStack(i)),
     ];

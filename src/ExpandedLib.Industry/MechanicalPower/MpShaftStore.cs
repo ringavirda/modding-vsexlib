@@ -58,6 +58,11 @@ internal sealed partial class MpShaftStore {
 
   private readonly Dictionary<(int, int), int> _edgeIndex = [];
 
+  /// <summary>The nodes of joint <paramref name="edge"/> and the face each crosses on its own cell, null for a link joint.</summary>
+  internal (int A, int B, BlockFacing? FaceA, BlockFacing? FaceB) EdgeAt(
+    int edge
+  ) => (_edges[edge].A, _edges[edge].B, _ends[edge].FaceA, _ends[edge].FaceB);
+
   public int NodeCount => _nodes;
 
   public int GroupCount => _groups;
@@ -436,10 +441,16 @@ internal sealed partial class MpShaftStore {
   }
 
   /// <summary>Declares the node's drive for the next step.</summary>
-  /// <param name="torqueNm">Drive torque at the node's present speed, N*m; negative values count as 0.</param>
+  /// <param name="torqueNm">Drive torque at the node's present speed taken in <paramref name="sense"/>, N*m; negative values count as 0.</param>
   /// <param name="slope">Change of drive torque per rad/s of node speed, zero or negative.</param>
-  public void SetDrive(int node, float torqueNm, float slope = 0f) {
-    _drive[node] = MathF.Max(0f, torqueNm);
+  /// <param name="sense">+1 to drive the node forward, -1 to drive it backward; any value below 0 reads as -1.</param>
+  public void SetDrive(
+    int node,
+    float torqueNm,
+    float slope = 0f,
+    int sense = 1
+  ) {
+    _drive[node] = (sense < 0 ? -1f : 1f) * MathF.Max(0f, torqueNm);
     _driveSlope[node] = MathF.Min(0f, slope);
     _driveRest[node] = _drive[node] - _driveSlope[node] * NodeSpeed(node);
   }

@@ -44,6 +44,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private NodeKey?[] _anchors = [];
   private float[] _sentSpeed = [];
   private int _anchorTopology = -1;
+  private float[] _drawn = [];
   private int _sendTicks;
 
   /// <summary>Overrides <c>MpShaftFailure</c> for this run when set.</summary>
@@ -206,16 +207,73 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (_anchors[g] is not { } least || AnchorOrder(key, least) < 0)
         _anchors[g] = key;
     }
+    _drawn = DrawnSenses(world);
     foreach (var (key, node) in Store.Nodes)
       EntityOf(world, key.Pos)
         ?.GetBehavior<BEBehaviorTurningParts>()
         ?.SetRun(
           key.Slot,
           _anchors[Store.GroupOf(node)]!.Value,
-          Store.RatioOf(node)
+          Store.RatioOf(node) * _drawn[node]
         );
     _anchorTopology = Store.Topology;
     _sendTicks = AngleSendTicks;
+  }
+
+  // The drawn sense of each node against its run's anchor, by a walk over the store's joints from the anchor; the first sense a node is reached with stands.
+  private float[] DrawnSenses(IBlockAccessor world) {
+    var keys = new NodeKey[Store.NodeCount];
+    foreach (var (key, node) in Store.Nodes)
+      keys[node] = key;
+    var around = new List<(int Far, BlockFacing? Own, BlockFacing? Theirs)>[
+      keys.Length
+    ];
+    for (int n = 0; n < keys.Length; n++)
+      around[n] = [];
+    for (int e = 0; e < Store.EdgeCount; e++) {
+      var (a, b, faceA, faceB) = Store.EdgeAt(e);
+      around[a].Add((b, faceA, faceB));
+      around[b].Add((a, faceB, faceA));
+    }
+    var drawn = new float[keys.Length];
+    var queue = new Queue<int>();
+    foreach (var anchor in _anchors.Where(a => a != null)) {
+      int start = Store.IndexOf(anchor!.Value);
+      drawn[start] = 1f;
+      queue.Enqueue(start);
+    }
+    while (queue.Count > 0) {
+      int node = queue.Dequeue();
+      foreach (
+        var (far, own, theirs) in around[node]
+          .OrderBy(j => keys[j.Far], Comparer<NodeKey>.Create(AnchorOrder))
+      ) {
+        if (drawn[far] != 0f)
+          continue;
+        drawn[far] =
+          drawn[node]
+          * SenseAcross(world, keys[node], own)
+          * SenseAcross(world, keys[far], theirs);
+        queue.Enqueue(far);
+      }
+    }
+    for (int n = 0; n < drawn.Length; n++)
+      if (drawn[n] == 0f)
+        drawn[n] = 1f;
+    return drawn;
+  }
+
+  private static int SenseAcross(
+    IBlockAccessor world,
+    NodeKey key,
+    BlockFacing? face
+  ) {
+    if (face == null || EntityOf(world, key.Pos) is not { } be)
+      return 1;
+    var sense =
+      be as IMpEnergySense
+      ?? be.Behaviors.OfType<IMpEnergySense>().FirstOrDefault();
+    return sense != null && sense.SenseAt(key.Slot, face) < 0 ? -1 : 1;
   }
 
   /// <summary>The block entity that answers for the node at <paramref name="pos"/>: the principal's when the cell is a structure filler hosting the node, otherwise the cell's own.</summary>
@@ -235,6 +293,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   }
 
   private void SetNodeData(IBlockAccessor world) {
+    if (_anchorTopology != Store.Topology)
+      RefreshAnchors(world);
     foreach (var (edge, link) in _links) {
       int output = Store.IndexOf(link.To);
       float ratio = Store.RatioOf(output);
@@ -266,10 +326,14 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       var producer =
         be as IMpEnergyProducer
         ?? be?.Behaviors?.OfType<IMpEnergyProducer>().FirstOrDefault();
+      int sense = (producer?.DriveSense ?? 1) < 0 ? -1 : 1;
+      if (_drawn[node] < 0f)
+        sense = -sense;
       Store.SetDrive(
         node,
-        producer?.DriveTorque(w) ?? 0f,
-        producer?.DriveSlope(w) ?? 0f
+        producer?.DriveTorque(sense * w) ?? 0f,
+        producer?.DriveSlope(sense * w) ?? 0f,
+        sense
       );
       Store.SetLoad(
         node,
@@ -502,6 +566,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       pos => NetworkMembership.Resolve(world, pos, NetworkType),
       pos => MpShaftJoints.LinksOf(world, pos)
     );
+    _anchorTopology = -1;
     _built.Clear();
     var apart = new HashSet<NodeKey>();
     foreach (var cell in NodeKeys.Select(k => k.Pos).Distinct())
