@@ -736,6 +736,22 @@ public class ExBlockDefTests {
     Assert.Equal("game:block/custom", (string?)sounds["hit"]);
   }
 
+  // Fails when a plain sound of another class survives on a material whose set has no sound for that key.
+  [Fact]
+  public void SoundsFromMaterial_replacing_drops_a_place_the_set_lacks() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Sound("place", "game:block/anvil")
+      .SoundsFromMaterial("Stone", true)
+      .ToJson();
+
+    Assert.Null(json["sounds"]!["place"]);
+    Assert.Equal(
+      "game:block/rock-break-pickaxe",
+      (string?)json["sounds"]!["break"]
+    );
+  }
+
   // Fails when a byTool entry of another class stays, or one of the material's class is removed.
   [Fact]
   public void SoundsFromMaterial_replacing_removes_byTool_of_another_class() {

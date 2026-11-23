@@ -498,7 +498,7 @@ public sealed class ExBlockDef : IExDef {
 
   /// <summary>As <see cref="SoundsFromMaterial(string)"/>; with <paramref name="replaceOtherClasses"/> a plain
   /// sound or <c>sounds.byTool</c> entry of another material's class (metal, ceramic, stone, wood, gravel, soil) is
-  /// replaced or removed; by-type sounds, sounds of no class and keys the set lacks stay, and Ceramic keeps the
+  /// replaced or removed; by-type sounds and sounds of no class stay, and Ceramic keeps the
   /// rock sounds under <c>byTool.Pickaxe</c>.</summary>
   /// <param name="material">An <c>EnumBlockMaterial</c> name, as in <see cref="SoundsFromMaterial(string)"/>.</param>
   /// <param name="replaceOtherClasses">True to replace and remove sounds of another class, false to only fill
@@ -550,7 +550,7 @@ public sealed class ExBlockDef : IExDef {
     if (set is not { } sounds)
       return this;
     if (replaceOtherClasses)
-      DropOtherClasses(material, sounds);
+      DropOtherClasses(material);
     SoundIfAbsent("place", sounds.Place);
     SoundIfAbsent("break", sounds.Break);
     SoundIfAbsent("hit", sounds.Hit);
@@ -558,28 +558,13 @@ public sealed class ExBlockDef : IExDef {
     return this;
   }
 
-  // Removes the plain sounds the set replaces and the byTool entries of another class.
-  private void DropOtherClasses(
-    string material,
-    (string? Place, string? Break, string? Hit, string? Walk) set
-  ) {
+  // Removes the plain sounds and the byTool entries of another class.
+  private void DropOtherClasses(string material) {
     if (_root["sounds"] is not JObject sounds)
       return;
     var allowed = SoundClass(material);
-    foreach (
-      var (type, replacement) in new[]
-      {
-        ("place", set.Place),
-        ("break", set.Break),
-        ("hit", set.Hit),
-        ("walk", set.Walk),
-      }
-    )
-      if (
-        replacement != null
-        && (string?)sounds[type] is { } own
-        && IsOtherClass(own, allowed, false)
-      )
+    foreach (string type in new[] { "place", "break", "hit", "walk" })
+      if ((string?)sounds[type] is { } own && IsOtherClass(own, allowed, false))
         sounds.Remove(type);
     if (sounds["byTool"] is not JObject tools)
       return;
