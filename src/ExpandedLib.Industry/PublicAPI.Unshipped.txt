@@ -1008,3 +1008,7 @@ ExpandedLib.Industry.Casting.MoldSpec.BoxesPerPiece.get -> Vintagestory.API.Math
 ExpandedLib.Industry.Casting.MoldSpec.PressedBoxes(int pressed) -> Vintagestory.API.MathTools.Cuboidf![]!
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.get -> System.Collections.Generic.List<string!>?
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.set -> void
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim) -> float
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.Drive(System.Func<float>? angleRad, float travelPerRad) -> void
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.Phase.get -> float
+static ExpandedLib.Industry.MechanicalPower.BeltRenderer.Travel(float phase, float fromRad, float toRad, float travelPerRad) -> float

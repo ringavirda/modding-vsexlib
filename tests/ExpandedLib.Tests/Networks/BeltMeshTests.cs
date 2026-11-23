@@ -363,4 +363,51 @@ public class BeltMeshTests {
         );
       }
   }
+
+  // Fails when the Y sense is flipped (Y reds) or the driven rim sets the rate (every row reds). Expected: V gained per
+  // radian over the driver's first wrap chord, signed by whether axis x radius runs toward rising V; 1% takes the chord.
+  [Theory]
+  [InlineData(EnumAxis.X, 0, 3, 0)]
+  [InlineData(EnumAxis.Y, 3, 0, 0)]
+  [InlineData(EnumAxis.Z, 3, 0, 0)]
+  public void Travel_per_radian_follows_a_right_hand_turn_of_the_driver(
+    EnumAxis axis,
+    int x,
+    int y,
+    int z
+  ) {
+    Vec3i offset = new(x, y, z);
+    MeshData mesh = BeltMesh.Build(axis, offset, Small, Large);
+    Vec3f[] vs = Vertices(mesh);
+    float[] uv = Uvs(mesh);
+    Vec3f n = axis switch {
+      EnumAxis.X => new Vec3f(1f, 0f, 0f),
+      EnumAxis.Y => new Vec3f(0f, 1f, 0f),
+      _ => new Vec3f(0f, 0f, 1f),
+    };
+    Vec3f centre = new(0.5f, 0.5f, 0.5f);
+    int a = At(1, 0, 0);
+    int b = At(1, 0, 3);
+    Vec3f ra = Flat(vs[a] - centre, n);
+    Vec3f rb = Flat(vs[b] - centre, n);
+    float turn = MathF.Atan2(Dot(n, Cross(ra, rb)), Dot(ra, rb));
+    float sense = MathF.Sign(Dot(Cross(n, ra), vs[b] - vs[a]));
+    float expected = sense * (uv[b * 2 + 1] - uv[a * 2 + 1]) / MathF.Abs(turn);
+
+    float actual = BeltMesh.TravelPerRad(axis, offset, Small, Large);
+
+    Assert.Equal(expected, actual, MathF.Abs(expected) * 0.01f);
+  }
+
+  private static float Dot(Vec3f a, Vec3f b) =>
+    a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+
+  private static Vec3f Cross(Vec3f a, Vec3f b) =>
+    new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+
+  // `v` with its component along the unit `n` removed.
+  private static Vec3f Flat(Vec3f v, Vec3f n) {
+    float along = Dot(v, n);
+    return new Vec3f(v.X - along * n.X, v.Y - along * n.Y, v.Z - along * n.Z);
+  }
 }

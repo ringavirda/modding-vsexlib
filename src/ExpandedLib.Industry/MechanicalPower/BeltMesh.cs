@@ -89,6 +89,55 @@ public static class BeltMesh {
     float driverRim,
     float drivenRim
   ) {
+    (List<Sample> path, float[] along, float scale) = Loop(
+      axis,
+      offset,
+      driverRim,
+      drivenRim
+    );
+
+    MeshData mesh = new(16, 24);
+    for (int i = 0; i < path.Count; i++)
+      AddSegment(
+        mesh,
+        axis,
+        path[i],
+        path[(i + 1) % path.Count],
+        along[i] * scale,
+        along[i + 1] * scale
+      );
+    mesh.Rgba.Fill(byte.MaxValue);
+    return mesh;
+  }
+
+  /// <summary>How far the strap's texture runs as the driving pulley turns: V's texture lengths per radian of a
+  /// right-hand turn of the driving pulley about the shafts' positive axis, the rim speed on the scale
+  /// <see cref="Build"/> lays V at.</summary>
+  /// <param name="axis">The shafts' axis.</param>
+  /// <param name="offset">The driven pulley's cell minus the driving pulley's, as <see cref="Build"/> takes it.</param>
+  /// <param name="driverRim">The driving pulley's drawn rim radius, in blocks; over zero.</param>
+  /// <param name="drivenRim">The driven pulley's drawn rim radius, in blocks; over zero.</param>
+  /// <returns>The driver's rim radius times V's texture lengths per block of belt; positive when such a turn carries
+  /// the strap toward increasing V, negative when against it.</returns>
+  /// <exception cref="ArgumentException">A radius is not over zero, or the pulleys' in-plane distance is at or under the sum of their rim radii.</exception>
+  public static float TravelPerRad(
+    EnumAxis axis,
+    Vec3i offset,
+    float driverRim,
+    float drivenRim
+  ) {
+    float scale = Loop(axis, offset, driverRim, drivenRim).Scale;
+    // V runs counter-clockwise in the (u, v) plane InPlane gives, which is a left-hand turn about +Y.
+    float sense = axis == EnumAxis.Y ? -1f : 1f;
+    return sense * driverRim * scale;
+  }
+
+  private static (List<Sample> Path, float[] Along, float Scale) Loop(
+    EnumAxis axis,
+    Vec3i offset,
+    float driverRim,
+    float drivenRim
+  ) {
     (float du, float dv) = InPlane(axis, offset.X, offset.Y, offset.Z);
     float distance = MathF.Sqrt(du * du + dv * dv);
     float heading = MathF.Atan2(dv, du);
@@ -111,20 +160,7 @@ public static class BeltMesh {
         along[i] + MathF.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
     }
     float tiles = MathF.Max(1f, MathF.Round(along[^1] / TileLength));
-    float scale = tiles / along[^1];
-
-    MeshData mesh = new(16, 24);
-    for (int i = 0; i < path.Count; i++)
-      AddSegment(
-        mesh,
-        axis,
-        path[i],
-        path[(i + 1) % path.Count],
-        along[i] * scale,
-        along[i + 1] * scale
-      );
-    mesh.Rgba.Fill(byte.MaxValue);
-    return mesh;
+    return (path, along, tiles / along[^1]);
   }
 
   private static void AddArc(
