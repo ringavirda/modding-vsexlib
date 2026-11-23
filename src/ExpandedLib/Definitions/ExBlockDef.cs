@@ -482,7 +482,7 @@ public sealed class ExBlockDef : IExDef {
 
   /// <summary>Fills each of <c>sounds.place</c>, <c>break</c>, <c>hit</c> and <c>walk</c> that the def sets
   /// neither plainly nor by type from its <c>blockmaterial</c>, as vanilla's blocks of that material carry them:
-  /// Metal, Ceramic, Stone and Ore (no place), Wood, Gravel and Soil. Another or no material leaves the def
+  /// Metal, Ceramic, Stone and Ore (no place), Wood, Gravel, Sand and Soil. Another or no material leaves the def
   /// as it is.</summary>
   public ExBlockDef SoundsFromMaterial() =>
     (string?)_root["blockmaterial"] is { } material
@@ -491,13 +491,13 @@ public sealed class ExBlockDef : IExDef {
 
   /// <summary>As <see cref="SoundsFromMaterial()"/>, with the sound set of <paramref name="material"/> in place
   /// of the def's <c>blockmaterial</c>: for a block that mines as one material and is made of another.</summary>
-  /// <param name="material">An <c>EnumBlockMaterial</c> name: Metal, Ceramic, Stone, Ore, Wood, Gravel or Soil.
+  /// <param name="material">An <c>EnumBlockMaterial</c> name: Metal, Ceramic, Stone, Ore, Wood, Gravel, Sand or Soil.
   /// Another name leaves the def as it is.</param>
   public ExBlockDef SoundsFromMaterial(string material) =>
     SoundsFromMaterial(material, false);
 
   /// <summary>As <see cref="SoundsFromMaterial(string)"/>; with <paramref name="replaceOtherClasses"/> a plain
-  /// sound or <c>sounds.byTool</c> entry of another material's class (metal, ceramic, stone, wood, gravel, soil) is
+  /// sound or <c>sounds.byTool</c> entry of another material's class (metal, ceramic, stone, wood, gravel, sand, soil) is
   /// replaced or removed; by-type sounds and sounds of no class stay, and Ceramic keeps the
   /// rock sounds under <c>byTool.Pickaxe</c>.</summary>
   /// <param name="material">An <c>EnumBlockMaterial</c> name, as in <see cref="SoundsFromMaterial(string)"/>.</param>
@@ -538,6 +538,12 @@ public sealed class ExBlockDef : IExDef {
           "game:block/gravel",
           "game:block/gravel",
           "game:walk/gravel"
+        ),
+        "Sand" => (
+          "game:block/sand",
+          "game:block/sand",
+          "game:block/sand",
+          "game:walk/sand"
         ),
         "Soil" => (
           "game:block/dirt",
@@ -618,6 +624,8 @@ public sealed class ExBlockDef : IExDef {
     "walk/wood",
     "block/gravel",
     "block/loosegravel",
+    "block/sand",
+    "walk/sand",
     "block/dirt",
     "walk/grass",
     "walk/stone",
@@ -650,6 +658,7 @@ public sealed class ExBlockDef : IExDef {
         "block/loosestone",
         "walk/gravel",
       ],
+      "Sand" => ["block/sand", "walk/sand"],
       "Soil" => ["block/dirt", "walk/grass"],
       _ => [],
     };

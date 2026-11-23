@@ -717,6 +717,22 @@ public class ExBlockDefTests {
     Assert.Equal("game:block/chute", (string?)sounds["place"]);
   }
 
+  // Fails when Sand lacks its own set, or a stone sound survives its replacement.
+  [Fact]
+  public void SoundsFromMaterial_sand_carries_the_sand_set() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Sound("break", "game:block/rock-break-pickaxe")
+      .SoundsFromMaterial("Sand", true)
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/sand", (string?)sounds["place"]);
+    Assert.Equal("game:block/sand", (string?)sounds["break"]);
+    Assert.Equal("game:block/sand", (string?)sounds["hit"]);
+    Assert.Equal("game:walk/sand", (string?)sounds["walk"]);
+  }
+
   // Fails when a plain sound of another class survives, or a sound of the material's own class is replaced.
   [Fact]
   public void SoundsFromMaterial_replacing_swaps_other_classes_and_keeps_own() {
