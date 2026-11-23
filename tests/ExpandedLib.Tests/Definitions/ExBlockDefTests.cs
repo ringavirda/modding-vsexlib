@@ -717,6 +717,67 @@ public class ExBlockDefTests {
     Assert.Equal("game:block/chute", (string?)sounds["place"]);
   }
 
+  // Fails when a plain sound of another class survives, or a sound of the material's own class is replaced.
+  [Fact]
+  public void SoundsFromMaterial_replacing_swaps_other_classes_and_keeps_own() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Sound("place", "game:block/ceramicplace")
+      .Sound("break", "game:block/anvil")
+      .Sound("walk", "game:walk/metal")
+      .Sound("hit", "game:block/custom")
+      .SoundsFromMaterial("Metal", true)
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/chute", (string?)sounds["place"]);
+    Assert.Equal("game:block/anvil", (string?)sounds["break"]);
+    Assert.Equal("game:walk/metal", (string?)sounds["walk"]);
+    Assert.Equal("game:block/custom", (string?)sounds["hit"]);
+  }
+
+  // Fails when a byTool entry of another class stays, or one of the material's class is removed.
+  [Fact]
+  public void SoundsFromMaterial_replacing_removes_byTool_of_another_class() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .SoundByTool(
+        EnumTool.Pickaxe,
+        "game:block/rock-hit-pickaxe",
+        "game:block/rock-break-pickaxe"
+      )
+      .SoundByTool(
+        EnumTool.Axe,
+        "game:block/metal-hit",
+        "game:block/metal-break"
+      )
+      .SoundsFromMaterial("Metal", true)
+      .ToJson();
+
+    var tools = (JObject)json["sounds"]!["byTool"]!;
+    Assert.Null(tools["Pickaxe"]);
+    Assert.NotNull(tools["Axe"]);
+  }
+
+  // Fails when a ceramic block loses its pickaxe rock sounds, or the byTool node is left empty.
+  [Fact]
+  public void SoundsFromMaterial_replacing_keeps_rock_pickaxe_for_ceramic() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .SoundByTool(
+        EnumTool.Pickaxe,
+        "game:block/rock-hit-pickaxe",
+        "game:block/rock-break-pickaxe"
+      )
+      .SoundByTool(EnumTool.Axe, "game:block/planks", "game:block/planks")
+      .SoundsFromMaterial("Ceramic", true)
+      .ToJson();
+
+    var tools = (JObject)json["sounds"]!["byTool"]!;
+    Assert.NotNull(tools["Pickaxe"]);
+    Assert.Null(tools["Axe"]);
+  }
+
   // Fails when ParticleTexture does not write particlesTextureCode.
   [Fact]
   public void ParticleTexture_names_the_key_and_optionally_defines_it() {

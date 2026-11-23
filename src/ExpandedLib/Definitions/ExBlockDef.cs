@@ -493,7 +493,20 @@ public sealed class ExBlockDef : IExDef {
   /// of the def's <c>blockmaterial</c>: for a block that mines as one material and is made of another.</summary>
   /// <param name="material">An <c>EnumBlockMaterial</c> name: Metal, Ceramic, Stone, Ore, Wood, Gravel or Soil.
   /// Another name leaves the def as it is.</param>
-  public ExBlockDef SoundsFromMaterial(string material) {
+  public ExBlockDef SoundsFromMaterial(string material) =>
+    SoundsFromMaterial(material, false);
+
+  /// <summary>As <see cref="SoundsFromMaterial(string)"/>; with <paramref name="replaceOtherClasses"/> a plain
+  /// sound or <c>sounds.byTool</c> entry of another material's class (metal, ceramic, stone, wood, gravel, soil) is
+  /// replaced or removed; by-type sounds, sounds of no class and keys the set lacks stay, and Ceramic keeps the
+  /// rock sounds under <c>byTool.Pickaxe</c>.</summary>
+  /// <param name="material">An <c>EnumBlockMaterial</c> name, as in <see cref="SoundsFromMaterial(string)"/>.</param>
+  /// <param name="replaceOtherClasses">True to replace and remove sounds of another class, false to only fill
+  /// absent ones.</param>
+  public ExBlockDef SoundsFromMaterial(
+    string material,
+    bool replaceOtherClasses
+  ) {
     (string? Place, string? Break, string? Hit, string? Walk)? set =
       material switch {
         "Metal" => (
@@ -536,12 +549,125 @@ public sealed class ExBlockDef : IExDef {
       };
     if (set is not { } sounds)
       return this;
+    if (replaceOtherClasses)
+      DropOtherClasses(material, sounds);
     SoundIfAbsent("place", sounds.Place);
     SoundIfAbsent("break", sounds.Break);
     SoundIfAbsent("hit", sounds.Hit);
     SoundIfAbsent("walk", sounds.Walk);
     return this;
   }
+
+  // Removes the plain sounds the set replaces and the byTool entries of another class.
+  private void DropOtherClasses(
+    string material,
+    (string? Place, string? Break, string? Hit, string? Walk) set
+  ) {
+    if (_root["sounds"] is not JObject sounds)
+      return;
+    var allowed = SoundClass(material);
+    foreach (
+      var (type, replacement) in new[]
+      {
+        ("place", set.Place),
+        ("break", set.Break),
+        ("hit", set.Hit),
+        ("walk", set.Walk),
+      }
+    )
+      if (
+        replacement != null
+        && (string?)sounds[type] is { } own
+        && IsOtherClass(own, allowed, false)
+      )
+        sounds.Remove(type);
+    if (sounds["byTool"] is not JObject tools)
+      return;
+    foreach (var tool in tools.Properties().ToList())
+      if (
+        tool.Value is JObject entry
+        && (
+          IsOtherClass((string?)entry["hit"], allowed, tool.Name == "Pickaxe")
+          || IsOtherClass(
+            (string?)entry["break"],
+            allowed,
+            tool.Name == "Pickaxe"
+          )
+        )
+      )
+        tool.Remove();
+    if (!tools.HasValues)
+      sounds.Remove("byTool");
+  }
+
+  private static bool IsOtherClass(
+    string? assetPath,
+    string[] allowed,
+    bool pickaxe
+  ) {
+    if (assetPath == null)
+      return false;
+    string path = assetPath.StartsWith("game:") ? assetPath[5..] : assetPath;
+    if (
+      pickaxe
+      && allowed.Contains("rock-pickaxe")
+      && path.StartsWith("block/rock-")
+    )
+      return false;
+    if (allowed.Any(path.StartsWith))
+      return false;
+    return AllClasses.Any(path.StartsWith);
+  }
+
+  private static readonly string[] AllClasses =
+  [
+    "block/chute",
+    "block/anvil",
+    "block/metal",
+    "walk/metal",
+    "block/ceramic",
+    "block/rock-",
+    "block/stone",
+    "block/loosestone",
+    "block/planks",
+    "walk/wood",
+    "block/gravel",
+    "block/loosegravel",
+    "block/dirt",
+    "walk/grass",
+    "walk/stone",
+    "walk/gravel",
+  ];
+
+  private static string[] SoundClass(string material) =>
+    material switch {
+      "Metal" =>
+      [
+        "block/chute",
+        "block/anvil",
+        "block/metal",
+        "walk/metal",
+        "walk/stone",
+      ],
+      "Ceramic" => ["block/ceramic", "walk/stone", "rock-pickaxe"],
+      "Stone" or "Ore" =>
+      [
+        "block/rock-",
+        "block/stone",
+        "block/loosestone",
+        "walk/stone",
+      ],
+      "Wood" => ["block/planks", "walk/wood"],
+      "Gravel" =>
+      [
+        "block/gravel",
+        "block/loosegravel",
+        "block/loosestone",
+        "walk/gravel",
+      ],
+      "Soil" => ["block/dirt", "walk/grass"],
+      _ => [],
+    };
 
   private void SoundIfAbsent(string type, string? assetPath) {
     if (assetPath == null)

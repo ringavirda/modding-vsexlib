@@ -941,3 +941,4 @@ ExpandedLib.Definitions.ExBlockDef.ParticleTexture(string! key) -> ExpandedLib.D
 ExpandedLib.Definitions.ExBlockDef.ParticleTexture(string! key, string! baseTexture) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial() -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial(string! material) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial(string! material, bool replaceOtherClasses) -> ExpandedLib.Definitions.ExBlockDef!
