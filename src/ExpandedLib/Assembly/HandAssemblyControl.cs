@@ -115,7 +115,7 @@ internal sealed class HandAssemblyControl {
   /// <summary>The aimed block's assembly spec while a fit is aimed; null otherwise.</summary>
   public HandAssemblySpec? FitSpec { get; private set; }
 
-  /// <summary>The code the target refused the aimed fit with while still answering what it would make; null when no fit is aimed or the target accepts it. The fit is shown as a refused ghost and sends nothing.</summary>
+  /// <summary>The code the target refused the aimed fit with; null when no fit is aimed or the target accepts it. A refused fit sends nothing.</summary>
   public string? FitRefusal { get; private set; }
 
   /// <summary>The refusal code of <see cref="CapFace"/> when the end takes no cap (capped, joined or closed); null when it does.</summary>
@@ -267,9 +267,11 @@ internal sealed class HandAssemblyControl {
           return false;
       } else
         SendFit(world, player);
-    } else if (sneak && _takeOff != null)
+    } else if (sneak && _takeOff != null) {
+      if (_fitRemoval != null && Short)
+        return false;
       Send();
-    else if (sneak && CapFace != null)
+    } else if (sneak && CapFace != null)
       SendCap(world, player);
     else
       return false;

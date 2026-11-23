@@ -348,10 +348,11 @@ internal static class HandAssemblyServer {
         && world.GetItem(new AssetLocation(spec.Fastener)) is { } fastener
       )
         fasteners.Add(new ItemStack(fastener, removal.Fasteners));
-    } else if (TakeFromJoint(accessor, principal, removal.Fasteners) is { } kept) {
-      if (!creative)
-        fasteners.Add(kept);
-    }
+    } else if (
+        !creative
+        && TakeFromJoint(accessor, principal, removal.Fasteners) is { } kept
+      )
+      fasteners.Add(kept);
     List<ItemStack> back = creative
       ? []
       : [.. removal.Parts.Select(p => p.Clone()), .. fasteners];

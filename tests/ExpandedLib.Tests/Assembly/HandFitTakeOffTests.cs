@@ -160,6 +160,94 @@ public class HandFitTakeOffTests {
     Assert.False(state.Fitted);
   }
 
+  // Fails when Press sends or shows anything for a fitted-part take-off the held item cannot make: a sneak click is then eaten with an empty hand or the wrong tool.
+  [Fact]
+  public void A_sneak_click_at_a_fitted_part_without_its_tool_falls_through() {
+    var scene = TakeOffScene.Fitted();
+    BlockSelection aim = TakeOffScene.Aim;
+    var shown = new List<string>();
+
+    scene.Player.Hold(null);
+    var bare = new HandAssemblyControlTests.SentPackets();
+    var emptyHand = new HandAssemblyControl(bare, (code, _) => shown.Add(code));
+    bool eaten = emptyHand.Press(
+      scene.World.World,
+      scene.Player.Player,
+      aim,
+      true
+    );
+
+    scene.Player.Hold(new ItemStack(scene.Wrench));
+    scene.Post.RemovalTool = "test:crowbar-*";
+    var wrong = new HandAssemblyControlTests.SentPackets();
+    var wrongTool = new HandAssemblyControl(
+      wrong,
+      (code, _) => shown.Add(code)
+    );
+    bool eatenByWrench = wrongTool.Press(
+      scene.World.World,
+      scene.Player.Player,
+      aim,
+      true
+    );
+
+    Assert.True(emptyHand.Short);
+    Assert.True(wrongTool.Short);
+    Assert.False(eaten);
+    Assert.False(eatenByWrench);
+    Assert.Empty(bare.Sent);
+    Assert.Empty(wrong.Sent);
+    Assert.Empty(shown);
+  }
+
+  // Fails when Press does not send the take-off for a fitted part while the right tool is in the main hand.
+  [Fact]
+  public void A_sneak_click_at_a_fitted_part_with_its_tool_sends_the_take_off() {
+    var scene = TakeOffScene.Fitted();
+    scene.Player.Hold(new ItemStack(scene.Wrench));
+    var channel = new HandAssemblyControlTests.SentPackets();
+    var control = new HandAssemblyControl(channel, (_, _) => { });
+
+    bool taken = control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      TakeOffScene.Aim,
+      true
+    );
+
+    Assert.True(taken);
+    Assert.IsType<AssemblyTakeOff>(Assert.Single(channel.Sent));
+  }
+
+  // Fails when a creative take-off moves keys out of the joint record that a creative fit never added.
+  [Fact]
+  public void A_creative_take_off_leaves_the_joint_record_as_before_the_fit() {
+    var scene = TakeOffScene.Fitted(creative: true);
+
+    Assert.Equal(1, scene.Record.Joint!.StackSize);
+    Assert.Null(scene.TakeOff());
+
+    Assert.False(scene.Post.Fitted);
+    Assert.Equal(1, scene.Record.Joint?.StackSize);
+  }
+
+  // Fails when FitLine drops its refusal argument: the line then ends with the cost clause.
+  [Fact]
+  public void The_fit_line_ends_with_the_refusal() {
+    string line = HandAssemblyHud.FitLine(
+      English,
+      "Shaft",
+      2,
+      "Key",
+      4,
+      null,
+      "not here"
+    );
+
+    Assert.EndsWith(" | not here", line);
+    Assert.DoesNotContain(ExlibLang.HandassemblyHudCost, line);
+  }
+
   private sealed class TakeOffScene {
     public static readonly BlockSelection Aim = new() {
       Position = Cell.Copy(),
@@ -213,8 +301,10 @@ public class HandFitTakeOffTests {
       BEBehaviorAssembled.At(World.Accessor, Cell)!;
 
     /// <summary>A scene after a fit through <see cref="IHandFitTarget"/>: the part fitted, the record holding the piece's own key and the fit's two.</summary>
-    public static TakeOffScene Fitted() {
+    public static TakeOffScene Fitted(bool creative = false) {
       var scene = new TakeOffScene();
+      if (creative)
+        scene.Player.GameMode = EnumGameMode.Creative;
       Assert.Null(
         HandAssemblyServer.Fit(
           scene.World.World,
@@ -229,7 +319,8 @@ public class HandFitTakeOffTests {
           }
         )
       );
-      Assert.Equal(3, scene.Record.Joint!.StackSize);
+      if (!creative)
+        Assert.Equal(3, scene.Record.Joint!.StackSize);
       return scene;
     }
 
