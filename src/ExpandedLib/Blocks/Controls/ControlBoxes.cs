@@ -29,6 +29,14 @@ public static class ControlBoxes {
   public static (Cuboidf[] Collision, Cuboidf[] Selection) Compose(
     CellBoxes turned,
     System.Func<string, ControlState> state
+  ) => Compose(turned, state, false);
+
+  /// <summary>As the public Compose; <paramref name="keepEmpty"/> leaves an emptied selection empty instead
+  /// of falling back to the collision body.</summary>
+  internal static (Cuboidf[] Collision, Cuboidf[] Selection) Compose(
+    CellBoxes turned,
+    System.Func<string, ControlState> state,
+    bool keepEmpty
   ) {
     Cuboidf[] body = turned.Collision ?? FullCube;
     var collision = new List<Cuboidf>();
@@ -64,7 +72,7 @@ public static class ControlBoxes {
         if (!IsControlBox(turned.Controls, box))
           selection.Add(box);
 
-    if (selection.Count == 0 && hidden)
+    if (selection.Count == 0 && hidden && !keepEmpty)
       selection.AddRange(body);
     return ([.. collision], [.. selection]);
   }
@@ -116,20 +124,24 @@ public static class ControlBoxes {
 
   #region Filler lookup
 
-  private sealed class RowTable(Dictionary<(int, int, int), CellBoxes> north) {
+  private sealed class RowTable(
+    Dictionary<(int, int, int), CellBoxes> north,
+    bool keepEmpty
+  ) {
     public readonly Dictionary<(int, int, int), CellBoxes> North = north;
+    public readonly bool KeepEmpty = keepEmpty;
     public readonly ConcurrentDictionary<
       (int, int, int, int),
       PlacedCell
     > Turned = new();
   }
 
-  internal sealed class PlacedCell(CellBoxes boxes) {
+  internal sealed class PlacedCell(CellBoxes boxes, bool keepEmpty) {
     public readonly CellBoxes Boxes = boxes;
     private readonly (Cuboidf[] Collision, Cuboidf[] Selection)? _static =
       boxes.Controls is { Count: > 0 } || boxes.Doors is { Count: > 0 }
         ? null
-        : Compose(boxes, _ => ControlState.Shown);
+        : Compose(boxes, _ => ControlState.Shown, keepEmpty);
 
     public (Cuboidf[] Collision, Cuboidf[] Selection) At(
       IBlockAccessor accessor,
@@ -138,7 +150,7 @@ public static class ControlBoxes {
       if (_static is { } cached)
         return cached;
       BlockEntity? principalBe = accessor.GetBlockEntity(principalPos);
-      return Compose(Boxes, id => StateOf(principalBe, id));
+      return Compose(Boxes, id => StateOf(principalBe, id), keepEmpty);
     }
   }
 
@@ -154,7 +166,7 @@ public static class ControlBoxes {
         )
           if (off.Boxes != null)
             north[(off.Offset.X, off.Offset.Y, off.Offset.Z)] = off.Boxes;
-        return new RowTable(north);
+        return new RowTable(north, BlockControls.HasParts(principal));
       }
     );
 
@@ -211,8 +223,8 @@ public static class ControlBoxes {
 
     PlacedCell placed = table.Turned.GetOrAdd(
       (north.X, north.Y, north.Z, angle),
-      static (_, a) => new PlacedCell(a.row.Turned(a.angle)),
-      (row, angle)
+      static (_, a) => new PlacedCell(a.row.Turned(a.angle), a.KeepEmpty),
+      (row, angle, table.KeepEmpty)
     );
     (Cuboidf[] collision, Cuboidf[] selection) = placed.At(
       accessor,
@@ -229,8 +241,9 @@ public static class ControlBoxes {
 
   #region Principal cell
 
-  private sealed class PrincipalTable(CellBoxes? row) {
+  private sealed class PrincipalTable(CellBoxes? row, bool keepEmpty) {
     public readonly CellBoxes? Row = row;
+    public readonly bool KeepEmpty = keepEmpty;
     public readonly ConcurrentDictionary<int, PlacedCell> Turned = new();
   }
 
@@ -240,7 +253,10 @@ public static class ControlBoxes {
   > Principals = new();
 
   private static PrincipalTable PrincipalOf(Block block) =>
-    Principals.GetValue(block, b => new PrincipalTable(PrincipalRow(b)));
+    Principals.GetValue(
+      block,
+      b => new PrincipalTable(PrincipalRow(b), BlockControls.HasParts(b))
+    );
 
   /// <summary>The block's own cell from <c>attributes.principalCell</c>, or null without one.</summary>
   internal static CellBoxes? PrincipalRow(Block block) {
@@ -265,8 +281,8 @@ public static class ControlBoxes {
       return null;
     return table.Turned.GetOrAdd(
       angle,
-      static (_, a) => new PlacedCell(a.Row.Turned(a.angle)),
-      (table.Row, angle)
+      static (_, a) => new PlacedCell(a.Row.Turned(a.angle), a.KeepEmpty),
+      (table.Row, angle, table.KeepEmpty)
     );
   }
 
