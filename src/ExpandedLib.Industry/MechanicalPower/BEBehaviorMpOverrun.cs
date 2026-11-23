@@ -40,6 +40,10 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
   /// <summary>True while the driven side runs ahead of the driver side and the coupling carries nothing; set each step by the network.</summary>
   public bool Overrunning { get; private set; }
 
+  /// <summary>True while the coupling overruns because its driver side turns against <see cref="Sense"/>: the
+  /// coupling of the other hand would carry the drive. Set each step by the network.</summary>
+  public bool AgainstSense { get; private set; }
+
   public bool Engaged => _connected && !Thrown;
 
   public float CapNm => ExlibValues.MpOverrunCapNm;
@@ -49,7 +53,10 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
 
   public bool Freewheels(int heading) => _sense * heading < 0;
 
-  public void SetFreewheeling(bool freewheeling) => Overrunning = freewheeling;
+  public void SetFreewheeling(bool freewheeling, float inputSpeed) {
+    Overrunning = freewheeling;
+    AgainstSense = freewheeling && _sense * inputSpeed < 0f;
+  }
 
   public override void Initialize(ICoreAPI api, JsonObject properties) {
     base.Initialize(api, properties);

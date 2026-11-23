@@ -349,19 +349,28 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         0f,
         link.SlipTorque(delta != 0f ? delta : direction * 1e-6f)
       );
-      Store.AddSlip(input, -direction * torque);
-      Store.AddSlip(output, direction * torque * link.Ratio * link.Sign);
+      Store.AddSlip(input, -direction * torque * DrawnOf(input));
+      Store.AddSlip(
+        output,
+        direction * torque * link.Ratio * link.Sign * DrawnOf(output)
+      );
     }
   }
 
-  // Input over output speed taken to the input's side; zero when the sides turn as the link's ratio holds them.
+  // Input over output speed taken to the input's side, each in its port's own drawn sense; zero when the sides turn as the link's ratio holds them.
   private (int Input, int Output, float Delta) SlipEnds(IMpEnergyLink link) {
     int input = Store.IndexOf(link.From);
     int output = Store.IndexOf(link.To);
-    float delta =
-      Store.NodeSpeed(input) - Store.NodeSpeed(output) * link.Ratio * link.Sign;
+    float delta = OwnSpeed(input) - OwnSpeed(output) * link.Ratio * link.Sign;
     return (input, output, delta);
   }
+
+  // A node's speed in its own drawn sense rather than its run anchor's.
+  private float OwnSpeed(int node) => Store.NodeSpeed(node) * DrawnOf(node);
+
+  // A node added since the last anchor refresh is taken in its anchor's sense.
+  private float DrawnOf(int node) =>
+    node >= 0 && node < _drawn.Length ? _drawn[node] : 1f;
 
   // Tries the step with every locked link held; a link that must carry more than its cap starts to slip, in the direction it would have carried. Returns true when any did.
   private bool ReleaseOverCap(float dt) {
@@ -376,7 +385,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       float carried = trial.EdgeTorque(edge);
       if (ratio == 0f)
         continue;
-      int heading = MathF.Sign(carried) * MathF.Sign(ratio);
+      int heading =
+        MathF.Sign(carried)
+        * MathF.Sign(ratio)
+        * (int)DrawnOf(trial.IndexOf(link.From));
       if (
         !link.Freewheels(heading)
         && MathF.Abs(carried / ratio) <= link.CapNm * 1.0001f
@@ -432,7 +444,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         float gap = SlipEnds(link).Delta;
         freewheeling = link.Freewheels(gap != 0f ? MathF.Sign(gap) : heading);
       }
-      link.SetFreewheeling(freewheeling);
+      link.SetFreewheeling(
+        freewheeling,
+        Store.Nodes.TryGetValue(link.From, out int from) ? OwnSpeed(from) : 0f
+      );
       link.Advance(dt, hours, power);
       if (failure && link.WornOut) {
         link.Break();
