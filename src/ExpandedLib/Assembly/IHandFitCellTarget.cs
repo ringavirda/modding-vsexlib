@@ -39,9 +39,9 @@ public sealed record HandFitRemoval(
 );
 
 /// <summary>
-/// Implemented by the block of a megablock's principal (or of any placed block) that takes parts fitted by hand onto one of its cells without turning into another block: the part is held in the main hand with the block's <see cref="HandAssemblySpec.Tool"/> in the off hand. Unlike <see cref="IHandFitTarget"/>, the aim reaches the principal through a filler cell and carries the cell clicked and the hit inside it, the target answers its own ghost, the fit may take companion items, and a fitted part is taken off again by sneaking with the tool in the main hand. A block implementing both is served as this one.
+/// Implemented by the block of a megablock's principal (or of any placed block) that takes parts fitted by hand onto one of its cells: the part is held in the main hand with the block's <see cref="HandAssemblySpec.Tool"/> in the off hand. Unlike <see cref="IHandFitTarget"/>, the aim reaches the principal through a filler cell and carries the cell clicked and the hit inside it, the target answers its own ghost, the fit may take companion items, and a fitted part is taken off again through <see cref="IHandFitTakeOff"/>. A block implementing both is served as this one. A <see cref="Fit"/> may swap the principal's block for another when the new block keeps the spec's <see cref="HandAssemblySpec.Fastener"/> and carries the <c>BEBehaviorAssembled</c> records across.
 /// </summary>
-public interface IHandFitCellTarget {
+public interface IHandFitCellTarget : IHandFitTakeOff {
   /// <summary>Asked on the client for the ghost and the line and on the server before anything is spent: whether the held item fits at the point, and what the fit costs besides it.</summary>
   /// <param name="accessor">The accessor of the world the block stands in.</param>
   /// <param name="principal">The principal's cell.</param>
@@ -87,29 +87,5 @@ public interface IHandFitCellTarget {
     IPlayer player,
     ItemSlot held,
     ref string failureCode
-  );
-
-  /// <summary>What a fit already made at the point gives back; asked on the client for the take-off line and on the server before the take-off.</summary>
-  /// <param name="accessor">The accessor of the world the block stands in.</param>
-  /// <param name="principal">The principal's cell.</param>
-  /// <param name="at">The cell aimed and the hit in it.</param>
-  /// <returns>The removal; null when no fitted part stands at the point, which leaves the click to the block's other take-off.</returns>
-  HandFitRemoval? FittedAt(
-    IBlockAccessor accessor,
-    BlockPos principal,
-    HandFitPoint at
-  );
-
-  /// <summary>Takes the fitted part at the point off, without returning anything: the server gives <see cref="HandFitRemoval.Parts"/> and the fasteners to the player.</summary>
-  /// <param name="world">The server world.</param>
-  /// <param name="principal">The principal's cell.</param>
-  /// <param name="at">The cell aimed and the hit in it.</param>
-  /// <param name="player">The player taking it off.</param>
-  /// <returns>True when the part was taken off; false, with nothing changed, when it was not.</returns>
-  bool TakeOff(
-    IWorldAccessor world,
-    BlockPos principal,
-    HandFitPoint at,
-    IPlayer player
   );
 }

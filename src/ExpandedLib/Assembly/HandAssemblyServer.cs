@@ -242,7 +242,7 @@ internal static class HandAssemblyServer {
 
     BlockPos principal = HandFitAim.PrincipalOf(accessor, cell);
     if (
-      accessor.GetBlock(principal) is IHandFitCellTarget fitTarget
+      accessor.GetBlock(principal) is IHandFitTakeOff fitTarget
       && fitTarget.FittedAt(
         accessor,
         principal,
@@ -320,7 +320,7 @@ internal static class HandAssemblyServer {
     AssemblyTakeOff take,
     BlockPos cell,
     BlockPos principal,
-    IHandFitCellTarget target
+    IHandFitTakeOff target
   ) {
     IBlockAccessor accessor = world.BlockAccessor;
     Block block = accessor.GetBlock(principal);
@@ -341,12 +341,17 @@ internal static class HandAssemblyServer {
       return Refusal(NotFixed);
 
     var fasteners = new List<ItemStack>();
-    if (
-      !creative
-      && removal.Fasteners > 0
-      && world.GetItem(new AssetLocation(spec.Fastener)) is { } fastener
-    )
-      fasteners.Add(new ItemStack(fastener, removal.Fasteners));
+    if (target is IHandFitCellTarget) {
+      if (
+        !creative
+        && removal.Fasteners > 0
+        && world.GetItem(new AssetLocation(spec.Fastener)) is { } fastener
+      )
+        fasteners.Add(new ItemStack(fastener, removal.Fasteners));
+    } else if (TakeFromJoint(accessor, principal, removal.Fasteners) is { } kept) {
+      if (!creative)
+        fasteners.Add(kept);
+    }
     List<ItemStack> back = creative
       ? []
       : [.. removal.Parts.Select(p => p.Clone()), .. fasteners];
@@ -370,6 +375,29 @@ internal static class HandAssemblyServer {
       if (!player.InventoryManager.TryGiveItemstack(stack, true))
         world.SpawnItemEntity(stack, player.Entity.Pos.XYZ);
     return null;
+  }
+
+  // Moves up to count fasteners out of the piece's joint record; null when it holds none.
+  private static ItemStack? TakeFromJoint(
+    IBlockAccessor accessor,
+    BlockPos principal,
+    int count
+  ) {
+    if (
+      count <= 0
+      || BEBehaviorAssembled.At(accessor, principal)
+        is not { Joint: { } joint } record
+    )
+      return null;
+    int taken = System.Math.Min(count, joint.StackSize);
+    ItemStack kept = joint.Clone();
+    kept.StackSize = taken;
+    if (taken >= joint.StackSize)
+      record.Joint = null;
+    else
+      joint.StackSize -= taken;
+    record.Blockentity.MarkDirty(true);
+    return kept;
   }
 
   private static void TellTookOff(
@@ -872,7 +900,7 @@ internal static class HandAssemblyServer {
       world,
       player,
       "fit",
-      aim.PrincipalBlock.Code,
+      world.BlockAccessor.GetBlock(aim.Principal).Code,
       cell,
       [],
       [],

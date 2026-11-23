@@ -507,7 +507,7 @@ public class SetupAssemblyStepTests {
       return true;
     }
 
-    HandFitRemoval? IHandFitCellTarget.FittedAt(
+    HandFitRemoval? IHandFitTakeOff.FittedAt(
       IBlockAccessor accessor,
       BlockPos principal,
       HandFitPoint at

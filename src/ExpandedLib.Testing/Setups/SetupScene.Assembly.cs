@@ -109,7 +109,7 @@ public sealed partial class SetupScene
         $"{block.Code} at {Describe(at)} does not declare handAssembly, so nothing takes it off."
       );
     if (
-      block is IHandFitCellTarget target
+      block is IHandFitTakeOff target
       && target.FittedAt(
         accessor,
         principal,

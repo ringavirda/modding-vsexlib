@@ -135,7 +135,7 @@ internal static class HandAssemblyPlay {
         Suspect.Scenario
       );
     if (
-      block is IHandFitCellTarget target
+      block is IHandFitTakeOff target
       && target.FittedAt(
         accessor,
         principal,
