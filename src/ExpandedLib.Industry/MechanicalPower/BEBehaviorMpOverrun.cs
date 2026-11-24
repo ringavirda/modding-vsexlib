@@ -22,6 +22,7 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
   private bool _connected;
   private int _savedFromSlot = -1;
   private int _savedSense = 1;
+  private bool _carried;
 
   /// <summary>True while the coupling is thrown out and joins nothing.</summary>
   public bool Thrown { get; set; }
@@ -30,6 +31,19 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
   /// side that reaches a producer past no other overrun drives, in the way it first turns. Set before
   /// <see cref="Connect"/> for a reload to restore the taken driver; declared by <c>"sense": "line"</c>.</summary>
   public bool TakesLine { get; set; }
+
+  /// <summary>True once a <see cref="TakesLine"/> coupling has taken or carried its turning line since both its sides
+  /// last stood; while false, the run takes the side that alone reaches a producer as driver at once. Set by the
+  /// network and saved; the block entity is marked dirty when it changes.</summary>
+  public bool Carried {
+    get => _carried;
+    internal set {
+      if (_carried == value)
+        return;
+      _carried = value;
+      Blockentity.MarkDirty();
+    }
+  }
 
   /// <summary>The way the driver side must turn to drive: +1 or -1 in the signed speed of the driver port (<see cref="From"/>) itself.</summary>
   public int Sense => _sense;
@@ -118,6 +132,7 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
     if (TakesLine && _connected) {
       tree.SetInt("mpOverrunFrom", _from.Slot);
       tree.SetInt("mpOverrunSense", _sense);
+      tree.SetBool("mpOverrunCarried", _carried);
     }
   }
 
@@ -129,6 +144,7 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
     Thrown = tree.GetBool("mpOverrunThrown");
     _savedFromSlot = tree.GetInt("mpOverrunFrom", -1);
     _savedSense = tree.GetInt("mpOverrunSense", 1) < 0 ? -1 : 1;
+    _carried = tree.GetBool("mpOverrunCarried");
     if (_connected)
       RestoreTaken();
   }
