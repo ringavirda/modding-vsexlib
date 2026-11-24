@@ -543,6 +543,7 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.WornOut.get -> bool
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkSource
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkSource.LinksAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
 ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSlope(float speed) -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSense.get -> int
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.MeshFaces.get -> System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockFacing!>!
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.MeshStrain(Vintagestory.API.MathTools.BlockFacing! face) -> float
@@ -640,7 +641,7 @@ ExpandedLib.Industry.MechanicalPower.TurningPart.Sign.get -> int
 ExpandedLib.Industry.MechanicalPower.TurningPart.Sign.init -> void
 ExpandedLib.Industry.MechanicalPower.TurningPart.Slot.get -> byte
 ExpandedLib.Industry.MechanicalPower.TurningPart.Slot.init -> void
-ExpandedLib.Industry.MechanicalPower.TurningPart.TurningPart(string![]! Elements, byte Slot = 0, float Ratio = 1, int Sign = 1, Vintagestory.API.MathTools.EnumAxis Axis = Vintagestory.API.MathTools.EnumAxis.Z, Vintagestory.API.MathTools.Vec3f? Pivot = null) -> void
+ExpandedLib.Industry.MechanicalPower.TurningPart.TurningPart(string![]! Elements, byte Slot = 0, float Ratio = 1, int Sign = 1, Vintagestory.API.MathTools.EnumAxis Axis = Vintagestory.API.MathTools.EnumAxis.Z, Vintagestory.API.MathTools.Vec3f? Pivot = null, float[]? Frame = null) -> void
 ExpandedLib.Industry.Metals.MetalDef.RequiresAnvilTier.get -> int?
 ExpandedLib.Industry.Metals.MetalDef.RequiresAnvilTier.set -> void
 ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetSpillRecoveryDrop(Vintagestory.API.Common.IWorldAccessor! world) -> Vintagestory.API.Common.ItemStack?
@@ -1009,3 +1010,7 @@ ExpandedLib.Industry.Casting.MoldSpec.BoxesPerPiece.get -> Vintagestory.API.Math
 ExpandedLib.Industry.Casting.MoldSpec.PressedBoxes(int pressed) -> Vintagestory.API.MathTools.Cuboidf![]!
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.get -> System.Collections.Generic.List<string!>?
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.set -> void
+ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.get -> float[]?
+ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.init -> void
+ExpandedLib.Industry.MechanicalPower.IMpEnergySense
+ExpandedLib.Industry.MechanicalPower.IMpEnergySense.SenseAt(byte slot, Vintagestory.API.MathTools.BlockFacing! face) -> int

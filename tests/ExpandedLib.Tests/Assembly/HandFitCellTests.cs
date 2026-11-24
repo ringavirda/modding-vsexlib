@@ -68,6 +68,33 @@ public class HandFitCellTests {
     Assert.Same(scene.Post.Meshes, meshes);
   }
 
+  // Fails when the aim hands the target's ghost the cell centre instead of the hit the player aims.
+  [Fact]
+  public void The_ghost_is_asked_at_the_aimed_hit() {
+    var scene = CellScene.Standing();
+    float[] low = ExCellFrames.Turn(BlockFacing.SOUTH, BlockFacing.EAST);
+    float[] high = ExCellFrames.Turn(BlockFacing.SOUTH, BlockFacing.WEST);
+    scene.Post.FrameAt = at => at.Hit.Z < 0.5 ? low : high;
+
+    foreach ((double z, float[] want) in new[] { (0.25, low), (0.75, high) }) {
+      HandFitAim.Cell aim = HandFitAim.OfCell(
+        scene.World.Accessor,
+        Filler,
+        new Vec3d(0.5, 0.5, z),
+        scene.Player.ActiveSlot.Itemstack!,
+        out _
+      )!;
+
+      IReadOnlyList<HandFitMesh>? meshes = HandAssemblyFitGhost.Of(
+        Substitute.For<ICoreClientAPI>(),
+        aim,
+        scene.Player.ActiveSlot.Itemstack!
+      );
+
+      Assert.Equal(want, Assert.Single(meshes!).Frame);
+    }
+  }
+
   #endregion
 
   #region Server
@@ -165,6 +192,22 @@ public class HandFitCellTests {
     Assert.False(scene.Post.Fitted);
   }
 
+  // Fails when a fitted part whose removal names no tool is taken off with the fit's tool, not the spec's take-off tool.
+  [Fact]
+  public void FitTakeOff_WithoutItsOwnToolWantsTheTakeOffTool() {
+    var scene = CellScene.Fitted();
+    scene.SpecTakeOff("test:crowbar-*");
+    scene.World.RegisterItem("test:crowbar-iron").Durability = 100;
+
+    Assert.Equal(
+      HandAssemblyServer.NeedsToolMain,
+      scene.TakeOff(withTool: true, tool: "test:hammer-iron")!.Code
+    );
+    Assert.True(scene.Post.Fitted);
+    Assert.Null(scene.TakeOff(withTool: true, tool: "test:crowbar-iron"));
+    Assert.False(scene.Post.Fitted);
+  }
+
   // Fails when the tool in the main hand is not required: a take-off with the tool elsewhere changes nothing.
   [Fact]
   public void FitTakeOff_RefusedWithoutTool() {
@@ -177,6 +220,82 @@ public class HandFitCellTests {
 
     Assert.True(scene.Post.Fitted);
     Assert.Equal(8, scene.Carried(scene.Bolt));
+  }
+
+  #endregion
+
+  #region Refusal
+
+  // Fails when OfCell drops the plan on a code: the refused fit loses its plan, its ghost and its refusal.
+  [Fact]
+  public void A_refused_cell_fit_keeps_its_ghost_in_the_refused_colour() {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+    HandAssemblyControl control = scene.Control(out _, out _);
+
+    control.Refresh(scene.World.World, scene.Player.Player, scene.Aim);
+
+    Assert.Equal(Filler, control.FitAt);
+    Assert.NotNull(control.FitCell);
+    Assert.Equal("testrefused", control.FitCell.Refusal);
+    Assert.Equal("testrefused", control.FitRefusal);
+    Assert.True(control.Short);
+    Assert.Equal(
+      ProjectionColors.Refused,
+      HandAssemblyClient.GhostColor(0, control.Short)
+    );
+  }
+
+  // Fails when Press sends the cell fit while FitRefusal is set.
+  [Fact]
+  public void A_press_on_a_refused_cell_fit_shows_the_code_and_sends_nothing() {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+    HandAssemblyControl control = scene.Control(
+      out HandAssemblyControlTests.SentPackets channel,
+      out List<string> refusals
+    );
+
+    Assert.True(
+      control.Press(scene.World.World, scene.Player.Player, scene.Aim, true)
+    );
+
+    Assert.Equal(["testrefused"], refusals);
+    Assert.Empty(channel.Sent);
+  }
+
+  // Keeps today's drop of a null plan; no mutation of its own beyond the aim-keeping test's.
+  [Fact]
+  public void A_null_plan_with_a_code_still_drops_the_aim() {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+    scene.Post.PlansNothing = true;
+    HandAssemblyControl control = scene.Control(out _, out _);
+
+    control.Refresh(scene.World.World, scene.Player.Player, scene.Aim);
+
+    Assert.Null(control.FitAt);
+    Assert.Null(control.FitCell);
+    Assert.Null(control.FitRefusal);
+  }
+
+  #endregion
+
+  #region Server
+
+  // Fails when FitCell reads only a null plan as a refusal: the refused fit is made and spends the held item.
+  [Fact]
+  public void The_server_refuses_a_refused_cell_fit_and_spends_nothing() {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+
+    Assert.Equal("testrefused", scene.Fit()?.Code);
+
+    Assert.False(scene.Post.Fitted);
+    Assert.Equal(3, scene.Player.ActiveSlot.StackSize);
+    Assert.Equal(10, scene.Carried(scene.Bolt));
+    Assert.Equal(3, scene.Carried(scene.Washer));
+    Assert.Equal(0, scene.Wear);
   }
 
   #endregion
@@ -233,6 +352,32 @@ public class HandFitCellTests {
         JToken.Parse(Spec.Replace("test:wrench-*", tool))
       );
 
+    /// <summary>Gives the principal's block a take-off tool apart from its fit tool.</summary>
+    public void SpecTakeOff(string tool) =>
+      Post.Attributes = new JsonObject(
+        JToken.Parse(
+          Spec.Replace("\"perFit\":2", $"\"perFit\":2,\"takeOff\":\"{tool}\"")
+        )
+      );
+
+    public BlockSelection Aim =>
+      new() {
+        Position = Filler,
+        Face = BlockFacing.UP,
+        HitPosition = new Vec3d(0.5, 0.5, 0.5),
+      };
+
+    public HandAssemblyControl Control(
+      out HandAssemblyControlTests.SentPackets channel,
+      out List<string> refusals
+    ) {
+      var sent = new HandAssemblyControlTests.SentPackets();
+      var shown = new List<string>();
+      channel = sent;
+      refusals = shown;
+      return new HandAssemblyControl(sent, (code, _) => shown.Add(code));
+    }
+
     public static CellScene Standing(int washers = 3) => new(washers);
 
     /// <summary>A scene after a fit on the filler: shaft 2 held, 8 bolts, 1 washer carried, the target holding the part.</summary>
@@ -267,7 +412,10 @@ public class HandFitCellTests {
     public AssemblyResult? TakeOff(bool withTool = true, string? tool = null) {
       Player.Sneaking = true;
       Player.Hotbar[3].Itemstack = new ItemStack(
-        tool == null ? Wrench : World.RegisterItem(tool)
+        tool == null
+          ? Wrench
+          : World.World.GetItem(new AssetLocation(tool))
+            ?? World.RegisterItem(tool)
       );
       Player.Select(withTool ? 3 : 0);
       return HandAssemblyServer.TakeOff(
@@ -293,7 +441,10 @@ public class HandFitCellTests {
     public string CompanionCode = "test:washer";
     public int CompanionCount = 2;
     public string? RemovalTool;
+    public string? RefusedCode;
+    public bool PlansNothing;
     public HandFitPoint? PlannedAt;
+    public System.Func<HandFitPoint, float[]?>? FrameAt;
     public readonly IReadOnlyList<HandFitMesh> Meshes =
     [
       new HandFitMesh(new MeshData(), new Vec3d(1, 0, 0)),
@@ -307,7 +458,9 @@ public class HandFitCellTests {
       out string? failureCode
     ) {
       PlannedAt = at;
-      failureCode = null;
+      failureCode = RefusedCode;
+      if (PlansNothing)
+        return null;
       return new HandFitPlan(
         [new HandFitCompanion(CompanionCode, CompanionCount)],
         2
@@ -320,7 +473,10 @@ public class HandFitCellTests {
       HandFitPoint at,
       ItemStack held,
       HandFitPlan plan
-    ) => Meshes;
+    ) =>
+      FrameAt == null
+        ? Meshes
+        : [new HandFitMesh(Meshes[0].Mesh, Meshes[0].Place, FrameAt(at))];
 
     public bool Fit(
       IWorldAccessor world,

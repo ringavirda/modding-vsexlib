@@ -587,13 +587,15 @@ public sealed class ExBlockDef : IExDef {
   /// <param name="perJoint">Count of <paramref name="fastener"/> items one joint spends, at least 1.</param>
   /// <param name="cap">Item code of the cap held in the main hand, with the tool in the off hand, to close an open crossing of the part, wildcards allowed; null, the default, when the part takes no cap.</param>
   /// <param name="perFit">Count of <paramref name="fastener"/> items one fit onto the placed part spends, 0 by default.</param>
+  /// <param name="takeOff">Item code of the tool held in the main hand to take a part off, wildcards allowed; null, the default, for <paramref name="tool"/>.</param>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="perJoint"/> is below 1 or <paramref name="perFit"/> is negative.</exception>
   public ExBlockDef HandAssembly(
     string tool,
     string fastener,
     int perJoint,
     string? cap = null,
-    int perFit = 0
+    int perFit = 0,
+    string? takeOff = null
   ) {
     if (perFit < 0)
       throw new ArgumentOutOfRangeException(
@@ -617,6 +619,8 @@ public sealed class ExBlockDef : IExDef {
       spec["cap"] = cap;
     if (perFit > 0)
       spec["perFit"] = perFit;
+    if (takeOff != null)
+      spec["takeOff"] = takeOff;
     Attribute(Assembling.HandAssemblySpec.AttributeKey, spec);
     NestedArray("behaviors")
       .Insert(0, new JObject { ["name"] = "HandAssembly" });
