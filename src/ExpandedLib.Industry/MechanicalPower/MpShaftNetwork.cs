@@ -31,6 +31,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private float _pendingSpeed;
   private readonly Dictionary<NodeKey, MpShaftRunState> _pending = [];
   private float _clockS;
+  private long _steps;
   private readonly MpReadingGate _gate = new();
   private readonly GameClockCursor _clock = new();
   private bool _jointsStale = true;
@@ -71,6 +72,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       ? new MpRunReading(Store.NodeSpeed(node), Store.AvailableTorque(node)) {
         DrawnSpeedRadS =
           Store.NodeSpeed(node) * (node < _drawn.Length ? _drawn[node] : 1f),
+        Step = _steps,
       }
       : MpRunReading.None;
 
@@ -142,6 +144,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     AdvanceLinks(dt, MathF.Max(0f, hours), before);
     AccrueStrain(world, MathF.Max(0f, hours));
     _clockS += dt;
+    _steps++;
     foreach (var (key, node) in Store.Nodes) {
       if (EntityOf(world, key.Pos) is not IMpEnergySegment segment)
         continue;

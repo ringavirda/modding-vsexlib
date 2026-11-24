@@ -15,6 +15,12 @@ public readonly record struct MpRunReading(
   /// </summary>
   public float DrawnSpeedRadS { get; init; }
 
+  /// <summary>
+  /// Count of the steps the run has taken, moving on by one at each network step, so readings with the same count come from one step.
+  /// A run formed by a merge or a split counts again from 0; 0 on <see cref="None"/>.
+  /// </summary>
+  public long Step { get; init; }
+
   /// <summary>The reading of a node on no run: speed 0 and no torque available.</summary>
   public static MpRunReading None => default;
 }
