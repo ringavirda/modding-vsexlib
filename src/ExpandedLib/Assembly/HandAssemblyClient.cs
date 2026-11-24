@@ -133,7 +133,10 @@ internal sealed class HandAssemblyClient : IRenderer {
         plan?.Companions.Select(c =>
             (HandAssemblyServer.ItemName(_capi.World, c.Code, null), c.Count)
           )
-          .ToList()
+          .ToList(),
+        _control.FitRefusal is { } refusal
+          ? HandAssemblyServer.Line(null, refusal)
+          : null
       )
     );
   }
@@ -309,7 +312,8 @@ internal sealed class HandAssemblyClient : IRenderer {
           color,
           at.X - camera.X + part.Place.X,
           at.Y - camera.Y + part.Place.Y,
-          at.Z - camera.Z + part.Place.Z
+          at.Z - camera.Z + part.Place.Z,
+          part.Frame
         );
       }
       foreach (
@@ -360,18 +364,40 @@ internal sealed class HandAssemblyClient : IRenderer {
     double z
   ) => DrawProjected(shader, mesh.meshrefs, color, x, y, z);
 
+  /// <summary>The model matrix of a fit ghost.</summary>
+  /// <param name="x">Cell corner plus place, minus camera, in blocks.</param>
+  /// <param name="y">As <paramref name="x"/>.</param>
+  /// <param name="z">As <paramref name="x"/>.</param>
+  /// <param name="frame">A frame as <see cref="HandFitMesh.Frame"/> reads it; null for the translation alone.</param>
+  /// <returns>T(x, y, z) * T(0.5) * frame * T(-0.5), or T(x, y, z) for no frame.</returns>
+  internal static float[] GhostModel(
+    double x,
+    double y,
+    double z,
+    float[]? frame
+  ) {
+    float[] model = new Matrixf().Identity().Translate(x, y, z).Values;
+    if (frame != null) {
+      Mat4f.Translate(model, model, 0.5f, 0.5f, 0.5f);
+      Mat4f.Multiply(model, model, frame);
+      Mat4f.Translate(model, model, -0.5f, -0.5f, -0.5f);
+    }
+    return model;
+  }
+
   private void DrawProjected(
     IStandardShaderProgram shader,
     IEnumerable<MeshRef> meshes,
     int color,
     double x,
     double y,
-    double z
+    double z,
+    float[]? frame = null
   ) {
     IRenderAPI render = _capi.Render;
     shader.NormalShaded = 1;
     shader.RgbaTint = ProjectionColors.Tint(color);
-    shader.ModelMatrix = _model.Identity().Translate(x, y, z).Values;
+    shader.ModelMatrix = GhostModel(x, y, z, frame);
     render.GlToggleBlend(true);
     render.GLDepthMask(false);
     foreach (MeshRef part in meshes) {

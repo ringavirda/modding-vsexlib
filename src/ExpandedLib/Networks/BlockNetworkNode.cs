@@ -639,7 +639,7 @@ public abstract class BlockNetworkNode
           ActionLangCode = ExlibLang.BlockhelpHandassemblyTakeoff,
           MouseButton = EnumMouseButton.Right,
           HotKeyCode = "shift",
-          Itemstacks = spec.ToolStacks(world),
+          Itemstacks = HandAssemblySpec.ToolStacks(world, spec.TakeOffTool),
         },
       ];
       if (

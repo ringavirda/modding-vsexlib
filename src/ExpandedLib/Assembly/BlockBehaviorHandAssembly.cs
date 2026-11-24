@@ -58,7 +58,7 @@ public class BlockBehaviorHandAssembly : BlockBehavior {
     ref EnumHandling handling
   ) {
     if (_tools == null && _api != null && Spec is { } spec)
-      _tools = spec.ToolStacks(_api.World);
+      _tools = HandAssemblySpec.ToolStacks(_api.World, spec.Tool);
     return
     [
       new WorldInteraction
@@ -98,7 +98,7 @@ public class BlockBehaviorHandAssembly : BlockBehavior {
         ActionLangCode = ExlibLang.BlockhelpHandassemblyFit,
         MouseButton = EnumMouseButton.Right,
         HotKeyCode = "shift",
-        Itemstacks = spec.ToolStacks(world),
+        Itemstacks = HandAssemblySpec.ToolStacks(world, spec.Tool),
       },
     ];
   }
