@@ -606,6 +606,8 @@ ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket.Z -> int[]!
 ExpandedLib.Industry.MechanicalPower.MpRunReading
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.get -> float
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading() -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading(float SpeedRadS, float AvailableTorqueNm) -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.get -> float

@@ -68,7 +68,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   /// <returns><see cref="MpRunReading.None"/> when the run holds no such node.</returns>
   internal MpRunReading Read(NodeKey key) =>
     Store.Nodes.TryGetValue(key, out int node)
-      ? new MpRunReading(Store.NodeSpeed(node), Store.AvailableTorque(node))
+      ? new MpRunReading(Store.NodeSpeed(node), Store.AvailableTorque(node)) {
+        DrawnSpeedRadS =
+          Store.NodeSpeed(node) * (node < _drawn.Length ? _drawn[node] : 1f),
+      }
       : MpRunReading.None;
 
   /// <summary>The largest torque the joints of the cell at <paramref name="pos"/> carried after the last tick.</summary>
