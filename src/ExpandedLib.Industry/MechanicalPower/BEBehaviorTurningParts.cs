@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
@@ -241,7 +242,17 @@ internal sealed class TurningInstance(
               .Textures.OrderBy(t => t.Key, StringComparer.Ordinal)
               .Select(t => t.Key + "=" + t.Value.Base)
           );
-      return $"{block.Shape.Base}|{string.Join(",", part.Elements.OrderBy(e => e, StringComparer.Ordinal))}|{textures}";
+      string frame =
+        part.Frame == null
+          ? ""
+          : "|f:"
+            + string.Join(
+              ",",
+              part.Frame.Select(v =>
+                v.ToString("F4", CultureInfo.InvariantCulture)
+              )
+            );
+      return $"{block.Shape.Base}|{string.Join(",", part.Elements.OrderBy(e => e, StringComparer.Ordinal))}|{textures}{frame}";
     }
   }
 }
