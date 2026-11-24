@@ -465,6 +465,7 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.BEBehaviorMpOverrun(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Carried.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Connect(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int sense = 1) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Engaged.get -> bool

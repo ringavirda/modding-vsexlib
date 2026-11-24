@@ -460,7 +460,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   // Below this own speed in rad/s a side of a line-taking coupling counts as standing.
   private const float StandRadS = 0.01f;
 
-  // A line-taking coupling whose driven side stands takes as driver the side reaching a producer, else the turning one.
+  // A line-taking coupling whose driven side stands takes as driver the side reaching a producer, else the turning one;
+  // one that has not carried since both its sides stood takes the one powered side at once, turning or not.
   // Never while the run borders an unloaded chunk; the rebuilt joints let the driver drag the standing side up.
   private void TakeLines(IBlockAccessor world) {
     Dictionary<NodeKey, List<NodeKey>>? graph = null;
@@ -477,21 +478,33 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       float toSpeed = OwnSpeed(to);
       bool fromStands = MathF.Abs(fromSpeed) < StandRadS;
       bool toStands = MathF.Abs(toSpeed) < StandRadS;
+      if (fromStands && toStands && coupling.Carried && (whole ??= Whole(world)))
+        coupling.Carried = false;
       graph ??= PowerGraph();
       bool fromPowered = ReachesProducer(world, graph, link.From);
       bool toPowered = ReachesProducer(world, graph, link.To);
       if (!fromPowered && !toPowered)
         continue;
+      bool fresh = !coupling.Carried && fromPowered != toPowered;
       bool fromDrives = fromPowered != toPowered ? fromPowered : toStands;
-      if (!(fromDrives ? toStands : fromStands))
-        continue;
       float driverSpeed = fromDrives ? fromSpeed : toSpeed;
       int sense =
         MathF.Abs(driverSpeed) >= StandRadS ? MathF.Sign(driverSpeed)
         : fromDrives ? coupling.Sense
         : -coupling.Sense;
-      if (fromDrives && sense == coupling.Sense)
+      if (
+        fromDrives && sense == coupling.Sense
+        || !fresh && !(fromDrives ? toStands : fromStands)
+      ) {
+        if (
+          !fromStands
+          && !toStands
+          && !coupling.Overrunning
+          && MathF.Sign(fromSpeed) == coupling.Sense
+        )
+          coupling.Carried = true;
         continue;
+      }
       if (!(whole ??= Whole(world)))
         continue;
       if (fromDrives)

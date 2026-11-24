@@ -737,4 +737,58 @@ public class MpOverrunTests {
     Assert.Equal(NodeKey.Port(taking, 0), line.From);
     Assert.Equal(1, line.Sense);
   }
+
+  // Fails when a coupling that has not carried since standstill waits for its driven side to stand: engaged into a
+  // running line with its claws the wrong way, the driven side joins the turning run and never stands again.
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void A_coupling_engaged_into_a_running_line_takes_its_powered_side_at_once(
+    bool motorAtA
+  ) {
+    var (w, coupling, _, _) = motorAtA
+      ? Taking(1000f, null, sense: -1)
+      : Taking(null, 1000f, sense: -1);
+    coupling.Thrown = true;
+    Tick(w, 20);
+    coupling.Thrown = false;
+
+    Tick(w, 40);
+
+    Assert.Equal(motorAtA ? NodeKey.Port(F, 0) : NodeKey.Port(F, 1), coupling.From);
+    Assert.True(coupling.Carried);
+    Assert.True(MathF.Abs(OwnSpeedAt(w, D)) > 1f);
+    Assert.Equal(OwnSpeedAt(w, A), OwnSpeedAt(w, D), 0.5f);
+  }
+
+  // Fails when a carried coupling is not freed once its whole line stands: a line rebuilt at standstill then keeps
+  // its old take until its new driven side stands.
+  [Fact]
+  public void A_carried_coupling_is_freed_when_its_line_stands() {
+    var (w, coupling, motor, _) = Taking(1000f, null, drivenStandingNm: 400f);
+    Tick(w, 20);
+    bool carried = coupling.Carried;
+    motor!.Torque = 0f;
+
+    Tick(w, 400);
+
+    Assert.True(carried);
+    Assert.Equal(0f, OwnSpeedAt(w, A), 1e-2f);
+    Assert.False(coupling.Carried);
+  }
+
+  // Fails when the carried flag is not saved: a reloaded running coupling would then take its line again while it turns.
+  [Fact]
+  public void A_carried_flag_survives_a_reload() {
+    var coupling = new BEBehaviorMpOverrun(new Host()) { TakesLine = true };
+    coupling.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), 1);
+    coupling.Carried = true;
+    var tree = new TreeAttribute();
+    coupling.ToTreeAttributes(tree);
+
+    var loaded = new BEBehaviorMpOverrun(new Host());
+    loaded.FromTreeAttributes(tree, null!);
+
+    Assert.True(loaded.Carried);
+  }
 }
