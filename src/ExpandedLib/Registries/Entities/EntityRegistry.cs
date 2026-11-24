@@ -88,6 +88,7 @@ public static class EntityRegistry {
       }
     }
 
+    ExReleases.DeclareFrom(asm, domain);
     ExDefinitions.DiscoverDecorators(asm);
     ExDefinitions.DiscoverAndRegister(domain, asm);
     ExDefinitions.DiscoverAndRegisterItems(domain, asm);

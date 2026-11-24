@@ -25,6 +25,14 @@ internal sealed class RecipeStubSource : ICheckSource {
     return this;
   }
 
+  /// <summary>Adds each object of <paramref name="entries"/> as a recipe in <paramref name="file"/>,
+  /// left in its array so its position among its siblings is kept.</summary>
+  public RecipeStubSource RecipeFile(string file, JArray entries) {
+    foreach (JObject entry in entries.OfType<JObject>())
+      _recipes.Add((new AssetLocation(file), entry));
+    return this;
+  }
+
   /// <summary>Adds <paramref name="json"/> as a JSON blocktype in
   /// <paramref name="file"/>.</summary>
   public RecipeStubSource BlockType(string file, string json) {
