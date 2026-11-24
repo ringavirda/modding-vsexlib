@@ -940,6 +940,41 @@ ExpandedLib.Structures.CollectibleBehaviorMegablockPreview.CollectibleBehaviorMe
 static ExpandedLib.Structures.CollectibleBehaviorMegablockPreview.Footprint(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.Block! held, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> (System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>! Clear, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>! Refuse)
 ExpandedLib.Definitions.ExItemDef.MoveCreativeTab(string! from, string! to) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExBlockDef.MoveCreativeTab(string! from, string! to) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExShipsAttribute
+ExpandedLib.Definitions.ExShipsAttribute.ExShipsAttribute(string! ships) -> void
+ExpandedLib.Definitions.ExShipsAttribute.Order.get -> string![]?
+ExpandedLib.Definitions.ExShipsAttribute.Order.set -> void
+ExpandedLib.Definitions.ExShipsAttribute.Ships.get -> string!
+ExpandedLib.Definitions.ExVariantRelease
+ExpandedLib.Definitions.ExVariantRelease.ExVariantRelease(string! release, System.Collections.Generic.IReadOnlyList<string!>! wildcards) -> void
+ExpandedLib.Definitions.ExVariantRelease.Release.get -> string!
+ExpandedLib.Definitions.ExVariantRelease.Wildcards.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Definitions.ExReleases
+static ExpandedLib.Definitions.ExReleases.Declare(string! domain, string! ships, System.Collections.Generic.IEnumerable<string!>! order) -> void
+static ExpandedLib.Definitions.ExReleases.WithheldCodes.get -> System.Collections.Generic.IReadOnlySet<string!>!
+static ExpandedLib.Definitions.ExDefinitions.Withheld.get -> System.Collections.Generic.IReadOnlyCollection<ExpandedLib.Definitions.IExDef!>!
+ExpandedLib.Definitions.ExBlockDef.ReleaseName.get -> string?
+ExpandedLib.Definitions.ExBlockDef.VariantReleases.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Definitions.ExVariantRelease!>!
+ExpandedLib.Definitions.ExBlockDef.Release(string! release) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExBlockDef.ReleaseVariants(string! release, params string![]! wildcards) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExItemDef.ReleaseName.get -> string?
+ExpandedLib.Definitions.ExItemDef.VariantReleases.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Definitions.ExVariantRelease!>!
+ExpandedLib.Definitions.ExItemDef.Release(string! release) -> ExpandedLib.Definitions.ExItemDef!
+ExpandedLib.Definitions.ExItemDef.ReleaseVariants(string! release, params string![]! wildcards) -> ExpandedLib.Definitions.ExItemDef!
+ExpandedLib.Definitions.ExReleasePagesAttribute
+ExpandedLib.Definitions.ExReleasePagesAttribute.ExReleasePagesAttribute(string! release, params string![]! names) -> void
+ExpandedLib.Definitions.ExReleasePagesAttribute.Names.get -> string![]!
+ExpandedLib.Definitions.ExReleasePagesAttribute.Release.get -> string!
+static ExpandedLib.Definitions.ExReleases.MarkPages(string! domain, string! release, System.Collections.Generic.IEnumerable<string!>! names) -> void
+ExpandedLib.Definitions.ExReleaseAssetsAttribute
+ExpandedLib.Definitions.ExReleaseAssetsAttribute.ExReleaseAssetsAttribute(string! release, params string![]! paths) -> void
+ExpandedLib.Definitions.ExReleaseAssetsAttribute.Paths.get -> string![]!
+ExpandedLib.Definitions.ExReleaseAssetsAttribute.Release.get -> string!
+static ExpandedLib.Definitions.ExReleases.MarkAssets(string! domain, string! release, params string![]! paths) -> void
+ExpandedLib.Definitions.ExReleaseAssetsModSystem
+ExpandedLib.Definitions.ExReleaseAssetsModSystem.ExReleaseAssetsModSystem() -> void
+override ExpandedLib.Definitions.ExReleaseAssetsModSystem.AssetsLoaded(Vintagestory.API.Common.ICoreAPI! api) -> void
+override ExpandedLib.Definitions.ExReleaseAssetsModSystem.ExecuteOrder() -> double
 ExpandedLib.Assembling.HandFitMesh.HandFitMesh(Vintagestory.API.Client.MeshData! Mesh, Vintagestory.API.MathTools.Vec3d! Place, float[]? Frame = null) -> void
 ExpandedLib.Assembling.HandFitMesh.Frame.get -> float[]?
 ExpandedLib.Assembling.HandFitMesh.Frame.init -> void

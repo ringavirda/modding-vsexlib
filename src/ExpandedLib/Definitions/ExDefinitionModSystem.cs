@@ -83,6 +83,11 @@ public class ExDefinitionModSystem : ModSystem {
         .Concat(ExDefinitions.Recipes.Select(d => d.Location))
     );
 
+    if (ExDefinitions.DroppedRecipes > 0)
+      api.Logger.Notification(
+        "[exlib] Left out {0} code-first recipe(s) of withheld releases.",
+        ExDefinitions.DroppedRecipes
+      );
     if (blocks > 0)
       api.Logger.Notification(
         "[exlib] Injected {0} code-first block definition(s).",
