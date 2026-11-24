@@ -137,6 +137,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     Store.SolveTorquePath();
     _edgesSolved = Store.EdgeCount;
     AdvanceLinks(dt, MathF.Max(0f, hours), before);
+    TakeLines(world);
     AccrueStrain(world, MathF.Max(0f, hours));
     _clockS += dt;
     foreach (var (key, node) in Store.Nodes) {
@@ -349,19 +350,28 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         0f,
         link.SlipTorque(delta != 0f ? delta : direction * 1e-6f)
       );
-      Store.AddSlip(input, -direction * torque);
-      Store.AddSlip(output, direction * torque * link.Ratio * link.Sign);
+      Store.AddSlip(input, -direction * torque * DrawnOf(input));
+      Store.AddSlip(
+        output,
+        direction * torque * link.Ratio * link.Sign * DrawnOf(output)
+      );
     }
   }
 
-  // Input over output speed taken to the input's side; zero when the sides turn as the link's ratio holds them.
+  // Input over output speed taken to the input's side, each in its port's own drawn sense; zero when the sides turn as the link's ratio holds them.
   private (int Input, int Output, float Delta) SlipEnds(IMpEnergyLink link) {
     int input = Store.IndexOf(link.From);
     int output = Store.IndexOf(link.To);
-    float delta =
-      Store.NodeSpeed(input) - Store.NodeSpeed(output) * link.Ratio * link.Sign;
+    float delta = OwnSpeed(input) - OwnSpeed(output) * link.Ratio * link.Sign;
     return (input, output, delta);
   }
+
+  // A node's speed in its own drawn sense rather than its run anchor's.
+  private float OwnSpeed(int node) => Store.NodeSpeed(node) * DrawnOf(node);
+
+  // A node added since the last anchor refresh is taken in its anchor's sense.
+  private float DrawnOf(int node) =>
+    node >= 0 && node < _drawn.Length ? _drawn[node] : 1f;
 
   // Tries the step with every locked link held; a link that must carry more than its cap starts to slip, in the direction it would have carried. Returns true when any did.
   private bool ReleaseOverCap(float dt) {
@@ -376,7 +386,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       float carried = trial.EdgeTorque(edge);
       if (ratio == 0f)
         continue;
-      int heading = MathF.Sign(carried) * MathF.Sign(ratio);
+      int heading =
+        MathF.Sign(carried)
+        * MathF.Sign(ratio)
+        * (int)DrawnOf(trial.IndexOf(link.From));
       if (
         !link.Freewheels(heading)
         && MathF.Abs(carried / ratio) <= link.CapNm * 1.0001f
@@ -432,13 +445,132 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         float gap = SlipEnds(link).Delta;
         freewheeling = link.Freewheels(gap != 0f ? MathF.Sign(gap) : heading);
       }
-      link.SetFreewheeling(freewheeling);
+      link.SetFreewheeling(
+        freewheeling,
+        Store.Nodes.TryGetValue(link.From, out int from) ? OwnSpeed(from) : 0f
+      );
       link.Advance(dt, hours, power);
       if (failure && link.WornOut) {
         link.Break();
         _jointsStale = true;
       }
     }
+  }
+
+  // Below this own speed in rad/s a side of a line-taking coupling counts as standing.
+  private const float StandRadS = 0.01f;
+
+  // A line-taking coupling whose driven side stands takes as driver the side reaching a producer, else the turning one.
+  // Never while the run borders an unloaded chunk; the rebuilt joints let the driver drag the standing side up.
+  private void TakeLines(IBlockAccessor world) {
+    Dictionary<NodeKey, List<NodeKey>>? graph = null;
+    bool? whole = null;
+    foreach (var (link, engaged) in _built) {
+      if (
+        !engaged
+        || link is not BEBehaviorMpOverrun { TakesLine: true } coupling
+        || !Store.Nodes.TryGetValue(link.From, out int from)
+        || !Store.Nodes.TryGetValue(link.To, out int to)
+      )
+        continue;
+      float fromSpeed = OwnSpeed(from);
+      float toSpeed = OwnSpeed(to);
+      bool fromStands = MathF.Abs(fromSpeed) < StandRadS;
+      bool toStands = MathF.Abs(toSpeed) < StandRadS;
+      graph ??= PowerGraph();
+      bool fromPowered = ReachesProducer(world, graph, link.From);
+      bool toPowered = ReachesProducer(world, graph, link.To);
+      if (!fromPowered && !toPowered)
+        continue;
+      bool fromDrives = fromPowered != toPowered ? fromPowered : toStands;
+      if (!(fromDrives ? toStands : fromStands))
+        continue;
+      float driverSpeed = fromDrives ? fromSpeed : toSpeed;
+      int sense =
+        MathF.Abs(driverSpeed) >= StandRadS ? MathF.Sign(driverSpeed)
+        : fromDrives ? coupling.Sense
+        : -coupling.Sense;
+      if (fromDrives && sense == coupling.Sense)
+        continue;
+      if (!(whole ??= Whole(world)))
+        continue;
+      if (fromDrives)
+        coupling.Take(link.From, link.To, sense);
+      else
+        coupling.Take(link.To, link.From, sense);
+      _slipping.Remove(link);
+      _jointsStale = true;
+    }
+  }
+
+  // True when no cell of the run has a side neighbour in an unloaded chunk. Chunk columns load whole, so the cells
+  // above and below share the cell's own; a run on the world's edge never counts as whole.
+  private bool Whole(IBlockAccessor world) =>
+    NodeKeys
+      .Select(k => k.Pos)
+      .Distinct()
+      .All(pos =>
+        BlockFacing.HORIZONTALS.All(face =>
+          world.GetChunkAtBlockPos(pos.AddCopy(face)) != null
+        )
+      );
+
+  // The ways power can reach a node: every face crossing and engaged link both ways, a declared overrun from its
+  // driven side only, and no line-taking coupling.
+  private Dictionary<NodeKey, List<NodeKey>> PowerGraph() {
+    var next = new Dictionary<NodeKey, List<NodeKey>>();
+    void Join(NodeKey a, NodeKey b) {
+      if (!next.TryGetValue(a, out var list))
+        next[a] = list = [];
+      list.Add(b);
+    }
+    var keys = new NodeKey[Store.NodeCount];
+    foreach (var (key, node) in Store.Nodes)
+      keys[node] = key;
+    for (int e = 0; e < Store.EdgeCount; e++) {
+      var (a, b, faceA, _) = Store.EdgeAt(e);
+      if (faceA == null)
+        continue;
+      Join(keys[a], keys[b]);
+      Join(keys[b], keys[a]);
+    }
+    foreach (var (link, engaged) in _built) {
+      if (!engaged)
+        continue;
+      if (link is BEBehaviorMpOverrun overrun) {
+        if (!overrun.TakesLine)
+          Join(link.To, link.From);
+        continue;
+      }
+      Join(link.From, link.To);
+      Join(link.To, link.From);
+    }
+    return next;
+  }
+
+  private static bool ReachesProducer(
+    IBlockAccessor world,
+    Dictionary<NodeKey, List<NodeKey>> graph,
+    NodeKey start
+  ) {
+    var seen = new HashSet<NodeKey> { start };
+    var queue = new Queue<NodeKey>();
+    queue.Enqueue(start);
+    while (queue.Count > 0) {
+      NodeKey key = queue.Dequeue();
+      var be = EntityOf(world, key.Pos);
+      if (
+        (
+          be as IMpEnergyProducer
+          ?? be?.Behaviors?.OfType<IMpEnergyProducer>().FirstOrDefault()
+        ) != null
+      )
+        return true;
+      foreach (NodeKey near in graph.GetValueOrDefault(key) ?? [])
+        if (seen.Add(near))
+          queue.Enqueue(near);
+    }
+    return false;
   }
 
   private void AccrueStrain(IBlockAccessor world, float hours) {
