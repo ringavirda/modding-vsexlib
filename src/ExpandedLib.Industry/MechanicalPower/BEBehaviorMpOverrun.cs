@@ -32,9 +32,9 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
   /// <see cref="Connect"/> for a reload to restore the taken driver; declared by <c>"sense": "line"</c>.</summary>
   public bool TakesLine { get; set; }
 
-  /// <summary>True once a <see cref="TakesLine"/> coupling has carried its turning line since both its sides last stood;
-  /// while false, the run takes the side that alone reaches a producer as driver at once. Set by the network and saved;
-  /// the block entity is marked dirty when it changes.</summary>
+  /// <summary>True once a <see cref="TakesLine"/> coupling has taken or carried its turning line since both its sides
+  /// last stood; while false, the run takes the side that alone reaches a producer as driver at once. Set by the
+  /// network and saved; the block entity is marked dirty when it changes.</summary>
   public bool Carried {
     get => _carried;
     internal set {

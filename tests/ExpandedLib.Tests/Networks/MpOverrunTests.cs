@@ -755,7 +755,10 @@ public class MpOverrunTests {
 
     Tick(w, 40);
 
-    Assert.Equal(motorAtA ? NodeKey.Port(F, 0) : NodeKey.Port(F, 1), coupling.From);
+    Assert.Equal(
+      motorAtA ? NodeKey.Port(F, 0) : NodeKey.Port(F, 1),
+      coupling.From
+    );
     Assert.True(coupling.Carried);
     Assert.True(MathF.Abs(OwnSpeedAt(w, D)) > 1f);
     Assert.Equal(OwnSpeedAt(w, A), OwnSpeedAt(w, D), 0.5f);

@@ -460,9 +460,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   // Below this own speed in rad/s a side of a line-taking coupling counts as standing.
   private const float StandRadS = 0.01f;
 
-  // A line-taking coupling whose driven side stands takes as driver the side reaching a producer, else the turning one;
-  // one that has not carried since both its sides stood takes the one powered side at once, turning or not.
-  // Never while the run borders an unloaded chunk; the rebuilt joints let the driver drag the standing side up.
+  // Driver: the one powered side, else the turning one; taken while the driven side stands, or once at once by a
+  // coupling not carried since both sides stood. Never while the run borders an unloaded chunk.
   private void TakeLines(IBlockAccessor world) {
     Dictionary<NodeKey, List<NodeKey>>? graph = null;
     bool? whole = null;
@@ -478,7 +477,12 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       float toSpeed = OwnSpeed(to);
       bool fromStands = MathF.Abs(fromSpeed) < StandRadS;
       bool toStands = MathF.Abs(toSpeed) < StandRadS;
-      if (fromStands && toStands && coupling.Carried && (whole ??= Whole(world)))
+      if (
+        fromStands
+        && toStands
+        && coupling.Carried
+        && (whole ??= Whole(world))
+      )
         coupling.Carried = false;
       graph ??= PowerGraph();
       bool fromPowered = ReachesProducer(world, graph, link.From);
@@ -511,6 +515,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         coupling.Take(link.From, link.To, sense);
       else
         coupling.Take(link.To, link.From, sense);
+      if (fresh)
+        coupling.Carried = true;
       _slipping.Remove(link);
       _jointsStale = true;
     }
