@@ -242,6 +242,23 @@ public class MpLinkSlipTests {
   public void Belt_CapByPulleySize(int from, int to, float cap) =>
     Assert.Equal(cap, MpBeltWear.CapNm(from, to), 2);
 
+  // Fails when the life follows the driving shaft's cap, so a belt strung from the 2 m pulley lives twice as long as one strung from the 1 m: it is the smaller-grip end's slip torque at that end's shaft (mutant: LifeJ back to SlipTorque * MpBeltRatedRadS * a day).
+  [Theory]
+  [InlineData(1, 2, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(2, 1, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(1, 1, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(2, 2, 0.8f * 1300f * 2f * 86400f)]
+  public void Belt_LifeIsTheSameInEitherStringingOrder(
+    int from,
+    int to,
+    float life
+  ) {
+    var part = new MpBeltWear();
+    part.Fit(from, to);
+
+    Assert.Equal(life, part.LifeJ, 1e-4f * life);
+  }
+
   // Fails when the belt's life is taken from another torque or speed than the slip torque at the rated speed, or from another span than one in-game day.
   [Fact]
   public void Belt_WornOutAfterOneDayAtRatedSlip() {
