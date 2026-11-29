@@ -8,6 +8,7 @@ namespace ExpandedLib.Testing;
 /// <summary>
 /// Guards the wildcard form inside a layout's alternations: the game reads the body of <c>@(...)</c>
 /// as a regex, so <c>@(air|hearthmetal-*)</c> refuses <c>hearthmetal-pigiron</c>; the form is <c>.*</c>.
+/// A <c>*</c> after the <c>]</c> closing a character class passes as the quantifier it is.
 /// </summary>
 public static class LayoutWildcards {
   /// <summary>What one run read and found.</summary>
@@ -25,8 +26,8 @@ public static class LayoutWildcards {
   /// definition without a layout is skipped.</summary>
   /// <param name="defs">The definitions to read.</param>
   /// <returns>The layouts read, the alternations among them, and one finding per layout code with
-  /// a bare <c>*</c> inside an alternation; no findings when clean. A group with no closing
-  /// parenthesis reads to the end of the code.</returns>
+  /// a bare <c>*</c>, one following neither <c>.</c> nor <c>]</c>, inside an alternation; no
+  /// findings when clean. A group with no closing parenthesis reads to the end of the code.</returns>
   /// <exception cref="InvalidCastException">A layout's <c>blockNumbers</c> is not an
   /// object.</exception>
   public static Result Check(IEnumerable<ExBlockDef> defs) {
@@ -56,7 +57,7 @@ public static class LayoutWildcards {
               depth++;
             else if (c == ')' && depth-- == 0)
               break;
-            else if (c == '*' && code.Name[i - 1] != '.')
+            else if (c == '*' && code.Name[i - 1] is not ('.' or ']'))
               bare = true;
           }
         }

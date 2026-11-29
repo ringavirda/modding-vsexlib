@@ -48,7 +48,7 @@ internal static class SetupInfoExpect {
     Func<string, string>? unformatted = null
   ) =>
     info is JObject o
-      ? $"lang \"{(string)o["lang"]!}\" (lines {string.Join(" | ", Patterns(info, unformatted))})"
+      ? $"lang \"{(string)o["lang"]!}\" (lines {string.Join<Regex>(" | ", Patterns(info, unformatted))})"
       : $"\"{(string)info!}\"";
 
   /// <summary>The regexes a run of consecutive lines must match, one per line: the regex itself, or each
