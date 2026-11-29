@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using ExpandedLib.Recording;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -14,7 +16,7 @@ namespace ExpandedLib.Helpers;
 /// another item and on leaving the world. Create one per item on the client (<c>OnLoaded</c> runs once per item code,
 /// when <c>api</c> is a <c>ICoreClientAPI</c>), each with a slot key unique to the item, e.g. <c>"yourmod:preview-" + Code</c>; it registers a 100 ms game tick and a leave-world handler that live as long
 /// as the client.</remarks>
-public sealed class ExCoursePreview {
+public sealed class ExCoursePreview : IPlacingProjection {
   /// <summary>The default tint of the cells the click would change: green, translucent (ARGB).</summary>
   public static readonly int DefaultChangeColor = ProjectionColors.Joined;
 
@@ -29,6 +31,8 @@ public sealed class ExCoursePreview {
   private IPlayer? _player;
   private CollectibleObject? _held;
   private BlockPos? _selected;
+  private IReadOnlyList<BlockPos> _changing = [];
+  private IReadOnlyList<BlockPos> _refusing = [];
 
   /// <summary>Creates the preview and reserves its highlight slot.</summary>
   /// <param name="capi">The client API; its tick and leave-world events carry the clears.</param>
@@ -50,6 +54,7 @@ public sealed class ExCoursePreview {
     _refuseColor = refuseColor ?? DefaultRefuseColor;
     capi.Event.RegisterGameTickListener(_ => Watch(), 100);
     capi.Event.LeaveWorld += Clear;
+    PlacingProjections.Register(capi, this);
   }
 
   /// <summary>Shows the preview of <paramref name="held"/> aimed at <paramref name="selection"/>.
@@ -91,6 +96,8 @@ public sealed class ExCoursePreview {
     }
     _held = held;
     _selected = at.Copy();
+    _changing = positions.GetRange(0, change.Count);
+    _refusing = positions.GetRange(change.Count, refuse.Count);
     _capi.World.HighlightBlocks(player, _slotId, positions, colors);
   }
 
@@ -101,8 +108,22 @@ public sealed class ExCoursePreview {
       return;
     _held = null;
     _selected = null;
+    _changing = [];
+    _refusing = [];
     _capi.World.HighlightBlocks(_player, _slotId, [], []);
   }
+
+  JObject? IPlacingProjection.Drawn() =>
+    _held == null || _selected == null || _changing.Count + _refusing.Count == 0
+      ? null
+      : new JObject {
+        ["projection"] = "course",
+        ["code"] = _held.Code?.ToString(),
+        ["abs"] = PlacingProjections.Cell(_selected),
+        ["state"] = PlacingProjections.State(_refusing.Count > 0),
+        ["cells"] = PlacingProjections.Cells(_changing),
+        ["refusedCells"] = PlacingProjections.Cells(_refusing),
+      };
 
   /// <summary>Clears the tint when the player no longer holds the item that drew it.</summary>
   internal void Watch() {

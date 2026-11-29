@@ -270,6 +270,9 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     set => _folder = value;
   }
 
+  /// <summary>The placing projections a client recording reads, each listed when it is built.</summary>
+  internal List<IPlacingProjection> Projections { get; } = [];
+
   /// <summary>Makes the screenshot source of a recording; replaced in tests.</summary>
   internal System.Func<ICoreClientAPI, IShotSource> ShotSource { get; set; } =
     capi => new ScreenShotSource(capi);
@@ -317,7 +320,8 @@ internal sealed class PlayRecorderModSystem : ModSystem {
       Folder,
       choice,
       withServer ? recordingId : null,
-      withServer ? serverHeader ?? [] : null
+      withServer ? serverHeader ?? [] : null,
+      Projections
     );
     _clientRecording.Failed += Fail;
   }

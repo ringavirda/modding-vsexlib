@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Assembling;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -125,6 +126,53 @@ public class HandAssemblyControlTests {
 
     Assert.Null(driver.Control.Shown);
     Assert.Null(driver.Control.Refusal);
+  }
+
+  // Fails when the offered placement is not read, or an aim with none offered reads as nothing or as fitting.
+  [Fact]
+  public void Drawn_ReadsTheOfferedPlacementAndTheRefusalShownInItsPlace() {
+    Scene scene = Joined();
+    HandAssemblyControl control = new Driver(
+      scene,
+      Scene.Select(Ground, BlockFacing.UP)
+    )
+      .Start()
+      .Control;
+
+    JObject offered = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("assembly", (string?)offered["projection"]);
+    Assert.Equal(
+      control.Shown!.Block.Code.ToString(),
+      (string?)offered["code"]
+    );
+    Assert.Equal("fits", (string?)offered["state"]);
+    Assert.Equal(
+      control.Shown.Arms.Select(arm => arm.Code),
+      offered["arms"]!.Select(v => (string)v!)
+    );
+
+    scene = Scene.Standing(["we"], refusing: "we", refusalCode: "wall");
+    control = new Driver(scene, Scene.Select(Ground, BlockFacing.UP))
+      .Start()
+      .Control;
+    JObject refused = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("refused", (string?)refused["state"]);
+    Assert.False((bool?)refused["ghost"]);
+    Assert.NotNull(refused["line"]);
   }
 
   // Fails when BeginFix no longer sends on the click, so a sneak press with a fix shown sends nothing.

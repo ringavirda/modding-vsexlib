@@ -66,6 +66,8 @@ internal sealed class ClientRecording : IDisposable {
 
   private readonly ICoreClientAPI capi;
   private readonly IShotSource shots;
+  private readonly IReadOnlyList<IPlacingProjection> projections;
+  private readonly Dictionary<IPlacingProjection, JObject> drawn = [];
   private readonly JObject? serverHeader;
   private readonly RecordingAssembler? assembler;
   private readonly long startMs;
@@ -94,16 +96,20 @@ internal sealed class ClientRecording : IDisposable {
   /// <param name="recordingId">The id of the server half this one joins; null for a recording with no server
   /// half.</param>
   /// <param name="serverHeader">The header the server half sent at start; null with no server half.</param>
+  /// <param name="projections">The placing projections read on each tick; the list may grow while
+  /// recording.</param>
   public ClientRecording(
     ICoreClientAPI capi,
     IShotSource shots,
     string folder,
     string choice,
     string? recordingId,
-    JObject? serverHeader
+    JObject? serverHeader,
+    IReadOnlyList<IPlacingProjection> projections
   ) {
     this.capi = capi;
     this.shots = shots;
+    this.projections = projections;
     this.folder = folder;
     this.serverHeader = serverHeader;
     Choice = choice;
@@ -276,7 +282,46 @@ internal sealed class ClientRecording : IDisposable {
     shots.Dispose();
   }
 
-  private void OnTick(float dt) => ticks.Add(dt * 1000.0);
+  private void OnTick(float dt) {
+    ticks.Add(dt * 1000.0);
+    if (!open)
+      return;
+    try {
+      using var scope = new WorkScope(this);
+      for (int i = 0; i < projections.Count; i++)
+        ReadProjection(projections[i]);
+    } catch (Exception e) {
+      Failed?.Invoke(e);
+    }
+  }
+
+  // A source that changes which projection it shows gets the old one's gone entry first.
+  private void ReadProjection(IPlacingProjection source) {
+    var timer = Stopwatch.StartNew();
+    JObject? now = source.Drawn();
+    drawn.TryGetValue(source, out JObject? last);
+    if (JToken.DeepEquals(now, last))
+      return;
+    if (
+      last != null
+      && !JToken.DeepEquals(now?["projection"], last["projection"])
+    ) {
+      var gone = Entry("projection");
+      gone["projection"] = last["projection"]!.DeepClone();
+      gone["code"] = last["code"]!.DeepClone();
+      gone["gone"] = true;
+      Add(gone, timer);
+    }
+    if (now == null) {
+      drawn.Remove(source);
+      return;
+    }
+    drawn[source] = now;
+    var entry = Entry("projection");
+    foreach (JProperty field in now.Properties())
+      entry[field.Name] = field.Value.DeepClone();
+    Add(entry, timer);
+  }
 
   private void OnMouseUp(MouseEvent e) {
     if (e.Button is not (EnumMouseButton.Left or EnumMouseButton.Right))
