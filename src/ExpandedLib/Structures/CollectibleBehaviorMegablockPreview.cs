@@ -13,7 +13,6 @@ using Vintagestory.API.MathTools;
 using ExpandedLib.Recording;
 #endif
 
-
 namespace ExpandedLib.Structures;
 
 /// <summary>

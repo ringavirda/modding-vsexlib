@@ -9,7 +9,6 @@ using Vintagestory.API.MathTools;
 using ExpandedLib.Recording;
 #endif
 
-
 namespace ExpandedLib.Structures;
 
 /// <summary>Draws the held <see cref="BlockFilledMegastructure"/> as it will stand, translucent at the placing cell, with a ring on each port. The held tick feeds it through <see cref="Update"/>; it draws only while its block is held.</summary>

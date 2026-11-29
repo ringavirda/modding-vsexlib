@@ -11,7 +11,6 @@ using Xunit;
 using ExpandedLib.Recording;
 #endif
 
-
 namespace ExpandedLib.Tests;
 
 /// <summary>The cells the megablock preview shows for a held block item: the footprint at the aimed cell and

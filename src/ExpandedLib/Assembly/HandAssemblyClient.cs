@@ -12,7 +12,6 @@ using Vintagestory.API.MathTools;
 using ExpandedLib.Recording;
 #endif
 
-
 namespace ExpandedLib.Assembling;
 
 /// <summary>The client's side of hand assembly: hands the right button and each frame to a <see cref="HandAssemblyControl"/>, and shows the ghost and the line of the placement or the cap it shows.</summary>
