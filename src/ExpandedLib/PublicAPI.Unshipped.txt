@@ -181,7 +181,6 @@ ExpandedLib.Blocks.ExConstructionToolStep.Tool -> string?
 ExpandedLib.Blocks.ExRightClickConstructable.EntityDrawsShape.get -> bool
 ExpandedLib.Blocks.ExRightClickConstructable.EntityDrawsShape.set -> void
 ExpandedLib.Blocks.ExRightClickConstructable.GetWreckDrops(float ratio, System.Random! rand) -> Vintagestory.API.Common.ItemStack![]!
-ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> bool
 ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractStep(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> bool
 ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractStop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> void
 ExpandedLib.Blocks.ExRightClickConstructable.StateOf(string! controlId) -> ExpandedLib.Blocks.ControlState?
@@ -985,3 +984,6 @@ ExpandedLib.Helpers.ExCellFrames
 static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFacing! from, Vintagestory.API.MathTools.BlockFacing! to) -> float[]!
 ExpandedLib.Blocks.ExConstructionStage.Optional -> bool
 ExpandedLib.Definitions.ConstructionStage.Optional() -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Helpers.ExNotice
+static ExpandedLib.Helpers.ExNotice.Send(Vintagestory.API.Server.IServerPlayer! player, string! code, string! text) -> void
+static ExpandedLib.Helpers.ExNotice.Show(Vintagestory.API.Client.ICoreClientAPI! capi, string! code, string! text) -> void
