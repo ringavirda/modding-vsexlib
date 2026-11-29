@@ -8,8 +8,8 @@ using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Recording;
 
-/// <summary>The block entities of a recording's box and what changed in the trees of the Expanded ones. An Expanded
-/// block is one of the <c>exlib</c> domain or of a loaded mod that depends on <c>exlib</c>.</summary>
+/// <summary>The block entities of a recording's box and what changed in the trees of the tracked ones. A tracked
+/// block is one of the domains the entry providers name.</summary>
 internal sealed class RecorderTreeDiff
 {
   private const int Slices = 10;
@@ -32,21 +32,18 @@ internal sealed class RecorderTreeDiff
   private readonly HashSet<RecorderPos> untracked = [];
   private int nextSlot;
 
-  public RecorderTreeDiff(ICoreAPI api, RecorderPos origin, RecorderCaps caps)
+  public RecorderTreeDiff(
+    ICoreAPI api,
+    RecorderPos origin,
+    RecorderCaps caps,
+    IEnumerable<string> domains
+  )
   {
     world = api.World;
     accessor = api.World.BlockAccessor;
     this.origin = origin;
     this.caps = caps;
-    family =
-    [
-      "exlib",
-      .. api
-        .ModLoader.Mods.Where(mod =>
-          mod.Info.Dependencies.Any(d => d.ModID == "exlib")
-        )
-        .Select(mod => mod.Info.ModID),
-    ];
+    family = [.. domains];
   }
 
   /// <summary>Every cell in the recorded area whose block has a block entity, of any domain.</summary>

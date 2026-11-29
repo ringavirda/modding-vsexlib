@@ -87,7 +87,7 @@ public class ExWorldStateTests {
     ["ExpandedLib.Machines.CraftSequenceGate._diagram"] =
       "the diagram a station's match is marked with, set and restored around that match",
     ["ExpandedLib.Config.ExConfigChanges.Changed"] =
-      "the handlers of the recordings running, each removed by its own Detach or Close",
+      "the handlers of the recordings running, each removed when its session is disposed",
     ["ExpandedLib.Recording.RecorderClientSettings.Table"] =
       "the settings keys a recording reads, constant",
     ["ExpandedLib.Catalogues.ProcessRouteLoader.RootKeys"] = SchemaKeys,
@@ -108,6 +108,7 @@ public class ExWorldStateTests {
     ["ExpandedLib.Blocks.BlockControls.Tables"] = WeakByWorld,
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
     ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
+    ["ExpandedLib.Recording.PlacingProjections.Tables"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Tables"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Principals"] = WeakByWorld,
     ["ExpandedLib.Registries.EntityRegistry._bareKeysIssued"] = WeakByWorld,

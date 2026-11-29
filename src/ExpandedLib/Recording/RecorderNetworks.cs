@@ -1,8 +1,5 @@
 #if GAME_GE_1_22
 using System;
-using System.Linq;
-using System.Reflection;
-using ExpandedLib.Networks;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -34,73 +31,25 @@ internal static class RecorderNetworks
     };
   }
 
-  /// <summary>Every exlib network with a node at <paramref name="pos"/>, then the mechanical network of the
-  /// block entity there. Server side: the exlib graph is empty on the client.</summary>
-  /// <returns>One object per network, <c>{type, id, state}</c> for an exlib network; empty when the cell is on
-  /// none. A state that cannot be written holds <c>"stateError"</c> in place of <c>state</c>.</returns>
-  public static JArray At(ICoreAPI api, BlockPos pos)
+  /// <summary>Every network the sessions report with a node at <paramref name="pos"/>, then the mechanical
+  /// network of the block entity there. Server side: a session's graph can be empty on the client.</summary>
+  /// <param name="api">The half's API; its block accessor reads the block entity.</param>
+  /// <param name="pos">The cell.</param>
+  /// <param name="sessions">The half's open sessions, asked in the order they opened.</param>
+  /// <returns>One object per network; empty when the cell is on none.</returns>
+  public static JArray At(
+    ICoreAPI api,
+    BlockPos pos,
+    RecordingSessions sessions
+  )
   {
     var result = new JArray();
-    BlockNetworkModSystem? system =
-      api.ModLoader.GetModSystem<BlockNetworkModSystem>();
-    if (system != null)
-      foreach (
-        BlockNetwork network in system.AllNetworks.Where(n =>
-          n.Nodes.Contains(pos)
-        )
-      )
-        result.Add(Describe(network));
+    sessions.NetworksAt(pos, result);
     if (
       Mechanical(api.World.BlockAccessor.GetBlockEntity(pos)) is { } mechanical
     )
       result.Add(mechanical);
     return result;
-  }
-
-  private static JObject Describe(BlockNetwork network)
-  {
-    var entry = new JObject
-    {
-      ["type"] = network.NetworkType,
-      ["id"] = network.Id.ToString("N"),
-    };
-    try
-    {
-      entry["state"] =
-        network.State != null
-          ? JToken.FromObject(network.State)
-          : Scalars(network);
-    }
-    catch (Exception e)
-    {
-      entry["stateError"] = e.Message;
-    }
-    return entry;
-  }
-
-  private static JObject Scalars(BlockNetwork network)
-  {
-    var state = new JObject();
-    foreach (
-      PropertyInfo property in network
-        .GetType()
-        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-    )
-    {
-      Type type = property.PropertyType;
-      if (
-        property.GetIndexParameters().Length > 0
-        || !property.CanRead
-        || !(type.IsPrimitive || type.IsEnum || type == typeof(string))
-      )
-        continue;
-      object? value = property.GetValue(network);
-      state[property.Name] =
-        value == null ? JValue.CreateNull()
-        : type.IsEnum ? value.ToString()
-        : JToken.FromObject(value);
-    }
-    return state;
   }
 }
 #endif

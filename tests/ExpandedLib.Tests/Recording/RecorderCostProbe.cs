@@ -103,7 +103,7 @@ public sealed class RecorderCostProbe : IDisposable
     _rig.StartClient();
     _rig.World.Mods.Register(_rig.System);
     var source = new Source();
-    _rig.System.Projections.Add(source);
+    PlacingProjections.Register(_rig.World.ClientApi, source);
     var chunk = Vintagestory.Server.ServerChunk.CreateNew(
       new Vintagestory.Common.ChunkDataPool(32, null)
     );

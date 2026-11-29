@@ -24,6 +24,8 @@ internal sealed class RecorderRig : IDisposable
   public RecorderRig()
   {
     System.StartServerSide(World.Api);
+    ExlibRecordingParts.Register(World.Api);
+    ExlibRecordingParts.Register(World.ClientApi);
     Channels = World.Channels("exlibRecorder");
     Player = Channels.Sender;
     Player.Entity.Pos.SetPos(100.5, 64, 200.5);

@@ -216,14 +216,14 @@ public sealed class RecorderConfigTests : IDisposable
     BeginServerFed();
     Assert.Contains(
       ExConfigChanges.Subscribers(),
-      s => s is ServerRecording r && r.Player == _rig.Player
+      s => s is ExlibRecordingSession r && r.Side == EnumAppSide.Server
     );
 
     _rig.System.Stop(_rig.Player);
 
     Assert.DoesNotContain(
       ExConfigChanges.Subscribers(),
-      s => s is ServerRecording r && r.Player == _rig.Player
+      s => s is ExlibRecordingSession r && r.Side == EnumAppSide.Server
     );
   }
 
@@ -234,14 +234,14 @@ public sealed class RecorderConfigTests : IDisposable
     BeginServerFed();
     Assert.Contains(
       ExConfigChanges.Subscribers(),
-      s => s is ClientRecording r && r.RecordingId == _rig.Id
+      s => s is ExlibRecordingSession r && r.Side == EnumAppSide.Client
     );
 
     _rig.System.Stop(_rig.Player);
 
     Assert.DoesNotContain(
       ExConfigChanges.Subscribers(),
-      s => s is ClientRecording r && r.RecordingId == _rig.Id
+      s => s is ExlibRecordingSession r && r.Side == EnumAppSide.Client
     );
   }
 

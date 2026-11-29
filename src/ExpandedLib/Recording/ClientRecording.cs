@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using ExpandedLib.Config;
+using ExpandedLib.DevTools;
 using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
@@ -82,10 +82,33 @@ internal sealed class ClientRecording : IDisposable
       };
   }
 
+  private sealed class Sink(ClientRecording owner) : IRecordingSink
+  {
+    public void Write(string kind, JObject fields, long started = 0)
+    {
+      RecordingSessions.CheckWrite(kind, fields);
+      var entry = new JObject
+      {
+        ["kind"] = kind,
+        ["t"] = owner.capi.World.ElapsedMilliseconds - owner.startMs,
+      };
+      foreach (JProperty field in fields.Properties())
+        entry[field.Name] = field.Value;
+      entry["costMs"] = Math.Round(
+        Stopwatch
+          .GetElapsedTime(started != 0 ? started : Stopwatch.GetTimestamp())
+          .TotalMilliseconds,
+        3
+      );
+      lock (owner.gate)
+        if (owner.open)
+          owner.entries.Add(entry);
+    }
+  }
+
   private readonly ICoreClientAPI capi;
   private readonly IShotSource shots;
-  private readonly IReadOnlyList<IPlacingProjection> projections;
-  private readonly Dictionary<IPlacingProjection, JObject> drawn = [];
+  private readonly RecordingSessions sessions;
   private readonly JObject? serverHeader;
   private readonly RecordingAssembler? assembler;
   private readonly long startMs;
@@ -118,21 +141,17 @@ internal sealed class ClientRecording : IDisposable
   /// <param name="recordingId">The id of the server half this one joins; null for a recording with no server
   /// half.</param>
   /// <param name="serverHeader">The header the server half sent at start; null with no server half.</param>
-  /// <param name="projections">The placing projections read on each tick; the list may grow while
-  /// recording.</param>
   public ClientRecording(
     ICoreClientAPI capi,
     IShotSource shots,
     string folder,
     string choice,
     string? recordingId,
-    JObject? serverHeader,
-    IReadOnlyList<IPlacingProjection> projections
+    JObject? serverHeader
   )
   {
     this.capi = capi;
     this.shots = shots;
-    this.projections = projections;
     this.folder = folder;
     this.serverHeader = serverHeader;
     Choice = choice;
@@ -168,9 +187,13 @@ internal sealed class ClientRecording : IDisposable
     capi.Logger.EntryAdded += OnLogged;
     if (recordingId == null)
       capi.Event.OnSendChatMessage += OnSent;
-    ExConfigChanges.Changed += OnConfig;
     settingsHeld = (JObject?)header["settings"]?.DeepClone() ?? [];
     unwatch = RecorderClientSettings.Watch(capi.Settings, OnSetting);
+    sessions = new RecordingSessions(
+      capi,
+      RecordingProviders.Entries(capi),
+      new Sink(this)
+    );
   }
 
   /// <summary>Raised when a screenshot or observation after a click throws; the recording is not usable
@@ -362,7 +385,7 @@ internal sealed class ClientRecording : IDisposable
     capi.Event.MouseUp -= OnMouseUp;
     capi.Event.ChatMessage -= OnChat;
     capi.Logger.EntryAdded -= OnLogged;
-    ExConfigChanges.Changed -= OnConfig;
+    sessions.Dispose();
     unwatch();
     if (!WithServer)
       capi.Event.OnSendChatMessage -= OnSent;
@@ -382,44 +405,12 @@ internal sealed class ClientRecording : IDisposable
     try
     {
       using var scope = new WorkScope(this);
-      for (int i = 0; i < projections.Count; i++)
-        ReadProjection(projections[i]);
+      sessions.Tick();
     }
     catch (Exception e)
     {
       Failed?.Invoke(e);
     }
-  }
-
-  // A source that changes which projection it shows gets the old one's gone entry first.
-  private void ReadProjection(IPlacingProjection source)
-  {
-    var timer = Stopwatch.StartNew();
-    JObject? now = source.Drawn();
-    drawn.TryGetValue(source, out JObject? last);
-    if (JToken.DeepEquals(now, last))
-      return;
-    if (
-      last != null
-      && !JToken.DeepEquals(now?["projection"], last["projection"])
-    )
-    {
-      var gone = Entry("projection");
-      gone["projection"] = last["projection"]!.DeepClone();
-      gone["code"] = last["code"]!.DeepClone();
-      gone["gone"] = true;
-      Add(gone, timer);
-    }
-    if (now == null)
-    {
-      drawn.Remove(source);
-      return;
-    }
-    drawn[source] = now;
-    var entry = Entry("projection");
-    foreach (JProperty field in now.Properties())
-      entry[field.Name] = field.Value.DeepClone();
-    Add(entry, timer);
   }
 
   private void OnMouseUp(MouseEvent e)
@@ -472,20 +463,6 @@ internal sealed class ClientRecording : IDisposable
     var entry = Entry("log");
     entry["level"] = type.ToString();
     entry["message"] = Format(message, args);
-    Add(entry, timer);
-  }
-
-  // May run on any thread.
-  private void OnConfig(ExConfigChange change)
-  {
-    if (change.Side != EnumAppSide.Client)
-      return;
-    var timer = Stopwatch.StartNew();
-    var entry = Entry("config");
-    entry["section"] = change.Section;
-    entry["key"] = change.Key;
-    entry["old"] = change.Old;
-    entry["new"] = change.New;
     Add(entry, timer);
   }
 

@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ExpandedLib.Networks;
+using ExpandedLib.DevTools;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -13,6 +13,7 @@ namespace ExpandedLib.Recording;
 /// the last row said.</summary>
 internal sealed class RecorderNetworkSampler(
   ICoreAPI api,
+  RecordingSessions sessions,
   System.Func<RecorderPos, bool> concerns,
   System.Func<IEnumerable<RecorderPos>> blockEntities
 )
@@ -27,6 +28,7 @@ internal sealed class RecorderNetworkSampler(
   );
 
   private readonly Dictionary<string, Reading> last = [];
+  private readonly List<RecordedRunReading> runs = [];
 
   /// <summary>Reads every network with a node the recording concerns: an exlib network that implements
   /// <see cref="IRecordedRun"/>, and the vanilla mechanical network of each block entity cell given by the
@@ -94,21 +96,13 @@ internal sealed class RecorderNetworkSampler(
   private Dictionary<string, Reading> Read()
   {
     var seen = new Dictionary<string, Reading>();
-    BlockNetworkModSystem? system =
-      api.ModLoader.GetModSystem<BlockNetworkModSystem>();
-    if (system != null)
-      foreach (BlockNetwork network in system.AllNetworks)
-        if (
-          network is IRecordedRun run
-          && network.Nodes.Any(pos =>
-            concerns(new RecorderPos(pos.X, pos.Y, pos.Z))
-          )
-        )
-          seen[network.Id.ToString("N")] = new Reading(
-            network.NetworkType,
-            run.SpeedRadS,
-            run.TorqueNm
-          );
+    runs.Clear();
+    sessions.RunsIn(
+      pos => concerns(new RecorderPos(pos.X, pos.Y, pos.Z)),
+      runs
+    );
+    foreach (RecordedRunReading run in runs)
+      seen[run.Id] = new Reading(run.Type, run.SpeedRadS, run.TorqueNm);
     foreach (RecorderPos at in blockEntities())
     {
       BlockEntity? be = api.World.BlockAccessor.GetBlockEntity(

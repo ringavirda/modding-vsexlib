@@ -1,6 +1,7 @@
 #if GAME_GE_1_22
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.MathTools;
@@ -18,15 +19,27 @@ internal interface IPlacingProjection
 /// <summary>The registration and the shared fields of <see cref="IPlacingProjection"/>.</summary>
 internal static class PlacingProjections
 {
-  /// <summary>Lists <paramref name="source"/> for the recorder, for as long as the client lives. Does nothing
-  /// where the recorder's mod system is not loaded.</summary>
-  internal static void Register(
-    ICoreClientAPI capi,
-    IPlacingProjection source
-  ) =>
-    capi
-      .ModLoader?.GetModSystem<PlayRecorderModSystem>()
-      ?.Projections.Add(source);
+  private static readonly ConditionalWeakTable<
+    ICoreClientAPI,
+    List<IPlacingProjection>
+  > Tables = new();
+  private static readonly object Gate = new();
+
+  /// <summary>Lists <paramref name="source"/> for the recorder, for as long as the client lives.</summary>
+  internal static void Register(ICoreClientAPI capi, IPlacingProjection source)
+  {
+    lock (Gate)
+      Tables.GetOrCreateValue(capi).Add(source);
+  }
+
+  /// <summary>The sources registered for <paramref name="capi"/>, in registration order; empty when none.</summary>
+  internal static IReadOnlyList<IPlacingProjection> Of(ICoreClientAPI capi)
+  {
+    lock (Gate)
+      return Tables.TryGetValue(capi, out List<IPlacingProjection>? list)
+        ? [.. list]
+        : [];
+  }
 
   /// <summary>A cell as <c>[x, y, z]</c> in world coordinates.</summary>
   internal static JArray Cell(BlockPos pos) => new(pos.X, pos.Y, pos.Z);

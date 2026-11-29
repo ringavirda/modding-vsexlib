@@ -381,6 +381,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
       recording.ReadWorld(dt);
       recording.ReadPlayer();
       recording.ReadInventory();
+      recording.Tick();
       recording.Drain();
       if (recording.UseReleased)
         recording.Close();
@@ -402,9 +403,6 @@ internal sealed class PlayRecorderModSystem : ModSystem
     get => _folder ??= Path.Combine(GamePaths.DataPath, "PlayRecordings");
     set => _folder = value;
   }
-
-  /// <summary>The placing projections a client recording reads, each listed when it is built.</summary>
-  internal List<IPlacingProjection> Projections { get; } = [];
 
   /// <summary>Makes the screenshot source of a recording; replaced in tests.</summary>
   internal System.Func<ICoreClientAPI, IShotSource> ShotSource { get; set; } =
@@ -455,8 +453,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
       Folder,
       choice,
       withServer ? recordingId : null,
-      withServer ? serverHeader ?? [] : null,
-      Projections
+      withServer ? serverHeader ?? [] : null
     );
     _clientRecording.Failed += Fail;
   }

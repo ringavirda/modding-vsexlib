@@ -3,8 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using ExpandedLib.Config;
-using ExpandedLib.Registries;
+using ExpandedLib.DevTools;
 using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
@@ -17,7 +16,20 @@ namespace ExpandedLib.Recording;
 /// <summary>Builds the header both halves write: what the game and the mods were when the recording began.</summary>
 internal static class RecorderHeaders
 {
-  private const string ExlibId = "exlib";
+  private static readonly string[] Reserved =
+  [
+    "game",
+    "side",
+    "start",
+    "choice",
+    "mods",
+    "builds",
+    "harmony",
+    "jsonPatches",
+    "state",
+    "settings",
+    "keys",
+  ];
 
   /// <summary>The header of one half.</summary>
   /// <param name="api">The half's API; its side, mods, assets and logger are read.</param>
@@ -25,7 +37,7 @@ internal static class RecorderHeaders
   /// <param name="startUtc">The moment the recording began.</param>
   /// <param name="at">Where the player stands; null leaves <c>state</c> out.</param>
   /// <returns>An object with <c>game</c>, <c>side</c>, <c>start</c>, <c>choice</c>, <c>mods</c>, <c>builds</c>,
-  /// <c>config</c>, <c>harmony</c>, <c>jsonPatches</c> and <c>state</c>, the <see cref="RecorderWorld.State"/> at
+  /// the sections of the header providers, <c>harmony</c>, <c>jsonPatches</c> and <c>state</c>, the <see cref="RecorderWorld.State"/> at
   /// <paramref name="at"/>; on a client <c>settings</c> (<see cref="RecorderClientSettings"/>) and <c>keys</c>
   /// (every hotkey code to its bound combination, code-sorted); a section that threw holds <c>{"error": message}</c> in place of its value.</returns>
   public static JObject Build(
@@ -35,7 +47,9 @@ internal static class RecorderHeaders
     BlockPos? at
   )
   {
-    IReadOnlyCollection<string> family = Family();
+    IReadOnlyList<IRecordingHeaderProvider> providers =
+      RecordingProviders.Headers(api);
+    IReadOnlyCollection<string> family = Family(api, providers);
     var header = new JObject
     {
       ["game"] = GameVersion.ShortGameVersion,
@@ -44,10 +58,10 @@ internal static class RecorderHeaders
       ["choice"] = choice,
       ["mods"] = Section(() => Mods(api)),
       ["builds"] = Section(() => Builds(api, family)),
-      ["config"] = Section(Config),
-      ["harmony"] = Section(() => Patches(family)),
-      ["jsonPatches"] = Section(() => JsonPatches(api, family)),
     };
+    AddProviderSections(api, providers, header);
+    header["harmony"] = Section(() => Patches(family));
+    header["jsonPatches"] = Section(() => JsonPatches(api, family));
     if (at != null)
       header["state"] = Section(() => RecorderWorld.State(api, at));
     if (api is ICoreClientAPI capi)
@@ -60,8 +74,65 @@ internal static class RecorderHeaders
     return header;
   }
 
-  private static IReadOnlyCollection<string> Family() =>
-    [.. ExHarmony.HeldIds().Append(ExlibId).Distinct()];
+  private static IReadOnlyCollection<string> Family(
+    ICoreAPI api,
+    IReadOnlyList<IRecordingHeaderProvider> providers
+  )
+  {
+    var family = new List<string>();
+    foreach (IRecordingHeaderProvider provider in providers)
+      try
+      {
+        family.AddRange(provider.Owners(api));
+      }
+      catch (Exception e)
+      {
+        api.Logger.Warning(
+          "Play recording header provider {0} failed its owners: {1}",
+          provider.GetType().Name,
+          e.Message
+        );
+      }
+    return [.. family.Distinct()];
+  }
+
+  private static void AddProviderSections(
+    ICoreAPI api,
+    IReadOnlyList<IRecordingHeaderProvider> providers,
+    JObject header
+  )
+  {
+    foreach (IRecordingHeaderProvider provider in providers)
+    {
+      IEnumerable<KeyValuePair<string, Func<JToken>>> sections;
+      try
+      {
+        sections = provider.Sections(api).ToList();
+      }
+      catch (Exception e)
+      {
+        api.Logger.Warning(
+          "Play recording header provider {0} failed its sections: {1}",
+          provider.GetType().Name,
+          e.Message
+        );
+        continue;
+      }
+      foreach ((string key, Func<JToken> build) in sections)
+      {
+        if (header.ContainsKey(key) || Reserved.Contains(key))
+        {
+          api.Logger.Warning(
+            "Play recording header key {0} of {1} is already held and is left out",
+            key,
+            provider.GetType().Name
+          );
+          continue;
+        }
+        header[key] = Section(build);
+      }
+    }
+  }
 
   private static JToken Section(Func<JToken> build)
   {
@@ -116,27 +187,6 @@ internal static class RecorderHeaders
         ["mvid"] = assembly.ManifestModule.ModuleVersionId.ToString(),
       })
     );
-  }
-
-  private static JToken Config()
-  {
-    var sections = new JArray();
-    foreach (
-      string code in ExConfigProfiles.Codes.Order(StringComparer.Ordinal)
-    )
-    {
-      if (!ExConfigProfiles.TryGet(code, out IExConfigAccess config))
-        continue;
-      sections.Add(
-        new JObject
-        {
-          ["modId"] = config.ModId,
-          ["file"] = config.FileName,
-          ["values"] = JToken.Parse(config.ExportJson()),
-        }
-      );
-    }
-    return sections;
   }
 
   private static JToken Patches(IReadOnlyCollection<string> family)

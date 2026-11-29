@@ -3,7 +3,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
-using ExpandedLib.Config;
+using ExpandedLib.DevTools;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -56,14 +56,33 @@ internal sealed class ServerRecording
     public void Dispose() => owner.working = outer;
   }
 
+  private sealed class Sink(ServerRecording owner) : IRecordingSink
+  {
+    public bool Closed { get; set; }
+
+    public void Write(string kind, JObject fields, long started = 0)
+    {
+      RecordingSessions.CheckWrite(kind, fields);
+      if (Closed)
+        return;
+      owner.written.Enqueue((kind, fields, owner.Now, started));
+    }
+  }
+
   private readonly ICoreServerAPI api;
   private readonly IServerNetworkChannel channel;
   private readonly long startMs;
   private readonly DateTime startUtc = DateTime.UtcNow;
   private readonly RecorderSchematic schematic;
   private readonly ConcurrentQueue<QueuedLog> logs = new();
-  private readonly ConcurrentQueue<(ExConfigChange Change, long T)> configs =
-    new();
+  private readonly ConcurrentQueue<(
+    string Kind,
+    JObject Fields,
+    long T,
+    long Started
+  )> written = new();
+  private readonly Sink sink;
+  private RecordingSessions sessions;
   private PendingUse? pendingUse;
   private PendingBreak? pendingBreak;
   private bool working;
@@ -106,6 +125,8 @@ internal sealed class ServerRecording
     Origin = Absolute(player.Entity.Pos.AsBlockPos);
     startMs = api.World.ElapsedMilliseconds;
     schematic = new RecorderSchematic(api.World, Origin);
+    sink = new Sink(this);
+    sessions = new RecordingSessions(api, [], sink);
   }
 
   public IServerPlayer Player { get; }
@@ -310,7 +331,7 @@ internal sealed class ServerRecording
   /// they are not on it.</summary>
   public void Detach()
   {
-    ExConfigChanges.Changed -= ConfigChanged;
+    EndSessions();
     inventoryState?.Detach();
     inventoryState = null;
     if (eatingHook != null)
@@ -387,20 +408,28 @@ internal sealed class ServerRecording
     header["player"] = RecorderPlayer.State(Player);
     damageHook = new RecorderDamage(Player.Entity, Damaged);
     Player.Entity.AddBehavior(damageHook);
-    ExConfigChanges.Changed += ConfigChanged;
     inventoryState = new RecorderInventory(Player, api.World, () => Now);
     header["inventory"] = RecorderInventory.State(Player, api.World);
     eatingHook = new RecorderEating(Player.Entity, inventoryState.Ate);
     Player.Entity.AddBehavior(eatingHook);
-    trees = new RecorderTreeDiff(api, Origin, caps);
+    IReadOnlyList<IRecordingEntryProvider> providers =
+      RecordingProviders.Entries(api);
+    trees = new RecorderTreeDiff(
+      api,
+      Origin,
+      caps,
+      RecordingSessions.Domains(api, providers)
+    );
     cells = new RecorderCells(
       api.World.BlockAccessor,
       Origin,
       Choice == "touched",
       trees.Seen
     );
+    sessions = new RecordingSessions(api, providers, sink);
     networkSampler = new RecorderNetworkSampler(
       api,
+      sessions,
       Choice == "touched" ? Touched.Contains : cells.InBox,
       () => trees.Entities
     );
@@ -484,28 +513,32 @@ internal sealed class ServerRecording
     );
   }
 
-  // May run on any thread; the entry is written by Drain.
-  private void ConfigChanged(ExConfigChange change)
+  /// <summary>Ticks the entry providers' sessions. Main thread only.</summary>
+  public void Tick() => sessions.Tick();
+
+  private void EndSessions()
   {
-    if (change.Side == EnumAppSide.Server)
-      configs.Enqueue((change, Now));
+    sessions.Dispose();
+    sink.Closed = true;
   }
 
-  /// <summary>Writes and sends the log entries queued by <see cref="Log"/> and the <c>config</c> entries of the
-  /// values that changed. Main thread only.</summary>
+  /// <summary>Writes and sends the entries the sessions queued, then the log entries queued by
+  /// <see cref="Log"/>. Main thread only.</summary>
   public void Drain()
   {
-    while (configs.TryDequeue(out var queued))
+    while (written.TryDequeue(out var queued))
     {
       var timer = Stopwatch.StartNew();
       using var scope = new WorkScope(this);
-      var entry = Entry("config");
-      entry["t"] = queued.T;
-      entry["section"] = queued.Change.Section;
-      entry["key"] = queued.Change.Key;
-      entry["old"] = queued.Change.Old;
-      entry["new"] = queued.Change.New;
-      Send(entry, timer);
+      var entry = new JObject { ["kind"] = queued.Kind, ["t"] = queued.T };
+      foreach (JProperty field in queued.Fields.Properties())
+        entry[field.Name] = field.Value;
+      Send(
+        entry,
+        queued.Started != 0
+          ? Stopwatch.GetElapsedTime(queued.Started)
+          : timer.Elapsed
+      );
     }
     while (logs.TryDequeue(out QueuedLog line))
     {
@@ -652,7 +685,9 @@ internal sealed class ServerRecording
   public void Stop()
   {
     Close();
+    Tick();
     Drain();
+    EndSessions();
     ReadChanges();
     var timer = Stopwatch.StartNew();
     var stop = Entry("stop");
@@ -702,7 +737,7 @@ internal sealed class ServerRecording
       ["block"] = api.World.BlockAccessor.GetBlock(pos).Code.ToString(),
     };
     result.Merge(RecorderTrees.Read(api.World.BlockAccessor, pos));
-    result["networks"] = RecorderNetworks.At(api, pos);
+    result["networks"] = RecorderNetworks.At(api, pos, sessions);
     entry["result"] = result;
     entry["held"] = HeldHands();
     entry["tickMs"] = Math.Round(LastTickMs, 3);
@@ -736,9 +771,12 @@ internal sealed class ServerRecording
   private JObject Entry(string kind) =>
     new() { ["kind"] = kind, ["t"] = api.World.ElapsedMilliseconds - startMs };
 
-  private void Send(JObject entry, Stopwatch timer)
+  private void Send(JObject entry, Stopwatch timer) =>
+    Send(entry, timer.Elapsed);
+
+  private void Send(JObject entry, TimeSpan cost)
   {
-    entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
+    entry["costMs"] = Math.Round(cost.TotalMilliseconds, 3);
     string json = entry.ToString(Newtonsoft.Json.Formatting.None);
     using var scope = new WorkScope(this);
     foreach (
