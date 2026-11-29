@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using ProtoBuf;
@@ -5,7 +6,8 @@ using ProtoBuf;
 namespace ExpandedLib.Recording;
 
 /// <summary>What a <see cref="RecorderControlPacket"/> asks of the receiving half.</summary>
-internal enum RecorderOp {
+internal enum RecorderOp
+{
   Start = 1,
   Mark = 2,
   Stop = 3,
@@ -19,7 +21,8 @@ internal enum RecorderOp {
 
 /// <summary>A recording command on the <c>exlibRecorder</c> channel: server to client, except <see cref="RecorderOp.Refuse"/>.</summary>
 [ProtoContract]
-internal sealed class RecorderControlPacket {
+internal sealed class RecorderControlPacket
+{
   [ProtoMember(1)]
   public RecorderOp Op;
 
@@ -43,7 +46,8 @@ internal sealed class RecorderControlPacket {
 
 /// <summary>One part of one recorded entry, server to client.</summary>
 [ProtoContract]
-internal sealed class RecorderEntryPacket {
+internal sealed class RecorderEntryPacket
+{
   /// <summary>The most characters of entry JSON one packet carries.</summary>
   public const int MaxPartChars = 65536;
 
@@ -72,10 +76,12 @@ internal sealed class RecorderEntryPacket {
     string recordingId,
     int seq,
     string json
-  ) {
+  )
+  {
     var packets = new List<RecorderEntryPacket>();
     int from = 0;
-    do {
+    do
+    {
       int length = Math.Min(MaxPartChars, json.Length - from);
       if (
         from + length < json.Length
@@ -83,7 +89,8 @@ internal sealed class RecorderEntryPacket {
       )
         length--;
       packets.Add(
-        new RecorderEntryPacket {
+        new RecorderEntryPacket
+        {
           RecordingId = recordingId,
           Seq = seq,
           Part = packets.Count,
@@ -97,3 +104,4 @@ internal sealed class RecorderEntryPacket {
     return packets;
   }
 }
+#endif

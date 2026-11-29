@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,14 +18,17 @@ namespace ExpandedLib.Tests;
 /// <summary>Pins the server half of the play recorder: each hook writes its entry with the right step, the
 /// stop control comes after the entries, a disconnect drops the state, and a block entity's tree is read after
 /// the action. Fails when the tree is read before the action, or when Stop is sent before the entries.</summary>
-public sealed class RecorderServerTests : IDisposable {
+public sealed class RecorderServerTests : IDisposable
+{
   private static readonly BlockPos Origin = new(100, 64, 200);
 
-  private sealed class CounterEntity : BlockEntity {
+  private sealed class CounterEntity : BlockEntity
+  {
     public int Count;
     public string Pad = "";
 
-    public override void ToTreeAttributes(ITreeAttribute tree) {
+    public override void ToTreeAttributes(ITreeAttribute tree)
+    {
       base.ToTreeAttributes(tree);
       tree.SetInt("count", Count);
       if (Pad.Length > 0)
@@ -38,14 +42,16 @@ public sealed class RecorderServerTests : IDisposable {
   private readonly IServerPlayer _player;
   private string _id = "";
 
-  public RecorderServerTests() {
+  public RecorderServerTests()
+  {
     _system.StartServerSide(_world.Api);
     _channels = _world.Channels("exlibRecorder");
     _player = _channels.Sender;
     _player.Entity.Pos.SetPos(100.5, 64, 200.5);
   }
 
-  public void Dispose() {
+  public void Dispose()
+  {
     _system.Dispose();
     _world.Dispose();
   }
@@ -53,7 +59,8 @@ public sealed class RecorderServerTests : IDisposable {
   private void Begin(string choice = "all") =>
     _id = _system.Start(_player, choice);
 
-  private IReadOnlyList<JObject> Entries() {
+  private IReadOnlyList<JObject> Entries()
+  {
     var assembler = new RecordingAssembler();
     assembler.Begin(_id);
     foreach (
@@ -69,14 +76,16 @@ public sealed class RecorderServerTests : IDisposable {
   private JObject LastStep() => (JObject)Last("action")["step"]!;
 
   private static BlockSelection Sel(BlockPos pos, string? box = null) =>
-    new() {
+    new()
+    {
       Position = pos,
       Face = BlockFacing.UP,
       HitPosition = new Vec3d(0.5, 1, 0.25),
       SelectionBoxId = box,
     };
 
-  private Block Put(BlockPos pos, string code, BlockEntity? be = null) {
+  private Block Put(BlockPos pos, string code, BlockEntity? be = null)
+  {
     Block block = TestBlocks.Configure(new Block(), code, 900 + pos.X);
     _world.Place(pos, block, be);
     return block;
@@ -120,7 +129,8 @@ public sealed class RecorderServerTests : IDisposable {
     );
 
   [Fact]
-  public void Place_reaches_the_client_as_a_place_step_relative_to_the_origin() {
+  public void Place_reaches_the_client_as_a_place_step_relative_to_the_origin()
+  {
     Begin();
     var at = new BlockPos(102, 63, 201);
     Put(at, "iiex:anvil-iron");
@@ -140,7 +150,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Interact_closes_when_the_use_control_is_released_and_carries_the_seconds() {
+  public void Interact_closes_when_the_use_control_is_released_and_carries_the_seconds()
+  {
     Begin();
     var at = new BlockPos(101, 64, 200);
     Put(at, "iiex:lathe");
@@ -163,7 +174,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void The_next_action_closes_an_open_interact_first() {
+  public void The_next_action_closes_an_open_interact_first()
+  {
     Begin();
     var at = new BlockPos(101, 64, 200);
     Put(at, "iiex:lathe");
@@ -185,7 +197,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Break_writes_the_held_stack_and_sneak_captured_before_the_break() {
+  public void Break_writes_the_held_stack_and_sneak_captured_before_the_break()
+  {
     Begin();
     var at = new BlockPos(103, 64, 200);
     Block block = Put(at, "game:ore-iron");
@@ -210,7 +223,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Slot_change_writes_a_select_step() {
+  public void Slot_change_writes_a_select_step()
+  {
     Begin();
 
     _world.Api.Event.AfterActiveSlotChanged += Raise.Event<
@@ -224,7 +238,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Held_item_use_writes_a_use_step_when_the_use_stops() {
+  public void Held_item_use_writes_a_use_step_when_the_use_stops()
+  {
     Begin();
     var at = new BlockPos(100, 63, 200);
     Put(at, "game:soil");
@@ -241,7 +256,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Stop_control_arrives_after_every_entry_and_carries_the_tick_summary() {
+  public void Stop_control_arrives_after_every_entry_and_carries_the_tick_summary()
+  {
     Begin();
     _world.AdvanceBlockEntityTime(300);
     _world.Api.Event.AfterActiveSlotChanged += Raise.Event<
@@ -271,7 +287,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Disconnect_drops_the_state_and_stops_recording() {
+  public void Disconnect_drops_the_state_and_stops_recording()
+  {
     Begin();
 
     _world.Api.Event.PlayerDisconnect += Raise.Event<PlayerDelegate>(_player);
@@ -283,7 +300,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Hooks_are_released_when_the_last_recording_stops() {
+  public void Hooks_are_released_when_the_last_recording_stops()
+  {
     Begin();
     Put(new BlockPos(101, 64, 200), "iiex:anvil-iron");
     _system.Stop(_player);
@@ -297,7 +315,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Interact_on_a_block_entity_carries_the_tree_as_the_action_left_it() {
+  public void Interact_on_a_block_entity_carries_the_tree_as_the_action_left_it()
+  {
     Begin();
     var at = new BlockPos(101, 64, 200);
     var be = new CounterEntity { Count = 1 };
@@ -313,7 +332,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void A_tree_that_will_not_save_is_written_as_treeError_and_recording_goes_on() {
+  public void A_tree_that_will_not_save_is_written_as_treeError_and_recording_goes_on()
+  {
     Begin();
     var at = new BlockPos(101, 64, 200);
     Put(at, "iiex:lathe", new CounterEntity { Pad = "\"" });
@@ -328,7 +348,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void An_entry_over_the_part_limit_is_sent_in_parts_and_joins_whole() {
+  public void An_entry_over_the_part_limit_is_sent_in_parts_and_joins_whole()
+  {
     Begin();
     var at = new BlockPos(101, 64, 200);
     string pad = new('p', RecorderEntryPacket.MaxPartChars + 10);
@@ -348,7 +369,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void Mark_writes_a_numbered_entry_then_a_mark_control() {
+  public void Mark_writes_a_numbered_entry_then_a_mark_control()
+  {
     Begin();
 
     int first = _system.Mark(_player, "first");
@@ -365,7 +387,8 @@ public sealed class RecorderServerTests : IDisposable {
   }
 
   [Fact]
-  public void A_second_start_and_a_stop_with_none_are_refused() {
+  public void A_second_start_and_a_stop_with_none_are_refused()
+  {
     Assert.Throws<InvalidOperationException>(() => _system.Stop(_player));
     Assert.Throws<InvalidOperationException>(() => _system.Mark(_player, ""));
     Begin();
@@ -377,7 +400,8 @@ public sealed class RecorderServerTests : IDisposable {
 
   // Fails when a Warning is recorded in touched mode.
   [Fact]
-  public void A_server_warning_is_recorded_in_all_mode_only() {
+  public void A_server_warning_is_recorded_in_all_mode_only()
+  {
     _world.Log.Expect(EnumLogType.Warning, "ring jammed");
     _player.HasPrivilege(Privilege.controlserver).Returns(true);
     Begin("all");
@@ -399,7 +423,8 @@ public sealed class RecorderServerTests : IDisposable {
 
   // Fails when the controlserver check is skipped, or read after the start instead of at it.
   [Fact]
-  public void A_server_warning_is_recorded_only_for_a_player_with_controlserver_at_the_start() {
+  public void A_server_warning_is_recorded_only_for_a_player_with_controlserver_at_the_start()
+  {
     _world.Log.Expect(EnumLogType.Warning, "ring jammed");
     _player.HasPrivilege(Privilege.controlserver).Returns(false);
     Begin("all");
@@ -420,7 +445,8 @@ public sealed class RecorderServerTests : IDisposable {
 
   // Fails when OnLogged writes on the logging thread, or when the tick does not drain the queue.
   [Fact]
-  public async System.Threading.Tasks.Task A_warning_from_another_thread_is_written_on_the_next_tick() {
+  public async System.Threading.Tasks.Task A_warning_from_another_thread_is_written_on_the_next_tick()
+  {
     _world.Log.Expect(EnumLogType.Warning, "jammed off thread");
     _player.HasPrivilege(Privilege.controlserver).Returns(true);
     Begin("all");
@@ -438,7 +464,8 @@ public sealed class RecorderServerTests : IDisposable {
 
   // Fails when a throwing start leaves the recording registered.
   [Fact]
-  public void A_start_that_throws_leaves_nothing_recording_and_the_command_says_so() {
+  public void A_start_that_throws_leaves_nothing_recording_and_the_command_says_so()
+  {
     _world.Log.Expect(
       EnumLogType.Error,
       "Play recording server half failed: no world"
@@ -478,7 +505,8 @@ public sealed class RecorderServerTests : IDisposable {
 
   // Fails when a throwing stop leaves the recording registered.
   [Fact]
-  public void A_stop_that_throws_is_logged_and_ends_the_server_half() {
+  public void A_stop_that_throws_is_logged_and_ends_the_server_half()
+  {
     _world.Log.Expect(
       EnumLogType.Error,
       "Play recording server half failed: clock"
@@ -494,3 +522,4 @@ public sealed class RecorderServerTests : IDisposable {
     Assert.False(_system.IsRecording(_player));
   }
 }
+#endif

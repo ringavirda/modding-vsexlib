@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,15 +15,18 @@ namespace ExpandedLib.Recording;
 /// <summary>The client half of one recording: what the player was shown, the client's copy of what they
 /// touched, the chat and the log, the screenshots, and the file that joins them with the server half's
 /// entries.</summary>
-internal sealed class ClientRecording : IDisposable {
+internal sealed class ClientRecording : IDisposable
+{
   private const int ListenerIntervalMs = 100;
   private const int ShotDelayMs = 250;
 
-  private readonly struct WorkScope : IDisposable {
+  private readonly struct WorkScope : IDisposable
+  {
     private readonly ClientRecording owner;
     private readonly bool outer;
 
-    public WorkScope(ClientRecording owner) {
+    public WorkScope(ClientRecording owner)
+    {
       this.owner = owner;
       outer = owner.working;
       owner.working = true;
@@ -31,7 +35,8 @@ internal sealed class ClientRecording : IDisposable {
     public void Dispose() => owner.working = outer;
   }
 
-  private sealed class FrameRenderer(ClientRecording owner) : IRenderer {
+  private sealed class FrameRenderer(ClientRecording owner) : IRenderer
+  {
     public double RenderOrder => 1;
 
     public int RenderRange => 1;
@@ -42,14 +47,16 @@ internal sealed class ClientRecording : IDisposable {
     public void Dispose() { }
   }
 
-  private sealed class Measure {
+  private sealed class Measure
+  {
     private double sum;
     private double worst;
     private int samples;
 
     public double Last { get; private set; }
 
-    public void Add(double ms) {
+    public void Add(double ms)
+    {
       Last = ms;
       sum += ms;
       worst = Math.Max(worst, ms);
@@ -57,7 +64,8 @@ internal sealed class ClientRecording : IDisposable {
     }
 
     public JObject Summary() =>
-      new() {
+      new()
+      {
         ["meanMs"] = Math.Round(samples == 0 ? 0 : sum / samples, 3),
         ["worstMs"] = Math.Round(worst, 3),
         ["samples"] = samples,
@@ -106,7 +114,8 @@ internal sealed class ClientRecording : IDisposable {
     string? recordingId,
     JObject? serverHeader,
     IReadOnlyList<IPlacingProjection> projections
-  ) {
+  )
+  {
     this.capi = capi;
     this.shots = shots;
     this.projections = projections;
@@ -125,7 +134,8 @@ internal sealed class ClientRecording : IDisposable {
       startUtc,
       capi.World.Player?.Entity?.Pos?.AsBlockPos
     );
-    if (recordingId != null) {
+    if (recordingId != null)
+    {
       assembler = new RecordingAssembler();
       assembler.Begin(recordingId);
     }
@@ -173,7 +183,8 @@ internal sealed class ClientRecording : IDisposable {
   /// <summary>Writes a <c>command</c> entry.</summary>
   /// <param name="t">When it was run, as <see cref="Now"/> gave it.</param>
   /// <param name="fields">The entry's other fields.</param>
-  public void Command(long t, JObject fields) {
+  public void Command(long t, JObject fields)
+  {
     var timer = Stopwatch.StartNew();
     var entry = Entry("command");
     entry["t"] = t;
@@ -183,7 +194,8 @@ internal sealed class ClientRecording : IDisposable {
   }
 
   // With no server half, a server command is known only as the line sent.
-  private void OnSent(int groupId, ref string message, ref EnumHandling handled) {
+  private void OnSent(int groupId, ref string message, ref EnumHandling handled)
+  {
     if (!message.StartsWith('/'))
       return;
     string[] words = message[1..].Split(' ', 2);
@@ -195,11 +207,13 @@ internal sealed class ClientRecording : IDisposable {
   /// <summary>Takes a screenshot and a copy of what the player aims at. With no server half it also writes
   /// the mark entry; with one, the server's own mark entry is already in the recording.</summary>
   /// <returns>The mark's number, from 1.</returns>
-  public int Mark(string note) {
+  public int Mark(string note)
+  {
     var timer = Stopwatch.StartNew();
     int n = ++marks;
     using var scope = new WorkScope(this);
-    if (!WithServer) {
+    if (!WithServer)
+    {
       var entry = Entry("mark");
       entry["n"] = n;
       entry["note"] = note;
@@ -218,26 +232,31 @@ internal sealed class ClientRecording : IDisposable {
   /// empty to take <see cref="ServerSummaryJson"/>.</param>
   /// <returns>The writer of the zip: it creates the recordings folder if missing, may run on any thread, and
   /// returns the path written. It deletes the temporary picture folder whether or not it throws.</returns>
-  public Func<string> Finish(string ended, string? serverSummaryJson) {
+  public Func<string> Finish(string ended, string? serverSummaryJson)
+  {
     if (string.IsNullOrEmpty(serverSummaryJson))
       serverSummaryJson = ServerSummaryJson;
     Close();
     var document = new RecordingDocument();
     var all = new List<JObject>();
     foreach (JObject entry in assembler?.Finish() ?? [])
-      if ((string?)entry["kind"] == "schematic") {
+      if ((string?)entry["kind"] == "schematic")
+      {
         document.Schematic = entry["schematic"] as JObject ?? [];
         if (entry["schematicError"] != null)
           all.Add(entry);
-      } else
+      }
+      else
         all.Add(entry);
     bool stopped = all.Any(e => (string?)e["kind"] == "stop");
     List<JObject> mine;
-    lock (gate) {
+    lock (gate)
+    {
       mine = [.. entries];
       finished = true;
     }
-    if (!stopped) {
+    if (!stopped)
+    {
       var stop = Entry("stop");
       stop["ended"] = ended;
       stop["costMs"] = 0;
@@ -253,7 +272,8 @@ internal sealed class ClientRecording : IDisposable {
     header["tick"] = ticks.Summary();
     header["frame"] = frames.Summary();
     document.Client = header;
-    if (serverHeader != null) {
+    if (serverHeader != null)
+    {
       if (!string.IsNullOrEmpty(serverSummaryJson))
         serverHeader.Merge(JObject.Parse(serverSummaryJson));
       document.Server = serverHeader;
@@ -268,16 +288,21 @@ internal sealed class ClientRecording : IDisposable {
       document,
       capi.World.SavegameIdentifier
     );
-    return () => {
-      try {
+    return () =>
+    {
+      try
+      {
         return RecordingWriter.WriteFiles(folder, world, document, files);
-      } finally {
+      }
+      finally
+      {
         DeleteShotDir();
       }
     };
   }
 
-  public void Dispose() {
+  public void Dispose()
+  {
     Close();
     bool keep;
     lock (gate)
@@ -286,21 +311,27 @@ internal sealed class ClientRecording : IDisposable {
       DeleteShotDir();
   }
 
-  private void DeleteShotDir() {
-    try {
+  private void DeleteShotDir()
+  {
+    try
+    {
       if (Directory.Exists(shotDir))
         Directory.Delete(shotDir, true);
-    } catch (IOException) { }
+    }
+    catch (IOException) { }
   }
 
-  private void Close() {
-    lock (gate) {
+  private void Close()
+  {
+    lock (gate)
+    {
       if (!open)
         return;
       open = false;
       foreach ((int _, long requestedAt) in inFlight)
         entries.Add(
-          new JObject {
+          new JObject
+          {
             ["kind"] = "shot",
             ["t"] = requestedAt,
             ["error"] = "pending at stop",
@@ -322,21 +353,26 @@ internal sealed class ClientRecording : IDisposable {
     shots.Dispose();
   }
 
-  private void OnTick(float dt) {
+  private void OnTick(float dt)
+  {
     ticks.Add(dt * 1000.0);
     if (!open)
       return;
-    try {
+    try
+    {
       using var scope = new WorkScope(this);
       for (int i = 0; i < projections.Count; i++)
         ReadProjection(projections[i]);
-    } catch (Exception e) {
+    }
+    catch (Exception e)
+    {
       Failed?.Invoke(e);
     }
   }
 
   // A source that changes which projection it shows gets the old one's gone entry first.
-  private void ReadProjection(IPlacingProjection source) {
+  private void ReadProjection(IPlacingProjection source)
+  {
     var timer = Stopwatch.StartNew();
     JObject? now = source.Drawn();
     drawn.TryGetValue(source, out JObject? last);
@@ -345,14 +381,16 @@ internal sealed class ClientRecording : IDisposable {
     if (
       last != null
       && !JToken.DeepEquals(now?["projection"], last["projection"])
-    ) {
+    )
+    {
       var gone = Entry("projection");
       gone["projection"] = last["projection"]!.DeepClone();
       gone["code"] = last["code"]!.DeepClone();
       gone["gone"] = true;
       Add(gone, timer);
     }
-    if (now == null) {
+    if (now == null)
+    {
       drawn.Remove(source);
       return;
     }
@@ -363,7 +401,8 @@ internal sealed class ClientRecording : IDisposable {
     Add(entry, timer);
   }
 
-  private void OnMouseUp(MouseEvent e) {
+  private void OnMouseUp(MouseEvent e)
+  {
     if (e.Button is not (EnumMouseButton.Left or EnumMouseButton.Right))
       return;
     if (capi.World.Player?.CurrentBlockSelection?.Clone() is not { } sel)
@@ -371,15 +410,19 @@ internal sealed class ClientRecording : IDisposable {
     capi.Event.RegisterCallback(_ => Observe(sel), ShotDelayMs);
   }
 
-  private void Observe(BlockSelection sel) {
+  private void Observe(BlockSelection sel)
+  {
     if (!open)
       return;
-    try {
+    try
+    {
       using var scope = new WorkScope(this);
       RequestShot();
       AddShown(sel);
       AddClientCopy(sel);
-    } catch (Exception e) {
+    }
+    catch (Exception e)
+    {
       Failed?.Invoke(e);
     }
   }
@@ -389,7 +432,8 @@ internal sealed class ClientRecording : IDisposable {
     string message,
     EnumChatType chatType,
     string? data
-  ) {
+  )
+  {
     if (!open || working)
       return;
     var timer = Stopwatch.StartNew();
@@ -399,7 +443,8 @@ internal sealed class ClientRecording : IDisposable {
     Add(entry, timer);
   }
 
-  private void OnLogged(EnumLogType type, string message, params object[] args) {
+  private void OnLogged(EnumLogType type, string message, params object[] args)
+  {
     if (!open || working || type < EnumLogType.Debug)
       return;
     var timer = Stopwatch.StartNew();
@@ -409,10 +454,12 @@ internal sealed class ClientRecording : IDisposable {
     Add(entry, timer);
   }
 
-  private void RequestShot() {
+  private void RequestShot()
+  {
     long requestedAt = capi.World.ElapsedMilliseconds - startMs;
     int ticket;
-    lock (gate) {
+    lock (gate)
+    {
       ticket = ++tickets;
       inFlight[ticket] = requestedAt;
     }
@@ -428,32 +475,41 @@ internal sealed class ClientRecording : IDisposable {
     byte[]? bytes,
     string? error,
     double offThreadMs
-  ) {
+  )
+  {
     var timer = Stopwatch.StartNew();
-    var entry = new JObject {
+    var entry = new JObject
+    {
       ["kind"] = "shot",
       ["t"] = requestedAt,
       ["offThreadMs"] = Math.Round(offThreadMs, 3),
     };
     int number;
-    lock (gate) {
+    lock (gate)
+    {
       if (!open)
         return;
       number = ++shotFiles;
     }
-    if (bytes != null) {
+    if (bytes != null)
+    {
       string name = $"{number:000}.jpg";
-      try {
+      try
+      {
         Directory.CreateDirectory(shotDir);
         File.WriteAllBytes(Path.Combine(shotDir, name), bytes);
         entry["file"] = RecordingWriter.ShotFolder + name;
-      } catch (Exception e) {
+      }
+      catch (Exception e)
+      {
         entry["error"] = e.Message;
       }
-    } else
+    }
+    else
       entry["error"] = error ?? "no image";
     entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
-    lock (gate) {
+    lock (gate)
+    {
       if (!open)
         return;
       inFlight.Remove(ticket);
@@ -461,7 +517,8 @@ internal sealed class ClientRecording : IDisposable {
     }
   }
 
-  private void AddShown(BlockSelection sel) {
+  private void AddShown(BlockSelection sel)
+  {
     var timer = Stopwatch.StartNew();
     BlockPos pos = sel.Position;
     IWorldAccessor world = capi.World;
@@ -475,7 +532,8 @@ internal sealed class ClientRecording : IDisposable {
     Add(entry, timer);
   }
 
-  private JToken Help(Block block, BlockSelection sel) {
+  private JToken Help(Block block, BlockSelection sel)
+  {
     var help = new JArray();
     foreach (
       WorldInteraction item in block.GetPlacedBlockInteractionHelp(
@@ -485,7 +543,8 @@ internal sealed class ClientRecording : IDisposable {
       ) ?? []
     )
       help.Add(
-        new JObject {
+        new JObject
+        {
           ["action"] = Lang.Get(item.ActionLangCode),
           ["hotkey"] = item.HotKeyCodes is { Length: > 0 }
             ? string.Join("+", item.HotKeyCodes)
@@ -496,7 +555,8 @@ internal sealed class ClientRecording : IDisposable {
     return help;
   }
 
-  private void AddClientCopy(BlockSelection sel) {
+  private void AddClientCopy(BlockSelection sel)
+  {
     var timer = Stopwatch.StartNew();
     BlockPos pos = sel.Position;
     IBlockAccessor accessor = capi.World.BlockAccessor;
@@ -511,20 +571,28 @@ internal sealed class ClientRecording : IDisposable {
     Add(entry, timer);
   }
 
-  private static JToken Safe(Func<JToken> read) {
-    try {
+  private static JToken Safe(Func<JToken> read)
+  {
+    try
+    {
       return read();
-    } catch (Exception e) {
+    }
+    catch (Exception e)
+    {
       return new JObject { ["error"] = e.Message };
     }
   }
 
-  private static string Format(string message, object[] args) {
+  private static string Format(string message, object[] args)
+  {
     if (args is not { Length: > 0 })
       return message;
-    try {
+    try
+    {
       return string.Format(message, args);
-    } catch (FormatException) {
+    }
+    catch (FormatException)
+    {
       return message;
     }
   }
@@ -532,10 +600,12 @@ internal sealed class ClientRecording : IDisposable {
   private JObject Entry(string kind) =>
     new() { ["kind"] = kind, ["t"] = capi.World.ElapsedMilliseconds - startMs };
 
-  private void Add(JObject entry, Stopwatch timer) {
+  private void Add(JObject entry, Stopwatch timer)
+  {
     entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
     lock (gate)
       if (open)
         entries.Add(entry);
   }
 }
+#endif

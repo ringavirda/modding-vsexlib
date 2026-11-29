@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,13 +10,15 @@ using Newtonsoft.Json;
 namespace ExpandedLib.Recording;
 
 /// <summary>Writes a recording as one zip: <c>recording.json</c> and <c>shots/001.jpg</c>...</summary>
-internal static class RecordingWriter {
+internal static class RecordingWriter
+{
   public const string JsonName = "recording.json";
   public const string ShotFolder = "shots/";
 
   /// <summary>The world part of the file name: the server header's <c>world</c>, else the first 8
   /// characters of <paramref name="savegameId"/>, else <c>world</c>. Only <c>[A-Za-z0-9-]</c> survive.</summary>
-  public static string WorldName(RecordingDocument doc, string? savegameId) {
+  public static string WorldName(RecordingDocument doc, string? savegameId)
+  {
     string name = Sanitise((string?)doc.Server?["world"]);
     if (name.Length == 0 && savegameId != null)
       name = Sanitise(savegameId.Length > 8 ? savegameId[..8] : savegameId);
@@ -83,7 +86,8 @@ internal static class RecordingWriter {
           (
             Path.GetFileName(path),
             (Action<Stream>)(
-              s => {
+              s =>
+              {
                 using FileStream file = File.OpenRead(path);
                 file.CopyTo(s);
               }
@@ -99,7 +103,8 @@ internal static class RecordingWriter {
     RecordingDocument doc,
     IEnumerable<(string Name, Action<Stream> Copy)> shots,
     DateTime? at
-  ) {
+  )
+  {
     Directory.CreateDirectory(folder);
     string stem = $"{world}-{(at ?? DateTime.Now):yyyyMMdd-HHmmss}";
     string path = Path.Combine(folder, stem + ".zip");
@@ -113,14 +118,17 @@ internal static class RecordingWriter {
         zip.CreateEntry(JsonName).Open(),
         new UTF8Encoding(false)
       )
-    ) {
+    )
+    {
       using var json = new JsonTextWriter(w) { Formatting = Formatting.None };
       doc.ToJson().WriteTo(json);
     }
-    foreach ((string name, Action<Stream> copy) in shots) {
+    foreach ((string name, Action<Stream> copy) in shots)
+    {
       using Stream s = zip.CreateEntry(ShotFolder + name).Open();
       copy(s);
     }
     return path;
   }
 }
+#endif

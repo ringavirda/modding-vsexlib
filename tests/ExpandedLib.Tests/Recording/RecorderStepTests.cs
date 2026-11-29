@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System.Linq;
 using ExpandedLib.Recording;
 using Newtonsoft.Json.Linq;
@@ -7,13 +8,15 @@ namespace ExpandedLib.Tests;
 
 /// <summary>Pins <see cref="RecorderSteps"/>: one case per step kind and the keys each writes. Fails when
 /// <c>hit</c> is written without <c>control</c>.</summary>
-public sealed class RecorderStepTests {
+public sealed class RecorderStepTests
+{
   private static readonly RecorderPos Origin = new(100, 64, 200);
   private static readonly RecorderPos At = new(102, 63, 201);
   private static readonly string[] None = [];
 
   [Fact]
-  public void Place_is_code_and_relative_at_without_by() {
+  public void Place_is_code_and_relative_at_without_by()
+  {
     JObject step = RecorderSteps.Place(At, Origin, "iiex:anvil-iron");
 
     Assert.Equal(
@@ -23,7 +26,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Break_writes_with_and_sneak_only_when_present() {
+  public void Break_writes_with_and_sneak_only_when_present()
+  {
     JObject plain = RecorderSteps.Break(At, Origin, null, false);
     JObject full = RecorderSteps.Break(
       At,
@@ -43,7 +47,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Interact_writes_keys_face_seconds_control_and_hit_in_block_units() {
+  public void Interact_writes_keys_face_seconds_control_and_hit_in_block_units()
+  {
     JObject step = RecorderSteps.Interact(
       At,
       Origin,
@@ -62,7 +67,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Interact_hit_is_left_out_without_control() {
+  public void Interact_hit_is_left_out_without_control()
+  {
     JObject step = RecorderSteps.Interact(
       At,
       Origin,
@@ -79,7 +85,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Interact_seconds_are_left_out_under_a_quarter_second() {
+  public void Interact_seconds_are_left_out_under_a_quarter_second()
+  {
     JObject quick = RecorderSteps.Interact(
       At,
       Origin,
@@ -106,7 +113,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Use_writes_seconds_always_and_hit_in_sixteenths_with_control() {
+  public void Use_writes_seconds_always_and_hit_in_sixteenths_with_control()
+  {
     JObject step = RecorderSteps.Use(
       At,
       Origin,
@@ -125,7 +133,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Use_hit_is_left_out_without_control() {
+  public void Use_hit_is_left_out_without_control()
+  {
     JObject step = RecorderSteps.Use(
       At,
       Origin,
@@ -142,7 +151,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Held_temperature_is_cut_below_thirty_and_rounded_from_thirty() {
+  public void Held_temperature_is_cut_below_thirty_and_rounded_from_thirty()
+  {
     JToken? Temperature(double degrees) =>
       RecorderSteps.Break(
         At,
@@ -157,7 +167,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Select_writes_the_slot() {
+  public void Select_writes_the_slot()
+  {
     Assert.Equal(
       """{"select":{"slot":4}}""",
       RecorderSteps.Select(4).ToString(Newtonsoft.Json.Formatting.None)
@@ -165,7 +176,8 @@ public sealed class RecorderStepTests {
   }
 
   [Fact]
-  public void Face_letters_cover_the_six_facings_and_unknown_gives_null() {
+  public void Face_letters_cover_the_six_facings_and_unknown_gives_null()
+  {
     string?[] letters = new[]
     {
       "north",
@@ -182,3 +194,4 @@ public sealed class RecorderStepTests {
     Assert.Equal<string?>(["n", "e", "s", "w", "u", "d", null], letters);
   }
 }
+#endif

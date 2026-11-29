@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
@@ -19,7 +20,8 @@ internal readonly record struct RecorderHit(double X, double Y, double Z);
 
 /// <summary>Builds the setup step an action is written as, from plain facts. Every key it writes is one the
 /// setup format accepts for that step kind.</summary>
-internal static class RecorderSteps {
+internal static class RecorderSteps
+{
   /// <summary>Held stacks cooler than this (degrees C) are written without a temperature.</summary>
   public const double MinTemperature = 30;
 
@@ -43,7 +45,8 @@ internal static class RecorderSteps {
     RecorderPos origin,
     RecorderStack? held,
     bool sneak
-  ) {
+  )
+  {
     var body = new JObject { ["at"] = Relative(at, origin) };
     With(body, held);
     if (sneak)
@@ -65,7 +68,8 @@ internal static class RecorderSteps {
     double seconds,
     string? control,
     RecorderHit? hit
-  ) {
+  )
+  {
     var body = new JObject { ["at"] = Relative(at, origin) };
     With(body, held);
     Keys(body, keys);
@@ -73,7 +77,8 @@ internal static class RecorderSteps {
       body["face"] = face;
     if (seconds >= MinSeconds)
       body["seconds"] = Math.Round(seconds, 2);
-    if (control != null) {
+    if (control != null)
+    {
       body["control"] = control;
       if (hit is { } h)
         body["hit"] = new JArray(
@@ -97,7 +102,8 @@ internal static class RecorderSteps {
     double seconds,
     string? control,
     RecorderHit? hit
-  ) {
+  )
+  {
     var body = new JObject { ["at"] = Relative(at, origin) };
     With(body, held);
     Keys(body, keys);
@@ -120,7 +126,8 @@ internal static class RecorderSteps {
   /// <summary>The one-letter face code for a facing code such as <c>north</c> or <c>up</c>; null for an
   /// unknown one.</summary>
   public static string? FaceLetter(string? facingCode) =>
-    facingCode switch {
+    facingCode switch
+    {
       "north" => "n",
       "east" => "e",
       "south" => "s",
@@ -136,12 +143,14 @@ internal static class RecorderSteps {
   private static JArray Relative(RecorderPos at, RecorderPos origin) =>
     new(at.X - origin.X, at.Y - origin.Y, at.Z - origin.Z);
 
-  private static void Keys(JObject body, IReadOnlyList<string> keys) {
+  private static void Keys(JObject body, IReadOnlyList<string> keys)
+  {
     if (keys.Count > 0)
       body["keys"] = new JArray(keys);
   }
 
-  private static void With(JObject body, RecorderStack? held) {
+  private static void With(JObject body, RecorderStack? held)
+  {
     if (held is not { } s)
       return;
     var with = new JObject { ["stack"] = s.Code };
@@ -152,3 +161,4 @@ internal static class RecorderSteps {
     body["with"] = with;
   }
 }
+#endif

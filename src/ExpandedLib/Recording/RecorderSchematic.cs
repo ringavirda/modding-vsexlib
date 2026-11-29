@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
@@ -9,7 +10,8 @@ namespace ExpandedLib.Recording;
 
 /// <summary>The area around a recording's origin as it stood at start, held unpacked while the recording
 /// runs.</summary>
-internal sealed class RecorderSchematic {
+internal sealed class RecorderSchematic
+{
   private readonly IServerWorldAccessor world;
   private readonly BlockSchematic schematic = new();
   private readonly BlockPos min;
@@ -17,7 +19,8 @@ internal sealed class RecorderSchematic {
 
   /// <summary>Reads the box from <paramref name="world"/>: x and z from -16 to +16 and y from -8 to +16
   /// around <paramref name="origin"/>.</summary>
-  public RecorderSchematic(IServerWorldAccessor world, RecorderPos origin) {
+  public RecorderSchematic(IServerWorldAccessor world, RecorderPos origin)
+  {
     this.world = world;
     min = new BlockPos(origin.X - 16, origin.Y - 8, origin.Z - 16);
     maxExclusive = new BlockPos(origin.X + 17, origin.Y + 17, origin.Z + 17);
@@ -35,7 +38,8 @@ internal sealed class RecorderSchematic {
 
   /// <summary>Reads the cell at <paramref name="pos"/> into the schematic when it lies outside the box; the
   /// cell is read as it stands now.</summary>
-  public void Touch(RecorderPos pos) {
+  public void Touch(RecorderPos pos)
+  {
     if (Contains(pos))
       return;
     BlockPos original = schematic.OriginalPos;
@@ -54,7 +58,8 @@ internal sealed class RecorderSchematic {
   /// <returns>The schematic as JSON.</returns>
   /// <exception cref="InvalidOperationException">The game refused to pack: a cell lies 1024 or more blocks from
   /// the box.</exception>
-  public JObject Pack(bool touchedOnly, ISet<RecorderPos> touched) {
+  public JObject Pack(bool touchedOnly, ISet<RecorderPos> touched)
+  {
     BlockSchematic packed = touchedOnly ? Only(touched) : Whole();
     if (!packed.Pack(world, min))
       throw new InvalidOperationException("the game refused to pack the area");
@@ -62,7 +67,8 @@ internal sealed class RecorderSchematic {
   }
 
   // BlockSchematic.Pack empties the unpacked collections it reads.
-  private BlockSchematic Whole() {
+  private BlockSchematic Whole()
+  {
     BlockSchematic whole = Empty();
     whole.BlocksUnpacked = new(schematic.BlocksUnpacked);
     whole.FluidsLayerUnpacked = new(schematic.FluidsLayerUnpacked);
@@ -72,9 +78,11 @@ internal sealed class RecorderSchematic {
     return whole;
   }
 
-  private BlockSchematic Only(ISet<RecorderPos> touched) {
+  private BlockSchematic Only(ISet<RecorderPos> touched)
+  {
     BlockSchematic only = Empty();
-    foreach (RecorderPos at in touched) {
+    foreach (RecorderPos at in touched)
+    {
       var key = new BlockPos(at.X, at.Y, at.Z);
       Copy(schematic.BlocksUnpacked, only.BlocksUnpacked, key);
       Copy(schematic.FluidsLayerUnpacked, only.FluidsLayerUnpacked, key);
@@ -85,7 +93,8 @@ internal sealed class RecorderSchematic {
   }
 
   private BlockSchematic Empty() =>
-    new() {
+    new()
+    {
       OriginalPos = schematic.OriginalPos,
       BlockCodes = new(schematic.BlockCodes),
       ItemCodes = new(schematic.ItemCodes),
@@ -95,8 +104,10 @@ internal sealed class RecorderSchematic {
     Dictionary<BlockPos, T> from,
     Dictionary<BlockPos, T> to,
     BlockPos key
-  ) {
+  )
+  {
     if (from.TryGetValue(key, out T? value))
       to[key] = value;
   }
 }
+#endif

@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,10 +16,12 @@ namespace ExpandedLib.Tests;
 
 /// <summary>A server half of the play recorder on a <see cref="TestWorld"/>, with its player at 100, 64, 200
 /// and the entries it sent reassembled.</summary>
-internal sealed class RecorderRig : IDisposable {
+internal sealed class RecorderRig : IDisposable
+{
   public static readonly BlockPos Origin = new(100, 64, 200);
 
-  public RecorderRig() {
+  public RecorderRig()
+  {
     System.StartServerSide(World.Api);
     Channels = World.Channels("exlibRecorder");
     Player = Channels.Sender;
@@ -33,7 +36,8 @@ internal sealed class RecorderRig : IDisposable {
 
   public void Begin(string choice = "all") => Id = System.Start(Player, choice);
 
-  public IReadOnlyList<JObject> Entries() {
+  public IReadOnlyList<JObject> Entries()
+  {
     var assembler = new RecordingAssembler();
     assembler.Begin(Id);
     foreach (
@@ -47,13 +51,15 @@ internal sealed class RecorderRig : IDisposable {
     Entries().Last(e => (string?)e["kind"] == kind);
 
   public static BlockSelection Sel(BlockPos pos) =>
-    new() {
+    new()
+    {
       Position = pos,
       Face = BlockFacing.UP,
       HitPosition = new Vec3d(0.5, 1, 0.25),
     };
 
-  public Block Put(BlockPos pos, string code, int id) {
+  public Block Put(BlockPos pos, string code, int id)
+  {
     Block block = TestBlocks.Configure(new Block(), code, id);
     World.Place(pos, block);
     return block;
@@ -80,12 +86,14 @@ internal sealed class RecorderRig : IDisposable {
 
   /// <summary>Starts the client half's mod system on the world's client API, writing to <see cref="Folder"/>
   /// and taking screenshots from <see cref="Shots"/>. Delayed callbacks wait for <see cref="RunCallbacks"/>.</summary>
-  public void StartClient(string savegameId = "0123456789abcdef") {
+  public void StartClient(string savegameId = "0123456789abcdef")
+  {
     ICoreClientAPI capi = World.ClientApi;
     capi.ModLoader.Returns(World.Mods);
     capi.World.SavegameIdentifier.Returns(savegameId);
     capi.Event.RegisterCallback(Arg.Any<Action<float>>(), Arg.Any<int>())
-      .Returns(ci => {
+      .Returns(ci =>
+      {
         _callbacks.Add(ci.Arg<Action<float>>());
         return (long)_callbacks.Count;
       });
@@ -96,14 +104,16 @@ internal sealed class RecorderRig : IDisposable {
   }
 
   /// <summary>Runs the delayed callbacks the client registered since the last run.</summary>
-  public void RunCallbacks() {
+  public void RunCallbacks()
+  {
     foreach (Action<float> callback in _callbacks.ToList())
       callback(0f);
     _callbacks.Clear();
   }
 
   /// <summary>Aims the client player at <paramref name="pos"/> and releases the left mouse button.</summary>
-  public void ClientClick(BlockPos pos) {
+  public void ClientClick(BlockPos pos)
+  {
     World.ClientApi.World.Player.CurrentBlockSelection.Returns(Sel(pos));
     World.ClientApi.Event.MouseUp += Raise.Event<MouseEventDelegate>(
       new MouseEvent(0, 0, 0, 0, EnumMouseButton.Left, 0)
@@ -116,7 +126,8 @@ internal sealed class RecorderRig : IDisposable {
   public string[] Zips() =>
     Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.zip") : [];
 
-  public void Dispose() {
+  public void Dispose()
+  {
     System.Dispose();
     World.Dispose();
     if (Directory.Exists(Folder))
@@ -126,7 +137,8 @@ internal sealed class RecorderRig : IDisposable {
 
 /// <summary>A shot source that completes each request at once with one-byte pictures numbered from 1, or
 /// holds them until <see cref="Release"/>.</summary>
-internal sealed class FakeShots : IShotSource {
+internal sealed class FakeShots : IShotSource
+{
   private readonly List<Action> held = [];
 
   public int Requests { get; private set; }
@@ -141,7 +153,8 @@ internal sealed class FakeShots : IShotSource {
   /// <summary>The off-thread time each picture reports, in milliseconds.</summary>
   public double OffThreadMs { get; set; } = 2.5;
 
-  public void Request(Action<byte[]?, string?, double> completed) {
+  public void Request(Action<byte[]?, string?, double> completed)
+  {
     if (Throws)
       throw new InvalidOperationException("no screen to read");
     byte number = (byte)++Requests;
@@ -153,7 +166,8 @@ internal sealed class FakeShots : IShotSource {
   }
 
   /// <summary>Completes every held request.</summary>
-  public void Release() {
+  public void Release()
+  {
     foreach (Action complete in held.ToList())
       complete();
     held.Clear();
@@ -161,3 +175,4 @@ internal sealed class FakeShots : IShotSource {
 
   public void Dispose() => Disposed = true;
 }
+#endif

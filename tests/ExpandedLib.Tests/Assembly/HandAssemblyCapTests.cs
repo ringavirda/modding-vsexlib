@@ -444,9 +444,11 @@ public class HandAssemblyCapTests {
     return control;
   }
 
+#if GAME_GE_1_22
   // Fails when the cap ghost is not read, its refusal reads as fitting, or an end with no ghost reads as drawn.
   [Fact]
-  public void Drawn_ReadsTheCapGhostItsRefusalAndAnEndWithNoGhost() {
+  public void Drawn_ReadsTheCapGhostItsRefusalAndAnEndWithNoGhost()
+  {
     var scene = CapScene.Standing(bolts: 10);
     var control = new HandAssemblyControl(
       new HandAssemblyControlTests.SentPackets(),
@@ -516,6 +518,7 @@ public class HandAssemblyCapTests {
       (string?)refused["line"]
     );
   }
+#endif
 
   // Fails when BeginCap no longer sends on the click, or a held cap aimed at a fixed piece's open end is not offered.
   [Fact]

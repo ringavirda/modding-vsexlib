@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System.Linq;
 using ExpandedLib.Recording;
 using Newtonsoft.Json.Linq;
@@ -7,9 +8,11 @@ namespace ExpandedLib.Tests;
 
 /// <summary>Pins <see cref="RecordingAssembler"/> and <see cref="RecorderEntryPacket.Split"/>. Fails when parts
 /// are joined in arrival order.</summary>
-public sealed class RecorderAssemblerTests {
+public sealed class RecorderAssemblerTests
+{
   private static string Json(int seq, int padding) =>
-    new JObject {
+    new JObject
+    {
       ["kind"] = "action",
       ["seq"] = seq,
       ["pad"] = new string('x', padding),
@@ -17,7 +20,8 @@ public sealed class RecorderAssemblerTests {
 
   // Fails when the cut is made plain, splitting a surrogate pair across two parts.
   [Fact]
-  public void A_cut_never_lands_between_the_halves_of_a_surrogate_pair() {
+  public void A_cut_never_lands_between_the_halves_of_a_surrogate_pair()
+  {
     string json =
       new string('a', RecorderEntryPacket.MaxPartChars - 1)
       + "\U0001F600"
@@ -33,7 +37,8 @@ public sealed class RecorderAssemblerTests {
   }
 
   [Fact]
-  public void Split_cuts_at_the_part_limit_and_numbers_parts_from_zero() {
+  public void Split_cuts_at_the_part_limit_and_numbers_parts_from_zero()
+  {
     string json = new('a', RecorderEntryPacket.MaxPartChars * 2 + 5);
 
     var parts = RecorderEntryPacket.Split("id", 7, json);
@@ -47,7 +52,8 @@ public sealed class RecorderAssemblerTests {
   }
 
   [Fact]
-  public void Parts_arriving_out_of_order_join_into_entries_in_seq_order() {
+  public void Parts_arriving_out_of_order_join_into_entries_in_seq_order()
+  {
     var assembler = new RecordingAssembler();
     assembler.Begin("id");
     var big = RecorderEntryPacket.Split("id", 2, Json(2, 150000));
@@ -63,7 +69,8 @@ public sealed class RecorderAssemblerTests {
   }
 
   [Fact]
-  public void A_part_of_a_foreign_or_finished_recording_is_dropped() {
+  public void A_part_of_a_foreign_or_finished_recording_is_dropped()
+  {
     var assembler = new RecordingAssembler();
     assembler.Begin("id");
 
@@ -82,7 +89,8 @@ public sealed class RecorderAssemblerTests {
   }
 
   [Fact]
-  public void A_part_before_any_recording_begins_is_dropped() {
+  public void A_part_before_any_recording_begins_is_dropped()
+  {
     Assert.False(
       new RecordingAssembler().Add(
         RecorderEntryPacket.Split("id", 1, Json(1, 1))[0]
@@ -91,7 +99,8 @@ public sealed class RecorderAssemblerTests {
   }
 
   [Fact]
-  public void An_entry_missing_a_part_is_left_out() {
+  public void An_entry_missing_a_part_is_left_out()
+  {
     var assembler = new RecordingAssembler();
     assembler.Begin("id");
     var big = RecorderEntryPacket.Split("id", 1, Json(1, 100000));
@@ -101,3 +110,4 @@ public sealed class RecorderAssemblerTests {
     Assert.Equal([2], assembler.Finish().Select(e => (int)e["seq"]!));
   }
 }
+#endif

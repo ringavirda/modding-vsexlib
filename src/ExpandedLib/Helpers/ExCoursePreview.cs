@@ -1,9 +1,12 @@
 using System.Collections.Generic;
-using ExpandedLib.Recording;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+#endif
+
 
 namespace ExpandedLib.Helpers;
 
@@ -16,7 +19,11 @@ namespace ExpandedLib.Helpers;
 /// another item and on leaving the world. Create one per item on the client (<c>OnLoaded</c> runs once per item code,
 /// when <c>api</c> is a <c>ICoreClientAPI</c>), each with a slot key unique to the item, e.g. <c>"yourmod:preview-" + Code</c>; it registers a 100 ms game tick and a leave-world handler that live as long
 /// as the client.</remarks>
-public sealed class ExCoursePreview : IPlacingProjection {
+public sealed class ExCoursePreview
+#if GAME_GE_1_22
+  : IPlacingProjection
+#endif
+{
   /// <summary>The default tint of the cells the click would change: green, translucent (ARGB).</summary>
   public static readonly int DefaultChangeColor = ProjectionColors.Joined;
 
@@ -54,7 +61,9 @@ public sealed class ExCoursePreview : IPlacingProjection {
     _refuseColor = refuseColor ?? DefaultRefuseColor;
     capi.Event.RegisterGameTickListener(_ => Watch(), 100);
     capi.Event.LeaveWorld += Clear;
+#if GAME_GE_1_22
     PlacingProjections.Register(capi, this);
+#endif
   }
 
   /// <summary>Shows the preview of <paramref name="held"/> aimed at <paramref name="selection"/>.
@@ -113,10 +122,12 @@ public sealed class ExCoursePreview : IPlacingProjection {
     _capi.World.HighlightBlocks(_player, _slotId, [], []);
   }
 
+#if GAME_GE_1_22
   JObject? IPlacingProjection.Drawn() =>
     _held == null || _selected == null || _changing.Count + _refusing.Count == 0
       ? null
-      : new JObject {
+      : new JObject
+      {
         ["projection"] = "course",
         ["code"] = _held.Code?.ToString(),
         ["abs"] = PlacingProjections.Cell(_selected),
@@ -124,6 +135,7 @@ public sealed class ExCoursePreview : IPlacingProjection {
         ["cells"] = PlacingProjections.Cells(_changing),
         ["refusedCells"] = PlacingProjections.Cells(_refusing),
       };
+#endif
 
   /// <summary>Clears the tint when the player no longer holds the item that drew it.</summary>
   internal void Watch() {

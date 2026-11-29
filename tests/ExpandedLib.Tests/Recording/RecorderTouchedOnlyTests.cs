@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -11,7 +12,8 @@ namespace ExpandedLib.Tests;
 /// <summary>Pins the schematic the server half sends last: <c>touched</c> keeps only the positions an action
 /// named and no entities, <c>all</c> keeps the whole box, and a touched position outside the box is kept. Fails
 /// when the touched filter is skipped at stop.</summary>
-public sealed class RecorderTouchedOnlyTests : System.IDisposable {
+public sealed class RecorderTouchedOnlyTests : System.IDisposable
+{
   private static readonly BlockPos[] Cells =
   [
     new(101, 64, 200),
@@ -26,7 +28,8 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable {
 
   public void Dispose() => _rig.Dispose();
 
-  private void Fill() {
+  private void Fill()
+  {
     for (int i = 0; i < Cells.Length; i++)
       _rig.Put(Cells[i], $"game:rock-{i}", 700 + i);
     _rig.Put(Far, "game:rock-far", 760);
@@ -39,7 +42,8 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable {
       .Returns(call => call.ArgAt<BlockPos>(0).X <= 105 ? [entity] : []);
   }
 
-  private JObject StopAndRead() {
+  private JObject StopAndRead()
+  {
     _rig.System.Stop(_rig.Player);
     JObject entry = _rig.Entries().Last();
     Assert.Null((string?)entry["schematicError"]);
@@ -50,7 +54,8 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable {
     ((JArray)schematic["Indices"]!).Count;
 
   [Fact]
-  public void Touched_keeps_only_the_touched_positions_and_no_entities() {
+  public void Touched_keeps_only_the_touched_positions_and_no_entities()
+  {
     Fill();
     _rig.Begin("touched");
     _rig.RaisePlaced(Cells[1]);
@@ -65,7 +70,8 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable {
   }
 
   [Fact]
-  public void All_keeps_the_whole_box_and_its_entities() {
+  public void All_keeps_the_whole_box_and_its_entities()
+  {
     Fill();
     _rig.Begin("all");
     _rig.RaisePlaced(Cells[1]);
@@ -77,7 +83,8 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable {
   }
 
   [Fact]
-  public void A_touched_position_outside_the_box_is_kept() {
+  public void A_touched_position_outside_the_box_is_kept()
+  {
     Fill();
     _rig.Begin("touched");
     _rig.RaisePlaced(Cells[0]);
@@ -93,7 +100,8 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable {
   }
 
   [Fact]
-  public void The_schematic_is_the_last_entry_sent_before_the_stop_control() {
+  public void The_schematic_is_the_last_entry_sent_before_the_stop_control()
+  {
     Fill();
     _rig.Begin("all");
 
@@ -105,3 +113,4 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable {
     );
   }
 }
+#endif

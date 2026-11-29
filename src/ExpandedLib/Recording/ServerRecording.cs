@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -12,8 +13,10 @@ namespace ExpandedLib.Recording;
 
 /// <summary>The server half of one player's recording: builds each action entry from what the hooks
 /// hand it and sends it, in order, over the recorder channel.</summary>
-internal sealed class ServerRecording {
-  private sealed class PendingUse {
+internal sealed class ServerRecording
+{
+  private sealed class PendingUse
+  {
     public required bool Held;
     public required BlockSelection Selection;
     public required RecorderStack? With;
@@ -36,11 +39,13 @@ internal sealed class ServerRecording {
     long T
   );
 
-  private readonly struct WorkScope : IDisposable {
+  private readonly struct WorkScope : IDisposable
+  {
     private readonly ServerRecording owner;
     private readonly bool outer;
 
-    public WorkScope(ServerRecording owner) {
+    public WorkScope(ServerRecording owner)
+    {
       this.owner = owner;
       outer = owner.working;
       owner.working = true;
@@ -72,7 +77,8 @@ internal sealed class ServerRecording {
     IServerNetworkChannel channel,
     IServerPlayer player,
     string choice
-  ) {
+  )
+  {
     this.api = api;
     this.channel = channel;
     Player = player;
@@ -112,13 +118,15 @@ internal sealed class ServerRecording {
   /// <summary>Takes one tick of the recorder's listener; every tenth, the first included, also sends the
   /// client the tick summary so far.</summary>
   /// <param name="dtSeconds">The time since the listener's last call, in seconds.</param>
-  public void AddTick(float dtSeconds) {
+  public void AddTick(float dtSeconds)
+  {
     LastTickMs = dtSeconds * 1000.0;
     tickSumMs += LastTickMs;
     tickWorstMs = Math.Max(tickWorstMs, LastTickMs);
     if (tickSamples++ % TicksPerSummary == 0)
       Control(
-        new RecorderControlPacket {
+        new RecorderControlPacket
+        {
           Op = RecorderOp.Summary,
           HeaderJson = TickSummary(),
         }
@@ -128,7 +136,8 @@ internal sealed class ServerRecording {
   /// <summary>Writes a <c>world</c> entry when the time, its speed or the weather where the player stands changed
   /// since the last call, as <see cref="RecorderWorld.Read"/> tells it.</summary>
   /// <param name="dtSeconds">The real time since the last call, in seconds.</param>
-  public void ReadWorld(float dtSeconds) {
+  public void ReadWorld(float dtSeconds)
+  {
     var timer = Stopwatch.StartNew();
     using var scope = new WorkScope(this);
     if (world?.Read(api, Player.Entity.Pos.AsBlockPos, dtSeconds) is { } change)
@@ -144,7 +153,8 @@ internal sealed class ServerRecording {
   public void Command(long t, JObject fields) =>
     SendFields("command", fields, t, Stopwatch.StartNew());
 
-  private void SendFields(string kind, JObject fields, long t, Stopwatch timer) {
+  private void SendFields(string kind, JObject fields, long t, Stopwatch timer)
+  {
     var entry = Entry(kind);
     entry["t"] = t;
     foreach (JProperty field in fields.Properties())
@@ -154,13 +164,15 @@ internal sealed class ServerRecording {
 
   /// <summary>Sends the schematic again when a <c>touched</c> recording has gained a cell since the last
   /// one sent.</summary>
-  public void SendStaleSchematic() {
+  public void SendStaleSchematic()
+  {
     if (schematicStale)
       SendSchematic();
   }
 
   /// <summary>Sends the client its Start with the server header, then the schematic.</summary>
-  public void Start() {
+  public void Start()
+  {
     using var scope = new WorkScope(this);
     BlockPos at = Player.Entity.Pos.AsBlockPos;
     JObject header = RecorderHeaders.Build(api, Choice, startUtc, at);
@@ -169,7 +181,8 @@ internal sealed class ServerRecording {
     header["savegameId"] = api.World.SavegameIdentifier;
     header["origin"] = new JArray(Origin.X, Origin.Y, Origin.Z);
     Control(
-      new RecorderControlPacket {
+      new RecorderControlPacket
+      {
         Op = RecorderOp.Start,
         Choice = Choice,
         HeaderJson = header.ToString(Newtonsoft.Json.Formatting.None),
@@ -178,14 +191,18 @@ internal sealed class ServerRecording {
     SendSchematic();
   }
 
-  private void SendSchematic() {
+  private void SendSchematic()
+  {
     var timer = Stopwatch.StartNew();
     schematicStale = false;
     var packed = Entry("schematic");
     using var scope = new WorkScope(this);
-    try {
+    try
+    {
       packed["schematic"] = schematic.Pack(Choice == "touched", Touched);
-    } catch (Exception e) {
+    }
+    catch (Exception e)
+    {
       packed["schematic"] = new JObject();
       packed["schematicError"] = e.Message;
     }
@@ -193,8 +210,10 @@ internal sealed class ServerRecording {
   }
 
   private string TickSummary() =>
-    new JObject {
-      ["tick"] = new JObject {
+    new JObject
+    {
+      ["tick"] = new JObject
+      {
         ["meanMs"] = Math.Round(
           tickSamples == 0 ? 0 : tickSumMs / tickSamples,
           3
@@ -208,7 +227,8 @@ internal sealed class ServerRecording {
   /// the <c>controlserver</c> privilege at start, and only at Warning and above; a line raised while the
   /// recorder itself is working is left out. Safe on any thread; the line is written by
   /// <see cref="Drain"/>.</summary>
-  public void Log(EnumLogType type, string message, object[] args) {
+  public void Log(EnumLogType type, string message, object[] args)
+  {
     if (
       Choice != "all"
       || !logsServer
@@ -227,8 +247,10 @@ internal sealed class ServerRecording {
   }
 
   /// <summary>Writes and sends the log entries queued by <see cref="Log"/>. Main thread only.</summary>
-  public void Drain() {
-    while (logs.TryDequeue(out QueuedLog line)) {
+  public void Drain()
+  {
+    while (logs.TryDequeue(out QueuedLog line))
+    {
       var timer = Stopwatch.StartNew();
       using var scope = new WorkScope(this);
       var entry = Entry("log");
@@ -239,7 +261,8 @@ internal sealed class ServerRecording {
     }
   }
 
-  public void Place(BlockSelection sel) {
+  public void Place(BlockSelection sel)
+  {
     Close();
     var timer = Stopwatch.StartNew();
     BlockPos pos = sel.Position;
@@ -252,7 +275,8 @@ internal sealed class ServerRecording {
     Action(step, sel, pos, timer);
   }
 
-  public void BreakStart(BlockSelection sel) {
+  public void BreakStart(BlockSelection sel)
+  {
     Close();
     BlockPos pos = sel.Position;
     Block block = api.World.BlockAccessor.GetBlock(pos);
@@ -264,7 +288,8 @@ internal sealed class ServerRecording {
     );
   }
 
-  public void BreakDone(int oldBlockId, BlockSelection sel) {
+  public void BreakDone(int oldBlockId, BlockSelection sel)
+  {
     var timer = Stopwatch.StartNew();
     BlockPos pos = sel.Position;
     PendingBreak? taken =
@@ -287,19 +312,22 @@ internal sealed class ServerRecording {
     Action(step, sel, pos, timer);
   }
 
-  public void BlockUseStart(BlockSelection sel) {
+  public void BlockUseStart(BlockSelection sel)
+  {
     Close();
     Open(held: false, sel);
   }
 
   /// <summary>Opens a held item use on the block the player aims at; ignored when none is selected.</summary>
-  public void HeldUseStart() {
+  public void HeldUseStart()
+  {
     Close();
     if (Player.CurrentBlockSelection is { } sel)
       Open(held: true, sel);
   }
 
-  public void Select(int slot) {
+  public void Select(int slot)
+  {
     Close();
     var timer = Stopwatch.StartNew();
     var entry = Entry("action");
@@ -310,7 +338,8 @@ internal sealed class ServerRecording {
   }
 
   /// <summary>Writes the open use, if any, with the time it was held and the result as it stands now.</summary>
-  public void Close() {
+  public void Close()
+  {
     if (pendingUse is not { } use)
       return;
     pendingUse = null;
@@ -348,7 +377,8 @@ internal sealed class ServerRecording {
 
   /// <summary>Writes a mark entry and tells the client to write its own and take a shot.</summary>
   /// <returns>The mark's number, from 1.</returns>
-  public int Mark(string note) {
+  public int Mark(string note)
+  {
     Close();
     var timer = Stopwatch.StartNew();
     int n = ++marks;
@@ -361,7 +391,8 @@ internal sealed class ServerRecording {
   }
 
   /// <summary>Sends the stop entry, the schematic, then the Stop control carrying the tick summary.</summary>
-  public void Stop() {
+  public void Stop()
+  {
     Close();
     Drain();
     var timer = Stopwatch.StartNew();
@@ -370,16 +401,19 @@ internal sealed class ServerRecording {
     Send(stop, timer);
     SendSchematic();
     Control(
-      new RecorderControlPacket {
+      new RecorderControlPacket
+      {
         Op = RecorderOp.Stop,
         HeaderJson = TickSummary(),
       }
     );
   }
 
-  private void Open(bool held, BlockSelection sel) {
+  private void Open(bool held, BlockSelection sel)
+  {
     Touch(sel.Position);
-    pendingUse = new PendingUse {
+    pendingUse = new PendingUse
+    {
       Held = held,
       Selection = sel.Clone(),
       With = Held(Player.InventoryManager.ActiveHotbarSlot),
@@ -393,13 +427,15 @@ internal sealed class ServerRecording {
     BlockSelection sel,
     BlockPos pos,
     Stopwatch timer
-  ) {
+  )
+  {
     using var scope = new WorkScope(this);
     Touch(pos);
     var entry = Entry("action");
     entry["step"] = step;
     entry["selection"] = Selection(sel);
-    var result = new JObject {
+    var result = new JObject
+    {
       ["block"] = api.World.BlockAccessor.GetBlock(pos).Code.ToString(),
     };
     result.Merge(RecorderTrees.Read(api.World.BlockAccessor, pos));
@@ -410,17 +446,22 @@ internal sealed class ServerRecording {
     Send(entry, timer);
   }
 
-  private static string Format(string message, object[] args) {
+  private static string Format(string message, object[] args)
+  {
     if (args is not { Length: > 0 })
       return message;
-    try {
+    try
+    {
       return string.Format(message, args);
-    } catch (FormatException) {
+    }
+    catch (FormatException)
+    {
       return message;
     }
   }
 
-  private void Touch(BlockPos pos) {
+  private void Touch(BlockPos pos)
+  {
     RecorderPos at = Absolute(pos);
     if (!Touched.Add(at))
       return;
@@ -431,7 +472,8 @@ internal sealed class ServerRecording {
   private JObject Entry(string kind) =>
     new() { ["kind"] = kind, ["t"] = api.World.ElapsedMilliseconds - startMs };
 
-  private void Send(JObject entry, Stopwatch timer) {
+  private void Send(JObject entry, Stopwatch timer)
+  {
     entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
     string json = entry.ToString(Newtonsoft.Json.Formatting.None);
     using var scope = new WorkScope(this);
@@ -441,13 +483,16 @@ internal sealed class ServerRecording {
       channel.SendPacket(part, Player);
   }
 
-  private void Control(RecorderControlPacket packet) {
+  private void Control(RecorderControlPacket packet)
+  {
     packet.RecordingId = Id;
     channel.SendPacket(packet, Player);
   }
 
-  private static JObject Selection(BlockSelection sel) {
-    var result = new JObject {
+  private static JObject Selection(BlockSelection sel)
+  {
+    var result = new JObject
+    {
       ["boxIndex"] = sel.SelectionBoxIndex,
       ["abs"] = new JArray(sel.Position.X, sel.Position.Y, sel.Position.Z),
     };
@@ -464,7 +509,8 @@ internal sealed class ServerRecording {
     return result;
   }
 
-  private JObject HeldHands() {
+  private JObject HeldHands()
+  {
     var hands = new JObject();
     if (Held(Player.InventoryManager.ActiveHotbarSlot) is { } right)
       hands["right"] = HeldJson(right);
@@ -474,13 +520,15 @@ internal sealed class ServerRecording {
   }
 
   private static JObject HeldJson(RecorderStack stack) =>
-    new() {
+    new()
+    {
       ["stack"] = stack.Code,
       ["count"] = stack.Count,
       ["temperature"] = Math.Round(stack.Temperature),
     };
 
-  private RecorderStack? Held(ItemSlot? slot) {
+  private RecorderStack? Held(ItemSlot? slot)
+  {
     ItemStack? stack = slot?.Itemstack;
     if (stack?.Collectible == null)
       return null;
@@ -491,12 +539,14 @@ internal sealed class ServerRecording {
     );
   }
 
-  private bool Sneaking() {
+  private bool Sneaking()
+  {
     EntityControls controls = Player.Entity.Controls;
     return controls.ShiftKey || controls.Sneak;
   }
 
-  private string[] KeysHeld() {
+  private string[] KeysHeld()
+  {
     EntityControls controls = Player.Entity.Controls;
     var keys = new List<string>();
     if (Sneaking())
@@ -510,3 +560,4 @@ internal sealed class ServerRecording {
 
   private static RecorderPos Absolute(BlockPos pos) => new(pos.X, pos.Y, pos.Z);
 }
+#endif

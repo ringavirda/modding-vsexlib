@@ -1,6 +1,5 @@
 using System.Linq;
 using ExpandedLib.Networks;
-using ExpandedLib.Recording;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
@@ -8,6 +7,10 @@ using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Xunit;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+#endif
+
 
 namespace ExpandedLib.Tests;
 
@@ -249,10 +252,12 @@ public class MegablockPreviewTests {
     );
   }
 
+#if GAME_GE_1_22
   // Fails when Attach does not register the shape preview with the recorder, the drawn cells leave out the
   // footprint, a refused footprint reads as fitting, or a preview whose block is not held is read.
   [Fact]
-  public void The_shape_preview_tells_the_recorder_what_it_draws_while_held() {
+  public void The_shape_preview_tells_the_recorder_what_it_draws_while_held()
+  {
     var rig = ExOrientableRig.PortedMegablock();
     var recorder = new PlayRecorderModSystem();
     rig.World.Mods.Register(recorder);
@@ -268,7 +273,8 @@ public class MegablockPreviewTests {
     player.Entity.Pos.SetPos(Origin.X + 0.5, Origin.Y + 0.5, Origin.Z + 5.5);
     player.Entity.LocalEyePos = new Vec3d(0, 0, 0);
     player.Player.CurrentBlockSelection.Returns(
-      new BlockSelection {
+      new BlockSelection
+      {
         Position = Origin.Copy(),
         Face = BlockFacing.UP,
         HitPosition = new Vec3d(0.5, 0.5, 0.5),
@@ -298,6 +304,7 @@ public class MegablockPreviewTests {
 
     Assert.Null(shape.Drawn());
   }
+#endif
 
   // Fails when the renderer branch is dropped (no renderer for the opted-in block) or made unconditional (the
   // plain megablock gets one).

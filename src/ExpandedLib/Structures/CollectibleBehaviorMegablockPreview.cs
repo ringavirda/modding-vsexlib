@@ -3,13 +3,16 @@ using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
-using ExpandedLib.Recording;
 using ExpandedLib.Registries;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+#endif
+
 
 namespace ExpandedLib.Structures;
 
@@ -225,7 +228,9 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     MegablockShapePreview? shape = null;
     if (block is BlockFilledMegastructure { PreviewsPlacedShape: true }) {
       shape = new MegablockShapePreview(capi, block);
+#if GAME_GE_1_22
       PlacingProjections.Register(capi, shape);
+#endif
       capi.Event.RegisterRenderer(
         shape,
         HandAssemblyClient.Stage,

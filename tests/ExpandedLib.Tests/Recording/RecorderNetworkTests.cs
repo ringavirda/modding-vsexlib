@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System.Linq;
 using ExpandedLib.Recording;
 using ExpandedLib.Testing;
@@ -11,7 +12,8 @@ namespace ExpandedLib.Tests;
 /// <summary>Pins the network state an action carries: a node of an exlib network gives its type, id and state,
 /// and a cell on two networks lists both. Fails when <c>RecorderNetworks.At</c> takes only the first network
 /// at a cell.</summary>
-public sealed class RecorderNetworkTests : System.IDisposable {
+public sealed class RecorderNetworkTests : System.IDisposable
+{
   private static readonly BlockPos A = new(101, 64, 200);
   private static readonly BlockPos F = new(102, 64, 200);
   private static readonly BlockPos D = new(102, 64, 201);
@@ -22,7 +24,8 @@ public sealed class RecorderNetworkTests : System.IDisposable {
 
   private readonly RecorderRig _rig = new();
 
-  public RecorderNetworkTests() {
+  public RecorderNetworkTests()
+  {
     _rig.World.RegisterNetwork(
       "mpshaft",
       sys => new StubNetwork(sys, "mpshaft")
@@ -32,7 +35,8 @@ public sealed class RecorderNetworkTests : System.IDisposable {
   public void Dispose() => _rig.Dispose();
 
   [Fact]
-  public void An_action_on_a_node_carries_the_network_type_id_and_state() {
+  public void An_action_on_a_node_carries_the_network_type_id_and_state()
+  {
     _rig.World.RegisterNetwork("stubby", sys => new StubNetwork(sys, "stubby"));
     _rig.World.PlaceNode(A, "stubby", "ew");
     var network = (StubNetwork)_rig.World.NetworkAt(A)!;
@@ -49,7 +53,8 @@ public sealed class RecorderNetworkTests : System.IDisposable {
   }
 
   [Fact]
-  public void A_cell_on_two_networks_lists_both() {
+  public void A_cell_on_two_networks_lists_both()
+  {
     _rig.World.RegisterNetwork("stubby", sys => new StubNetwork(sys, "stubby"));
     _rig.World.RegisterNetwork("other", sys => new StubNetwork(sys, "other"));
     _rig.World.PlaceNode(A, "stubby", "ew");
@@ -69,3 +74,4 @@ public sealed class RecorderNetworkTests : System.IDisposable {
     );
   }
 }
+#endif

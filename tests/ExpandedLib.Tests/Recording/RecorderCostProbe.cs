@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,7 +16,8 @@ namespace ExpandedLib.Tests;
 
 /// <summary>Runs one harness recording; with <c>EXLIB_RECORDER_COST_OUT</c> set, writes the mean main-thread cost
 /// of each entry kind to that file. Fails when a kind never appears in the recording.</summary>
-public sealed class RecorderCostProbe : IDisposable {
+public sealed class RecorderCostProbe : IDisposable
+{
   private const string OutVariable = "EXLIB_RECORDER_COST_OUT";
   private const int Rounds = 5;
 
@@ -35,7 +37,8 @@ public sealed class RecorderCostProbe : IDisposable {
     "world",
   ];
 
-  private sealed class Source : IPlacingProjection {
+  private sealed class Source : IPlacingProjection
+  {
     public JObject? Now;
 
     public JObject? Drawn() => (JObject?)Now?.DeepClone();
@@ -46,7 +49,8 @@ public sealed class RecorderCostProbe : IDisposable {
   public void Dispose() => _rig.Dispose();
 
   [Fact]
-  public void One_recording_writes_the_cost_of_every_kind() {
+  public void One_recording_writes_the_cost_of_every_kind()
+  {
     ((IServerWorldAccessor)_rig.World.Api.World).WorldName.Returns("Probe");
     _rig.StartClient();
     _rig.World.Mods.Register(_rig.System);
@@ -55,7 +59,8 @@ public sealed class RecorderCostProbe : IDisposable {
     _rig.Begin();
     var costs = Kinds.ToDictionary(k => k, _ => new List<double>());
 
-    for (int i = 0; i < Rounds; i++) {
+    for (int i = 0; i < Rounds; i++)
+    {
       var at = new Vintagestory.API.MathTools.BlockPos(102 + i, 63, 201);
       _rig.Put(at, "iiex:anvil-iron", 41 + i);
       _rig.RaisePlaced(at);
@@ -70,7 +75,8 @@ public sealed class RecorderCostProbe : IDisposable {
           ""
         );
       _rig.System.Mark(_rig.Player, "probe " + i);
-      source.Now = new JObject {
+      source.Now = new JObject
+      {
         ["projection"] = "cap",
         ["code"] = "iiex:anvil-iron",
         ["state"] = "round " + i,
@@ -93,13 +99,15 @@ public sealed class RecorderCostProbe : IDisposable {
     string path = Assert.Single(_rig.Zips());
 
     var (doc, _) = RecordingReader.Read(path);
-    foreach (JObject entry in doc.Entries) {
+    foreach (JObject entry in doc.Entries)
+    {
       if (
         costs.TryGetValue((string)entry["kind"]!, out List<double>? list)
         && entry["costMs"] != null
       )
         list.Add((double)entry["costMs"]!);
-      if ((string)entry["kind"]! == "shot") {
+      if ((string)entry["kind"]! == "shot")
+      {
         Assert.NotNull(entry["offThreadMs"]);
         costs["shot-offthread"].Add((double)entry["offThreadMs"]!);
       }
@@ -111,7 +119,8 @@ public sealed class RecorderCostProbe : IDisposable {
 
     if (
       Environment.GetEnvironmentVariable(OutVariable) is { Length: > 0 } target
-    ) {
+    )
+    {
       Directory.CreateDirectory(Path.GetDirectoryName(target)!);
       File.WriteAllLines(
         target,
@@ -129,3 +138,4 @@ public sealed class RecorderCostProbe : IDisposable {
       Assert.NotEmpty(costs[kind]);
   }
 }
+#endif

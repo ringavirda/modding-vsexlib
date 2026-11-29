@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,8 +14,10 @@ namespace ExpandedLib.Tests;
 
 /// <summary>The <c>projection</c> entries of the play recorder: one when a placing projection is shown, changes
 /// or goes, none while it stands still.</summary>
-public sealed class RecorderProjectionTests : IDisposable {
-  private sealed class Source : IPlacingProjection {
+public sealed class RecorderProjectionTests : IDisposable
+{
+  private sealed class Source : IPlacingProjection
+  {
     public JObject? Now;
 
     public JObject? Drawn() => (JObject?)Now?.DeepClone();
@@ -26,13 +29,15 @@ public sealed class RecorderProjectionTests : IDisposable {
   public void Dispose() => _rig.Dispose();
 
   private static JObject Fields(string projection, string state) =>
-    new() {
+    new()
+    {
       ["projection"] = projection,
       ["code"] = "test:thing",
       ["state"] = state,
     };
 
-  private void Begin() {
+  private void Begin()
+  {
     _rig.StartClient();
     _rig.World.Mods.Register(_rig.System);
     _rig.System.Projections.Add(_source);
@@ -41,7 +46,8 @@ public sealed class RecorderProjectionTests : IDisposable {
 
   private void Tick() => _rig.World.StepClientFrames(0.3f, 1);
 
-  private List<JObject> Written() {
+  private List<JObject> Written()
+  {
     _rig.System.Stop();
     return RecordingReader
       .Read(Assert.Single(_rig.Zips()))
@@ -51,7 +57,8 @@ public sealed class RecorderProjectionTests : IDisposable {
 
   // Fails when the tick reads no projection.
   [Fact]
-  public void A_projection_shown_writes_one_entry_with_what_it_draws_and_its_time() {
+  public void A_projection_shown_writes_one_entry_with_what_it_draws_and_its_time()
+  {
     Begin();
     _source.Now = Fields("cap", "fits");
     Tick();
@@ -66,7 +73,8 @@ public sealed class RecorderProjectionTests : IDisposable {
 
   // Fails when an unchanged projection is not skipped.
   [Fact]
-  public void An_unchanged_tick_writes_no_projection_entry() {
+  public void An_unchanged_tick_writes_no_projection_entry()
+  {
     Begin();
     _source.Now = Fields("cap", "fits");
     Tick();
@@ -78,7 +86,8 @@ public sealed class RecorderProjectionTests : IDisposable {
 
   // Fails when only the projection's name is compared.
   [Fact]
-  public void A_changed_projection_writes_a_new_entry() {
+  public void A_changed_projection_writes_a_new_entry()
+  {
     Begin();
     _source.Now = Fields("cap", "fits");
     Tick();
@@ -93,7 +102,8 @@ public sealed class RecorderProjectionTests : IDisposable {
 
   // Fails when a projection that goes writes nothing.
   [Fact]
-  public void A_hidden_projection_writes_one_gone_entry() {
+  public void A_hidden_projection_writes_one_gone_entry()
+  {
     Begin();
     _source.Now = Fields("cap", "fits");
     Tick();
@@ -111,7 +121,8 @@ public sealed class RecorderProjectionTests : IDisposable {
 
   // Fails when gone is written only where nothing is drawn at all.
   [Fact]
-  public void A_switch_to_another_kind_writes_the_first_gone() {
+  public void A_switch_to_another_kind_writes_the_first_gone()
+  {
     Begin();
     _source.Now = Fields("cap", "fits");
     Tick();
@@ -130,7 +141,8 @@ public sealed class RecorderProjectionTests : IDisposable {
   // Fails when a course preview is not registered with the recorder, or one with a refused cell reads as
   // fitting.
   [Fact]
-  public void A_course_preview_is_read_with_its_cells_and_colour_state() {
+  public void A_course_preview_is_read_with_its_cells_and_colour_state()
+  {
     _rig.StartClient();
     _rig.World.Mods.Register(_rig.System);
     TestPlayer player = _rig.World.Player();
@@ -173,3 +185,4 @@ public sealed class RecorderProjectionTests : IDisposable {
   private static string Flat(JToken? token) =>
     token!.ToString(Newtonsoft.Json.Formatting.None);
 }
+#endif

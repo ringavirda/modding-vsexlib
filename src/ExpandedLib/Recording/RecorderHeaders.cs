@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +14,8 @@ using Vintagestory.API.MathTools;
 namespace ExpandedLib.Recording;
 
 /// <summary>Builds the header both halves write: what the game and the mods were when the recording began.</summary>
-internal static class RecorderHeaders {
+internal static class RecorderHeaders
+{
   private const string ExlibId = "exlib";
 
   /// <summary>The header of one half.</summary>
@@ -29,9 +31,11 @@ internal static class RecorderHeaders {
     string choice,
     DateTime startUtc,
     BlockPos? at
-  ) {
+  )
+  {
     IReadOnlyCollection<string> family = Family();
-    var header = new JObject {
+    var header = new JObject
+    {
       ["game"] = GameVersion.ShortGameVersion,
       ["side"] = api.Side.ToString(),
       ["start"] = startUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"),
@@ -50,24 +54,30 @@ internal static class RecorderHeaders {
   private static IReadOnlyCollection<string> Family() =>
     [.. ExHarmony.HeldIds().Append(ExlibId).Distinct()];
 
-  private static JToken Section(Func<JToken> build) {
-    try {
+  private static JToken Section(Func<JToken> build)
+  {
+    try
+    {
       return build();
-    } catch (Exception e) {
+    }
+    catch (Exception e)
+    {
       return new JObject { ["error"] = e.Message };
     }
   }
 
   private static JToken Mods(ICoreAPI api) =>
     new JArray(
-      api.ModLoader.Mods.Select(mod => new JObject {
+      api.ModLoader.Mods.Select(mod => new JObject
+      {
         ["id"] = mod.Info.ModID,
         ["version"] = mod.Info.Version,
         ["source"] = mod.SourceType.ToString(),
       })
     );
 
-  private static JToken Builds(ICoreAPI api, IReadOnlyCollection<string> family) {
+  private static JToken Builds(ICoreAPI api, IReadOnlyCollection<string> family)
+  {
     IEnumerable<Assembly> assemblies = api
       .ModLoader.Mods.Where(mod => family.Contains(mod.Info.ModID))
       .SelectMany(mod => mod.Systems ?? [])
@@ -75,7 +85,8 @@ internal static class RecorderHeaders {
       .Append(typeof(RecorderHeaders).Assembly)
       .DistinctBy(assembly => assembly.FullName);
     return new JArray(
-      assemblies.Select(assembly => new JObject {
+      assemblies.Select(assembly => new JObject
+      {
         ["assembly"] = assembly.GetName().Name,
         ["informationalVersion"] = assembly
           .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
@@ -85,15 +96,18 @@ internal static class RecorderHeaders {
     );
   }
 
-  private static JToken Config() {
+  private static JToken Config()
+  {
     var sections = new JArray();
     foreach (
       string code in ExConfigProfiles.Codes.Order(StringComparer.Ordinal)
-    ) {
+    )
+    {
       if (!ExConfigProfiles.TryGet(code, out IExConfigAccess config))
         continue;
       sections.Add(
-        new JObject {
+        new JObject
+        {
           ["modId"] = config.ModId,
           ["file"] = config.FileName,
           ["values"] = JToken.Parse(config.ExportJson()),
@@ -103,14 +117,17 @@ internal static class RecorderHeaders {
     return sections;
   }
 
-  private static JToken Patches(IReadOnlyCollection<string> family) {
+  private static JToken Patches(IReadOnlyCollection<string> family)
+  {
     var methods = new JArray();
-    foreach (MethodBase method in Harmony.GetAllPatchedMethods()) {
+    foreach (MethodBase method in Harmony.GetAllPatchedMethods())
+    {
       Patches? info = Harmony.GetPatchInfo(method);
       if (info == null || !info.Owners.Any(family.Contains))
         continue;
       methods.Add(
-        new JObject {
+        new JObject
+        {
           ["method"] = $"{method.DeclaringType?.Name}.{method.Name}",
           ["prefix"] = Owners(info.Prefixes),
           ["postfix"] = Owners(info.Postfixes),
@@ -124,7 +141,8 @@ internal static class RecorderHeaders {
 
   private static JArray Owners(IEnumerable<Patch> patches) =>
     new(
-      patches.Select(patch => new JObject {
+      patches.Select(patch => new JObject
+      {
         ["owner"] = patch.owner,
         ["priority"] = patch.priority,
       })
@@ -133,18 +151,23 @@ internal static class RecorderHeaders {
   private static JToken JsonPatches(
     ICoreAPI api,
     IReadOnlyCollection<string> family
-  ) {
+  )
+  {
     var result = new JArray();
-    foreach (IAsset asset in api.Assets.GetMany("patches/") ?? []) {
-      try {
-        foreach (JToken token in PatchList(asset)) {
+    foreach (IAsset asset in api.Assets.GetMany("patches/") ?? [])
+    {
+      try
+      {
+        foreach (JToken token in PatchList(asset))
+        {
           string file = (string?)token["file"] ?? "";
           int colon = file.IndexOf(':');
           string domain = colon < 0 ? "game" : file[..colon];
           if (!family.Contains(domain))
             continue;
           result.Add(
-            new JObject {
+            new JObject
+            {
               ["source"] = asset.Location.ToString(),
               ["file"] = file,
               ["op"] = token["op"],
@@ -152,9 +175,12 @@ internal static class RecorderHeaders {
             }
           );
         }
-      } catch (Exception e) {
+      }
+      catch (Exception e)
+      {
         result.Add(
-          new JObject {
+          new JObject
+          {
             ["source"] = asset.Location.ToString(),
             ["error"] = e.Message,
           }
@@ -167,3 +193,4 @@ internal static class RecorderHeaders {
   private static IEnumerable<JToken> PatchList(IAsset asset) =>
     JToken.Parse(asset.ToText()) is JArray list ? list : [];
 }
+#endif

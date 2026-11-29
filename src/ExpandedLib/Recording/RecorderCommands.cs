@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Linq;
 using HarmonyLib;
@@ -11,7 +12,8 @@ using Vintagestory.Common;
 namespace ExpandedLib.Recording;
 
 /// <summary>What a <c>command</c> entry holds.</summary>
-internal static class RecorderCommands {
+internal static class RecorderCommands
+{
   /// <summary>The command as typed, <paramref name="prefix"/> included.</summary>
   public static string Text(char prefix, string name, string args) =>
     string.IsNullOrEmpty(args) ? prefix + name : $"{prefix}{name} {args}";
@@ -27,7 +29,8 @@ internal static class RecorderCommands {
     TextCommandResult result,
     string name,
     string lang
-  ) {
+  )
+  {
     var lines = new JArray();
     if (result.StatusMessage is { Length: > 0 } message)
       Split(
@@ -44,7 +47,8 @@ internal static class RecorderCommands {
   }
 
   /// <summary>The lines the game shows for a client command.</summary>
-  public static JArray ClientReply(TextCommandResult result) {
+  public static JArray ClientReply(TextCommandResult result)
+  {
     var lines = new JArray();
     if (result.StatusMessage is { Length: > 0 } message)
       Split(lines, Lang.Get(message));
@@ -53,14 +57,16 @@ internal static class RecorderCommands {
     return lines;
   }
 
-  private static void Split(JArray lines, string message) {
+  private static void Split(JArray lines, string message)
+  {
     foreach (string line in message.Split('\n'))
       lines.Add(line);
   }
 }
 
 /// <summary>Hands each command a recording player runs, and the result it gets, to the recorder.</summary>
-internal static class RecorderCommandPatches {
+internal static class RecorderCommandPatches
+{
   [HarmonyPatch(
     typeof(ChatCommandApi),
     nameof(ChatCommandApi.Execute),
@@ -70,7 +76,8 @@ internal static class RecorderCommandPatches {
     typeof(string),
     typeof(Action<TextCommandResult>)
   )]
-  internal static class Server {
+  internal static class Server
+  {
     private static void Prefix(
       ICoreAPI ___api,
       string commandName,
@@ -94,7 +101,8 @@ internal static class RecorderCommandPatches {
     typeof(string),
     typeof(Action<TextCommandResult>)
   )]
-  internal static class Client {
+  internal static class Client
+  {
     private static void Prefix(
       ICoreAPI ___api,
       string commandName,
@@ -113,27 +121,36 @@ internal static class RecorderCommandPatches {
     ICoreAPI api,
     System.Func<PlayRecorderModSystem, Action<TextCommandResult>?> begin,
     ref Action<TextCommandResult>? onCommandComplete
-  ) {
-    try {
+  )
+  {
+    try
+    {
       if (
         api.ModLoader.GetModSystem<PlayRecorderModSystem>() is not { } recorder
         || begin(recorder) is not { } observe
       )
         return;
       Action<TextCommandResult>? game = onCommandComplete;
-      onCommandComplete = result => {
+      onCommandComplete = result =>
+      {
         game?.Invoke(result);
-        try {
+        try
+        {
           observe(result);
-        } catch (Exception e) {
+        }
+        catch (Exception e)
+        {
           api.Logger.Error(
             "Play recording command not written: {0}",
             e.Message
           );
         }
       };
-    } catch (Exception e) {
+    }
+    catch (Exception e)
+    {
       api.Logger.Error("Play recording command not written: {0}", e.Message);
     }
   }
 }
+#endif

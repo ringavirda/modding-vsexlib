@@ -128,9 +128,11 @@ public class HandAssemblyControlTests {
     Assert.Null(driver.Control.Refusal);
   }
 
+#if GAME_GE_1_22
   // Fails when the offered placement is not read, or an aim with none offered reads as nothing or as fitting.
   [Fact]
-  public void Drawn_ReadsTheOfferedPlacementAndTheRefusalShownInItsPlace() {
+  public void Drawn_ReadsTheOfferedPlacementAndTheRefusalShownInItsPlace()
+  {
     Scene scene = Joined();
     HandAssemblyControl control = new Driver(
       scene,
@@ -192,6 +194,7 @@ public class HandAssemblyControlTests {
     Assert.False((bool?)refused["ghost"]);
     Assert.NotNull(refused["line"]);
   }
+#endif
 
   // Fails when BeginFix no longer sends on the click, so a sneak press with a fix shown sends nothing.
   [Fact]

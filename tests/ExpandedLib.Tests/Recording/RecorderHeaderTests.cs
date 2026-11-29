@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,30 +18,36 @@ namespace ExpandedLib.Tests;
 /// under a held mod id is listed and one patched under a foreign id is not, and the Start control carries the
 /// header. Fails when the owner filter is dropped from <c>RecorderHeaders.Patches</c>.</summary>
 [Collection(ExHarmonyCollection.Name)]
-public sealed class RecorderHeaderTests : IDisposable {
+public sealed class RecorderHeaderTests : IDisposable
+{
   private const string HeldId = "exlibtest.recorderheader-held";
   private const string Category = "exlibtest.recorderheader-category";
 
-  private static class HeldTarget {
+  private static class HeldTarget
+  {
     public static void Method() { }
   }
 
   [HarmonyPatchCategory(Category)]
   [HarmonyPatch(typeof(HeldTarget), nameof(HeldTarget.Method))]
-  private static class HeldPatch {
+  private static class HeldPatch
+  {
     private static void Prefix() { }
   }
 
-  private static class ForeignTarget {
+  private static class ForeignTarget
+  {
     public static void Method() { }
   }
 
-  private sealed class FakeConfig : IExConfigAccess {
+  private sealed class FakeConfig : IExConfigAccess
+  {
     public string ModId => "exlibtest-recorder";
     public string FileName => "exlibtest-recorder.json";
     public IReadOnlyList<string> ValueNames => ["speed"];
 
-    public bool TryGet(string name, out string canonicalName, out string value) {
+    public bool TryGet(string name, out string canonicalName, out string value)
+    {
       canonicalName = name;
       value = "3";
       return true;
@@ -62,7 +69,8 @@ public sealed class RecorderHeaderTests : IDisposable {
   );
   private readonly Harmony _foreign = new("exlibtest.recorderheader-foreign");
 
-  public RecorderHeaderTests() {
+  public RecorderHeaderTests()
+  {
     _foreign.Patch(
       typeof(ForeignTarget).GetMethod(nameof(ForeignTarget.Method)),
       prefix: new HarmonyMethod(
@@ -78,7 +86,8 @@ public sealed class RecorderHeaderTests : IDisposable {
 
   private static void ForeignPrefix() { }
 
-  public void Dispose() {
+  public void Dispose()
+  {
     _foreign.UnpatchAll(_foreign.Id);
     _held.Dispose();
     ExConfigProfiles.ResetForWorld();
@@ -95,7 +104,8 @@ public sealed class RecorderHeaderTests : IDisposable {
 
   // Fails when the header drops the state at the player.
   [Fact]
-  public void The_header_holds_the_time_and_speed_at_the_start() {
+  public void The_header_holds_the_time_and_speed_at_the_start()
+  {
     _rig.World.AdvanceHours(30);
     var state = (JObject)Header()["state"]!;
     Assert.Equal(30.0, (double)state["totalHours"]!, 3);
@@ -105,12 +115,14 @@ public sealed class RecorderHeaderTests : IDisposable {
   }
 
   [Fact]
-  public void HeldIds_lists_the_id_a_fixture_holds() {
+  public void HeldIds_lists_the_id_a_fixture_holds()
+  {
     Assert.Contains(HeldId, ExHarmony.HeldIds());
   }
 
   [Fact]
-  public void Header_lists_game_start_mods_and_config_sections() {
+  public void Header_lists_game_start_mods_and_config_sections()
+  {
     JObject header = Header();
 
     Assert.Equal("2026-11-29T01:02:03Z", (string?)header["start"]);
@@ -131,7 +143,8 @@ public sealed class RecorderHeaderTests : IDisposable {
   }
 
   [Fact]
-  public void Header_lists_a_method_patched_under_a_held_id() {
+  public void Header_lists_a_method_patched_under_a_held_id()
+  {
     var held = Assert.Single(
       Header()["harmony"]!,
       m => (string?)m["method"] == $"{nameof(HeldTarget)}.Method"
@@ -140,7 +153,8 @@ public sealed class RecorderHeaderTests : IDisposable {
   }
 
   [Fact]
-  public void Header_leaves_out_a_method_patched_under_a_foreign_id() {
+  public void Header_leaves_out_a_method_patched_under_a_foreign_id()
+  {
     Assert.DoesNotContain(
       Header()["harmony"]!,
       m => (string?)m["method"] == $"{nameof(ForeignTarget)}.Method"
@@ -148,7 +162,8 @@ public sealed class RecorderHeaderTests : IDisposable {
   }
 
   [Fact]
-  public void Start_control_carries_the_server_header_with_the_world_and_origin() {
+  public void Start_control_carries_the_server_header_with_the_world_and_origin()
+  {
     _rig.Begin("touched");
 
     var control = _rig
@@ -162,3 +177,4 @@ public sealed class RecorderHeaderTests : IDisposable {
     Assert.Equal(new[] { 100, 64, 200 }, header["origin"]!.Select(v => (int)v));
   }
 }
+#endif

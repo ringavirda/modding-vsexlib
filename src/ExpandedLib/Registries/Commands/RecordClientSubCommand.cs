@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using ExpandedLib.Recording;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -10,10 +11,12 @@ namespace ExpandedLib.Registries;
 /// answers a <c>/exmod record</c> typed while such a recording runs, since the server knows nothing of it.
 /// </summary>
 [SubCommandRegister(Side = EnumAppSide.Client)]
-internal sealed class RecordClientSubCommand : IExSubCommand {
+internal sealed class RecordClientSubCommand : IExSubCommand
+{
   public string ParentName => "exmod";
 
-  public void Register(ICoreAPI api, Mod mod, IChatCommand parent) {
+  public void Register(ICoreAPI api, Mod mod, IChatCommand parent)
+  {
     var capi = (ICoreClientAPI)api;
     var parsers = api.ChatCommands.Parsers;
     PlayRecorderModSystem Recorder() =>
@@ -33,7 +36,8 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
       int groupId,
       ref string message,
       ref EnumHandling handled
-    ) => {
+    ) =>
+    {
       string? reply = ServerFormReply(Recorder(), message, Lang.CurrentLocale);
       if (reply == null)
         return;
@@ -70,7 +74,8 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
     PlayRecorderModSystem recorder,
     string message,
     string lang
-  ) {
+  )
+  {
     if (!recorder.ClientRecordingActive || recorder.ClientRecordingHasServer)
       return null;
     string[] words = message
@@ -78,7 +83,8 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
       .Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
     if (words.Length < 3 || words[0] != "/exmod" || words[1] != "record")
       return null;
-    return words[2] switch {
+    return words[2] switch
+    {
       "start" => Lang.GetL(lang, ExlibLang.CommandRecordRunning),
       "mark" or "stop" => Lang.GetL(lang, ExlibLang.CommandRecordOtherClient),
       _ => null,
@@ -91,7 +97,8 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
   internal static TextCommandResult DispatchStart(
     PlayRecorderModSystem recorder,
     string lang
-  ) {
+  )
+  {
     if (recorder.ClientRecordingActive)
       return TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordRunning)
@@ -107,7 +114,8 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
     PlayRecorderModSystem recorder,
     string note,
     string lang
-  ) {
+  )
+  {
     TextCommandResult? refusal = Refusal(recorder, lang);
     return refusal
       ?? TextCommandResult.Success(
@@ -121,7 +129,8 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
   internal static TextCommandResult DispatchStop(
     PlayRecorderModSystem recorder,
     string lang
-  ) {
+  )
+  {
     TextCommandResult? refusal = Refusal(recorder, lang);
     if (refusal != null)
       return refusal;
@@ -141,3 +150,4 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
       )
     : null;
 }
+#endif

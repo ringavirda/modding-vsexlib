@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,11 +18,13 @@ namespace ExpandedLib.Tests;
 
 /// <summary>The recorder's <c>command</c> entries, taken from the game's own command dispatch, and its
 /// <c>world</c> entries.</summary>
-public sealed class RecorderCommandTests : IDisposable {
+public sealed class RecorderCommandTests : IDisposable
+{
   private readonly RecorderRig _rig = new();
   private readonly Harmony _harmony = new("exlibtest.recorder-commands");
 
-  public RecorderCommandTests() {
+  public RecorderCommandTests()
+  {
     _rig.World.Mods.Register(_rig.System);
     foreach (
       Type patch in new[]
@@ -34,18 +37,21 @@ public sealed class RecorderCommandTests : IDisposable {
     _rig.Player.HasPrivilege("time").Returns(true);
   }
 
-  public void Dispose() {
+  public void Dispose()
+  {
     _harmony.UnpatchAll(_harmony.Id);
     _rig.Dispose();
   }
 
-  private ChatCommandApi ServerCommands() {
+  private ChatCommandApi ServerCommands()
+  {
     var commands = new ChatCommandApi(_rig.World.Api);
     commands
       .Create("time")
       .RequiresPrivilege("time")
       .WithArgs(commands.Parsers.OptionalAll("rest"))
-      .HandleWith(_ => {
+      .HandleWith(_ =>
+      {
         _rig.World.AdvanceHours(1);
         return TextCommandResult.Success("hour added");
       });
@@ -64,7 +70,8 @@ public sealed class RecorderCommandTests : IDisposable {
     Action<TextCommandResult>? then = null
   ) => commands.Execute(name, _rig.Player, 0, args, then);
 
-  private void Tick(int times = 1) {
+  private void Tick(int times = 1)
+  {
     for (int i = 0; i < times; i++)
       _rig.World.AdvanceBlockEntityTime(100);
   }
@@ -74,7 +81,8 @@ public sealed class RecorderCommandTests : IDisposable {
 
   // Fails when the server patch hands nothing to the recorder, or the tick does not read the world.
   [Fact]
-  public void A_time_command_gives_a_command_entry_and_a_world_entry() {
+  public void A_time_command_gives_a_command_entry_and_a_world_entry()
+  {
     ChatCommandApi commands = ServerCommands();
     _rig.Begin();
     TextCommandResult? seen = null;
@@ -97,7 +105,8 @@ public sealed class RecorderCommandTests : IDisposable {
 
   // Fails when the reply keeps the result's message alone, without the line the game adds to a refusal.
   [Fact]
-  public void A_refused_command_is_written_with_both_lines_of_its_reply() {
+  public void A_refused_command_is_written_with_both_lines_of_its_reply()
+  {
     ChatCommandApi commands = ServerCommands();
     _rig.Player.HasPrivilege("time").Returns(false);
     _rig.Begin();
@@ -111,7 +120,8 @@ public sealed class RecorderCommandTests : IDisposable {
 
   // Fails when the recorder's own commands are written, or every exmod command is left out.
   [Fact]
-  public void Only_the_recorders_own_command_is_left_out() {
+  public void Only_the_recorders_own_command_is_left_out()
+  {
     ChatCommandApi commands = ServerCommands();
     _rig.Begin();
 
@@ -126,11 +136,13 @@ public sealed class RecorderCommandTests : IDisposable {
 
   // Fails when a time that only ran at its own speed reads as a jump, or weather is compared by reference.
   [Fact]
-  public void An_unchanged_tick_gives_no_world_entry() {
+  public void An_unchanged_tick_gives_no_world_entry()
+  {
     Weather("clearsky");
     _rig.Begin();
 
-    for (int i = 0; i < 30; i++) {
+    for (int i = 0; i < 30; i++)
+    {
       _rig.World.AdvanceHours(0.1 * 30 / 3600);
       Tick();
     }
@@ -140,7 +152,8 @@ public sealed class RecorderCommandTests : IDisposable {
 
   // Fails when the weather is left out of what a tick compares.
   [Fact]
-  public void A_weather_set_gives_a_world_entry() {
+  public void A_weather_set_gives_a_world_entry()
+  {
     WeatherSimulationRegion region = Weather("clearsky");
     _rig.Begin();
     Tick();
@@ -156,7 +169,8 @@ public sealed class RecorderCommandTests : IDisposable {
 
   // Fails when the calendar's speed is not compared, or a new speed is not kept as the one reported.
   [Fact]
-  public void A_speed_change_gives_one_world_entry() {
+  public void A_speed_change_gives_one_world_entry()
+  {
     _rig.Begin();
     Tick();
 
@@ -168,20 +182,23 @@ public sealed class RecorderCommandTests : IDisposable {
     Assert.Equal(2.0, (double)world["speedMul"]!);
   }
 
-  private static WeatherPattern Pattern(string code) {
+  private static WeatherPattern Pattern(string code)
+  {
     var pattern = (WeatherPattern)
       RuntimeHelpers.GetUninitializedObject(typeof(WeatherPattern));
     pattern.config = new WeatherPatternConfig { Code = code };
     return pattern;
   }
 
-  private WeatherSimulationRegion Weather(string code) {
+  private WeatherSimulationRegion Weather(string code)
+  {
     var system = new StillWeather();
     var region = (WeatherSimulationRegion)
       RuntimeHelpers.GetUninitializedObject(typeof(WeatherSimulationRegion));
     region.NewWePattern = Pattern(code);
     _rig.World.Api.World.BlockAccessor.RegionSize.Returns(512);
-    system.weatherSimByMapRegion = new() {
+    system.weatherSimByMapRegion = new()
+    {
       [
         system.MapRegionIndex2D(
           RecorderRig.Origin.X / 512,
@@ -193,13 +210,15 @@ public sealed class RecorderCommandTests : IDisposable {
     return region;
   }
 
-  private sealed class StillWeather : WeatherSystemBase {
+  private sealed class StillWeather : WeatherSystemBase
+  {
     public override float? OverridePrecipitation { get; set; }
   }
 
   // Fails when the client patch hands nothing to the recorder.
   [Fact]
-  public void A_client_command_gives_a_client_command_entry() {
+  public void A_client_command_gives_a_client_command_entry()
+  {
     _rig.StartClient();
     var commands = new ChatCommandApi(_rig.World.ClientApi);
     commands
@@ -219,7 +238,8 @@ public sealed class RecorderCommandTests : IDisposable {
   // Fails when a client-only recording does not take the server commands sent, takes the recorder's own, or
   // keeps taking them after the stop.
   [Fact]
-  public void With_no_server_half_a_sent_server_command_is_written() {
+  public void With_no_server_half_a_sent_server_command_is_written()
+  {
     var sent = new List<ClientChatLineDelegate>();
     _rig.World.ClientApi.Event.When(e =>
         e.OnSendChatMessage += Arg.Any<ClientChatLineDelegate>()
@@ -235,7 +255,8 @@ public sealed class RecorderCommandTests : IDisposable {
 
     foreach (
       string line in new[] { "/time add 1", "/exmod record mark x", "hello" }
-    ) {
+    )
+    {
       string message = line;
       EnumHandling handled = EnumHandling.PassThrough;
       hook(0, ref message, ref handled);
@@ -250,10 +271,12 @@ public sealed class RecorderCommandTests : IDisposable {
     Assert.Empty(sent);
   }
 
-  private IReadOnlyList<JObject> ClientEntries(string kind) {
+  private IReadOnlyList<JObject> ClientEntries(string kind)
+  {
     _rig.System.Stop();
     _rig.RunCallbacks();
     var (doc, _) = RecordingReader.Read(Assert.Single(_rig.Zips()));
     return [.. doc.Entries.Where(e => (string?)e["kind"] == kind)];
   }
 }
+#endif

@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using ExpandedLib.Recording;
 using Vintagestory.API.Common;
@@ -11,12 +12,14 @@ namespace ExpandedLib.Registries;
 /// the server and the client (see <see cref="PlayRecorderModSystem"/>). Server-side; any player.
 /// </summary>
 [SubCommandRegister(Side = EnumAppSide.Server)]
-internal sealed class RecordSubCommand : IExSubCommand {
+internal sealed class RecordSubCommand : IExSubCommand
+{
   private readonly RecordPending _pending = new();
 
   public string ParentName => "exmod";
 
-  public void Register(ICoreAPI api, Mod mod, IChatCommand parent) {
+  public void Register(ICoreAPI api, Mod mod, IChatCommand parent)
+  {
     var parsers = api.ChatCommands.Parsers;
     PlayRecorderModSystem Recorder() =>
       api.ModLoader.GetModSystem<PlayRecorderModSystem>();
@@ -85,7 +88,8 @@ internal sealed class RecordSubCommand : IExSubCommand {
     bool allowed,
     long nowMs,
     string lang
-  ) {
+  )
+  {
     if (!allowed)
       return TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordOff)
@@ -101,7 +105,8 @@ internal sealed class RecordSubCommand : IExSubCommand {
           : RecordPrompt.All;
     else if (
       !RecordPrompt.IsChoice(choice) || !pending.Take(player.PlayerUID, nowMs)
-    ) {
+    )
+    {
       pending.Arm(player.PlayerUID, nowMs);
       return TextCommandResult.Success(RecordPrompt.Build(lang));
     }
@@ -146,7 +151,8 @@ internal sealed class RecordSubCommand : IExSubCommand {
     PlayRecorderModSystem recorder,
     IServerPlayer player,
     string lang
-  ) {
+  )
+  {
     if (!recorder.IsRecording(player))
       return TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordNone)
@@ -159,3 +165,4 @@ internal sealed class RecordSubCommand : IExSubCommand {
       );
   }
 }
+#endif
