@@ -67,7 +67,7 @@ internal sealed class RecordSubCommand : IExSubCommand {
   }
 
   private static TextCommandResult Callerless(string lang) =>
-    TextCommandResult.Error(Lang.GetL(lang, ExlibLang.CommandRecordPlayer));
+    TextCommandResult.Success(Lang.GetL(lang, ExlibLang.CommandRecordPlayer));
 
   /// <summary>The <c>start</c> logic with fluent arg parsing stripped, callable directly by a test.</summary>
   /// <param name="pending">The prompts shown by this command.</param>
@@ -87,11 +87,11 @@ internal sealed class RecordSubCommand : IExSubCommand {
     string lang
   ) {
     if (!allowed)
-      return TextCommandResult.Error(
+      return TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordOff)
       );
     if (recorder.IsRecording(player))
-      return TextCommandResult.Error(
+      return TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordRunning)
       );
     if (!MustBeAsked(player))
@@ -106,7 +106,7 @@ internal sealed class RecordSubCommand : IExSubCommand {
       return TextCommandResult.Success(RecordPrompt.Build(lang));
     }
     if (!recorder.TryStart(player, choice!, out string failure))
-      return TextCommandResult.Error(
+      return TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordFailed, failure)
       );
     return TextCommandResult.Success(
@@ -138,7 +138,7 @@ internal sealed class RecordSubCommand : IExSubCommand {
           recorder.Mark(player, note)
         )
       )
-      : TextCommandResult.Error(Lang.GetL(lang, ExlibLang.CommandRecordNone));
+      : TextCommandResult.Success(Lang.GetL(lang, ExlibLang.CommandRecordNone));
 
   /// <summary>The <c>stop</c> logic with fluent arg parsing stripped, callable directly by a test. The
   /// file's path is reported by the client half, which writes it.</summary>
@@ -148,13 +148,13 @@ internal sealed class RecordSubCommand : IExSubCommand {
     string lang
   ) {
     if (!recorder.IsRecording(player))
-      return TextCommandResult.Error(
+      return TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordNone)
       );
     string? failure = recorder.Stop(player);
     return failure == null
       ? TextCommandResult.Success()
-      : TextCommandResult.Error(
+      : TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordFailed, failure)
       );
   }

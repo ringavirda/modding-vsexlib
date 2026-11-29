@@ -468,7 +468,7 @@ public sealed class RecorderServerTests : IDisposable {
         "en"
       );
 
-    Assert.Equal(EnumCommandStatus.Error, result.Status);
+    Assert.Equal(EnumCommandStatus.Success, result.Status);
     Assert.Contains("command-record-failed", result.StatusMessage);
     Assert.False(_system.IsRecording(_player));
     Put(Origin, "game:rock-granite");

@@ -93,7 +93,7 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
     string lang
   ) {
     if (recorder.ClientRecordingActive)
-      return TextCommandResult.Error(
+      return TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordRunning)
       );
     recorder.Start(RecordPrompt.All, false);
@@ -134,9 +134,9 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
     string lang
   ) =>
     !recorder.ClientRecordingActive
-      ? TextCommandResult.Error(Lang.GetL(lang, ExlibLang.CommandRecordNone))
+      ? TextCommandResult.Success(Lang.GetL(lang, ExlibLang.CommandRecordNone))
     : recorder.ClientRecordingHasServer
-      ? TextCommandResult.Error(
+      ? TextCommandResult.Success(
         Lang.GetL(lang, ExlibLang.CommandRecordOtherServer)
       )
     : null;

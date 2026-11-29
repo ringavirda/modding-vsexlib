@@ -159,6 +159,7 @@ public sealed class RecordCommandTests : IDisposable {
     Assert.False(_rig.System.IsRecording(_rig.Player));
   }
 
+  // Fails when this refusal goes with an error status.
   [Fact]
   public void The_switch_off_refuses_the_server_command_and_leaves_the_client_command() {
     StartClientHalf();
@@ -166,7 +167,7 @@ public sealed class RecordCommandTests : IDisposable {
 
     TextCommandResult refused = ServerStart("all", allowed: false);
 
-    Assert.Equal(EnumCommandStatus.Error, refused.Status);
+    Assert.Equal(EnumCommandStatus.Success, refused.Status);
     Assert.Contains("command-record-off", refused.StatusMessage);
     Assert.False(_rig.System.IsRecording(_rig.Player));
     TextCommandResult client = ClientStart();
@@ -174,6 +175,7 @@ public sealed class RecordCommandTests : IDisposable {
     Assert.True(_rig.System.ClientRecordingActive);
   }
 
+  // Fails when either side's running reply goes with an error status.
   [Fact]
   public void A_second_start_is_refused_on_both_sides() {
     StartClientHalf();
@@ -181,12 +183,14 @@ public sealed class RecordCommandTests : IDisposable {
     ServerStart("all");
 
     TextCommandResult server = ServerStart("all");
-    Assert.Equal(EnumCommandStatus.Error, server.Status);
+    Assert.Equal(EnumCommandStatus.Success, server.Status);
     Assert.Contains("command-record-running", server.StatusMessage);
     TextCommandResult client = ClientStart();
+    Assert.Equal(EnumCommandStatus.Success, client.Status);
     Assert.Contains("command-record-running", client.StatusMessage);
   }
 
+  // Fails when one of the four goes with an error status.
   [Fact]
   public void Mark_and_stop_with_none_running_say_so() {
     TextCommandResult mark = RecordSubCommand.DispatchMark(
@@ -213,7 +217,7 @@ public sealed class RecordCommandTests : IDisposable {
     foreach (
       TextCommandResult result in new[] { mark, stop, clientMark, clientStop }
     ) {
-      Assert.Equal(EnumCommandStatus.Error, result.Status);
+      Assert.Equal(EnumCommandStatus.Success, result.Status);
       Assert.Contains("command-record-none", result.StatusMessage);
     }
   }
@@ -245,6 +249,7 @@ public sealed class RecordCommandTests : IDisposable {
       "en"
     );
 
+    Assert.Equal(EnumCommandStatus.Success, clientStop.Status);
     Assert.Contains("command-record-other-server", clientStop.StatusMessage);
     Assert.Contains("command-record-other-server", clientMark.StatusMessage);
     Assert.Contains("command-record-marked", mark.StatusMessage);
@@ -311,7 +316,7 @@ public sealed class RecordCommandTests : IDisposable {
     );
   }
 
-  // Fails when the client ignores a Start without telling the server.
+  // Fails when the client ignores a Start without telling the server, or the line goes as a command error.
   [Fact]
   public void A_server_start_while_a_client_only_recording_runs_ends_the_server_half_and_tells_the_player() {
     StartClientHalf();
@@ -327,7 +332,7 @@ public sealed class RecordCommandTests : IDisposable {
       .SendMessage(
         Arg.Any<int>(),
         Arg.Is<string>(m => m.Contains("command-record-other-client")),
-        Arg.Any<EnumChatType>(),
+        EnumChatType.Notification,
         Arg.Any<string>()
       );
   }

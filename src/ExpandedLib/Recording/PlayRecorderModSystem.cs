@@ -243,7 +243,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     player.SendMessage(
       GlobalConstants.GeneralChatGroup,
       Lang.GetL(player.LanguageCode, ExlibLang.CommandRecordOtherClient),
-      EnumChatType.CommandError
+      EnumChatType.Notification
     );
   }
 
