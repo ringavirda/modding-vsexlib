@@ -51,6 +51,19 @@ public sealed class RecorderShownTests : IDisposable
     }
   }
 
+  private sealed class Impostor(ICoreClientAPI capi) : GuiDialog(capi)
+  {
+#pragma warning disable CS0414
+    private string title = "Impostor";
+    private string detail = "from the impostor";
+    private BlockPos currentPos = At;
+#pragma warning restore CS0414
+
+    public override string ToggleKeyCombinationCode => "impostor";
+
+    public override bool IsOpened() => true;
+  }
+
   private readonly RecorderRig _rig = new();
   private readonly InfoBlock _block = TestBlocks.Configure(
     new InfoBlock(),
@@ -163,12 +176,12 @@ public sealed class RecorderShownTests : IDisposable
   [Fact]
   public void A_dialog_of_another_name_is_not_the_hud()
   {
-    var other = Substitute.For<GuiDialog>(_rig.World.ClientApi);
-    Huds(other);
+    Huds(new Impostor(_rig.World.ClientApi));
 
     JObject shown = Shown();
 
     Assert.Equal("call", (string?)shown["from"]);
+    Assert.Equal(1, _block.Calls);
   }
 }
 #endif

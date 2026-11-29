@@ -599,42 +599,31 @@ internal sealed class ClientRecording : IDisposable
   // when the HUD is off, shows another block, or the client's HUD no longer has the fields read here.
   private (string Title, string Info)? HudText(BlockPos pos)
   {
-    try
-    {
-      GuiDialog? hud = capi.Gui?.LoadedGuis?.FirstOrDefault(g =>
-        g.GetType().Name == HudTypeName
-      );
-      if (hud == null || !hud.IsOpened())
-        return null;
-      if (!hudResolved)
-      {
-        hudResolved = true;
-        Type type = hud.GetType();
-        FieldInfo? title = AccessTools.Field(type, "title");
-        FieldInfo? detail = AccessTools.Field(type, "detail");
-        FieldInfo? at = AccessTools.Field(type, "currentPos");
-        if (
-          title?.FieldType == typeof(string)
-          && detail?.FieldType == typeof(string)
-          && at?.FieldType == typeof(BlockPos)
-        )
-          hudFields = new HudFields(title, detail, at);
-      }
-      if (hudFields is not { } fields)
-        return null;
-      if (!pos.Equals((BlockPos?)fields.Pos.GetValue(hud)))
-        return null;
-      if (
-        fields.Title.GetValue(hud) is not string text
-        || fields.Detail.GetValue(hud) is not string info
-      )
-        return null;
-      return (text, info);
-    }
-    catch (Exception)
-    {
+    GuiDialog? hud = capi.Gui?.LoadedGuis?.FirstOrDefault(g =>
+      g.GetType().Name == HudTypeName
+    );
+    if (hud == null || !hud.IsOpened())
       return null;
+    if (!hudResolved)
+    {
+      hudResolved = true;
+      Type type = hud.GetType();
+      FieldInfo? title = AccessTools.Field(type, "title");
+      FieldInfo? detail = AccessTools.Field(type, "detail");
+      FieldInfo? at = AccessTools.Field(type, "currentPos");
+      if (title != null && detail != null && at != null)
+        hudFields = new HudFields(title, detail, at);
     }
+    if (hudFields is not { } fields)
+      return null;
+    if (!pos.Equals(fields.Pos.GetValue(hud) as BlockPos))
+      return null;
+    if (
+      fields.Title.GetValue(hud) is not string text
+      || fields.Detail.GetValue(hud) is not string info
+    )
+      return null;
+    return (text, info);
   }
 
   private JToken Help(Block block, BlockSelection sel)

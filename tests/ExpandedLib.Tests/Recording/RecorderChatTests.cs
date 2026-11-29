@@ -124,6 +124,17 @@ public sealed class RecorderChatTests : IDisposable
     Assert.Empty(Written().Chats);
   }
 
+  // Fails when a command long after the chat line takes it for a repeat.
+  [Fact]
+  public void A_chat_message_more_than_five_seconds_before_the_command_is_kept()
+  {
+    Chat("alpha");
+    _rig.Pass(51);
+    Command("alpha");
+
+    Assert.Equal(["alpha"], Written().Chats);
+  }
+
   // Fails when a chat line is dropped with no command to repeat.
   [Fact]
   public void A_chat_message_matching_no_reply_is_kept()
