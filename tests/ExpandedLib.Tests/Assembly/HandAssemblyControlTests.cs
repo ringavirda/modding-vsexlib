@@ -159,6 +159,24 @@ public class HandAssemblyControlTests {
     );
 
     scene = Scene.Standing(["we"], refusing: "we", refusalCode: "wall");
+    scene.Pipe(North, "ns");
+    control = new Driver(scene, Scene.Select(North, BlockFacing.SOUTH))
+      .Start()
+      .Control;
+    JObject none = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Null(control.Refusal);
+    Assert.Equal("refused", (string?)none["state"]);
+    Assert.False((bool?)none["ghost"]);
+    Assert.NotNull(none["line"]);
+
+    scene = Scene.Standing(["we"], refusing: "we", refusalCode: "wall");
     control = new Driver(scene, Scene.Select(Ground, BlockFacing.UP))
       .Start()
       .Control;
