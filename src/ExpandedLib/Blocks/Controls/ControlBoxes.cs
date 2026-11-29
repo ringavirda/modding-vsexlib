@@ -29,6 +29,14 @@ public static class ControlBoxes {
   public static (Cuboidf[] Collision, Cuboidf[] Selection) Compose(
     CellBoxes turned,
     System.Func<string, ControlState> state
+  ) => Compose(turned, state, false);
+
+  /// <summary>As the public Compose; <paramref name="keepEmpty"/> leaves an emptied selection empty instead
+  /// of falling back to the collision body.</summary>
+  internal static (Cuboidf[] Collision, Cuboidf[] Selection) Compose(
+    CellBoxes turned,
+    System.Func<string, ControlState> state,
+    bool keepEmpty
   ) {
     Cuboidf[] body = turned.Collision ?? FullCube;
     var collision = new List<Cuboidf>();
@@ -64,7 +72,7 @@ public static class ControlBoxes {
         if (!IsControlBox(turned.Controls, box))
           selection.Add(box);
 
-    if (selection.Count == 0 && hidden)
+    if (selection.Count == 0 && hidden && !keepEmpty)
       selection.AddRange(body);
     return ([.. collision], [.. selection]);
   }
@@ -114,22 +122,151 @@ public static class ControlBoxes {
 #endif
   }
 
+  #region Tracked controls
+
+  private const float VoxelsPerBlock = 16f;
+
+  private static (string Clip, float Frame)? PoseOf(BlockEntity? principal) {
+    if (principal is IControlPose self && self.ControlPose is { } pose)
+      return pose;
+    foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
+      if (behavior is IControlPose answers && answers.ControlPose is { } posed)
+        return posed;
+    return null;
+  }
+
+  private static bool HasTracked(Block principal) {
+    foreach (BlockControl control in BlockControls.Of(principal))
+      if (control.Track != null)
+        return true;
+    return false;
+  }
+
+  /// <summary>The box of tracked control <paramref name="control"/> at the entity's pose, in blocks of the
+  /// north frame from the principal cell's min corner.</summary>
+  private static Cuboidf TrackedAt(BlockControl control, BlockEntity? principal) {
+    (string Clip, float Frame)? pose = PoseOf(principal);
+    Cuboidf voxels = control.Track!.BoxAt(pose?.Clip, pose?.Frame ?? 0f);
+    return new Cuboidf(
+      voxels.X1 / VoxelsPerBlock,
+      voxels.Y1 / VoxelsPerBlock,
+      voxels.Z1 / VoxelsPerBlock,
+      voxels.X2 / VoxelsPerBlock,
+      voxels.Y2 / VoxelsPerBlock,
+      voxels.Z2 / VoxelsPerBlock
+    );
+  }
+
+  private static Cuboidf? ClipToCell(Cuboidf box, Vec3i north, int angle) {
+    float x1 = System.Math.Max(box.X1 - north.X, 0f);
+    float y1 = System.Math.Max(box.Y1 - north.Y, 0f);
+    float z1 = System.Math.Max(box.Z1 - north.Z, 0f);
+    float x2 = System.Math.Min(box.X2 - north.X, 1f);
+    float y2 = System.Math.Min(box.Y2 - north.Y, 1f);
+    float z2 = System.Math.Min(box.Z2 - north.Z, 1f);
+    if (x1 >= x2 || y1 >= y2 || z1 >= z2)
+      return null;
+    return ExOrientation.RotateBoxes(
+      [new Cuboidf(x1, y1, z1, x2, y2, z2)],
+      angle
+    )[0];
+  }
+
+  private static Cuboidf[] WithTracked(
+    Cuboidf[] selection,
+    Block principal,
+    BlockEntity? entity,
+    Vec3i north,
+    int angle
+  ) {
+    if (!HasTracked(principal))
+      return selection;
+    var all = new List<Cuboidf>(selection);
+    foreach (BlockControl control in BlockControls.Of(principal)) {
+      if (
+        control.Track == null
+        || StateOf(entity, control.Id) == ControlState.Hidden
+      )
+        continue;
+      if (ClipToCell(TrackedAt(control, entity), north, angle) is { } clipped)
+        all.Add(WithId(clipped, control.Id));
+    }
+    return [.. all];
+  }
+
+  /// <summary>
+  /// Every piece of control <paramref name="id"/>, whole: a tracked control as one box at the entity's
+  /// <see cref="IControlPose"/>, a fixed one as its rows' boxes of every cell.
+  /// </summary>
+  /// <returns>Boxes in blocks relative to the principal's position, turned by the structure angle; empty when
+  /// the control is unknown or Hidden. The tracked box is not clipped to the footprint.</returns>
+  internal static Cuboidf[] BoxesOf(
+    Block principal,
+    BlockEntity? entity,
+    string id
+  ) {
+    if (
+      BlockControls.Find(principal, id) is not { } control
+      || StateOf(entity, id) == ControlState.Hidden
+    )
+      return [];
+    PlacedCell? own = PlacedFor(principal, out int angle);
+    if (control.Track != null)
+      return ExOrientation.RotateBoxes([TrackedAt(control, entity)], angle);
+
+    var boxes = new List<Cuboidf>();
+    AddPieces(boxes, own?.Boxes, id, new Vec3i(0, 0, 0));
+    if (principal is IFillerHost host)
+      foreach (
+        KeyValuePair<(int, int, int), CellBoxes> row in TableOf(
+          principal,
+          host
+        ).North
+      ) {
+        Vec3i off = ExOrientation.RotateOffset(
+          row.Key.Item1,
+          row.Key.Item2,
+          row.Key.Item3,
+          angle
+        );
+        AddPieces(boxes, row.Value.Turned(angle), id, off);
+      }
+    return [.. boxes];
+  }
+
+  private static void AddPieces(
+    List<Cuboidf> into,
+    CellBoxes? cell,
+    string id,
+    Vec3i offset
+  ) {
+    foreach (ControlBox control in cell?.Controls ?? [])
+      if (control.Id == id)
+        into.Add(control.Box.Clone().Translate(offset.X, offset.Y, offset.Z));
+  }
+
+  #endregion
+
   #region Filler lookup
 
-  private sealed class RowTable(Dictionary<(int, int, int), CellBoxes> north) {
+  private sealed class RowTable(
+    Dictionary<(int, int, int), CellBoxes> north,
+    bool keepEmpty
+  ) {
     public readonly Dictionary<(int, int, int), CellBoxes> North = north;
+    public readonly bool KeepEmpty = keepEmpty;
     public readonly ConcurrentDictionary<
       (int, int, int, int),
       PlacedCell
     > Turned = new();
   }
 
-  internal sealed class PlacedCell(CellBoxes boxes) {
+  internal sealed class PlacedCell(CellBoxes boxes, bool keepEmpty) {
     public readonly CellBoxes Boxes = boxes;
     private readonly (Cuboidf[] Collision, Cuboidf[] Selection)? _static =
       boxes.Controls is { Count: > 0 } || boxes.Doors is { Count: > 0 }
         ? null
-        : Compose(boxes, _ => ControlState.Shown);
+        : Compose(boxes, _ => ControlState.Shown, keepEmpty);
 
     public (Cuboidf[] Collision, Cuboidf[] Selection) At(
       IBlockAccessor accessor,
@@ -138,7 +275,7 @@ public static class ControlBoxes {
       if (_static is { } cached)
         return cached;
       BlockEntity? principalBe = accessor.GetBlockEntity(principalPos);
-      return Compose(Boxes, id => StateOf(principalBe, id));
+      return Compose(Boxes, id => StateOf(principalBe, id), keepEmpty);
     }
   }
 
@@ -154,7 +291,7 @@ public static class ControlBoxes {
         )
           if (off.Boxes != null)
             north[(off.Offset.X, off.Offset.Y, off.Offset.Z)] = off.Boxes;
-        return new RowTable(north);
+        return new RowTable(north, BlockControls.HasParts(principal));
       }
     );
 
@@ -211,8 +348,8 @@ public static class ControlBoxes {
 
     PlacedCell placed = table.Turned.GetOrAdd(
       (north.X, north.Y, north.Z, angle),
-      static (_, a) => new PlacedCell(a.row.Turned(a.angle)),
-      (row, angle)
+      static (_, a) => new PlacedCell(a.row.Turned(a.angle), a.KeepEmpty),
+      (row, angle, table.KeepEmpty)
     );
     (Cuboidf[] collision, Cuboidf[] selection) = placed.At(
       accessor,
@@ -220,7 +357,13 @@ public static class ControlBoxes {
     );
     boxes = (
       EntityCollision(accessor, principalPos, north, angle) ?? collision,
-      selection
+      WithTracked(
+        selection,
+        principal,
+        accessor.GetBlockEntity(principalPos),
+        north,
+        angle
+      )
     );
     return true;
   }
@@ -229,8 +372,9 @@ public static class ControlBoxes {
 
   #region Principal cell
 
-  private sealed class PrincipalTable(CellBoxes? row) {
+  private sealed class PrincipalTable(CellBoxes? row, bool keepEmpty) {
     public readonly CellBoxes? Row = row;
+    public readonly bool KeepEmpty = keepEmpty;
     public readonly ConcurrentDictionary<int, PlacedCell> Turned = new();
   }
 
@@ -240,7 +384,10 @@ public static class ControlBoxes {
   > Principals = new();
 
   private static PrincipalTable PrincipalOf(Block block) =>
-    Principals.GetValue(block, b => new PrincipalTable(PrincipalRow(b)));
+    Principals.GetValue(
+      block,
+      b => new PrincipalTable(PrincipalRow(b), BlockControls.HasParts(b))
+    );
 
   /// <summary>The block's own cell from <c>attributes.principalCell</c>, or null without one.</summary>
   internal static CellBoxes? PrincipalRow(Block block) {
@@ -265,8 +412,8 @@ public static class ControlBoxes {
       return null;
     return table.Turned.GetOrAdd(
       angle,
-      static (_, a) => new PlacedCell(a.Row.Turned(a.angle)),
-      (table.Row, angle)
+      static (_, a) => new PlacedCell(a.Row.Turned(a.angle), a.KeepEmpty),
+      (table.Row, angle, table.KeepEmpty)
     );
   }
 
@@ -294,13 +441,26 @@ public static class ControlBoxes {
 
 #if GAME_GE_1_22
   /// <summary>The selection boxes of <paramref name="block"/>'s own cell, as <see cref="Collision"/>
-  /// composes the collision. Available on 1.22 only.</summary>
+  /// composes the collision, then the tracked controls' boxes at the entity's <see cref="IControlPose"/>,
+  /// clipped to the cell. Available on 1.22 only.</summary>
   /// <returns>Null when the block has no <c>principalCell</c>.</returns>
   public static Cuboidf[]? Selection(
     Block block,
     IBlockAccessor accessor,
     BlockPos pos
-  ) => PlacedFor(block, out _)?.At(accessor, pos).Selection;
+  )
+  {
+    PlacedCell? cell = PlacedFor(block, out int angle);
+    if (cell == null)
+      return null;
+    return WithTracked(
+      cell.At(accessor, pos).Selection,
+      block,
+      accessor.GetBlockEntity(pos),
+      new Vec3i(0, 0, 0),
+      angle
+    );
+  }
 #endif
 
   #endregion
