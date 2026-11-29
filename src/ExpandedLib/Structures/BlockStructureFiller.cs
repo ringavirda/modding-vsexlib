@@ -247,20 +247,28 @@ public partial class BlockStructureFiller
     IPlayer byPlayer,
     BlockSelection blockSel
   ) {
-    // A held placeable block skips the forward, except a liquid container and a flame (a block with
-    // BlockBehaviorCanIgnite), which the principal must see.
+    // A held placeable block skips the forward, except a liquid container, a flame (a block with
+    // BlockBehaviorCanIgnite) and a block the principal says it takes at this cell (TakesHeldBlock).
     ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
     bool placingBlock =
       held?.Block != null && held.Collectible is not BlockLiquidContainerBase;
+    bool hasPrincipal = TryGetPrincipal(
+      world,
+      blockSel.Position,
+      out var pp,
+      out var pb
+    );
     bool forwards =
       !placingBlock
-      || held?.Block?.HasBehavior<BlockBehaviorCanIgnite>() == true;
+      || held?.Block?.HasBehavior<BlockBehaviorCanIgnite>() == true
+      || (
+        hasPrincipal
+        && pb is IFillerInteractionTarget taker
+        && taker.TakesHeldBlock(world, byPlayer, blockSel.Position)
+      );
 
     // Cell-aware principals (IFillerInteractionTarget) also get the clicked cell.
-    if (
-      forwards
-      && TryGetPrincipal(world, blockSel.Position, out var pp, out var pb)
-    ) {
+    if (forwards && hasPrincipal) {
       BlockSelection psel = Repoint(blockSel, pp);
       bool handled = pb is IFillerInteractionTarget target
         ? target.OnFillerInteractStart(world, byPlayer, psel, blockSel.Position)
