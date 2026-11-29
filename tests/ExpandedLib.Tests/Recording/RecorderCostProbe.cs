@@ -28,6 +28,7 @@ public sealed class RecorderCostProbe : IDisposable {
     "chat",
     "mark",
     "shot",
+    "shot-offthread",
     "schematic",
     "header",
   ];
@@ -66,12 +67,17 @@ public sealed class RecorderCostProbe : IDisposable {
     string path = Assert.Single(_rig.Zips());
 
     var (doc, _) = RecordingReader.Read(path);
-    foreach (JObject entry in doc.Entries)
+    foreach (JObject entry in doc.Entries) {
       if (
         costs.TryGetValue((string)entry["kind"]!, out List<double>? list)
         && entry["costMs"] != null
       )
         list.Add((double)entry["costMs"]!);
+      if ((string)entry["kind"]! == "shot") {
+        Assert.NotNull(entry["offThreadMs"]);
+        costs["shot-offthread"].Add((double)entry["offThreadMs"]!);
+      }
+    }
 
     foreach (JObject entry in _rig.Entries())
       if ((string?)entry["kind"] == "schematic")

@@ -12,7 +12,6 @@ namespace ExpandedLib.Registries;
 [SubCommandRegister(Side = EnumAppSide.Client)]
 internal sealed class RecordClientSubCommand : IExSubCommand {
   private readonly RecordPending _pending = new();
-  private bool _stopping;
 
   public string ParentName => "exmod";
 
@@ -23,12 +22,14 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
       api.ModLoader.GetModSystem<PlayRecorderModSystem>();
 
     if (Recorder() is { } recorder)
-      recorder.FileWritten += path => {
-        if (!_stopping)
-          capi.ShowChatMessage(
-            Lang.GetL(Lang.CurrentLocale, ExlibLang.CommandRecordSaved, path)
-          );
-      };
+      recorder.FileWritten += path =>
+        capi.Event.EnqueueMainThreadTask(
+          () =>
+            capi.ShowChatMessage(
+              Lang.GetL(Lang.CurrentLocale, ExlibLang.CommandRecordSaved, path)
+            ),
+          "exlib-recorder-saved"
+        );
 
     capi.Event.OnSendChatMessage += (
       int groupId,
@@ -67,14 +68,7 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
       .EndSubCommand()
       .BeginSubCommand("stop")
       .WithDescription(Lang.Get(ExlibLang.CommandRecordStopDesc))
-      .HandleWith(args => {
-        _stopping = true;
-        try {
-          return DispatchStop(Recorder(), args.LanguageCode);
-        } finally {
-          _stopping = false;
-        }
-      })
+      .HandleWith(args => DispatchStop(Recorder(), args.LanguageCode))
       .EndSubCommand()
       .EndSubCommand();
   }
@@ -146,16 +140,18 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
       );
   }
 
-  /// <summary>The <c>stop</c> logic with fluent arg parsing stripped, callable directly by a test.</summary>
+  /// <summary>The <c>stop</c> logic with fluent arg parsing stripped, callable directly by a test. The reply is
+  /// empty: the saved line comes through <see cref="PlayRecorderModSystem.FileWritten"/> when the zip is
+  /// written.</summary>
   internal static TextCommandResult DispatchStop(
     PlayRecorderModSystem recorder,
     string lang
   ) {
     TextCommandResult? refusal = Refusal(recorder, lang);
-    return refusal
-      ?? TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordSaved, recorder.Stop())
-      );
+    if (refusal != null)
+      return refusal;
+    recorder.Stop();
+    return TextCommandResult.Success();
   }
 
   private static TextCommandResult? Refusal(

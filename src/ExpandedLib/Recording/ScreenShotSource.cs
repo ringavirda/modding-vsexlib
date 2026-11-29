@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using SkiaSharp;
@@ -8,19 +9,22 @@ using Vintagestory.API.Common;
 
 namespace ExpandedLib.Recording;
 
-/// <summary>Takes the game's screenshots: grabs the frame on the render thread the frame after a request, then
-/// scales and encodes it on a task.</summary>
+/// <summary>Takes the game's screenshots the way the game's own screenshot key does with the scale option off:
+/// at the end of the frame (<see cref="EnumRenderStage.Done"/>), from the default framebuffer at window size,
+/// the frame after a request. The grab runs on the render thread; scaling and encoding run on a task.</summary>
 internal sealed class ScreenShotSource : IShotSource, IRenderer {
   private readonly ICoreClientAPI capi;
-  private readonly List<(long Frame, Action<byte[]?, string?> Done)> pending =
-  [];
+  private readonly List<(
+    long Frame,
+    Action<byte[]?, string?, double> Done
+  )> pending = [];
   private long frame;
 
   public ScreenShotSource(ICoreClientAPI capi) {
     this.capi = capi;
     capi.Event.RegisterRenderer(
       this,
-      EnumRenderStage.AfterFinalComposition,
+      EnumRenderStage.Done,
       "exlib-recorder-shot"
     );
   }
@@ -29,26 +33,28 @@ internal sealed class ScreenShotSource : IShotSource, IRenderer {
 
   public int RenderRange => 1;
 
-  public void Request(Action<byte[]?, string?> completed) {
+  public void Request(Action<byte[]?, string?, double> completed) {
     lock (pending)
       pending.Add((frame, completed));
   }
 
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
-    List<Action<byte[]?, string?>> due;
+    List<Action<byte[]?, string?, double>> due;
     lock (pending) {
       frame++;
       due = [.. pending.Where(p => p.Frame < frame).Select(p => p.Done)];
       pending.RemoveAll(p => p.Frame < frame);
     }
-    foreach (Action<byte[]?, string?> done in due)
+    foreach (Action<byte[]?, string?, double> done in due)
       Grab(done);
   }
 
-  private void Grab(Action<byte[]?, string?> done) {
-    BitmapRef bmp;
+  private void Grab(Action<byte[]?, string?, double> done) {
+    BitmapRef? bmp = null;
     SKBitmap source;
+    FrameBufferRef? before = capi.Render.CurrentFrameBuffer;
     try {
+      capi.Render.CurrentFrameBuffer = null;
       bmp = capi.Render.GrabScreenshot(
         capi.Render.FrameWidth,
         capi.Render.FrameHeight,
@@ -58,16 +64,22 @@ internal sealed class ScreenShotSource : IShotSource, IRenderer {
       );
       source = (bmp as BitmapExternal)?.bmp ?? FromPixels(bmp);
     } catch (Exception e) {
-      done(null, e.Message);
+      bmp?.Dispose();
+      done(null, e.Message, 0);
       return;
+    } finally {
+      capi.Render.CurrentFrameBuffer = before;
     }
+    BitmapRef grabbed = bmp!;
     Task.Run(() => {
+      var timer = Stopwatch.StartNew();
       try {
-        done(Encode(source), null);
+        byte[] png = Encode(source);
+        done(png, null, timer.Elapsed.TotalMilliseconds);
       } catch (Exception e) {
-        done(null, e.Message);
+        done(null, e.Message, timer.Elapsed.TotalMilliseconds);
       } finally {
-        bmp.Dispose();
+        grabbed.Dispose();
         source.Dispose();
       }
     });
@@ -75,8 +87,13 @@ internal sealed class ScreenShotSource : IShotSource, IRenderer {
 
   private static SKBitmap FromPixels(BitmapRef bmp) {
     var bitmap = new SKBitmap(bmp.Width, bmp.Height);
-    bitmap.Pixels = Array.ConvertAll(bmp.Pixels, p => new SKColor((uint)p));
-    return bitmap;
+    try {
+      bitmap.Pixels = Array.ConvertAll(bmp.Pixels, p => new SKColor((uint)p));
+      return bitmap;
+    } catch {
+      bitmap.Dispose();
+      throw;
+    }
   }
 
   private static byte[] Encode(SKBitmap source) {
@@ -85,7 +102,20 @@ internal sealed class ScreenShotSource : IShotSource, IRenderer {
     if (width != source.Width) {
       shown = new SKBitmap(width, height);
       using var canvas = new SKCanvas(shown);
-      canvas.DrawBitmap(source, new SKRect(0, 0, width, height));
+      var target = new SKRect(0, 0, width, height);
+#if GAME_GE_1_22
+      using SKImage whole = SKImage.FromBitmap(source);
+      canvas.DrawImage(
+        whole,
+        new SKRect(0, 0, source.Width, source.Height),
+        target,
+        new SKSamplingOptions(SKFilterMode.Linear),
+        null
+      );
+#else
+      using var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium };
+      canvas.DrawBitmap(source, target, paint);
+#endif
     }
     try {
       using SKImage image = SKImage.FromBitmap(shown);
@@ -98,7 +128,7 @@ internal sealed class ScreenShotSource : IShotSource, IRenderer {
   }
 
   public void Dispose() {
-    capi.Event.UnregisterRenderer(this, EnumRenderStage.AfterFinalComposition);
+    capi.Event.UnregisterRenderer(this, EnumRenderStage.Done);
     lock (pending)
       pending.Clear();
   }

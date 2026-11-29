@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Recording;
@@ -89,9 +90,12 @@ public sealed class RecorderClientTests : IDisposable {
     _rig.World.FireBlockEntityTicks(0.3f);
     _rig.System.Mark("check the anvil");
 
-    string path = _rig.System.Stop();
+    _rig.System.Stop();
 
-    Assert.StartsWith("01234567-", Path.GetFileName(path));
+    Assert.StartsWith(
+      "01234567-",
+      Path.GetFileName(Assert.Single(_rig.Zips()))
+    );
     var (doc, _) = ReadOnly();
     Assert.Null(doc.Server);
     Assert.Null(doc.Schematic);
@@ -146,6 +150,107 @@ public sealed class RecorderClientTests : IDisposable {
     Assert.Equal("left", (string?)doc.Entries.Last()["ended"]);
   }
 
+  // Fails when leaving the world hands the write to the background runner.
+  [Fact]
+  public void Leaving_the_world_writes_before_it_returns_and_reports_the_file_once() {
+    _rig.StartClient();
+    var queued = new List<Action>();
+    var written = new List<string>();
+    _rig.System.Background = queued.Add;
+    _rig.System.FileWritten += written.Add;
+    _rig.System.Start("all", false);
+
+    _rig.ClientLeaves();
+
+    Assert.Empty(queued);
+    Assert.Equal(_rig.Zips(), written);
+  }
+
+  // Fails when Stop writes the zip before it returns.
+  [Fact]
+  public void Stop_returns_before_the_zip_is_written_and_the_file_is_reported_once() {
+    _rig.StartClient();
+    var queued = new List<Action>();
+    var written = new List<string>();
+    _rig.System.Background = queued.Add;
+    _rig.System.FileWritten += written.Add;
+    _rig.System.Start("all", false);
+
+    _rig.System.Stop();
+
+    Assert.False(_rig.System.ClientRecordingActive);
+    Assert.Empty(_rig.Zips());
+    Assert.Empty(written);
+    queued.Single()();
+    Assert.Equal(_rig.Zips(), written);
+    Assert.Empty(RecordingFolders());
+  }
+
+  private string[] RecordingFolders() =>
+    Directory.Exists(_rig.Folder)
+      ? Directory.GetDirectories(_rig.Folder, ".recording-*")
+      : [];
+
+  // Fails when a picture is kept in memory instead of streamed to the temporary folder.
+  [Fact]
+  public void A_shot_is_on_disk_before_the_stop_and_its_entry_carries_the_off_thread_time() {
+    BeginServerFed();
+
+    _rig.System.Mark(_rig.Player, "look");
+
+    string folder = Assert.Single(RecordingFolders());
+    Assert.Equal(".recording-" + _rig.Id, Path.GetFileName(folder));
+    Assert.Equal(
+      new byte[] { 1 },
+      File.ReadAllBytes(Path.Combine(folder, "001.png"))
+    );
+    _rig.System.Stop(_rig.Player);
+    var (doc, shots) = ReadOnly();
+    JObject shot = doc.Entries.Single(e => (string)e["kind"]! == "shot");
+    Assert.Equal(2.5, (double)shot["offThreadMs"]!);
+    Assert.Equal(new byte[] { 1 }, Assert.Single(shots));
+    Assert.Empty(RecordingFolders());
+  }
+
+  // Fails when the shots in flight at the stop are dropped without an entry, or when one that completes
+  // after the close is still written.
+  [Fact]
+  public void A_shot_in_flight_at_the_stop_is_entered_as_pending_and_a_late_one_is_dropped() {
+    BeginServerFed();
+    _rig.Shots.Holds = true;
+    _rig.System.Mark(_rig.Player, "look");
+
+    _rig.System.Stop(_rig.Player);
+    _rig.Shots.Release();
+
+    var (doc, shots) = ReadOnly();
+    JObject shot = doc.Entries.Single(e => (string)e["kind"]! == "shot");
+    Assert.Equal("pending at stop", (string?)shot["error"]);
+    Assert.Null(shot["file"]);
+    Assert.Empty(shots);
+    Assert.Empty(RecordingFolders());
+  }
+
+  // Fails when a picture that cannot be written escapes instead of becoming an error entry.
+  [Fact]
+  public void A_picture_that_cannot_be_written_becomes_an_error_entry() {
+    BeginServerFed();
+    Directory.CreateDirectory(_rig.Folder);
+    File.WriteAllText(
+      Path.Combine(_rig.Folder, ".recording-" + _rig.Id),
+      "in the way"
+    );
+
+    _rig.System.Mark(_rig.Player, "look");
+
+    _rig.System.Stop(_rig.Player);
+    var (doc, shots) = ReadOnly();
+    JObject shot = doc.Entries.Single(e => (string)e["kind"]! == "shot");
+    Assert.False(string.IsNullOrEmpty((string?)shot["error"]));
+    Assert.Null(shot["file"]);
+    Assert.Empty(shots);
+  }
+
   [Fact]
   public void A_failed_write_on_leaving_is_logged_and_ends_the_recording() {
     _rig.World.Log.Expect(EnumLogType.Error, "Play recording not written");
@@ -181,20 +286,23 @@ public sealed class RecorderClientTests : IDisposable {
     Assert.Equal("hello there", (string?)chat["text"]);
   }
 
-  // Fails when OnControl lets a throwing write escape.
+  // Fails when a throwing write escapes the writer or raises FileWritten.
   [Fact]
   public void A_stop_control_whose_write_throws_is_logged_and_ends_the_recording() {
-    _rig.World.Log.Expect(EnumLogType.Error, "Play recording failed");
+    _rig.World.Log.Expect(EnumLogType.Error, "Play recording not written");
     BeginServerFed();
+    var written = new List<string>();
+    _rig.System.FileWritten += written.Add;
     File.WriteAllText(_rig.Folder, "in the way");
     try {
       string? failure = _rig.System.Stop(_rig.Player);
 
       Assert.Null(failure);
       Assert.False(_rig.System.ClientRecordingActive);
+      Assert.Empty(written);
       Assert.Single(
         _rig.World.Log.Errors,
-        e => e.Contains("Play recording failed")
+        e => e.Contains("Play recording not written")
       );
     } finally {
       File.Delete(_rig.Folder);

@@ -48,6 +48,57 @@ internal static class RecordingWriter {
     RecordingDocument doc,
     IReadOnlyList<byte[]> shots,
     DateTime? at = null
+  ) =>
+    Write(
+      folder,
+      world,
+      doc,
+      shots.Select(
+        (bytes, i) =>
+          (
+            $"{i + 1:000}.png",
+            (Action<Stream>)(s => s.Write(bytes, 0, bytes.Length))
+          )
+      ),
+      at
+    );
+
+  /// <summary>Writes the zip like <see cref="Write(string, string, RecordingDocument, IReadOnlyList{byte[]}, DateTime?)"/>
+  /// with the pictures read from files.</summary>
+  /// <param name="shotFiles">Paths of PNG files, each stored as <c>shots/&lt;file name&gt;</c>.</param>
+  public static string WriteFiles(
+    string folder,
+    string world,
+    RecordingDocument doc,
+    IReadOnlyList<string> shotFiles,
+    DateTime? at = null
+  ) =>
+    Write(
+      folder,
+      world,
+      doc,
+      shotFiles
+        .Order(StringComparer.Ordinal)
+        .Select(path =>
+          (
+            Path.GetFileName(path),
+            (Action<Stream>)(
+              s => {
+                using FileStream file = File.OpenRead(path);
+                file.CopyTo(s);
+              }
+            )
+          )
+        ),
+      at
+    );
+
+  private static string Write(
+    string folder,
+    string world,
+    RecordingDocument doc,
+    IEnumerable<(string Name, Action<Stream> Copy)> shots,
+    DateTime? at
   ) {
     Directory.CreateDirectory(folder);
     string stem = $"{world}-{(at ?? DateTime.Now):yyyyMMdd-HHmmss}";
@@ -66,9 +117,9 @@ internal static class RecordingWriter {
       using var json = new JsonTextWriter(w) { Formatting = Formatting.None };
       doc.ToJson().WriteTo(json);
     }
-    for (int i = 0; i < shots.Count; i++) {
-      using Stream s = zip.CreateEntry($"{ShotFolder}{i + 1:000}.png").Open();
-      s.Write(shots[i], 0, shots[i].Length);
+    foreach ((string name, Action<Stream> copy) in shots) {
+      using Stream s = zip.CreateEntry(ShotFolder + name).Open();
+      copy(s);
     }
     return path;
   }

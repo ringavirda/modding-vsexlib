@@ -91,6 +91,7 @@ internal sealed class RecorderRig : IDisposable {
       });
     System.Folder = Folder;
     System.ShotSource = _ => Shots;
+    System.Background = work => work();
     System.StartClientSide(capi);
   }
 
@@ -123,18 +124,39 @@ internal sealed class RecorderRig : IDisposable {
   }
 }
 
-/// <summary>A shot source that completes each request at once with one-byte pictures numbered from 1.</summary>
+/// <summary>A shot source that completes each request at once with one-byte pictures numbered from 1, or
+/// holds them until <see cref="Release"/>.</summary>
 internal sealed class FakeShots : IShotSource {
+  private readonly List<Action> held = [];
+
   public int Requests { get; private set; }
   public bool Disposed { get; private set; }
 
   /// <summary>Whether a request throws instead of completing.</summary>
   public bool Throws { get; set; }
 
-  public void Request(Action<byte[]?, string?> completed) {
+  /// <summary>Whether requests wait for <see cref="Release"/>.</summary>
+  public bool Holds { get; set; }
+
+  /// <summary>The off-thread time each picture reports, in milliseconds.</summary>
+  public double OffThreadMs { get; set; } = 2.5;
+
+  public void Request(Action<byte[]?, string?, double> completed) {
     if (Throws)
       throw new InvalidOperationException("no screen to read");
-    completed([(byte)++Requests], null);
+    byte number = (byte)++Requests;
+    void Complete() => completed([number], null, OffThreadMs);
+    if (Holds)
+      held.Add(Complete);
+    else
+      Complete();
+  }
+
+  /// <summary>Completes every held request.</summary>
+  public void Release() {
+    foreach (Action complete in held.ToList())
+      complete();
+    held.Clear();
   }
 
   public void Dispose() => Disposed = true;

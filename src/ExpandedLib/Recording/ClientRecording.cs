@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
@@ -72,16 +73,23 @@ internal sealed class ClientRecording : IDisposable {
   private readonly JObject header;
   private readonly object gate = new();
   private readonly List<JObject> entries = [];
-  private readonly List<byte[]> shotBytes = [];
+  private readonly string folder;
+  private readonly string shotDir;
+  private readonly Dictionary<int, long> inFlight = [];
+  private int shotFiles;
+  private int tickets;
   private readonly Measure ticks = new();
   private readonly Measure frames = new();
   private readonly FrameRenderer renderer;
   private readonly long listenerId;
   private bool working;
   private bool open = true;
+  private bool finished;
   private int marks;
 
   /// <summary>Starts the client half and hooks the client's events.</summary>
+  /// <param name="folder">The recordings folder; the pictures stream to a temporary folder under it until the
+  /// zip is written.</param>
   /// <param name="choice"><c>all</c> or <c>touched</c>.</param>
   /// <param name="recordingId">The id of the server half this one joins; null for a recording with no server
   /// half.</param>
@@ -89,15 +97,21 @@ internal sealed class ClientRecording : IDisposable {
   public ClientRecording(
     ICoreClientAPI capi,
     IShotSource shots,
+    string folder,
     string choice,
     string? recordingId,
     JObject? serverHeader
   ) {
     this.capi = capi;
     this.shots = shots;
+    this.folder = folder;
     this.serverHeader = serverHeader;
     Choice = choice;
     RecordingId = recordingId;
+    shotDir = Path.Combine(
+      folder,
+      $".recording-{recordingId ?? Guid.NewGuid().ToString("N")}"
+    );
     startMs = capi.World.ElapsedMilliseconds;
     header = RecorderHeaders.Build(capi, choice, startUtc);
     if (recordingId != null) {
@@ -155,13 +169,14 @@ internal sealed class ClientRecording : IDisposable {
     return n;
   }
 
-  /// <summary>Ends the recording and writes its file.</summary>
-  /// <param name="folder">The folder the zip goes in; created when missing.</param>
+  /// <summary>Ends the recording and prepares its file. Shots still being taken are entered as pending at
+  /// stop.</summary>
   /// <param name="ended"><c>stop</c> or <c>left</c>; written in a stop entry when the server half sent none.</param>
   /// <param name="serverSummaryJson">The server half's tick summary as JSON, from its Stop control; null or
   /// empty when there is none.</param>
-  /// <returns>The path of the zip.</returns>
-  public string Finish(string folder, string ended, string? serverSummaryJson) {
+  /// <returns>The writer of the zip: it creates the recordings folder if missing, may run on any thread, and
+  /// returns the path written. It deletes the temporary picture folder whether or not it throws.</returns>
+  public Func<string> Finish(string ended, string? serverSummaryJson) {
     Close();
     var document = new RecordingDocument();
     var all = new List<JObject>();
@@ -174,8 +189,10 @@ internal sealed class ClientRecording : IDisposable {
         all.Add(entry);
     bool stopped = all.Any(e => (string?)e["kind"] == "stop");
     List<JObject> mine;
-    lock (gate)
+    lock (gate) {
       mine = [.. entries];
+      finished = true;
+    }
     if (!stopped) {
       var stop = Entry("stop");
       stop["ended"] = ended;
@@ -197,24 +214,56 @@ internal sealed class ClientRecording : IDisposable {
         serverHeader.Merge(JObject.Parse(serverSummaryJson));
       document.Server = serverHeader;
     }
-    List<byte[]> pictures;
-    lock (gate)
-      pictures = [.. shotBytes];
-    return RecordingWriter.Write(
-      folder,
-      RecordingWriter.WorldName(document, capi.World.SavegameIdentifier),
+    string[] files =
+    [
+      .. mine.Select(e => (string?)e["file"])
+        .OfType<string>()
+        .Select(file => Path.Combine(shotDir, Path.GetFileName(file))),
+    ];
+    string world = RecordingWriter.WorldName(
       document,
-      pictures
+      capi.World.SavegameIdentifier
     );
+    return () => {
+      try {
+        return RecordingWriter.WriteFiles(folder, world, document, files);
+      } finally {
+        DeleteShotDir();
+      }
+    };
   }
 
-  public void Dispose() => Close();
+  public void Dispose() {
+    Close();
+    bool keep;
+    lock (gate)
+      keep = finished;
+    if (!keep)
+      DeleteShotDir();
+  }
+
+  private void DeleteShotDir() {
+    try {
+      if (Directory.Exists(shotDir))
+        Directory.Delete(shotDir, true);
+    } catch (IOException) { }
+  }
 
   private void Close() {
     lock (gate) {
       if (!open)
         return;
       open = false;
+      foreach ((int _, long requestedAt) in inFlight)
+        entries.Add(
+          new JObject {
+            ["kind"] = "shot",
+            ["t"] = requestedAt,
+            ["error"] = "pending at stop",
+            ["costMs"] = 0,
+          }
+        );
+      inFlight.Clear();
     }
     capi.Event.MouseUp -= OnMouseUp;
     capi.Event.ChatMessage -= OnChat;
@@ -277,22 +326,52 @@ internal sealed class ClientRecording : IDisposable {
 
   private void RequestShot() {
     long requestedAt = capi.World.ElapsedMilliseconds - startMs;
-    shots.Request((bytes, error) => OnShot(requestedAt, bytes, error));
+    int ticket;
+    lock (gate) {
+      ticket = ++tickets;
+      inFlight[ticket] = requestedAt;
+    }
+    shots.Request(
+      (bytes, error, offThreadMs) =>
+        OnShot(ticket, requestedAt, bytes, error, offThreadMs)
+    );
   }
 
-  private void OnShot(long requestedAt, byte[]? bytes, string? error) {
+  private void OnShot(
+    int ticket,
+    long requestedAt,
+    byte[]? bytes,
+    string? error,
+    double offThreadMs
+  ) {
     var timer = Stopwatch.StartNew();
-    var entry = new JObject { ["kind"] = "shot", ["t"] = requestedAt };
+    var entry = new JObject {
+      ["kind"] = "shot",
+      ["t"] = requestedAt,
+      ["offThreadMs"] = Math.Round(offThreadMs, 3),
+    };
+    int number;
     lock (gate) {
       if (!open)
         return;
-      if (bytes != null) {
-        shotBytes.Add(bytes);
-        entry["file"] =
-          $"{RecordingWriter.ShotFolder}{shotBytes.Count:000}.png";
-      } else
-        entry["error"] = error ?? "no image";
-      entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
+      number = ++shotFiles;
+    }
+    if (bytes != null) {
+      string name = $"{number:000}.png";
+      try {
+        Directory.CreateDirectory(shotDir);
+        File.WriteAllBytes(Path.Combine(shotDir, name), bytes);
+        entry["file"] = RecordingWriter.ShotFolder + name;
+      } catch (Exception e) {
+        entry["error"] = e.Message;
+      }
+    } else
+      entry["error"] = error ?? "no image";
+    entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
+    lock (gate) {
+      if (!open)
+        return;
+      inFlight.Remove(ticket);
       entries.Add(entry);
     }
   }

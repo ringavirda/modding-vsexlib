@@ -231,6 +231,8 @@ public sealed class RecordCommandTests : IDisposable {
       "look",
       "en"
     );
+    var written = new System.Collections.Generic.List<string>();
+    _rig.System.FileWritten += written.Add;
     TextCommandResult stop = RecordClientSubCommand.DispatchStop(
       _rig.System,
       "en"
@@ -240,7 +242,9 @@ public sealed class RecordCommandTests : IDisposable {
     Assert.Contains("command-record-other-client", stopForm);
     Assert.Null(other);
     Assert.Contains("command-record-marked", mark.StatusMessage);
-    Assert.Contains("command-record-saved", stop.StatusMessage);
+    Assert.Equal(EnumCommandStatus.Success, stop.Status);
+    Assert.True(string.IsNullOrEmpty(stop.StatusMessage));
+    Assert.Equal(_rig.Zips(), written);
     Assert.False(_rig.System.ClientRecordingActive);
     Assert.Single(_rig.Zips());
   }

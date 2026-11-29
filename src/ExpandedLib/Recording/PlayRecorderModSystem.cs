@@ -274,7 +274,8 @@ internal sealed class PlayRecorderModSystem : ModSystem {
   internal System.Func<ICoreClientAPI, IShotSource> ShotSource { get; set; } =
     capi => new ScreenShotSource(capi);
 
-  /// <summary>Raised with the path of each file written.</summary>
+  /// <summary>Raised with the path of each file written, on the thread that wrote it: a task after a stop,
+  /// the main thread after leaving the world.</summary>
   internal event Action<string>? FileWritten;
 
   /// <summary>Whether the client half is running.</summary>
@@ -313,6 +314,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     _clientRecording = new ClientRecording(
       _clientApi!,
       ShotSource(_clientApi!),
+      Folder,
       choice,
       withServer ? recordingId : null,
       withServer ? serverHeader ?? [] : null
@@ -330,25 +332,42 @@ internal sealed class PlayRecorderModSystem : ModSystem {
       ?? throw new InvalidOperationException("the client is not recording")
     ).Mark(note);
 
-  /// <summary>Ends the client half and writes the file.</summary>
-  /// <returns>The path of the zip.</returns>
+  /// <summary>Ends the client half. The zip is written on a task; <see cref="FileWritten"/> is raised on that
+  /// task when it is done, and a failed write is logged and raises nothing.</summary>
   /// <exception cref="InvalidOperationException">The client is not recording.</exception>
-  internal string Stop() => Finish("stop", null);
+  internal void Stop() => Finish("stop", null, false);
 
-  private string Finish(string ended, string? serverSummaryJson) {
+  private void Finish(string ended, string? serverSummaryJson, bool wait) {
     ClientRecording recording =
       _clientRecording
       ?? throw new InvalidOperationException("the client is not recording");
-    string path;
+    Func<string> write;
     try {
-      path = recording.Finish(Folder, ended, serverSummaryJson);
+      write = recording.Finish(ended, serverSummaryJson);
     } finally {
       _clientRecording = null;
       recording.Dispose();
     }
-    FileWritten?.Invoke(path);
-    return path;
+    ICoreClientAPI capi = _clientApi!;
+    void Run() {
+      string path;
+      try {
+        path = write();
+      } catch (Exception e) {
+        capi.Logger.Error("Play recording not written: {0}", e.Message);
+        return;
+      }
+      FileWritten?.Invoke(path);
+    }
+    if (wait)
+      Run();
+    else
+      Background(Run);
   }
+
+  /// <summary>Runs the zip write; a task by default, replaced in tests.</summary>
+  internal Action<Action> Background { get; set; } =
+    work => System.Threading.Tasks.Task.Run(work);
 
   private void Fail(Exception e) {
     ClientRecording? recording = _clientRecording;
@@ -381,7 +400,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
           break;
         case RecorderOp.Stop:
           if (_clientRecording?.RecordingId == packet.RecordingId)
-            Finish("stop", packet.HeaderJson);
+            Finish("stop", packet.HeaderJson, false);
           break;
       }
     } catch (Exception e) {
@@ -401,7 +420,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     if (_clientRecording == null)
       return;
     try {
-      Finish("left", null);
+      Finish("left", null, true);
     } catch (Exception e) {
       _clientApi!.Logger.Error("Play recording not written: {0}", e.Message);
     }
