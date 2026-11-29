@@ -29,7 +29,11 @@ internal static class ConstructionPayment {
     List<ItemSlot> slots = [.. hotbar.Where(s => !s.Empty)];
     var taken = new Dictionary<string, string>();
     foreach (
-      (CraftingRecipeIngredient ingredient, string? group, string? key) in ingredients
+      (
+        CraftingRecipeIngredient ingredient,
+        string? group,
+        string? key
+      ) in ingredients
     ) {
       if (group == null || key == null)
         continue;
@@ -41,7 +45,10 @@ internal static class ConstructionPayment {
           continue;
         left -= slot.Itemstack.StackSize;
         if (
-          !slot.Itemstack.Collectible.Variant.TryGetValue(group, out var variant)
+          !slot.Itemstack.Collectible.Variant.TryGetValue(
+            group,
+            out var variant
+          )
           || variant == null
         )
           continue;
