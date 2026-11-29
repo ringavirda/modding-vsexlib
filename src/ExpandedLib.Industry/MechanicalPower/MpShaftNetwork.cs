@@ -424,7 +424,6 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       )
         continue;
       _slipping[link] = heading;
-      _catch.Remove(link);
       released = true;
     }
     return released;
