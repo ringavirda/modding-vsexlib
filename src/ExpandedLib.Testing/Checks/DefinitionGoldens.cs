@@ -57,7 +57,8 @@ public static class DefinitionGoldens {
   /// <summary>Every code-first def (blocks, items, recipes) <paramref name="asm"/> declares for
   /// <paramref name="domain"/>, without registering into the process-wide registry.</summary>
   /// <remarks>Built once per process for each domain and assembly; callers share the list and its
-  /// defs and read them without changing them.</remarks>
+  /// defs and read them without changing them; a caller that changes them takes
+  /// <see cref="CollectOwned"/>.</remarks>
   [CheckHelper("collects a domain's code-first definitions")]
   public static IReadOnlyList<IExDef> Collect(string domain, Assembly asm) =>
     _collected
