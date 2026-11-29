@@ -39,6 +39,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private readonly Dictionary<IMpEnergyLink, int> _slipping = [];
   private readonly Dictionary<IMpEnergyLink, bool> _built = [];
   private readonly HashSet<IMpEnergyLink> _catching = [];
+  private readonly Dictionary<IMpEnergyLink, (float DrivenNm, float BoundNm)> _catch = [];
   private int _edgesSolved;
   private const int AngleSendTicks = 5;
   private const float AngleSendMoved = 0.02f;
@@ -100,7 +101,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       }
     foreach (var link in _slipping.Keys)
       if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
-        return MathF.Max(0f, link.SlipTorque(SlipEnds(link).Delta));
+        return MathF.Max(0f, SlipNm(link, SlipEnds(link).Delta));
     return 0f;
   }
 
@@ -366,7 +367,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       float direction = delta != 0f ? MathF.Sign(delta) : heading;
       float torque = MathF.Max(
         0f,
-        link.SlipTorque(delta != 0f ? delta : direction * 1e-6f)
+        SlipNm(link, delta != 0f ? delta : direction * 1e-6f)
       );
       Store.AddSlip(input, -direction * torque * DrawnOf(input));
       Store.AddSlip(
@@ -375,6 +376,12 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       );
     }
   }
+
+  // The torque a slipping link carries: the pulse set when it entered with its sides apart, else its slip.
+  private float SlipNm(IMpEnergyLink link, float relativeSpeed) =>
+    _catch.TryGetValue(link, out var pulse)
+      ? link.CatchTorque(relativeSpeed, pulse.DrivenNm, pulse.BoundNm)
+      : link.SlipTorque(relativeSpeed);
 
   // Input over output speed taken to the input's side, each in its port's own drawn sense; zero when the sides turn as the link's ratio holds them.
   private (int Input, int Output, float Delta) SlipEnds(IMpEnergyLink link) {
@@ -414,6 +421,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       )
         continue;
       _slipping[link] = heading;
+      _catch.Remove(link);
       released = true;
     }
     return released;
@@ -438,7 +446,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (before.TryGetValue(link, out float start)) {
         var (input, output, delta) = SlipEnds(link);
         power =
-          link.SlipTorque(start) * (MathF.Abs(start) + MathF.Abs(delta)) / 2f;
+          SlipNm(link, start) * (MathF.Abs(start) + MathF.Abs(delta)) / 2f;
         float scale = MathF.Max(
           MathF.Abs(Store.NodeSpeed(input)),
           MathF.Abs(Store.NodeSpeed(output) * link.Ratio)
@@ -748,6 +756,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     foreach (var link in _slipping.Keys.ToList())
       if (!_built.TryGetValue(link, out bool engaged) || !engaged)
         _slipping.Remove(link);
+    var entering = new List<(IMpEnergyLink Link, float Delta)>();
     foreach (var (link, engaged) in _built)
       if (
         engaged
@@ -761,10 +770,23 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           MathF.Abs(Store.NodeSpeed(input)),
           MathF.Abs(Store.NodeSpeed(output) * link.Ratio)
         );
-        if (MathF.Abs(delta) > 0.01f * scale)
+        if (MathF.Abs(delta) > 0.01f * scale) {
           _slipping[link] = MathF.Sign(delta);
+          entering.Add((link, delta));
+        }
       }
     _catching.Clear();
+    foreach (var (link, delta) in entering) {
+      var (driven, bound) = CatchLoad(world, link, joints);
+      if (
+        !link.Freewheels(MathF.Sign(delta))
+        && link.SlipTorque(delta) > 0f
+        && link.CatchTorque(delta, driven, bound) == 0f
+      )
+        _slipping.Remove(link);
+      else
+        _catch[link] = (driven, bound);
+    }
     joints.RemoveAll(j => j.Link != null && _slipping.ContainsKey(j.Link));
     var rebuilt = new MpShaftStore();
     rebuilt.TakeLoose(Store, NodeKeys);
@@ -785,6 +807,84 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           _links.Add((edge, joint.Link));
       }
     _jointsStale = false;
+  }
+
+  // The rated and standing torque of the line a link drives, and the least rating on its path, both at the link's own shafts. Walks the rigid joints and locked links of the run, never past a slipping link.
+  private (float DrivenNm, float BoundNm) CatchLoad(
+    IBlockAccessor world,
+    IMpEnergyLink link,
+    List<MpShaftJoint> joints
+  ) {
+    var open = joints
+      .Where(j => j.Link == null || !_slipping.ContainsKey(j.Link))
+      .ToList();
+    var driven = CatchWalk(link.To, open);
+    var driver = CatchWalk(link.From, open);
+    float drivenNm = 0f;
+    float boundNm = float.PositiveInfinity;
+    foreach (var (key, n) in driven.Concat(driver)) {
+      var be = EntityOf(world, key.Pos);
+      if (be is IMpEnergySegment { RatingNm: > 0f } segment)
+        boundNm = MathF.Min(boundNm, segment.RatingNm * n);
+    }
+    foreach (var (key, n) in driven) {
+      var be = EntityOf(world, key.Pos);
+      float standing = (be as IMpEnergySegment)?.StandingNm ?? 0f;
+      var consumer =
+        be as IMpEnergyConsumer
+        ?? be?.Behaviors?.OfType<IMpEnergyConsumer>().FirstOrDefault();
+      if (consumer != null) {
+        float speed = Store.Nodes.TryGetValue(key, out int node)
+          ? Store.NodeSpeed(node)
+          : 0f;
+        standing += consumer.StandingNm;
+        standing += MathF.Max(consumer.RatedNm, consumer.LoadTorque(speed));
+      }
+      drivenNm += standing * n;
+    }
+    foreach (var joint in open) {
+      foreach (
+        var (key, rating) in new[] {
+          (joint.Input, joint.InputRatingNm),
+          (joint.Output, joint.OutputRatingNm),
+        }
+      ) {
+        if (rating <= 0f)
+          continue;
+        if (driven.TryGetValue(key, out float n) || driver.TryGetValue(key, out n))
+          boundNm = MathF.Min(boundNm, rating * n);
+      }
+    }
+    return (drivenNm, boundNm);
+  }
+
+  // Each node reachable from start over the open joints, with its speed over start's speed in magnitude.
+  private static Dictionary<NodeKey, float> CatchWalk(
+    NodeKey start,
+    List<MpShaftJoint> open
+  ) {
+    var reached = new Dictionary<NodeKey, float> { [start] = 1f };
+    var queue = new Queue<NodeKey>();
+    queue.Enqueue(start);
+    while (queue.Count > 0) {
+      NodeKey key = queue.Dequeue();
+      float n = reached[key];
+      foreach (var joint in open) {
+        if (joint.Ratio <= 0f)
+          continue;
+        if (joint.Input.Equals(key) && !reached.ContainsKey(joint.Output)) {
+          reached[joint.Output] = n / joint.Ratio;
+          queue.Enqueue(joint.Output);
+        } else if (
+          joint.Output.Equals(key)
+          && !reached.ContainsKey(joint.Input)
+        ) {
+          reached[joint.Input] = n * joint.Ratio;
+          queue.Enqueue(joint.Input);
+        }
+      }
+    }
+    return reached;
   }
 
   /// <summary>Tries the joints <paramref name="block"/> would add at <paramref name="pos"/>, with every joint the run already has, on a copy of the store; the run itself is not touched.</summary>

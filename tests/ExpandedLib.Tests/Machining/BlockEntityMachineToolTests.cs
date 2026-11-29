@@ -862,6 +862,27 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Equal(5f, host.StandingNm);
   }
 
+  // Fails when the rated torque is the live load, which is 0 idle, or takes the first step instead of the largest, or the power over a speed other than the kind's rated one.
+  [Fact]
+  public void RatedNm_is_the_kinds_largest_step_over_its_rated_speed() {
+    Host host = Machine();
+    host.KindIs = Lathe with {
+      RatedSpeed = 5f,
+      Steps = [
+        new MachineKindStep("face", CutMotion.Rotary, 300f, "cutter", null, null),
+        new MachineKindStep("turn", CutMotion.Rotary, 822f, "cutter", null, null),
+        new MachineKindStep("part", CutMotion.Rotary, 100f, "cutter", null, null),
+      ],
+    };
+
+    Assert.Equal(0f, host.LoadTorque(5f));
+    Assert.Equal(164.4f, host.RatedNm, 3);
+
+    host.KindIs = null;
+
+    Assert.Equal(0f, host.RatedNm);
+  }
+
   [Fact]
   public void A_block_with_no_declared_kind_does_not_start() {
     Host host = Machine();

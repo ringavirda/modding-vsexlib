@@ -10,7 +10,7 @@ public class MpCouplingThrowTests {
   // Fails when each run's anchor is seeded with drawn 1 again: once the coupling catches and the belt slips, the producer is driven backward and the belt reads its sides in mixed frames.
   [Fact]
   public void A_thrown_coupling_engaged_again_leaves_senses_and_the_producer_alone() {
-    using var rig = new CouplingRig(30f, 2f, 100f, 400f, 100f);
+    using var rig = new CouplingRig(30f, 2f, 100f, 400f, 120f);
     rig.Tick(50);
     float steady = rig.SpeedAt(CouplingRig.Producer);
     float[] senses = [.. CouplingRig.Cells.Select(rig.DrawnAt)];

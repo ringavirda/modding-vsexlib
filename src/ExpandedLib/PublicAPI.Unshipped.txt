@@ -340,6 +340,8 @@ ExpandedLib.ExlibConfig.MpClutchRampS.get -> float
 ExpandedLib.ExlibConfig.MpClutchRampS.set -> void
 ExpandedLib.ExlibConfig.MpOverrunCapNm.get -> float
 ExpandedLib.ExlibConfig.MpOverrunCapNm.set -> void
+ExpandedLib.ExlibConfig.MpOverrunCatchFactor.get -> float
+ExpandedLib.ExlibConfig.MpOverrunCatchFactor.set -> void
 ExpandedLib.ExlibConfig.MpShaftFailure.get -> bool
 ExpandedLib.ExlibConfig.MpShaftFailure.set -> void
 ExpandedLib.ExlibConfig.MpStrainTauHours.get -> float
@@ -631,6 +633,7 @@ static ExpandedLib.ExlibValues.MpClutchCapLineNm.get -> float
 static ExpandedLib.ExlibValues.MpClutchCapMainNm.get -> float
 static ExpandedLib.ExlibValues.MpClutchRampS.get -> float
 static ExpandedLib.ExlibValues.MpOverrunCapNm.get -> float
+static ExpandedLib.ExlibValues.MpOverrunCatchFactor.get -> float
 static ExpandedLib.ExlibValues.MpShaftFailure.get -> bool
 static ExpandedLib.ExlibValues.MpStrainTauHours.get -> float
 static ExpandedLib.FastForwarding.FastForward.CursorHours.get -> double

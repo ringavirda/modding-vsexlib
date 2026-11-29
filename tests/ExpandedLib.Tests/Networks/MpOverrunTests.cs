@@ -195,6 +195,154 @@ public class MpOverrunTests {
     Assert.Equal(13.6f, carriedKNm, 0.1f);
   }
 
+  private sealed class Strong(float inertia, float ratingNm)
+    : BlockEntity,
+      IMpEnergyStorage,
+      IMpEnergyProducer,
+      IMpEnergySegment {
+    public float Drive { get; set; }
+
+    public float Inertia => inertia;
+
+    public float DriveTorque(float speed) => Drive;
+
+    public MpShaftSize Size => MpShaftSize.Line;
+
+    public float RatingNm => ratingNm;
+
+    public float StandingNm => 0f;
+
+    public float StiffnessNmPerRad => 1f;
+
+    public float Strain { get; set; }
+  }
+
+  private sealed class Geared(float ratio) : BlockEntity, IMpEnergyLink {
+    public NodeKey From => NodeKey.Port(Pos, 0);
+
+    public NodeKey To => NodeKey.Port(Pos, 1);
+
+    public float Ratio => ratio;
+
+    public int Sign => 1;
+
+    public float CapNm => 1e9f;
+
+    public float Efficiency => 1f;
+
+    public bool Engaged => true;
+  }
+
+  private static readonly BlockPos C = new(0, 0, 1);
+  private static readonly BlockPos E = new(0, 0, 2);
+  private static readonly BlockPos H = new(1, 0, 2);
+  private static readonly BlockPos G = new(1, 0, 3);
+  private static readonly BlockPos I = new(1, 0, 4);
+
+  // The driver at A spun up for 2 s with the coupling thrown out, then engaged for one step onto the driven body at D.
+  private static (TestWorld World, Cell Driver, BEBehaviorMpOverrun Coupling, float Before) Engaged(
+    BlockEntity driven
+  ) {
+    var w = new TestWorld();
+    w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
+    var a = new Cell(100f) { Drive = 100f };
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, driven, new CellMember(driven, "wn"));
+    var coupling = new BEBehaviorMpOverrun(host);
+    coupling.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1));
+    host.Behaviors.Add(coupling);
+    coupling.Thrown = true;
+    Tick(w, 10);
+    float before = SpeedAt(w, A);
+    coupling.Thrown = false;
+    Tick(w);
+    return (w, a, coupling, before);
+  }
+
+  // Fails when the catch is the slip at 0.8 of the cap: the first step then carries 13.6 kN*m instead of twice the driven rated and standing torque.
+  [Fact]
+  public void An_engage_catches_at_the_driven_sides_pulse_not_the_cap() {
+    var (w, _, _, _) = Engaged(new Body(100f, 50f, 150f));
+
+    Assert.Equal(400f, Run(w).CarriedNm(F), 4f);
+  }
+
+  // A driver at A behind a frame of the given ratio, a coupling at H, a segment at G and a body rated 1000 with standing 50 at I.
+  private static (TestWorld World, Strong Driver, BEBehaviorMpOverrun Coupling) Bounded(
+    float ratio,
+    float driverRatingNm,
+    float drivenRatingNm
+  ) {
+    var w = new TestWorld();
+    w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
+    var a = new Strong(100f, driverRatingNm) { Drive = 100f };
+    var frame = new Geared(ratio);
+    var d = new Strong(1f, 0f);
+    var c = new Strong(1f, 0f);
+    var e = new Strong(1f, 0f);
+    var host = new Host();
+    var g = new Strong(1f, drivenRatingNm);
+    var body = new Body(100f, 50f, 1000f);
+    Put(w, A, a, new CellMember(a, "e"));
+    Put(w, F, frame, new LinkMember(frame));
+    Put(w, D, d, new CellMember(d, "nw"));
+    Put(w, C, c, new CellMember(c, "es"));
+    Put(w, E, e, new CellMember(e, "ne"));
+    Put(w, H, host, new LinkMember(host));
+    Put(w, G, g, new CellMember(g, "ns"));
+    Put(w, I, body, new CellMember(body, "n"));
+    var coupling = new BEBehaviorMpOverrun(host);
+    coupling.Connect(NodeKey.Port(H, 0), NodeKey.Port(H, 1));
+    host.Behaviors.Add(coupling);
+    coupling.Thrown = true;
+    Tick(w, 10);
+    coupling.Thrown = false;
+    Tick(w);
+    return (w, a, coupling);
+  }
+
+  // Fails when the bound is left out of the pulse (2100 N*m is carried), or a rating is not taken to the coupling's shaft by its speed ratio (a 150 N*m segment turning twice as fast bounds at 150, not 300).
+  [Theory]
+  [InlineData(1f, 0f, 150f, 150f)]
+  [InlineData(1f, 150f, 0f, 150f)]
+  [InlineData(2f, 150f, 0f, 300f)]
+  public void A_catch_is_bounded_by_the_least_rating_on_its_path(
+    float ratio,
+    float driverRatingNm,
+    float drivenRatingNm,
+    float carriedNm
+  ) {
+    var (w, _, _) = Bounded(ratio, driverRatingNm, drivenRatingNm);
+
+    Assert.Equal(carriedNm, Run(w).CarriedNm(H), carriedNm * 0.01f);
+  }
+
+  // Fails when a coupling engaged onto a side with nothing to drive enters a catch that carries nothing: the driven side never comes up.
+  [Fact]
+  public void A_coupling_engaged_onto_nothing_joins_by_momentum() {
+    var (w, _, coupling, before) = Engaged(new Cell(100f));
+
+    Assert.Equal(SpeedAt(w, A), SpeedAt(w, D), 1e-3f);
+    Assert.Equal(before / 2f + 0.1f, SpeedAt(w, D), 0.03f);
+    Assert.False(coupling.Overrunning);
+  }
+
+  // Fails when a catch outlives its lock: a coupling overloaded after it caught then slips at its pulse instead of 0.8 of the cap.
+  [Fact]
+  public void A_caught_coupling_overloaded_after_it_locks_slips_at_point_eight_of_cap() {
+    var (w, driver, _, _) = Engaged(new Body(100f, 50f, 150f));
+    for (int i = 0; i < 20 && MathF.Abs(SpeedAt(w, A) - SpeedAt(w, D)) > 0.01f; i++)
+      Tick(w);
+    Tick(w, 2);
+
+    driver.Drive = 40000f;
+    Tick(w);
+
+    Assert.Equal(13600f, Run(w).CarriedNm(F), 136f);
+  }
+
   private sealed class Frame : BlockEntity, IMpEnergyLink {
     public NodeKey From => NodeKey.Port(Pos, 0);
 
@@ -459,15 +607,18 @@ public class MpOverrunTests {
   }
 
   // A shaft body with a standing torque, so a side left to coast comes to rest.
-  private sealed class Body(float inertia, float standingNm = 50f)
-    : BlockEntity,
-      IMpEnergyStorage,
-      IMpEnergyConsumer {
+  private sealed class Body(
+    float inertia,
+    float standingNm = 50f,
+    float ratedNm = 0f
+  ) : BlockEntity, IMpEnergyStorage, IMpEnergyConsumer {
     public float Inertia => inertia;
 
     public float LoadTorque(float speed) => 0f;
 
     public float StandingNm => standingNm;
+
+    public float RatedNm => ratedNm;
   }
 
   private sealed class Motor(BlockEntity be)
@@ -498,8 +649,8 @@ public class MpOverrunTests {
   ) {
     var w = new TestWorld();
     w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
-    var a = new Body(100f);
-    var d = new Body(100f, drivenStandingNm);
+    var a = new Body(100f, ratedNm: 500f);
+    var d = new Body(100f, drivenStandingNm, 500f);
     var host = new Host();
     Put(w, A, a, new CellMember(a, "es"));
     Put(w, F, host, new LinkMember(host));
@@ -673,7 +824,7 @@ public class MpOverrunTests {
     var at = new BlockPos(30, 0, 0);
     var near = new BlockPos(31, 0, 0);
     var far = new BlockPos(32, 0, 0);
-    var load = new Body(100f);
+    var load = new Body(100f, ratedNm: 500f);
     var body = new Body(100f);
     var host = new Host();
     Put(w, driven, load, new CellMember(load, "e"));

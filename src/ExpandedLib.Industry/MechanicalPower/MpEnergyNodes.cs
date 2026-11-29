@@ -43,6 +43,10 @@ public interface IMpEnergyConsumer {
   /// <summary>Coulomb standing torque (N*m) this machine adds to the run while it turns, constant
   /// with speed. 0 by default.</summary>
   float StandingNm => 0f;
+
+  /// <summary>Torque (N*m) at the machine's port it is built to take at work; 0 when undeclared, and the live
+  /// <see cref="LoadTorque"/> stands in. 0 by default.</summary>
+  float RatedNm => 0f;
 }
 
 /// <summary>A node that knows which way the run turns, since shaft speed itself is unsigned.</summary>
@@ -166,6 +170,15 @@ public interface IMpEnergyLink {
   /// (rad/s, input side over output side taken to the input's speed), at the input's own speed and
   /// never negative; 0.8 of <see cref="CapNm"/> by default.</summary>
   float SlipTorque(float relativeSpeed) => 0.8f * CapNm;
+
+  /// <summary>Torque (N*m), at the input shaft and never negative, the link carries while it slips from the moment it
+  /// engages with its sides apart until they meet; <see cref="SlipTorque"/> by default.</summary>
+  /// <param name="relativeSpeed">rad/s, input side over output side taken to the input's speed.</param>
+  /// <param name="drivenNm">N*m, 0 or more: the rated and standing torque of the line the output drives, reflected to the input shaft.</param>
+  /// <param name="boundNm">N*m, 0 or more: the least rating on the path, reflected to the input shaft; infinity when nothing on the path is rated.</param>
+  /// <returns>N*m; 0 means the sides join by momentum when the driver side is ahead.</returns>
+  float CatchTorque(float relativeSpeed, float drivenNm, float boundNm) =>
+    SlipTorque(relativeSpeed);
 
   /// <summary>True when a locked link must let go rather than carry the torque it is under: the torque would
   /// leave the input side running ahead of the output side in direction <paramref name="heading"/>. False by

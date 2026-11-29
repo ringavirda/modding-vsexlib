@@ -1,3 +1,4 @@
+using System;
 using ExpandedLib.Networks;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
@@ -7,8 +8,9 @@ namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>
 /// An overrunning 1:1 coupling between two "mpshaft" runs: locked while the driver side is not behind the driven side,
-/// slipping at 0.8 of <c>MpOverrunCapNm</c>. Declared on ports 0 and 1 with <c>sense</c> 1, -1 or <c>"line"</c>
-/// (<see cref="TakesLine"/>); the thrown flag and a taken driver are saved.
+/// slipping at 0.8 of <c>MpOverrunCapNm</c>, and catching a driven side it is engaged onto at <see cref="CatchTorque"/>.
+/// Declared on ports 0 and 1 with <c>sense</c> 1, -1 or <c>"line"</c> (<see cref="TakesLine"/>); the thrown flag and a
+/// taken driver are saved.
 /// </summary>
 [BlockEntityBehaviorRegister]
 public class BEBehaviorMpOverrun(BlockEntity blockentity)
@@ -71,6 +73,22 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
 
   public float SlipTorque(float relativeSpeed) =>
     _sense * relativeSpeed < 0f ? 0f : SlipFraction * CapNm;
+
+  /// <summary>Torque (N*m) at the driver port while the coupling catches a driven side it engaged onto: 0 while the
+  /// driven side runs ahead, else <c>MpOverrunCatchFactor</c> times <paramref name="drivenNm"/>, held under
+  /// <paramref name="boundNm"/> and under 0.8 of <see cref="CapNm"/>.</summary>
+  /// <param name="relativeSpeed">rad/s, driver side over driven side.</param>
+  /// <param name="drivenNm">N*m, 0 or more: the rated and standing torque of the driven line at the coupling.</param>
+  /// <param name="boundNm">N*m, 0 or more: the least rating on the path at the coupling; infinity when nothing on
+  /// the path is rated.</param>
+  /// <returns>N*m, 0 or more; 0 joins the sides by momentum.</returns>
+  public float CatchTorque(float relativeSpeed, float drivenNm, float boundNm) =>
+    _sense * relativeSpeed < 0f
+      ? 0f
+      : MathF.Min(
+        MathF.Min(ExlibValues.MpOverrunCatchFactor * drivenNm, boundNm),
+        SlipFraction * CapNm
+      );
 
   public bool Freewheels(int heading) => _sense * heading < 0;
 
