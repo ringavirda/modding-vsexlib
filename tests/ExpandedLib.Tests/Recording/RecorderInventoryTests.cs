@@ -355,6 +355,20 @@ public sealed class RecorderInventoryTests : IDisposable
     Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
   }
 
+  // Fails when a pickup event is allowed to claim a change that only shrank a stack of its code.
+  [Fact]
+  public void A_collected_event_does_not_claim_a_smaller_stack_of_its_code()
+  {
+    _hotbar[4].Itemstack = new ItemStack(_ore, 5);
+    BeginSettled();
+
+    Set(_hotbar, 4, new ItemStack(_ore, 3));
+    Push("onitemcollected", new ItemStack(_ore, 2));
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
   // Fails when the crafted event is not read or the recipe is left out.
   [Fact]
   public void A_crafted_stack_is_a_craft_with_its_output()
@@ -557,7 +571,9 @@ public sealed class RecorderInventoryTests : IDisposable
     _hotbar[1].Itemstack = stack;
     BeginSettled();
 
-    Patch(Substitute.For<Entity>(), _hotbar[1], false);
+    var animal = Substitute.For<Entity>();
+    animal.EntityId = _rig.Player.Entity.EntityId;
+    Patch(animal, _hotbar[1], false);
     _axe.SetDurability(stack, 99);
     _hotbar[1].MarkDirty();
     Wait(300);
@@ -703,13 +719,12 @@ public sealed class RecorderInventoryTests : IDisposable
     Set(_hotbar, 4, new ItemStack(_ore, 2));
     Push(
       "onitemcollected",
-      new ItemStack(
-        _ore.ItemId,
-        EnumItemClass.Item,
-        2,
-        null,
-        _rig.World.Api.World
-      )
+      new ItemStack
+      {
+        Id = _ore.ItemId,
+        Class = EnumItemClass.Item,
+        StackSize = 2,
+      }
     );
     Wait(300);
 
