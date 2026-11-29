@@ -227,7 +227,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     _sendTicks = AngleSendTicks;
   }
 
-  // The drawn sense of each node against its run's anchor, by a walk over the store's joints from the anchor; the first sense a node is reached with stands.
+  // The drawn sense of each node in the built layout, by a walk over every joint and every link in any state from the least key of each connected component; the first sense a node is reached with stands, and no run's split or a link's state changes it.
   private float[] DrawnSenses(IBlockAccessor world) {
     var keys = new NodeKey[Store.NodeCount];
     foreach (var (key, node) in Store.Nodes)
@@ -242,26 +242,38 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       around[a].Add((b, faceA, faceB));
       around[b].Add((a, faceB, faceA));
     }
+    foreach (var link in _built.Keys)
+      if (
+        Store.Nodes.TryGetValue(link.From, out int from)
+        && Store.Nodes.TryGetValue(link.To, out int to)
+      ) {
+        around[from].Add((to, null, null));
+        around[to].Add((from, null, null));
+      }
     var drawn = new float[keys.Length];
     var queue = new Queue<int>();
-    foreach (var anchor in _anchors.Where(a => a != null)) {
-      int start = Store.IndexOf(anchor!.Value);
-      drawn[start] = 1f;
-      queue.Enqueue(start);
-    }
-    while (queue.Count > 0) {
-      int node = queue.Dequeue();
-      foreach (
-        var (far, own, theirs) in around[node]
-          .OrderBy(j => keys[j.Far], Comparer<NodeKey>.Create(AnchorOrder))
-      ) {
-        if (drawn[far] != 0f)
-          continue;
-        drawn[far] =
-          drawn[node]
-          * SenseAcross(world, keys[node], own)
-          * SenseAcross(world, keys[far], theirs);
-        queue.Enqueue(far);
+    var order = Comparer<NodeKey>.Create(AnchorOrder);
+    foreach (
+      int root in Enumerable.Range(0, keys.Length).OrderBy(n => keys[n], order)
+    ) {
+      if (drawn[root] != 0f)
+        continue;
+      drawn[root] = 1f;
+      queue.Enqueue(root);
+      while (queue.Count > 0) {
+        int node = queue.Dequeue();
+        foreach (
+          var (far, own, theirs) in around[node]
+            .OrderBy(j => keys[j.Far], order)
+        ) {
+          if (drawn[far] != 0f)
+            continue;
+          drawn[far] =
+            drawn[node]
+            * SenseAcross(world, keys[node], own)
+            * SenseAcross(world, keys[far], theirs);
+          queue.Enqueue(far);
+        }
       }
     }
     for (int n = 0; n < drawn.Length; n++)
@@ -375,7 +387,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   // A node's speed in its own drawn sense rather than its run anchor's.
   private float OwnSpeed(int node) => Store.NodeSpeed(node) * DrawnOf(node);
 
-  // A node added since the last anchor refresh is taken in its anchor's sense.
+  // A node added since the last anchor refresh is taken in the sense of the run's frame.
   private float DrawnOf(int node) =>
     node >= 0 && node < _drawn.Length ? _drawn[node] : 1f;
 

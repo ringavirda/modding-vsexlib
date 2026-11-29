@@ -453,4 +453,39 @@ public class MpLinkSlipTests {
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(3, 1));
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(1, 0));
   }
+
+  // Fails when each run's anchor is seeded with drawn 1 again: the belt's producer side is then driven backward past the junction and the belt's sides are read in mixed frames, so it never relocks when they meet.
+  [Fact]
+  public void A_belt_slipped_by_a_catch_relocks_when_its_sides_meet() {
+    using var rig = new CouplingRig(200f, 2f, 100f, 2000f, 50f);
+    rig.Coupling.Thrown = true;
+    rig.Tick(5);
+    Assert.True(rig.Joined(CouplingRig.BeltHost));
+    rig.Coupling.Thrown = false;
+
+    bool slipped = false;
+    bool pendingRelock = false;
+    for (int step = 0; step < 150; step++) {
+      rig.Tick();
+      bool joined = rig.Joined(CouplingRig.BeltHost);
+      slipped |= !joined;
+      Assert.True(
+        joined || !pendingRelock,
+        $"step {step}: the belt's sides met a step ago and it still slips"
+      );
+      Assert.True(
+        rig.SpeedAt(CouplingRig.Producer) >= 0f,
+        $"step {step}: the producer reversed to {rig.SpeedAt(CouplingRig.Producer)}"
+      );
+      float side = rig.OwnSpeedAt(CouplingRig.BeltIn);
+      float other = rig.OwnSpeedAt(CouplingRig.BeltOut);
+      pendingRelock =
+        !joined
+        && MathF.Abs(side - other)
+          <= 0.01f * MathF.Max(MathF.Abs(side), MathF.Abs(other));
+    }
+
+    Assert.True(slipped);
+    Assert.True(rig.Joined(CouplingRig.BeltHost));
+  }
 }
