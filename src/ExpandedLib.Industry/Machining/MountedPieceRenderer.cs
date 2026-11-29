@@ -66,7 +66,8 @@ internal sealed class MountedPieceRenderer : IRenderer {
 
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
     if (
-      _owner.MountedDraw() is not var (piece, anchor, spindle, rotation, carrier)
+      _owner.MountedDraw()
+        is not var (piece, anchor, spindle, rotation, carrier)
       || _capi.World.Player?.Entity?.CameraPos is not { } camera
     )
       return;

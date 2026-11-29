@@ -73,7 +73,10 @@ internal static class MachineToolRenderer {
     var location = new AssetLocation(carrier);
     Shape? shape = ExMeshCache.LoadShape(
       capi,
-      location.Clone().WithPathPrefixOnce("shapes/").WithPathAppendixOnce(".json")
+      location
+        .Clone()
+        .WithPathPrefixOnce("shapes/")
+        .WithPathAppendixOnce(".json")
     );
     if (shape is null) {
       capi.Logger.Warning(
