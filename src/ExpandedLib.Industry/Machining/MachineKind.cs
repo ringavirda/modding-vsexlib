@@ -22,7 +22,13 @@ public sealed record MachineAnchor(
 /// <summary>Where one item is drawn when it is mounted, whichever step it is mounted for.</summary>
 /// <param name="Item">Domain-qualified item code of the mounted piece.</param>
 /// <param name="Anchor">Name of the <see cref="MachineAnchor"/> the piece is drawn at.</param>
-public sealed record MachineMount(string Item, string Anchor);
+/// <param name="Carrier">Shape asset location of a part drawn with the piece, at the same anchor and turning with it,
+/// such as the carrier a lathe holds the piece in. Null draws the piece alone.</param>
+public sealed record MachineMount(
+  string Item,
+  string Anchor,
+  string? Carrier = null
+);
 
 /// <summary>The line a machine's mounted piece turns about while it cuts.</summary>
 /// <param name="Axis">The axis the line runs along, in the block's own frame.</param>

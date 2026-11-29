@@ -205,18 +205,22 @@ public abstract class BlockEntityMachineTool
     _pieceRenderer = null;
   }
 
-  /// <summary>The mounted piece, its anchor, its kind's spindle and the block's rotation, for the renderer that turns it.</summary>
-  /// <returns>Null when the work slot is empty, no anchor applies or the kind declares no spindle.</returns>
+  /// <summary>The mounted piece, its anchor, its kind's spindle, the block's rotation and the carrier drawn with the
+  /// piece, for the renderer that turns them.</summary>
+  /// <returns>Null when the work slot is empty, no anchor applies or the kind declares no spindle. The carrier is the
+  /// shape location of the matching <see cref="MachineMount.Carrier"/>, null when the mount names none or the anchor
+  /// came from a step.</returns>
   internal (
     ItemStack Piece,
     MachineAnchor Anchor,
     MachineSpindle Spindle,
-    Vec3f Rotation
+    Vec3f Rotation,
+    string? Carrier
   )? MountedDraw() {
     if (
       Kind?.Spindle is not { } spindle
       || Inventory[WorkSlot].Itemstack is not { } piece
-      || MountAnchor(piece) is not { } anchor
+      || FindMount(piece) is not var (anchor, carrier)
     )
       return null;
     CompositeShape? shape = Block?.Shape;
@@ -228,7 +232,8 @@ public abstract class BlockEntityMachineTool
         shape?.rotateX ?? 0f,
         shape?.rotateY ?? 0f,
         shape?.rotateZ ?? 0f
-      )
+      ),
+      carrier
     );
   }
 
@@ -245,36 +250,40 @@ public abstract class BlockEntityMachineTool
       Api is ICoreClientAPI capi
       && MachineToolRenderer.DrawsInChunk(Kind)
       && Inventory[WorkSlot].Itemstack is { } piece
-      && MountAnchor(piece) is { } anchor
+      && FindMount(piece) is var (anchor, carrier)
     ) {
       CompositeShape? rotation = Block?.Shape;
-      MachineToolRenderer.AddPiece(
+      float[] transform = MachineAnchors.Compose(
+        anchor,
+        new Vec3f(
+          rotation?.rotateX ?? 0f,
+          rotation?.rotateY ?? 0f,
+          rotation?.rotateZ ?? 0f
+        )
+      );
+      MachineToolRenderer.AddPiece(capi, mesher, tesselator, piece, transform);
+      MachineToolRenderer.AddCarrier(
         capi,
         mesher,
         tesselator,
-        piece,
-        MachineAnchors.Compose(
-          anchor,
-          new Vec3f(
-            rotation?.rotateX ?? 0f,
-            rotation?.rotateY ?? 0f,
-            rotation?.rotateZ ?? 0f
-          )
-        )
+        carrier,
+        transform
       );
     }
     return skip;
   }
 
-  private MachineAnchor? MountAnchor(ItemStack piece) {
+  /// <summary>The anchor the piece is drawn at and the carrier its mount names: the piece's mount first, then the
+  /// current step's anchor, then the anchor of the step whose job yields the piece.</summary>
+  /// <returns>Null when no anchor applies. The carrier is null when the anchor came from a step.</returns>
+  private (MachineAnchor Anchor, string? Carrier)? FindMount(ItemStack piece) {
     if (Kind is not { } kind)
       return null;
     string code = piece.Collectible.Code.ToString();
-    string? name = kind
-      .Mounts.FirstOrDefault(m =>
-        string.Equals(m.Item, code, StringComparison.OrdinalIgnoreCase)
-      )
-      ?.Anchor;
+    MachineMount? mount = kind.Mounts.FirstOrDefault(m =>
+      string.Equals(m.Item, code, StringComparison.OrdinalIgnoreCase)
+    );
+    string? name = mount?.Anchor;
     name ??= CurrentJob().Step?.Anchor;
     if (name is null)
       foreach (MachiningJob job in Jobs.All)
@@ -287,7 +296,7 @@ public abstract class BlockEntityMachineTool
         }
     foreach (MachineAnchor anchor in kind.Anchors)
       if (string.Equals(anchor.Name, name, StringComparison.OrdinalIgnoreCase))
-        return anchor;
+        return (anchor, mount?.Carrier);
     return null;
   }
 

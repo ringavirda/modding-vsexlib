@@ -982,9 +982,11 @@ ExpandedLib.Industry.Machining.MachineKind.Mounts.init -> void
 ExpandedLib.Industry.Machining.MachineMount
 ExpandedLib.Industry.Machining.MachineMount.Anchor.get -> string!
 ExpandedLib.Industry.Machining.MachineMount.Anchor.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Carrier.get -> string?
+ExpandedLib.Industry.Machining.MachineMount.Carrier.init -> void
 ExpandedLib.Industry.Machining.MachineMount.Item.get -> string!
 ExpandedLib.Industry.Machining.MachineMount.Item.init -> void
-ExpandedLib.Industry.Machining.MachineMount.MachineMount(string! Item, string! Anchor) -> void
+ExpandedLib.Industry.Machining.MachineMount.MachineMount(string! Item, string! Anchor, string? Carrier = null) -> void
 ExpandedLib.Industry.Machining.MachiningJob.Clip.get -> string?
 ExpandedLib.Industry.Machining.MachiningJob.Clip.init -> void
 ExpandedLib.Industry.Machining.MachineKind.Spindle.get -> ExpandedLib.Industry.Machining.MachineSpindle?
