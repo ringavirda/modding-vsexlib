@@ -6,6 +6,7 @@ using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -376,6 +377,7 @@ public sealed class RecorderServerTests : IDisposable {
   [Fact]
   public void A_server_warning_is_recorded_in_all_mode_only() {
     _world.Log.Expect(EnumLogType.Warning, "ring jammed");
+    _player.HasPrivilege(Privilege.controlserver).Returns(true);
     Begin("all");
     _world.Api.Logger.Warning("ring jammed at {0}", 3);
     _world.Api.Logger.Notification("only a notice");
@@ -393,10 +395,32 @@ public sealed class RecorderServerTests : IDisposable {
     Assert.DoesNotContain(Entries(), e => (string?)e["kind"] == "log");
   }
 
+  // Fails when the controlserver check is skipped, or read after the start instead of at it.
+  [Fact]
+  public void A_server_warning_is_recorded_only_for_a_player_with_controlserver_at_the_start() {
+    _world.Log.Expect(EnumLogType.Warning, "ring jammed");
+    _player.HasPrivilege(Privilege.controlserver).Returns(false);
+    Begin("all");
+    _player.HasPrivilege(Privilege.controlserver).Returns(true);
+    _world.Api.Logger.Warning("ring jammed at {0}", 3);
+    _system.Stop(_player);
+
+    Assert.DoesNotContain(Entries(), e => (string?)e["kind"] == "log");
+
+    Begin("all");
+    _player.HasPrivilege(Privilege.controlserver).Returns(false);
+    _world.Api.Logger.Warning("ring jammed at {0}", 4);
+    _system.Stop(_player);
+
+    JObject log = Last("log");
+    Assert.Equal("ring jammed at 4", (string?)log["message"]);
+  }
+
   // Fails when OnLogged writes on the logging thread, or when the tick does not drain the queue.
   [Fact]
   public async System.Threading.Tasks.Task A_warning_from_another_thread_is_written_on_the_next_tick() {
     _world.Log.Expect(EnumLogType.Warning, "jammed off thread");
+    _player.HasPrivilege(Privilege.controlserver).Returns(true);
     Begin("all");
 
     await System.Threading.Tasks.Task.Run(() =>

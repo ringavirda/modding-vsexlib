@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 
@@ -60,6 +61,7 @@ internal sealed class ServerRecording {
   private double tickSumMs;
   private double tickWorstMs;
   private int tickSamples;
+  private readonly bool logsServer;
 
   public ServerRecording(
     ICoreServerAPI api,
@@ -72,6 +74,7 @@ internal sealed class ServerRecording {
     Player = player;
     Choice = choice;
     Id = Guid.NewGuid().ToString("N");
+    logsServer = player.HasPrivilege(Privilege.controlserver);
     Origin = Absolute(player.Entity.Pos.AsBlockPos);
     startMs = api.World.ElapsedMilliseconds;
     schematic = new RecorderSchematic(api.World, Origin);
@@ -127,12 +130,14 @@ internal sealed class ServerRecording {
     );
   }
 
-  /// <summary>Queues a line the server logged. Only an <c>all</c> recording takes it, and only at Warning and
-  /// above; a line raised while the recorder itself is working is left out. Safe on any thread; the line is
-  /// written by <see cref="Drain"/>.</summary>
+  /// <summary>Queues a line the server logged. Only an <c>all</c> recording takes it, only when its player had
+  /// the <c>controlserver</c> privilege at start, and only at Warning and above; a line raised while the
+  /// recorder itself is working is left out. Safe on any thread; the line is written by
+  /// <see cref="Drain"/>.</summary>
   public void Log(EnumLogType type, string message, object[] args) {
     if (
       Choice != "all"
+      || !logsServer
       || type
         is not (EnumLogType.Warning or EnumLogType.Error or EnumLogType.Fatal)
       || working
