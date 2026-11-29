@@ -126,6 +126,7 @@ public static class ControlLaw
     string[] unboxed =
     [
       .. table
+        .Where(c => c.Track == null)
         .Select(c => c.Id)
         .Where(id =>
           !cells.Any(c =>
@@ -136,6 +137,18 @@ public static class ControlLaw
     ];
     if (unboxed.Length > 0)
       yield return $"{code} lists controls with no box: {string.Join(", ", unboxed)}";
+
+    string[] emptyRest =
+    [
+      .. table
+        .Where(c =>
+          c.Track is { Rest: var r }
+          && (r.X2 - r.X1) * (r.Y2 - r.Y1) * (r.Z2 - r.Z1) <= 0
+        )
+        .Select(c => c.Id),
+    ];
+    if (emptyRest.Length > 0)
+      yield return $"{code} has a tracked control with an empty rest box: {string.Join(", ", emptyRest)}";
 
     string[] aliased =
     [
