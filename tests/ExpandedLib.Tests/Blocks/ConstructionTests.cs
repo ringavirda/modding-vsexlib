@@ -499,10 +499,7 @@ public class ConstructionTests {
 
   private static ExConstructionStage ToolStage() =>
     new() {
-      Steps =
-      [
-        new ExConstructionToolStep { Tool = "game:hammer-*", Hits = 1 },
-      ],
+      Steps = [new ExConstructionToolStep { Tool = "game:hammer-*", Hits = 1 }],
     };
 
   private static (
@@ -530,6 +527,25 @@ public class ConstructionTests {
     construction.CurrentCompletedStage = 0;
     Assert.True(construction.BeginHold(holder.Entity));
     construction.CurrentCompletedStage = 1;
+
+    StageHoldProgress progress = construction.StepHold(0.1f, holder.Entity);
+
+    Assert.Equal(StageHoldProgress.Idle, progress);
+    Assert.False(construction.IsHolding(holder.Entity));
+  }
+
+  // Fails when StepHold stops dropping a hold on the stage now due once that stage names no tool: the empty step array throws.
+  [Fact]
+  public void StepHold_drops_a_hold_on_the_due_stage_when_it_names_no_tool() {
+    var world = new TestWorld();
+    (ExRightClickConstruction construction, TestPlayer holder) = HoldingHammer(
+      world,
+      new ExConstructionStage(),
+      ToolStage()
+    );
+    construction.CurrentCompletedStage = 0;
+    Assert.True(construction.BeginHold(holder.Entity));
+    construction.Stages[1] = new ExConstructionStage();
 
     StageHoldProgress progress = construction.StepHold(0.1f, holder.Entity);
 

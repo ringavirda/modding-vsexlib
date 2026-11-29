@@ -37,8 +37,10 @@ public interface IFillerInteractionTarget {
   );
 
   /// <summary>Asked when a player holding a placeable block clicks a footprint cell, before the filler
-  /// decides whether the engine places it. True makes the filler forward the click to this principal
-  /// instead of skipping it; false (the default) leaves a held block to the engine.</summary>
+  /// decides whether the engine places it, and on the client before hand assembly claims an unsneaked
+  /// click or shows its projection there. True makes the click go to this principal instead; false (the
+  /// default) leaves a held block to the engine and to hand assembly. Called on both sides; answer from
+  /// state the client has.</summary>
   /// <param name="world">World the click happens in.</param>
   /// <param name="byPlayer">Player holding the block.</param>
   /// <param name="clickedCell">Position of the footprint cell that was clicked.</param>

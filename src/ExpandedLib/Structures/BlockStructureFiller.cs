@@ -233,6 +233,28 @@ public partial class BlockStructureFiller
     return principalBlock.Id != 0;
   }
 
+  /// <summary>Whether the block at <paramref name="cell"/>, or the principal of the filler there, takes the
+  /// player's held stack at that cell through <see cref="IFillerInteractionTarget.TakesHeldBlock"/>.</summary>
+  /// <param name="world">World the cell is in.</param>
+  /// <param name="player">Player holding the stack.</param>
+  /// <param name="cell">Position of the cell the player aims at.</param>
+  /// <returns>False when the cell holds neither a filler with a resolvable principal nor a target block.</returns>
+  internal static bool TakesHeld(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockPos cell
+  ) {
+    Block block = world.BlockAccessor.GetBlock(cell);
+    if (
+      block is BlockStructureFiller filler
+      && filler.TryGetPrincipal(world, cell, out _, out Block principal)
+    )
+      return principal is IFillerInteractionTarget target
+        && target.TakesHeldBlock(world, player, cell);
+    return block is IFillerInteractionTarget own
+      && own.TakesHeldBlock(world, player, cell);
+  }
+
   private static BlockSelection Repoint(
     BlockSelection sel,
     BlockPos principalPos
