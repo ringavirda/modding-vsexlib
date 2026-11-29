@@ -59,6 +59,11 @@ public class ExConstructionStage {
   /// for none.</summary>
   public ExConstructionToolStep[]? Steps;
 
+  /// <summary>A fitting the construction can do without: the block info and the help never ask for it,
+  /// and it is paid as any other stage. Only the last stage takes it, never stage 0. Until it is paid,
+  /// <see cref="ExRightClickConstructable.IsComplete"/> stays false.</summary>
+  public bool Optional;
+
   /// <summary>The steps of the stage in the order they are paid; empty for a stage paid by a plain
   /// right-click.</summary>
   internal ExConstructionToolStep[] ToolSteps =>
@@ -180,6 +185,8 @@ public class ExRightClickConstruction {
   /// <param name="positionForSound">The world position a paid stage's sound plays at; null plays
   /// none.</param>
   /// <param name="codeForErrorLogging">Names this construction in resolve warnings.</param>
+  /// <exception cref="InvalidOperationException">A tool step names no tool or takes below one hit, or
+  /// an <see cref="ExConstructionStage.Optional"/> stage is stage 0 or not the last.</exception>
   public void LateInit(
     ExConstructionStage[]? stages,
     ICoreAPI api,
@@ -190,6 +197,11 @@ public class ExRightClickConstruction {
     this.api = api;
     this.codeForErrorLogging = codeForErrorLogging;
     this.positionForSound = positionForSound;
+    for (int i = 0; i < Stages.Length; i++)
+      if (Stages[i].Optional && (i == 0 || i != Stages.Length - 1))
+        throw new InvalidOperationException(
+          $"{codeForErrorLogging}: stage {i} is optional, only the last stage after stage 0 can be."
+        );
     for (int i = 0; i < Stages.Length; i++)
       foreach (ExConstructionToolStep step in Stages[i].ToolSteps)
         if (string.IsNullOrEmpty(step.Tool) || step.Hits < 1)
@@ -478,21 +490,23 @@ public class ExRightClickConstruction {
   }
 
   /// <summary>Appends what the construction has reached and what its next stage wants: the stage
-  /// reached of the payable stages, then each remaining ingredient with its count (stored
-  /// wildcards filled) and one tool line per tool step not yet paid. Appends nothing when the
-  /// construction is complete or has no payable stage. A stage that wants nothing adds only the
-  /// first line. The stage definitions are not changed.</summary>
+  /// reached of the required stages (the payable ones without an optional last), then each remaining
+  /// ingredient with its count (stored wildcards filled) and one tool line per tool step not yet paid.
+  /// Appends nothing once every required stage is built, or when there is none. A stage that wants
+  /// nothing adds only the first line. The stage definitions are not changed.</summary>
   /// <param name="world">The world that resolves the ingredients and lists the tools.</param>
   /// <param name="dsc">The block info text to append lines to.</param>
   public void AppendStageInfo(IWorldAccessor world, StringBuilder dsc) {
-    int payable = Stages.Length - 1;
-    if (payable < 1 || CurrentCompletedStage >= payable)
+    int wanted = Stages.Length - 1;
+    if (wanted > 0 && Stages[wanted].Optional)
+      wanted--;
+    if (wanted < 1 || CurrentCompletedStage >= wanted)
       return;
     dsc.AppendLine(
       Lang.Get(
         ExlibLang.ConstructionInfoUnfinished,
         CurrentCompletedStage,
-        payable
+        wanted
       )
     );
     ExConstructionStage next = Stages[CurrentCompletedStage + 1];
@@ -764,12 +778,13 @@ public class ExRightClickConstruction {
   /// <summary>The build-material hover help for the next stage.</summary>
   /// <returns>One interaction per required ingredient listing the stacks that satisfy it, a single
   /// stack-less interaction when the stage requires nothing, or null when construction is
-  /// complete or an ingredient does not resolve. The last answer is kept while the stages, the next stage and the stored variants
+  /// complete, the next stage is <see cref="ExConstructionStage.Optional"/> or an ingredient does not
+  /// resolve. The last answer is kept while the stages, the next stage and the stored variants
   /// are unchanged, and the world is scanned once per distinct filled ingredient. The arrays are
   /// shared; callers do not mutate them.</returns>
   public WorldInteraction[]? GetInteractionHelp() {
     int next = CurrentCompletedStage + 1;
-    if (next >= Stages.Length)
+    if (next >= Stages.Length || Stages[next].Optional)
       return null;
     if (
       hintStages == Stages
