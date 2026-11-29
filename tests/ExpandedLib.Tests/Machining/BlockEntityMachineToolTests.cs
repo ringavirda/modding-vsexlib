@@ -1128,6 +1128,33 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Equal(0f, host.ProgressRate);
   }
 
+  // Fails when Stop leaves the last tick's rate standing.
+  [Fact]
+  public void The_rate_is_zero_after_stop() {
+    Host host = Machine();
+    host.TryStart();
+    Second();
+    Assert.True(host.ProgressRate > 0f);
+
+    host.Stop();
+
+    Assert.Equal(0f, host.ProgressRate);
+  }
+
+  // Fails when a tick the BeforeCut hook refuses leaves the last tick's rate standing.
+  [Fact]
+  public void The_rate_is_zero_when_the_hook_refuses_the_cut() {
+    Host host = Machine();
+    host.TryStart();
+    Second();
+    Assert.True(host.ProgressRate > 0f);
+
+    host.Gate = false;
+    Second();
+
+    Assert.Equal(0f, host.ProgressRate);
+  }
+
   // Fails when a hold that lapses leaves the last tick's rate standing.
   [Fact]
   public void The_rate_is_zero_when_the_hold_lapses() {
@@ -1301,6 +1328,11 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
   // Fails when a piece with no mount entry still gets a box.
   [Fact]
   public void A_piece_with_no_mount_has_no_box() {
+    Shaped(
+      "test:other",
+      "item/other",
+      """{ "from": [0, 0, 0], "to": [4, 2, 2], "faces": {} }"""
+    );
     Host host = Chuck("test:other");
 
     Assert.Empty(host.ControlBoxesOf("chuck"));

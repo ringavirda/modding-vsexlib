@@ -54,6 +54,9 @@ public class ExtraControlBoxesTests
     Cuboidf[] before = scene
       .Accessor.GetBlock(pos)
       .GetCollisionBoxes(scene.Accessor, pos);
+    int own = ControlBoxes
+      .Collision(scene.Block, scene.Accessor, TrackScene.PrincipalPos)!
+      .Length;
 
     scene.Entity.Extras["bed"] = [Across];
     Cuboidf[] after = scene
@@ -61,6 +64,12 @@ public class ExtraControlBoxesTests
       .GetCollisionBoxes(scene.Accessor, pos);
 
     Assert.Equal(before.Length, after.Length);
+    Assert.Equal(
+      own,
+      ControlBoxes
+        .Collision(scene.Block, scene.Accessor, TrackScene.PrincipalPos)!
+        .Length
+    );
   }
 
   // Fails when a tracked control's extra box is dropped, or the whole-control boxes leave it out.
