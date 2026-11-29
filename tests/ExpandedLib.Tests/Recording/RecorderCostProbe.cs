@@ -52,6 +52,7 @@ public sealed class RecorderCostProbe : IDisposable
     "items",
     "tree",
     "networks",
+    "crash",
   ];
 
   private sealed class TreeEntity : BlockEntity
@@ -228,7 +229,15 @@ public sealed class RecorderCostProbe : IDisposable
       );
       costs["header-client"].Add(started.Elapsed.TotalMilliseconds);
     }
-    _rig.System.Stop(_rig.Player);
+    _rig.World.Log.Expect(EnumLogType.Fatal, "probe crash");
+    try
+    {
+      throw new InvalidOperationException("probe crash");
+    }
+    catch (InvalidOperationException e)
+    {
+      _rig.World.Api.Logger.LogException(EnumLogType.Fatal, e);
+    }
     string path = Assert.Single(_rig.Zips());
 
     var (doc, _) = RecordingReader.Read(path);

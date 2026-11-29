@@ -69,6 +69,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
         player,
         choice
       );
+      recording.Ended += () => Drop(player);
       lock (_recordingsGate)
         _recordings[player.PlayerUID] = recording;
       Hook();
@@ -391,6 +392,8 @@ internal sealed class PlayRecorderModSystem : ModSystem
       recording.ReadInventory();
       recording.Tick();
       recording.Drain();
+      if (recording.EndQueuedCrash())
+        continue;
       if (recording.UseReleased)
         recording.Close();
       recording.SendStaleSchematic();
@@ -417,7 +420,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
     capi => new ScreenShotSource(capi);
 
   /// <summary>Raised with the path of each file written, on the thread that wrote it: a task after a stop,
-  /// the main thread after leaving the world.</summary>
+  /// the main thread after leaving the world, the crashing thread after a crash.</summary>
   internal event Action<string>? FileWritten;
 
   /// <summary>Whether the client half is running.</summary>
@@ -467,7 +470,14 @@ internal sealed class PlayRecorderModSystem : ModSystem
       withServer ? recordingId : null,
       withServer ? serverHeader ?? [] : null
     );
-    _clientRecording.Failed += Fail;
+    ClientRecording started = _clientRecording;
+    started.Failed += Fail;
+    started.CrashWritten += path =>
+    {
+      if (_clientRecording == started)
+        _clientRecording = null;
+      FileWritten?.Invoke(path);
+    };
   }
 
   /// <summary>Takes a client command the player is about to run.</summary>

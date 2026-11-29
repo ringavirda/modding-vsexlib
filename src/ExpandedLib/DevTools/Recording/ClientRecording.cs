@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -21,6 +22,7 @@ internal sealed class ClientRecording : IDisposable
 {
   private const int ListenerIntervalMs = 100;
   private const int ShotDelayMs = 250;
+  private const int CrashGateMs = 1000;
   private const string HudTypeName = "HudElementBlockAndEntityInfo";
 
   private sealed record HudFields(
@@ -132,6 +134,8 @@ internal sealed class ClientRecording : IDisposable
   private bool open = true;
   private bool finished;
   private int marks;
+  private int crashing;
+  private bool unhooked;
 
   /// <summary>Starts the client half and hooks the client's events.</summary>
   /// <param name="folder">The recordings folder; the pictures stream to a temporary folder under it until the
@@ -184,6 +188,7 @@ internal sealed class ClientRecording : IDisposable
     capi.Event.MouseUp += OnMouseUp;
     capi.Event.ChatMessage += OnChat;
     capi.Logger.EntryAdded += OnLogged;
+    capi.Logger.EntryAdded += OnCrash;
     if (recordingId == null)
       capi.Event.OnSendChatMessage += OnSent;
     settingsHeld = (JObject?)header["settings"]?.DeepClone() ?? [];
@@ -273,9 +278,57 @@ internal sealed class ClientRecording : IDisposable
   /// returns the path written. It deletes the temporary picture folder whether or not it throws.</returns>
   public Func<string> Finish(string ended, string? serverSummaryJson)
   {
+    Seal();
+    Unhook();
+    return Build(ended, serverSummaryJson, null);
+  }
+
+  /// <summary>Raised on the crashing thread with the path of the zip <see cref="Crashed"/> wrote.</summary>
+  public event Action<string>? CrashWritten;
+
+  /// <summary>Writes the recording as the game crashes: a stop entry ended <c>crash</c>, then the crash entry, the
+  /// zip written on the calling thread. The hooks stay in place for a later <see cref="Dispose"/>.</summary>
+  /// <param name="crash">The fields <see cref="RecorderCrash.Read"/> returned.</param>
+  /// <returns>The path written; null when the gate stayed held for a second, another crash was already taken, or the
+  /// write failed (a Warning is logged). Never throws.</returns>
+  internal string? Crashed(JObject crash)
+  {
+    var timer = Stopwatch.StartNew();
+    if (Interlocked.Exchange(ref crashing, 1) != 0)
+      return null;
+    if (!Monitor.TryEnter(gate, CrashGateMs))
+      return null;
+    try
+    {
+      Seal();
+      crash["kind"] = "crash";
+      crash["side"] = "client";
+      crash["thread"] =
+        Thread.CurrentThread.Name
+        ?? Environment.CurrentManagedThreadId.ToString();
+      crash["t"] = capi.World.ElapsedMilliseconds - startMs;
+      crash["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
+      return Build("crash", null, crash)();
+    }
+    catch (Exception e)
+    {
+      capi.Logger.Warning("Play recording not written: {0}", e.Message);
+      return null;
+    }
+    finally
+    {
+      Monitor.Exit(gate);
+    }
+  }
+
+  private Func<string> Build(
+    string ended,
+    string? serverSummaryJson,
+    JObject? crash
+  )
+  {
     if (string.IsNullOrEmpty(serverSummaryJson))
       serverSummaryJson = ServerSummaryJson;
-    Close();
     var document = new RecordingDocument();
     var all = new List<JObject>();
     foreach (JObject entry in assembler?.Finish() ?? [])
@@ -294,12 +347,23 @@ internal sealed class ClientRecording : IDisposable
       mine = [.. entries];
       finished = true;
     }
+    long last = all.Concat(mine)
+      .Select(e => (long)e["t"]!)
+      .DefaultIfEmpty(0)
+      .Max();
     if (!stopped)
     {
       var stop = Entry("stop");
       stop["ended"] = ended;
       stop["costMs"] = 0;
+      if (crash != null)
+        stop["t"] = Math.Max(last, (long)stop["t"]!);
       mine.Add(stop);
+    }
+    if (crash != null)
+    {
+      crash["t"] = Math.Max(last, (long)crash["t"]!);
+      mine.Add(crash);
     }
     document.Entries.AddRange(
       RecorderCommands.WithoutRepeatedReplies([
@@ -344,7 +408,8 @@ internal sealed class ClientRecording : IDisposable
 
   public void Dispose()
   {
-    Close();
+    Seal();
+    Unhook();
     bool keep;
     lock (gate)
       keep = finished;
@@ -362,7 +427,7 @@ internal sealed class ClientRecording : IDisposable
     catch (IOException) { }
   }
 
-  private void Close()
+  private void Seal()
   {
     lock (gate)
     {
@@ -381,9 +446,17 @@ internal sealed class ClientRecording : IDisposable
         );
       inFlight.Clear();
     }
+  }
+
+  private void Unhook()
+  {
+    if (unhooked)
+      return;
+    unhooked = true;
     capi.Event.MouseUp -= OnMouseUp;
     capi.Event.ChatMessage -= OnChat;
     capi.Logger.EntryAdded -= OnLogged;
+    capi.Logger.EntryAdded -= OnCrash;
     sessions.Dispose();
     unwatch();
     if (!WithServer)
@@ -463,6 +536,18 @@ internal sealed class ClientRecording : IDisposable
     entry["level"] = type.ToString();
     entry["message"] = Format(message, args);
     Add(entry, timer);
+  }
+
+  private void OnCrash(EnumLogType type, string message, params object[] args)
+  {
+    try
+    {
+      if (RecorderCrash.Read(type, message, args) is not { } crash)
+        return;
+      if (Crashed(crash) is { } path)
+        CrashWritten?.Invoke(path);
+    }
+    catch (Exception) { }
   }
 
   private void OnSetting(string which, JToken now)

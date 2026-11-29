@@ -32,6 +32,8 @@ internal sealed class RecorderRig : IDisposable
     World.ClientApi.ChatCommands.Parsers.Returns(
       new CommandArgumentParsers(World.ClientApi)
     );
+    World.ClientApi.Logger.Returns(ClientLog);
+    ((ICoreAPI)World.ClientApi).Logger.Returns(ClientLog);
     System.StartServerSide(World.Api);
     ExlibRecordingParts.Register(World.Api);
     ExlibRecordingParts.Register(World.ClientApi);
@@ -147,6 +149,9 @@ internal sealed class RecorderRig : IDisposable
     );
 
   public TestWorld World { get; } = new();
+
+  /// <summary>The logger of the client API, apart from the server API's <c>World.Log</c>.</summary>
+  public RecordingLogger ClientLog { get; } = new();
   public PlayRecorderModSystem System { get; } = new();
   public TestChannels Channels { get; }
   public IServerPlayer Player { get; }

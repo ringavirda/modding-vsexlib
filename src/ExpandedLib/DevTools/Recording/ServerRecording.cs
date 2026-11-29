@@ -3,6 +3,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -114,6 +115,9 @@ internal sealed class ServerRecording
   private double scanWorstMs;
   private int scanSamples;
   private readonly bool logsServer;
+  private readonly ConcurrentQueue<(JObject Fields, TimeSpan Spent)> crashes =
+    new();
+  private int mainThread;
 
   public ServerRecording(
     ICoreServerAPI api,
@@ -136,6 +140,10 @@ internal sealed class ServerRecording
   }
 
   public IServerPlayer Player { get; }
+
+  /// <summary>Raised on the main thread after a crash ended the half: it has sent its stop and crash entries and
+  /// its Stop control, and the owner drops it.</summary>
+  public event Action? Ended;
 
   /// <summary><c>all</c> or <c>touched</c>.</summary>
   public string Choice { get; }
@@ -337,6 +345,7 @@ internal sealed class ServerRecording
   /// they are not on it.</summary>
   public void Detach()
   {
+    api.Logger.EntryAdded -= OnCrash;
     EndSessions();
     inventoryState?.Detach();
     inventoryState = null;
@@ -406,6 +415,8 @@ internal sealed class ServerRecording
   /// <summary>Sends the client its Start with the server header, then the schematic.</summary>
   public void Start()
   {
+    mainThread = Environment.CurrentManagedThreadId;
+    api.Logger.EntryAdded += OnCrash;
     using var scope = new WorkScope(this);
     BlockPos at = Player.Entity.Pos.AsBlockPos;
     JObject header = RecorderHeaders.Build(api, Choice, startUtc, at);
@@ -517,6 +528,56 @@ internal sealed class ServerRecording
         api.World.ElapsedMilliseconds - startMs
       )
     );
+  }
+
+  private void OnCrash(EnumLogType type, string message, params object[] args)
+  {
+    try
+    {
+      var timer = Stopwatch.StartNew();
+      if (RecorderCrash.Read(type, message, args) is not { } fields)
+        return;
+      fields["side"] = "server";
+      fields["thread"] =
+        Thread.CurrentThread.Name
+        ?? Environment.CurrentManagedThreadId.ToString();
+      if (!logsServer)
+      {
+        fields.Remove("stack");
+        fields.Remove("stackCut");
+        fields.Remove("mods");
+        fields["stackHidden"] = true;
+      }
+      if (Environment.CurrentManagedThreadId == mainThread && !working)
+        EndCrashed(fields, timer.Elapsed);
+      else
+        crashes.Enqueue((fields, timer.Elapsed));
+    }
+    catch (Exception) { }
+  }
+
+  /// <summary>Sends the crash an off-thread log call queued, then ends the half as a stop would. Main thread
+  /// only.</summary>
+  /// <returns>Whether the half ended.</returns>
+  public bool EndQueuedCrash()
+  {
+    if (!crashes.TryDequeue(out var queued))
+      return false;
+    EndCrashed(queued.Fields, queued.Spent);
+    return true;
+  }
+
+  private void EndCrashed(JObject fields, TimeSpan spent)
+  {
+    try
+    {
+      End("crash", fields, spent);
+    }
+    catch (Exception e)
+    {
+      api.Logger.Warning("Play recording server half failed: {0}", e.Message);
+    }
+    Ended?.Invoke();
   }
 
   /// <summary>Ticks the entry providers' sessions. Main thread only.</summary>
@@ -683,7 +744,9 @@ internal sealed class ServerRecording
   }
 
   /// <summary>Sends the stop entry, the schematic, then the Stop control carrying the tick summary.</summary>
-  public void Stop()
+  public void Stop() => End("stop", null, TimeSpan.Zero);
+
+  private void End(string ended, JObject? crash, TimeSpan spent)
   {
     Close();
     Tick();
@@ -692,10 +755,18 @@ internal sealed class ServerRecording
     ReadChanges();
     var timer = Stopwatch.StartNew();
     var stop = Entry("stop");
-    stop["ended"] = "stop";
+    stop["ended"] = ended;
     if (caps.Truncated() is { } truncated)
       stop["truncated"] = truncated;
     Send(stop, timer);
+    if (crash != null)
+    {
+      timer = Stopwatch.StartNew();
+      var entry = Entry("crash");
+      foreach (JProperty field in crash.Properties())
+        entry[field.Name] = field.Value;
+      Send(entry, spent + timer.Elapsed);
+    }
     SendSchematic();
     Control(
       new RecorderControlPacket
