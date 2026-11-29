@@ -184,6 +184,7 @@ ExpandedLib.Blocks.ExRightClickConstructable.GetWreckDrops(float ratio, System.R
 ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> bool
 ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractStep(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> bool
 ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractStop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> void
+ExpandedLib.Blocks.ExRightClickConstructable.PaidTextureSource(Vintagestory.API.Client.ITesselatorAPI! tesselator, out string! paidKey) -> Vintagestory.API.Client.ITexPositionSource!
 ExpandedLib.Blocks.ExRightClickConstructable.StateOf(string! controlId) -> ExpandedLib.Blocks.ControlState?
 ExpandedLib.Blocks.ExRightClickConstruction.AppendStageInfo(Vintagestory.API.Common.IWorldAccessor! world, System.Text.StringBuilder! dsc) -> void
 ExpandedLib.Blocks.ExRightClickConstruction.BeginHold(Vintagestory.API.Common.EntityAgent! byEntity) -> bool
@@ -298,6 +299,7 @@ ExpandedLib.Checks.GatheredSources.Source.Type.init -> void
 ExpandedLib.Definitions.ConstructionStage.Returns(string! code, int quantity) -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Definitions.ConstructionStage.Tool(string! tool, int hits = 2, string? animation = null, string? sound = null) -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Definitions.ConstructionStages.BrokenDropsLost(params string![]! codes) -> ExpandedLib.Definitions.ConstructionStages!
+ExpandedLib.Definitions.ConstructionStages.PaidTexture(string! textureCode, string! texture) -> ExpandedLib.Definitions.ConstructionStages!
 ExpandedLib.Definitions.ExBlockDef.ClipAction(ExpandedLib.Blocks.ClipAction! action) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.ClipActionByType(string! wildcard, ExpandedLib.Blocks.ClipAction! action) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.Controls(params ExpandedLib.Blocks.BlockControl![]! controls) -> ExpandedLib.Definitions.ExBlockDef!

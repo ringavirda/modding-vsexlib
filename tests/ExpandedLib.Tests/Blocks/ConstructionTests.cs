@@ -80,6 +80,19 @@ public class ConstructionTests {
     Assert.False(behavior.StopsProductionWhenNotReady);
   }
 
+  // Fails when Build no longer emits paidTextures.
+  [Fact]
+  public void PaidTexture_writes_the_binding() {
+    JObject properties = new Definitions.ConstructionStages()
+      .PaidTexture("common", "common-{brick}")
+      .Build();
+
+    Assert.Equal(
+      "common-{brick}",
+      (string?)properties["paidTextures"]!["common"]
+    );
+  }
+
   #endregion
 
   #region ExRccSettings

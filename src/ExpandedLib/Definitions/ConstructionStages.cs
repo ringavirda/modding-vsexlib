@@ -13,6 +13,7 @@ public sealed class ConstructionStages {
   private float? _brokenDropsRatio;
   private string[]? _brokenDropsLost;
   private bool? _gatesProduction;
+  private JObject? _paidTextures;
 
   /// <summary>Appends one build stage configured through <paramref name="configure"/>. Stage order
   /// is the build order.</summary>
@@ -55,6 +56,19 @@ public sealed class ConstructionStages {
     return this;
   }
 
+  /// <summary>Binds <paramref name="textureCode"/>, a code the block's shape draws, to
+  /// <paramref name="texture"/>, the name of another texture of the block with <c>{key}</c>
+  /// placeholders filled from the variants the stages stored (<c>storeWildCard</c>): the bound faces
+  /// draw in the variant the player paid. Writes the top-level <c>paidTextures</c>.</summary>
+  /// <remarks>A filled name the block does not list as a texture, or a key not stored yet, draws the
+  /// code's own texture. A second call with the same code replaces the first.</remarks>
+  /// <param name="textureCode">The texture code the shape's faces use, such as <c>common</c>.</param>
+  /// <param name="texture">The block texture to draw, such as <c>common-{brick}</c>.</param>
+  public ConstructionStages PaidTexture(string textureCode, string texture) {
+    (_paidTextures ??= new JObject())[textureCode] = texture;
+    return this;
+  }
+
   internal JObject Build() {
     var properties = new JObject { ["stages"] = _stages };
     if (_brokenDropsRatio.HasValue)
@@ -63,6 +77,8 @@ public sealed class ConstructionStages {
       properties["brokenDropsLost"] = new JArray(_brokenDropsLost);
     if (_gatesProduction.HasValue)
       properties["gatesProduction"] = _gatesProduction.Value;
+    if (_paidTextures != null)
+      properties["paidTextures"] = _paidTextures;
     return properties;
   }
 }

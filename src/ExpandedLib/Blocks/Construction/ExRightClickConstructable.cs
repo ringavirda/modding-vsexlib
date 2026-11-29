@@ -30,6 +30,9 @@ public class ExRightClickConstructable
   private readonly ExRightClickConstruction rcc = new();
   private float brokenDropsRatio = 1f;
   private string[]? brokenDropsLost;
+  private IReadOnlyDictionary<string, string> paidBindings =
+    new Dictionary<string, string>();
+  private PaidTextures paid = PaidTextures.None;
 
   /// <summary>The block's shape with the elements of the stages built so far selected.</summary>
   public CompositeShape shape { get; protected set; }
@@ -86,7 +89,8 @@ public class ExRightClickConstructable
     OnAttemptConstruct = AdmitsOneMaterial;
   }
 
-  /// <summary>Reads <c>brokenDropsRatio</c>, <c>brokenDropsLost</c>, <c>gatesProduction</c> and <c>stages</c> from
+  /// <summary>Reads <c>brokenDropsRatio</c>, <c>brokenDropsLost</c>, <c>gatesProduction</c>,
+  /// <c>paidTextures</c> and <c>stages</c> from
   /// <paramref name="properties"/>.</summary>
   public override void Initialize(ICoreAPI api, JsonObject properties) {
     base.Initialize(api, properties);
@@ -95,6 +99,9 @@ public class ExRightClickConstructable
       ? properties["brokenDropsLost"].AsArray<string>([])
       : null;
     GatesProduction = properties["gatesProduction"].AsBool(true);
+    paidBindings =
+      properties["paidTextures"].AsObject<Dictionary<string, string>>(null)
+      ?? [];
     var stages = properties["stages"].AsObject<ExConstructionStage[]>(null);
     rcc.LateInit(
       stages,
@@ -102,8 +109,15 @@ public class ExRightClickConstructable
       () => Pos.ToVec3d().Add(0.5, 0.5, 0.5),
       "Block " + Block.Code
     );
+    RefreshPaidTextures();
     UpdateShape();
   }
+
+  private void RefreshPaidTextures() =>
+    paid =
+      paidBindings.Count == 0
+        ? PaidTextures.None
+        : PaidTextures.Of(paidBindings, rcc.StoredWildCards, Block);
 
   private bool AdmitsOneMaterial(IPlayer byPlayer, BlockSelection blockSel) {
     if (rcc.CurrentCompletedStage >= rcc.Stages.Length - 1)
@@ -235,6 +249,7 @@ public class ExRightClickConstructable
   ) {
     base.FromTreeAttributes(tree, world);
     rcc.FromTreeAttributes(tree);
+    RefreshPaidTextures();
     if (IsComplete && world.Side == EnumAppSide.Client)
       BlockBehaviorMultiblockStructure.DropPartOutline(world, Pos);
   }
@@ -253,6 +268,7 @@ public class ExRightClickConstructable
 
   public override void ToTreeAttributes(ITreeAttribute tree) {
     rcc.ToTreeAttributes(tree);
+    RefreshPaidTextures();
     base.ToTreeAttributes(tree);
     UpdateShape();
   }
@@ -260,7 +276,8 @@ public class ExRightClickConstructable
   /// <summary>Adds the mesh of the block's shape with the built stages' elements to the chunk and
   /// skips the block's own mesh. Adds nothing while <see cref="OnShapeChanged"/> has a subscriber (an
   /// animator draws the shape) or <see cref="EntityDrawsShape"/> is set; the block's own mesh is
-  /// still skipped. Always returns true.</summary>
+  /// still skipped. Codes bound in <c>paidTextures</c> draw in the paid variant (see
+  /// <see cref="PaidTextureSource"/>). Always returns true.</summary>
   public override bool OnTesselation(
     ITerrainMeshPool mesher,
     ITesselatorAPI tessThreadTesselator
@@ -272,29 +289,68 @@ public class ExRightClickConstructable
     )
       return true;
     string[]? built = shape.SelectiveElements;
+    PaidTextures now = paid;
     if (
       ExMeshCache.GetOrCreate(
         capi,
         Block,
-        "construction|" + string.Join(",", built ?? []),
-        () => BuildShape(tessThreadTesselator, built)
+        "construction|"
+          + string.Join(",", built ?? [])
+          + (now.Key.Length == 0 ? "" : "|" + now.Key),
+        () => BuildShape(tessThreadTesselator, built, now)
       ) is { } mesh
     )
       mesher.AddMeshData(mesh);
     return true;
   }
 
-  private MeshData? BuildShape(ITesselatorAPI tesselator, string[]? built) {
+  /// <summary>The texture source that draws this construction's shape with its paid faces, for an
+  /// entity that draws the shape itself (<see cref="EntityDrawsShape"/>). Call on the client, from
+  /// tesselation or the main thread.</summary>
+  /// <remarks>Each code named in the behaviour's <c>paidTextures</c> answers as its template filled
+  /// from <see cref="ExRightClickConstruction.StoredWildCards"/>, when that filled name is a texture
+  /// of the block; every other code answers as the block's own source.</remarks>
+  /// <param name="tesselator">The tesselator the shape is drawn with; its source for the block is
+  /// the one wrapped.</param>
+  /// <param name="paidKey">Appended to a mesh cache key so two parts drawn in different variants
+  /// do not share a mesh: empty when no code is bound now, else <c>code=texture</c> pairs ordered by
+  /// code, comma-joined. Taken from the same state as the returned source.</param>
+  /// <returns>The block's own source from <paramref name="tesselator"/> when no code is bound
+  /// now, else a source over it.</returns>
+  public ITexPositionSource PaidTextureSource(
+    ITesselatorAPI tesselator,
+    out string paidKey
+  ) {
+    PaidTextures now = paid;
+    paidKey = now.Key;
+    ITexPositionSource own = tesselator.GetTextureSource(Block);
+    return now.Key.Length == 0
+      ? own
+      : new PaidTextureSourceOver(own, now.Drawn);
+  }
+
+  private MeshData? BuildShape(
+    ITesselatorAPI tesselator,
+    string[]? built,
+    PaidTextures now
+  ) {
     if (
       ExMeshCache.LoadShape(Api, ExMeshCache.ShapePathOf(Block))
       is not { } loaded
     )
       return null;
-    tesselator.TesselateShape(
-      Block,
-      built == null ? loaded : ExShapeElements.Pruned(loaded, built),
-      out MeshData mesh
-    );
+    Shape pruned =
+      built == null ? loaded : ExShapeElements.Pruned(loaded, built);
+    MeshData mesh;
+    if (now.Key.Length == 0)
+      tesselator.TesselateShape(Block, pruned, out mesh);
+    else
+      tesselator.TesselateShape(
+        "block shape",
+        pruned,
+        out mesh,
+        new PaidTextureSourceOver(tesselator.GetTextureSource(Block), now.Drawn)
+      );
     ExMesh.RotateByShape(mesh, Block);
     return mesh;
   }
