@@ -80,10 +80,9 @@ public static class MegablockFrames {
   }
 
   /// <summary>
-  /// Runs <see cref="Misfit"/>'s measure over every loaded variant of every
-  /// <see cref="IFillerHost"/> block of <paramref name="domain"/> that declares cells and a shape,
-  /// at its resolved shape base and <c>rotateY</c> and its own <c>StructureAngle</c>. Variants sharing
-  /// a shape base, spin, angle and filler offsets are measured once.
+  /// Runs <see cref="Misfit"/>'s measure over every loaded variant of every <see cref="IFillerHost"/>
+  /// block of <paramref name="domain"/> with cells and a shape, at its shape base, <c>rotateY</c> and
+  /// <c>StructureAngle</c>; variants alike in all of those and filler offsets are measured once.
   /// </summary>
   /// <param name="defs">Block and item definitions; others, and exlib's filler, are skipped.</param>
   /// <param name="assemblies">Where the definitions' classes live, exlib's included.</param>
