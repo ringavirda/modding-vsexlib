@@ -1,0 +1,75 @@
+using System.Linq;
+using ExpandedLib.Assembling;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+
+namespace ExpandedLib.Structures;
+
+/// <summary>Draws the held <see cref="BlockFilledMegastructure"/> as it will stand, translucent at the placing cell, with a ring on each port. The held tick feeds it through <see cref="Update"/>; it draws only while its block is held.</summary>
+internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
+  : IRenderer {
+  private ProjectionDrawing? _drawing;
+  private ShapeAim? _aim;
+
+  public double RenderOrder => HandAssemblyClient.Order;
+
+  public int RenderRange => 24;
+
+  /// <summary>Stores what <paramref name="player"/> aims at, for the next frame.</summary>
+  internal void Update(IPlayer player) =>
+    _aim = CollectibleBehaviorMegablockPreview.Aim(
+      capi.World,
+      block,
+      player,
+      player.CurrentBlockSelection
+    );
+
+  public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
+    IClientPlayer? player = capi.World.Player;
+    if (
+      !ReferenceEquals(
+        player?.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible,
+        block
+      )
+    ) {
+      _aim = null;
+      return;
+    }
+    if (_aim is not { } aim)
+      return;
+
+    _drawing ??= new ProjectionDrawing(capi);
+    Vec3d camera = player!.Entity.CameraPos;
+    double x = aim.Cell.X - camera.X;
+    double y = aim.Cell.Y - camera.Y;
+    double z = aim.Cell.Z - camera.Z;
+    IShaderProgram? previous = capi.Render.CurrentActiveShader;
+    previous?.Stop();
+    IStandardShaderProgram shader = _drawing.Begin(aim.Cell);
+
+    _drawing.DrawRings(
+      shader,
+      aim.Ports.Select(port => (port.Face, !port.Joined)),
+      x,
+      y,
+      z
+    );
+    _drawing.DrawProjected(
+      shader,
+      _drawing.Ghost(aim.Placed),
+      HandAssemblyClient.GhostColor(
+        aim.Placed.GetColor(capi, aim.Cell),
+        aim.Refused
+      ),
+      x,
+      y,
+      z
+    );
+
+    shader.Stop();
+    previous?.Use();
+  }
+
+  public void Dispose() => _drawing?.Dispose();
+}

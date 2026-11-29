@@ -1,4 +1,5 @@
 using System.Linq;
+using ExpandedLib.Networks;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using NSubstitute;
@@ -192,5 +193,104 @@ public class MegablockPreviewTests {
 
     Assert.Empty(clear);
     Assert.Equal(["0,0,0", "0,1,0", "1,0,0"], Of(refuse));
+  }
+
+  // Fails when Aim returns the held variant: looking e, s or w still shows the north block.
+  [Theory]
+  [InlineData("north")]
+  [InlineData("east")]
+  [InlineData("south")]
+  [InlineData("west")]
+  public void The_shape_aim_is_the_variant_placement_places(string heading) {
+    var rig = ExOrientableRig.Megablock(Footprint);
+
+    ShapeAim? aim = rig.ShapeAimLooking(heading);
+    rig.PlaceLooking(heading);
+
+    Assert.Equal(rig.PlacedCode, aim!.Value.Placed.Code.ToString());
+  }
+
+  // Fails when Refused is a constant false: an occupied footprint cell shows the ghost unrefused.
+  [Fact]
+  public void An_occupied_footprint_cell_refuses_the_shape() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+
+    Assert.False(rig.ShapeAimLooking("north")!.Value.Refused);
+    rig.Occupy(Origin.UpCopy());
+
+    Assert.True(rig.ShapeAimLooking("north")!.Value.Refused);
+  }
+
+  // Fails when Joined is a constant true (the "we" neighbour shows joined) or when the HasConnectorAt filter is
+  // dropped (the faces without a connector are listed).
+  [Fact]
+  public void Each_port_is_joined_only_by_a_neighbour_that_couples_back() {
+    var rig = ExOrientableRig.PortedMegablock();
+    rig.World.RegisterNetwork("test", sys => new StubNetwork(sys));
+    BlockPos north = Origin.AddCopy(0, 0, -1);
+    rig.World.Place(north, TestNetworkBlock.Create("test", "ns", 101));
+
+    var joined = rig.ShapeAimLooking("north")!.Value.Ports;
+
+    Assert.Equal(
+      [(BlockFacing.NORTH, true), (BlockFacing.SOUTH, false)],
+      joined
+    );
+
+    rig.World.Place(north, TestNetworkBlock.Create("test", "we", 102));
+
+    var apart = rig.ShapeAimLooking("north")!.Value.Ports;
+
+    Assert.Equal(
+      [(BlockFacing.NORTH, false), (BlockFacing.SOUTH, false)],
+      apart
+    );
+  }
+
+  // Fails when the renderer branch is dropped (no renderer for the opted-in block) or made unconditional (the
+  // plain megablock gets one).
+  [Fact]
+  public void Only_a_block_that_previews_its_shape_gets_the_shape_renderer() {
+    var ported = ExOrientableRig.PortedMegablock();
+    var plain = ExOrientableRig.Megablock("[]");
+    int portedBefore = ported.World.ClientRendererCount;
+    int plainBefore = plain.World.ClientRendererCount;
+
+    CollectibleBehaviorMegablockPreview.Attach(
+      ported.Held,
+      ported.World.ClientApi
+    );
+    CollectibleBehaviorMegablockPreview.Attach(
+      plain.Held,
+      plain.World.ClientApi
+    );
+
+    Assert.Equal(portedBefore + 1, ported.World.ClientRendererCount);
+    Assert.Equal(plainBefore, plain.World.ClientRendererCount);
+  }
+
+  private sealed class Opted : BlockFilledMegastructure {
+    public override bool PreviewsPlacedShape => true;
+  }
+
+  // Fails when the hand-assembly check is removed from Attach: the block gets the tick and the renderer.
+  [Fact]
+  public void A_block_with_a_hand_assembly_spec_gets_no_megablock_preview() {
+    var world = new TestWorld();
+    var block = new Opted {
+      Attributes = new Vintagestory.API.Datastructures.JsonObject(
+        Newtonsoft.Json.Linq.JToken.Parse(
+          """{"handAssembly":{"tool":"test:wrench","fastener":"test:bolt"}}"""
+        )
+      ),
+    };
+    int renderers = world.ClientRendererCount;
+    int ticks = world.ClientTickCount;
+
+    CollectibleBehaviorMegablockPreview.Attach(block, world.ClientApi);
+
+    Assert.Equal(renderers, world.ClientRendererCount);
+    Assert.Equal(ticks, world.ClientTickCount);
+    Assert.Empty(block.CollectibleBehaviors);
   }
 }
