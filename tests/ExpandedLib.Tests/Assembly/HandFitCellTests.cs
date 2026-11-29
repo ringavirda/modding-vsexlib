@@ -263,7 +263,8 @@ public class HandFitCellTests
 
   // Fails when the fit ghost is not read, its refusal reads as short, or the drawn parts are left out.
   [Fact]
-  public void Drawn_ReadsTheRefusedCellFitWithItsPartAndMeshes() {
+  public void Drawn_ReadsTheRefusedCellFitWithItsPartAndMeshes()
+  {
     var scene = CellScene.Standing();
     scene.Post.RefusedCode = "testrefused";
     HandAssemblyControl control = scene.Control(out _, out _);
