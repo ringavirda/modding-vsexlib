@@ -27,7 +27,8 @@ public sealed record MachineMount(string Item, string Anchor);
 /// <summary>The line a machine's mounted piece turns about while it cuts.</summary>
 /// <param name="Axis">The axis the line runs along, in the block's own frame.</param>
 /// <param name="Through">A point on the line, voxels (16 to the metre) from the block origin.</param>
-/// <param name="DegreesPerSecond">The turn rate while the machine cuts, degrees a second. Above 0.</param>
+/// <param name="DegreesPerSecond">The turn rate while the machine cuts, degrees a second. Above 0. Used when the
+/// machine tool supplies no <see cref="BlockEntityMachineTool.SpindleAngleRad"/>.</param>
 public sealed record MachineSpindle(
   EnumAxis Axis,
   Vector3 Through,
