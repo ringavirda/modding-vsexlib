@@ -975,6 +975,7 @@ ExpandedLib.Industry.Machining.BlockEntityMachineTool.Hold(string! playerUid) ->
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Release(string! playerUid) -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsCutting.get -> bool
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldForResolving) -> void
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.SpindleAngleRad.get -> float?
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnCuttingChanged(bool cutting) -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.MountClip.get -> (string! Clip, float Fraction)?
 ExpandedLib.Industry.Machining.MachineKind.Mounts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineMount!>!

@@ -161,6 +161,11 @@ public abstract class BlockEntityMachineTool
       OnCuttingChanged(_cutting);
   }
 
+  /// <summary>The spindle's turn in radians, 0 to 2 pi, about the kind's spindle line in the block frame, positive by the
+  /// right hand about the line's axis. Null lets the renderer turn the piece at <see cref="MachineSpindle.DegreesPerSecond"/>
+  /// while the machine cuts. Client side; read each frame.</summary>
+  protected internal virtual float? SpindleAngleRad => null;
+
   /// <summary>Called on the client when <see cref="IsCutting"/> flips, with its new value.</summary>
   /// <param name="cutting">Whether the machine is now cutting.</param>
   protected virtual void OnCuttingChanged(bool cutting) { }
