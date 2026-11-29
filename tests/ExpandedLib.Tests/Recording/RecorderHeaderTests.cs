@@ -154,7 +154,32 @@ public sealed class RecorderHeaderTests : IDisposable
     Assert.True((bool)values["wavingStuff"]!);
     Assert.True((bool)values["showBlockInteractionHelp"]!);
     Assert.Equal(
-      RecorderClientSettings.Table.Select(t => t.Key),
+      [
+        "language",
+        "guiScale",
+        "viewDistance",
+        "graphicsPresetId",
+        "smoothShadows",
+        "ssaoQuality",
+        "shadowMapQuality",
+        "lodBias",
+        "lodBiasFar",
+        "wavingStuff",
+        "liquidFoamAndShinyEffect",
+        "mipmapLevel",
+        "occlusionculling",
+        "highQualityAnimations",
+        "renderMetaBlocks",
+        "transparentRenderPass",
+        "maxDynamicLights",
+        "selectedBlockOutline",
+        "ssaa",
+        "fxaa",
+        "bloom",
+        "godRays",
+        "showBlockInfoHud",
+        "showBlockInteractionHelp",
+      ],
       values.Properties().Select(p => p.Name)
     );
   }
