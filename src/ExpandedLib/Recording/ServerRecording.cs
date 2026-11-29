@@ -1,0 +1,362 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+
+namespace ExpandedLib.Recording;
+
+/// <summary>The server half of one player's recording: builds each action entry from what the hooks
+/// hand it and sends it, in order, over the recorder channel.</summary>
+internal sealed class ServerRecording {
+  private sealed class PendingUse {
+    public required bool Held;
+    public required BlockSelection Selection;
+    public required RecorderStack? With;
+    public required string[] Keys;
+    public required long OpenMs;
+  }
+
+  private sealed record PendingBreak(
+    BlockPos Pos,
+    string Code,
+    RecorderStack? With,
+    bool Sneak
+  );
+
+  private readonly ICoreServerAPI api;
+  private readonly IServerNetworkChannel channel;
+  private readonly long startMs;
+  private PendingUse? pendingUse;
+  private PendingBreak? pendingBreak;
+  private int seq;
+  private int marks;
+  private double tickSumMs;
+  private double tickWorstMs;
+  private int tickSamples;
+
+  public ServerRecording(
+    ICoreServerAPI api,
+    IServerNetworkChannel channel,
+    IServerPlayer player,
+    string choice
+  ) {
+    this.api = api;
+    this.channel = channel;
+    Player = player;
+    Choice = choice;
+    Id = Guid.NewGuid().ToString("N");
+    Origin = Absolute(player.Entity.Pos.AsBlockPos);
+    startMs = api.World.ElapsedMilliseconds;
+  }
+
+  public IServerPlayer Player { get; }
+
+  /// <summary><c>all</c> or <c>touched</c>.</summary>
+  public string Choice { get; }
+
+  /// <summary>The recording's id, a <c>Guid</c> in <c>"N"</c> form.</summary>
+  public string Id { get; }
+
+  /// <summary>The player's feet block at start; every step's <c>at</c> is relative to it.</summary>
+  public RecorderPos Origin { get; }
+
+  /// <summary>Every absolute position an action named.</summary>
+  public HashSet<RecorderPos> Touched { get; } = [];
+
+  /// <summary>The last tick time (ms) the 100 ms listener was handed.</summary>
+  public double LastTickMs { get; private set; }
+
+  /// <summary>Whether a block use or held item use is open and not yet written.</summary>
+  public bool HasPendingUse => pendingUse != null;
+
+  /// <summary>Whether the open use has ended: the player's use control is released.</summary>
+  public bool UseReleased =>
+    pendingUse != null
+    && Player.Entity.Controls.HandUse == EnumHandInteract.None;
+
+  /// <summary>Takes one tick of the recorder's listener.</summary>
+  /// <param name="dtSeconds">The time since the listener's last call, in seconds.</param>
+  public void AddTick(float dtSeconds) {
+    LastTickMs = dtSeconds * 1000.0;
+    tickSumMs += LastTickMs;
+    tickWorstMs = Math.Max(tickWorstMs, LastTickMs);
+    tickSamples++;
+  }
+
+  public void Start(string headerJson) =>
+    Control(
+      new RecorderControlPacket {
+        Op = RecorderOp.Start,
+        Choice = Choice,
+        HeaderJson = headerJson,
+      }
+    );
+
+  public void Place(BlockSelection sel) {
+    Close();
+    var timer = Stopwatch.StartNew();
+    BlockPos pos = sel.Position;
+    Block block = api.World.BlockAccessor.GetBlock(pos);
+    JObject step = RecorderSteps.Place(
+      Absolute(pos),
+      Origin,
+      block.Code.ToString()
+    );
+    Action(step, sel, pos, timer);
+  }
+
+  public void BreakStart(BlockSelection sel) {
+    Close();
+    BlockPos pos = sel.Position;
+    Block block = api.World.BlockAccessor.GetBlock(pos);
+    pendingBreak = new PendingBreak(
+      pos.Copy(),
+      block.Code.ToString(),
+      Held(Player.InventoryManager.ActiveHotbarSlot),
+      Sneaking()
+    );
+  }
+
+  public void BreakDone(int oldBlockId, BlockSelection sel) {
+    var timer = Stopwatch.StartNew();
+    BlockPos pos = sel.Position;
+    PendingBreak? taken =
+      pendingBreak != null && pendingBreak.Pos.Equals(pos)
+        ? pendingBreak
+        : null;
+    pendingBreak = null;
+    taken ??= new PendingBreak(
+      pos.Copy(),
+      api.World.GetBlock(oldBlockId).Code.ToString(),
+      Held(Player.InventoryManager.ActiveHotbarSlot),
+      Sneaking()
+    );
+    JObject step = RecorderSteps.Break(
+      Absolute(pos),
+      Origin,
+      taken.With,
+      taken.Sneak
+    );
+    Action(step, sel, pos, timer);
+  }
+
+  public void BlockUseStart(BlockSelection sel) {
+    Close();
+    Open(held: false, sel);
+  }
+
+  /// <summary>Opens a held item use on the block the player aims at; ignored when none is selected.</summary>
+  public void HeldUseStart() {
+    Close();
+    if (Player.CurrentBlockSelection is { } sel)
+      Open(held: true, sel);
+  }
+
+  public void Select(int slot) {
+    Close();
+    var timer = Stopwatch.StartNew();
+    var entry = Entry("action");
+    entry["step"] = RecorderSteps.Select(slot);
+    entry["held"] = HeldHands();
+    entry["tickMs"] = Math.Round(LastTickMs, 3);
+    Send(entry, timer);
+  }
+
+  /// <summary>Writes the open use, if any, with the time it was held and the result as it stands now.</summary>
+  public void Close() {
+    if (pendingUse is not { } use)
+      return;
+    pendingUse = null;
+    var timer = Stopwatch.StartNew();
+    double seconds = (api.World.ElapsedMilliseconds - use.OpenMs) / 1000.0;
+    BlockSelection sel = use.Selection;
+    RecorderPos at = Absolute(sel.Position);
+    string? face = RecorderSteps.FaceLetter(sel.Face?.Code);
+    RecorderHit? hit = sel.HitPosition is { } h
+      ? new RecorderHit(h.X, h.Y, h.Z)
+      : null;
+    JObject step = use.Held
+      ? RecorderSteps.Use(
+        at,
+        Origin,
+        use.With,
+        use.Keys,
+        face,
+        seconds,
+        sel.SelectionBoxId,
+        hit
+      )
+      : RecorderSteps.Interact(
+        at,
+        Origin,
+        use.With,
+        use.Keys,
+        face,
+        seconds,
+        sel.SelectionBoxId,
+        hit
+      );
+    Action(step, sel, sel.Position, timer);
+  }
+
+  /// <summary>Writes a mark entry and tells the client to write its own and take a shot.</summary>
+  /// <returns>The mark's number, from 1.</returns>
+  public int Mark(string note) {
+    Close();
+    var timer = Stopwatch.StartNew();
+    int n = ++marks;
+    var entry = Entry("mark");
+    entry["n"] = n;
+    entry["note"] = note;
+    Send(entry, timer);
+    Control(new RecorderControlPacket { Op = RecorderOp.Mark, Note = note });
+    return n;
+  }
+
+  /// <summary>Sends the stop entry, the schematic, then the Stop control carrying the tick summary.</summary>
+  public void Stop() {
+    Close();
+    var timer = Stopwatch.StartNew();
+    var stop = Entry("stop");
+    stop["ended"] = "stop";
+    Send(stop, timer);
+    timer.Restart();
+    var schematic = Entry("schematic");
+    schematic["schematic"] = new JObject();
+    Send(schematic, timer);
+    var summary = new JObject {
+      ["tick"] = new JObject {
+        ["meanMs"] = Math.Round(
+          tickSamples == 0 ? 0 : tickSumMs / tickSamples,
+          3
+        ),
+        ["worstMs"] = Math.Round(tickWorstMs, 3),
+        ["samples"] = tickSamples,
+      },
+    };
+    Control(
+      new RecorderControlPacket {
+        Op = RecorderOp.Stop,
+        HeaderJson = summary.ToString(Newtonsoft.Json.Formatting.None),
+      }
+    );
+  }
+
+  private void Open(bool held, BlockSelection sel) {
+    Touched.Add(Absolute(sel.Position));
+    pendingUse = new PendingUse {
+      Held = held,
+      Selection = sel.Clone(),
+      With = Held(Player.InventoryManager.ActiveHotbarSlot),
+      Keys = KeysHeld(),
+      OpenMs = api.World.ElapsedMilliseconds,
+    };
+  }
+
+  private void Action(
+    JObject step,
+    BlockSelection sel,
+    BlockPos pos,
+    Stopwatch timer
+  ) {
+    Touched.Add(Absolute(pos));
+    var entry = Entry("action");
+    entry["step"] = step;
+    entry["selection"] = Selection(sel);
+    var result = new JObject {
+      ["block"] = api.World.BlockAccessor.GetBlock(pos).Code.ToString(),
+    };
+    result.Merge(RecorderTrees.Read(api.World.BlockAccessor, pos));
+    result["networks"] = Networks(pos);
+    entry["result"] = result;
+    entry["held"] = HeldHands();
+    entry["tickMs"] = Math.Round(LastTickMs, 3);
+    Send(entry, timer);
+  }
+
+  private static JArray Networks(BlockPos pos) => [];
+
+  private JObject Entry(string kind) =>
+    new() { ["kind"] = kind, ["t"] = api.World.ElapsedMilliseconds - startMs };
+
+  private void Send(JObject entry, Stopwatch timer) {
+    entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
+    string json = entry.ToString(Newtonsoft.Json.Formatting.None);
+    foreach (
+      RecorderEntryPacket part in RecorderEntryPacket.Split(Id, seq++, json)
+    )
+      channel.SendPacket(part, Player);
+  }
+
+  private void Control(RecorderControlPacket packet) {
+    packet.RecordingId = Id;
+    channel.SendPacket(packet, Player);
+  }
+
+  private static JObject Selection(BlockSelection sel) {
+    var result = new JObject {
+      ["boxIndex"] = sel.SelectionBoxIndex,
+      ["abs"] = new JArray(sel.Position.X, sel.Position.Y, sel.Position.Z),
+    };
+    if (sel.SelectionBoxId != null)
+      result["boxId"] = sel.SelectionBoxId;
+    if (sel.HitPosition is { } h)
+      result["hit"] = new JArray(
+        Math.Round(h.X, 3),
+        Math.Round(h.Y, 3),
+        Math.Round(h.Z, 3)
+      );
+    if (RecorderSteps.FaceLetter(sel.Face?.Code) is { } face)
+      result["face"] = face;
+    return result;
+  }
+
+  private JObject HeldHands() {
+    var hands = new JObject();
+    if (Held(Player.InventoryManager.ActiveHotbarSlot) is { } right)
+      hands["right"] = HeldJson(right);
+    if (Held(Player.Entity.LeftHandItemSlot) is { } left)
+      hands["left"] = HeldJson(left);
+    return hands;
+  }
+
+  private static JObject HeldJson(RecorderStack stack) =>
+    new() {
+      ["stack"] = stack.Code,
+      ["count"] = stack.Count,
+      ["temperature"] = Math.Round(stack.Temperature),
+    };
+
+  private RecorderStack? Held(ItemSlot? slot) {
+    ItemStack? stack = slot?.Itemstack;
+    if (stack?.Collectible == null)
+      return null;
+    return new RecorderStack(
+      stack.Collectible.Code.ToString(),
+      stack.StackSize,
+      stack.Collectible.GetTemperature(api.World, stack)
+    );
+  }
+
+  private bool Sneaking() {
+    EntityControls controls = Player.Entity.Controls;
+    return controls.ShiftKey || controls.Sneak;
+  }
+
+  private string[] KeysHeld() {
+    EntityControls controls = Player.Entity.Controls;
+    var keys = new List<string>();
+    if (Sneaking())
+      keys.Add("sneak");
+    if (controls.CtrlKey)
+      keys.Add("ctrl");
+    if (controls.Sprint)
+      keys.Add("sprint");
+    return [.. keys];
+  }
+
+  private static RecorderPos Absolute(BlockPos pos) => new(pos.X, pos.Y, pos.Z);
+}
