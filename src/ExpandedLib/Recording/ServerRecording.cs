@@ -425,7 +425,6 @@ internal sealed class ServerRecording
   /// <summary>Sends the stop entry, the schematic, then the Stop control carrying the tick summary.</summary>
   public void Stop()
   {
-    Detach();
     Close();
     Drain();
     var timer = Stopwatch.StartNew();
