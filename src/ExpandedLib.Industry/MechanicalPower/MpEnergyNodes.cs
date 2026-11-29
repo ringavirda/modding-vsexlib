@@ -177,7 +177,9 @@ public interface IMpEnergyLink {
   /// <summary>Called each step on every link of the run with whether the link is slipping with its input side
   /// behind the output side in a direction it <see cref="Freewheels"/>; does nothing by default.</summary>
   /// <param name="freewheeling">True while the link is overrunning, false when it is locked, open or slipping under load.</param>
-  void SetFreewheeling(bool freewheeling) { }
+  /// <param name="inputSpeed">Signed speed (rad/s) of the input port (<see cref="From"/>) in its own drawn sense; 0 when
+  /// the run holds no such node.</param>
+  void SetFreewheeling(bool freewheeling, float inputSpeed) { }
 
   /// <summary>Called once a step on every link of the run, engaged or not.</summary>
   /// <param name="dt">Step length in seconds.</param>

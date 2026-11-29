@@ -9,6 +9,18 @@ public readonly record struct MpRunReading(
   float SpeedRadS,
   float AvailableTorqueNm
 ) {
+  /// <summary>
+  /// Rate in rad/s of the angle the node's turning parts are drawn at: <see cref="SpeedRadS"/> times the node's drawn sense against the run's anchor, signed, 0 at rest and on <see cref="None"/>.
+  /// It equals <see cref="SpeedRadS"/> until the run crosses a junction whose <see cref="IMpEnergySense"/> reverses the sense, and is its negation past one.
+  /// </summary>
+  public float DrawnSpeedRadS { get; init; }
+
+  /// <summary>
+  /// Count of the steps the run has taken, moving on by one at each network step, so readings with the same count come from one step.
+  /// A run formed by a merge or a split counts again from 0; 0 on <see cref="None"/>.
+  /// </summary>
+  public long Step { get; init; }
+
   /// <summary>The reading of a node on no run: speed 0 and no torque available.</summary>
   public static MpRunReading None => default;
 }
