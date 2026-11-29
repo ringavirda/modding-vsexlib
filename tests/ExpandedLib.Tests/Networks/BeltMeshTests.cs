@@ -1,5 +1,8 @@
 using System;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using ExpandedLib.Industry.MechanicalPower;
 using Vintagestory.API.Client;
 using Vintagestory.API.MathTools;
@@ -377,7 +380,37 @@ public class BeltMeshTests {
     int z
   ) {
     Vec3i offset = new(x, y, z);
-    MeshData mesh = BeltMesh.Build(axis, offset, Small, Large);
+    ExpectedTravel(axis, offset, false, out float expected);
+
+    float actual = BeltMesh.TravelPerRad(axis, offset, Small, Large);
+
+    Assert.Equal(expected, actual, MathF.Abs(expected) * 0.01f);
+  }
+
+  // Fails when TravelPerRad takes its scale from the open loop for a crossed belt.
+  [Fact]
+  public void Travel_per_radian_of_a_crossed_belt_takes_the_crossed_loop() {
+    Vec3i offset = new(0, 5, 0);
+    ExpectedTravel(EnumAxis.X, offset, true, out float expected);
+
+    float actual = BeltMesh.TravelPerRad(
+      EnumAxis.X,
+      offset,
+      Small,
+      Large,
+      crossed: true
+    );
+
+    Assert.Equal(expected, actual, MathF.Abs(expected) * 4e-3f);
+  }
+
+  private static void ExpectedTravel(
+    EnumAxis axis,
+    Vec3i offset,
+    bool crossed,
+    out float expected
+  ) {
+    MeshData mesh = BeltMesh.Build(axis, offset, Small, Large, crossed);
     Vec3f[] vs = Vertices(mesh);
     float[] uv = Uvs(mesh);
     Vec3f n = axis switch {
@@ -392,11 +425,263 @@ public class BeltMeshTests {
     Vec3f rb = Flat(vs[b] - centre, n);
     float turn = MathF.Atan2(Dot(n, Cross(ra, rb)), Dot(ra, rb));
     float sense = MathF.Sign(Dot(Cross(n, ra), vs[b] - vs[a]));
-    float expected = sense * (uv[b * 2 + 1] - uv[a * 2 + 1]) / MathF.Abs(turn);
+    expected = sense * (uv[b * 2 + 1] - uv[a * 2 + 1]) / MathF.Abs(turn);
+  }
 
-    float actual = BeltMesh.TravelPerRad(axis, offset, Small, Large);
+  private const float Gap = 5f;
 
-    Assert.Equal(expected, actual, MathF.Abs(expected) * 0.01f);
+  private static readonly Vec3i Apart = new(0, 5, 0);
+
+  // (Y, Z, rim) of the driver and the driven for Apart, in the driver's frame.
+  private static (float Y, float Z, float Rim)[] Rims(
+    float driver,
+    float driven
+  ) => [(0.5f, 0.5f, driver), (0.5f + Gap, 0.5f, driven)];
+
+  // The pulley (index into rims) whose rim band holds every vertex of the segment, or -1 on a straight run.
+  private static int ArcOf(
+    Vec3f[] vs,
+    int segment,
+    (float Y, float Z, float Rim)[] rims
+  ) {
+    for (int r = 0; r < rims.Length; r++) {
+      bool all = true;
+      for (int c = 0; c < SegmentVertices; c++) {
+        float radial = Radial(
+          vs[segment * SegmentVertices + c],
+          rims[r].Y,
+          rims[r].Z
+        );
+        all &=
+          radial >= rims[r].Rim - 1e-5f
+          && radial <= rims[r].Rim + BeltMesh.StrapThickness + Overshoot;
+      }
+      if (all)
+        return r;
+    }
+    return -1;
+  }
+
+  // Normal of the first triangle of a face, from the winding the mesh indexes it by.
+  private static Vec3f Normal(Vec3f[] vs, int segment, int face) {
+    Vec3f a = vs[At(segment, face, 0)];
+    return Cross(vs[At(segment, face, 1)] - a, vs[At(segment, face, 2)] - a);
+  }
+
+  public static TheoryData<float, float, float> CrossedPairs =>
+    new()
+    {
+      { Small, Small, Gap },
+      { Small, Large, Gap },
+      { Large, Small, Gap },
+      { Small, Small, 3f },
+    };
+
+  // Fails when a crossed belt's wrap takes acos((r1 - r2) / d), the open tangent.
+  [Theory]
+  [MemberData(nameof(CrossedPairs))]
+  public void Crossed_wraps_are_equal_and_wider_than_pi(
+    float driver,
+    float driven,
+    float distance
+  ) {
+    (float a, float b) = BeltMesh.WrapAngles(driver, driven, distance, true);
+
+    float expected = MathF.Tau - 2f * MathF.Acos((driver + driven) / distance);
+    Assert.Equal(expected, a, Tolerance);
+    Assert.Equal(expected, b, Tolerance);
+    Assert.True(a > MathF.PI);
+    Assert.Equal(
+      BeltMesh.WrapAngles(driver, driven, distance).Driver,
+      BeltMesh.WrapAngles(driver, driven, distance, false).Driver
+    );
+  }
+
+  // Fails when the driven arc is laid counter-clockwise from heading - phi, the open path.
+  [Theory]
+  [MemberData(nameof(CrossedPairs))]
+  public void Crossed_runs_pass_through_the_homothetic_centre(
+    float driver,
+    float driven,
+    float distance
+  ) {
+    MeshData mesh = BeltMesh.Build(
+      EnumAxis.X,
+      new Vec3i(0, (int)distance, 0),
+      driver,
+      driven,
+      true
+    );
+    Vec3f[] vs = Vertices(mesh);
+    float centre = 0.5f + distance * driver / (driver + driven);
+    int runs = 0;
+
+    for (int s = 0; s < Segments(mesh); s++) {
+      Vec3f[] seg = Enumerable
+        .Range(0, SegmentVertices)
+        .Select(c => vs[s * SegmentVertices + c])
+        .Where(v => v.X < 0.5f)
+        .ToArray();
+      Vec3f[] onDriver = seg.Where(v =>
+          MathF.Abs(Radial(v, 0.5f, 0.5f) - driver) < 1e-5f
+        )
+        .ToArray();
+      Vec3f[] onDriven = seg.Where(v =>
+          MathF.Abs(Radial(v, 0.5f + distance, 0.5f) - driven) < 1e-5f
+        )
+        .ToArray();
+      if (onDriver.Length == 0 || onDriven.Length == 0)
+        continue;
+      runs++;
+      Vec3f p = onDriver[0],
+        q = onDriven[0];
+      // Where the line through the two rim points crosses the line of centres.
+      float at = p.Z + (centre - p.Y) * (q.Z - p.Z) / (q.Y - p.Y);
+      Assert.Equal(0.5f, at, 1e-4f);
+    }
+    Assert.Equal(2, runs);
+  }
+
+  // Fails when Section ignores Turn: the driven arc's rim face is then face 0 and its outer face winds inward.
+  [Theory]
+  [InlineData(Small, Small)]
+  [InlineData(Small, Large)]
+  [InlineData(Large, Small)]
+  public void Crossed_rim_faces_lie_on_their_rims(float driver, float driven) {
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, Apart, driver, driven, true);
+    Vec3f[] vs = Vertices(mesh);
+    (float Y, float Z, float Rim)[] rims = Rims(driver, driven);
+    int[] arcs = [0, 0];
+
+    for (int s = 0; s < Segments(mesh); s++) {
+      int arc = ArcOf(vs, s, rims);
+      if (arc < 0)
+        continue;
+      arcs[arc]++;
+      int rimFace = arc == 0 ? 0 : 2;
+      foreach (int c in new[] { 0, 1, 2, 3 }) {
+        float radial = Radial(vs[At(s, rimFace, c)], rims[arc].Y, rims[arc].Z);
+        Assert.InRange(
+          radial,
+          rims[arc].Rim - 1e-5f,
+          rims[arc].Rim + Overshoot
+        );
+      }
+      Vec3f towards = new(
+        0f,
+        rims[arc].Y - vs[At(s, rimFace, 0)].Y,
+        rims[arc].Z - vs[At(s, rimFace, 0)].Z
+      );
+      Assert.True(Dot(Normal(vs, s, rimFace), towards) > 0f);
+    }
+    Assert.All(arcs, n => Assert.True(n > 20));
+  }
+
+  // Fails when Section ignores Turn: the driven arc's outer face then winds toward its pulley.
+  [Theory]
+  [InlineData(Small, Small)]
+  [InlineData(Small, Large)]
+  [InlineData(Large, Small)]
+  public void Crossed_outer_faces_face_away_from_their_pulley(
+    float driver,
+    float driven
+  ) {
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, Apart, driver, driven, true);
+    Vec3f[] vs = Vertices(mesh);
+    (float Y, float Z, float Rim)[] rims = Rims(driver, driven);
+
+    for (int s = 0; s < Segments(mesh); s++) {
+      int arc = ArcOf(vs, s, rims);
+      if (arc < 0)
+        continue;
+      int outerFace =
+        Radial(vs[At(s, 0, 0)], rims[arc].Y, rims[arc].Z)
+        > Radial(vs[At(s, 2, 0)], rims[arc].Y, rims[arc].Z)
+          ? 0
+          : 2;
+      Vec3f at = vs[At(s, outerFace, 0)];
+      Vec3f away = new(0f, at.Y - rims[arc].Y, at.Z - rims[arc].Z);
+      Assert.True(Dot(Normal(vs, s, outerFace), away) > 0f);
+    }
+  }
+
+  // Fails when `along` restarts at the driven arc.
+  [Fact]
+  public void Crossed_v_rises_along_each_run() {
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, Apart, Small, Large, true);
+    Vec3f[] vs = Vertices(mesh);
+    float[] uv = Uvs(mesh);
+    (float Y, float Z, float Rim)[] rims = Rims(Small, Large);
+    int n = Segments(mesh);
+
+    for (int s = 0; s < n; s++) {
+      Assert.True(uv[At(s, 0, 3) * 2 + 1] > uv[At(s, 0, 0) * 2 + 1]);
+      if (s + 1 < n)
+        Assert.Equal(
+          uv[At(s, 0, 3) * 2 + 1],
+          uv[At(s + 1, 0, 0) * 2 + 1],
+          Tolerance
+        );
+    }
+    int[] runs = Enumerable
+      .Range(0, n)
+      .Where(s => ArcOf(vs, s, rims) < 0)
+      .ToArray();
+    Assert.Equal(2, runs.Length);
+    Assert.All(
+      runs,
+      s => Assert.True(uv[At(s, 0, 3) * 2 + 1] > uv[At(s, 0, 0) * 2 + 1])
+    );
+    Assert.True(uv[At(runs[1], 0, 0) * 2 + 1] > uv[At(runs[0], 0, 3) * 2 + 1]);
+    float tiles = uv[At(n - 1, 0, 3) * 2 + 1];
+    Assert.Equal(MathF.Round(tiles), tiles, Tolerance);
+  }
+
+  // Fails when RunInset is 0: the return run's edge faces then share the first run's planes.
+  [Fact]
+  public void Crossed_runs_share_no_edge_plane() {
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, Apart, Small, Small, true);
+    Vec3f[] vs = Vertices(mesh);
+    int n = Segments(mesh);
+    float half = BeltMesh.StrapWidth / 2f;
+
+    Vec3f[] returnRun = Enumerable
+      .Range(0, SegmentVertices)
+      .Select(c => vs[(n - 1) * SegmentVertices + c])
+      .ToArray();
+    Assert.All(
+      returnRun,
+      v => Assert.True(MathF.Abs(v.X - 0.5f) < half - 1e-3f / 16f)
+    );
+    Assert.Equal(half, vs.Max(v => MathF.Abs(v.X - 0.5f)), Tolerance);
+  }
+
+  // Hash of the 1:2 open belt's positions, UVs and indices at 5 decimals, recorded before the crossed form existed.
+  private const string OpenGolden = "0AA6A378B34FBAC8";
+
+  // Fails when an open belt's mesh moves at all (Build or Section changing for crossed: false).
+  [Fact]
+  public void Open_mesh_is_unchanged() {
+    MeshData mesh = BeltMesh.Build(
+      EnumAxis.X,
+      new Vec3i(0, 3, 2),
+      Small,
+      Large
+    );
+    StringBuilder text = new();
+    for (int i = 0; i < mesh.VerticesCount * 3; i++)
+      text.Append(mesh.xyz[i].ToString("F5", CultureInfo.InvariantCulture))
+        .Append(' ');
+    foreach (float f in Uvs(mesh))
+      text.Append(f.ToString("F5", CultureInfo.InvariantCulture)).Append(' ');
+    for (int i = 0; i < mesh.IndicesCount; i++)
+      text.Append(mesh.Indices[i]).Append(' ');
+    string hash = Convert.ToHexString(
+      SHA256.HashData(Encoding.ASCII.GetBytes(text.ToString()))
+    );
+
+    Assert.Equal(848, mesh.VerticesCount);
+    Assert.Equal(OpenGolden, hash[..OpenGolden.Length]);
   }
 
   private static float Dot(Vec3f a, Vec3f b) =>

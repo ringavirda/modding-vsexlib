@@ -462,8 +462,10 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.To.get -> ExpandedLib.Ne
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.BEBehaviorMpOverrun(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Carried.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Connect(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int sense = 1) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Engaged.get -> bool
@@ -472,9 +474,12 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.From.get -> ExpandedLib
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Overrunning.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Ratio.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Sense.get -> int
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.SetFreewheeling(bool freewheeling) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.SetFreewheeling(bool freewheeling, float inputSpeed) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Sign.get -> int
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.SlipTorque(float relativeSpeed) -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Take(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int sense) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.TakesLine.get -> bool
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.TakesLine.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Thrown.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Thrown.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.To.get -> ExpandedLib.Networks.NodeKey
@@ -535,7 +540,7 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Engaged.get -> bool
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Freewheels(int heading) -> bool
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.From.get -> ExpandedLib.Networks.NodeKey
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Ratio.get -> float
-ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.SetFreewheeling(bool freewheeling) -> void
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.SetFreewheeling(bool freewheeling, float inputSpeed) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Sign.get -> int
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.SlipTorque(float relativeSpeed) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.To.get -> ExpandedLib.Networks.NodeKey
@@ -606,10 +611,14 @@ ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket.Z -> int[]!
 ExpandedLib.Industry.MechanicalPower.MpRunReading
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.get -> float
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading() -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading(float SpeedRadS, float AvailableTorqueNm) -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.Step.get -> long
+ExpandedLib.Industry.MechanicalPower.MpRunReading.Step.init -> void
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading.MpSegmentReading() -> void
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading.MpSegmentReading(float TorqueNm, float RatingNm, float Strain, float SpeedRadS, ExpandedLib.Industry.MechanicalPower.MpShaftSize Size) -> void
@@ -799,8 +808,8 @@ static ExpandedLib.Industry.Machining.MachiningJobRegistry.Contributors.get -> E
 static ExpandedLib.Industry.Machining.MachiningJobRegistry.Shared.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
 static ExpandedLib.Industry.Machining.MachiningJobs.Resolve(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.CollectibleObject?>! collectibles, ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.CuttingMaterialRegistry? materials = null) -> System.Collections.Generic.List<string!>!
 static ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.FullCapNm(ExpandedLib.Industry.MechanicalPower.MpShaftSize size) -> float
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.Build(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim) -> Vintagestory.API.Client.MeshData!
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.WrapAngles(float driverRim, float drivenRim, float centreDistance) -> (float Driver, float Driven)
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.Build(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim, bool crossed = false) -> Vintagestory.API.Client.MeshData!
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.WrapAngles(float driverRim, float drivenRim, float centreDistance, bool crossed = false) -> (float Driver, float Driven)
 static ExpandedLib.Industry.MechanicalPower.BeltPath.Check(Vintagestory.API.Common.IBlockAccessor! accessor, ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b, System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockPos!>! claimed, System.Func<Vintagestory.API.MathTools.BlockPos!, bool>? claimedElsewhere = null) -> string?
 static ExpandedLib.Industry.MechanicalPower.BeltPath.CrossedCells(ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>!
 static ExpandedLib.Industry.MechanicalPower.BeltPath.Footprint(ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>!
@@ -1009,7 +1018,7 @@ ExpandedLib.Industry.Casting.MoldSpec.BoxesPerPiece.get -> Vintagestory.API.Math
 ExpandedLib.Industry.Casting.MoldSpec.PressedBoxes(int pressed) -> Vintagestory.API.MathTools.Cuboidf![]!
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.get -> System.Collections.Generic.List<string!>?
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.set -> void
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim) -> float
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim, bool crossed = false) -> float
 ExpandedLib.Industry.MechanicalPower.BeltRenderer.Drive(System.Func<float>? angleRad, float travelPerRad) -> void
 ExpandedLib.Industry.MechanicalPower.BeltRenderer.Phase.get -> float
 static ExpandedLib.Industry.MechanicalPower.BeltRenderer.Travel(float phase, float fromRad, float toRad, float travelPerRad) -> float
