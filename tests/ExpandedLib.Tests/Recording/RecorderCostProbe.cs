@@ -113,7 +113,14 @@ public sealed class RecorderCostProbe : IDisposable
           900
         );
       _rig.Dirty(RecorderRig.Origin);
-      var water = _rig.ItemEntity(101.5, 65, 200.5, "game:ore-iron", 1, 500 + i);
+      var water = _rig.ItemEntity(
+        101.5,
+        65,
+        200.5,
+        "game:ore-iron",
+        1,
+        500 + i
+      );
       _rig.RaiseSpawned(water);
       _rig.RaiseDespawned(water, EnumDespawnReason.PickedUp);
       _rig.Pass();

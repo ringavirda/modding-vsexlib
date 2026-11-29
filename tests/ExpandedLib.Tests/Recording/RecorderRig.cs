@@ -44,7 +44,9 @@ internal sealed class RecorderRig : IDisposable
     Vital("bodyTemp", "bodytemp", 37);
     World
       .Accessor.GetChunk(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<int>())
-      .Returns(call => ChunkAt(call.ArgAt<int>(0), call.ArgAt<int>(1), call.ArgAt<int>(2)));
+      .Returns(call =>
+        ChunkAt(call.ArgAt<int>(0), call.ArgAt<int>(1), call.ArgAt<int>(2))
+      );
   }
 
   private readonly Dictionary<(int, int, int), IWorldChunk> _chunks = [];
@@ -112,7 +114,10 @@ internal sealed class RecorderRig : IDisposable
   {
     var entity = new EntityItem { EntityId = id };
     entity.Pos.SetPos(x, y, z);
-    entity.Itemstack = new ItemStack(World.GetItem(new AssetLocation(code)) ?? World.RegisterItem(code), count);
+    entity.Itemstack = new ItemStack(
+      World.GetItem(new AssetLocation(code)) ?? World.RegisterItem(code),
+      count
+    );
     return entity;
   }
 

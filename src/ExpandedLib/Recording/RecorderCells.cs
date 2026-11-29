@@ -146,7 +146,11 @@ internal sealed class RecorderCells
   private IEnumerable<(int, int, int)> BoxChunks()
   {
     for (int cx = (origin.X - Reach) >> 5; cx <= (origin.X + Reach) >> 5; cx++)
-    for (int cy = (origin.Y - Below) >> 5; cy <= (origin.Y - Below + Tall - 1) >> 5; cy++)
+    for (
+      int cy = (origin.Y - Below) >> 5;
+      cy <= (origin.Y - Below + Tall - 1) >> 5;
+      cy++
+    )
     for (int cz = (origin.Z - Reach) >> 5; cz <= (origin.Z + Reach) >> 5; cz++)
       yield return (cx, cy, cz);
   }

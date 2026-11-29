@@ -234,10 +234,7 @@ public sealed class RecorderWorldChangeTests : System.IDisposable
     _rig.System.Stop(_rig.Player);
 
     List<JObject> entries = Of("blocks").ToList();
-    Assert.Equal(
-      20000,
-      entries.Sum(e => ((JArray)e["cells"]!).Count)
-    );
+    Assert.Equal(20000, entries.Sum(e => ((JArray)e["cells"]!).Count));
     JObject capped = Assert.Single(entries, e => e["capped"] != null);
     Assert.Equal("recording", (string?)capped["capped"]);
     Assert.Same(capped, entries.Last());
@@ -304,7 +301,9 @@ public sealed class RecorderWorldChangeTests : System.IDisposable
   public void An_item_outside_the_box_writes_nothing()
   {
     _rig.Begin();
-    _rig.RaiseSpawned(_rig.ItemEntity(300.5, 65, 200.5, "game:ore-iron", 1, 78));
+    _rig.RaiseSpawned(
+      _rig.ItemEntity(300.5, 65, 200.5, "game:ore-iron", 1, 78)
+    );
     _rig.Pass();
 
     Assert.Empty(Of("items"));
@@ -337,7 +336,9 @@ public sealed class RecorderWorldChangeTests : System.IDisposable
   public void Touched_only_writes_no_items()
   {
     _rig.Begin("touched");
-    _rig.RaiseSpawned(_rig.ItemEntity(101.5, 65, 200.5, "game:ore-iron", 1, 80));
+    _rig.RaiseSpawned(
+      _rig.ItemEntity(101.5, 65, 200.5, "game:ore-iron", 1, 80)
+    );
     _rig.Pass();
 
     Assert.Empty(Of("items"));

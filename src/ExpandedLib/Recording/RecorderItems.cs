@@ -9,7 +9,10 @@ using Vintagestory.API.Common.Entities;
 namespace ExpandedLib.Recording;
 
 /// <summary>The item entities that spawned or despawned inside a recording's box since the last drain.</summary>
-internal sealed class RecorderItems(RecorderPos origin, System.Func<RecorderPos, bool> inBox)
+internal sealed class RecorderItems(
+  RecorderPos origin,
+  System.Func<RecorderPos, bool> inBox
+)
 {
   private readonly record struct Row(
     bool Spawned,

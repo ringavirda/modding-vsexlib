@@ -61,7 +61,10 @@ internal sealed class RecorderCaps
   public JObject? Truncated()
   {
     if (
-      Blocks.Dropped + Trees.Dropped + Items.Dropped + Networks.Dropped
+      Blocks.Dropped
+        + Trees.Dropped
+        + Items.Dropped
+        + Networks.Dropped
         + UntrackedTrees
       == 0
     )

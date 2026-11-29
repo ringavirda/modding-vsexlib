@@ -246,9 +246,7 @@ internal sealed class ServerRecording
   }
 
   private string BlockCode(int id) =>
-    id == 0
-      ? "air"
-      : api.World.GetBlock(id)?.Code.ToString() ?? "block-" + id;
+    id == 0 ? "air" : api.World.GetBlock(id)?.Code.ToString() ?? "block-" + id;
 
   /// <summary>Notes that the game marked a chunk dirty or loaded it. Safe on any thread.</summary>
   /// <param name="chunk">The chunk's coordinate.</param>
