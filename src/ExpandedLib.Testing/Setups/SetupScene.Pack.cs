@@ -86,11 +86,21 @@ public sealed partial class SetupScene
       return;
     for (int i = construction.CurrentCompletedStage + 1; i <= target; i++)
     {
-      if (
-        construction.Stages[i].Tool is { } tool
-        && !_pack.HeldKeys.Any(k => WildcardUtil.Match(tool, k))
+      foreach (
+        string? tool in new[]
+        {
+          construction.Stages[i].Tool,
+          construction.Stages[i].OffHandTool,
+        }
       )
-        throw Fail(where, $"the pack holds no {tool} for stage {i} of {pin}.");
+        if (
+          tool != null
+          && !_pack.HeldKeys.Any(k => WildcardUtil.Match(tool, k))
+        )
+          throw Fail(
+            where,
+            $"the pack holds no {tool} for stage {i} of {pin}."
+          );
       foreach (
         ExConstructionIngredient need in construction.Stages[i].RequireStacks
           ?? []

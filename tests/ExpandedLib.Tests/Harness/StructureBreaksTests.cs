@@ -267,6 +267,57 @@ public class StructureBreaksTests
     Assert.Equal(4 * (1 + TwoCells.Length), result.Breaks);
   }
 
+  // Fails when a chisel stage is paid with no hammer in the off hand, which the stage refuses.
+  [Fact]
+  public void A_chisel_stage_is_paid_with_a_hammer_in_the_off_hand()
+  {
+    StructureBreaks.Result result = Run(
+      world =>
+      {
+        world.RegisterItem("game:stick");
+        world.RegisterItem("test:chisel").Tool = EnumTool.Chisel;
+        Item hammer = world.RegisterItem("test:hammer");
+        hammer.Tool = EnumTool.Hammer;
+        hammer.StorageFlags |= EnumItemStorageFlags.Offhand;
+      },
+      Mega("chiseled")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.Tool("test:chisel").Require("game:stick", 2))
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.Equal(4 * (1 + TwoCells.Length), result.Breaks);
+  }
+
+  // Fails when a stage's declared off-hand tool is not held, which the stage refuses.
+  [Fact]
+  public void A_stage_with_an_off_hand_tool_is_paid_holding_it()
+  {
+    StructureBreaks.Result result = Run(
+      world =>
+      {
+        world.RegisterItem("game:stick");
+        world.RegisterItem("test:saw");
+        world.RegisterItem("test:vise").StorageFlags |=
+          EnumItemStorageFlags.Offhand;
+      },
+      Mega("offhanded")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s =>
+              s.Tool("test:saw", "test:vise").Require("game:stick", 2)
+            )
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.Equal(4 * (1 + TwoCells.Length), result.Breaks);
+  }
+
   // Fails when Build expects a later stage's {metal} unfilled: the refund names the stored metal.
   [Fact]
   public void A_later_stage_taking_the_stored_metal_refunds_that_metal()

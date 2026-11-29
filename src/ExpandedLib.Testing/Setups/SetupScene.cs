@@ -609,15 +609,35 @@ public sealed partial class SetupScene : IDisposable
       }
     if (drawn != null)
       Draw(where, drawn, 1);
+    ItemStack? offHand;
+    string? offDrawn;
+    try
+    {
+      offHand = SetupTools.OffHand(
+        World.World,
+        rcc.Stages[stage],
+        tool,
+        _pack,
+        out offDrawn
+      );
+    }
+    catch (InvalidOperationException e)
+    {
+      Give(tool);
+      throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
+    }
+    if (offDrawn != null)
+      Draw(where, offDrawn, 1);
     bool answered = ClickStage(
       where,
       pos,
       supply,
       tool,
-      0,
+      offHand,
       out ItemStack? toolLeft
     );
     Give(toolLeft);
+    Give(offHand);
     if (rcc.CurrentCompletedStage == stage)
       return;
     string given = string.Join(
@@ -628,8 +648,14 @@ public sealed partial class SetupScene : IDisposable
       where,
       $"stage {stage} of {Describe(pos)} was not built: OnBlockInteractStart answered {answered} with {(given.Length == 0 ? "nothing" : given)} in the hotbar"
         + (
-          tool == null ? "." : $" and {tool.Collectible.Code} in the main hand."
+          tool == null ? "" : $" and {tool.Collectible.Code} in the main hand"
         )
+        + (
+          offHand == null
+            ? ""
+            : $" and {offHand.Collectible.Code} in the off hand"
+        )
+        + "."
     );
   }
 
@@ -638,13 +664,15 @@ public sealed partial class SetupScene : IDisposable
     BlockPos pos,
     List<ItemStack> supply,
     ItemStack? tool,
-    double seconds,
+    ItemStack? offHand,
     out ItemStack? toolLeft
   )
   {
     toolLeft = null;
     InventoryGeneric hotbar = Player.Hotbar;
-    if (supply.Count > hotbar.Count - (tool == null ? 0 : 1))
+    if (
+      supply.Count > hotbar.Count - (tool == null ? 0 : 1) - (offHand == null ? 0 : 1)
+    )
       throw Fail(
         where,
         $"a stage of {Describe(pos)} asks for {supply.Count} stacks and the hotbar has {hotbar.Count} slots."
@@ -659,13 +687,14 @@ public sealed partial class SetupScene : IDisposable
       hotbar[i].Itemstack = laid[i];
     try
     {
+      Player.HoldOffHand(offHand);
       return Player.Interact(
         pos,
         null,
         false,
         false,
         false,
-        (float)seconds,
+        0f,
         BlockFacing.SOUTH,
         null
       );

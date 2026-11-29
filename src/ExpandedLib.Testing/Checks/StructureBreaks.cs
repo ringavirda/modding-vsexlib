@@ -1104,7 +1104,10 @@ public static class StructureBreaks
     }
     try
     {
-      payer.Hold(ToolFor(world, pattern, stage));
+      ItemStack tool = ToolFor(world, pattern, stage);
+      payer.Hold(tool);
+      if (OffHandFor(world, rcc.Stages[stage], stage, tool) is { } offHand)
+        payer.HoldOffHand(offHand);
       behavior.OnBlockInteractStart(
         world.World,
         payer.Player,
@@ -1115,8 +1118,27 @@ public static class StructureBreaks
     finally
     {
       payer.Hold(null);
+      payer.HoldOffHand(null);
     }
   }
+
+  private static ItemStack? OffHandFor(
+    TestWorld world,
+    ExConstructionStage stage,
+    int index,
+    ItemStack tool
+  ) =>
+    stage.OffHandTool is { } pattern
+      ? ToolFor(world, pattern, index)
+      : tool.Collectible.Tool == EnumTool.Chisel
+        ? world
+          .World.Collectibles.Where(c => c?.Tool == EnumTool.Hammer)
+          .Select(c => new ItemStack(c))
+          .FirstOrDefault()
+          ?? throw new InvalidOperationException(
+            "a chisel stage takes a hammer in the off hand and the world holds none"
+          )
+        : null;
 
   private static ItemStack ToolFor(
     TestWorld world,

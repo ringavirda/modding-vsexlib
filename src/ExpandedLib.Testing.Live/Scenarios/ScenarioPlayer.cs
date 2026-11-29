@@ -842,7 +842,7 @@ internal sealed class ScenarioPlayer : IHandRelease {
     BlockFacing face,
     IReadOnlyList<ItemStack> supply,
     out string left
-  ) => Construct(at, face, supply, null, 0, out left, out _);
+  ) => Construct(at, face, supply, null, null, out left, out _);
 
   /// <summary>As <see cref="SetupConstruction.Lay"/>.</summary>
   internal static ItemStack?[] Lay(
@@ -854,25 +854,29 @@ internal sealed class ScenarioPlayer : IHandRelease {
 
   /// <summary>As the plain <see cref="Construct(BlockPos, BlockFacing, IReadOnlyList{ItemStack}, out string)"/>,
   /// with <paramref name="tool"/> in the active slot and the supply in the other slots, or the first
-  /// supply stack in the active slot when there is no tool; when the click
-  /// begins a hold, one step at <paramref name="seconds"/> and the stop follow it.</summary>
+  /// supply stack in the active slot when there is no tool, and <paramref name="offHand"/> in the off
+  /// hand.</summary>
   /// <param name="tool">The stack the main hand holds, or null for an empty hand.</param>
-  /// <param name="seconds">The seconds the hold runs when the click begins one; 0 for a plain click.</param>
+  /// <param name="offHand">The stack the off hand holds, or null for an empty one.</param>
   /// <param name="toolLeft">What the active slot held after the click: the tool as worn, or null when it
   /// broke or there was none.</param>
-  /// <exception cref="InvalidOperationException">More stacks than hotbar slots besides the active one.</exception>
+  /// <exception cref="InvalidOperationException">More stacks than hotbar slots besides the active one and the off hand's.</exception>
+  /// <exception cref="StepFailure">The game's off-hand slot refuses <paramref name="offHand"/>.</exception>
   public bool Construct(
     BlockPos at,
     BlockFacing face,
     IReadOnlyList<ItemStack> supply,
     ItemStack? tool,
-    double seconds,
+    ItemStack? offHand,
     out string left,
     out ItemStack? toolLeft
   ) {
     IInventory hotbar = Player.InventoryManager.GetHotbarInventory();
     ItemSlot hand = Player.InventoryManager.ActiveHotbarSlot;
-    if (supply.Count > hotbar.Count - (tool == null ? 0 : 1))
+    if (
+      supply.Count
+      > hotbar.Count - (tool == null ? 0 : 1) - (offHand == null ? 0 : 1)
+    )
       throw new InvalidOperationException(
         $"a stage asks for {supply.Count} stacks and the hotbar has {hotbar.Count} slots."
       );
@@ -889,6 +893,7 @@ internal sealed class ScenarioPlayer : IHandRelease {
       ItemStack?[] laid = Lay(hotbar.Count, handIndex, supply, tool);
       for (int i = 0; i < hotbar.Count; i++)
         hotbar[i].Itemstack = laid[i];
+      LiveOffHand.Put(Player.InventoryManager.OffhandHotbarSlot, offHand);
       var selection = new BlockSelection {
         Position = at.Copy(),
         Face = face,
@@ -897,10 +902,6 @@ internal sealed class ScenarioPlayer : IHandRelease {
       Block block = _server.BlockAccessor.GetBlock(at);
       bool answered = block.OnBlockInteractStart(_server, Player, selection);
       _server.EventManager.TriggerDidUseBlock(Player, selection);
-      if (answered && seconds > 0) {
-        block.OnBlockInteractStep((float)seconds, _server, Player, selection);
-        block.OnBlockInteractStop((float)seconds, _server, Player, selection);
-      }
       string[] held =
       [
         .. hotbar
@@ -913,6 +914,7 @@ internal sealed class ScenarioPlayer : IHandRelease {
     } finally {
       foreach (ItemSlot slot in hotbar)
         slot.Itemstack = null;
+      Player.InventoryManager.OffhandHotbarSlot.Itemstack = null;
       Park();
     }
   }
