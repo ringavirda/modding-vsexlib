@@ -649,9 +649,8 @@ public class StructureBreaksTests
     Assert.Empty(result.Failures);
   }
 
-  // Fails when the offer stores the paid variant under storeWildCard instead of storeAs, or reads
-  // its group by the stored key: the next stage's {brick} is then never filled, or the mixed
-  // payment is not offered and refused.
+  // Fails when the offer stores the paid variant under storeWildCard instead of storeAs: the next
+  // stage's {brick} is never filled.
   [Fact]
   [PlantedDefect(typeof(StructureBreaks), nameof(StructureBreaks.Run))]
   public void A_storeAs_stage_is_paid_under_its_stored_key_and_refuses_two_variants()
