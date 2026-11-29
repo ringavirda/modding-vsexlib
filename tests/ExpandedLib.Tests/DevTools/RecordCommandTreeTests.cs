@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using ExpandedLib.DevTools;
 using ExpandedLib.Recording;
 using ExpandedLib.Testing;
@@ -140,6 +141,21 @@ public sealed class RecordCommandTreeTests
     {
       PlayRecorderModSystem.Allowed = saved;
     }
+  }
+
+  // Fails when a RecorderLang constant differs from the generated key of the same name.
+  [Fact]
+  public void The_recorder_keys_are_the_generated_exlib_keys()
+  {
+    var own = typeof(RecorderLang).GetFields(
+      BindingFlags.Static | BindingFlags.NonPublic
+    );
+    Assert.NotEmpty(own);
+    foreach (FieldInfo field in own)
+      Assert.Equal(
+        typeof(ExlibLang).GetField(field.Name)!.GetRawConstantValue(),
+        field.GetRawConstantValue()
+      );
   }
 }
 #endif
