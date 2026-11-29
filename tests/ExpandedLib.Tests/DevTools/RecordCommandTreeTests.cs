@@ -124,8 +124,9 @@ public sealed class RecordCommandTreeTests
     Func<bool> saved = PlayRecorderModSystem.Allowed;
     try
     {
-      PlayRecorderModSystem.Allowed = () => false;
+      PlayRecorderModSystem.Allowed = () => true;
       new PlayRecorderModSystem().StartServerSide(world.Api);
+      PlayRecorderModSystem.Allowed = () => false;
       TextCommandCallingArgs args = Called();
       args.Caller = new Caller { Player = Substitute.For<IServerPlayer>() };
       args.Parsers = [Substitute.For<ICommandArgumentParser>()];
