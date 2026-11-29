@@ -319,7 +319,10 @@ public sealed class CraftSequenceTests
 
     Assert.Equal(["iiex:plate-*", "iiex:rod"], sequence.Steps[0].Uses);
     Assert.Equal("iiex:blank-turned", sequence.Steps[1].Draws);
-    Assert.Equal([false, true, true, false], sequence.Steps.Select(s => s.Cuts));
+    Assert.Equal(
+      [false, true, true, false],
+      sequence.Steps.Select(s => s.Cuts)
+    );
     Assert.Equal("iiex:metalbit-iron", sequence.Chips);
   }
 
@@ -360,11 +363,7 @@ public sealed class CraftSequenceTests
     "",
     "names a blank 'uses' entry"
   )]
-  [InlineData(
-    """{ "tool": "x", "draws": " " }""",
-    "",
-    "names a blank 'draws'"
-  )]
+  [InlineData("""{ "tool": "x", "draws": " " }""", "", "names a blank 'draws'")]
   [InlineData(
     """{ "tool": "x" }""",
     """, "chips": " " """,
@@ -397,12 +396,17 @@ public sealed class CraftSequenceTests
   public void A_cutting_step_is_accepted_with_a_byproduct_or_chips()
   {
     CraftSequence shed = Assert.Single(
-      Assert.Single(
-        Parse(
-          out List<string> errors,
-          ShaftHand.Replace("\"seconds\": 2,", "\"seconds\": 2, \"cuts\": true,")
+      Assert
+        .Single(
+          Parse(
+            out List<string> errors,
+            ShaftHand.Replace(
+              "\"seconds\": 2,",
+              "\"seconds\": 2, \"cuts\": true,"
+            )
+          )
         )
-      ).Sequences
+        .Sequences
     );
 
     Assert.Empty(errors);
