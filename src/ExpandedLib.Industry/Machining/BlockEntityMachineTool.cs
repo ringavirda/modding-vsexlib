@@ -547,7 +547,7 @@ public abstract class BlockEntityMachineTool
   }
 
   private void OnSlotModified(int slot) {
-    if (slot == WorkSlot && SyncPiece())
+    if (slot == WorkSlot ? SyncPiece() : slot is ToolSlot or ChipsSlot)
       MarkDirty(true);
   }
 
@@ -737,6 +737,29 @@ public abstract class BlockEntityMachineTool
       ?? kindCode;
   }
 
+  /// <summary>Why this machine will not take <paramref name="stack"/> to work: no machine works it, or the steps and machines that do.</summary>
+  /// <param name="stack">The piece offered for mounting.</param>
+  /// <returns>The no-job or elsewhere line, or null when the block names no kind or one of its steps offers a job for the piece.</returns>
+  public string? RefusalOf(ItemStack stack) {
+    if (Kind is not { } kind)
+      return null;
+    string code = stack.Collectible.Code.ToString();
+    return kind.Steps.Any(step => OfferedJobs(kind, step.Step, code).Count > 0)
+      ? null
+      : NoJobLine(stack);
+  }
+
+  private string NoJobLine(ItemStack held) {
+    IReadOnlyList<string> worked = WorkedAt(held.Collectible.Code.ToString());
+    return worked.Count == 0
+      ? Lang.Get("exlib:machine-tool-info-nojob", held.GetName())
+      : Lang.Get(
+        "exlib:machine-tool-info-elsewhere",
+        held.GetName(),
+        string.Join("; ", worked)
+      );
+  }
+
   /// <summary>The block-info line for the mounted piece: the step and its percent, why the machine will not cut it, or where it is worked.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
   /// when none is fitted, and the feed control held on a held kind.</summary>
@@ -754,16 +777,8 @@ public abstract class BlockEntityMachineTool
         : null;
 
     (MachiningJob? job, MachineKindStep? step) = CurrentJob();
-    if (job is null || step is null) {
-      IReadOnlyList<string> worked = WorkedAt(held.Collectible.Code.ToString());
-      return worked.Count == 0
-        ? Lang.Get("exlib:machine-tool-info-nojob", held.GetName())
-        : Lang.Get(
-          "exlib:machine-tool-info-elsewhere",
-          held.GetName(),
-          string.Join("; ", worked)
-        );
-    }
+    if (job is null || step is null)
+      return NoJobLine(held);
 
     MachineCutVerdict verdict = _running
       ? _verdict

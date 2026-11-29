@@ -266,6 +266,68 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.True(host.Dirtied.Contains(true), "tick sees the swap");
   }
 
+  // Fails when a change to the tool slot is not sent to the client.
+  [Fact]
+  public void A_tool_slot_change_syncs_to_the_client() {
+    Host host = Machine(tool: false);
+    host.Dirtied.Clear();
+
+    host.Inventory[BlockEntityMachineTool.ToolSlot].Itemstack = new ItemStack(
+      _cutter
+    );
+    host.Inventory[BlockEntityMachineTool.ToolSlot].MarkDirty();
+
+    Assert.Contains(true, host.Dirtied);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+    Host twin = Machine(tool: false);
+    twin.FromTreeAttributes(tree, _w.World);
+    Assert.False(twin.Inventory[BlockEntityMachineTool.ToolSlot].Empty);
+  }
+
+  // Fails when taking the chips is not sent to the client.
+  [Fact]
+  public void Taking_chips_syncs_to_the_client() {
+    Host host = Machine();
+    host.Inventory[BlockEntityMachineTool.ChipsSlot].Itemstack = new ItemStack(
+      _chips,
+      4
+    );
+    host.Dirtied.Clear();
+
+    host.Inventory[BlockEntityMachineTool.ChipsSlot].Itemstack = null;
+    host.Inventory[BlockEntityMachineTool.ChipsSlot].MarkDirty();
+
+    Assert.Contains(true, host.Dirtied);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+    Host twin = Machine();
+    twin.Inventory[BlockEntityMachineTool.ChipsSlot].Itemstack = new ItemStack(
+      _chips,
+      4
+    );
+    twin.FromTreeAttributes(tree, _w.World);
+    Assert.True(twin.Inventory[BlockEntityMachineTool.ChipsSlot].Empty);
+  }
+
+  // Fails when RefusalOf answers null for a piece no step offers a job for, or a line for one that has a job.
+  [Fact]
+  public void RefusalOf_names_a_piece_no_job_takes() {
+    Host host = Machine(piece: "");
+
+    Assert.Null(
+      host.RefusalOf(
+        new ItemStack(_w.GetItem(new AssetLocation("test:blank"))!)
+      )
+    );
+    Assert.Contains(
+      "machine-tool-info-nojob",
+      host.RefusalOf(
+        new ItemStack(_w.GetItem(new AssetLocation("test:other"))!)
+      )
+    );
+  }
+
   private double OneSecond => 24660d / Joules;
 
   // Fails when the cut tick ignores the holds: a lapsed hold goes on cutting.
