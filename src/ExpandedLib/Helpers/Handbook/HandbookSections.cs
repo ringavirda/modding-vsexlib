@@ -115,13 +115,13 @@ internal static class HandbookSections
             Quantity = totals[at].Quantity + ing.Quantity,
           };
       }
-      foreach (ExConstructionToolStep step in stages[i].ToolSteps)
-        if (step.Tool != null)
+      foreach (string? tool in new[] { stages[i].Tool, stages[i].OffHandTool })
+        if (tool != null)
           items.Add(
             new TextPart(
               Lang.Get(
                   ExlibLang.ConstructionInfoTool,
-                  ExRightClickConstruction.ToolKindName(world, step.Tool)
+                  ExRightClickConstruction.ToolKindName(world, tool)
                 )
                 .Trim()
             )

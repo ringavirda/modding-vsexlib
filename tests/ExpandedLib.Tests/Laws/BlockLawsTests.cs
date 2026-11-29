@@ -1735,7 +1735,7 @@ public class BlockLawsTests {
           .Behavior("BlockEntityInteract")
           .Construction(c =>
             c.Stage(s => s.Require("test:peg", 1))
-              .Stage(s => s.Tool("test:chisel", 2).Require("test:peg", 2))
+              .Stage(s => s.Tool("test:chisel").Require("test:peg", 2))
           )
       ),
       "test"

@@ -58,12 +58,6 @@ internal static class ConstructionWalk {
     }
   }
 
-  /// <summary>As <see cref="SetupConstruction.HoldSeconds"/>.</summary>
-  public static double HoldSeconds(
-    ExConstructionToolStep step,
-    ItemStack? tool
-  ) => SetupConstruction.HoldSeconds(step, tool);
-
   private static string HandText(ItemStack? tool) =>
     tool == null
       ? "tool broke"
@@ -87,14 +81,13 @@ internal static class ConstructionWalk {
     ItemStack? ToolLeft
   );
 
-  /// <summary>Pays stage <paramref name="stage"/> of <paramref name="rcc"/> with one click per tool step,
-  /// holding each step's tool for the seconds its hits take, and a single plain click when the stage
-  /// names no tool; stops as soon as the stage is built.</summary>
+  /// <summary>Pays stage <paramref name="stage"/> of <paramref name="rcc"/> with one click, the stage's
+  /// tool in the main hand when it names one.</summary>
   /// <param name="label">Names the stage for the pack when a tool cannot be had.</param>
   /// <param name="supply">The stage's materials, put in the hotbar for every click.</param>
-  /// <param name="click">Makes one click with the supply, the tool in the main hand and the seconds held.</param>
+  /// <param name="click">Makes one click with the supply, the tool in the main hand and 0 seconds held.</param>
   /// <returns>The last click made.</returns>
-  /// <exception cref="StepFailure">A step's tool is not in the pack and not loaded.</exception>
+  /// <exception cref="StepFailure">The stage's tool is not in the pack and not loaded.</exception>
   internal static StagePayment Pay(
     ScenarioContext ctx,
     ExRightClickConstruction rcc,
@@ -103,24 +96,9 @@ internal static class ConstructionWalk {
     List<ItemStack> supply,
     System.Func<List<ItemStack>, ItemStack?, double, StageClick> click
   ) {
-    ExConstructionToolStep[] steps = rcc.Stages[stage].ToolSteps;
-    ItemStack? tool = null;
-    StageClick last = new(false, "", null);
-    for (int step = 0; step < Math.Max(1, steps.Length); step++) {
-      tool = PackLedger.Tool(
-        ctx,
-        label,
-        steps.Length == 0 ? null : steps[step].Tool
-      );
-      last = click(
-        supply,
-        tool,
-        steps.Length == 0 ? 0 : HoldSeconds(steps[step], tool)
-      );
-      PackLedger.Give(ctx, last.ToolLeft);
-      if (rcc.CurrentCompletedStage == stage)
-        break;
-    }
+    ItemStack? tool = PackLedger.Tool(ctx, label, rcc.Stages[stage].Tool);
+    StageClick last = click(supply, tool, 0);
+    PackLedger.Give(ctx, last.ToolLeft);
     return new StagePayment(last.Answered, last.Left, tool, last.ToolLeft);
   }
 

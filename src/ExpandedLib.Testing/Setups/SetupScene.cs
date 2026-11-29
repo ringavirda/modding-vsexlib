@@ -596,38 +596,23 @@ public sealed partial class SetupScene : IDisposable
     List<ItemStack> supply
   )
   {
-    ExConstructionToolStep[] steps = rcc.Stages[stage].ToolSteps;
-    bool answered = false;
     ItemStack? tool = null;
-    for (int step = 0; step < Math.Max(1, steps.Length); step++)
-    {
-      tool = null;
-      string? drawn = null;
-      if (steps.Length > 0 && steps[step].Tool is { } pattern)
-        try
-        {
-          tool = SetupTools.Held(World.World, pattern, _pack, out drawn);
-        }
-        catch (InvalidOperationException e)
-        {
-          throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
-        }
-      if (drawn != null)
-        Draw(where, drawn, 1);
-      answered = ClickStage(
-        where,
-        pos,
-        supply,
-        tool,
-        steps.Length == 0
-          ? 0
-          : SetupConstruction.HoldSeconds(steps[step], tool),
-        out ItemStack? toolLeft
-      );
-      Give(toolLeft);
-      if (rcc.CurrentCompletedStage == stage)
-        return;
-    }
+    string? drawn = null;
+    if (rcc.Stages[stage].Tool is { } pattern)
+      try
+      {
+        tool = SetupTools.Held(World.World, pattern, _pack, out drawn);
+      }
+      catch (InvalidOperationException e)
+      {
+        throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
+      }
+    if (drawn != null)
+      Draw(where, drawn, 1);
+    bool answered = ClickStage(where, pos, supply, tool, 0, out ItemStack? toolLeft);
+    Give(toolLeft);
+    if (rcc.CurrentCompletedStage == stage)
+      return;
     string given = string.Join(
       ", ",
       supply.Select(s => $"{s.Collectible.Code} x {s.StackSize}")

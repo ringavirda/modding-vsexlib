@@ -127,9 +127,9 @@ public class ConstructionInfoTests {
     Assert.Contains("rod-steel", (string)line[1]);
   }
 
-  // Fails when the tool lines start at the first tool step instead of at StepsPaid.
+  // Fails when the tool line names the stage's tool and an off-hand tool is not listed after it.
   [Fact]
-  public void Tool_lines_start_at_the_steps_paid() {
+  public void An_off_hand_tool_gets_its_own_line_after_the_tool() {
     TestWorld world = MetalWorld();
     ExRightClickConstruction rcc = Rcc(Construction(world));
     rcc.Stages = new[]
@@ -137,8 +137,8 @@ public class ConstructionInfoTests {
       new ExConstructionStage(),
       new ExConstructionStage
       {
-        Tool = "game:hammer-*",
-        Steps = new[] { new ExConstructionToolStep { Tool = "game:saw-*" } },
+        Tool = "game:saw-*",
+        OffHandTool = "game:hammer-*",
       },
       new ExConstructionStage(),
     };
@@ -148,6 +148,8 @@ public class ConstructionInfoTests {
 
     object[] line = Assert.Single(Calls(ExlibLang.ConstructionInfoTool));
     Assert.Equal("exlib:construction-toolkind-saw", line[0]);
+    object[] off = Assert.Single(Calls(ExlibLang.ConstructionInfoOffhand));
+    Assert.Equal("exlib:construction-toolkind-hammer", off[0]);
   }
 
   private static string ToolLineArgument(string pattern) {
@@ -159,7 +161,7 @@ public class ConstructionInfoTests {
       new ExConstructionStage(),
       new ExConstructionStage
       {
-        Steps = new[] { new ExConstructionToolStep { Tool = pattern } },
+        Tool = pattern,
       },
       new ExConstructionStage(),
     };

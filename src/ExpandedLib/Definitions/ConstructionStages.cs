@@ -133,41 +133,29 @@ public sealed class ConstructionStage {
     return this;
   }
 
-  /// <summary>Makes this stage a tool stage: the player holds <paramref name="tool"/> in the main hand
-  /// and right-click, and the stage is built at the last of <paramref name="hits"/> swings, which take
-  /// the materials; each step wears its tool at its last swing. The first call sets <c>tool</c>,
-  /// <c>hits</c>, <c>animation</c> and <c>sound</c>; each later call appends a step to <c>steps</c>,
-  /// paid after the earlier ones, so the stage is built at the last swing of the last call.</summary>
+  /// <summary>Makes this stage a tool stage: a click with <paramref name="tool"/> in the main hand pays
+  /// it, takes the materials and wears the tool once. Sets <c>tool</c>, <c>offHandTool</c> and
+  /// <c>sound</c>.</summary>
   /// <param name="tool">Item code the main-hand stack must match, wildcards allowed.</param>
-  /// <param name="hits">Finished swings the stage takes, 1 or more.</param>
-  /// <param name="animation">Entity animation code played at each swing; null for the tool's default.</param>
-  /// <param name="sound">Asset path of the sound played at each strike; null for the tool's default.</param>
-  /// <exception cref="ArgumentOutOfRangeException"><paramref name="hits"/> is below 1.</exception>
+  /// <param name="offHand">Item code the off-hand stack must match, wildcards allowed; null for the
+  /// default, any hammer when <paramref name="tool"/> is a chisel and nothing otherwise.</param>
+  /// <param name="sound">Asset path of the sound played when the stage is paid; null for the tool's
+  /// default.</param>
+  /// <exception cref="InvalidOperationException">The stage already names a tool.</exception>
   public ConstructionStage Tool(
     string tool,
-    int hits = ExConstructionStage.DefaultHits,
-    string? animation = null,
+    string? offHand = null,
     string? sound = null
   ) {
-    if (hits < 1)
-      throw new ArgumentOutOfRangeException(
-        nameof(hits),
-        hits,
-        "A tool stage takes at least one hit."
+    if (_stage["tool"] != null)
+      throw new InvalidOperationException(
+        $"A stage names one tool; '{(string?)_stage["tool"]}' is set and '{tool}' follows."
       );
-    var step = new JObject { ["tool"] = tool, ["hits"] = hits };
-    if (animation != null)
-      step["animation"] = animation;
+    _stage["tool"] = tool;
+    if (offHand != null)
+      _stage["offHandTool"] = offHand;
     if (sound != null)
-      step["sound"] = sound;
-    if (_stage["tool"] == null) {
-      foreach (JProperty property in step.Properties())
-        _stage[property.Name] = property.Value;
-    } else {
-      if (_stage["steps"] is not JArray steps)
-        _stage["steps"] = steps = new JArray();
-      steps.Add(step);
-    }
+      _stage["sound"] = sound;
     return this;
   }
 
