@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ExpandedLib.DevTools;
-using ExpandedLib.Recording;
 using ExpandedLib.Testing;
 using NSubstitute;
 using Vintagestory.API.Common;

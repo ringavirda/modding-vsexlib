@@ -1,7 +1,7 @@
 #if GAME_GE_1_22
 using System.Collections.Generic;
 using System.Linq;
-using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Common;

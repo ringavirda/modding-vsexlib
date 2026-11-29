@@ -8,6 +8,7 @@ using ExpandedLib.Config;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
 using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Client;

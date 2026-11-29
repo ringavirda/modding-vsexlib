@@ -35,7 +35,7 @@ public class ExpandedLibModSystem : ModSystem {
 
   public override void Start(ICoreAPI api) {
 #if GAME_GE_1_22
-    Recording.PlayRecorderModSystem.Allowed = () =>
+    DevTools.PlayRecorderModSystem.Allowed = () =>
       ExlibValues.AllowPlayRecorder;
 #endif
 

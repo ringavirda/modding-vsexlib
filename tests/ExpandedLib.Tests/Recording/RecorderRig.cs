@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using ExpandedLib.Registries;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;

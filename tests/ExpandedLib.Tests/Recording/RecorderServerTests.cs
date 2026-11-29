@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -479,8 +479,8 @@ public sealed class RecorderServerTests : IDisposable
     ((IServerWorldAccessor)_world.Api.World).WorldName.Returns<string>(_ =>
       throw new InvalidOperationException("no world")
     );
-    var pending = new ExpandedLib.Registries.RecordPending();
-    ExpandedLib.Registries.RecordSubCommand.DispatchStart(
+    var pending = new ExpandedLib.DevTools.RecordPending();
+    ExpandedLib.DevTools.RecordSubCommand.DispatchStart(
       _system,
       pending,
       _player,
@@ -491,7 +491,7 @@ public sealed class RecorderServerTests : IDisposable
     );
 
     TextCommandResult result =
-      ExpandedLib.Registries.RecordSubCommand.DispatchStart(
+      ExpandedLib.DevTools.RecordSubCommand.DispatchStart(
         _system,
         pending,
         _player,

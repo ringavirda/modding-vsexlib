@@ -9,6 +9,7 @@ using Vintagestory.API.MathTools;
 using Xunit;
 #if GAME_GE_1_22
 using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 #endif
 
 namespace ExpandedLib.Tests;

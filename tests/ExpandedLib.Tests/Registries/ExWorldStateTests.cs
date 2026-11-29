@@ -88,7 +88,7 @@ public class ExWorldStateTests {
       "the diagram a station's match is marked with, set and restored around that match",
     ["ExpandedLib.Config.ExConfigChanges.Changed"] =
       "the handlers of the recordings running, each removed when its session is disposed",
-    ["ExpandedLib.Recording.RecorderClientSettings.Table"] =
+    ["ExpandedLib.DevTools.RecorderClientSettings.Table"] =
       "the settings keys a recording reads, constant",
     ["ExpandedLib.Catalogues.ProcessRouteLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessRouteLoader.StageKeys"] = SchemaKeys,
@@ -109,7 +109,7 @@ public class ExWorldStateTests {
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
     ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
     ["ExpandedLib.Recording.PlacingProjections.Tables"] = WeakByWorld,
-    ["ExpandedLib.Recording.PlayRecorderModSystem.<Allowed>k__BackingField"] =
+    ["ExpandedLib.DevTools.PlayRecorderModSystem.<Allowed>k__BackingField"] =
       "set by ExpandedLibModSystem.Start on every load, before any command runs, to read the config value",
     ["ExpandedLib.Blocks.ControlBoxes.Tables"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Principals"] = WeakByWorld,
