@@ -1,7 +1,9 @@
 #if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using ExpandedLib.DevTools;
 using ExpandedLib.Recording;
 using Newtonsoft.Json.Linq;
@@ -249,6 +251,28 @@ public sealed class RecordingProvidersTests : IDisposable
       entry.Properties().Select(p => p.Name)
     );
     Assert.Equal(3, (int?)entry["value"]);
+  }
+
+  // Fails when a server entry's costMs counts the wait in the queue until the drain.
+  [Fact]
+  public void A_queued_entry_cost_leaves_out_the_wait_for_the_drain()
+  {
+    IRecordingSink? held = null;
+    RecordingProviders.Add(
+      _rig.World.Api,
+      new Entries(sink =>
+      {
+        held = sink;
+        return new Session(() => { });
+      })
+    );
+    _rig.Begin();
+
+    held!.Write("probe", new JObject(), Stopwatch.GetTimestamp());
+    Thread.Sleep(50);
+    _rig.Pass();
+
+    Assert.True((double)_rig.Last("probe")["costMs"]! < 25);
   }
 
   // Fails when the sink accepts an empty kind, a null body or a field it writes itself.

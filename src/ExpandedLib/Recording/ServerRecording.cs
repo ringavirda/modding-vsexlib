@@ -65,7 +65,14 @@ internal sealed class ServerRecording
       RecordingSessions.CheckWrite(kind, fields);
       if (Closed)
         return;
-      owner.written.Enqueue((kind, fields, owner.Now, started));
+      owner.written.Enqueue(
+        (
+          kind,
+          fields,
+          owner.Now,
+          started != 0 ? Stopwatch.GetElapsedTime(started) : TimeSpan.Zero
+        )
+      );
     }
   }
 
@@ -79,7 +86,7 @@ internal sealed class ServerRecording
     string Kind,
     JObject Fields,
     long T,
-    long Started
+    TimeSpan Spent
   )> written = new();
   private readonly Sink sink;
   private RecordingSessions sessions;
@@ -533,12 +540,7 @@ internal sealed class ServerRecording
       var entry = new JObject { ["kind"] = queued.Kind, ["t"] = queued.T };
       foreach (JProperty field in queued.Fields.Properties())
         entry[field.Name] = field.Value;
-      Send(
-        entry,
-        queued.Started != 0
-          ? Stopwatch.GetElapsedTime(queued.Started)
-          : timer.Elapsed
-      );
+      Send(entry, queued.Spent + timer.Elapsed);
     }
     while (logs.TryDequeue(out QueuedLog line))
     {
