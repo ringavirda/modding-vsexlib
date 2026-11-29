@@ -151,6 +151,27 @@ public sealed class RecorderWorldChangeTests : System.IDisposable
   }
 
   [Fact]
+  public void A_cell_below_the_box_in_a_neighbouring_chunk_writes_nothing()
+  {
+    _rig.Begin();
+    foreach (
+      BlockPos at in new BlockPos[]
+      {
+        new(83, 64, 200),
+        new(100, 55, 200),
+        new(100, 64, 183),
+      }
+    )
+    {
+      _rig.Put(at, "game:rock-granite", 901);
+      _rig.Dirty(at);
+    }
+    _rig.Pass();
+
+    Assert.Empty(Of("blocks"));
+  }
+
+  [Fact]
   public void An_entry_holds_256_cells_and_counts_the_rest_once()
   {
     _rig.Begin();
@@ -158,6 +179,7 @@ public sealed class RecorderWorldChangeTests : System.IDisposable
       _rig.Put(Grid(i), "game:rock-granite", 901);
     _rig.Dirty(A);
     _rig.Pass();
+    _rig.Dirty(A);
     _rig.Pass();
 
     JObject entry = Assert.Single(Of("blocks"));
