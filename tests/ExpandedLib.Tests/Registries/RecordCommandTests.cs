@@ -1,19 +1,21 @@
 using System;
+using System.Linq;
 using ExpandedLib.Recording;
 using ExpandedLib.Registries;
 using NSubstitute;
 using Vintagestory.API.Common;
+using Vintagestory.API.Server;
 using Xunit;
 
 namespace ExpandedLib.Tests;
 
-/// <summary>Pins <c>/exmod record</c> and <c>.exmod record</c>: the prompt carries both links, a choice begins
-/// only after a prompt, the switch refuses the server command alone, a second start is refused, and a command
-/// of the other kind names the right one. Fails when the switch check in the server <c>DispatchStart</c> is skipped.</summary>
+/// <summary>Pins <c>/exmod record</c> and <c>.exmod record</c>: only a survival player without controlserver is
+/// prompted and their choice begins only after the prompt; the switch refuses the server command alone, a second
+/// start is refused, and a command of the other kind names the right one. Fails when the switch check in the
+/// server <c>DispatchStart</c> is skipped.</summary>
 public sealed class RecordCommandTests : IDisposable {
   private readonly RecorderRig _rig = new();
   private readonly RecordPending _pending = new();
-  private readonly RecordPending _clientPending = new();
 
   public void Dispose() => _rig.Dispose();
 
@@ -32,14 +34,13 @@ public sealed class RecordCommandTests : IDisposable {
       "en"
     );
 
-  private TextCommandResult ClientStart(string? choice, long nowMs = 0) =>
-    RecordClientSubCommand.DispatchStart(
-      _rig.System,
-      _clientPending,
-      choice,
-      nowMs,
-      "en"
-    );
+  private TextCommandResult ClientStart() =>
+    RecordClientSubCommand.DispatchStart(_rig.System, "en");
+
+  private void PlayerIs(EnumGameMode mode, bool controlserver) {
+    _rig.Player.WorldData.CurrentGameMode.Returns(mode);
+    _rig.Player.HasPrivilege(Privilege.controlserver).Returns(controlserver);
+  }
 
   private void StartClientHalf() {
     (
@@ -65,17 +66,65 @@ public sealed class RecordCommandTests : IDisposable {
     Assert.False(_rig.System.IsRecording(_rig.Player));
   }
 
+  // Fails when the creative half of MustBeAsked is dropped.
   [Fact]
-  public void The_client_prompt_links_run_the_dot_command() {
+  public void A_creative_player_starts_at_once_with_everything() {
+    PlayerIs(EnumGameMode.Creative, controlserver: false);
+
+    TextCommandResult result = ServerStart(null);
+
+    Assert.Contains("command-record-started-all", result.StatusMessage);
+    Assert.True(_rig.System.IsRecording(_rig.Player));
+  }
+
+  // Fails when the controlserver half of MustBeAsked is dropped.
+  [Fact]
+  public void A_survival_player_with_controlserver_starts_at_once() {
+    PlayerIs(EnumGameMode.Survival, controlserver: true);
+
+    TextCommandResult result = ServerStart(null);
+
+    Assert.Contains("command-record-started-all", result.StatusMessage);
+    Assert.True(_rig.System.IsRecording(_rig.Player));
+  }
+
+  // Fails when MustBeAsked answers false for every player.
+  [Fact]
+  public void A_survival_player_without_controlserver_is_asked() {
+    PlayerIs(EnumGameMode.Survival, controlserver: false);
+
+    TextCommandResult result = ServerStart(null);
+
+    Assert.Contains("command-record-prompt", result.StatusMessage);
+    Assert.False(_rig.System.IsRecording(_rig.Player));
+  }
+
+  // Fails when the unasked start passes All whatever the word.
+  [Fact]
+  public void Start_touched_by_an_owner_records_touched_blocks_only_at_once() {
+    PlayerIs(EnumGameMode.Survival, controlserver: true);
+
+    TextCommandResult result = ServerStart("touched");
+
+    Assert.Contains("command-record-started-touched", result.StatusMessage);
+    Assert.Equal(
+      "touched",
+      _rig.Channels.SentToClients.OfType<RecorderControlPacket>()
+        .Single()
+        .Choice
+    );
+  }
+
+  // Fails when the client command asks before starting.
+  [Fact]
+  public void The_client_command_starts_at_once() {
     StartClientHalf();
 
-    TextCommandResult result = ClientStart(null);
+    TextCommandResult result = ClientStart();
 
-    Assert.Contains(
-      "href=\"command://.exmod record start all\"",
-      result.StatusMessage
-    );
-    Assert.False(_rig.System.ClientRecordingActive);
+    Assert.Contains("command-record-started-all", result.StatusMessage);
+    Assert.DoesNotContain("command-record-prompt", result.StatusMessage);
+    Assert.True(_rig.System.ClientRecordingActive);
   }
 
   [Fact]
@@ -120,9 +169,8 @@ public sealed class RecordCommandTests : IDisposable {
     Assert.Equal(EnumCommandStatus.Error, refused.Status);
     Assert.Contains("command-record-off", refused.StatusMessage);
     Assert.False(_rig.System.IsRecording(_rig.Player));
-    ClientStart(null);
-    TextCommandResult client = ClientStart("touched");
-    Assert.Contains("command-record-started-touched", client.StatusMessage);
+    TextCommandResult client = ClientStart();
+    Assert.Contains("command-record-started-all", client.StatusMessage);
     Assert.True(_rig.System.ClientRecordingActive);
   }
 
@@ -135,7 +183,7 @@ public sealed class RecordCommandTests : IDisposable {
     TextCommandResult server = ServerStart("all");
     Assert.Equal(EnumCommandStatus.Error, server.Status);
     Assert.Contains("command-record-running", server.StatusMessage);
-    TextCommandResult client = ClientStart("all");
+    TextCommandResult client = ClientStart();
     Assert.Contains("command-record-running", client.StatusMessage);
   }
 
@@ -208,8 +256,7 @@ public sealed class RecordCommandTests : IDisposable {
   [Fact]
   public void A_client_only_recording_marks_and_stops_through_the_client_command_and_the_server_form_names_it() {
     StartClientHalf();
-    ClientStart(null);
-    ClientStart("all");
+    ClientStart();
 
     string? startForm = RecordClientSubCommand.ServerFormReply(
       _rig.System,
@@ -268,8 +315,7 @@ public sealed class RecordCommandTests : IDisposable {
   [Fact]
   public void A_server_start_while_a_client_only_recording_runs_ends_the_server_half_and_tells_the_player() {
     StartClientHalf();
-    ClientStart(null);
-    ClientStart("all");
+    ClientStart();
 
     ServerStart(null);
     ServerStart("all");

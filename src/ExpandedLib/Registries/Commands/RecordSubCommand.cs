@@ -71,7 +71,9 @@ internal sealed class RecordSubCommand : IExSubCommand {
 
   /// <summary>The <c>start</c> logic with fluent arg parsing stripped, callable directly by a test.</summary>
   /// <param name="pending">The prompts shown by this command.</param>
-  /// <param name="choice"><c>all</c> or <c>touched</c> to begin after a prompt; anything else shows the prompt.</param>
+  /// <param name="choice">For a player in creative mode or with <c>controlserver</c>, <c>touched</c> records touched
+  /// blocks only and anything else everything, at once. For any other, <c>all</c> or <c>touched</c> begins within a
+  /// minute of the prompt; anything else shows it.</param>
   /// <param name="allowed">The <c>AllowPlayRecorder</c> switch; false refuses.</param>
   /// <param name="nowMs">The world's elapsed milliseconds.</param>
   /// <param name="lang">Language of the reply.</param>
@@ -92,11 +94,16 @@ internal sealed class RecordSubCommand : IExSubCommand {
       return TextCommandResult.Error(
         Lang.GetL(lang, ExlibLang.CommandRecordRunning)
       );
-    if (
+    if (!MustBeAsked(player))
+      choice =
+        choice == RecordPrompt.Touched
+          ? RecordPrompt.Touched
+          : RecordPrompt.All;
+    else if (
       !RecordPrompt.IsChoice(choice) || !pending.Take(player.PlayerUID, nowMs)
     ) {
       pending.Arm(player.PlayerUID, nowMs);
-      return TextCommandResult.Success(RecordPrompt.Build(lang, "/"));
+      return TextCommandResult.Success(RecordPrompt.Build(lang));
     }
     if (!recorder.TryStart(player, choice!, out string failure))
       return TextCommandResult.Error(
@@ -111,6 +118,10 @@ internal sealed class RecordSubCommand : IExSubCommand {
       )
     );
   }
+
+  private static bool MustBeAsked(IServerPlayer player) =>
+    player.WorldData.CurrentGameMode != EnumGameMode.Creative
+    && !player.HasPrivilege(Privilege.controlserver);
 
   /// <summary>The <c>mark</c> logic with fluent arg parsing stripped, callable directly by a test.</summary>
   internal static TextCommandResult DispatchMark(

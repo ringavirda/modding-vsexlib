@@ -110,7 +110,7 @@
   "command-verify-summary": "{0} check(s) run, {1} error(s) found.",
   "command-verify-more": "... and {0} more (see the server log for the rest).",
   "command-record-desc": "Record what you do and what the world does, as a file you can keep or send (/exmod record start|mark|stop)",
-  "command-record-start-desc": "Show the record prompt, or start recording with the choice all or touched",
+  "command-record-start-desc": "Start recording. On /exmod, add touched to record only the blocks you touch; a survival player without controlserver is asked first",
   "command-record-mark-desc": "Write a mark and a screenshot into the recording, with an optional note",
   "command-record-stop-desc": "End the recording and write its file",
   "command-record-prompt": "This records what you do and what the world around you does, until you stop it: your actions, the blocks and machines within 16 blocks of you, screenshots of your screen, chat and log lines, and the list of your mods and their patches. The file stays on your computer in PlayRecordings.",

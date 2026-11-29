@@ -16,20 +16,15 @@ internal static class RecordPrompt {
 
   /// <summary>The prompt as one chat message: the lang text, then a <c>command://</c> link per choice.</summary>
   /// <param name="lang">Language code of the reader.</param>
-  /// <param name="prefix"><c>/</c> for the server command, <c>.</c> for the client command.</param>
-  internal static string Build(string lang, string prefix) =>
+  internal static string Build(string lang) =>
     Lang.GetL(lang, ExlibLang.CommandRecordPrompt)
     + " "
-    + Link(prefix, All, Lang.GetL(lang, ExlibLang.CommandRecordChoiceAll))
+    + Link(All, Lang.GetL(lang, ExlibLang.CommandRecordChoiceAll))
     + " "
-    + Link(
-      prefix,
-      Touched,
-      Lang.GetL(lang, ExlibLang.CommandRecordChoiceTouched)
-    );
+    + Link(Touched, Lang.GetL(lang, ExlibLang.CommandRecordChoiceTouched));
 
-  private static string Link(string prefix, string choice, string label) =>
-    $"<a href=\"command://{prefix}exmod record start {choice}\">[{label}]</a>";
+  private static string Link(string choice, string label) =>
+    $"<a href=\"command:///exmod record start {choice}\">[{label}]</a>";
 }
 
 /// <summary>The players whose prompt is still open, each until <see cref="RecordPrompt.PendingMs"/> after it was shown.</summary>

@@ -11,8 +11,6 @@ namespace ExpandedLib.Registries;
 /// </summary>
 [SubCommandRegister(Side = EnumAppSide.Client)]
 internal sealed class RecordClientSubCommand : IExSubCommand {
-  private readonly RecordPending _pending = new();
-
   public string ParentName => "exmod";
 
   public void Register(ICoreAPI api, Mod mod, IChatCommand parent) {
@@ -48,16 +46,7 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
       .WithDescription(Lang.Get(ExlibLang.CommandRecordDesc))
       .BeginSubCommand("start")
       .WithDescription(Lang.Get(ExlibLang.CommandRecordStartDesc))
-      .WithArgs(parsers.OptionalWord("choice"))
-      .HandleWith(args =>
-        DispatchStart(
-          Recorder(),
-          _pending,
-          (string?)args[0],
-          api.World.ElapsedMilliseconds,
-          args.LanguageCode
-        )
-      )
+      .HandleWith(args => DispatchStart(Recorder(), args.LanguageCode))
       .EndSubCommand()
       .BeginSubCommand("mark")
       .WithDescription(Lang.Get(ExlibLang.CommandRecordMarkDesc))
@@ -96,34 +85,20 @@ internal sealed class RecordClientSubCommand : IExSubCommand {
     };
   }
 
-  /// <summary>The <c>start</c> logic with fluent arg parsing stripped, callable directly by a test.</summary>
-  /// <param name="pending">The prompts shown by this command.</param>
-  /// <param name="choice"><c>all</c> or <c>touched</c> to begin after a prompt; anything else shows the prompt.</param>
-  /// <param name="nowMs">The world's elapsed milliseconds.</param>
+  /// <summary>The <c>start</c> logic with fluent arg parsing stripped, callable directly by a test. Begins at
+  /// once, recording everything.</summary>
   /// <param name="lang">Language of the reply.</param>
   internal static TextCommandResult DispatchStart(
     PlayRecorderModSystem recorder,
-    RecordPending pending,
-    string? choice,
-    long nowMs,
     string lang
   ) {
     if (recorder.ClientRecordingActive)
       return TextCommandResult.Error(
         Lang.GetL(lang, ExlibLang.CommandRecordRunning)
       );
-    if (!RecordPrompt.IsChoice(choice) || !pending.Take("client", nowMs)) {
-      pending.Arm("client", nowMs);
-      return TextCommandResult.Success(RecordPrompt.Build(lang, "."));
-    }
-    recorder.Start(choice!, false);
+    recorder.Start(RecordPrompt.All, false);
     return TextCommandResult.Success(
-      Lang.GetL(
-        lang,
-        choice == RecordPrompt.All
-          ? ExlibLang.CommandRecordStartedAll
-          : ExlibLang.CommandRecordStartedTouched
-      )
+      Lang.GetL(lang, ExlibLang.CommandRecordStartedAll)
     );
   }
 
