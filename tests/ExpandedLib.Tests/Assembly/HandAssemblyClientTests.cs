@@ -1,7 +1,10 @@
 using System;
+using System.Linq;
 using ExpandedLib.Assembling;
 using ExpandedLib.Helpers;
+using ExpandedLib.Testing;
 using Vintagestory.API.Client;
+using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -122,6 +125,82 @@ public class HandAssemblyClientTests {
     Assert.Null(stepper.Step());
     Assert.Null(stepper.Shown);
   }
+
+  #endregion
+
+  #region The ghost's mesh and stage
+
+  // Fails when the ghost is drawn at an earlier stage or order than vanilla's after-OIT renderers.
+  [Fact]
+  public void Ghost_DrawsAfterOitAndAfterVanillasUsers() {
+    Assert.Equal(EnumRenderStage.AfterOIT, HandAssemblyClient.Stage);
+    Assert.True(HandAssemblyClient.Order > 0.7);
+  }
+
+#if GAME_GE_1_22
+  private const string BarJson =
+    "{\"textures\":{\"all\":\"t:block/x\"},\"elements\":[{\"name\":\"bar\",\"from\":[7,0,0],\"to\":[9,2,16],"
+    + "\"faces\":{\"north\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]},"
+    + "\"south\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]},"
+    + "\"east\":{\"texture\":\"#all\",\"uv\":[0,0,16,2]},"
+    + "\"west\":{\"texture\":\"#all\",\"uv\":[0,0,16,2]},"
+    + "\"up\":{\"texture\":\"#all\",\"uv\":[0,0,2,16]},"
+    + "\"down\":{\"texture\":\"#all\",\"uv\":[0,0,2,16]}}}]}";
+
+  private static (ITesselatorAPI, Block) Bar(bool withInventoryShape)
+  {
+    ITesselatorAPI tesselator = DrawTesselator.OfShapeJson(BarJson);
+    var block = new Block
+    {
+      Code = new AssetLocation("t:bar-east"),
+      Shape = new CompositeShape
+      {
+        Base = new AssetLocation("t:block/bar"),
+        rotateY = 90,
+      },
+    };
+    if (withInventoryShape)
+      block.ShapeInventory = new CompositeShape
+      {
+        Base = new AssetLocation("t:block/bar"),
+      };
+    return (tesselator, block);
+  }
+
+  private static (float X, float Z) Extent(MeshData mesh)
+  {
+    float[] xyz = mesh.xyz.Take(mesh.VerticesCount * 3).ToArray();
+    float[] xs = xyz.Where((_, i) => i % 3 == 0).ToArray();
+    float[] zs = xyz.Where((_, i) => i % 3 == 2).ToArray();
+    return (xs.Max() - xs.Min(), zs.Max() - zs.Min());
+  }
+
+  // Fails when the ghost tessellates the inventory shape, which no variant rotates, instead of the world's shape.
+  [Fact]
+  public void GhostMesh_FollowsTheVariantRotationDespiteAnInventoryShape()
+  {
+    (ITesselatorAPI tesselator, Block block) = Bar(true);
+
+    (float x, float z) = Extent(
+      HandAssemblyClient.GhostMesh(tesselator, block)
+    );
+
+    Assert.True(x > z, $"x extent {x}, z extent {z}");
+  }
+
+  // Fails when the ghost loses the variant rotation on a block with no inventory shape.
+  [Fact]
+  public void GhostMesh_FollowsTheVariantRotationWithNoInventoryShape()
+  {
+    (ITesselatorAPI tesselator, Block block) = Bar(false);
+
+    (float x, float z) = Extent(
+      HandAssemblyClient.GhostMesh(tesselator, block)
+    );
+
+    Assert.True(x > z, $"x extent {x}, z extent {z}");
+  }
+#endif
 
   #endregion
 

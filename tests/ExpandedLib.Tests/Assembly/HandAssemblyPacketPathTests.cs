@@ -311,41 +311,43 @@ public class HandAssemblyPacketPathTests {
     Assert.Equal(1, rig.Pieces);
   }
 
-  // Fails when TakeOffLine words a case with another key, or the control shows no line on a wrench aim at a fixed piece (the client then hides it).
+  // Fails when TakeOffLine words the creative-fixed case with another key, or shows a line for a take-off the help line already covers: no fasteners owed in creative, something coming back, nothing kept back, or the control shows a line for a piece that gives all back.
   [Fact]
   public void TakeOffHud_Lines() {
     IReadOnlyList<(string, int)> back = [("Bolt", 2), ("Cap", 1)];
 
-    Assert.Equal(
-      "Take off Pipe and 2 Bolt, 1 Cap",
-      HandAssemblyHud.TakeOffLine(English, "Pipe", back, false, false)
+    Assert.Null(HandAssemblyHud.TakeOffLine(English, "Pipe", [], true, true));
+    Assert.Null(
+      HandAssemblyHud.TakeOffLine(English, "Pipe", back, true, false)
     );
+    Assert.Null(HandAssemblyHud.TakeOffLine(English, "Pipe", [], false, false));
     Assert.Equal(
       "Take off Pipe, no fasteners: fixed in creative",
       HandAssemblyHud.TakeOffLine(English, "Pipe", [], true, false)
     );
-    Assert.Equal(
-      "Take off Pipe",
-      HandAssemblyHud.TakeOffLine(English, "Pipe", [], false, false)
-    );
-    Assert.Equal(
-      "Take off Pipe: nothing comes back in creative",
-      HandAssemblyHud.TakeOffLine(English, "Pipe", back, true, true)
-    );
 
     Rig rig = Rig.Standing(10).Pair();
     rig.TakeOff(North, EnumGameMode.Survival);
-    Assert.NotNull(rig.Line);
-    Assert.StartsWith("Take off ", rig.Line);
-    Assert.Contains(" and 2 ", rig.Line);
+    Assert.Null(rig.Line);
   }
 
-  // Fails when the HUD counts a piece's own records only, so it says less than a take-off gives for the earlier piece or the mixed joints.
+  // Fails when the control returns no line for a survival take-off of a piece whose joints were all made in creative, which keeps the fasteners back.
+  [Fact]
+  public void TakeOffHud_CreativeFixShowsFreeLine() {
+    Rig rig = Rig.Standing(10).Pair(EnumGameMode.Creative);
+
+    rig.TakeOff(North, EnumGameMode.Survival);
+
+    Assert.StartsWith("Take off ", rig.Line);
+    Assert.EndsWith(", no fasteners: fixed in creative", rig.Line);
+  }
+
+  // Fails when the HUD shows a line for a take-off that gives its fasteners back, or the mixed case shows the free line.
   [Theory]
   [InlineData("later")]
   [InlineData("earlier")]
   [InlineData("mixed")]
-  public void TakeOffHud_CountMatchesWhatTakeOffGives(string which) {
+  public void TakeOffHud_NoLineWhenAllComesBack(string which) {
     Rig rig = Rig.Standing(10).Pair();
     if (which == "mixed")
       rig.Fix(North, BlockFacing.NORTH, EnumGameMode.Creative);
@@ -354,60 +356,29 @@ public class HandAssemblyPacketPathTests {
 
     rig.TakeOff(target, EnumGameMode.Survival);
 
-    int gained = rig.Scene.Carried - before;
-    Assert.Equal(2, gained);
-    Assert.NotNull(rig.Line);
-    Assert.Equal(
-      gained,
-      Regex.Matches(rig.Line!, @"\b\d+\b").Sum(m => int.Parse(m.Value))
-    );
+    Assert.Equal(2, rig.Scene.Carried - before);
+    Assert.Null(rig.Line);
   }
 
-  // Fails when the take-off line is not sent as an Info log chat notification (the SendMessage call removed, or the group changed to the general one), is worded bare in survival, or its count differs from what reached the pack and the feet.
+  // Fails when a successful take-off sends the player a chat message.
   [Theory]
   [InlineData(false)]
   [InlineData(true)]
-  public void AfterTakeOff_ChatLineNamesWhatCameBack(bool fullPack) {
-    using Translating _ = new("uk");
-    Rig rig = Rig.Standing(fullPack ? 2 : 10).Pair();
+  public void AfterTakeOff_SendsNoChat(bool creative) {
+    Rig rig = Rig.Standing(10).Pair();
     IServerPlayer server = rig.Scene.Player.ServerPlayer!;
-    server.LanguageCode.Returns("uk");
-    if (fullPack)
-      for (int slot = 1; slot < 10; slot++)
-        rig.Scene.Player.Hotbar[slot].Itemstack = new ItemStack(
-          rig.Scene.Hammer
-        );
     int before = rig.Scene.Carried;
-    var lines = new List<string>();
-    server
-      .When(p =>
-        p.SendMessage(
-          GlobalConstants.InfoLogChatGroup,
-          Arg.Any<string>(),
-          EnumChatType.Notification
-        )
-      )
-      .Do(c => lines.Add(c.ArgAt<string>(1)));
 
-    rig.TakeOff(North, EnumGameMode.Survival);
-
-    string line = Assert.Single(lines);
-    Assert.StartsWith("exlib:handassembly-hud-tookoff(", line);
-    Match count = Regex.Match(line, @"handassembly-hud-stack\((\d+),");
-    Assert.True(count.Success);
-    Assert.Equal(
-      rig.Scene.Carried - before + rig.Spawned(rig.Scene.Bolt),
-      int.Parse(count.Groups[1].Value)
+    rig.TakeOff(
+      North,
+      creative ? EnumGameMode.Creative : EnumGameMode.Survival
     );
-    Assert.Equal(2, int.Parse(count.Groups[1].Value));
 
-    rig.Fix(Cell, BlockFacing.NORTH, EnumGameMode.Creative);
-    lines.Clear();
-    rig.TakeOff(North, EnumGameMode.Creative);
-    Assert.StartsWith(
-      "exlib:handassembly-hud-tookoff-bare(",
-      Assert.Single(lines)
+    Assert.Empty(
+      server.ReceivedCalls().Where(c => c.GetMethodInfo().Name == "SendMessage")
     );
+    if (!creative)
+      Assert.Equal(2, rig.Scene.Carried - before);
   }
 
   // Fails when a break loses a joint's bolts twice (spawns the record's spent bolts), or the neighbour's record toward the broken piece stays.
@@ -505,26 +476,5 @@ public class HandAssemblyPacketPathTests {
     }
 
     Assert.Equal([expected], rig.Lines().Skip(before));
-  }
-
-  private sealed class Translating : IDisposable {
-    private readonly string _locale;
-
-    public Translating(string locale) {
-      _locale = locale;
-      TestLang.Init();
-      var svc = Substitute.For<ITranslationService>();
-      svc.LanguageCode.Returns(locale);
-      svc.Get(Arg.Any<string>(), Arg.Any<object[]>())
-        .Returns(ci =>
-          ci.Arg<string>() + "(" + string.Join(",", ci.Arg<object[]>()) + ")"
-        );
-      svc.HasTranslation(Arg.Any<string>(), Arg.Any<bool>()).Returns(true);
-      svc.HasTranslation(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
-        .Returns(true);
-      Lang.AvailableLanguages[locale] = svc;
-    }
-
-    public void Dispose() => Lang.AvailableLanguages.Remove(_locale);
   }
 }

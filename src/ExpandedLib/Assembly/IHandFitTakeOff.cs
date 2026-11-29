@@ -7,7 +7,7 @@ namespace ExpandedLib.Assembling;
 /// Implemented by a block that lets one part fitted by hand onto it be taken off alone, with the tool in the main hand and sneak held, before the whole piece comes off. Served for a block fitted through <see cref="IHandFitTarget"/> as for an <see cref="IHandFitCellTarget"/>.
 /// </summary>
 public interface IHandFitTakeOff {
-  /// <summary>What a fit already made at the point gives back; asked on the client for the take-off line and on the server before the take-off.</summary>
+  /// <summary>What a fit already made at the point gives back; asked on the client for the aim and on the server before the take-off.</summary>
   /// <param name="accessor">The accessor of the world the block stands in.</param>
   /// <param name="principal">The principal's cell.</param>
   /// <param name="at">The cell aimed and the hit in it.</param>
