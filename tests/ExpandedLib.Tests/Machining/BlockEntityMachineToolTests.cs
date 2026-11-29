@@ -39,6 +39,7 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     public MachineKind? KindIs = Lathe;
     public MpRunReading Drive = new(10f, 1000f);
     public bool OnRun;
+    public bool Gate = true;
     public readonly List<bool> Dirtied = [];
     public readonly MachiningJobRegistry JobSet = new();
     public readonly MachineKindRegistry KindSet = new();
@@ -52,6 +53,8 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     protected override CuttingMaterialRegistry Materials => MaterialSet;
 
     protected override MachineKindRegistry Kinds => KindSet;
+
+    protected override bool BeforeCut(float dt) => Gate;
 
     protected override MpRunReading ReadDrive() =>
       OnRun ? base.ReadDrive() : Drive;
@@ -378,6 +381,23 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
 
     host.Release("a");
     Assert.False(host.IsCutting);
+  }
+
+  // Fails when OnCutTick does not call BeforeCut: a refused tick still credits and IsCutting stays true.
+  [Fact]
+  public void A_refused_tick_credits_nothing_and_does_not_cut() {
+    Host host = Machine(HeldLathe);
+    host.Hold("a");
+    Second();
+    Assert.True(host.IsCutting);
+    double credited = host.Progress;
+
+    host.Gate = false;
+    host.Hold("a");
+    Second();
+    Assert.Equal(credited, host.Progress);
+    Assert.False(host.IsCutting);
+    Assert.True(host.IsRunning);
   }
 
   // Fails when a self kind needs a hold, or a hold engages it.

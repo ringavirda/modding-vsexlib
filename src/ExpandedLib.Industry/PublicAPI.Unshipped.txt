@@ -913,6 +913,7 @@ override ExpandedLib.Industry.Machining.BlockEntityMachineTool.GetBlockInfo(Vint
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.Initialize(Vintagestory.API.Common.ICoreAPI! api) -> void
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.InventoryClassName.get -> string!
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.SlotSpecs.get -> ExpandedLib.Machines.MachineSlotSpec[]!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.BeforeCut(float dt) -> bool
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.DriveCell.get -> Vintagestory.API.MathTools.BlockPos!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Jobs.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kind.get -> ExpandedLib.Industry.Machining.MachineKind?

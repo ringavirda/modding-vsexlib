@@ -82,6 +82,12 @@ internal sealed class TrackScene : System.IDisposable
             new Dictionary<string, ControlTrackKey[]>
             {
               ["feed"] = [new(0f, TurretRest), new(10f, TurretEnd)],
+              ["swing"] =
+              [
+                new(0f, TurretRest),
+                new(5f, TurretEnd),
+                new(10f, TurretRest),
+              ],
             }
           )
         ),
@@ -160,9 +166,14 @@ internal sealed class TrackScene : System.IDisposable
   internal sealed class PoseEntity : BlockEntity, IControlPose, IControlStates
   {
     public (string Clip, float Frame)? Pose;
+    public (string Clip, float Frame)? Before;
+    public bool Moved;
     public readonly Dictionary<string, ControlState> States = [];
 
     public (string Clip, float Frame)? ControlPose => Pose;
+
+    public (string Clip, float Frame)? PreviousControlPose =>
+      Moved ? Before : Pose;
 
     public ControlState? StateOf(string controlId) =>
       States.TryGetValue(controlId, out ControlState state) ? state : null;

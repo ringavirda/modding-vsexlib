@@ -135,7 +135,8 @@ public static class ControlHold {
   }
 
   /// <summary>Whether a click is on the control it names: untracked ids always, a tracked one when the hit
-  /// lies in its box at the entity's pose grown by <see cref="ClickToleranceVoxels"/>.</summary>
+  /// lies in the box swept from the entity's previous pose to its pose, grown by
+  /// <see cref="ClickToleranceVoxels"/>.</summary>
   /// <param name="clickedCell">The cell the click landed on, in whose coordinates the selection's
   /// <c>HitPosition</c> is given.</param>
   internal static bool Admits(
@@ -154,7 +155,7 @@ public static class ControlHold {
     double y = clickedCell.Y - sel.Position.Y + sel.HitPosition.Y;
     double z = clickedCell.Z - sel.Position.Z + sel.HitPosition.Z;
     float grow = ClickToleranceVoxels / 16f;
-    foreach (Cuboidf box in ControlBoxes.BoxesOf(principal, entity, id))
+    foreach (Cuboidf box in ControlBoxes.SweptBoxesOf(principal, entity, id))
       if (
         x >= box.X1 - grow
         && x <= box.X2 + grow

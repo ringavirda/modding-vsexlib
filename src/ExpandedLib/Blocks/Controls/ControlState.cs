@@ -29,8 +29,18 @@ public interface IControlStates {
 /// selection boxes follow the drawing.</summary>
 public interface IControlPose {
   /// <summary>The clip and frame the machine is posed at, or null at rest. Read on physics threads through the
-  /// box lookups, so it must read synced state only and must not block or mutate.</summary>
+  /// box lookups, so it reads synced state, or on the client the pose the entity draws; it must not block or
+  /// mutate.</summary>
   (string Clip, float Frame)? ControlPose { get; }
+
+  /// <summary>The clip and frame the machine stood at one server tick before <see cref="ControlPose"/>, or null at
+  /// rest. A click on a tracked control is admitted anywhere in the box swept from this pose to
+  /// <see cref="ControlPose"/>, grown by <c>ControlHold.ClickToleranceVoxels</c>, so a click that left the client
+  /// before the last tick still lands. Read on physics threads through the box lookups, so it reads synced state,
+  /// or on the client the pose the entity draws; it must not block or mutate.</summary>
+  /// <remarks>The default answers <see cref="ControlPose"/>: a machine that does not move between ticks sweeps
+  /// nothing and needs no override.</remarks>
+  (string Clip, float Frame)? PreviousControlPose => ControlPose;
 }
 
 /// <summary>Implemented by a principal's block entity to answer the collision of its cells from the entity's

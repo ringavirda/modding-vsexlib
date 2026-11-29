@@ -81,6 +81,74 @@ public class ControlHoldTests
     );
   }
 
+  private static bool Admitted(TrackScene scene, int northX, double hx)
+  {
+    BlockSelection sel = scene.Sel(northX, "turret", hx);
+    sel.Position = TrackScene.PrincipalPos.Copy();
+    return ControlHold.Admits(
+      scene.Block,
+      scene.Entity,
+      sel,
+      scene.Cell(northX)
+    );
+  }
+
+  private static void Sweep(
+    TrackScene scene,
+    (string, float)? before,
+    (string, float)? now
+  )
+  {
+    scene.Entity.Moved = true;
+    scene.Entity.Before = before;
+    scene.Entity.Pose = now;
+  }
+
+  // Fails when the sweep is reduced to the current pose: a click on the box of the pose one tick back is refused.
+  [Fact]
+  public void A_click_on_the_previous_poses_box_is_admitted()
+  {
+    using var scene = new TrackScene();
+    Sweep(scene, ("feed", 0f), ("feed", 10f));
+
+    Assert.True(Admitted(scene, 0, 0.5));
+  }
+
+  // Fails when the sweep is reduced to the previous pose: a click on the current pose's box is refused.
+  [Fact]
+  public void A_click_on_the_current_poses_box_is_admitted()
+  {
+    using var scene = new TrackScene();
+    Sweep(scene, ("feed", 0f), ("feed", 10f));
+
+    Assert.True(Admitted(scene, 1, 0.9));
+  }
+
+  // Fails when the tolerance is not applied to the hull's outer faces: 1.4 voxels beyond either end is admitted,
+  // 1.6 refused.
+  [Fact]
+  public void A_click_beyond_the_hull_and_the_tolerance_is_refused()
+  {
+    using var scene = new TrackScene();
+    Sweep(scene, ("feed", 0f), ("feed", 10f));
+
+    Assert.True(Admitted(scene, 2, (36 + 1.4) / 16 - 2));
+    Assert.False(Admitted(scene, 2, (36 + 1.6) / 16 - 2));
+    Assert.True(Admitted(scene, 0, (4 - 1.4) / 16));
+    Assert.False(Admitted(scene, 0, (4 - 1.6) / 16));
+  }
+
+  // Fails when the hull is reduced to the two end boxes: a click on the key frame between them, beyond both ends
+  // plus the tolerance, is refused.
+  [Fact]
+  public void A_click_on_a_key_between_the_poses_is_admitted()
+  {
+    using var scene = new TrackScene();
+    Sweep(scene, ("swing", 0f), ("swing", 10f));
+
+    Assert.True(Admitted(scene, 1, 0.9));
+  }
+
   // Fails when an untracked id is tested against boxes.
   [Fact]
   public void An_untracked_or_idless_click_is_admitted()

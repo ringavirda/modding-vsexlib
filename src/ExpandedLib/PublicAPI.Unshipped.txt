@@ -69,6 +69,7 @@ ExpandedLib.Blocks.BlockControl.Track.get -> ExpandedLib.Blocks.ControlTrack?
 ExpandedLib.Blocks.BlockControl.Track.init -> void
 ExpandedLib.Blocks.IControlPose
 ExpandedLib.Blocks.IControlPose.ControlPose.get -> (string! Clip, float Frame)?
+ExpandedLib.Blocks.IControlPose.PreviousControlPose.get -> (string! Clip, float Frame)?
 ExpandedLib.Blocks.ControlTrack
 ExpandedLib.Blocks.ControlTrack.BoxAt(string? clip, float frame) -> Vintagestory.API.MathTools.Cuboidf!
 ExpandedLib.Blocks.ControlTrack.Clips.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Blocks.ControlTrackKey[]!>!

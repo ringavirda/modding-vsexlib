@@ -535,9 +535,21 @@ public abstract class BlockEntityMachineTool
       MarkDirty(true);
   }
 
+  /// <summary>Runs on the server at the start of every cut tick, held or not, before lapsed holds drop and before
+  /// any credit.</summary>
+  /// <param name="dt">Seconds since the last tick, about 0.25.</param>
+  /// <returns>False to credit nothing this tick: the holds and the run stay, and <see cref="IsCutting"/> reads
+  /// false.</returns>
+  protected virtual bool BeforeCut(float dt) => true;
+
   private void OnCutTick(float dt) {
     if (Kind is not { } kind)
       return;
+    if (!BeforeCut(dt)) {
+      if (SetCutting(false))
+        MarkDirty();
+      return;
+    }
     if (kind.Feed == MachineFeed.Held) {
       DropLapsedHolds();
       if (_holds.Count == 0) {

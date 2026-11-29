@@ -135,6 +135,20 @@ public static class ControlBoxes {
     return null;
   }
 
+  private static (string Clip, float Frame)? PreviousPoseOf(
+    BlockEntity? principal
+  ) {
+    if (principal is IControlPose self && self.PreviousControlPose is { } pose)
+      return pose;
+    foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
+      if (
+        behavior is IControlPose answers
+        && answers.PreviousControlPose is { } posed
+      )
+        return posed;
+    return null;
+  }
+
   private static bool HasTracked(Block principal) {
     foreach (BlockControl control in BlockControls.Of(principal))
       if (control.Track != null)
@@ -154,6 +168,56 @@ public static class ControlBoxes {
       voxels.X2 / VoxelsPerBlock,
       voxels.Y2 / VoxelsPerBlock,
       voxels.Z2 / VoxelsPerBlock
+    );
+  }
+
+  /// <summary>The hull, in blocks of the north frame, of the box of tracked control <paramref name="control"/> at
+  /// every pose the entity passed between its previous and current <see cref="IControlPose"/>: both end boxes
+  /// and, within one clip, the box at each key frame strictly between them.</summary>
+  private static Cuboidf SweptAt(BlockControl control, BlockEntity? principal) {
+    ControlTrack track = control.Track!;
+    (string Clip, float Frame)? now = PoseOf(principal);
+    (string Clip, float Frame)? before = PreviousPoseOf(principal);
+    var voxels = new List<Cuboidf>
+    {
+      track.BoxAt(before?.Clip, before?.Frame ?? 0f),
+      track.BoxAt(now?.Clip, now?.Frame ?? 0f),
+    };
+    if (
+      before is { } from
+      && now is { } to
+      && from.Clip == to.Clip
+      && track.Clips.TryGetValue(from.Clip, out ControlTrackKey[]? keys)
+    ) {
+      float low = System.Math.Min(from.Frame, to.Frame);
+      float high = System.Math.Max(from.Frame, to.Frame);
+      foreach (ControlTrackKey key in keys)
+        if (key.Frame > low && key.Frame < high)
+          voxels.Add(key.Box);
+    }
+    var hull = new Cuboidf(
+      float.MaxValue,
+      float.MaxValue,
+      float.MaxValue,
+      float.MinValue,
+      float.MinValue,
+      float.MinValue
+    );
+    foreach (Cuboidf box in voxels) {
+      hull.X1 = System.Math.Min(hull.X1, box.X1);
+      hull.Y1 = System.Math.Min(hull.Y1, box.Y1);
+      hull.Z1 = System.Math.Min(hull.Z1, box.Z1);
+      hull.X2 = System.Math.Max(hull.X2, box.X2);
+      hull.Y2 = System.Math.Max(hull.Y2, box.Y2);
+      hull.Z2 = System.Math.Max(hull.Z2, box.Z2);
+    }
+    return new Cuboidf(
+      hull.X1 / VoxelsPerBlock,
+      hull.Y1 / VoxelsPerBlock,
+      hull.Z1 / VoxelsPerBlock,
+      hull.X2 / VoxelsPerBlock,
+      hull.Y2 / VoxelsPerBlock,
+      hull.Z2 / VoxelsPerBlock
     );
   }
 
@@ -232,6 +296,26 @@ public static class ControlBoxes {
         AddPieces(boxes, row.Value.Turned(angle), id, off);
       }
     return [.. boxes];
+  }
+
+  /// <summary>
+  /// The boxes <see cref="BoxesOf"/> gives, except that a tracked control's box is the hull of its boxes between
+  /// the entity's <see cref="IControlPose.PreviousControlPose"/> and <see cref="IControlPose.ControlPose"/>.
+  /// </summary>
+  /// <returns>Boxes in blocks relative to the principal's position, turned by the structure angle; empty when
+  /// the control is unknown or Hidden.</returns>
+  internal static Cuboidf[] SweptBoxesOf(
+    Block principal,
+    BlockEntity? entity,
+    string id
+  ) {
+    if (
+      BlockControls.Find(principal, id) is not { Track: not null } control
+      || StateOf(entity, id) == ControlState.Hidden
+    )
+      return BoxesOf(principal, entity, id);
+    PlacedFor(principal, out int angle);
+    return ExOrientation.RotateBoxes([SweptAt(control, entity)], angle);
   }
 
   private static void AddPieces(
