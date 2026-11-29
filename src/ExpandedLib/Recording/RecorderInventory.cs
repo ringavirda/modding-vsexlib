@@ -217,9 +217,7 @@ internal sealed class RecorderInventory
   {
     var open = new HashSet<IInventory>();
     foreach (IInventory inventory in player.InventoryManager.OpenedInventories)
-      if (
-        inventory is InventoryBase { Pos: { } pos } and not InventoryBasePlayer
-      )
+      if (inventory is InventoryBase { Pos: { } pos })
       {
         open.Add(inventory);
         if (!opened.ContainsKey(inventory))
@@ -258,12 +256,9 @@ internal sealed class RecorderInventory
 
   private void Modified(Watch watch, int slot)
   {
-    if (
-      slot < 0
-      || slot >= watch.Shadow.Length
-      || watch.Inventory[slot] is not { } item
-    )
+    if (slot < 0 || slot >= watch.Shadow.Length)
       return;
+    ItemSlot item = watch.Inventory[slot];
     Stack? before = watch.Shadow[slot];
     Stack? after = Take(world, item);
     watch.Shadow[slot] = after;
@@ -317,9 +312,7 @@ internal sealed class RecorderInventory
   private void Dialog(Container box, Written written)
   {
     bool put = box.After is { } held && Gained(box.Before, held);
-    string? code = put ? box.After!.Value.Code : box.Before?.Code;
-    if (code == null)
-      return;
+    string code = put ? box.After!.Value.Code : box.Before!.Value.Code;
     Change? match = changes.FirstOrDefault(c =>
       c.Cause == null
       && (

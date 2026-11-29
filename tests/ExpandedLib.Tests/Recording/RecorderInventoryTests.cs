@@ -110,6 +110,11 @@ public sealed class RecorderInventoryTests : IDisposable
     var tree = new TreeAttribute();
     tree["itemstack"] = new ItemstackAttribute(stack);
     tree["byentityid"] = new LongAttribute(entityId);
+    Push(name, tree);
+  }
+
+  private void Push(string name, IAttribute tree)
+  {
     var listener = _rig
       .World.Api.Event.ReceivedCalls()
       .Where(c =>
@@ -129,6 +134,17 @@ public sealed class RecorderInventoryTests : IDisposable
     _rig.Player.InventoryManager.OpenInventory(chest);
     return chest;
   }
+
+  private static void Fire(InventoryBase inventory, int slot) =>
+    (
+      (Action<int>)
+        typeof(InventoryBase)
+          .GetField(
+            "SlotModified",
+            BindingFlags.NonPublic | BindingFlags.Instance
+          )!
+          .GetValue(inventory)!
+    )(slot);
 
   private static int Handlers(InventoryBase inventory) =>
     (
@@ -647,6 +663,138 @@ public sealed class RecorderInventoryTests : IDisposable
 
     Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
     Assert.Equal(0, Handlers(chest));
+  }
+
+  // Fails when an event of another name is read as a pickup.
+  [Fact]
+  public void An_event_of_another_name_is_not_read()
+  {
+    BeginSettled();
+
+    Set(_hotbar, 4, new ItemStack(_ore, 2));
+    Push("onitemsmelted", new ItemStack(_ore, 2));
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
+  // Fails when an event with no stack in its tree is not skipped.
+  [Fact]
+  public void An_event_with_no_stack_is_not_read()
+  {
+    BeginSettled();
+
+    Set(_hotbar, 4, new ItemStack(_ore, 2));
+    Push(
+      "onitemcollected",
+      new TreeAttribute { ["byentityid"] = new LongAttribute(7) }
+    );
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
+  // Fails when a stack the event carries unresolved is not resolved before its code is read.
+  [Fact]
+  public void A_collected_stack_not_yet_resolved_is_still_a_pickup()
+  {
+    BeginSettled();
+
+    Set(_hotbar, 4, new ItemStack(_ore, 2));
+    Push(
+      "onitemcollected",
+      new ItemStack(
+        _ore.ItemId,
+        EnumItemClass.Item,
+        2,
+        null,
+        _rig.World.Api.World
+      )
+    );
+    Wait(300);
+
+    Assert.Equal("pickup", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
+  // Fails when a slot index the shadow has no room for is read, whichever side of the range it is on.
+  [Theory]
+  [InlineData(-1)]
+  [InlineData(12)]
+  public void A_slot_outside_the_inventory_is_ignored(int slot)
+  {
+    BeginSettled();
+
+    Fire(_hotbar, slot);
+    Wait(300);
+
+    Assert.Empty(Of("inventory"));
+  }
+
+  // Fails when a note of the game wearing a tool is taken on a client's world.
+  [Fact]
+  public void A_wear_on_the_client_side_is_ignored()
+  {
+    ItemStack stack = new(_axe, 1);
+    _hotbar[1].Itemstack = stack;
+    BeginSettled();
+    _rig.World.Api.Side.Returns(EnumAppSide.Client);
+
+    Patch(_rig.Player.Entity, _hotbar[1], false);
+    _axe.SetDurability(stack, 99);
+    _hotbar[1].MarkDirty();
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
+  // Fails when a wear by a player who is not recording is handed to this recording.
+  [Fact]
+  public void A_wear_by_another_player_is_not_this_ones()
+  {
+    ItemStack stack = new(_axe, 1);
+    _hotbar[1].Itemstack = stack;
+    BeginSettled();
+    var other = Substitute.For<EntityPlayer>();
+    other.EntityId = 99;
+
+    Patch(other, _hotbar[1], false);
+    _axe.SetDurability(stack, 99);
+    _hotbar[1].MarkDirty();
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
+  // Fails when a put counts the whole stack of the chest's slot and not what was added to it.
+  [Fact]
+  public void A_put_onto_a_part_filled_slot_counts_what_was_added()
+  {
+    _hotbar[1].Itemstack = new ItemStack(_ore, 5);
+    InventoryGeneric chest = Chest();
+    chest[2].Itemstack = new ItemStack(_ore, 2);
+    BeginSettled();
+
+    Set(_hotbar, 1, new ItemStack(_ore, 2));
+    Set(chest, 2, new ItemStack(_ore, 5));
+    Wait(300);
+
+    JObject action = Assert.Single(
+      Of("action"),
+      a => a["step"]!["window"] != null
+    );
+    Assert.Equal(3, (int)action["step"]!["window"]!["put"]!["count"]!);
+  }
+
+  // Fails when a block inventory with no position is watched as a dialog.
+  [Fact]
+  public void An_opened_inventory_with_no_position_is_not_watched()
+  {
+    InventoryGeneric other = TestInventory.Of(_rig.World, 5, "other-1");
+    _rig.Player.InventoryManager.OpenInventory(other);
+    BeginSettled();
+    Wait(300);
+
+    Assert.Equal(0, Handlers(other));
   }
 
   // Fails when a recording that ends leaves a subscription on an inventory, a dialog or the event bus.
