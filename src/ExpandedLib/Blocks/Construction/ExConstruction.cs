@@ -124,7 +124,8 @@ public class ExConstructionIngredient : CraftingRecipeIngredient {
   protected override void CloneTo(object cloneTo)
   {
     base.CloneTo(cloneTo);
-    if (cloneTo is ExConstructionIngredient ingredient) {
+    if (cloneTo is ExConstructionIngredient ingredient)
+    {
       ingredient.StoreWildCard = StoreWildCard;
       ingredient.StoreAs = StoreAs;
     }
@@ -591,10 +592,7 @@ public class ExRightClickConstruction {
           resolved.FillPlaceHolder(wc.Key, wc.Value);
         if (resolved.StoredKey != null) {
           if (
-            !StoredWildCards.TryGetValue(
-              resolved.StoredKey,
-              out string? stored
-            )
+            !StoredWildCards.TryGetValue(resolved.StoredKey, out string? stored)
           )
             continue;
           resolved.Code.Path = resolved.Code.Path.Replace("*", stored);
@@ -681,9 +679,9 @@ public class ExRightClickConstruction {
             remaining.RemoveAt(k);
             k--;
             if (ing.StoreWildCard != null)
-              newWildcards[ing.StoredKey!] = slot.Itemstack
-                .Collectible
-                .Variant[ing.StoreWildCard];
+              newWildcards[ing.StoredKey!] = slot.Itemstack.Collectible.Variant[
+                ing.StoreWildCard
+              ];
           }
         } else if (creativeInstant && ing.StoreWildCard != null) {
           newWildcards["wood"] = "oak";

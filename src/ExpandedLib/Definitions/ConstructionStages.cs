@@ -180,7 +180,8 @@ public sealed class ConstructionStage {
     string type,
     string? storeWildCard,
     string[]? allowedVariants
-  ) => Require(code, quantity, name, type, storeWildCard, allowedVariants, null);
+  ) =>
+    Require(code, quantity, name, type, storeWildCard, allowedVariants, null);
 
   /// <summary>Requires <paramref name="quantity"/> of an ingredient to advance this stage.
   /// Accumulates across calls.</summary>
