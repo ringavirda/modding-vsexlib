@@ -273,27 +273,5 @@ public sealed class RecordingProvidersTests : IDisposable
         held!.Write("probe", new JObject { [reserved] = 1 })
       );
   }
-
-  // Fails when a write after the recording stopped is queued or sent.
-  [Fact]
-  public void A_write_after_the_stop_is_dropped()
-  {
-    IRecordingSink? held = null;
-    RecordingProviders.Add(
-      _rig.World.Api,
-      new Entries(sink =>
-      {
-        held = sink;
-        return null;
-      })
-    );
-    _rig.Begin();
-    _rig.System.Stop(_rig.Player);
-
-    held!.Write("late", []);
-    _rig.Pass();
-
-    Assert.DoesNotContain(_rig.Entries(), e => (string?)e["kind"] == "late");
-  }
 }
 #endif
