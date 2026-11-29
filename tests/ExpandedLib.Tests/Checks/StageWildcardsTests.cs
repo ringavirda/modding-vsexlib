@@ -241,15 +241,15 @@ public class StageWildcardsTests {
       )
     );
 
-  // Fails when the stored key is read from storeWildCard: {brick} is then stored by no earlier stage.
+  // Fails when the stored key is read from storeWildCard: {plate} is then stored by no earlier stage.
   [Fact]
   [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
   public void Rule_e_a_key_stored_through_storeAs_is_not_reported() =>
     Assert.DoesNotContain(
       Findings(
         "[]",
-        """[{ "type": "item", "code": "game:metalplate-*", "storeWildCard": "metal", "storeAs": "brick", "allowedVariants": ["iron"], "quantity": 2 }]""",
-        """[{ "type": "item", "code": "game:nails-{brick}", "quantity": 1 }]"""
+        """[{ "type": "item", "code": "game:metalplate-*", "storeWildCard": "metal", "storeAs": "plate", "allowedVariants": ["iron"], "quantity": 2 }]""",
+        """[{ "type": "item", "code": "game:nails-{plate}", "quantity": 1 }]"""
       ),
       f => f.Contains("(e)")
     );
