@@ -210,7 +210,11 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
     }
   }
 
-  private void LogFresh(ICoreClientAPI capi, AnimatorBase animator, Block block) =>
+  private void LogFresh(
+    ICoreClientAPI capi,
+    AnimatorBase animator,
+    Block block
+  ) =>
     capi.Logger.Notification(
       "clip probe: {0} at {1} animator {2} -> {3} builtFor-match {4} active [{5}] targets [{6}]",
       Blockentity.Block.Code,
