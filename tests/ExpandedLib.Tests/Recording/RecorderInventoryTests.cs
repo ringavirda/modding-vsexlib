@@ -797,6 +797,82 @@ public sealed class RecorderInventoryTests : IDisposable
     Assert.Equal(0, Handlers(other));
   }
 
+  // Fails when a take takes any player gain as its own, whatever the code.
+  [Fact]
+  public void A_take_of_another_code_names_nothing()
+  {
+    InventoryGeneric chest = Chest();
+    chest[3].Itemstack = new ItemStack(_ingot, 2);
+    BeginSettled();
+
+    Set(chest, 3, null);
+    Set(_hotbar, 6, new ItemStack(_ore, 2));
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+    Assert.DoesNotContain(Of("action"), a => a["step"]!["window"] != null);
+  }
+
+  // Fails when a wear noted in one tick is kept for the next.
+  [Fact]
+  public void A_wear_is_kept_to_its_tick()
+  {
+    ItemStack stack = new(_axe, 1);
+    _hotbar[1].Itemstack = stack;
+    BeginSettled();
+
+    Patch(_rig.Player.Entity, _hotbar[1], false);
+    Wait(300);
+    _axe.SetDurability(stack, 99);
+    _hotbar[1].MarkDirty();
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
+  // Fails when a collected event of one tick is kept for the next.
+  [Fact]
+  public void A_collected_event_is_kept_to_its_tick()
+  {
+    BeginSettled();
+
+    Push("onitemcollected", new ItemStack(_ore, 2));
+    Wait(300);
+    Set(_hotbar, 4, new ItemStack(_ore, 2));
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
+  // Fails when a crafted event of one tick is kept for the next.
+  [Fact]
+  public void A_crafted_event_is_kept_to_its_tick()
+  {
+    BeginSettled();
+
+    Push("onitemcrafted", new ItemStack(_ingot, 1));
+    Wait(300);
+    Set(_mouse, 0, new ItemStack(_ingot, 1));
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
+  // Fails when a ground write of one tick is kept for the next.
+  [Fact]
+  public void A_ground_write_is_kept_to_its_tick()
+  {
+    _hotbar[4].Itemstack = new ItemStack(_ore, 2);
+    BeginSettled();
+
+    _ground[0].MarkDirty();
+    Wait(300);
+    Set(_hotbar, 4, null);
+    Wait(300);
+
+    Assert.Equal("unknown", (string?)Assert.Single(Of("inventory"))["cause"]);
+  }
+
   // Fails when a recording that ends leaves a subscription on an inventory, a dialog or the event bus.
   [Theory]
   [InlineData(false)]
