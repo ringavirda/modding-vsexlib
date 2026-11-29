@@ -1023,3 +1023,5 @@ ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.get -> float[]?
 ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.init -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySense
 ExpandedLib.Industry.MechanicalPower.IMpEnergySense.SenseAt(byte slot, Vintagestory.API.MathTools.BlockFacing! face) -> int
+static ExpandedLib.Industry.MechanicalPower.MPAnim.FaceSign(Vintagestory.API.MathTools.BlockFacing! face) -> int
+static ExpandedLib.Industry.Helpers.ExSoundLoop.PitchForSpeed(float speed, float nominal, float basePitch) -> float
