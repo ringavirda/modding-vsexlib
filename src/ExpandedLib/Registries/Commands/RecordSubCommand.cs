@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System;
+using ExpandedLib.DevTools;
 using ExpandedLib.Recording;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -11,33 +12,37 @@ namespace ExpandedLib.Registries;
 /// Adds <c>/exmod record start|mark|stop</c>: records the player's actions and the world around them on
 /// the server and the client (see <see cref="PlayRecorderModSystem"/>). Server-side; any player.
 /// </summary>
-[SubCommandRegister(Side = EnumAppSide.Server)]
-internal sealed class RecordSubCommand : IExSubCommand
+internal static class RecordSubCommand
 {
-  private readonly RecordPending _pending = new();
+  /// <summary>The sub-command's name under <see cref="DevToolsCommands.Root"/>.</summary>
+  internal const string Name = "record";
 
-  public string ParentName => "exmod";
-
-  public void Register(ICoreAPI api, Mod mod, IChatCommand parent)
+  /// <summary>Adds <c>record</c> and its <c>start</c>, <c>mark</c> and <c>stop</c> to <paramref name="root"/>.</summary>
+  /// <param name="api">The server API whose chat commands carry the root.</param>
+  /// <param name="recorder">The mod system the handlers drive.</param>
+  /// <param name="root">The <c>/exmod</c> root.</param>
+  internal static void Build(
+    ICoreServerAPI api,
+    PlayRecorderModSystem recorder,
+    IChatCommand root
+  )
   {
     var parsers = api.ChatCommands.Parsers;
-    PlayRecorderModSystem Recorder() =>
-      api.ModLoader.GetModSystem<PlayRecorderModSystem>();
+    var pending = new RecordPending();
 
-    parent
-      .BeginSubCommand("record")
-      .WithDescription(Lang.Get(ExlibLang.CommandRecordDesc))
+    root.BeginSubCommand(Name)
+      .WithDescription(Lang.Get(RecorderLang.CommandRecordDesc))
       .BeginSubCommand("start")
-      .WithDescription(Lang.Get(ExlibLang.CommandRecordStartDesc))
+      .WithDescription(Lang.Get(RecorderLang.CommandRecordStartDesc))
       .WithArgs(parsers.OptionalWord("choice"))
       .HandleWith(args =>
         args.Caller?.Player is IServerPlayer player
           ? DispatchStart(
-            Recorder(),
-            _pending,
+            recorder,
+            pending,
             player,
             (string?)args[0],
-            ExlibValues.AllowPlayRecorder,
+            PlayRecorderModSystem.Allowed(),
             api.World.ElapsedMilliseconds,
             args.LanguageCode
           )
@@ -45,12 +50,12 @@ internal sealed class RecordSubCommand : IExSubCommand
       )
       .EndSubCommand()
       .BeginSubCommand("mark")
-      .WithDescription(Lang.Get(ExlibLang.CommandRecordMarkDesc))
+      .WithDescription(Lang.Get(RecorderLang.CommandRecordMarkDesc))
       .WithArgs(parsers.OptionalAll("note"))
       .HandleWith(args =>
         args.Caller?.Player is IServerPlayer player
           ? DispatchMark(
-            Recorder(),
+            recorder,
             player,
             (string?)args[0] ?? "",
             args.LanguageCode
@@ -59,10 +64,10 @@ internal sealed class RecordSubCommand : IExSubCommand
       )
       .EndSubCommand()
       .BeginSubCommand("stop")
-      .WithDescription(Lang.Get(ExlibLang.CommandRecordStopDesc))
+      .WithDescription(Lang.Get(RecorderLang.CommandRecordStopDesc))
       .HandleWith(args =>
         args.Caller?.Player is IServerPlayer player
-          ? DispatchStop(Recorder(), player, args.LanguageCode)
+          ? DispatchStop(recorder, player, args.LanguageCode)
           : Callerless(args.LanguageCode)
       )
       .EndSubCommand()
@@ -70,7 +75,9 @@ internal sealed class RecordSubCommand : IExSubCommand
   }
 
   private static TextCommandResult Callerless(string lang) =>
-    TextCommandResult.Success(Lang.GetL(lang, ExlibLang.CommandRecordPlayer));
+    TextCommandResult.Success(
+      Lang.GetL(lang, RecorderLang.CommandRecordPlayer)
+    );
 
   /// <summary>The <c>start</c> logic with fluent arg parsing stripped, callable directly by a test.</summary>
   /// <param name="pending">The prompts shown by this command.</param>
@@ -92,11 +99,11 @@ internal sealed class RecordSubCommand : IExSubCommand
   {
     if (!allowed)
       return TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordOff)
+        Lang.GetL(lang, RecorderLang.CommandRecordOff)
       );
     if (recorder.IsRecording(player))
       return TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordRunning)
+        Lang.GetL(lang, RecorderLang.CommandRecordRunning)
       );
     if (!MustBeAsked(player))
       choice =
@@ -112,14 +119,14 @@ internal sealed class RecordSubCommand : IExSubCommand
     }
     if (!recorder.TryStart(player, choice!, out string failure))
       return TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordFailed, failure)
+        Lang.GetL(lang, RecorderLang.CommandRecordFailed, failure)
       );
     return TextCommandResult.Success(
       Lang.GetL(
         lang,
         choice == RecordPrompt.All
-          ? ExlibLang.CommandRecordStartedAll
-          : ExlibLang.CommandRecordStartedTouched
+          ? RecorderLang.CommandRecordStartedAll
+          : RecorderLang.CommandRecordStartedTouched
       )
     );
   }
@@ -139,11 +146,13 @@ internal sealed class RecordSubCommand : IExSubCommand
       ? TextCommandResult.Success(
         Lang.GetL(
           lang,
-          ExlibLang.CommandRecordMarked,
+          RecorderLang.CommandRecordMarked,
           recorder.Mark(player, note)
         )
       )
-      : TextCommandResult.Success(Lang.GetL(lang, ExlibLang.CommandRecordNone));
+      : TextCommandResult.Success(
+        Lang.GetL(lang, RecorderLang.CommandRecordNone)
+      );
 
   /// <summary>The <c>stop</c> logic with fluent arg parsing stripped, callable directly by a test. The
   /// file's path is reported by the client half, which writes it.</summary>
@@ -155,13 +164,13 @@ internal sealed class RecordSubCommand : IExSubCommand
   {
     if (!recorder.IsRecording(player))
       return TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordNone)
+        Lang.GetL(lang, RecorderLang.CommandRecordNone)
       );
     string? failure = recorder.Stop(player);
     return failure == null
       ? TextCommandResult.Success()
       : TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordFailed, failure)
+        Lang.GetL(lang, RecorderLang.CommandRecordFailed, failure)
       );
   }
 }

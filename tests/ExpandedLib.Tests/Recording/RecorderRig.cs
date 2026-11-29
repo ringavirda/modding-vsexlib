@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Recording;
+using ExpandedLib.Registries;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -23,6 +24,13 @@ internal sealed class RecorderRig : IDisposable
 
   public RecorderRig()
   {
+    PlayRecorderModSystem.Allowed = () => ExlibValues.AllowPlayRecorder;
+    World.Api.ChatCommands.Parsers.Returns(
+      new CommandArgumentParsers(World.Api)
+    );
+    World.ClientApi.ChatCommands.Parsers.Returns(
+      new CommandArgumentParsers(World.ClientApi)
+    );
     System.StartServerSide(World.Api);
     ExlibRecordingParts.Register(World.Api);
     ExlibRecordingParts.Register(World.ClientApi);
@@ -239,6 +247,18 @@ internal sealed class RecorderRig : IDisposable
     System.ShotSource = _ => Shots;
     System.Background = work => work();
     System.StartClientSide(capi);
+    foreach (
+      var call in capi
+        .Event.ReceivedCalls()
+        .Where(c => c.GetMethodInfo().Name == "add_OnSendChatMessage")
+        .ToList()
+    )
+      if (
+        call.GetArguments()[0] is ClientChatLineDelegate hook
+        && hook.Method.DeclaringType?.DeclaringType
+          == typeof(RecordClientSubCommand)
+      )
+        capi.Event.OnSendChatMessage -= hook;
   }
 
   /// <summary>Raises the change of <paramref name="key"/> through the watcher the client half added to

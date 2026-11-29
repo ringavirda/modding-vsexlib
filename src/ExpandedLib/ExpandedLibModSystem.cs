@@ -34,6 +34,11 @@ public class ExpandedLibModSystem : ModSystem {
   }
 
   public override void Start(ICoreAPI api) {
+#if GAME_GE_1_22
+    Recording.PlayRecorderModSystem.Allowed = () =>
+      ExlibValues.AllowPlayRecorder;
+#endif
+
     // Registers [BlockRegister]/[BlockEntityRegister]/[BlockBehaviorRegister] classes under the exlib domain.
     EntityRegistry.RegisterAll(api, Mod, GetType().Assembly);
 

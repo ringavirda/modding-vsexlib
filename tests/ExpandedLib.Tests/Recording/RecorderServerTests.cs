@@ -44,6 +44,9 @@ public sealed class RecorderServerTests : IDisposable
 
   public RecorderServerTests()
   {
+    _world.Api.ChatCommands.Parsers.Returns(
+      new CommandArgumentParsers(_world.Api)
+    );
     _system.StartServerSide(_world.Api);
     _channels = _world.Channels("exlibRecorder");
     _player = _channels.Sender;

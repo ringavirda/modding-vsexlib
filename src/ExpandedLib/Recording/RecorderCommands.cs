@@ -9,6 +9,8 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Server;
 using Vintagestory.Common;
+using ExpandedLib.DevTools;
+using ExpandedLib.Registries;
 
 namespace ExpandedLib.Recording;
 
@@ -24,9 +26,9 @@ internal static class RecorderCommands
 
   /// <summary>Whether the command is the recorder's own, <c>exmod record</c>.</summary>
   public static bool IsOwn(string name, string args) =>
-    name.Equals("exmod", StringComparison.OrdinalIgnoreCase)
+    name.Equals(DevToolsCommands.Root, StringComparison.OrdinalIgnoreCase)
     && args.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
-      == "record";
+      == RecordSubCommand.Name;
 
   /// <summary>The lines the game answers a server command with, in the player's language.</summary>
   public static JArray ServerReply(

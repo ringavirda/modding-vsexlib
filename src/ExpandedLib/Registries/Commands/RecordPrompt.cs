@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ExpandedLib.DevTools;
 using Vintagestory.API.Config;
 
 namespace ExpandedLib.Registries;
@@ -17,11 +18,11 @@ internal static class RecordPrompt {
   /// <summary>The prompt as one chat message: the lang text, then a <c>command://</c> link per choice.</summary>
   /// <param name="lang">Language code of the reader.</param>
   internal static string Build(string lang) =>
-    Lang.GetL(lang, ExlibLang.CommandRecordPrompt)
+    Lang.GetL(lang, RecorderLang.CommandRecordPrompt)
     + " "
-    + Link(All, Lang.GetL(lang, ExlibLang.CommandRecordChoiceAll))
+    + Link(All, Lang.GetL(lang, RecorderLang.CommandRecordChoiceAll))
     + " "
-    + Link(Touched, Lang.GetL(lang, ExlibLang.CommandRecordChoiceTouched));
+    + Link(Touched, Lang.GetL(lang, RecorderLang.CommandRecordChoiceTouched));
 
   private static string Link(string choice, string label) =>
     $"<a href=\"command:///exmod record start {choice}\">[{label}]</a>";

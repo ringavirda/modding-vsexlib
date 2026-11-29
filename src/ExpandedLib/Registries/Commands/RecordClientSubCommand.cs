@@ -1,4 +1,5 @@
 #if GAME_GE_1_22
+using ExpandedLib.DevTools;
 using ExpandedLib.Recording;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -10,27 +11,29 @@ namespace ExpandedLib.Registries;
 /// Adds <c>.exmod record start|mark|stop</c>: records the client half alone. Always available. Also
 /// answers a <c>/exmod record</c> typed while such a recording runs, since the server knows nothing of it.
 /// </summary>
-[SubCommandRegister(Side = EnumAppSide.Client)]
-internal sealed class RecordClientSubCommand : IExSubCommand
+internal static class RecordClientSubCommand
 {
-  public string ParentName => "exmod";
-
-  public void Register(ICoreAPI api, Mod mod, IChatCommand parent)
+  /// <summary>Adds <c>record</c> and its <c>start</c>, <c>mark</c> and <c>stop</c> to <paramref name="root"/>, and
+  /// hooks the saved line and the <c>/exmod record</c> answer during a client-only recording.</summary>
+  /// <param name="capi">The client API whose chat commands carry the root.</param>
+  /// <param name="recorder">The mod system the handlers drive.</param>
+  /// <param name="root">The <c>.exmod</c> root.</param>
+  internal static void Build(
+    ICoreClientAPI capi,
+    PlayRecorderModSystem recorder,
+    IChatCommand root
+  )
   {
-    var capi = (ICoreClientAPI)api;
-    var parsers = api.ChatCommands.Parsers;
-    PlayRecorderModSystem Recorder() =>
-      api.ModLoader.GetModSystem<PlayRecorderModSystem>();
+    var parsers = capi.ChatCommands.Parsers;
 
-    if (Recorder() is { } recorder)
-      recorder.FileWritten += path =>
-        capi.Event.EnqueueMainThreadTask(
-          () =>
-            capi.ShowChatMessage(
-              Lang.GetL(Lang.CurrentLocale, ExlibLang.CommandRecordSaved, path)
-            ),
-          "exlib-recorder-saved"
-        );
+    recorder.FileWritten += path =>
+      capi.Event.EnqueueMainThreadTask(
+        () =>
+          capi.ShowChatMessage(
+            Lang.GetL(Lang.CurrentLocale, RecorderLang.CommandRecordSaved, path)
+          ),
+        "exlib-recorder-saved"
+      );
 
     capi.Event.OnSendChatMessage += (
       int groupId,
@@ -38,30 +41,29 @@ internal sealed class RecordClientSubCommand : IExSubCommand
       ref EnumHandling handled
     ) =>
     {
-      string? reply = ServerFormReply(Recorder(), message, Lang.CurrentLocale);
+      string? reply = ServerFormReply(recorder, message, Lang.CurrentLocale);
       if (reply == null)
         return;
       handled = EnumHandling.PreventDefault;
       capi.ShowChatMessage(reply);
     };
 
-    parent
-      .BeginSubCommand("record")
-      .WithDescription(Lang.Get(ExlibLang.CommandRecordDesc))
+    root.BeginSubCommand(RecordSubCommand.Name)
+      .WithDescription(Lang.Get(RecorderLang.CommandRecordDesc))
       .BeginSubCommand("start")
-      .WithDescription(Lang.Get(ExlibLang.CommandRecordStartDesc))
-      .HandleWith(args => DispatchStart(Recorder(), args.LanguageCode))
+      .WithDescription(Lang.Get(RecorderLang.CommandRecordStartDesc))
+      .HandleWith(args => DispatchStart(recorder, args.LanguageCode))
       .EndSubCommand()
       .BeginSubCommand("mark")
-      .WithDescription(Lang.Get(ExlibLang.CommandRecordMarkDesc))
+      .WithDescription(Lang.Get(RecorderLang.CommandRecordMarkDesc))
       .WithArgs(parsers.OptionalAll("note"))
       .HandleWith(args =>
-        DispatchMark(Recorder(), (string?)args[0] ?? "", args.LanguageCode)
+        DispatchMark(recorder, (string?)args[0] ?? "", args.LanguageCode)
       )
       .EndSubCommand()
       .BeginSubCommand("stop")
-      .WithDescription(Lang.Get(ExlibLang.CommandRecordStopDesc))
-      .HandleWith(args => DispatchStop(Recorder(), args.LanguageCode))
+      .WithDescription(Lang.Get(RecorderLang.CommandRecordStopDesc))
+      .HandleWith(args => DispatchStop(recorder, args.LanguageCode))
       .EndSubCommand()
       .EndSubCommand();
   }
@@ -85,8 +87,11 @@ internal sealed class RecordClientSubCommand : IExSubCommand
       return null;
     return words[2] switch
     {
-      "start" => Lang.GetL(lang, ExlibLang.CommandRecordRunning),
-      "mark" or "stop" => Lang.GetL(lang, ExlibLang.CommandRecordOtherClient),
+      "start" => Lang.GetL(lang, RecorderLang.CommandRecordRunning),
+      "mark" or "stop" => Lang.GetL(
+        lang,
+        RecorderLang.CommandRecordOtherClient
+      ),
       _ => null,
     };
   }
@@ -101,11 +106,11 @@ internal sealed class RecordClientSubCommand : IExSubCommand
   {
     if (recorder.ClientRecordingActive)
       return TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordRunning)
+        Lang.GetL(lang, RecorderLang.CommandRecordRunning)
       );
     recorder.Start(RecordPrompt.All, false);
     return TextCommandResult.Success(
-      Lang.GetL(lang, ExlibLang.CommandRecordStartedAll)
+      Lang.GetL(lang, RecorderLang.CommandRecordStartedAll)
     );
   }
 
@@ -119,7 +124,7 @@ internal sealed class RecordClientSubCommand : IExSubCommand
     TextCommandResult? refusal = Refusal(recorder, lang);
     return refusal
       ?? TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordMarked, recorder.Mark(note))
+        Lang.GetL(lang, RecorderLang.CommandRecordMarked, recorder.Mark(note))
       );
   }
 
@@ -143,10 +148,12 @@ internal sealed class RecordClientSubCommand : IExSubCommand
     string lang
   ) =>
     !recorder.ClientRecordingActive
-      ? TextCommandResult.Success(Lang.GetL(lang, ExlibLang.CommandRecordNone))
+      ? TextCommandResult.Success(
+        Lang.GetL(lang, RecorderLang.CommandRecordNone)
+      )
     : recorder.ClientRecordingHasServer
       ? TextCommandResult.Success(
-        Lang.GetL(lang, ExlibLang.CommandRecordOtherServer)
+        Lang.GetL(lang, RecorderLang.CommandRecordOtherServer)
       )
     : null;
 }

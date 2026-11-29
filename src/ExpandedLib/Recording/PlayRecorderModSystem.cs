@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ExpandedLib.DevTools;
+using ExpandedLib.Registries;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -20,6 +22,10 @@ internal sealed class PlayRecorderModSystem : ModSystem
   internal const string ChannelName = "exlibRecorder";
   private const int ListenerIntervalMs = 100;
 
+  /// <summary>Whether the server lets players record; read on each <c>/exmod record start</c>. True until the host
+  /// sets it.</summary>
+  internal static Func<bool> Allowed { get; set; } = static () => true;
+
   #region Server
   private ICoreServerAPI? _serverApi;
   private IServerNetworkChannel? _serverChannel;
@@ -30,6 +36,10 @@ internal sealed class PlayRecorderModSystem : ModSystem
 
   public override void StartServerSide(ICoreServerAPI api)
   {
+    DevToolsCommands.Attach(
+      api,
+      root => RecordSubCommand.Build(api, this, root)
+    );
     _serverApi = api;
     _serverChannel = api
       .Network.RegisterChannel(ChannelName)
@@ -338,7 +348,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
     Drop(player);
     player.SendMessage(
       GlobalConstants.GeneralChatGroup,
-      Lang.GetL(player.LanguageCode, ExlibLang.CommandRecordOtherClient),
+      Lang.GetL(player.LanguageCode, RecorderLang.CommandRecordOtherClient),
       EnumChatType.Notification
     );
   }
@@ -421,6 +431,10 @@ internal sealed class PlayRecorderModSystem : ModSystem
 
   public override void StartClientSide(ICoreClientAPI api)
   {
+    DevToolsCommands.Attach(
+      api,
+      root => RecordClientSubCommand.Build(api, this, root)
+    );
     _clientApi = api;
     _clientChannel = api
       .Network.RegisterChannel(ChannelName)
