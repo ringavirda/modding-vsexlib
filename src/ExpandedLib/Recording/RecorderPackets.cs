@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using ProtoBuf;
+
+namespace ExpandedLib.Recording;
+
+/// <summary>What a <see cref="RecorderControlPacket"/> asks of the receiving half.</summary>
+internal enum RecorderOp {
+  Start = 1,
+  Mark = 2,
+  Stop = 3,
+}
+
+/// <summary>A recording command on the <c>exlibRecorder</c> channel, server to client.</summary>
+[ProtoContract]
+internal sealed class RecorderControlPacket {
+  [ProtoMember(1)]
+  public RecorderOp Op;
+
+  /// <summary>The recording's id, a <c>Guid</c> in <c>"N"</c> form.</summary>
+  [ProtoMember(2)]
+  public string RecordingId = string.Empty;
+
+  /// <summary><c>all</c> or <c>touched</c>; set on <see cref="RecorderOp.Start"/>.</summary>
+  [ProtoMember(3)]
+  public string Choice = string.Empty;
+
+  /// <summary>The mark's note; set on <see cref="RecorderOp.Mark"/>.</summary>
+  [ProtoMember(4)]
+  public string Note = string.Empty;
+
+  /// <summary>A header as JSON: the server's at start, its tick-time summary at stop.</summary>
+  [ProtoMember(5)]
+  public string HeaderJson = string.Empty;
+}
+
+/// <summary>One part of one recorded entry, server to client.</summary>
+[ProtoContract]
+internal sealed class RecorderEntryPacket {
+  /// <summary>The most characters of entry JSON one packet carries.</summary>
+  public const int MaxPartChars = 65536;
+
+  [ProtoMember(1)]
+  public string RecordingId = string.Empty;
+
+  /// <summary>The entry's sequence number within the recording.</summary>
+  [ProtoMember(2)]
+  public int Seq;
+
+  /// <summary>This part's index, 0-based.</summary>
+  [ProtoMember(3)]
+  public int Part;
+
+  /// <summary>How many parts the entry has.</summary>
+  [ProtoMember(4)]
+  public int Parts = 1;
+
+  [ProtoMember(5)]
+  public string Json = string.Empty;
+
+  /// <summary>Splits <paramref name="json"/> into packets of at most <see cref="MaxPartChars"/>
+  /// characters; an empty string gives one empty part.</summary>
+  public static IReadOnlyList<RecorderEntryPacket> Split(
+    string recordingId,
+    int seq,
+    string json
+  ) {
+    int parts = Math.Max(1, (json.Length + MaxPartChars - 1) / MaxPartChars);
+    var packets = new List<RecorderEntryPacket>(parts);
+    for (int i = 0; i < parts; i++) {
+      int from = i * MaxPartChars;
+      packets.Add(
+        new RecorderEntryPacket {
+          RecordingId = recordingId,
+          Seq = seq,
+          Part = i,
+          Parts = parts,
+          Json = json.Substring(
+            from,
+            Math.Min(MaxPartChars, json.Length - from)
+          ),
+        }
+      );
+    }
+    return packets;
+  }
+}
