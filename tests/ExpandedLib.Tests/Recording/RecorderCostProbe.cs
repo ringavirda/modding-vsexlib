@@ -35,6 +35,8 @@ public sealed class RecorderCostProbe : IDisposable
     "projection",
     "command",
     "world",
+    "player",
+    "damage",
   ];
 
   private sealed class Source : IPlacingProjection
@@ -85,6 +87,14 @@ public sealed class RecorderCostProbe : IDisposable
       _rig.System.ServerCommand(_rig.Player, "time", "add 1")
         ?.Invoke(TextCommandResult.Success("hour added"));
       _rig.World.AdvanceHours(1);
+      _rig.Damage(
+        new DamageSource
+        {
+          Source = EnumDamageSource.Fall,
+          Type = EnumDamageType.Gravity,
+        },
+        1
+      );
       _rig.World.FireBlockEntityTicks(0.3f);
       var started = System.Diagnostics.Stopwatch.StartNew();
       RecorderHeaders.Build(

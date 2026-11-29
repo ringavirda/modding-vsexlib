@@ -70,6 +70,8 @@ internal sealed class ServerRecording
   private int tickSamples;
   private bool schematicStale;
   private RecorderWorld? world;
+  private RecorderPlayer? playerState;
+  private RecorderDamage? damageHook;
   private readonly bool logsServer;
 
   public ServerRecording(
@@ -144,6 +146,32 @@ internal sealed class ServerRecording
       SendFields("world", change, Now, timer);
   }
 
+  /// <summary>Writes a <c>player</c> entry holding the fields of the player's state that changed past their
+  /// thresholds since the last call, as <see cref="RecorderPlayer.Read"/> tells it.</summary>
+  public void ReadPlayer()
+  {
+    var timer = Stopwatch.StartNew();
+    using var scope = new WorkScope(this);
+    if (playerState?.Read(Player, Now) is { } change)
+      SendFields("player", change, Now, timer);
+  }
+
+  /// <summary>Removes the damage hook from the player's entity. Does nothing when it is not on it.</summary>
+  public void Detach()
+  {
+    if (damageHook == null)
+      return;
+    Player.Entity.RemoveBehavior(damageHook);
+    damageHook = null;
+  }
+
+  private void Damaged(JObject fields)
+  {
+    var timer = Stopwatch.StartNew();
+    using var scope = new WorkScope(this);
+    SendFields("damage", fields, Now, timer);
+  }
+
   /// <summary>The time since the recording began, in milliseconds.</summary>
   public long Now => api.World.ElapsedMilliseconds - startMs;
 
@@ -177,6 +205,10 @@ internal sealed class ServerRecording
     BlockPos at = Player.Entity.Pos.AsBlockPos;
     JObject header = RecorderHeaders.Build(api, Choice, startUtc, at);
     world = new RecorderWorld(api, at);
+    playerState = new RecorderPlayer(Player, Now);
+    header["player"] = RecorderPlayer.State(Player);
+    damageHook = new RecorderDamage(Player.Entity, Damaged);
+    Player.Entity.AddBehavior(damageHook);
     header["world"] = api.World.WorldName;
     header["savegameId"] = api.World.SavegameIdentifier;
     header["origin"] = new JArray(Origin.X, Origin.Y, Origin.Z);
@@ -393,6 +425,7 @@ internal sealed class ServerRecording
   /// <summary>Sends the stop entry, the schematic, then the Stop control carrying the tick summary.</summary>
   public void Stop()
   {
+    Detach();
     Close();
     Drain();
     var timer = Stopwatch.StartNew();

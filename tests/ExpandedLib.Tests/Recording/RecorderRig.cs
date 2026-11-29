@@ -26,6 +26,21 @@ internal sealed class RecorderRig : IDisposable
     Channels = World.Channels("exlibRecorder");
     Player = Channels.Sender;
     Player.Entity.Pos.SetPos(100.5, 64, 200.5);
+    Vital("health", "currenthealth", 20);
+    Vital("health", "maxhealth", 20);
+    Vital("hunger", "currentsaturation", 1500);
+    foreach (
+      string level in new[]
+      {
+        "fruit",
+        "vegetable",
+        "protein",
+        "grain",
+        "dairy",
+      }
+    )
+      Vital("hunger", level + "Level", 0);
+    Vital("bodyTemp", "bodytemp", 37);
   }
 
   public TestWorld World { get; } = new();
@@ -33,6 +48,35 @@ internal sealed class RecorderRig : IDisposable
   public TestChannels Channels { get; }
   public IServerPlayer Player { get; }
   public string Id { get; private set; } = "";
+
+  /// <summary>Sets one float of the player entity's watched attribute tree <paramref name="tree"/>.</summary>
+  public void Vital(string tree, string key, float value) =>
+    Player
+      .Entity.WatchedAttributes.GetOrAddTreeAttribute(tree)
+      .SetFloat(key, value);
+
+  /// <summary>The damage behaviour the server half added to the player entity, null when none is on it.</summary>
+  public RecorderDamage? DamageHook =>
+    Player
+      .Entity.ReceivedCalls()
+      .Where(call =>
+        call.GetMethodInfo().Name
+        == nameof(Vintagestory.API.Common.Entities.Entity.AddBehavior)
+      )
+      .Select(call => call.GetArguments()[0])
+      .OfType<RecorderDamage>()
+      .LastOrDefault();
+
+  /// <summary>Delivers <paramref name="source"/> to the damage behaviour as the game does after the health
+  /// behaviour: <c>currenthealth</c> is lowered by <paramref name="amount"/> first.</summary>
+  public void Damage(DamageSource source, float amount)
+  {
+    float health = Player
+      .Entity.WatchedAttributes.GetTreeAttribute("health")
+      .GetFloat("currenthealth");
+    Vital("health", "currenthealth", health - amount);
+    DamageHook!.OnEntityReceiveDamage(source, ref amount);
+  }
 
   public void Begin(string choice = "all") => Id = System.Start(Player, choice);
 

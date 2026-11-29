@@ -163,7 +163,8 @@ internal sealed class PlayRecorderModSystem : ModSystem
     bool last;
     lock (_recordingsGate)
     {
-      _recordings.Remove(player.PlayerUID);
+      if (_recordings.Remove(player.PlayerUID, out ServerRecording? dropped))
+        dropped.Detach();
       last = _recordings.Count == 0;
     }
     if (last)
@@ -312,6 +313,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
     {
       recording.AddTick(dt);
       recording.ReadWorld(dt);
+      recording.ReadPlayer();
       recording.Drain();
       if (recording.UseReleased)
         recording.Close();
