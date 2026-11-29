@@ -536,9 +536,9 @@ public sealed partial class SetupScene : IDisposable
   /// <summary>Brings the <see cref="ExRightClickConstructable"/> of the entity at
   /// <paramref name="pos"/> up to the stage <paramref name="to"/> names as the live walk does: the
   /// stages' requirements are drawn from the pack, then the scene's player right-clicks the cell's
-  /// south face once per stage and tool step, the supply in the hotbar and the tool in the main hand.</summary>
+  /// south face once per stage, the supply in the hotbar, the tool in the main hand and the off-hand tool in the off hand.</summary>
   /// <remarks>Whatever the block does on a paid stage happens here as in game. Each click replaces the
-  /// whole hotbar and empties it after; no world tick runs during a hold.</remarks>
+  /// whole hotbar and empties it after.</remarks>
   /// <param name="be">The block entity at <paramref name="pos"/>.</param>
   /// <param name="pos">The entity's cell.</param>
   /// <param name="where">The step path a failure is reported under.</param>
