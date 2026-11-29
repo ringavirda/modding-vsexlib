@@ -499,7 +499,7 @@ public class ConstructionTests {
 
   private static ExConstructionStage ToolStage() =>
     new() {
-      ToolSteps =
+      Steps =
       [
         new ExConstructionToolStep { Tool = "game:hammer-*", Hits = 1 },
       ],
