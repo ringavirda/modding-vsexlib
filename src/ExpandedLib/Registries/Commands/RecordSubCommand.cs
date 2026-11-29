@@ -98,7 +98,10 @@ internal sealed class RecordSubCommand : IExSubCommand {
       pending.Arm(player.PlayerUID, nowMs);
       return TextCommandResult.Success(RecordPrompt.Build(lang, "/"));
     }
-    recorder.Start(player, choice!);
+    if (!recorder.TryStart(player, choice!, out string failure))
+      return TextCommandResult.Error(
+        Lang.GetL(lang, ExlibLang.CommandRecordFailed, failure)
+      );
     return TextCommandResult.Success(
       Lang.GetL(
         lang,
@@ -137,7 +140,11 @@ internal sealed class RecordSubCommand : IExSubCommand {
       return TextCommandResult.Error(
         Lang.GetL(lang, ExlibLang.CommandRecordNone)
       );
-    recorder.Stop(player);
-    return TextCommandResult.Success();
+    string? failure = recorder.Stop(player);
+    return failure == null
+      ? TextCommandResult.Success()
+      : TextCommandResult.Error(
+        Lang.GetL(lang, ExlibLang.CommandRecordFailed, failure)
+      );
   }
 }

@@ -119,6 +119,10 @@ internal sealed class ClientRecording : IDisposable {
     capi.Logger.EntryAdded += OnLogged;
   }
 
+  /// <summary>Raised when a screenshot or observation after a click throws; the recording is not usable
+  /// after.</summary>
+  public event Action<Exception>? Failed;
+
   /// <summary><c>all</c> or <c>touched</c>.</summary>
   public string Choice { get; }
 
@@ -236,10 +240,14 @@ internal sealed class ClientRecording : IDisposable {
   private void Observe(BlockSelection sel) {
     if (!open)
       return;
-    using var scope = new WorkScope(this);
-    RequestShot();
-    AddShown(sel);
-    AddClientCopy(sel);
+    try {
+      using var scope = new WorkScope(this);
+      RequestShot();
+      AddShown(sel);
+      AddClientCopy(sel);
+    } catch (Exception e) {
+      Failed?.Invoke(e);
+    }
   }
 
   private void OnChat(

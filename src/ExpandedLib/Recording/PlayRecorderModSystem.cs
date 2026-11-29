@@ -19,6 +19,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
   private ICoreServerAPI? _serverApi;
   private IServerNetworkChannel? _serverChannel;
   private readonly Dictionary<string, ServerRecording> _recordings = [];
+  private readonly object _recordingsGate = new();
   private long _listenerId;
   private bool _hooked;
 
@@ -27,7 +28,8 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     _serverChannel = api
       .Network.RegisterChannel(ChannelName)
       .RegisterMessageType<RecorderControlPacket>()
-      .RegisterMessageType<RecorderEntryPacket>();
+      .RegisterMessageType<RecorderEntryPacket>()
+      .SetMessageHandler<RecorderControlPacket>(OnClientControl);
   }
 
   /// <summary>Whether <paramref name="player"/> has a server half running.</summary>
@@ -36,24 +38,46 @@ internal sealed class PlayRecorderModSystem : ModSystem {
 
   /// <summary>Begins the server half for <paramref name="player"/> and sends the client its Start.</summary>
   /// <param name="choice"><c>all</c> or <c>touched</c>.</param>
-  /// <returns>The recording's id.</returns>
+  /// <param name="result">The recording's id; on failure, the message of what threw.</param>
+  /// <returns>False when starting threw: the error is logged and nothing of the recording is left running.</returns>
   /// <exception cref="InvalidOperationException">The player already has a recording running.</exception>
-  internal string Start(IServerPlayer player, string choice) {
+  internal bool TryStart(IServerPlayer player, string choice, out string result) {
     if (IsRecording(player))
       throw new InvalidOperationException(
         $"player '{player.PlayerUID}' is already recording"
       );
-    var recording = new ServerRecording(
-      _serverApi!,
-      _serverChannel!,
-      player,
-      choice
-    );
-    _recordings[player.PlayerUID] = recording;
-    Hook();
-    recording.Start();
-    return recording.Id;
+    try {
+      var recording = new ServerRecording(
+        _serverApi!,
+        _serverChannel!,
+        player,
+        choice
+      );
+      lock (_recordingsGate)
+        _recordings[player.PlayerUID] = recording;
+      Hook();
+      recording.Start();
+      result = recording.Id;
+      return true;
+    } catch (Exception e) {
+      Drop(player);
+      _serverApi!.Logger.Error(
+        "Play recording server half failed: {0}",
+        e.Message
+      );
+      result = e.Message;
+      return false;
+    }
   }
+
+  /// <summary>Begins the server half like <see cref="TryStart"/>.</summary>
+  /// <returns>The recording's id.</returns>
+  /// <exception cref="InvalidOperationException">The player already has a recording running, or starting
+  /// threw.</exception>
+  internal string Start(IServerPlayer player, string choice) =>
+    TryStart(player, choice, out string result)
+      ? result
+      : throw new InvalidOperationException(result);
 
   /// <summary>Writes a mark in <paramref name="player"/>'s recording.</summary>
   /// <returns>The mark's number, from 1.</returns>
@@ -62,11 +86,22 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     Running(player).Mark(note);
 
   /// <summary>Sends the rest of <paramref name="player"/>'s recording and ends the server half.</summary>
+  /// <returns>Null; or the message of what threw, which is logged, the server half ending all the same.</returns>
   /// <exception cref="InvalidOperationException">The player has no recording running.</exception>
-  internal void Stop(IServerPlayer player) {
+  internal string? Stop(IServerPlayer player) {
     ServerRecording recording = Running(player);
-    recording.Stop();
-    Drop(player);
+    try {
+      recording.Stop();
+      return null;
+    } catch (Exception e) {
+      _serverApi!.Logger.Error(
+        "Play recording server half failed: {0}",
+        e.Message
+      );
+      return e.Message;
+    } finally {
+      Drop(player);
+    }
   }
 
   private ServerRecording Running(IServerPlayer player) =>
@@ -77,9 +112,18 @@ internal sealed class PlayRecorderModSystem : ModSystem {
       );
 
   private void Drop(IServerPlayer player) {
-    _recordings.Remove(player.PlayerUID);
-    if (_recordings.Count == 0)
+    bool last;
+    lock (_recordingsGate) {
+      _recordings.Remove(player.PlayerUID);
+      last = _recordings.Count == 0;
+    }
+    if (last)
       Unhook();
+  }
+
+  private ServerRecording[] Snapshot() {
+    lock (_recordingsGate)
+      return [.. _recordings.Values];
   }
 
   private void Hook() {
@@ -179,13 +223,34 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     string message,
     params object[] args
   ) {
-    foreach (ServerRecording recording in _recordings.Values.ToList())
-      recording.Log(logType, message, args);
+    try {
+      foreach (ServerRecording recording in Snapshot())
+        recording.Log(logType, message, args);
+    } catch (Exception) { }
+  }
+
+  private void OnClientControl(
+    IServerPlayer player,
+    RecorderControlPacket packet
+  ) {
+    if (
+      packet.Op != RecorderOp.Refuse
+      || Of(player) is not { } recording
+      || recording.Id != packet.RecordingId
+    )
+      return;
+    Drop(player);
+    player.SendMessage(
+      GlobalConstants.GeneralChatGroup,
+      Lang.GetL(player.LanguageCode, ExlibLang.CommandRecordOtherClient),
+      EnumChatType.CommandError
+    );
   }
 
   private void OnRecorderTick(float dt) {
-    foreach (ServerRecording recording in _recordings.Values.ToList()) {
+    foreach (ServerRecording recording in Snapshot()) {
       recording.AddTick(dt);
+      recording.Drain();
       if (recording.UseReleased)
         recording.Close();
     }
@@ -252,6 +317,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
       withServer ? recordingId : null,
       withServer ? serverHeader ?? [] : null
     );
+    _clientRecording.Failed += Fail;
   }
 
   /// <summary>Takes a screenshot and a copy of the selected block; with no server half also writes the
@@ -273,35 +339,63 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     ClientRecording recording =
       _clientRecording
       ?? throw new InvalidOperationException("the client is not recording");
-    _clientRecording = null;
-    string path = recording.Finish(Folder, ended, serverSummaryJson);
+    string path;
+    try {
+      path = recording.Finish(Folder, ended, serverSummaryJson);
+    } finally {
+      _clientRecording = null;
+      recording.Dispose();
+    }
     FileWritten?.Invoke(path);
     return path;
   }
 
+  private void Fail(Exception e) {
+    ClientRecording? recording = _clientRecording;
+    _clientRecording = null;
+    recording?.Dispose();
+    _clientApi!.Logger.Error("Play recording failed: {0}", e.Message);
+  }
+
   private void OnControl(RecorderControlPacket packet) {
-    switch (packet.Op) {
-      case RecorderOp.Start:
-        if (_clientRecording == null)
-          Start(
-            packet.Choice,
-            true,
-            packet.RecordingId,
-            JObject.Parse(packet.HeaderJson)
-          );
-        break;
-      case RecorderOp.Mark:
-        _clientRecording?.Mark(packet.Note);
-        break;
-      case RecorderOp.Stop:
-        if (_clientRecording?.RecordingId == packet.RecordingId)
-          Finish("stop", packet.HeaderJson);
-        break;
+    try {
+      switch (packet.Op) {
+        case RecorderOp.Start:
+          if (_clientRecording == null)
+            Start(
+              packet.Choice,
+              true,
+              packet.RecordingId,
+              JObject.Parse(packet.HeaderJson)
+            );
+          else
+            _clientChannel!.SendPacket(
+              new RecorderControlPacket {
+                Op = RecorderOp.Refuse,
+                RecordingId = packet.RecordingId,
+              }
+            );
+          break;
+        case RecorderOp.Mark:
+          _clientRecording?.Mark(packet.Note);
+          break;
+        case RecorderOp.Stop:
+          if (_clientRecording?.RecordingId == packet.RecordingId)
+            Finish("stop", packet.HeaderJson);
+          break;
+      }
+    } catch (Exception e) {
+      Fail(e);
     }
   }
 
-  private void OnEntry(RecorderEntryPacket packet) =>
-    _clientRecording?.Add(packet);
+  private void OnEntry(RecorderEntryPacket packet) {
+    try {
+      _clientRecording?.Add(packet);
+    } catch (Exception e) {
+      Fail(e);
+    }
+  }
 
   private void OnLeaveWorld() {
     if (_clientRecording == null)
@@ -318,7 +412,8 @@ internal sealed class PlayRecorderModSystem : ModSystem {
   public override void Dispose() {
     if (_hooked)
       Unhook();
-    _recordings.Clear();
+    lock (_recordingsGate)
+      _recordings.Clear();
     if (_clientApi != null)
       _clientApi.Event.LeaveWorld -= OnLeaveWorld;
     _clientRecording?.Dispose();

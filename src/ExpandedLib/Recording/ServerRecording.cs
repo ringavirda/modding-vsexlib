@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Newtonsoft.Json.Linq;
@@ -26,18 +27,23 @@ internal sealed class ServerRecording {
     bool Sneak
   );
 
-  [ThreadStatic]
-  private static bool working;
+  private readonly record struct QueuedLog(
+    EnumLogType Type,
+    string Message,
+    long T
+  );
 
   private readonly struct WorkScope : IDisposable {
+    private readonly ServerRecording owner;
     private readonly bool outer;
 
-    public WorkScope() {
-      outer = working;
-      working = true;
+    public WorkScope(ServerRecording owner) {
+      this.owner = owner;
+      outer = owner.working;
+      owner.working = true;
     }
 
-    public void Dispose() => working = outer;
+    public void Dispose() => owner.working = outer;
   }
 
   private readonly ICoreServerAPI api;
@@ -45,9 +51,10 @@ internal sealed class ServerRecording {
   private readonly long startMs;
   private readonly DateTime startUtc = DateTime.UtcNow;
   private readonly RecorderSchematic schematic;
-  private readonly object sendLock = new();
+  private readonly ConcurrentQueue<QueuedLog> logs = new();
   private PendingUse? pendingUse;
   private PendingBreak? pendingBreak;
+  private bool working;
   private int seq;
   private int marks;
   private double tickSumMs;
@@ -106,7 +113,7 @@ internal sealed class ServerRecording {
 
   /// <summary>Sends the client its Start with the server header.</summary>
   public void Start() {
-    using var scope = new WorkScope();
+    using var scope = new WorkScope(this);
     JObject header = RecorderHeaders.Build(api, Choice, startUtc);
     header["world"] = api.World.WorldName;
     header["savegameId"] = api.World.SavegameIdentifier;
@@ -120,8 +127,9 @@ internal sealed class ServerRecording {
     );
   }
 
-  /// <summary>Writes a log entry for a line the server logged. Only an <c>all</c> recording takes it, and only
-  /// at Warning and above; a line raised while the recorder itself is working is left out.</summary>
+  /// <summary>Queues a line the server logged. Only an <c>all</c> recording takes it, and only at Warning and
+  /// above; a line raised while the recorder itself is working is left out. Safe on any thread; the line is
+  /// written by <see cref="Drain"/>.</summary>
   public void Log(EnumLogType type, string message, object[] args) {
     if (
       Choice != "all"
@@ -130,11 +138,26 @@ internal sealed class ServerRecording {
       || working
     )
       return;
-    var timer = Stopwatch.StartNew();
-    var entry = Entry("log");
-    entry["level"] = type.ToString();
-    entry["message"] = Format(message, args);
-    Send(entry, timer);
+    logs.Enqueue(
+      new QueuedLog(
+        type,
+        Format(message, args),
+        api.World.ElapsedMilliseconds - startMs
+      )
+    );
+  }
+
+  /// <summary>Writes and sends the log entries queued by <see cref="Log"/>. Main thread only.</summary>
+  public void Drain() {
+    while (logs.TryDequeue(out QueuedLog line)) {
+      var timer = Stopwatch.StartNew();
+      using var scope = new WorkScope(this);
+      var entry = Entry("log");
+      entry["t"] = line.T;
+      entry["level"] = line.Type.ToString();
+      entry["message"] = line.Message;
+      Send(entry, timer);
+    }
   }
 
   public void Place(BlockSelection sel) {
@@ -261,13 +284,14 @@ internal sealed class ServerRecording {
   /// <summary>Sends the stop entry, the schematic, then the Stop control carrying the tick summary.</summary>
   public void Stop() {
     Close();
+    Drain();
     var timer = Stopwatch.StartNew();
     var stop = Entry("stop");
     stop["ended"] = "stop";
     Send(stop, timer);
     timer.Restart();
     var packed = Entry("schematic");
-    using var scope = new WorkScope();
+    using var scope = new WorkScope(this);
     try {
       packed["schematic"] = schematic.Pack(Choice == "touched", Touched);
     } catch (Exception e) {
@@ -310,7 +334,7 @@ internal sealed class ServerRecording {
     BlockPos pos,
     Stopwatch timer
   ) {
-    using var scope = new WorkScope();
+    using var scope = new WorkScope(this);
     Touch(pos);
     var entry = Entry("action");
     entry["step"] = step;
@@ -348,12 +372,11 @@ internal sealed class ServerRecording {
   private void Send(JObject entry, Stopwatch timer) {
     entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
     string json = entry.ToString(Newtonsoft.Json.Formatting.None);
-    using var scope = new WorkScope();
-    lock (sendLock)
-      foreach (
-        RecorderEntryPacket part in RecorderEntryPacket.Split(Id, seq++, json)
-      )
-        channel.SendPacket(part, Player);
+    using var scope = new WorkScope(this);
+    foreach (
+      RecorderEntryPacket part in RecorderEntryPacket.Split(Id, seq++, json)
+    )
+      channel.SendPacket(part, Player);
   }
 
   private void Control(RecorderControlPacket packet) {

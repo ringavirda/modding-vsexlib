@@ -180,4 +180,42 @@ public sealed class RecorderClientTests : IDisposable {
     JObject chat = doc.Entries.Single(e => (string)e["kind"]! == "chat");
     Assert.Equal("hello there", (string?)chat["text"]);
   }
+
+  // Fails when OnControl lets a throwing write escape.
+  [Fact]
+  public void A_stop_control_whose_write_throws_is_logged_and_ends_the_recording() {
+    _rig.World.Log.Expect(EnumLogType.Error, "Play recording failed");
+    BeginServerFed();
+    File.WriteAllText(_rig.Folder, "in the way");
+    try {
+      string? failure = _rig.System.Stop(_rig.Player);
+
+      Assert.Null(failure);
+      Assert.False(_rig.System.ClientRecordingActive);
+      Assert.Single(
+        _rig.World.Log.Errors,
+        e => e.Contains("Play recording failed")
+      );
+    } finally {
+      File.Delete(_rig.Folder);
+    }
+  }
+
+  // Fails when Observe lets a throwing shot escape.
+  [Fact]
+  public void A_click_whose_shot_throws_is_logged_and_ends_the_recording() {
+    _rig.World.Log.Expect(
+      EnumLogType.Error,
+      "Play recording failed: no screen"
+    );
+    _rig.StartClient();
+    _rig.System.Start("all", false);
+    _rig.Shots.Throws = true;
+    _rig.ClientClick(At);
+
+    _rig.RunCallbacks();
+
+    Assert.False(_rig.System.ClientRecordingActive);
+    Assert.True(_rig.Shots.Disposed);
+  }
 }

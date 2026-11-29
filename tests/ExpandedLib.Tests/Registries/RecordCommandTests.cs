@@ -259,4 +259,26 @@ public sealed class RecordCommandTests : IDisposable {
       )
     );
   }
+
+  // Fails when the client ignores a Start without telling the server.
+  [Fact]
+  public void A_server_start_while_a_client_only_recording_runs_ends_the_server_half_and_tells_the_player() {
+    StartClientHalf();
+    ClientStart(null);
+    ClientStart("all");
+
+    ServerStart(null);
+    ServerStart("all");
+
+    Assert.False(_rig.System.IsRecording(_rig.Player));
+    Assert.True(_rig.System.ClientRecordingActive);
+    Assert.False(_rig.System.ClientRecordingHasServer);
+    _rig.Player.Received()
+      .SendMessage(
+        Arg.Any<int>(),
+        Arg.Is<string>(m => m.Contains("command-record-other-client")),
+        Arg.Any<EnumChatType>(),
+        Arg.Any<string>()
+      );
+  }
 }

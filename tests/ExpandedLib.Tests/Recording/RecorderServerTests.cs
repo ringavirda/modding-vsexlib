@@ -392,4 +392,79 @@ public sealed class RecorderServerTests : IDisposable {
 
     Assert.DoesNotContain(Entries(), e => (string?)e["kind"] == "log");
   }
+
+  // Fails when OnLogged writes on the logging thread, or when the tick does not drain the queue.
+  [Fact]
+  public async System.Threading.Tasks.Task A_warning_from_another_thread_is_written_on_the_next_tick() {
+    _world.Log.Expect(EnumLogType.Warning, "jammed off thread");
+    Begin("all");
+
+    await System.Threading.Tasks.Task.Run(() =>
+      _world.Api.Logger.Warning("jammed off thread")
+    );
+
+    Assert.DoesNotContain(Entries(), e => (string?)e["kind"] == "log");
+    _world.FireBlockEntityTicks(0.1f);
+    JObject log = Last("log");
+    Assert.Equal("Warning", (string?)log["level"]);
+    Assert.Equal("jammed off thread", (string?)log["message"]);
+  }
+
+  // Fails when a throwing start leaves the recording registered.
+  [Fact]
+  public void A_start_that_throws_leaves_nothing_recording_and_the_command_says_so() {
+    _world.Log.Expect(
+      EnumLogType.Error,
+      "Play recording server half failed: no world"
+    );
+    ((IServerWorldAccessor)_world.Api.World).WorldName.Returns<string>(_ =>
+      throw new InvalidOperationException("no world")
+    );
+    var pending = new ExpandedLib.Registries.RecordPending();
+    ExpandedLib.Registries.RecordSubCommand.DispatchStart(
+      _system,
+      pending,
+      _player,
+      null,
+      true,
+      0,
+      "en"
+    );
+
+    TextCommandResult result =
+      ExpandedLib.Registries.RecordSubCommand.DispatchStart(
+        _system,
+        pending,
+        _player,
+        "all",
+        true,
+        0,
+        "en"
+      );
+
+    Assert.Equal(EnumCommandStatus.Error, result.Status);
+    Assert.Contains("command-record-failed", result.StatusMessage);
+    Assert.False(_system.IsRecording(_player));
+    Put(Origin, "game:rock-granite");
+    RaisePlaced(Sel(Origin));
+    Assert.Empty(_channels.SentToClients);
+  }
+
+  // Fails when a throwing stop leaves the recording registered.
+  [Fact]
+  public void A_stop_that_throws_is_logged_and_ends_the_server_half() {
+    _world.Log.Expect(
+      EnumLogType.Error,
+      "Play recording server half failed: clock"
+    );
+    Begin("all");
+    _world.Api.World.ElapsedMilliseconds.Returns<long>(_ =>
+      throw new InvalidOperationException("clock")
+    );
+
+    string? failure = _system.Stop(_player);
+
+    Assert.Equal("clock", failure);
+    Assert.False(_system.IsRecording(_player));
+  }
 }

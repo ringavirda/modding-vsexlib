@@ -9,9 +9,12 @@ internal enum RecorderOp {
   Start = 1,
   Mark = 2,
   Stop = 3,
+
+  /// <summary>Client to server: the client is already recording and ignored a Start.</summary>
+  Refuse = 4,
 }
 
-/// <summary>A recording command on the <c>exlibRecorder</c> channel, server to client.</summary>
+/// <summary>A recording command on the <c>exlibRecorder</c> channel: server to client, except <see cref="RecorderOp.Refuse"/>.</summary>
 [ProtoContract]
 internal sealed class RecorderControlPacket {
   [ProtoMember(1)]

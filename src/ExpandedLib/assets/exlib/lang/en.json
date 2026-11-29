@@ -126,6 +126,7 @@
   "command-record-other-client": "This recording was started with .exmod record. Stop it with .exmod record stop.",
   "command-record-other-server": "This recording was started with /exmod record. Stop it with /exmod record stop.",
   "command-record-player": "Only a player can record.",
+  "command-record-failed": "Recording failed: {0}",
   "game:placefailure-exlib-noorientation": "Cannot connect to the neighbouring blocks - no valid orientation here.",
   "game:placefailure-exlib-mpshaft-jam": "These shafts would jam - the joints close a ring that cannot turn.",
   "game:placefailure-exlib-belt-notparallel": "The pulleys must turn about parallel axes.",

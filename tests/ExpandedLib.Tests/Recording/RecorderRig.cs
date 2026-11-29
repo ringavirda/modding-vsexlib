@@ -128,8 +128,14 @@ internal sealed class FakeShots : IShotSource {
   public int Requests { get; private set; }
   public bool Disposed { get; private set; }
 
-  public void Request(Action<byte[]?, string?> completed) =>
+  /// <summary>Whether a request throws instead of completing.</summary>
+  public bool Throws { get; set; }
+
+  public void Request(Action<byte[]?, string?> completed) {
+    if (Throws)
+      throw new InvalidOperationException("no screen to read");
     completed([(byte)++Requests], null);
+  }
 
   public void Dispose() => Disposed = true;
 }

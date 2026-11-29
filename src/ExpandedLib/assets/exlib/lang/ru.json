@@ -126,6 +126,7 @@
   "command-record-other-client": "Эта запись начата командой .exmod record. Остановите её командой .exmod record stop.",
   "command-record-other-server": "Эта запись начата командой /exmod record. Остановите её командой /exmod record stop.",
   "command-record-player": "Записывать может только игрок.",
+  "command-record-failed": "Запись не удалась: {0}",
   "game:placefailure-exlib-noorientation": "Невозможно сформировать соединение - нет подходящей ориентации.",
   "game:placefailure-exlib-mpshaft-jam": "Эти валы заклинит - соединения замыкают кольцо, которое не сможет вращаться.",
   "game:placefailure-exlib-belt-notparallel": "Шкивы должны вращаться вокруг параллельных осей.",
