@@ -123,6 +123,39 @@ internal static class RecorderSteps
   public static JObject Select(int slot) =>
     Step("select", new JObject { ["slot"] = slot });
 
+  /// <summary><c>{"window":{at, put:{slot, stack, count?}}}</c>; <c>count</c> is written only above 1.</summary>
+  public static JObject WindowPut(
+    RecorderPos at,
+    RecorderPos origin,
+    int slot,
+    string code,
+    int count
+  )
+  {
+    var put = new JObject { ["slot"] = slot, ["stack"] = code };
+    if (count != 1)
+      put["count"] = count;
+    return Step(
+      "window",
+      new JObject { ["at"] = Relative(at, origin), ["put"] = put }
+    );
+  }
+
+  /// <summary><c>{"window":{at, take:{slot}}}</c>.</summary>
+  public static JObject WindowTake(
+    RecorderPos at,
+    RecorderPos origin,
+    int slot
+  ) =>
+    Step(
+      "window",
+      new JObject
+      {
+        ["at"] = Relative(at, origin),
+        ["take"] = new JObject { ["slot"] = slot },
+      }
+    );
+
   /// <summary>The one-letter face code for a facing code such as <c>north</c> or <c>up</c>; null for an
   /// unknown one.</summary>
   public static string? FaceLetter(string? facingCode) =>

@@ -72,6 +72,8 @@ internal sealed class ServerRecording
   private RecorderWorld? world;
   private RecorderPlayer? playerState;
   private RecorderDamage? damageHook;
+  private RecorderEating? eatingHook;
+  private RecorderInventory? inventoryState;
   private readonly bool logsServer;
 
   public ServerRecording(
@@ -156,13 +158,66 @@ internal sealed class ServerRecording
       SendFields("player", change, Now, timer);
   }
 
-  /// <summary>Removes the damage hook from the player's entity. Does nothing when it is not on it.</summary>
+  /// <summary>Writes an <c>inventory</c> entry for each slot change since the last call, as
+  /// <see cref="RecorderInventory.Read"/> settles them, and an <c>action</c> entry with a <c>window</c> step for each
+  /// move in a block's dialog.</summary>
+  public void ReadInventory()
+  {
+    if (inventoryState == null)
+      return;
+    using var scope = new WorkScope(this);
+    RecorderInventory.Written written = inventoryState.Read();
+    foreach ((long t, JObject fields) in written.Entries)
+      SendFields("inventory", fields, t, Stopwatch.StartNew());
+    foreach (RecorderInventory.DialogMove move in written.Moves)
+      Dialog(move);
+  }
+
+  /// <summary>Notes a stack the game said the player collected.</summary>
+  public void Collected(ItemStack stack) => inventoryState?.Collected(stack);
+
+  /// <summary>Notes a stack the game said the player crafted, with the recipe the crafting grid held.</summary>
+  public void Crafted(ItemStack stack) =>
+    inventoryState?.Crafted(stack, RecorderRecipes.Matching(Player, stack));
+
+  /// <summary>Notes that the game is about to wear or break the tool in <paramref name="slot"/>.</summary>
+  public void Tooled(ItemSlot slot, bool broken) =>
+    inventoryState?.Tooled(slot, broken);
+
+  /// <summary>Removes the hooks from the player's entity and stops watching the inventories. Does nothing when
+  /// they are not on it.</summary>
   public void Detach()
   {
+    inventoryState?.Detach();
+    inventoryState = null;
+    if (eatingHook != null)
+      Player.Entity.RemoveBehavior(eatingHook);
+    eatingHook = null;
     if (damageHook == null)
       return;
     Player.Entity.RemoveBehavior(damageHook);
     damageHook = null;
+  }
+
+  private void Dialog(RecorderInventory.DialogMove move)
+  {
+    var timer = Stopwatch.StartNew();
+    Touch(move.Pos);
+    var entry = Entry("action");
+    entry["t"] = move.T;
+    entry["step"] = move.Put
+      ? RecorderSteps.WindowPut(
+        Absolute(move.Pos),
+        Origin,
+        move.Slot,
+        move.Code,
+        move.Count
+      )
+      : RecorderSteps.WindowTake(Absolute(move.Pos), Origin, move.Slot);
+    entry["result"] = new JObject { ["block"] = move.Block };
+    entry["held"] = HeldHands();
+    entry["tickMs"] = Math.Round(LastTickMs, 3);
+    Send(entry, timer);
   }
 
   private void Damaged(JObject fields)
@@ -209,6 +264,10 @@ internal sealed class ServerRecording
     header["player"] = RecorderPlayer.State(Player);
     damageHook = new RecorderDamage(Player.Entity, Damaged);
     Player.Entity.AddBehavior(damageHook);
+    inventoryState = new RecorderInventory(Player, api.World, () => Now);
+    header["inventory"] = RecorderInventory.State(Player, api.World);
+    eatingHook = new RecorderEating(Player.Entity, inventoryState.Ate);
+    Player.Entity.AddBehavior(eatingHook);
     header["world"] = api.World.WorldName;
     header["savegameId"] = api.World.SavegameIdentifier;
     header["origin"] = new JArray(Origin.X, Origin.Y, Origin.Z);

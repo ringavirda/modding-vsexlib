@@ -37,6 +37,7 @@ public sealed class RecorderCostProbe : IDisposable
     "world",
     "player",
     "damage",
+    "inventory",
   ];
 
   private sealed class Source : IPlacingProjection
@@ -59,6 +60,7 @@ public sealed class RecorderCostProbe : IDisposable
     var source = new Source();
     _rig.System.Projections.Add(source);
     _rig.Begin();
+    Item ore = _rig.World.RegisterItem("game:ore-iron");
     var costs = Kinds.ToDictionary(k => k, _ => new List<double>());
 
     for (int i = 0; i < Rounds; i++)
@@ -95,6 +97,9 @@ public sealed class RecorderCostProbe : IDisposable
         },
         1
       );
+      var hotbar = _rig.Player.InventoryManager.GetHotbarInventory();
+      hotbar[i].Itemstack = new ItemStack(ore, 1 + i);
+      hotbar[i].MarkDirty();
       _rig.World.FireBlockEntityTicks(0.3f);
       var started = System.Diagnostics.Stopwatch.StartNew();
       RecorderHeaders.Build(

@@ -6,7 +6,9 @@ using System.Linq;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.Server;
 
 namespace ExpandedLib.Recording;
@@ -190,6 +192,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
     events.HandInteract += OnHandInteract;
     events.AfterActiveSlotChanged += OnSlotChanged;
     events.PlayerDisconnect += OnDisconnect;
+    events.RegisterEventBusListener(OnBus);
     _serverApi.Logger.EntryAdded += OnLogged;
     _listenerId = _serverApi.World.RegisterGameTickListener(
       OnRecorderTick,
@@ -210,6 +213,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
     events.HandInteract -= OnHandInteract;
     events.AfterActiveSlotChanged -= OnSlotChanged;
     events.PlayerDisconnect -= OnDisconnect;
+    events.UnregisterEventBusListener(OnBus);
     _serverApi.Logger.EntryAdded -= OnLogged;
     _serverApi.World.UnregisterGameTickListener(_listenerId);
     _listenerId = 0;
@@ -307,6 +311,35 @@ internal sealed class PlayRecorderModSystem : ModSystem
     );
   }
 
+  /// <summary>Hands the recording of the player who wears or breaks the tool in <paramref name="slot"/> the note;
+  /// ignored when that player is not recording.</summary>
+  internal void Tooled(Entity byEntity, ItemSlot slot, bool broken) =>
+    Recording(byEntity.EntityId)?.Tooled(slot, broken);
+
+  private ServerRecording? Recording(long entityId) =>
+    Snapshot().FirstOrDefault(r => r.Player.Entity.EntityId == entityId);
+
+  private void OnBus(
+    string eventName,
+    ref EnumHandling handling,
+    IAttribute data
+  )
+  {
+    if (
+      eventName is not ("onitemcollected" or "onitemcrafted")
+      || data is not ITreeAttribute tree
+      || tree.GetItemstack("itemstack") is not { } stack
+      || Recording(tree.GetLong("byentityid")) is not { } recording
+    )
+      return;
+    if (stack.Collectible == null)
+      stack.ResolveBlockOrItem(_serverApi!.World);
+    if (eventName == "onitemcollected")
+      recording.Collected(stack);
+    else
+      recording.Crafted(stack);
+  }
+
   private void OnRecorderTick(float dt)
   {
     foreach (ServerRecording recording in Snapshot())
@@ -314,6 +347,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
       recording.AddTick(dt);
       recording.ReadWorld(dt);
       recording.ReadPlayer();
+      recording.ReadInventory();
       recording.Drain();
       if (recording.UseReleased)
         recording.Close();
