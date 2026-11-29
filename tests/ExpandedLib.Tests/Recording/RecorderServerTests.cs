@@ -175,14 +175,13 @@ public sealed class RecorderServerTests : IDisposable {
       Action<IServerPlayer, ActiveSlotChangeEventArgs>
     >(_player, new ActiveSlotChangeEventArgs(0, 4));
 
-    string[] kinds = Entries()
-      .Select(e => (string)e["kind"]!)
-      .Where(k => k == "action")
+    JObject[] actions = Entries()
+      .Where(e => (string?)e["kind"] == "action")
       .ToArray();
-    Assert.Equal(2, kinds.Length);
-    Assert.True(Entries()[0]["step"]!["interact"] != null);
-    Assert.Equal(1.0, (double)Entries()[0]["step"]!["interact"]!["seconds"]!);
-    Assert.Equal(4, (int)Entries()[1]["step"]!["select"]!["slot"]!);
+    Assert.Equal(2, actions.Length);
+    Assert.True(actions[0]["step"]!["interact"] != null);
+    Assert.Equal(1.0, (double)actions[0]["step"]!["interact"]!["seconds"]!);
+    Assert.Equal(4, (int)actions[1]["step"]!["select"]!["slot"]!);
   }
 
   [Fact]
@@ -268,7 +267,7 @@ public sealed class RecorderServerTests : IDisposable {
       (double)JObject.Parse(control.HeaderJson)["tick"]!["meanMs"]!
     );
     string[] kinds = Entries().Select(e => (string)e["kind"]!).ToArray();
-    Assert.Equal(["action", "stop", "schematic"], kinds);
+    Assert.Equal(["schematic", "action", "stop", "schematic"], kinds);
   }
 
   [Fact]
@@ -335,10 +334,13 @@ public sealed class RecorderServerTests : IDisposable {
     string pad = new('p', RecorderEntryPacket.MaxPartChars + 10);
     Put(at, "iiex:lathe", new CounterEntity { Pad = pad });
 
+    int before = _channels.SentToClients.Count;
+
     RaisePlaced(Sel(at));
 
     RecorderEntryPacket[] parts = _channels
-      .SentToClients.OfType<RecorderEntryPacket>()
+      .SentToClients.Skip(before)
+      .OfType<RecorderEntryPacket>()
       .ToArray();
     Assert.Equal(2, parts.Length);
     Assert.All(parts, p => Assert.Equal(2, p.Parts));

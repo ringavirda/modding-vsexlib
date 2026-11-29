@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -8,8 +7,8 @@ using Vintagestory.API.Server;
 
 namespace ExpandedLib.Recording;
 
-/// <summary>The area around a recording's origin as it stood at start, held unpacked until the recording
-/// stops.</summary>
+/// <summary>The area around a recording's origin as it stood at start, held unpacked while the recording
+/// runs.</summary>
 internal sealed class RecorderSchematic {
   private readonly IServerWorldAccessor world;
   private readonly BlockSchematic schematic = new();
@@ -48,32 +47,56 @@ internal sealed class RecorderSchematic {
     schematic.OriginalPos = original;
   }
 
-  /// <summary>Packs the schematic.</summary>
-  /// <param name="touchedOnly">True to drop first every cell not in <paramref name="touched"/> and every
+  /// <summary>Packs the schematic; what is held stays whole.</summary>
+  /// <param name="touchedOnly">True to pack only the cells in <paramref name="touched"/>, with no
   /// entity.</param>
   /// <param name="touched">The absolute positions the recorded actions named.</param>
   /// <returns>The schematic as JSON.</returns>
   /// <exception cref="InvalidOperationException">The game refused to pack: a cell lies 1024 or more blocks from
   /// the box.</exception>
   public JObject Pack(bool touchedOnly, ISet<RecorderPos> touched) {
-    if (touchedOnly) {
-      Keep(schematic.BlocksUnpacked, touched);
-      Keep(schematic.FluidsLayerUnpacked, touched);
-      Keep(schematic.BlockEntitiesUnpacked, touched);
-      Keep(schematic.DecorsUnpacked, touched);
-      schematic.EntitiesUnpacked.Clear();
-    }
-    if (!schematic.Pack(world, min))
+    BlockSchematic packed = touchedOnly ? Only(touched) : Whole();
+    if (!packed.Pack(world, min))
       throw new InvalidOperationException("the game refused to pack the area");
-    return JObject.Parse(schematic.ToJson());
+    return JObject.Parse(packed.ToJson());
   }
 
-  private static void Keep<T>(
-    Dictionary<BlockPos, T> cells,
-    ISet<RecorderPos> touched
+  // BlockSchematic.Pack empties the unpacked collections it reads.
+  private BlockSchematic Whole() {
+    BlockSchematic whole = Empty();
+    whole.BlocksUnpacked = new(schematic.BlocksUnpacked);
+    whole.FluidsLayerUnpacked = new(schematic.FluidsLayerUnpacked);
+    whole.BlockEntitiesUnpacked = new(schematic.BlockEntitiesUnpacked);
+    whole.DecorsUnpacked = new(schematic.DecorsUnpacked);
+    whole.EntitiesUnpacked = [.. schematic.EntitiesUnpacked];
+    return whole;
+  }
+
+  private BlockSchematic Only(ISet<RecorderPos> touched) {
+    BlockSchematic only = Empty();
+    foreach (RecorderPos at in touched) {
+      var key = new BlockPos(at.X, at.Y, at.Z);
+      Copy(schematic.BlocksUnpacked, only.BlocksUnpacked, key);
+      Copy(schematic.FluidsLayerUnpacked, only.FluidsLayerUnpacked, key);
+      Copy(schematic.BlockEntitiesUnpacked, only.BlockEntitiesUnpacked, key);
+      Copy(schematic.DecorsUnpacked, only.DecorsUnpacked, key);
+    }
+    return only;
+  }
+
+  private BlockSchematic Empty() =>
+    new() {
+      OriginalPos = schematic.OriginalPos,
+      BlockCodes = new(schematic.BlockCodes),
+      ItemCodes = new(schematic.ItemCodes),
+    };
+
+  private static void Copy<T>(
+    Dictionary<BlockPos, T> from,
+    Dictionary<BlockPos, T> to,
+    BlockPos key
   ) {
-    foreach (BlockPos pos in cells.Keys.ToList())
-      if (!touched.Contains(new RecorderPos(pos.X, pos.Y, pos.Z)))
-        cells.Remove(pos);
+    if (from.TryGetValue(key, out T? value))
+      to[key] = value;
   }
 }

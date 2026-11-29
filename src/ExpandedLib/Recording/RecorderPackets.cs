@@ -12,6 +12,9 @@ internal enum RecorderOp {
 
   /// <summary>Client to server: the client is already recording and ignored a Start.</summary>
   Refuse = 4,
+
+  /// <summary>Server to client: the server's tick-time summary so far.</summary>
+  Summary = 5,
 }
 
 /// <summary>A recording command on the <c>exlibRecorder</c> channel: server to client, except <see cref="RecorderOp.Refuse"/>.</summary>
@@ -32,7 +35,8 @@ internal sealed class RecorderControlPacket {
   [ProtoMember(4)]
   public string Note = string.Empty;
 
-  /// <summary>A header as JSON: the server's at start, its tick-time summary at stop.</summary>
+  /// <summary>A header as JSON: the server's at start; its tick-time summary on <see cref="RecorderOp.Summary"/>
+  /// and at stop.</summary>
   [ProtoMember(5)]
   public string HeaderJson = string.Empty;
 }

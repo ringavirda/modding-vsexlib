@@ -28,6 +28,8 @@ internal sealed class ServerRecording {
     bool Sneak
   );
 
+  private const int TicksPerSummary = 10;
+
   private readonly record struct QueuedLog(
     EnumLogType Type,
     string Message,
@@ -61,6 +63,7 @@ internal sealed class ServerRecording {
   private double tickSumMs;
   private double tickWorstMs;
   private int tickSamples;
+  private bool schematicStale;
   private readonly bool logsServer;
 
   public ServerRecording(
@@ -105,16 +108,30 @@ internal sealed class ServerRecording {
     pendingUse != null
     && Player.Entity.Controls.HandUse == EnumHandInteract.None;
 
-  /// <summary>Takes one tick of the recorder's listener.</summary>
+  /// <summary>Takes one tick of the recorder's listener; every tenth, the first included, also sends the
+  /// client the tick summary so far.</summary>
   /// <param name="dtSeconds">The time since the listener's last call, in seconds.</param>
   public void AddTick(float dtSeconds) {
     LastTickMs = dtSeconds * 1000.0;
     tickSumMs += LastTickMs;
     tickWorstMs = Math.Max(tickWorstMs, LastTickMs);
-    tickSamples++;
+    if (tickSamples++ % TicksPerSummary == 0)
+      Control(
+        new RecorderControlPacket {
+          Op = RecorderOp.Summary,
+          HeaderJson = TickSummary(),
+        }
+      );
   }
 
-  /// <summary>Sends the client its Start with the server header.</summary>
+  /// <summary>Sends the schematic again when a <c>touched</c> recording has gained a cell since the last
+  /// one sent.</summary>
+  public void SendStaleSchematic() {
+    if (schematicStale)
+      SendSchematic();
+  }
+
+  /// <summary>Sends the client its Start with the server header, then the schematic.</summary>
   public void Start() {
     using var scope = new WorkScope(this);
     JObject header = RecorderHeaders.Build(api, Choice, startUtc);
@@ -128,7 +145,34 @@ internal sealed class ServerRecording {
         HeaderJson = header.ToString(Newtonsoft.Json.Formatting.None),
       }
     );
+    SendSchematic();
   }
+
+  private void SendSchematic() {
+    var timer = Stopwatch.StartNew();
+    schematicStale = false;
+    var packed = Entry("schematic");
+    using var scope = new WorkScope(this);
+    try {
+      packed["schematic"] = schematic.Pack(Choice == "touched", Touched);
+    } catch (Exception e) {
+      packed["schematic"] = new JObject();
+      packed["schematicError"] = e.Message;
+    }
+    Send(packed, timer);
+  }
+
+  private string TickSummary() =>
+    new JObject {
+      ["tick"] = new JObject {
+        ["meanMs"] = Math.Round(
+          tickSamples == 0 ? 0 : tickSumMs / tickSamples,
+          3
+        ),
+        ["worstMs"] = Math.Round(tickWorstMs, 3),
+        ["samples"] = tickSamples,
+      },
+    }.ToString(Newtonsoft.Json.Formatting.None);
 
   /// <summary>Queues a line the server logged. Only an <c>all</c> recording takes it, only when its player had
   /// the <c>controlserver</c> privilege at start, and only at Warning and above; a line raised while the
@@ -294,30 +338,11 @@ internal sealed class ServerRecording {
     var stop = Entry("stop");
     stop["ended"] = "stop";
     Send(stop, timer);
-    timer.Restart();
-    var packed = Entry("schematic");
-    using var scope = new WorkScope(this);
-    try {
-      packed["schematic"] = schematic.Pack(Choice == "touched", Touched);
-    } catch (Exception e) {
-      packed["schematic"] = new JObject();
-      packed["schematicError"] = e.Message;
-    }
-    Send(packed, timer);
-    var summary = new JObject {
-      ["tick"] = new JObject {
-        ["meanMs"] = Math.Round(
-          tickSamples == 0 ? 0 : tickSumMs / tickSamples,
-          3
-        ),
-        ["worstMs"] = Math.Round(tickWorstMs, 3),
-        ["samples"] = tickSamples,
-      },
-    };
+    SendSchematic();
     Control(
       new RecorderControlPacket {
         Op = RecorderOp.Stop,
-        HeaderJson = summary.ToString(Newtonsoft.Json.Formatting.None),
+        HeaderJson = TickSummary(),
       }
     );
   }
@@ -367,8 +392,10 @@ internal sealed class ServerRecording {
 
   private void Touch(BlockPos pos) {
     RecorderPos at = Absolute(pos);
-    if (Touched.Add(at))
-      schematic.Touch(at);
+    if (!Touched.Add(at))
+      return;
+    schematic.Touch(at);
+    schematicStale |= Choice == "touched";
   }
 
   private JObject Entry(string kind) =>

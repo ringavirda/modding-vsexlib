@@ -152,6 +152,10 @@ internal sealed class ClientRecording : IDisposable {
   /// <summary>Whether a server half feeds this recording.</summary>
   public bool WithServer => RecordingId != null;
 
+  /// <summary>The server half's tick summary as JSON, as last sent while recording; empty until one
+  /// arrives.</summary>
+  public string ServerSummaryJson { get; set; } = "";
+
   /// <summary>Takes one part of a server entry; false when the part belongs to another recording.</summary>
   public bool Add(RecorderEntryPacket packet) =>
     assembler?.Add(packet) ?? false;
@@ -179,10 +183,12 @@ internal sealed class ClientRecording : IDisposable {
   /// stop.</summary>
   /// <param name="ended"><c>stop</c> or <c>left</c>; written in a stop entry when the server half sent none.</param>
   /// <param name="serverSummaryJson">The server half's tick summary as JSON, from its Stop control; null or
-  /// empty when there is none.</param>
+  /// empty to take <see cref="ServerSummaryJson"/>.</param>
   /// <returns>The writer of the zip: it creates the recordings folder if missing, may run on any thread, and
   /// returns the path written. It deletes the temporary picture folder whether or not it throws.</returns>
   public Func<string> Finish(string ended, string? serverSummaryJson) {
+    if (string.IsNullOrEmpty(serverSummaryJson))
+      serverSummaryJson = ServerSummaryJson;
     Close();
     var document = new RecordingDocument();
     var all = new List<JObject>();

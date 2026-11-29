@@ -33,10 +33,13 @@ public sealed class RecorderClientTests : IDisposable {
 
   public void Dispose() => _rig.Dispose();
 
-  private void BeginServerFed(string worldName = "Test World") {
+  private void BeginServerFed(
+    string worldName = "Test World",
+    string choice = "all"
+  ) {
     ((IServerWorldAccessor)_rig.World.Api.World).WorldName.Returns(worldName);
     _rig.StartClient();
-    _rig.Begin();
+    _rig.Begin(choice);
   }
 
   private (
@@ -148,6 +151,59 @@ public sealed class RecorderClientTests : IDisposable {
     Assert.False(_rig.System.ClientRecordingActive);
     var (doc, _) = ReadOnly();
     Assert.Equal("left", (string?)doc.Entries.Last()["ended"]);
+  }
+
+  // Fails when the server half sends no schematic at start or no tick summary while it runs, or the client
+  // drops the summary it was sent.
+  [Fact]
+  public void A_server_fed_recording_ended_by_leaving_holds_the_schematic_and_the_tick() {
+    _rig.Put(At, "iiex:anvil-iron", 41);
+    BeginServerFed();
+    _rig.World.AdvanceBlockEntityTime(1200);
+
+    _rig.ClientLeaves();
+
+    var (doc, _) = ReadOnly();
+    Assert.Single((JArray)doc.Schematic!["Indices"]!);
+    Assert.Equal(11, (int)doc.Server!["tick"]!["samples"]!);
+    Assert.Equal(100.0, (double)doc.Server!["tick"]!["meanMs"]!);
+    Assert.DoesNotContain(doc.Entries, e => (string?)e["kind"] == "schematic");
+  }
+
+  // Fails when a newly touched cell does not make the server send the schematic again.
+  [Fact]
+  public void A_touched_only_recording_ended_by_leaving_holds_the_touched_cells() {
+    _rig.Put(At, "iiex:anvil-iron", 41);
+    _rig.Put(At.EastCopy(), "game:rock-granite", 42);
+    BeginServerFed(choice: "touched");
+    _rig.RaisePlaced(At);
+    _rig.World.AdvanceBlockEntityTime(200);
+
+    _rig.ClientLeaves();
+
+    var (doc, _) = ReadOnly();
+    Assert.Single((JArray)doc.Schematic!["Indices"]!);
+  }
+
+  // Fails when a sent schematic stays marked as owed, or an everything recording owes one for a touched cell.
+  [Theory]
+  [InlineData("all", 1)]
+  [InlineData("touched", 2)]
+  public void The_schematic_is_sent_again_only_for_a_new_touched_only_cell(
+    string choice,
+    int sent
+  ) {
+    _rig.Put(At, "iiex:anvil-iron", 41);
+    BeginServerFed(choice: choice);
+    _rig.RaisePlaced(At);
+    _rig.World.AdvanceBlockEntityTime(300);
+    _rig.RaisePlaced(At);
+    _rig.World.AdvanceBlockEntityTime(300);
+
+    Assert.Equal(
+      sent,
+      _rig.Entries().Count(e => (string?)e["kind"] == "schematic")
+    );
   }
 
   // Fails when leaving the world hands the write to the background runner.

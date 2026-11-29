@@ -253,6 +253,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
       recording.Drain();
       if (recording.UseReleased)
         recording.Close();
+      recording.SendStaleSchematic();
     }
   }
 
@@ -401,6 +402,10 @@ internal sealed class PlayRecorderModSystem : ModSystem {
           break;
         case RecorderOp.Mark:
           _clientRecording?.Mark(packet.Note);
+          break;
+        case RecorderOp.Summary:
+          if (_clientRecording?.RecordingId == packet.RecordingId)
+            _clientRecording.ServerSummaryJson = packet.HeaderJson;
           break;
         case RecorderOp.Stop:
           if (_clientRecording?.RecordingId == packet.RecordingId)
