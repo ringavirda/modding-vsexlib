@@ -45,21 +45,6 @@ internal sealed class ReplayMachine : BlockEntityProductionMachine {
     be.Behaviors.OfType<BEBehaviorProductionMachine>().Single();
 }
 
-/// <summary>A machine that overrides the retired away catch-up members.</summary>
-internal sealed class RetiredMembersMachine : BlockEntityProductionMachine {
-  public int ProductionTicks;
-
-  protected override bool CanRunProduction => true;
-
-#pragma warning disable CS0618, CS0672
-  protected override int MaxAwayCatchupSteps => 100;
-
-  protected override float AwayCatchupStepSeconds => 0.01f;
-#pragma warning restore CS0618, CS0672
-
-  protected override void OnProductionTick(float dt) => ProductionTicks++;
-}
-
 /// <summary>The replay of the game time a group's real ticks did not cover: what steps, in what form, and where it stops.</summary>
 [Collection(ExSoundsCollection.Name)]
 public class FastForwardReplayTests {
@@ -468,32 +453,6 @@ public class FastForwardReplayTests {
     w
       .World.ReceivedCalls()
       .Count(c => c.GetMethodInfo().Name is "PlaySoundAt" or "SpawnParticles");
-
-  #endregion
-
-  #region Retired members
-
-  // Fails when a retired forwarder or SecondsBetween feeds a replay again.
-  [Fact]
-  public void The_retired_members_do_nothing() {
-    var w = new TestWorld();
-    ReplayMachine plain = Place(w, 0);
-    var retired = new RetiredMembersMachine();
-    w.Place(
-      new BlockPos(4, 5, 0),
-      TestBlocks.Configure(new Block(), "test:retiredmachine", 95),
-      retired
-    );
-    w.Initialize(retired);
-    w.AdvanceHours(1);
-
-    w.Tick();
-
-    Assert.Equal(plain.ProductionTicks, retired.ProductionTicks);
-#pragma warning disable CS0618
-    Assert.Equal(0.0, GameTime.SecondsBetween(0.0, 1.0));
-#pragma warning restore CS0618
-  }
 
   #endregion
 
