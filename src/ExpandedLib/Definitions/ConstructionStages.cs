@@ -22,7 +22,10 @@ public sealed class ConstructionStages {
   /// <see cref="ConstructionStage.RequireMetalNails"/> take the metal an earlier paid stage stored,
   /// so the first paid stage asking for metal picks the construction's one metal.</remarks>
   public ConstructionStages Stage(Action<ConstructionStage> configure) {
-    var stage = new ConstructionStage(_stages.Count == 0 ? [] : [.. _stored]);
+    var stage = new ConstructionStage(
+      _stages.Count == 0 ? [] : [.. _stored],
+      _stages.Count
+    );
     configure(stage);
     JObject built = stage.Build();
     if (_stages.Count > 0 && built["requireStacks"] is JArray required)
@@ -92,14 +95,21 @@ public sealed class ConstructionStage {
   private readonly IReadOnlyCollection<string> _stored;
   private JArray? _requireStacks;
   private JArray? _returnStacks;
+  private readonly int? _index;
 
   /// <summary>A stage that follows no paid stage storing a key.</summary>
   public ConstructionStage()
     : this([]) { }
 
   // stored: the keys (storeAs, else storeWildCard) earlier paid stages of the construction store.
-  internal ConstructionStage(IReadOnlyCollection<string> stored) =>
+  // index: the stage's place in its construction, named by an error; null for a stage built alone.
+  internal ConstructionStage(
+    IReadOnlyCollection<string> stored,
+    int? index = null
+  ) {
     _stored = stored;
+    _index = index;
+  }
 
   /// <summary>The shape elements this stage reveals. Sets <c>addElements</c>.</summary>
   public ConstructionStage AddElements(params string[] elements) {
@@ -149,7 +159,8 @@ public sealed class ConstructionStage {
   ) {
     if (_stage["tool"] != null)
       throw new InvalidOperationException(
-        $"A stage names one tool; '{(string?)_stage["tool"]}' is set and '{tool}' follows."
+        $"{(_index is { } at ? $"Stage {at}" : "A stage")} names one tool; "
+          + $"'{(string?)_stage["tool"]}' is set and '{tool}' follows."
       );
     _stage["tool"] = tool;
     if (offHand != null)

@@ -368,6 +368,19 @@ public class ConstructionToolTests {
     Assert.Throws<InvalidOperationException>(() => stage.Tool("test:tongs-*"));
   }
 
+  // Fails when the error of a second Tool call on a stage of a construction leaves out the stage's
+  // index.
+  [Fact]
+  public void A_second_Tool_call_names_the_stage_it_follows_on() {
+    var e = Assert.Throws<InvalidOperationException>(() =>
+      new Definitions.ConstructionStages()
+        .Stage(_ => { })
+        .Stage(s => s.Tool("game:hammer-*").Tool("test:tongs-*"))
+    );
+
+    Assert.StartsWith("Stage 1 names one tool", e.Message);
+  }
+
   // Fails when a stage that sets `steps` loads without a word.
   [Fact]
   public void A_stage_in_JSON_with_steps_logs_an_error() {
