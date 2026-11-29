@@ -213,7 +213,7 @@ ExpandedLib.Catalogues.CraftByproduct.Type.init -> void
 ExpandedLib.Catalogues.CraftSequence
 ExpandedLib.Catalogues.CraftSequence.Byproducts.get -> ExpandedLib.Catalogues.CraftByproduct![]!
 ExpandedLib.Catalogues.CraftSequence.Byproducts.init -> void
-ExpandedLib.Catalogues.CraftSequence.CraftSequence(string! Recipe, ExpandedLib.Catalogues.CraftStep![]! Steps, ExpandedLib.Catalogues.CraftByproduct![]! Byproducts) -> void
+ExpandedLib.Catalogues.CraftSequence.CraftSequence(string! Recipe, ExpandedLib.Catalogues.CraftStep![]! Steps, ExpandedLib.Catalogues.CraftByproduct![]! Byproducts, string? Chips = null) -> void
 ExpandedLib.Catalogues.CraftSequence.Recipe.get -> string!
 ExpandedLib.Catalogues.CraftSequence.Recipe.init -> void
 ExpandedLib.Catalogues.CraftSequence.Steps.get -> ExpandedLib.Catalogues.CraftStep![]!
@@ -245,7 +245,7 @@ ExpandedLib.Catalogues.CraftStep.Animation.get -> string?
 ExpandedLib.Catalogues.CraftStep.Animation.init -> void
 ExpandedLib.Catalogues.CraftStep.At.get -> string?
 ExpandedLib.Catalogues.CraftStep.At.init -> void
-ExpandedLib.Catalogues.CraftStep.CraftStep(string? Tool, string? Offhand, float Seconds, string? Animation, string? Help, string? At, string? Sound = null, int Hits = 0) -> void
+ExpandedLib.Catalogues.CraftStep.CraftStep(string? Tool, string? Offhand, float Seconds, string? Animation, string? Help, string? At, string? Sound = null, int Hits = 0, string![]? Uses = null, string? Draws = null, bool Cuts = false) -> void
 ExpandedLib.Catalogues.CraftStep.Duration(float stroke) -> float
 ExpandedLib.Catalogues.CraftStep.Help.get -> string?
 ExpandedLib.Catalogues.CraftStep.Help.init -> void
@@ -989,3 +989,15 @@ ExpandedLib.Helpers.ExNotice
 static ExpandedLib.Helpers.ExNotice.Send(Vintagestory.API.Server.IServerPlayer! player, string! code, string! text) -> void
 static ExpandedLib.Helpers.ExNotice.Show(Vintagestory.API.Client.ICoreClientAPI! capi, string! code, string! text) -> void
 override ExpandedLib.Structures.BlockStructureFiller.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
+ExpandedLib.Catalogues.CraftSequence.Chips.get -> string?
+ExpandedLib.Catalogues.CraftSequence.Chips.init -> void
+ExpandedLib.Catalogues.CraftSequence.ChipsCode.get -> string?
+ExpandedLib.Catalogues.CraftSequence.CutsBefore(int reached) -> int
+ExpandedLib.Catalogues.CraftSequence.DrawnBefore(int reached) -> string?
+ExpandedLib.Catalogues.CraftSequence.UsedBefore(int reached) -> System.Collections.Generic.IEnumerable<string!>!
+ExpandedLib.Catalogues.CraftStep.Cuts.get -> bool
+ExpandedLib.Catalogues.CraftStep.Cuts.init -> void
+ExpandedLib.Catalogues.CraftStep.Draws.get -> string?
+ExpandedLib.Catalogues.CraftStep.Draws.init -> void
+ExpandedLib.Catalogues.CraftStep.Uses.get -> string![]!
+ExpandedLib.Catalogues.CraftStep.Uses.init -> void
