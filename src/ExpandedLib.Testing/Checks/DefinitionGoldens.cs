@@ -67,6 +67,16 @@ public static class DefinitionGoldens {
       )
       .Value;
 
+  /// <summary>As <see cref="Collect"/>, built afresh on every call: the list and its defs are the
+  /// caller's to change, and no other caller sees them.</summary>
+  [CheckHelper(
+    "collects a domain's code-first definitions for one caller to change"
+  )]
+  public static IReadOnlyList<IExDef> CollectOwned(
+    string domain,
+    Assembly asm
+  ) => Build(domain, asm);
+
   private static IReadOnlyList<IExDef> Build(string domain, Assembly asm) {
     var defs = new List<IExDef>();
     foreach (Type type in ReflectionScan.GetCandidateTypes(asm)) {
