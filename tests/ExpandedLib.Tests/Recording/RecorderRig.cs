@@ -239,6 +239,19 @@ internal sealed class RecorderRig : IDisposable
     System.StartClientSide(capi);
   }
 
+  /// <summary>Raises the change of <paramref name="key"/> through the watcher the client half added to
+  /// <paramref name="values"/>.</summary>
+  public void SettingChanges<T>(ISettingsClass<T> values, string key, T value)
+  {
+    var handler = (OnSettingsChanged<T>)
+      values
+        .ReceivedCalls()
+        .Where(call => call.GetMethodInfo().Name == "AddWatcher")
+        .Select(call => call.GetArguments())
+        .Last(args => (string?)args[0] == key)[1]!;
+    handler(value);
+  }
+
   /// <summary>Runs the delayed callbacks the client registered since the last run.</summary>
   public void RunCallbacks()
   {

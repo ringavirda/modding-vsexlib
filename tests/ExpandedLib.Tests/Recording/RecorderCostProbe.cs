@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Config;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
 using ExpandedLib.Recording;
@@ -42,6 +43,8 @@ public sealed class RecorderCostProbe : IDisposable
     "world",
     "player",
     "damage",
+    "config",
+    "settings",
     "inventory",
     "blocks",
     "items",
@@ -159,6 +162,14 @@ public sealed class RecorderCostProbe : IDisposable
       _rig.System.ServerCommand(_rig.Player, "time", "add 1")
         ?.Invoke(TextCommandResult.Success("hour added"));
       _rig.World.AdvanceHours(1);
+      var changes = new ExConfigRegister<EditableConfig>("probe.json", "probecfg");
+      changes.Set("Count", (20 + i).ToString(CultureInfo.InvariantCulture));
+      changes.ImportJson($"{{\"Count\":{30 + i}}}");
+      _rig.SettingChanges(
+        _rig.World.ClientApi.Settings.Int,
+        "viewDistance",
+        100 + i
+      );
       _rig.Damage(
         new DamageSource
         {

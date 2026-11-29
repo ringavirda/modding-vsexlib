@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Config;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -92,6 +93,8 @@ internal sealed class ClientRecording : IDisposable
   private readonly Measure frames = new();
   private readonly FrameRenderer renderer;
   private readonly long listenerId;
+  private readonly JObject settingsHeld;
+  private readonly Action unwatch;
   private bool working;
   private bool open = true;
   private bool finished;
@@ -154,6 +157,9 @@ internal sealed class ClientRecording : IDisposable
     capi.Logger.EntryAdded += OnLogged;
     if (recordingId == null)
       capi.Event.OnSendChatMessage += OnSent;
+    ExConfigChanges.Changed += OnConfig;
+    settingsHeld = (JObject?)header["settings"]?.DeepClone() ?? [];
+    unwatch = RecorderClientSettings.Watch(capi.Settings, OnSetting);
   }
 
   /// <summary>Raised when a screenshot or observation after a click throws; the recording is not usable
@@ -343,6 +349,8 @@ internal sealed class ClientRecording : IDisposable
     capi.Event.MouseUp -= OnMouseUp;
     capi.Event.ChatMessage -= OnChat;
     capi.Logger.EntryAdded -= OnLogged;
+    ExConfigChanges.Changed -= OnConfig;
+    unwatch();
     if (!WithServer)
       capi.Event.OnSendChatMessage -= OnSent;
     capi.Event.UnregisterGameTickListener(listenerId);
@@ -451,6 +459,38 @@ internal sealed class ClientRecording : IDisposable
     var entry = Entry("log");
     entry["level"] = type.ToString();
     entry["message"] = Format(message, args);
+    Add(entry, timer);
+  }
+
+  // May run on any thread.
+  private void OnConfig(ExConfigChange change)
+  {
+    if (change.Side != EnumAppSide.Client)
+      return;
+    var timer = Stopwatch.StartNew();
+    var entry = Entry("config");
+    entry["section"] = change.Section;
+    entry["key"] = change.Key;
+    entry["old"] = change.Old;
+    entry["new"] = change.New;
+    Add(entry, timer);
+  }
+
+  private void OnSetting(string which, JToken now)
+  {
+    var timer = Stopwatch.StartNew();
+    JToken? was;
+    lock (gate)
+    {
+      was = settingsHeld[which];
+      if (was != null && JToken.DeepEquals(was, now))
+        return;
+      settingsHeld[which] = now;
+    }
+    var entry = Entry("settings");
+    entry["which"] = which;
+    entry["old"] = was?.DeepClone();
+    entry["new"] = now.DeepClone();
     Add(entry, timer);
   }
 

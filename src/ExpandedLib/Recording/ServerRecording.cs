@@ -3,6 +3,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using ExpandedLib.Config;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -61,6 +62,8 @@ internal sealed class ServerRecording
   private readonly DateTime startUtc = DateTime.UtcNow;
   private readonly RecorderSchematic schematic;
   private readonly ConcurrentQueue<QueuedLog> logs = new();
+  private readonly ConcurrentQueue<(ExConfigChange Change, long T)> configs =
+    new();
   private PendingUse? pendingUse;
   private PendingBreak? pendingBreak;
   private bool working;
@@ -307,6 +310,7 @@ internal sealed class ServerRecording
   /// they are not on it.</summary>
   public void Detach()
   {
+    ExConfigChanges.Changed -= ConfigChanged;
     inventoryState?.Detach();
     inventoryState = null;
     if (eatingHook != null)
@@ -383,6 +387,7 @@ internal sealed class ServerRecording
     header["player"] = RecorderPlayer.State(Player);
     damageHook = new RecorderDamage(Player.Entity, Damaged);
     Player.Entity.AddBehavior(damageHook);
+    ExConfigChanges.Changed += ConfigChanged;
     inventoryState = new RecorderInventory(Player, api.World, () => Now);
     header["inventory"] = RecorderInventory.State(Player, api.World);
     eatingHook = new RecorderEating(Player.Entity, inventoryState.Ate);
@@ -479,9 +484,29 @@ internal sealed class ServerRecording
     );
   }
 
-  /// <summary>Writes and sends the log entries queued by <see cref="Log"/>. Main thread only.</summary>
+  // May run on any thread; the entry is written by Drain.
+  private void ConfigChanged(ExConfigChange change)
+  {
+    if (change.Side == EnumAppSide.Server)
+      configs.Enqueue((change, Now));
+  }
+
+  /// <summary>Writes and sends the log entries queued by <see cref="Log"/> and the <c>config</c> entries of the
+  /// values that changed. Main thread only.</summary>
   public void Drain()
   {
+    while (configs.TryDequeue(out var queued))
+    {
+      var timer = Stopwatch.StartNew();
+      using var scope = new WorkScope(this);
+      var entry = Entry("config");
+      entry["t"] = queued.T;
+      entry["section"] = queued.Change.Section;
+      entry["key"] = queued.Change.Key;
+      entry["old"] = queued.Change.Old;
+      entry["new"] = queued.Change.New;
+      Send(entry, timer);
+    }
     while (logs.TryDequeue(out QueuedLog line))
     {
       var timer = Stopwatch.StartNew();
