@@ -132,7 +132,7 @@ public class ExRightClickConstructable
     ].RequireStacks;
     if (required == null)
       return true;
-    var ingredients = new List<(CraftingRecipeIngredient, string?)>();
+    var ingredients = new List<(CraftingRecipeIngredient, string?, string?)>();
     foreach (ExConstructionIngredient ingredient in required) {
       if (ingredient.StoreWildCard == null)
         continue;
@@ -140,7 +140,7 @@ public class ExRightClickConstructable
       foreach ((string key, string value) in rcc.StoredWildCards)
         filled.FillPlaceHolder(key, value);
       filled.Resolve(Api.World, "construction stage of " + Block.Code);
-      ingredients.Add((filled, filled.StoredKey));
+      ingredients.Add((filled, filled.StoreWildCard, filled.StoredKey));
     }
     if (
       ConstructionPayment.MixedVariant(

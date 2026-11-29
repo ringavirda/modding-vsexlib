@@ -21,13 +21,15 @@ public class ScenarioPlayerConstructionTests {
   private static ExConstructionIngredient Ingredient(
     string code,
     int quantity,
-    string? stores
+    string? stores,
+    string? storeAs = null
   ) =>
     new() {
       Code = new AssetLocation(code),
       Type = EnumItemClass.Item,
       Quantity = quantity,
       StoreWildCard = stores,
+      StoreAs = storeAs,
     };
 
   private static (TestWorld World, ExRightClickConstruction Rcc) Stages(
@@ -199,6 +201,39 @@ public class ScenarioPlayerConstructionTests {
           rcc,
           1,
           new Dictionary<string, string>()
+        )
+      )
+    );
+  }
+
+  /// <summary>Fails when the supply keys a stored variant by storeWildCard instead of storeAs: the
+  /// materials name for "alloy" is ignored and the second ingredient is not held to the first's
+  /// variant.</summary>
+  [Fact]
+  public void Ingredients_storing_one_storeAs_key_are_supplied_in_one_variant() {
+    (TestWorld world, ExRightClickConstruction rcc) = Stages(
+      Ingredient("game:plate-*", 1, "metal", "alloy"),
+      Ingredient("game:ingot-*", 1, "metal", "alloy")
+    );
+    Assert.Equal(
+      ["game:plate-steel x 1", "game:ingot-steel x 1"],
+      Codes(
+        ConstructionWalk.Supply(
+          world.World,
+          rcc,
+          1,
+          new Dictionary<string, string>()
+        )
+      )
+    );
+    Assert.Equal(
+      ["game:plate-iron x 1", "game:ingot-iron x 1"],
+      Codes(
+        ConstructionWalk.Supply(
+          world.World,
+          rcc,
+          1,
+          new Dictionary<string, string> { ["alloy"] = "iron" }
         )
       )
     );

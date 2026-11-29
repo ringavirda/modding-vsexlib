@@ -649,6 +649,35 @@ public class StructureBreaksTests
     Assert.Empty(result.Failures);
   }
 
+  // Fails when the offer stores the paid variant under storeWildCard instead of storeAs, or reads
+  // its group by the stored key: the next stage's {brick} is then never filled, or the mixed
+  // payment is not offered and refused.
+  [Fact]
+  [PlantedDefect(typeof(StructureBreaks), nameof(StructureBreaks.Run))]
+  public void A_storeAs_stage_is_paid_under_its_stored_key_and_refuses_two_variants()
+  {
+    StructureBreaks.Result result = Run(
+      Mega("bricks")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s =>
+              s.Require(
+                "game:burnedbrick-*",
+                2,
+                storeWildCard: "type",
+                allowedVariants: ["fire", "red"],
+                storeAs: "brick"
+              )
+            )
+            .Stage(s => s.Require("game:burnedbrick-{brick}", 2))
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.True(result.Breaks > 0);
+  }
+
   // Fails when a keyed stage with no allowedVariants stops being reported as not stood up.
   [Fact]
   [PlantedDefect(typeof(StructureBreaks), nameof(StructureBreaks.Run))]
