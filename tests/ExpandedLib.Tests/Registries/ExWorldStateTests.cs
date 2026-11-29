@@ -107,6 +107,7 @@ public class ExWorldStateTests {
       WeakByWorld,
     ["ExpandedLib.Blocks.BlockControls.Tables"] = WeakByWorld,
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Tables"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Principals"] = WeakByWorld,
     ["ExpandedLib.Registries.EntityRegistry._bareKeysIssued"] = WeakByWorld,
