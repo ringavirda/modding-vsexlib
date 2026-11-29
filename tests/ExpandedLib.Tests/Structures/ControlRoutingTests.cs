@@ -24,7 +24,8 @@ public class ControlRoutingTests
   private const string Controls = """
     [
       { "id": "anvil", "kind": "work", "alsoIds": ["botdie"] },
-      { "id": "botdie", "kind": "tooling" }
+      { "id": "botdie", "kind": "tooling" },
+      { "id": "frame", "kind": "part" }
     ]
     """;
 
@@ -173,6 +174,18 @@ public class ControlRoutingTests
     using var scene = new Scene();
 
     bool handled = scene.Start(null);
+
+    Assert.True(handled);
+    Assert.Equal("body", scene.Principal.Ran);
+  }
+
+  // Fails when ControlHit.Of treats a part's id as a control id.
+  [Fact]
+  public void A_part_hit_is_a_body_hit()
+  {
+    using var scene = new Scene();
+
+    bool handled = scene.Start("frame");
 
     Assert.True(handled);
     Assert.Equal("body", scene.Principal.Ran);

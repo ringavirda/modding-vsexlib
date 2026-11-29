@@ -326,10 +326,11 @@ internal sealed partial class MpShaftStore {
   }
 
   /// <summary>
-  /// Copies into this empty store the nodes of <paramref name="source"/> named in <paramref name="keys"/>, with
-  /// their ratios, the joints between them and one group per source group they came from, each keeping its
-  /// source's speed. Keys the source does not hold are skipped.
+  /// Adds to this store, after the groups and nodes it already holds, the nodes of <paramref name="source"/> named
+  /// in <paramref name="keys"/>, with their ratios, the joints between them and one new group per source group they
+  /// came from, each keeping its source's speed. Keys the source does not hold are skipped.
   /// </summary>
+  /// <exception cref="ArgumentException">This store already holds a named key that the source holds.</exception>
   public void Take(MpShaftStore source, IReadOnlySet<NodeKey> keys) {
     var grouped = new Dictionary<int, int>();
     var map = new Dictionary<int, int>();
@@ -503,8 +504,8 @@ internal sealed partial class MpShaftStore {
 
   /// <summary>
   /// Advances every group by <paramref name="dt"/> with the declared drives, loads and meshes. Loads, standing
-  /// torque and mesh loss only oppose motion: a turning group stops at zero and a group at rest stays there while
-  /// the drive does not exceed them. A group with no inertia keeps its speed; every group turns by its mean speed.
+  /// torque and mesh loss only oppose motion: a group stops at zero and stays at rest while the drive does not exceed
+  /// them, a group with no inertia at once; an unopposed group with no inertia keeps its speed.
   /// </summary>
   /// <param name="dt">Step length in seconds, above zero.</param>
   /// <param name="maxSpeed">Speed limit of every group in rad/s, above zero.</param>
@@ -533,8 +534,13 @@ internal sealed partial class MpShaftStore {
       _previous[g] = _speed[g];
       _rest[g] = false;
       float inertia = _inertiaSum[g];
-      if (inertia <= 0f)
+      if (inertia <= 0f) {
+        if (_resist[g] > 0f && MathF.Abs(_active[g]) <= _resist[g]) {
+          _speed[g] = 0f;
+          _rest[g] = true;
+        }
         continue;
+      }
       float w = _speed[g];
       float resist = _resist[g];
       float atRest = _active[g] - _activeSlope[g] * w;

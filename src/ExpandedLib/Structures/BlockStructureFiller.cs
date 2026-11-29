@@ -189,6 +189,29 @@ public partial class BlockStructureFiller
     return base.GetSounds(blockAccessor, blockSel, stack);
   }
 
+  /// <summary>The time a break of this cell starts from: the principal's own resistance, so every cell of
+  /// a structure breaks as long as its principal does. Falls back to this block's resistance when the
+  /// cell has no filler entity, no principal, or a principal that is gone.</summary>
+  /// <param name="blockAccessor">Accessor the cell and its principal are read through.</param>
+  /// <param name="pos">Position of the filler cell.</param>
+  /// <returns>The principal block's resistance read at the principal's position, or this block's
+  /// resistance on fallback.</returns>
+  public override float GetResistance(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) {
+    if (
+      blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller {
+        Principal: { } pp
+      }
+    ) {
+      Block principal = blockAccessor.GetBlock(pp);
+      if (principal.Id != 0 && principal != this)
+        return principal.GetResistance(blockAccessor, pp);
+    }
+    return base.GetResistance(blockAccessor, pos);
+  }
+
   /// <summary>Resolves the principal position and block; false when orphaned.</summary>
   private bool TryGetPrincipal(
     IWorldAccessor world,
