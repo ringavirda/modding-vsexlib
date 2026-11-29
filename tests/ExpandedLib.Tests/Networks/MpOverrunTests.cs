@@ -195,11 +195,11 @@ public class MpOverrunTests {
     Assert.Equal(13.6f, carriedKNm, 0.1f);
   }
 
-  private sealed class Strong(float inertia, float ratingNm, float? acrossNm = null)
-    : BlockEntity,
-      IMpEnergyStorage,
-      IMpEnergyProducer,
-      IMpEnergySegment {
+  private sealed class Strong(
+    float inertia,
+    float ratingNm,
+    float? acrossNm = null
+  ) : BlockEntity, IMpEnergyStorage, IMpEnergyProducer, IMpEnergySegment {
     public float Drive { get; set; }
 
     public float Inertia => inertia;

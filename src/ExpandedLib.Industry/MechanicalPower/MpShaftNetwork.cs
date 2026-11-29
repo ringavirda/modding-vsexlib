@@ -792,8 +792,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       ) {
         _slipping.Remove(link);
         _catch.Remove(link);
-      }
-      else
+      } else
         _catch[link] = (driven, bound);
     }
     joints.RemoveAll(j => j.Link != null && _slipping.ContainsKey(j.Link));
