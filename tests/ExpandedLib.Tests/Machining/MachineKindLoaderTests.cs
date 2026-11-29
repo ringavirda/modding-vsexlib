@@ -137,6 +137,33 @@ public class MachineKindLoaderTests {
     Assert.Null(kind.Mounts[1].Carrier);
   }
 
+  private const string Boxed = """
+    { "schema": 1, "kinds": [ { "code": "test:m", "ratedSpeed": 4, "pieceControl": "chuck",
+      "anchors": { "centres": { "origin": [1, 2, 3], "rotation": [0, 0, 90] } },
+      "mounts": {
+        "test:rod": { "anchor": "centres", "box": [0, 1, 2, 3, 4, 5] },
+        "test:bad": { "anchor": "centres", "box": [0, 1, 2] },
+        "test:bar": "centres"
+      },
+      "steps": { "turn": { "motion": "rotary", "power": 1, "tooling": "cutter" } } } ] }
+    """;
+
+  // Fails when the parser drops "pieceControl" or a mount's "box", keeps a malformed box, or hides it without a note.
+  [Fact]
+  public void A_kind_reads_its_piece_control_and_a_mount_its_box() {
+    var registry = new MachineKindRegistry();
+    var files = new[] { ("test:config/machinekinds/f.json", Boxed) };
+
+    var errors = MachineKindLoader.Load(files, registry);
+
+    registry.TryGet("test:m", out MachineKind? kind);
+    Assert.Equal("chuck", kind!.PieceControl);
+    Assert.Equal(new Cuboidf(0f, 1f, 2f, 3f, 4f, 5f), kind.Mounts[0].Box);
+    Assert.Null(kind.Mounts[1].Box);
+    Assert.Null(kind.Mounts[2].Box);
+    Assert.Contains("box", Assert.Single(errors));
+  }
+
   // Fails when an object mount naming an undeclared anchor is kept, or dropped without a note.
   [Fact]
   public void A_mount_object_naming_no_anchor_is_logged_and_dropped() {

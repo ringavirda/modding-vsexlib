@@ -149,6 +149,44 @@ public static class ControlBoxes {
     return null;
   }
 
+  private static bool HasExtras(BlockEntity? principal) {
+    if (principal is IControlBoxSource)
+      return true;
+    foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
+      if (behavior is IControlBoxSource)
+        return true;
+    return false;
+  }
+
+  /// <summary>The extra boxes of control <paramref name="id"/> from the entity and its behaviours, in blocks of the
+  /// north frame from the principal cell's min corner.</summary>
+  private static List<Cuboidf> ExtrasOf(BlockEntity? principal, string id) {
+    var extras = new List<Cuboidf>();
+    if (principal is IControlBoxSource self)
+      AddExtras(extras, self.ControlBoxesOf(id));
+    foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
+      if (behavior is IControlBoxSource answers)
+        AddExtras(extras, answers.ControlBoxesOf(id));
+    return extras;
+  }
+
+  private static void AddExtras(
+    List<Cuboidf> into,
+    IReadOnlyList<Cuboidf> voxels
+  ) {
+    foreach (Cuboidf box in voxels)
+      into.Add(
+        new Cuboidf(
+          box.X1 / VoxelsPerBlock,
+          box.Y1 / VoxelsPerBlock,
+          box.Z1 / VoxelsPerBlock,
+          box.X2 / VoxelsPerBlock,
+          box.Y2 / VoxelsPerBlock,
+          box.Z2 / VoxelsPerBlock
+        )
+      );
+  }
+
   private static bool HasTracked(Block principal) {
     foreach (BlockControl control in BlockControls.Of(principal))
       if (control.Track != null)
@@ -243,27 +281,36 @@ public static class ControlBoxes {
     Vec3i north,
     int angle
   ) {
-    if (!HasTracked(principal))
+    bool extras = HasExtras(entity);
+    if (!extras && !HasTracked(principal))
       return selection;
     var all = new List<Cuboidf>(selection);
     foreach (BlockControl control in BlockControls.Of(principal)) {
       if (
-        control.Track == null
+        (control.Track == null && !extras)
         || StateOf(entity, control.Id) == ControlState.Hidden
       )
         continue;
-      if (ClipToCell(TrackedAt(control, entity), north, angle) is { } clipped)
+      if (
+        control.Track != null
+        && ClipToCell(TrackedAt(control, entity), north, angle) is { } clipped
+      )
         all.Add(WithId(clipped, control.Id));
+      if (extras)
+        foreach (Cuboidf extra in ExtrasOf(entity, control.Id))
+          if (ClipToCell(extra, north, angle) is { } part)
+            all.Add(WithId(part, control.Id));
     }
     return [.. all];
   }
 
   /// <summary>
   /// Every piece of control <paramref name="id"/>, whole: a tracked control as one box at the entity's
-  /// <see cref="IControlPose"/>, a fixed one as its rows' boxes of every cell.
+  /// <see cref="IControlPose"/>, a fixed one as its rows' boxes of every cell, then the entity's
+  /// <see cref="IControlBoxSource"/> boxes.
   /// </summary>
   /// <returns>Boxes in blocks relative to the principal's position, turned by the structure angle; empty when
-  /// the control is unknown or Hidden. The tracked box is not clipped to the footprint.</returns>
+  /// the control is unknown or Hidden. The tracked and extra boxes are not clipped to the footprint.</returns>
   internal static Cuboidf[] BoxesOf(
     Block principal,
     BlockEntity? entity,
@@ -276,7 +323,10 @@ public static class ControlBoxes {
       return [];
     PlacedCell? own = PlacedFor(principal, out int angle);
     if (control.Track != null)
-      return ExOrientation.RotateBoxes([TrackedAt(control, entity)], angle);
+      return ExOrientation.RotateBoxes(
+        [TrackedAt(control, entity), .. ExtrasOf(entity, id)],
+        angle
+      );
 
     var boxes = new List<Cuboidf>();
     AddPieces(boxes, own?.Boxes, id, new Vec3i(0, 0, 0));
@@ -295,7 +345,11 @@ public static class ControlBoxes {
         );
         AddPieces(boxes, row.Value.Turned(angle), id, off);
       }
-    return [.. boxes];
+    return
+    [
+      .. boxes,
+      .. ExOrientation.RotateBoxes([.. ExtrasOf(entity, id)], angle),
+    ];
   }
 
   /// <summary>
@@ -315,7 +369,10 @@ public static class ControlBoxes {
     )
       return BoxesOf(principal, entity, id);
     PlacedFor(principal, out int angle);
-    return ExOrientation.RotateBoxes([SweptAt(control, entity)], angle);
+    return ExOrientation.RotateBoxes(
+      [SweptAt(control, entity), .. ExtrasOf(entity, id)],
+      angle
+    );
   }
 
   private static void AddPieces(

@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using System.Text;
 using ExpandedLib.Catalogues;
+using ExpandedLib.Definitions;
 using ExpandedLib.Industry.Machining;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
@@ -41,6 +44,7 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     public bool OnRun;
     public bool Gate = true;
     public readonly List<bool> Dirtied = [];
+    public readonly List<string?> Done = [];
     public readonly MachiningJobRegistry JobSet = new();
     public readonly MachineKindRegistry KindSet = new();
     public readonly CuttingMaterialRegistry MaterialSet =
@@ -55,6 +59,11 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     protected override MachineKindRegistry Kinds => KindSet;
 
     protected override bool BeforeCut(float dt) => Gate;
+
+    protected override void OnJobDone(MachiningJob job) =>
+      Done.Add(
+        $"{job.Output}@{Inventory[WorkSlot].Itemstack?.Collectible.Code}"
+      );
 
     protected override MpRunReading ReadDrive() =>
       OnRun ? base.ReadDrive() : Drive;
@@ -1087,6 +1096,214 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     };
     Turn(run, 300);
     Assert.Equal(0f, MpRun.Read(_w.Networks, NodeKey.Centre(at)).SpeedRadS, 3);
+  }
+
+  // Fails when toolRate is left out of the declared state: the twin reads a standing machine.
+  [Fact]
+  public void The_rate_reaches_the_client() {
+    Host host = Machine();
+    host.TryStart();
+    Second();
+    Assert.Equal((float)OneSecond, host.ProgressRate, 4);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+
+    Host twin = Machine();
+    twin.FromTreeAttributes(tree, _w.World);
+
+    Assert.Equal((float)OneSecond, twin.ProgressRate, 4);
+  }
+
+  // Fails when a released hold leaves the last tick's rate standing.
+  [Fact]
+  public void The_rate_is_zero_when_the_cut_stops() {
+    Host host = Machine(HeldLathe);
+    Assert.Equal(0f, host.ProgressRate);
+    host.Hold("a");
+    Second();
+    Assert.True(host.ProgressRate > 0f);
+
+    host.Release("a");
+
+    Assert.Equal(0f, host.ProgressRate);
+  }
+
+  // Fails when a hold that lapses leaves the last tick's rate standing.
+  [Fact]
+  public void The_rate_is_zero_when_the_hold_lapses() {
+    Host host = Machine(HeldLathe);
+    host.Hold("a");
+    Second();
+    Assert.True(host.ProgressRate > 0f);
+
+    Second(2);
+
+    Assert.Equal(0f, host.ProgressRate);
+  }
+
+  // Fails when OnJobDone is not called, or is called before the output is in the work slot.
+  [Fact]
+  public void A_finished_job_calls_the_done_hook_after_the_swap() {
+    Host host = Machine();
+    host.TryStart();
+
+    Second(7);
+    Assert.Empty(host.Done);
+    Second();
+
+    Assert.Equal(["test:turned@test:turned"], host.Done);
+  }
+
+  private static readonly MachineAnchor Centres = new(
+    "centres",
+    new Vector3(2f, 3f, 4f),
+    Vector3.Zero,
+    1f
+  );
+
+  private static readonly MachineKind Chucked = Lathe with {
+    Code = "test:chucked",
+    Anchors = [Centres],
+    Mounts =
+    [
+      new("test:blank", "centres"),
+      new("test:turned", "centres"),
+      new("test:blank2", "centres")
+      {
+        Box = new Cuboidf(0f, 0f, 0f, 3f, 5f, 7f),
+      },
+    ],
+    PieceControl = "chuck",
+  };
+
+  private void Shaped(string code, string shapePath, string elements) {
+    _w.GetItem(new AssetLocation(code))!.Shape = new CompositeShape {
+      Base = new AssetLocation("test", shapePath),
+    };
+    var at = new AssetLocation("test", $"shapes/{shapePath}.json");
+    _w.Api.Assets.TryGet(
+        Arg.Is<AssetLocation>(l => l.Path == at.Path),
+        Arg.Any<bool>()
+      )
+      .Returns(
+        ExSyntheticAsset.Create(
+          at,
+          Encoding.UTF8.GetBytes($$"""{ "elements": [ {{elements}} ] }"""),
+          null!
+        )
+      );
+  }
+
+  private Host Chuck(string piece = "test:blank") {
+    Shaped(
+      "test:blank",
+      "item/blank",
+      """{ "from": [0, 0, 0], "to": [4, 2, 2], "faces": {} }"""
+    );
+    Shaped(
+      "test:turned",
+      "item/turned",
+      """{ "from": [0, 0, 0], "to": [4, 1, 1], "faces": {} }"""
+    );
+    return Machine(Chucked, piece: piece);
+  }
+
+  private static void AssertBox(Cuboidf expected, Cuboidf actual) {
+    Assert.Equal(expected.X1, actual.X1, 3);
+    Assert.Equal(expected.Y1, actual.Y1, 3);
+    Assert.Equal(expected.Z1, actual.Z1, 3);
+    Assert.Equal(expected.X2, actual.X2, 3);
+    Assert.Equal(expected.Y2, actual.Y2, 3);
+    Assert.Equal(expected.Z2, actual.Z2, 3);
+  }
+
+  // Fails when the hull is not placed at the anchor's origin.
+  [Fact]
+  public void The_mounted_piece_has_a_box_over_its_shape() {
+    Host host = Chuck();
+
+    AssertBox(
+      new Cuboidf(-6f, -5f, -4f, -2f, -3f, -2f),
+      Assert.Single(host.ControlBoxesOf("chuck"))
+    );
+  }
+
+  // Fails when the anchor's rotation is left out of the hull.
+  [Fact]
+  public void The_box_turns_with_the_anchor_rotation() {
+    Host host = Chuck();
+    host.KindIs = Chucked with {
+      Anchors = [Centres with { Rotation = new Vector3(0f, 0f, 90f) }],
+    };
+
+    Cuboidf box = Assert.Single(host.ControlBoxesOf("chuck"));
+
+    Assert.Equal(4f, box.Y2 - box.Y1, 3);
+    Assert.Equal(2f, box.X2 - box.X1, 3);
+  }
+
+  // Fails when the cache is keyed by the anchor alone: the turned piece keeps the blank's box.
+  [Fact]
+  public void The_box_follows_the_turned_piece() {
+    Host host = Chuck();
+    Cuboidf blank = Assert.Single(host.ControlBoxesOf("chuck"));
+    Assert.Equal(2f, blank.Y2 - blank.Y1, 3);
+    host.TryStart();
+
+    Second(8);
+
+    Assert.Equal("test:turned", Piece(host));
+    AssertBox(
+      new Cuboidf(-6f, -5f, -4f, -2f, -4f, -3f),
+      Assert.Single(host.ControlBoxesOf("chuck"))
+    );
+  }
+
+  // Fails when the box outlives the piece.
+  [Fact]
+  public void The_box_is_gone_with_the_slot_empty() {
+    Host host = Chuck();
+    Assert.Single(host.ControlBoxesOf("chuck"));
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = null;
+
+    Assert.Empty(host.ControlBoxesOf("chuck"));
+  }
+
+  // Fails when the mount's box is ignored for the hull.
+  [Fact]
+  public void A_mount_box_override_replaces_the_hull() {
+    Host host = Chuck("test:blank2");
+
+    AssertBox(
+      new Cuboidf(2f, 3f, 4f, 5f, 8f, 11f),
+      Assert.Single(host.ControlBoxesOf("chuck"))
+    );
+  }
+
+  // Fails when the box is offered to a control the kind does not name.
+  [Fact]
+  public void Only_the_piece_control_gets_the_box() {
+    Host host = Chuck();
+
+    Assert.Empty(host.ControlBoxesOf("tailstock"));
+  }
+
+  // Fails when a kind with no pieceControl still offers a box.
+  [Fact]
+  public void A_kind_without_a_piece_control_offers_no_box() {
+    Host host = Chuck();
+    host.KindIs = Chucked with { PieceControl = null };
+
+    Assert.Empty(host.ControlBoxesOf("chuck"));
+  }
+
+  // Fails when a piece with no mount entry still gets a box.
+  [Fact]
+  public void A_piece_with_no_mount_has_no_box() {
+    Host host = Chuck("test:other");
+
+    Assert.Empty(host.ControlBoxesOf("chuck"));
   }
 
   private static MachineKindSet MachineKindSet(MachineKind kind) =>

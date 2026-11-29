@@ -67,6 +67,8 @@ ExpandedLib.Blocks.BlockControl.AlsoIds.init -> void
 ExpandedLib.Blocks.BlockControl.BlockControl(string! Id, string! Kind, string![]! AlsoIds, int Stage = 0, ExpandedLib.Blocks.ControlTrack? Track = null) -> void
 ExpandedLib.Blocks.BlockControl.Track.get -> ExpandedLib.Blocks.ControlTrack?
 ExpandedLib.Blocks.BlockControl.Track.init -> void
+ExpandedLib.Blocks.IControlBoxSource
+ExpandedLib.Blocks.IControlBoxSource.ControlBoxesOf(string! controlId) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
 ExpandedLib.Blocks.IControlPose
 ExpandedLib.Blocks.IControlPose.ControlPose.get -> (string! Clip, float Frame)?
 ExpandedLib.Blocks.IControlPose.PreviousControlPose.get -> (string! Clip, float Frame)?

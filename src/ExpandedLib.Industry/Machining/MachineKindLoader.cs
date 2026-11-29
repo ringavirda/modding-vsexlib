@@ -26,6 +26,7 @@ internal sealed class MachineKindLoader
     "steps",
     "mounts",
     "spindle",
+    "pieceControl",
   ];
   private static readonly HashSet<string> AnchorKeys =
   [

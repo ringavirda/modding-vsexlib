@@ -32,7 +32,8 @@ namespace ExpandedLib.Industry.Machining;
 /// </remarks>
 public abstract class BlockEntityMachineTool
   : BlockEntityMachineStation,
-    IMpEnergyConsumer {
+    IMpEnergyConsumer,
+    IControlBoxSource {
   /// <summary>Slot index of the mounted piece.</summary>
   public const int WorkSlot = 0;
 
@@ -57,6 +58,7 @@ public abstract class BlockEntityMachineTool
   private string? _step;
   private string? _diagram;
   private double _joules;
+  private float _rate;
   private MountedPieceRenderer? _pieceRenderer;
   private MachineCutVerdict _verdict;
 
@@ -121,6 +123,10 @@ public abstract class BlockEntityMachineTool
     }
   }
 
+  /// <summary>Progress gained per real second over the last cut tick, 0 to 1 a second; 0 while not cutting. Set on
+  /// the server and synced, so a client can carry <see cref="Progress"/> between syncs.</summary>
+  public float ProgressRate => _rate;
+
   /// <summary>The verdict of the last tick while engaged; <see cref="MachineCutVerdict.Ready"/> before the first.</summary>
   public MachineCutVerdict Verdict => _verdict;
 
@@ -145,6 +151,7 @@ public abstract class BlockEntityMachineTool
       .String("toolStep", () => _step, v => _step = v)
       .String("toolDiagram", () => _diagram, v => _diagram = v)
       .Double("toolJoules", () => _joules, v => _joules = v)
+      .Float("toolRate", () => _rate, v => _rate = v)
       .Enum("toolVerdict", () => _verdict, v => _verdict = v);
 
   public override void FromTreeAttributes(
@@ -343,6 +350,7 @@ public abstract class BlockEntityMachineTool
       return;
     _running = false;
     _cutting = false;
+    _rate = 0f;
     MarkDirty();
   }
 
@@ -373,6 +381,7 @@ public abstract class BlockEntityMachineTool
       return;
     _running = false;
     _cutting = false;
+    _rate = 0f;
     MarkDirty();
   }
 
@@ -387,6 +396,8 @@ public abstract class BlockEntityMachineTool
     if (_cutting == cutting)
       return false;
     _cutting = cutting;
+    if (!cutting)
+      _rate = 0f;
     return true;
   }
 
@@ -579,6 +590,7 @@ public abstract class BlockEntityMachineTool
         if (_running || _cutting) {
           _running = false;
           _cutting = false;
+          _rate = 0f;
           MarkDirty();
         }
         return;
@@ -625,6 +637,7 @@ public abstract class BlockEntityMachineTool
       );
       _joules += credit;
       cutting = credit > 0d;
+      _rate = cutting ? (float)(credit / energy / dt) : 0f;
       changed |= cutting;
       if (credit >= remaining) {
         Complete(job!);
@@ -658,6 +671,59 @@ public abstract class BlockEntityMachineTool
     _step = CurrentJob().Step?.Step;
     _diagram = null;
     _joules = 0d;
+    OnJobDone(job);
+  }
+
+  /// <summary>Called on the server once a job's output is in the work slot, after its byproducts, the tool's wear and
+  /// the piece, step and diagram state are settled, and before the tick marks the entity dirty. The base does
+  /// nothing.</summary>
+  /// <param name="job">The job that finished.</param>
+  protected virtual void OnJobDone(MachiningJob job) { }
+
+  /// <summary>The selection box of the mounted piece for the kind's <see cref="MachineKind.PieceControl"/>: the
+  /// hull of the piece's shape under its mount's anchor, or the mount's <see cref="MachineMount.Box"/>.</summary>
+  /// <param name="controlId">The control's id.</param>
+  /// <returns>Voxels of the block's north frame; empty for any other control, a kind with no piece control, an empty
+  /// work slot, a piece with no mount entry or a shape that does not resolve.</returns>
+  public IReadOnlyList<Cuboidf> ControlBoxesOf(string controlId) {
+    if (
+      Kind is not { PieceControl: { } control } kind
+      || !string.Equals(control, controlId, StringComparison.Ordinal)
+      || Inventory[WorkSlot].Itemstack is not { } piece
+      || Api is null
+    )
+      return [];
+    string code = piece.Collectible.Code.ToString();
+    MachineMount? mount = kind.Mounts.FirstOrDefault(m =>
+      string.Equals(m.Item, code, StringComparison.OrdinalIgnoreCase)
+    );
+    MachineAnchor? anchor = mount is null
+      ? null
+      : kind.Anchors.FirstOrDefault(a =>
+        string.Equals(a.Name, mount.Anchor, StringComparison.OrdinalIgnoreCase)
+      );
+    if (mount is null || anchor is null)
+      return [];
+    return
+      MachinePieceBox.Of(code, anchor, mount.Box, () => PieceShape(piece))
+        is { } box
+      ? [box]
+      : [];
+  }
+
+  private Shape? PieceShape(ItemStack piece) {
+    AssetLocation? location = (
+      piece.Class == EnumItemClass.Item ? piece.Item?.Shape : piece.Block?.Shape
+    )?.Base;
+    return location is null
+      ? null
+      : Shape.TryGet(
+        Api,
+        location
+          .Clone()
+          .WithPathPrefixOnce("shapes/")
+          .WithPathAppendixOnce(".json")
+      );
   }
 
   private ItemStack? Stack(string code, int count) {

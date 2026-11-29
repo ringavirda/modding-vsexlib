@@ -902,6 +902,14 @@ ExpandedLib.Industry.Machining.BlockEntityMachineTool.LoadTorque(float speed) ->
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.get -> ExpandedLib.Networks.BlockNetworkModSystem?
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.set -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Progress.get -> double
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.ProgressRate.get -> float
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.ControlBoxesOf(string! controlId) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+ExpandedLib.Industry.Machining.MachineKind.PieceControl.get -> string?
+ExpandedLib.Industry.Machining.MachineKind.PieceControl.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Box.get -> Vintagestory.API.MathTools.Cuboidf?
+ExpandedLib.Industry.Machining.MachineMount.Box.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Equals(ExpandedLib.Industry.Machining.MachineMount? other) -> bool
+override ExpandedLib.Industry.Machining.MachineMount.GetHashCode() -> int
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.StandingNm.get -> float
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Stop() -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.TryStart() -> bool
@@ -915,6 +923,7 @@ override ExpandedLib.Industry.Machining.BlockEntityMachineTool.Initialize(Vintag
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.InventoryClassName.get -> string!
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.SlotSpecs.get -> ExpandedLib.Machines.MachineSlotSpec[]!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.BeforeCut(float dt) -> bool
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnJobDone(ExpandedLib.Industry.Machining.MachiningJob! job) -> void
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.DriveCell.get -> Vintagestory.API.MathTools.BlockPos!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Jobs.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kind.get -> ExpandedLib.Industry.Machining.MachineKind?

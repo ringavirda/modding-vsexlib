@@ -28,7 +28,27 @@ public sealed record MachineMount(
   string Item,
   string Anchor,
   string? Carrier = null
-);
+) {
+  /// <summary>The selection box of the mounted piece, voxels (16 to the metre) in the block's north frame, relative
+  /// to the anchor's <see cref="MachineAnchor.Origin"/>; used instead of the hull of the piece's shape. Null takes the
+  /// hull. Read only for the kind's <see cref="MachineKind.PieceControl"/>.</summary>
+  public Cuboidf? Box { get; init; }
+
+  /// <summary>Whether <paramref name="other"/> is the same mount, its box compared by its corners.</summary>
+  public bool Equals(MachineMount? other) =>
+    other is not null
+    && Item == other.Item
+    && Anchor == other.Anchor
+    && Carrier == other.Carrier
+    && (
+      Box is null
+        ? other.Box is null
+        : other.Box is not null && Box.Equals(other.Box)
+    );
+
+  /// <summary>A hash of the item, anchor and carrier.</summary>
+  public override int GetHashCode() => HashCode.Combine(Item, Anchor, Carrier);
+}
 
 /// <summary>The line a machine's mounted piece turns about while it cuts.</summary>
 /// <param name="Axis">The axis the line runs along, in the block's own frame.</param>
@@ -96,6 +116,10 @@ public sealed record MachineKind(
   /// <summary>The anchor each named item is drawn at, read before its step's anchor; empty when the kind declares none.</summary>
   public IReadOnlyList<MachineMount> Mounts { get; init; } = Mounts ?? [];
 
+  /// <summary>The id of the control whose selection boxes the mounted piece's box joins, or null for none. Json
+  /// <c>pieceControl</c>.</summary>
+  public string? PieceControl { get; init; }
+
   /// <summary>The block attribute that names a block's machine kind.</summary>
   public const string AttributeKey = "machinekind";
 
@@ -127,5 +151,6 @@ public sealed record MachineKind(
     && Anchors.SequenceEqual(other.Anchors)
     && Steps.SequenceEqual(other.Steps)
     && Mounts.SequenceEqual(other.Mounts)
-    && Equals(Spindle, other.Spindle);
+    && Equals(Spindle, other.Spindle)
+    && PieceControl == other.PieceControl;
 }

@@ -163,12 +163,20 @@ internal sealed class TrackScene : System.IDisposable
     public JsonObject? FillerOffsets => Attributes?["fillerOffsets"];
   }
 
-  internal sealed class PoseEntity : BlockEntity, IControlPose, IControlStates
+  internal sealed class PoseEntity
+    : BlockEntity,
+      IControlPose,
+      IControlStates,
+      IControlBoxSource
   {
     public (string Clip, float Frame)? Pose;
     public (string Clip, float Frame)? Before;
     public bool Moved;
     public readonly Dictionary<string, ControlState> States = [];
+    public readonly Dictionary<string, Cuboidf[]> Extras = [];
+
+    public IReadOnlyList<Cuboidf> ControlBoxesOf(string controlId) =>
+      Extras.TryGetValue(controlId, out Cuboidf[]? boxes) ? boxes : [];
 
     public (string Clip, float Frame)? ControlPose => Pose;
 
