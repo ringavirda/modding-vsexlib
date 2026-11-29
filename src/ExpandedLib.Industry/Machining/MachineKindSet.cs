@@ -144,7 +144,7 @@ public sealed record MachineKindSet(
       ) {
         string mountAnchor;
         string? carrier = null;
-        if (mountNode.IsObject()) {
+        if (mountNode.Token is JObject) {
           mountAnchor = mountNode["anchor"].AsString("");
           string named = mountNode["carrier"].AsString("");
           carrier = string.IsNullOrWhiteSpace(named) ? null : named;
