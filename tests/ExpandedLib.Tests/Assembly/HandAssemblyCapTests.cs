@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,7 +24,8 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>A cap fitted to an open crossing of a fixed piece from the main hand with the wrench in the off hand, or taken off it by the wrench click: what it checks, what it takes and returns, and what a fitted cap does to the piece's networks, break and take-off.</summary>
-public class HandAssemblyCapTests {
+public class HandAssemblyCapTests
+{
   private static readonly BlockPos Cell = new(64, 16, 64, 0);
   private static readonly string[] Axis = ["ns", "we", "ud"];
 
@@ -47,7 +49,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the cap item is not given the behaviour, or its help drops the sneak-click gesture or the off-hand tool.
   [Fact]
-  public void CapHeldHelp_NamesTheGesture() {
+  public void CapHeldHelp_NamesTheGesture()
+  {
     var scene = CapScene.Standing();
 
     int attached = CollectibleBehaviorCapHelp.AttachTo(scene.World.Api);
@@ -69,7 +72,8 @@ public class HandAssemblyCapTests {
 
   // Fails when Attach on the client appends nothing, so the held help never shows.
   [Fact]
-  public void ClientAttach_GivesTheCapItsHelp() {
+  public void ClientAttach_GivesTheCapItsHelp()
+  {
     var scene = CapScene.Standing();
 
     int attached = CollectibleBehaviorCapHelp.Attach(scene.World.ClientApi);
@@ -82,7 +86,8 @@ public class HandAssemblyCapTests {
 
   // Fails when Attach puts the client-only help on a server item, whose type packet then names a behaviour class no registry holds.
   [Fact]
-  public void ServerAttach_LeavesEveryBehaviourWithAClassName() {
+  public void ServerAttach_LeavesEveryBehaviourWithAClassName()
+  {
     var scene = CapScene.Standing();
     CollectibleObject[] corpus =
     [
@@ -144,7 +149,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the cap fitted is not taken from the main hand, or the fasteners of the def's joint are not taken.
   [Fact]
-  public void FitCap_SpendsCapAndJointFasteners() {
+  public void FitCap_SpendsCapAndJointFasteners()
+  {
     var scene = CapScene.Standing(bolts: 10);
 
     Assert.Null(scene.Fit(BlockFacing.NORTH));
@@ -161,7 +167,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the fit wears the main hand's stack, or nothing, and not the wrench in the off hand.
   [Fact]
-  public void FitCap_WearsTheOffHandWrench() {
+  public void FitCap_WearsTheOffHandWrench()
+  {
     var scene = CapScene.Standing();
 
     Assert.Null(scene.Fit(BlockFacing.NORTH));
@@ -171,7 +178,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the fit caps another arm than the face the packet names.
   [Fact]
-  public void FitCap_FitsTheFaceThePacketNames() {
+  public void FitCap_FitsTheFaceThePacketNames()
+  {
     var scene = CapScene.Standing();
 
     Assert.Null(scene.Fit(BlockFacing.SOUTH));
@@ -182,7 +190,8 @@ public class HandAssemblyCapTests {
 
   // Fails when air beyond an end is read as closing it.
   [Fact]
-  public void FitCap_FitsOnEndFacingAir() {
+  public void FitCap_FitsOnEndFacingAir()
+  {
     var scene = CapScene.Standing();
 
     Assert.Null(scene.Fit(BlockFacing.NORTH));
@@ -192,7 +201,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the fasteners are spent as one, not as the def's perJoint, or the def's own fastener is not the one spent.
   [Fact]
-  public void FitCap_PlatedFitSpendsTwoBoltBundles() {
+  public void FitCap_PlatedFitSpendsTwoBoltBundles()
+  {
     var scene = CapScene.Standing(PlatedSpec, cap: "plated");
     scene.Give(scene.Bundle, 5);
 
@@ -219,7 +229,8 @@ public class HandAssemblyCapTests {
   [InlineData("canal", HandAssemblyServer.CapNoRoom)]
   [InlineData("solid on top only", HandAssemblyServer.CapNoRoom)]
   [InlineData("unloaded", HandAssemblyServer.CapJoined)]
-  public void FitCap_AnswersByWhatStandsInFront(string beside, string? code) {
+  public void FitCap_AnswersByWhatStandsInFront(string beside, string? code)
+  {
     var scene = CapScene.Standing();
     scene.Beside(BlockFacing.NORTH, beside);
 
@@ -231,7 +242,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the check that the held stack is still the cap the packet names is dropped.
   [Fact]
-  public void FitCap_RefusedWhenTheCapLeftTheSlot() {
+  public void FitCap_RefusedWhenTheCapLeftTheSlot()
+  {
     var scene = CapScene.Standing();
     AssemblyCap fit = scene.Packet(BlockFacing.NORTH);
     ItemStack caps = scene.Player.ActiveSlot.Itemstack!;
@@ -245,7 +257,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the player's distance to the piece is not checked.
   [Fact]
-  public void FitCap_RefusedBeyondThePickingRange() {
+  public void FitCap_RefusedBeyondThePickingRange()
+  {
     var scene = CapScene.Standing();
     scene.Player.Entity.Pos.SetPos(Cell.X + 40, Cell.Y, Cell.Z);
 
@@ -259,7 +272,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the land claim is not asked.
   [Fact]
-  public void FitCap_RefusedInAClaimedCell() {
+  public void FitCap_RefusedInAClaimedCell()
+  {
     var scene = CapScene.Standing();
     scene
       .World.World.Claims.TryAccess(
@@ -279,7 +293,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a piece that was never fixed takes a cap.
   [Fact]
-  public void FitCap_RefusedOnAPieceThatIsNotFixed() {
+  public void FitCap_RefusedOnAPieceThatIsNotFixed()
+  {
     var scene = CapScene.Standing(fixedPiece: false);
 
     Assert.Equal(
@@ -292,7 +307,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a def that declares no cap takes the cast cap the player holds.
   [Fact]
-  public void FitCap_DefWithoutACapOffersNothing() {
+  public void FitCap_DefWithoutACapOffersNothing()
+  {
     var scene = CapScene.Standing(NoCapSpec);
 
     Assert.Equal(
@@ -305,7 +321,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a face that carries a cap already takes a second one.
   [Fact]
-  public void FitCap_RefusedOnACappedFace() {
+  public void FitCap_RefusedOnACappedFace()
+  {
     var scene = CapScene.Standing();
     Assert.Null(scene.Fit(BlockFacing.NORTH));
 
@@ -320,7 +337,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the wrench in the off hand is not required: a wrench elsewhere in the hotbar fits nothing.
   [Fact]
-  public void FitCap_RefusedWithoutTheWrenchInTheOffHand() {
+  public void FitCap_RefusedWithoutTheWrenchInTheOffHand()
+  {
     var scene = CapScene.Standing();
     scene.Player.HoldOffHand(null);
     scene.Player.Hotbar[2].Itemstack = new ItemStack(scene.Wrench);
@@ -335,7 +353,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a face joined to the pipe beside it is capped.
   [Fact]
-  public void FitCap_RefusedOnJoinedFace() {
+  public void FitCap_RefusedOnJoinedFace()
+  {
     var scene = CapScene.Standing();
     scene.Beside(BlockFacing.NORTH, "joined pipe");
 
@@ -349,7 +368,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the closing-block check is dropped.
   [Fact]
-  public void FitCap_RefusedBesideSolidFace() {
+  public void FitCap_RefusedBesideSolidFace()
+  {
     var scene = CapScene.Standing();
     scene.Beside(BlockFacing.NORTH, "full block");
 
@@ -363,7 +383,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the fasteners the joint needs are not counted before the cap is taken.
   [Fact]
-  public void FitCap_RefusedWithoutEnoughFasteners() {
+  public void FitCap_RefusedWithoutEnoughFasteners()
+  {
     var scene = CapScene.Standing(bolts: 3);
 
     Assert.Equal(
@@ -379,7 +400,8 @@ public class HandAssemblyCapTests {
 
   // Fails when creative takes the cap or the fasteners, wears the wrench, or asks for it.
   [Fact]
-  public void FitCap_CreativeSpendsNothing() {
+  public void FitCap_CreativeSpendsNothing()
+  {
     var scene = CapScene.Standing(bolts: 0);
     scene.Player.GameMode = EnumGameMode.Creative;
     scene.Player.HoldOffHand(null);
@@ -394,7 +416,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the wrench click fits the cap the off hand holds.
   [Fact]
-  public void WrenchClick_DoesNotFitTheOffHandCap() {
+  public void WrenchClick_DoesNotFitTheOffHandCap()
+  {
     var scene = CapScene.Standing();
     scene.CastCap.StorageFlags =
       EnumItemStorageFlags.General | EnumItemStorageFlags.Offhand;
@@ -421,7 +444,8 @@ public class HandAssemblyCapTests {
   #region The cap gesture
 
   private static BlockSelection Aim(BlockFacing face) =>
-    new() {
+    new()
+    {
       Position = Cell.Copy(),
       Face = BlockFacing.UP,
       HitPosition = Hit(face),
@@ -433,7 +457,8 @@ public class HandAssemblyCapTests {
     bool sneak,
     HandAssemblyControlTests.SentPackets channel,
     out bool taken
-  ) {
+  )
+  {
     var control = new HandAssemblyControl(channel, (_, _) => { });
     taken = control.Press(
       scene.World.World,
@@ -444,9 +469,86 @@ public class HandAssemblyCapTests {
     return control;
   }
 
+#if GAME_GE_1_22
+  // Fails when the cap ghost is not read, its refusal reads as fitting, or an end with no ghost reads as drawn.
+  [Fact]
+  public void Drawn_ReadsTheCapGhostItsRefusalAndAnEndWithNoGhost()
+  {
+    var scene = CapScene.Standing(bolts: 10);
+    var control = new HandAssemblyControl(
+      new HandAssemblyControlTests.SentPackets(),
+      (_, _) => { }
+    );
+    control.Refresh(
+      scene.World.World,
+      scene.Player.Player,
+      Aim(BlockFacing.NORTH)
+    );
+
+    JObject fits = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("cap", (string?)fits["projection"]);
+    Assert.Equal("north", (string?)fits["facing"]);
+    Assert.Equal("fits", (string?)fits["state"]);
+    Assert.Equal([Cell.X, Cell.Y, Cell.Z], fits["abs"]!.Select(v => (int)v));
+    Assert.Null(fits["ghost"]);
+    Assert.False(
+      (bool?)
+        HandAssemblyClient.Drawn(control, scene.World.World, true, null, null)![
+          "ghost"
+        ]
+    );
+
+    scene = CapScene.Standing(bolts: 3);
+    control.Refresh(
+      scene.World.World,
+      scene.Player.Player,
+      Aim(BlockFacing.NORTH)
+    );
+    JObject lacking = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("short", (string?)lacking["state"]);
+    Assert.Null(lacking["line"]);
+
+    scene = CapScene.Standing();
+    scene.Beside(BlockFacing.NORTH, "full block");
+    control.Refresh(
+      scene.World.World,
+      scene.Player.Player,
+      Aim(BlockFacing.NORTH)
+    );
+    JObject refused = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("refused", (string?)refused["state"]);
+    Assert.Equal(
+      HandAssemblyServer.Line(null, HandAssemblyServer.CapClosed),
+      (string?)refused["line"]
+    );
+  }
+#endif
+
   // Fails when BeginCap no longer sends on the click, or a held cap aimed at a fixed piece's open end is not offered.
   [Fact]
-  public void Press_CapFitSendsOnTheClick() {
+  public void Press_CapFitSendsOnTheClick()
+  {
     var scene = CapScene.Standing(bolts: 10);
     var channel = new HandAssemblyControlTests.SentPackets();
 
@@ -464,7 +566,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a cap fit plays no sound, or a refused fit plays one.
   [Fact]
-  public void Sound_CapFitPlaysTheAnvilOnceAndARefusalNothing() {
+  public void Sound_CapFitPlaysTheAnvilOnceAndARefusalNothing()
+  {
     var scene = CapScene.Standing(bolts: 1);
     Assert.NotNull(scene.Fit(BlockFacing.NORTH));
     Assert.Empty(HandAssemblySoundTests.Played(scene.World));
@@ -480,7 +583,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a cap take-off plays no sound, or a click on an uncapped end plays one.
   [Fact]
-  public void Sound_CapTakeOffPlaysTheAnvilOnceAndARefusalNothing() {
+  public void Sound_CapTakeOffPlaysTheAnvilOnceAndARefusalNothing()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     scene.World.World.ClearReceivedCalls();
@@ -497,7 +601,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a press without sneak sends the cap, so the game's own use of the click is skipped.
   [Fact]
-  public void CapGesture_PlainClickDoesNothing() {
+  public void CapGesture_PlainClickDoesNothing()
+  {
     var scene = CapScene.Standing();
     var channel = new HandAssemblyControlTests.SentPackets();
 
@@ -510,7 +615,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the open-arm filter is restored in AimCap, so an end shut by a block beside it snaps the aim to the far open end.
   [Fact]
-  public void CapGesture_AimsTheEndNearestTheCrosshair() {
+  public void CapGesture_AimsTheEndNearestTheCrosshair()
+  {
     var scene = CapScene.Standing();
     scene.Beside(BlockFacing.NORTH, "full block");
     var channel = new HandAssemblyControlTests.SentPackets();
@@ -534,7 +640,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the wrench click through Rotate does not take off the cap of the end nearest the hit.
   [Fact]
-  public void WrenchClick_TakesOffACap() {
+  public void WrenchClick_TakesOffACap()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     Assert.Null(scene.Fit(BlockFacing.SOUTH));
@@ -549,7 +656,8 @@ public class HandAssemblyCapTests {
 
   // Fails when taking a cap off does not give the cap back.
   [Fact]
-  public void Cap_TakeOffReturnsCapAndFasteners() {
+  public void Cap_TakeOffReturnsCapAndFasteners()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     Assert.Equal(1, scene.Carried(scene.CastCap));
@@ -564,7 +672,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the fasteners a cap carried are not given back.
   [Fact]
-  public void Cap_TakeOffReturnsTheFastenersItCarried() {
+  public void Cap_TakeOffReturnsTheFastenersItCarried()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     Assert.Equal(6, scene.Carried(scene.Bolt));
@@ -576,7 +685,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a click on an end with no cap is not answered as a fixed piece.
   [Fact]
-  public void Cap_ClickOnAnUncappedEndAnswersFixed() {
+  public void Cap_ClickOnAnUncappedEndAnswersFixed()
+  {
     var scene = CapScene.Standing();
     Assert.Null(scene.Fit(BlockFacing.SOUTH));
 
@@ -590,7 +700,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the fit does not mark the cell for redraw, so a client draws no cap until the chunk is sent again.
   [Fact]
-  public void Cap_FitMarksTheCellForRedraw() {
+  public void Cap_FitMarksTheCellForRedraw()
+  {
     var scene = CapScene.Standing();
     scene.World.TakeRedrawMark(Cell);
 
@@ -601,7 +712,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the take-off does not mark the cell for redraw, so a client keeps drawing the cap.
   [Fact]
-  public void Cap_TakeOffMarksTheCellForRedraw() {
+  public void Cap_TakeOffMarksTheCellForRedraw()
+  {
     var scene = CapScene.Standing();
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     scene.World.TakeRedrawMark(Cell);
@@ -613,7 +725,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the fit leaves the piece in the network built before the cap, not in one built afresh.
   [Fact]
-  public void Cap_FitRebuildsTheNetwork() {
+  public void Cap_FitRebuildsTheNetwork()
+  {
     var scene = CapScene.Lumped(bolts: 10);
     BlockNetwork? before = scene.World.NetworkAt(Cell);
 
@@ -627,7 +740,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a take-off needs a cap held, or is refused to a player with a full pack instead of dropping at the feet.
   [Fact]
-  public void Cap_TakeOffWithAFullPackDropsAtTheFeet() {
+  public void Cap_TakeOffWithAFullPackDropsAtTheFeet()
+  {
     var scene = CapScene.Standing(bolts: 4);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     scene.Player.Hold(null);
@@ -641,7 +755,8 @@ public class HandAssemblyCapTests {
 
   // Fails when creative takes the cap and fasteners back.
   [Fact]
-  public void Cap_CreativeTakeOffReturnsNothing() {
+  public void Cap_CreativeTakeOffReturnsNothing()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     scene.Player.GameMode = EnumGameMode.Creative;
@@ -655,7 +770,8 @@ public class HandAssemblyCapTests {
 
   // Fails when taking the cap off a lumped pipe's end does not rebuild its network, so a pipe laid beside while it was capped stays apart.
   [Fact]
-  public void Cap_TakeOffReopens() {
+  public void Cap_TakeOffReopens()
+  {
     var scene = CapScene.Lumped(bolts: 10);
     Assert.Equal(
       ExlibValues.LitresPerPipe - ExlibValues.GasLeakRate,
@@ -685,7 +801,8 @@ public class HandAssemblyCapTests {
   public void Cap_PlayWearsTheWrenchOnEachFitAndTakeOffOutsideCreative(
     string click,
     int wear
-  ) {
+  )
+  {
     var scene = CapScene.Standing();
     scene.Player.Hold(null);
     scene.Player.HoldOffHand(null);
@@ -737,7 +854,8 @@ public class HandAssemblyCapTests {
 
   // Fails when breaking the piece returns the fasteners the cap carried.
   [Fact]
-  public void Cap_BreakLosesFasteners() {
+  public void Cap_BreakLosesFasteners()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
 
@@ -752,7 +870,8 @@ public class HandAssemblyCapTests {
 
   // Fails when the cap is not dropped with the piece.
   [Fact]
-  public void Cap_BreakDropsTheCapWithThePiece() {
+  public void Cap_BreakDropsTheCapWithThePiece()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
 
@@ -763,7 +882,8 @@ public class HandAssemblyCapTests {
 
   // Fails when a creative break drops the cap.
   [Fact]
-  public void Cap_CreativeBreakDropsNoCap() {
+  public void Cap_CreativeBreakDropsNoCap()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     scene.Player.GameMode = EnumGameMode.Creative;
@@ -778,7 +898,8 @@ public class HandAssemblyCapTests {
 
   // Fails when taking the whole piece off leaves its caps behind.
   [Fact]
-  public void Cap_PieceTakeOffReturnsItsCaps() {
+  public void Cap_PieceTakeOffReturnsItsCaps()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     scene.Player.Hold(null);
@@ -791,7 +912,8 @@ public class HandAssemblyCapTests {
 
   // Fails when taking the whole piece off keeps the fasteners its caps carried.
   [Fact]
-  public void Cap_PieceTakeOffReturnsTheCapFasteners() {
+  public void Cap_PieceTakeOffReturnsTheCapFasteners()
+  {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
     Assert.Equal(6, scene.Carried(scene.Bolt));
@@ -803,17 +925,20 @@ public class HandAssemblyCapTests {
 
   #endregion
 
-  private sealed class CapScene {
+  private sealed class CapScene
+  {
     private readonly TestNetworkBlock[] _family = [];
     private readonly LumpedNode? _lumped;
     private int _nextId = 200;
 
-    private CapScene(TestWorld world, string spec, string? cap, int bolts) {
+    private CapScene(TestWorld world, string spec, string? cap, int bolts)
+    {
       World = world;
       Player = world.Player();
       Player.StandAt(Cell, BlockFacing.SOUTH);
       Player.GameMode = EnumGameMode.Survival;
-      Wrench = new WearCounter {
+      Wrench = new WearCounter
+      {
         Code = new AssetLocation("test:wrench-iron"),
         ItemId = 900,
         Durability = 100,
@@ -854,7 +979,8 @@ public class HandAssemblyCapTests {
       string cap = "cast",
       int bolts = 10,
       bool fixedPiece = true
-    ) {
+    )
+    {
       var world = new TestWorld();
       world.RegisterNetwork("test", sys => new StubNetwork(sys));
       world.Place(
@@ -868,11 +994,13 @@ public class HandAssemblyCapTests {
         "Axis",
         Axis
       );
-      foreach (TestNetworkBlock block in family) {
+      foreach (TestNetworkBlock block in family)
+      {
         block.Attributes = new JsonObject(JToken.Parse(spec));
         world.Register(block);
       }
-      var entity = new OrientableNode {
+      var entity = new OrientableNode
+      {
         Orientation = "ns",
         PossibleOrientations = Axis,
       };
@@ -883,7 +1011,8 @@ public class HandAssemblyCapTests {
       return scene;
     }
 
-    public static CapScene Lumped(int bolts) {
+    public static CapScene Lumped(int bolts)
+    {
       var world = new TestWorld();
       world.RegisterNetwork("pipe", sys => new PipeNetwork(sys));
       var scene = new CapScene(world, CastSpec, "cast", bolts);
@@ -901,7 +1030,8 @@ public class HandAssemblyCapTests {
       return scene;
     }
 
-    public BlockPos JoinAbove() {
+    public BlockPos JoinAbove()
+    {
       BlockPos pos = Cell.AddCopy(BlockFacing.UP);
       var entity = new BlockEntityAssembled();
       LumpedNode node = TestBlocks.Configure(
@@ -926,7 +1056,8 @@ public class HandAssemblyCapTests {
       );
 
     public AssemblyCap Packet(BlockFacing face) =>
-      new() {
+      new()
+      {
         X = Cell.X,
         Y = Cell.Y,
         Z = Cell.Z,
@@ -943,14 +1074,16 @@ public class HandAssemblyCapTests {
       HandAssemblyServer.FitCap(World.World, Player.Player, fit);
 
     /// <summary>Takes the wrench into the main hand, moving what the main hand held to hotbar slot 2.</summary>
-    private void WrenchInHand() {
+    private void WrenchInHand()
+    {
       if (Player.ActiveSlot.Itemstack?.Item == Wrench)
         return;
       Player.Hotbar[2].Itemstack = Player.ActiveSlot.Itemstack;
       Player.Hold(new ItemStack(Wrench));
     }
 
-    public AssemblyResult? Click(BlockFacing face) {
+    public AssemblyResult? Click(BlockFacing face)
+    {
       WrenchInHand();
       Player.Sneaking = false;
       return HandAssemblyServer.Cap(
@@ -961,11 +1094,13 @@ public class HandAssemblyCapTests {
       );
     }
 
-    public void Rotate(BlockFacing face) {
+    public void Rotate(BlockFacing face)
+    {
       WrenchInHand();
       ((BlockNetworkNode)World.GetBlock(Cell)).Rotate(
         Player.Entity,
-        new BlockSelection {
+        new BlockSelection
+        {
           Position = Cell.Copy(),
           Face = BlockFacing.UP,
           HitPosition = Hit(face),
@@ -974,13 +1109,15 @@ public class HandAssemblyCapTests {
       );
     }
 
-    public AssemblyResult? TakeOffPiece() {
+    public AssemblyResult? TakeOffPiece()
+    {
       Player.Hold(new ItemStack(Wrench));
       Player.Sneaking = true;
       return HandAssemblyServer.TakeOff(
         World.World,
         Player.Player,
-        new AssemblyTakeOff {
+        new AssemblyTakeOff
+        {
           X = Cell.X,
           Y = Cell.Y,
           Z = Cell.Z,
@@ -988,10 +1125,12 @@ public class HandAssemblyCapTests {
       );
     }
 
-    public float Ticked() {
+    public float Ticked()
+    {
       var net = (PipeNetwork)World.NetworkAt(Cell)!;
       net.RestoreState(
-        new PipeNetworkState {
+        new PipeNetworkState
+        {
           Volume = ExlibValues.LitresPerPipe,
           MediumType = "Steam",
         }
@@ -1000,7 +1139,8 @@ public class HandAssemblyCapTests {
       return net.State!.Volume;
     }
 
-    public void FillPack() {
+    public void FillPack()
+    {
       Item stone = World.RegisterItem("test:stone");
       foreach (
         ItemSlot slot in Player
@@ -1011,7 +1151,8 @@ public class HandAssemblyCapTests {
           slot.Itemstack = new ItemStack(stone);
     }
 
-    public void AssertNothingTaken() {
+    public void AssertNothingTaken()
+    {
       Assert.Equal(2, Player.ActiveSlot.StackSize);
       Assert.Equal(10, Carried(Bolt));
       Assert.Null(Record.CapAt(BlockFacing.NORTH));
@@ -1019,9 +1160,11 @@ public class HandAssemblyCapTests {
       Assert.Equal(0, Wear);
     }
 
-    public void Beside(BlockFacing face, string kind) {
+    public void Beside(BlockFacing face, string kind)
+    {
       BlockPos pos = Cell.AddCopy(face);
-      switch (kind) {
+      switch (kind)
+      {
         case "joined pipe":
           World.Place(pos, TestNetworkBlock.Create("test", "ns", _nextId++));
           World.AddNode(pos, "test");
@@ -1082,14 +1225,16 @@ public class HandAssemblyCapTests {
       }
     }
 
-    private Block Solid(Block block, int sides) {
+    private Block Solid(Block block, int sides)
+    {
       TestBlocks.Configure(block, $"test:solid-{_nextId}", _nextId++);
       block.SideSolid = new SmallBoolArray(sides);
       return block;
     }
   }
 
-  private sealed class WearCounter : Item {
+  private sealed class WearCounter : Item
+  {
     public int Uses;
 
     public override void DamageItem(
@@ -1101,12 +1246,15 @@ public class HandAssemblyCapTests {
     ) => Uses += amount;
   }
 
-  private sealed class FillerHost : Block, IFillerHost {
+  private sealed class FillerHost : Block, IFillerHost
+  {
     public JsonObject? FillerOffsets => null;
   }
 
-  private sealed class MouthNode : BlockNetworkNode {
-    public MouthNode(int id) {
+  private sealed class MouthNode : BlockNetworkNode
+  {
+    public MouthNode(int id)
+    {
       TestBlocks.Configure(this, $"test:mouth-{id}", id);
       SideSolid = new SmallBoolArray(0);
       Type = "straight";
@@ -1121,10 +1269,12 @@ public class HandAssemblyCapTests {
     public override bool AcceptsNeighbour(Block neighbour) => false;
   }
 
-  private sealed class LumpedNode : BlockNetworkNode {
+  private sealed class LumpedNode : BlockNetworkNode
+  {
     private readonly BlockFacing _arm;
 
-    public LumpedNode(BlockFacing? arm = null) {
+    public LumpedNode(BlockFacing? arm = null)
+    {
       _arm = arm ?? BlockFacing.UP;
       Type = "straight";
       Orientation = _arm.Code[..1];
@@ -1135,3 +1285,4 @@ public class HandAssemblyCapTests {
     public override bool HasConnectorAt(BlockFacing face) => face == _arm;
   }
 }
+#endif

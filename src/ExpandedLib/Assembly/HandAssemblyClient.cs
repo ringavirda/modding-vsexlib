@@ -1,40 +1,183 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+#endif
 
 namespace ExpandedLib.Assembling;
 
 /// <summary>The client's side of hand assembly: hands the right button and each frame to a <see cref="HandAssemblyControl"/>, and shows the ghost and the line of the placement or the cap it shows.</summary>
-internal sealed class HandAssemblyClient : IRenderer {
+internal sealed class HandAssemblyClient : IRenderer
+#if GAME_GE_1_22
+    , IPlacingProjection
+#endif
+{
   private const int RecomputeMs = 100;
+
+  /// <summary>The stage the ghosts and rings draw at, on the composed scene.</summary>
+  internal const EnumRenderStage Stage = EnumRenderStage.AfterOIT;
+
+  /// <summary>The order within <see cref="Stage"/>; vanilla's own users run up to 0.7.</summary>
+  internal const double Order = 0.9;
 
   private readonly ICoreClientAPI _capi;
   private readonly HandAssemblyControl _control;
   private readonly HandAssemblyHudDialog _hud;
   private readonly HandAssemblyCapGhost _capGhost = new();
   private readonly Dictionary<MeshData, MeshRef> _fitMeshes = [];
-  private readonly Matrixf _model = new();
+  private readonly ProjectionDrawing _drawing;
 
   private bool _hudShown;
-  private readonly MeshRef?[] _rings = new MeshRef?[6];
-  private LoadedTexture? _white;
+  private (BlockPos At, IReadOnlyList<HandFitMesh> Parts)? _drawnFit;
 
   public HandAssemblyClient(ICoreClientAPI capi, IClientNetworkChannel channel) {
     _capi = capi;
+    _drawing = new ProjectionDrawing(capi);
     _control = new HandAssemblyControl(channel, Show);
     _hud = new HandAssemblyHudDialog(capi);
     capi.Input.InWorldAction += OnAction;
     capi.Event.RegisterGameTickListener(_ => Refresh(), RecomputeMs);
-    capi.Event.RegisterRenderer(this, EnumRenderStage.Opaque, "handassembly");
+    capi.Event.RegisterRenderer(this, Stage, "handassembly");
     capi.Event.LeaveWorld += Clear;
+#if GAME_GE_1_22
+    PlacingProjections.Register(capi, this);
+#endif
   }
 
-  public double RenderOrder => 0.5;
+#if GAME_GE_1_22
+  public JObject? Drawn()
+  {
+    BlockPos? capAt = _control.CapAt;
+    bool noCapMesh =
+      capAt != null
+      && _control.CapFace is { } face
+      && _capGhost.HasNone(_capi.World.BlockAccessor.GetBlock(capAt), face);
+    return Drawn(
+      _control,
+      _capi.World,
+      noCapMesh,
+      _drawnFit is { } fit && fit.At.Equals(_control.FitCell?.Principal)
+        ? fit.Parts
+        : null,
+      Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible?.Code
+    );
+  }
+
+  /// <summary>The <c>projection</c> entry fields of what <paramref name="control"/> has the client show: the cap
+  /// ghost, the fit ghost or the ghost of the placement offered, or the refusal line shown in its place.</summary>
+  /// <param name="control">The control; read only.</param>
+  /// <param name="world">The world read.</param>
+  /// <param name="noCapMesh">Whether the aimed cap's end is known to draw no ghost.</param>
+  /// <param name="fitParts">The meshes last drawn for the aimed fit onto a cell; null when the block's default
+  /// mesh is drawn or none was drawn yet.</param>
+  /// <param name="held">The code of what the main hand holds; null when empty.</param>
+  /// <returns>Null when no placing projection shows.</returns>
+  internal static JObject? Drawn(
+    HandAssemblyControl control,
+    IWorldAccessor world,
+    bool noCapMesh,
+    IReadOnlyList<HandFitMesh>? fitParts,
+    AssetLocation? held
+  )
+  {
+    IBlockAccessor accessor = world.BlockAccessor;
+    if (control.CapAt is { } capAt && control.CapFace is { } capFace)
+    {
+      var cap = Fields(
+        "cap",
+        accessor.GetBlock(capAt),
+        capAt,
+        control.CapRefusal,
+        control.Short
+      );
+      cap["facing"] = capFace.Code;
+      if (!ShowsCapGhost(control.CapRefusal) || noCapMesh)
+        cap["ghost"] = false;
+      return cap;
+    }
+    if (control.FitAt is { } fitAt)
+    {
+      HandFitAim.Cell? onCell = control.FitCell;
+      if ((onCell?.PrincipalBlock ?? control.FitBlock) is not { } made)
+        return null;
+      var fit = Fields(
+        "fit",
+        made,
+        onCell?.Principal ?? fitAt,
+        control.FitRefusal,
+        control.Short
+      );
+      if (onCell != null)
+        fit["part"] = held?.ToString();
+      if (onCell != null && fitParts != null)
+        fit["parts"] = new JArray(fitParts.Select(PartFields));
+      return fit;
+    }
+    if (control.Part is not { } part || control.Aim is not { } aim)
+      return null;
+    BlockPos cell = HandAssemblyTarget.Resolve(accessor, aim, part).Cell;
+    if (control.Shown is not { } shown)
+    {
+      var none = Fields("assembly", part, cell, control.Refusal, false);
+      none["state"] = PlacingProjections.State(true);
+      if (control.Refusal == null)
+        none["line"] = Lang.Get(ExlibLang.HandassemblyHudNone);
+      none["ghost"] = false;
+      return none;
+    }
+    var offered = Fields("assembly", shown.Block, cell, null, control.Short);
+    offered["arms"] = new JArray(shown.Arms.Select(arm => arm.Code));
+    offered["open"] = new JArray(shown.OpenArms.Select(arm => arm.Code));
+    return offered;
+  }
+
+  private static JObject Fields(
+    string projection,
+    Block block,
+    BlockPos cell,
+    string? refusal,
+    bool isShort
+  )
+  {
+    var fields = new JObject
+    {
+      ["projection"] = projection,
+      ["code"] = block.Code?.ToString(),
+      ["abs"] = PlacingProjections.Cell(cell),
+      ["state"] = PlacingProjections.State(refusal != null, isShort),
+    };
+    if (refusal != null)
+      fields["line"] = HandAssemblyServer.Line(null, refusal);
+    return fields;
+  }
+
+  private static JObject PartFields(HandFitMesh part)
+  {
+    var fields = new JObject
+    {
+      ["place"] = new JArray(
+        Rounded(part.Place.X),
+        Rounded(part.Place.Y),
+        Rounded(part.Place.Z)
+      ),
+    };
+    if (part.Frame != null)
+      fields["frame"] = new JArray(part.Frame.Select(v => Rounded(v)));
+    return fields;
+  }
+
+  private static double Rounded(double value) => Math.Round(value, 3);
+#endif
+
+  public double RenderOrder => Order;
 
   public int RenderRange => 24;
 
@@ -237,8 +380,8 @@ internal sealed class HandAssemblyClient : IRenderer {
     Vec3d camera = entity.CameraPos;
     IShaderProgram? previous = _capi.Render.CurrentActiveShader;
     previous?.Stop();
-    IStandardShaderProgram shader = Begin(cell);
-    DrawProjected(
+    IStandardShaderProgram shader = _drawing.Begin(cell);
+    _drawing.DrawProjected(
       shader,
       ghost,
       GhostColor(piece.GetColor(_capi, cell), _control.Short),
@@ -265,8 +408,8 @@ internal sealed class HandAssemblyClient : IRenderer {
       return;
     IShaderProgram? previous = _capi.Render.CurrentActiveShader;
     previous?.Stop();
-    IStandardShaderProgram shader = Begin(cell);
-    DrawProjected(
+    IStandardShaderProgram shader = _drawing.Begin(cell);
+    _drawing.DrawProjected(
       shader,
       _capi.TesselatorManager.GetDefaultBlockMeshRef(made),
       GhostColor(made.GetColor(_capi, cell), _control.Short),
@@ -284,15 +427,16 @@ internal sealed class HandAssemblyClient : IRenderer {
     IReadOnlyList<HandFitMesh>? meshes
   ) {
     BlockPos at = aim.Principal;
+    _drawnFit = meshes == null ? null : (at, meshes);
     int color = GhostColor(
       aim.PrincipalBlock.GetColor(_capi, at),
       _control.Short
     );
     IShaderProgram? previous = _capi.Render.CurrentActiveShader;
     previous?.Stop();
-    IStandardShaderProgram shader = Begin(at);
+    IStandardShaderProgram shader = _drawing.Begin(at);
     if (meshes == null)
-      DrawProjected(
+      _drawing.DrawProjected(
         shader,
         _capi.TesselatorManager.GetDefaultBlockMeshRef(aim.PrincipalBlock),
         color,
@@ -306,7 +450,7 @@ internal sealed class HandAssemblyClient : IRenderer {
         used.Add(part.Mesh);
         if (!_fitMeshes.TryGetValue(part.Mesh, out MeshRef? uploaded))
           _fitMeshes[part.Mesh] = uploaded = _capi.Render.UploadMesh(part.Mesh);
-        DrawProjected(
+        _drawing.DrawProjected(
           shader,
           [uploaded],
           color,
@@ -326,43 +470,6 @@ internal sealed class HandAssemblyClient : IRenderer {
     shader.Stop();
     previous?.Use();
   }
-
-  private LoadedTexture White() {
-    if (_white == null) {
-      _white = new LoadedTexture(_capi) { Width = 1, Height = 1 };
-      _capi.Render.LoadOrUpdateTextureFromRgba(
-        [ColorUtil.WhiteArgb],
-        false,
-        0,
-        ref _white
-      );
-    }
-    return _white;
-  }
-
-  private IStandardShaderProgram Begin(BlockPos cell) {
-    IRenderAPI render = _capi.Render;
-    IStandardShaderProgram shader = render.PreparedStandardShader(
-      cell.X,
-      cell.Y,
-      cell.Z
-    );
-    shader.ViewMatrix = render.CameraMatrixOriginf;
-    shader.ProjectionMatrix = render.CurrentProjectionMatrix;
-    shader.RgbaLightIn = new Vec4f(1, 1, 1, 1);
-    shader.RgbaAmbientIn = new Vec3f(1, 1, 1);
-    shader.AlphaTest = 0.05f;
-    return shader;
-  }
-
-  private void DrawProjected(
-    IStandardShaderProgram shader,
-    MultiTextureMeshRef mesh,
-    int color,
-    double x,
-    double y,
-    double z
-  ) => DrawProjected(shader, mesh.meshrefs, color, x, y, z);
 
   /// <summary>The model matrix of a fit ghost.</summary>
   /// <param name="x">Cell corner plus place, minus camera, in blocks.</param>
@@ -385,27 +492,10 @@ internal sealed class HandAssemblyClient : IRenderer {
     return model;
   }
 
-  private void DrawProjected(
-    IStandardShaderProgram shader,
-    IEnumerable<MeshRef> meshes,
-    int color,
-    double x,
-    double y,
-    double z,
-    float[]? frame = null
-  ) {
-    IRenderAPI render = _capi.Render;
-    shader.NormalShaded = 1;
-    shader.RgbaTint = ProjectionColors.Tint(color);
-    shader.ModelMatrix = GhostModel(x, y, z, frame);
-    render.GlToggleBlend(true);
-    render.GLDepthMask(false);
-    foreach (MeshRef part in meshes) {
-      shader.BindTexture2D("tex", White().TextureId, 0);
-      render.RenderMesh(part);
-    }
-    render.GLDepthMask(true);
-    render.GlToggleBlend(false);
+  /// <summary>The mesh of <paramref name="block"/> as the world draws it: <c>block.Shape</c> with the variant's rotation, never <c>ShapeInventory</c>.</summary>
+  internal static MeshData GhostMesh(ITesselatorAPI tesselator, Block block) {
+    tesselator.TesselateBlock(block, out MeshData mesh);
+    return mesh;
   }
 
   private void DrawGhost(EntityPlayer entity) {
@@ -425,12 +515,18 @@ internal sealed class HandAssemblyClient : IRenderer {
     double z = cell.Z - camera.Z;
     IShaderProgram? previous = _capi.Render.CurrentActiveShader;
     previous?.Stop();
-    IStandardShaderProgram shader = Begin(cell);
+    IStandardShaderProgram shader = _drawing.Begin(cell);
 
-    DrawMarks(shader, shown, x, y, z);
-    DrawProjected(
+    _drawing.DrawRings(
       shader,
-      _capi.TesselatorManager.GetDefaultBlockMeshRef(shown.Block),
+      shown.Arms.Select(arm => (arm, shown.OpenArms.Contains(arm))),
+      x,
+      y,
+      z
+    );
+    _drawing.DrawProjected(
+      shader,
+      _drawing.Ghost(shown.Block),
       GhostColor(shown.Block.GetColor(_capi, cell), _control.Short),
       x,
       y,
@@ -441,36 +537,9 @@ internal sealed class HandAssemblyClient : IRenderer {
     previous?.Use();
   }
 
-  /// <summary>Draws the see-through ring at each arm end of <paramref name="shown"/>, with the ghost's cell at (<paramref name="x"/>, <paramref name="y"/>, <paramref name="z"/>) from the camera.</summary>
-  private void DrawMarks(
-    IStandardShaderProgram shader,
-    AssemblyCandidate shown,
-    double x,
-    double y,
-    double z
-  ) {
-    IRenderAPI render = _capi.Render;
-    shader.NormalShaded = 0;
-    shader.BindTexture2D("tex", White().TextureId, 0);
-    shader.ModelMatrix = _model.Identity().Translate(x, y, z).Values;
-    render.GlDisableCullFace();
-    render.GlToggleBlend(true);
-    render.GLDepthMask(false);
-    foreach (BlockFacing arm in shown.Arms) {
-      _rings[arm.Index] ??= render.UploadMesh(HandAssemblyMarks.Ring(arm));
-      shader.RgbaTint = HandAssemblyMarks.Color(shown.OpenArms.Contains(arm));
-      render.RenderMesh(_rings[arm.Index]);
-    }
-    render.GLDepthMask(true);
-    render.GlToggleBlend(false);
-    render.GlEnableCullFace();
-  }
-
   public void Dispose() {
-    _capi.Event.UnregisterRenderer(this, EnumRenderStage.Opaque);
-    foreach (MeshRef? ring in _rings)
-      ring?.Dispose();
-    _white?.Dispose();
+    _capi.Event.UnregisterRenderer(this, Stage);
+    _drawing.Dispose();
     _capGhost.Dispose();
     foreach (MeshRef uploaded in _fitMeshes.Values)
       uploaded.Dispose();

@@ -21,6 +21,24 @@ const ExpandedLib.ExlibLang.CommandMoltenSink = "exlib:command-molten-sink" -> s
 const ExpandedLib.ExlibLang.CommandMoltenTarget = "exlib:command-molten-target" -> string!
 const ExpandedLib.ExlibLang.CommandMoltenUnits = "exlib:command-molten-units" -> string!
 const ExpandedLib.ExlibLang.CommandMoltenUnknown = "exlib:command-molten-unknown" -> string!
+const ExpandedLib.ExlibLang.CommandRecordChoiceAll = "exlib:command-record-choice-all" -> string!
+const ExpandedLib.ExlibLang.CommandRecordChoiceTouched = "exlib:command-record-choice-touched" -> string!
+const ExpandedLib.ExlibLang.CommandRecordDesc = "exlib:command-record-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordFailed = "exlib:command-record-failed" -> string!
+const ExpandedLib.ExlibLang.CommandRecordMarkDesc = "exlib:command-record-mark-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordMarked = "exlib:command-record-marked" -> string!
+const ExpandedLib.ExlibLang.CommandRecordNone = "exlib:command-record-none" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOff = "exlib:command-record-off" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOtherClient = "exlib:command-record-other-client" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOtherServer = "exlib:command-record-other-server" -> string!
+const ExpandedLib.ExlibLang.CommandRecordPlayer = "exlib:command-record-player" -> string!
+const ExpandedLib.ExlibLang.CommandRecordPrompt = "exlib:command-record-prompt" -> string!
+const ExpandedLib.ExlibLang.CommandRecordRunning = "exlib:command-record-running" -> string!
+const ExpandedLib.ExlibLang.CommandRecordSaved = "exlib:command-record-saved" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartDesc = "exlib:command-record-start-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartedAll = "exlib:command-record-started-all" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartedTouched = "exlib:command-record-started-touched" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStopDesc = "exlib:command-record-stop-desc" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplace = "exlib:handbook-builtinplace" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceNone = "exlib:handbook-builtinplace-none" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceStage = "exlib:handbook-builtinplace-stage" -> string!
@@ -316,6 +334,8 @@ ExpandedLib.Definitions.ExItemDef.HiddenInHand() -> ExpandedLib.Definitions.ExIt
 ExpandedLib.Definitions.ExItemDef.Views(ExpandedLib.Helpers.ItemViewKind kind, string? tip = null, Vintagestory.API.MathTools.Vec3d? guiRotation = null, (Vintagestory.API.MathTools.Vec3d! Right, Vintagestory.API.MathTools.Vec3d! Left)? grips = null) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExItemDef.Views(ExpandedLib.Helpers.ItemViewKind kind, string? tip, Vintagestory.API.MathTools.Vec3d? guiRotation) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.GridRecipeBuilder.Diagram(string! code, bool consume = false) -> ExpandedLib.Definitions.GridRecipeBuilder!
+ExpandedLib.ExlibConfig.AllowPlayRecorder.get -> bool
+ExpandedLib.ExlibConfig.AllowPlayRecorder.set -> void
 ExpandedLib.ExlibConfig.FastForwardBudgetMs.get -> int
 ExpandedLib.ExlibConfig.FastForwardBudgetMs.set -> void
 ExpandedLib.ExlibConfig.FastForwardExactSeconds.get -> int
@@ -622,6 +642,7 @@ static ExpandedLib.Checks.ExlibChecks.Gathered(string! domain, string! pattern, 
 static ExpandedLib.Checks.ExlibChecks.Produces(string! domain, string! code, string! source, string! at, params string![]! from) -> void
 static ExpandedLib.Checks.ExlibChecks.Runs(string! domain, string! machine, string! blockCode) -> void
 static ExpandedLib.Checks.GatheredSources.All.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Checks.GatheredSources.Source!>!
+static ExpandedLib.ExlibValues.AllowPlayRecorder.get -> bool
 static ExpandedLib.ExlibValues.FastForwardBudgetMs.get -> int
 static ExpandedLib.ExlibValues.FastForwardExactSeconds.get -> int
 static ExpandedLib.ExlibValues.MoltenBarCells.get -> int
@@ -688,6 +709,7 @@ virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.FastForwardMode.get 
 virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.GameStepHours.get -> double
 virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.MaxGameHoursPerTick.get -> double
 virtual ExpandedLib.Structures.BlockFilledMegastructure.PlacedBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> Vintagestory.API.Common.Block?
+virtual ExpandedLib.Structures.BlockFilledMegastructure.PreviewsPlacedShape.get -> bool
 ~override ExpandedLib.Networks.BlockNetworkNode.GetInterface<T>(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> T
 ~override ExpandedLib.Structures.BlockFilledMegastructure.GetInterface<T>(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> T
 ExpandedLib.Structures.IFillerNeighbourTarget
