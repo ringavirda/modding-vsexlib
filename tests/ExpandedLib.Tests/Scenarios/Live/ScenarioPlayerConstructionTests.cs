@@ -279,4 +279,82 @@ public class ScenarioPlayerConstructionTests {
       e.Message
     );
   }
+
+  /// <summary>Fails when the off-hand tool is not passed to the click (null for the off hand in Pay), so a
+  /// chisel stage is refused for want of a hammer, or when the paid stage's off hand is not
+  /// reported.</summary>
+  [Fact]
+  public void A_chisel_stage_is_paid_with_one_click_with_the_chisel_and_a_hammer_in_the_off_hand() {
+    var fixture = new LiveFixture();
+    TestWorld world = fixture.Test;
+    Item chisel = world.RegisterItem("test:chisel-iron");
+    chisel.Tool = EnumTool.Chisel;
+    chisel.Durability = 100;
+    Item hammer = world.RegisterItem("game:hammer-iron");
+    hammer.Tool = EnumTool.Hammer;
+    hammer.Durability = 100;
+    hammer.StorageFlags |= EnumItemStorageFlags.Offhand;
+    Item rod = world.RegisterItem("test:rod");
+    var entity = new StubBlockEntity {
+      Block = TestBlocks.Configure(new Block(), "stub:chiseled", 5102),
+      Pos = new BlockPos(0, 0, 0, 0),
+    };
+    entity.Initialize(world.Api);
+    var behavior = new ExRightClickConstructable(entity);
+    behavior.Initialize(
+      world.Api,
+      new JsonObject(
+        new Definitions.ConstructionStages()
+          .Stage(_ => { })
+          .Stage(t => t.Tool("test:chisel-*").Require("test:rod", 1))
+          .Build()
+      )
+    );
+    TestPlayer payer = world.Player();
+    payer.GameMode = EnumGameMode.Survival;
+    payer.Entity.AnimManager = Substitute.For<IAnimationManager>();
+    var main = new List<string>();
+    var off = new List<string>();
+
+    ConstructionWalk.StageClick Click(
+      List<ItemStack> supply,
+      ItemStack? tool,
+      ItemStack? offHand
+    ) {
+      main.Add(tool!.Collectible.Code.ToString());
+      off.Add(offHand!.Collectible.Code.ToString());
+      payer.Hold(tool);
+      payer.HoldOffHand(offHand);
+      payer.Hotbar[1].Itemstack = supply[0];
+      EnumHandling handling = EnumHandling.PassThrough;
+      var selection = new BlockSelection {
+        Position = new BlockPos(0, 0, 0, 0),
+      };
+      bool answered = behavior.OnBlockInteractStart(
+        world.World,
+        payer.Player,
+        selection,
+        ref handling
+      );
+      return new ConstructionWalk.StageClick(
+        answered,
+        "",
+        payer.ActiveSlot.Itemstack
+      );
+    }
+
+    ConstructionWalk.StagePayment paid = ConstructionWalk.Pay(
+      fixture.Context,
+      behavior.Construction,
+      1,
+      "stage 1",
+      [new ItemStack(rod)],
+      Click
+    );
+
+    Assert.Equal(["test:chisel-iron"], main);
+    Assert.Equal(["game:hammer-iron"], off);
+    Assert.Equal(1, behavior.Construction.CurrentCompletedStage);
+    Assert.Equal(hammer, paid.OffHand!.Collectible);
+  }
 }
