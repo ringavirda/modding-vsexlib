@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using ExpandedLib.Recording;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -65,8 +67,69 @@ internal sealed class RecorderRig : IDisposable {
       null
     );
 
+  /// <summary>The folder the client half writes into; removed with the rig.</summary>
+  public string Folder { get; } =
+    Path.Combine(
+      Path.GetTempPath(),
+      "exlib-recorder-" + Guid.NewGuid().ToString("N")
+    );
+
+  public FakeShots Shots { get; } = new();
+
+  private readonly List<Action<float>> _callbacks = [];
+
+  /// <summary>Starts the client half's mod system on the world's client API, writing to <see cref="Folder"/>
+  /// and taking screenshots from <see cref="Shots"/>. Delayed callbacks wait for <see cref="RunCallbacks"/>.</summary>
+  public void StartClient(string savegameId = "0123456789abcdef") {
+    ICoreClientAPI capi = World.ClientApi;
+    capi.ModLoader.Returns(World.Mods);
+    capi.World.SavegameIdentifier.Returns(savegameId);
+    capi.Event.RegisterCallback(Arg.Any<Action<float>>(), Arg.Any<int>())
+      .Returns(ci => {
+        _callbacks.Add(ci.Arg<Action<float>>());
+        return (long)_callbacks.Count;
+      });
+    System.Folder = Folder;
+    System.ShotSource = _ => Shots;
+    System.StartClientSide(capi);
+  }
+
+  /// <summary>Runs the delayed callbacks the client registered since the last run.</summary>
+  public void RunCallbacks() {
+    foreach (Action<float> callback in _callbacks.ToList())
+      callback(0f);
+    _callbacks.Clear();
+  }
+
+  /// <summary>Aims the client player at <paramref name="pos"/> and releases the left mouse button.</summary>
+  public void ClientClick(BlockPos pos) {
+    World.ClientApi.World.Player.CurrentBlockSelection.Returns(Sel(pos));
+    World.ClientApi.Event.MouseUp += Raise.Event<MouseEventDelegate>(
+      new MouseEvent(0, 0, 0, 0, EnumMouseButton.Left, 0)
+    );
+  }
+
+  public void ClientLeaves() =>
+    World.ClientApi.Event.LeaveWorld += Raise.Event<Action>();
+
+  public string[] Zips() =>
+    Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.zip") : [];
+
   public void Dispose() {
     System.Dispose();
     World.Dispose();
+    if (Directory.Exists(Folder))
+      Directory.Delete(Folder, true);
   }
+}
+
+/// <summary>A shot source that completes each request at once with one-byte pictures numbered from 1.</summary>
+internal sealed class FakeShots : IShotSource {
+  public int Requests { get; private set; }
+  public bool Disposed { get; private set; }
+
+  public void Request(Action<byte[]?, string?> completed) =>
+    completed([(byte)++Requests], null);
+
+  public void Dispose() => Disposed = true;
 }

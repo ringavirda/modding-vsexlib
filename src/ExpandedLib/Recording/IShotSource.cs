@@ -1,0 +1,11 @@
+using System;
+
+namespace ExpandedLib.Recording;
+
+/// <summary>Where a client recording gets its screenshots from.</summary>
+internal interface IShotSource : IDisposable {
+  /// <summary>Asks for one screenshot of the frame being shown.</summary>
+  /// <param name="completed">Called once, on any thread, with the PNG bytes and no error, or no bytes and the
+  /// reason the shot failed.</param>
+  void Request(Action<byte[]?, string?> completed);
+}
