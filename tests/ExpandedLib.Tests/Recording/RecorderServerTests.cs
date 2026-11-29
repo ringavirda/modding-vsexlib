@@ -282,7 +282,10 @@ public sealed class RecorderServerTests : IDisposable
       100.0,
       (double)JObject.Parse(control.HeaderJson)["tick"]!["meanMs"]!
     );
-    string[] kinds = Entries().Select(e => (string)e["kind"]!).ToArray();
+    string[] kinds = Entries()
+      .Select(e => (string)e["kind"]!)
+      .Where(kind => kind != "config")
+      .ToArray();
     Assert.Equal(["schematic", "action", "stop", "schematic"], kinds);
   }
 

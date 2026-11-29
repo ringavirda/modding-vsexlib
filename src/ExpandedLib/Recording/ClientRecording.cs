@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using ExpandedLib.Config;
+using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -20,6 +22,13 @@ internal sealed class ClientRecording : IDisposable
 {
   private const int ListenerIntervalMs = 100;
   private const int ShotDelayMs = 250;
+  private const string HudTypeName = "HudElementBlockAndEntityInfo";
+
+  private sealed record HudFields(
+    FieldInfo Title,
+    FieldInfo Detail,
+    FieldInfo Pos
+  );
 
   private readonly struct WorkScope : IDisposable
   {
@@ -95,6 +104,8 @@ internal sealed class ClientRecording : IDisposable
   private readonly long listenerId;
   private readonly JObject settingsHeld;
   private readonly Action unwatch;
+  private HudFields? hudFields;
+  private bool hudResolved;
   private bool working;
   private bool open = true;
   private bool finished;
@@ -269,11 +280,13 @@ internal sealed class ClientRecording : IDisposable
       mine.Add(stop);
     }
     document.Entries.AddRange(
-      all.Concat(mine)
-        .Select((e, i) => (Entry: e, Index: i))
-        .OrderBy(p => (long)p.Entry["t"]!)
-        .ThenBy(p => p.Index)
-        .Select(p => p.Entry)
+      RecorderCommands.WithoutRepeatedReplies([
+        .. all.Concat(mine)
+          .Select((e, i) => (Entry: e, Index: i))
+          .OrderBy(p => (long)p.Entry["t"]!)
+          .ThenBy(p => p.Index)
+          .Select(p => p.Entry),
+      ])
     );
     header["tick"] = ticks.Summary();
     header["frame"] = frames.Summary();
@@ -565,11 +578,63 @@ internal sealed class ClientRecording : IDisposable
     Block block = capi.World.BlockAccessor.GetBlock(pos);
     var entry = Entry("shown");
     entry["block"] = Safe(() => block.GetPlacedBlockName(world, pos));
-    entry["info"] = Safe(() =>
-      block.GetPlacedBlockInfo(world, pos, capi.World.Player)
-    );
+    if (HudText(pos) is { } hud)
+    {
+      entry["from"] = "hud";
+      entry["title"] = hud.Title;
+      entry["info"] = hud.Info;
+    }
+    else
+    {
+      entry["from"] = "call";
+      entry["info"] = Safe(() =>
+        block.GetPlacedBlockInfo(world, pos, capi.World.Player)
+      );
+    }
     entry["help"] = Safe(() => Help(block, sel));
     Add(entry, timer);
+  }
+
+  // The text the client's block info HUD built for the block at pos, which is what the player saw; null
+  // when the HUD is off, shows another block, or the client's HUD no longer has the fields read here.
+  private (string Title, string Info)? HudText(BlockPos pos)
+  {
+    try
+    {
+      GuiDialog? hud = capi.Gui?.LoadedGuis?.FirstOrDefault(g =>
+        g.GetType().Name == HudTypeName
+      );
+      if (hud == null || !hud.IsOpened())
+        return null;
+      if (!hudResolved)
+      {
+        hudResolved = true;
+        Type type = hud.GetType();
+        FieldInfo? title = AccessTools.Field(type, "title");
+        FieldInfo? detail = AccessTools.Field(type, "detail");
+        FieldInfo? at = AccessTools.Field(type, "currentPos");
+        if (
+          title?.FieldType == typeof(string)
+          && detail?.FieldType == typeof(string)
+          && at?.FieldType == typeof(BlockPos)
+        )
+          hudFields = new HudFields(title, detail, at);
+      }
+      if (hudFields is not { } fields)
+        return null;
+      if (!pos.Equals((BlockPos?)fields.Pos.GetValue(hud)))
+        return null;
+      if (
+        fields.Title.GetValue(hud) is not string text
+        || fields.Detail.GetValue(hud) is not string info
+      )
+        return null;
+      return (text, info);
+    }
+    catch (Exception)
+    {
+      return null;
+    }
   }
 
   private JToken Help(Block block, BlockSelection sel)

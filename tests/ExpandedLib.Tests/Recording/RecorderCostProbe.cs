@@ -31,6 +31,7 @@ public sealed class RecorderCostProbe : IDisposable
     "action",
     "client",
     "shown",
+    "shown-call",
     "chat",
     "mark",
     "shot",
@@ -136,12 +137,19 @@ public sealed class RecorderCostProbe : IDisposable
         }
       );
     _rig.World.ClientApi.Input.HotKeys.Returns(hotKeys);
+    var hud = new HudElementBlockAndEntityInfo(_rig.World.ClientApi);
+    var gui = NSubstitute.Substitute.For<Vintagestory.API.Client.IGuiAPI>();
+    gui.LoadedGuis.Returns([hud]);
+    _rig.World.ClientApi.Gui.Returns(gui);
     for (int i = 0; i < Rounds; i++)
     {
       var at = new Vintagestory.API.MathTools.BlockPos(102 + i, 63, 201);
       _rig.Put(at, "iiex:anvil-iron", 41 + i);
       _rig.RaisePlaced(at);
       _rig.World.FireBlockEntityTicks(0.3f);
+      hud.Aim(
+        i % 2 == 0 ? at : new Vintagestory.API.MathTools.BlockPos(0, 0, 0)
+      );
       _rig.ClientClick(at);
       _rig.RunCallbacks();
       _rig.World.ClientApi.Event.ChatMessage +=
@@ -225,8 +233,11 @@ public sealed class RecorderCostProbe : IDisposable
     var (doc, _) = RecordingReader.Read(path);
     foreach (JObject entry in doc.Entries)
     {
+      string kind = (string)entry["kind"]!;
+      if (kind == "shown" && (string?)entry["from"] == "call")
+        kind = "shown-call";
       if (
-        costs.TryGetValue((string)entry["kind"]!, out List<double>? list)
+        costs.TryGetValue(kind, out List<double>? list)
         && entry["costMs"] != null
       )
         list.Add((double)entry["costMs"]!);

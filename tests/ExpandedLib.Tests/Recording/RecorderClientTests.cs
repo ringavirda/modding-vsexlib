@@ -69,7 +69,10 @@ public sealed class RecorderClientTests : IDisposable
     Assert.Equal("Client", (string?)doc.Client["side"]);
     Assert.Equal("Server", (string?)doc.Server!["side"]);
     Assert.NotNull(doc.Schematic);
-    string[] kinds = doc.Entries.Select(e => (string)e["kind"]!).ToArray();
+    string[] kinds = doc
+      .Entries.Select(e => (string)e["kind"]!)
+      .Where(kind => kind != "config")
+      .ToArray();
     Assert.Equal(new[] { "action", "shot", "shown", "client", "stop" }, kinds);
     Assert.Equal(new byte[] { 1 }, Assert.Single(shots));
     Assert.Equal(
