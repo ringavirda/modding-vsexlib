@@ -258,6 +258,28 @@ public sealed class RecordCommandTests : IDisposable {
     Assert.Single(_rig.Zips());
   }
 
+  // Fails when the client DispatchStart or DispatchStop reads the AllowPlayRecorder switch.
+  [Fact]
+  public void With_the_switch_off_the_client_command_still_saves_a_zip() {
+    StartClientHalf();
+    bool before = ExlibValues.AllowPlayRecorder;
+    try {
+      ExlibValues.Edit(c => c.AllowPlayRecorder = false);
+
+      TextCommandResult start = ClientStart();
+      TextCommandResult stop = RecordClientSubCommand.DispatchStop(
+        _rig.System,
+        "en"
+      );
+
+      Assert.Contains("command-record-started-all", start.StatusMessage);
+      Assert.Equal(EnumCommandStatus.Success, stop.Status);
+      Assert.Single(_rig.Zips());
+    } finally {
+      ExlibValues.Edit(c => c.AllowPlayRecorder = before);
+    }
+  }
+
   [Fact]
   public void A_client_only_recording_marks_and_stops_through_the_client_command_and_the_server_form_names_it() {
     StartClientHalf();
