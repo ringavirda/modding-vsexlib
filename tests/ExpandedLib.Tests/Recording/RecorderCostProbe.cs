@@ -38,6 +38,8 @@ public sealed class RecorderCostProbe : IDisposable
     "player",
     "damage",
     "inventory",
+    "blocks",
+    "items",
   ];
 
   private sealed class Source : IPlacingProjection
@@ -100,6 +102,21 @@ public sealed class RecorderCostProbe : IDisposable
       var hotbar = _rig.Player.InventoryManager.GetHotbarInventory();
       hotbar[i].Itemstack = new ItemStack(ore, 1 + i);
       hotbar[i].MarkDirty();
+      for (int cell = 0; cell < 64; cell++)
+        _rig.PutFluid(
+          new Vintagestory.API.MathTools.BlockPos(
+            96 + cell % 21,
+            64 + i,
+            192 + cell / 21
+          ),
+          "game:water-still-7",
+          900
+        );
+      _rig.Dirty(RecorderRig.Origin);
+      var water = _rig.ItemEntity(101.5, 65, 200.5, "game:ore-iron", 1, 500 + i);
+      _rig.RaiseSpawned(water);
+      _rig.RaiseDespawned(water, EnumDespawnReason.PickedUp);
+      _rig.Pass();
       _rig.World.FireBlockEntityTicks(0.3f);
       var started = System.Diagnostics.Stopwatch.StartNew();
       RecorderHeaders.Build(

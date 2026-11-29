@@ -9,6 +9,7 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 
 namespace ExpandedLib.Recording;
@@ -192,6 +193,9 @@ internal sealed class PlayRecorderModSystem : ModSystem
     events.HandInteract += OnHandInteract;
     events.AfterActiveSlotChanged += OnSlotChanged;
     events.PlayerDisconnect += OnDisconnect;
+    events.ChunkDirty += OnChunkDirty;
+    events.OnEntitySpawn += OnEntitySpawned;
+    events.OnEntityDespawn += OnEntityDespawned;
     events.RegisterEventBusListener(OnBus);
     _serverApi.Logger.EntryAdded += OnLogged;
     _listenerId = _serverApi.World.RegisterGameTickListener(
@@ -213,10 +217,38 @@ internal sealed class PlayRecorderModSystem : ModSystem
     events.HandInteract -= OnHandInteract;
     events.AfterActiveSlotChanged -= OnSlotChanged;
     events.PlayerDisconnect -= OnDisconnect;
+    events.ChunkDirty -= OnChunkDirty;
+    events.OnEntitySpawn -= OnEntitySpawned;
+    events.OnEntityDespawn -= OnEntityDespawned;
     events.UnregisterEventBusListener(OnBus);
     _serverApi.Logger.EntryAdded -= OnLogged;
     _serverApi.World.UnregisterGameTickListener(_listenerId);
     _listenerId = 0;
+  }
+
+  private void OnChunkDirty(
+    Vec3i chunk,
+    IWorldChunk _,
+    EnumChunkDirtyReason reason
+  )
+  {
+    lock (_recordingsGate)
+      foreach (ServerRecording recording in _recordings.Values)
+        recording.ChunkChanged(chunk, reason);
+  }
+
+  private void OnEntitySpawned(Entity entity)
+  {
+    lock (_recordingsGate)
+      foreach (ServerRecording recording in _recordings.Values)
+        recording.EntitySpawned(entity);
+  }
+
+  private void OnEntityDespawned(Entity entity, EntityDespawnData data)
+  {
+    lock (_recordingsGate)
+      foreach (ServerRecording recording in _recordings.Values)
+        recording.EntityDespawned(entity, data.Reason);
   }
 
   private ServerRecording? Of(IServerPlayer player) =>
@@ -345,6 +377,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
     foreach (ServerRecording recording in Snapshot())
     {
       recording.AddTick(dt);
+      recording.ReadChanges();
       recording.ReadWorld(dt);
       recording.ReadPlayer();
       recording.ReadInventory();

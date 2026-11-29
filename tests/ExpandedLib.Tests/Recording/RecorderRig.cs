@@ -9,6 +9,7 @@ using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 
@@ -41,7 +42,88 @@ internal sealed class RecorderRig : IDisposable
     )
       Vital("hunger", level + "Level", 0);
     Vital("bodyTemp", "bodytemp", 37);
+    World
+      .Accessor.GetChunk(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<int>())
+      .Returns(call => ChunkAt(call.ArgAt<int>(0), call.ArgAt<int>(1), call.ArgAt<int>(2)));
   }
+
+  private readonly Dictionary<(int, int, int), IWorldChunk> _chunks = [];
+
+  // A chunk reads the layer stores of the world, as the engine's reads the chunk's data.
+  private IWorldChunk? ChunkAt(int cx, int cy, int cz)
+  {
+    if (!World.IsChunkLoaded(new BlockPos(cx * 32, cy * 32, cz * 32)))
+      return null;
+    if (_chunks.TryGetValue((cx, cy, cz), out IWorldChunk? known))
+      return known;
+    IWorldChunk chunk = Substitute.For<IWorldChunk>();
+    chunk
+      .UnpackAndReadBlock(Arg.Any<int>(), Arg.Any<int>())
+      .Returns(call =>
+      {
+        int index = call.ArgAt<int>(0);
+        var pos = new BlockPos(
+          cx * 32 + index % 32,
+          cy * 32 + index / 1024,
+          cz * 32 + index / 32 % 32
+        );
+        return World.GetBlock(pos, call.ArgAt<int>(1)).BlockId;
+      });
+    return _chunks[(cx, cy, cz)] = chunk;
+  }
+
+  /// <summary>Raises the game's <c>ChunkDirty</c> for the chunk holding <paramref name="pos"/>.</summary>
+  public void Dirty(
+    BlockPos pos,
+    EnumChunkDirtyReason reason = EnumChunkDirtyReason.MarkedDirty
+  ) =>
+    World.Api.Event.ChunkDirty += Raise.Event<ChunkDirtyDelegate>(
+      new Vec3i(pos.X / 32, pos.Y / 32, pos.Z / 32),
+      Substitute.For<IWorldChunk>(),
+      reason
+    );
+
+  /// <summary>Runs the recorder's 100 ms listener <paramref name="n"/> times.</summary>
+  public void Pass(int n = 1) => World.AdvanceBlockEntityTime(100 * n);
+
+  /// <summary>Puts a block into the fluid layer of <paramref name="pos"/>.</summary>
+  public Block PutFluid(BlockPos pos, string code, int id)
+  {
+    Block block = TestBlocks.Configure(new FluidBlock(), code, id);
+    World.Place(pos, block);
+    return block;
+  }
+
+  private sealed class FluidBlock : Block
+  {
+    public override bool ForFluidsLayer => true;
+  }
+
+  /// <summary>An item entity of <paramref name="count"/> of <paramref name="code"/> at the given
+  /// position.</summary>
+  public EntityItem ItemEntity(
+    double x,
+    double y,
+    double z,
+    string code,
+    int count,
+    long id
+  )
+  {
+    var entity = new EntityItem { EntityId = id };
+    entity.Pos.SetPos(x, y, z);
+    entity.Itemstack = new ItemStack(World.GetItem(new AssetLocation(code)) ?? World.RegisterItem(code), count);
+    return entity;
+  }
+
+  public void RaiseSpawned(Entity entity) =>
+    World.Api.Event.OnEntitySpawn += Raise.Event<EntityDelegate>(entity);
+
+  public void RaiseDespawned(Entity entity, EnumDespawnReason reason) =>
+    World.Api.Event.OnEntityDespawn += Raise.Event<EntityDespawnDelegate>(
+      entity,
+      new EntityDespawnData { Reason = reason }
+    );
 
   public TestWorld World { get; } = new();
   public PlayRecorderModSystem System { get; } = new();

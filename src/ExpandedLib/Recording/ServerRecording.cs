@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -74,6 +75,13 @@ internal sealed class ServerRecording
   private RecorderDamage? damageHook;
   private RecorderEating? eatingHook;
   private RecorderInventory? inventoryState;
+  private RecorderCells? cells;
+  private RecorderItems? items;
+  private readonly RecorderCaps caps = new();
+  private readonly HashSet<RecorderPos> ownSincePass = [];
+  private double scanSumMs;
+  private double scanWorstMs;
+  private int scanSamples;
   private readonly bool logsServer;
 
   public ServerRecording(
@@ -173,6 +181,94 @@ internal sealed class ServerRecording
       Dialog(move);
   }
 
+  /// <summary>Writes a <c>blocks</c> entry for the cells that changed in the recorded area since the last call, and
+  /// an <c>items</c> entry for the item entities that spawned or despawned in it. A change at a cell the player's own
+  /// action named since the last call is left out; so is every item in a <c>touched</c> recording.</summary>
+  public void ReadChanges()
+  {
+    if (cells == null)
+      return;
+    var pass = Stopwatch.StartNew();
+    using var scope = new WorkScope(this);
+    if (pendingUse != null)
+      ownSincePass.Add(Absolute(pendingUse.Selection.Position));
+    bool wrote = ReadBlocks();
+    wrote |= ReadItems();
+    ownSincePass.Clear();
+    if (wrote)
+      return;
+    double ms = pass.Elapsed.TotalMilliseconds;
+    scanSumMs += ms;
+    scanWorstMs = Math.Max(scanWorstMs, ms);
+    scanSamples++;
+  }
+
+  private bool ReadBlocks()
+  {
+    var timer = Stopwatch.StartNew();
+    List<RecorderCells.Change> changes = cells!.Read(ownSincePass);
+    if (changes.Count == 0)
+      return false;
+    (int write, int left, bool reached) = caps.Blocks.Take(changes.Count);
+    if (write == 0)
+      return false;
+    var rows = new JArray();
+    foreach (RecorderCells.Change change in changes.GetRange(0, write))
+      rows.Add(
+        new JObject
+        {
+          ["at"] = new JArray(
+            change.At.X - Origin.X,
+            change.At.Y - Origin.Y,
+            change.At.Z - Origin.Z
+          ),
+          ["layer"] = change.Layer,
+          ["old"] = BlockCode(change.Old),
+          ["new"] = BlockCode(change.New),
+        }
+      );
+    var fields = new JObject { ["cells"] = rows };
+    if (left > 0)
+      fields["truncated"] = left;
+    if (reached)
+      fields["capped"] = "recording";
+    SendFields("blocks", fields, Now, timer);
+    return true;
+  }
+
+  private bool ReadItems()
+  {
+    var timer = Stopwatch.StartNew();
+    if (items?.Drain(caps.Items) is not { } fields)
+      return false;
+    SendFields("items", fields, Now, timer);
+    return true;
+  }
+
+  private string BlockCode(int id) =>
+    id == 0
+      ? "air"
+      : api.World.GetBlock(id)?.Code.ToString() ?? "block-" + id;
+
+  /// <summary>Notes that the game marked a chunk dirty or loaded it. Safe on any thread.</summary>
+  /// <param name="chunk">The chunk's coordinate.</param>
+  /// <param name="reason">Only <see cref="EnumChunkDirtyReason.MarkedDirty"/> and
+  /// <see cref="EnumChunkDirtyReason.NewlyLoaded"/> are taken.</param>
+  public void ChunkChanged(Vec3i chunk, EnumChunkDirtyReason reason)
+  {
+    if (reason == EnumChunkDirtyReason.MarkedDirty)
+      cells?.MarkDirty(chunk.X, chunk.Y, chunk.Z);
+    else if (reason == EnumChunkDirtyReason.NewlyLoaded)
+      cells?.MarkLoaded(chunk.X, chunk.Y, chunk.Z);
+  }
+
+  /// <summary>Notes an entity the game spawned. Safe on any thread.</summary>
+  public void EntitySpawned(Entity entity) => items?.Spawned(entity);
+
+  /// <summary>Notes an entity the game despawned. Safe on any thread.</summary>
+  public void EntityDespawned(Entity entity, EnumDespawnReason reason) =>
+    items?.Despawned(entity, reason);
+
   /// <summary>Notes a stack the game said the player collected.</summary>
   public void Collected(ItemStack stack) => inventoryState?.Collected(stack);
 
@@ -268,6 +364,13 @@ internal sealed class ServerRecording
     header["inventory"] = RecorderInventory.State(Player, api.World);
     eatingHook = new RecorderEating(Player.Entity, inventoryState.Ate);
     Player.Entity.AddBehavior(eatingHook);
+    cells = new RecorderCells(
+      api.World.BlockAccessor,
+      Origin,
+      Choice == "touched"
+    );
+    if (Choice == "all")
+      items = new RecorderItems(Origin, schematic.Contains);
     header["world"] = api.World.WorldName;
     header["savegameId"] = api.World.SavegameIdentifier;
     header["origin"] = new JArray(Origin.X, Origin.Y, Origin.Z);
@@ -311,6 +414,15 @@ internal sealed class ServerRecording
         ),
         ["worstMs"] = Math.Round(tickWorstMs, 3),
         ["samples"] = tickSamples,
+      },
+      ["scanMs"] = new JObject
+      {
+        ["mean"] = Math.Round(
+          scanSamples == 0 ? 0 : scanSumMs / scanSamples,
+          3
+        ),
+        ["worst"] = Math.Round(scanWorstMs, 3),
+        ["samples"] = scanSamples,
       },
     }.ToString(Newtonsoft.Json.Formatting.None);
 
@@ -486,9 +598,12 @@ internal sealed class ServerRecording
   {
     Close();
     Drain();
+    ReadChanges();
     var timer = Stopwatch.StartNew();
     var stop = Entry("stop");
     stop["ended"] = "stop";
+    if (caps.Truncated() is { } truncated)
+      stop["truncated"] = truncated;
     Send(stop, timer);
     SendSchematic();
     Control(
@@ -521,6 +636,7 @@ internal sealed class ServerRecording
   )
   {
     using var scope = new WorkScope(this);
+    ownSincePass.Add(Absolute(pos));
     Touch(pos);
     var entry = Entry("action");
     entry["step"] = step;
@@ -557,6 +673,7 @@ internal sealed class ServerRecording
     if (!Touched.Add(at))
       return;
     schematic.Touch(at);
+    cells?.Hold(at);
     schematicStale |= Choice == "touched";
   }
 
