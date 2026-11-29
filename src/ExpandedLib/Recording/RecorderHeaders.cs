@@ -8,6 +8,7 @@ using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Recording;
 
@@ -19,12 +20,18 @@ internal static class RecorderHeaders {
   /// <param name="api">The half's API; its side, mods, assets and logger are read.</param>
   /// <param name="choice"><c>all</c> or <c>touched</c>.</param>
   /// <param name="startUtc">The moment the recording began.</param>
+  /// <param name="at">Where the player stands; null leaves <c>state</c> out.</param>
   /// <returns>An object with <c>game</c>, <c>side</c>, <c>start</c>, <c>choice</c>, <c>mods</c>, <c>builds</c>,
-  /// <c>config</c>, <c>harmony</c> and <c>jsonPatches</c>; a section that threw holds <c>{"error":
-  /// message}</c> in place of its value.</returns>
-  public static JObject Build(ICoreAPI api, string choice, DateTime startUtc) {
+  /// <c>config</c>, <c>harmony</c>, <c>jsonPatches</c> and <c>state</c>, the <see cref="RecorderWorld.State"/> at
+  /// <paramref name="at"/>; a section that threw holds <c>{"error": message}</c> in place of its value.</returns>
+  public static JObject Build(
+    ICoreAPI api,
+    string choice,
+    DateTime startUtc,
+    BlockPos? at
+  ) {
     IReadOnlyCollection<string> family = Family();
-    return new JObject {
+    var header = new JObject {
       ["game"] = GameVersion.ShortGameVersion,
       ["side"] = api.Side.ToString(),
       ["start"] = startUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"),
@@ -35,6 +42,9 @@ internal static class RecorderHeaders {
       ["harmony"] = Section(() => Patches(family)),
       ["jsonPatches"] = Section(() => JsonPatches(api, family)),
     };
+    if (at != null)
+      header["state"] = Section(() => RecorderWorld.State(api, at));
+    return header;
   }
 
   private static IReadOnlyCollection<string> Family() =>

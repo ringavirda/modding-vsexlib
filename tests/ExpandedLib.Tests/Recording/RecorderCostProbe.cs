@@ -60,7 +60,12 @@ public sealed class RecorderCostProbe : IDisposable {
         );
       _rig.System.Mark(_rig.Player, "probe " + i);
       var started = System.Diagnostics.Stopwatch.StartNew();
-      RecorderHeaders.Build(_rig.World.Api, "all", DateTime.UtcNow);
+      RecorderHeaders.Build(
+        _rig.World.Api,
+        "all",
+        DateTime.UtcNow,
+        RecorderRig.Origin
+      );
       costs["header"].Add(started.Elapsed.TotalMilliseconds);
     }
     _rig.System.Stop(_rig.Player);

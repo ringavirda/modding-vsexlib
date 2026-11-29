@@ -89,8 +89,20 @@ public sealed class RecorderHeaderTests : IDisposable {
     RecorderHeaders.Build(
       _rig.World.Api,
       "all",
-      new DateTime(2026, 11, 29, 1, 2, 3, DateTimeKind.Utc)
+      new DateTime(2026, 11, 29, 1, 2, 3, DateTimeKind.Utc),
+      RecorderRig.Origin
     );
+
+  // Fails when the header drops the state at the player.
+  [Fact]
+  public void The_header_holds_the_time_and_speed_at_the_start() {
+    _rig.World.AdvanceHours(30);
+    var state = (JObject)Header()["state"]!;
+    Assert.Equal(30.0, (double)state["totalHours"]!, 3);
+    Assert.Equal(60.0, (double)state["speed"]!);
+    Assert.Equal(0.5, (double)state["speedMul"]!);
+    Assert.IsType<JObject>(state["weather"]);
+  }
 
   [Fact]
   public void HeldIds_lists_the_id_a_fixture_holds() {

@@ -104,6 +104,37 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     }
   }
 
+  /// <summary>Takes a server command <paramref name="player"/> is about to run.</summary>
+  /// <returns>What to call with each result the command gives, which writes its <c>command</c> entry; null when the
+  /// player is not recording or the command is the recorder's own.</returns>
+  internal Action<TextCommandResult>? ServerCommand(
+    IServerPlayer player,
+    string name,
+    string args
+  ) {
+    if (Of(player) is not { } recording || RecorderCommands.IsOwn(name, args))
+      return null;
+    long t = recording.Now;
+    string text = RecorderCommands.Text('/', name, args);
+    return result => {
+      if (Of(player) != recording)
+        return;
+      recording.Command(
+        t,
+        new JObject {
+          ["side"] = "server",
+          ["text"] = text,
+          ["status"] = result.Status.ToString(),
+          ["reply"] = RecorderCommands.ServerReply(
+            result,
+            name,
+            player.LanguageCode
+          ),
+        }
+      );
+    };
+  }
+
   private ServerRecording Running(IServerPlayer player) =>
     _recordings.TryGetValue(player.PlayerUID, out ServerRecording? recording)
       ? recording
@@ -250,6 +281,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
   private void OnRecorderTick(float dt) {
     foreach (ServerRecording recording in Snapshot()) {
       recording.AddTick(dt);
+      recording.ReadWorld(dt);
       recording.Drain();
       if (recording.UseReleased)
         recording.Close();
@@ -325,6 +357,32 @@ internal sealed class PlayRecorderModSystem : ModSystem {
       Projections
     );
     _clientRecording.Failed += Fail;
+  }
+
+  /// <summary>Takes a client command the player is about to run.</summary>
+  /// <returns>What to call with each result the command gives, which writes its <c>command</c> entry; null when the
+  /// client is not recording or the command is the recorder's own.</returns>
+  internal Action<TextCommandResult>? ClientCommand(string name, string args) {
+    if (
+      _clientRecording is not { } recording
+      || RecorderCommands.IsOwn(name, args)
+    )
+      return null;
+    long t = recording.Now;
+    string text = RecorderCommands.Text('.', name, args);
+    return result => {
+      if (_clientRecording != recording)
+        return;
+      recording.Command(
+        t,
+        new JObject {
+          ["side"] = "client",
+          ["text"] = text,
+          ["status"] = result.Status.ToString(),
+          ["reply"] = RecorderCommands.ClientReply(result),
+        }
+      );
+    };
   }
 
   /// <summary>Takes a screenshot and a copy of the selected block; with no server half also writes the

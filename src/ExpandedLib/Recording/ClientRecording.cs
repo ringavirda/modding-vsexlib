@@ -119,7 +119,12 @@ internal sealed class ClientRecording : IDisposable {
       $".recording-{recordingId ?? Guid.NewGuid().ToString("N")}"
     );
     startMs = capi.World.ElapsedMilliseconds;
-    header = RecorderHeaders.Build(capi, choice, startUtc);
+    header = RecorderHeaders.Build(
+      capi,
+      choice,
+      startUtc,
+      capi.World.Player?.Entity?.Pos?.AsBlockPos
+    );
     if (recordingId != null) {
       assembler = new RecordingAssembler();
       assembler.Begin(recordingId);
@@ -137,6 +142,8 @@ internal sealed class ClientRecording : IDisposable {
     capi.Event.MouseUp += OnMouseUp;
     capi.Event.ChatMessage += OnChat;
     capi.Logger.EntryAdded += OnLogged;
+    if (recordingId == null)
+      capi.Event.OnSendChatMessage += OnSent;
   }
 
   /// <summary>Raised when a screenshot or observation after a click throws; the recording is not usable
@@ -159,6 +166,31 @@ internal sealed class ClientRecording : IDisposable {
   /// <summary>Takes one part of a server entry; false when the part belongs to another recording.</summary>
   public bool Add(RecorderEntryPacket packet) =>
     assembler?.Add(packet) ?? false;
+
+  /// <summary>The time since the recording began, in milliseconds.</summary>
+  public long Now => capi.World.ElapsedMilliseconds - startMs;
+
+  /// <summary>Writes a <c>command</c> entry.</summary>
+  /// <param name="t">When it was run, as <see cref="Now"/> gave it.</param>
+  /// <param name="fields">The entry's other fields.</param>
+  public void Command(long t, JObject fields) {
+    var timer = Stopwatch.StartNew();
+    var entry = Entry("command");
+    entry["t"] = t;
+    foreach (JProperty field in fields.Properties())
+      entry[field.Name] = field.Value.DeepClone();
+    Add(entry, timer);
+  }
+
+  // With no server half, a server command is known only as the line sent.
+  private void OnSent(int groupId, ref string message, ref EnumHandling handled) {
+    if (!message.StartsWith('/'))
+      return;
+    string[] words = message[1..].Split(' ', 2);
+    if (RecorderCommands.IsOwn(words[0], words.Length > 1 ? words[1] : ""))
+      return;
+    Command(Now, new JObject { ["side"] = "server", ["text"] = message });
+  }
 
   /// <summary>Takes a screenshot and a copy of what the player aims at. With no server half it also writes
   /// the mark entry; with one, the server's own mark entry is already in the recording.</summary>
@@ -280,6 +312,8 @@ internal sealed class ClientRecording : IDisposable {
     capi.Event.MouseUp -= OnMouseUp;
     capi.Event.ChatMessage -= OnChat;
     capi.Logger.EntryAdded -= OnLogged;
+    if (!WithServer)
+      capi.Event.OnSendChatMessage -= OnSent;
     capi.Event.UnregisterGameTickListener(listenerId);
     capi.Event.UnregisterRenderer(
       renderer,

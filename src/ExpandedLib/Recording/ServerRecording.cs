@@ -64,6 +64,7 @@ internal sealed class ServerRecording {
   private double tickWorstMs;
   private int tickSamples;
   private bool schematicStale;
+  private RecorderWorld? world;
   private readonly bool logsServer;
 
   public ServerRecording(
@@ -124,6 +125,33 @@ internal sealed class ServerRecording {
       );
   }
 
+  /// <summary>Writes a <c>world</c> entry when the time, its speed or the weather where the player stands changed
+  /// since the last call, as <see cref="RecorderWorld.Read"/> tells it.</summary>
+  /// <param name="dtSeconds">The real time since the last call, in seconds.</param>
+  public void ReadWorld(float dtSeconds) {
+    var timer = Stopwatch.StartNew();
+    using var scope = new WorkScope(this);
+    if (world?.Read(api, Player.Entity.Pos.AsBlockPos, dtSeconds) is { } change)
+      SendFields("world", change, Now, timer);
+  }
+
+  /// <summary>The time since the recording began, in milliseconds.</summary>
+  public long Now => api.World.ElapsedMilliseconds - startMs;
+
+  /// <summary>Writes a <c>command</c> entry for a server command the player ran.</summary>
+  /// <param name="t">When it was run, as <see cref="Now"/> gave it.</param>
+  /// <param name="fields">The entry's other fields.</param>
+  public void Command(long t, JObject fields) =>
+    SendFields("command", fields, t, Stopwatch.StartNew());
+
+  private void SendFields(string kind, JObject fields, long t, Stopwatch timer) {
+    var entry = Entry(kind);
+    entry["t"] = t;
+    foreach (JProperty field in fields.Properties())
+      entry[field.Name] = field.Value.DeepClone();
+    Send(entry, timer);
+  }
+
   /// <summary>Sends the schematic again when a <c>touched</c> recording has gained a cell since the last
   /// one sent.</summary>
   public void SendStaleSchematic() {
@@ -134,7 +162,9 @@ internal sealed class ServerRecording {
   /// <summary>Sends the client its Start with the server header, then the schematic.</summary>
   public void Start() {
     using var scope = new WorkScope(this);
-    JObject header = RecorderHeaders.Build(api, Choice, startUtc);
+    BlockPos at = Player.Entity.Pos.AsBlockPos;
+    JObject header = RecorderHeaders.Build(api, Choice, startUtc, at);
+    world = new RecorderWorld(api, at);
     header["world"] = api.World.WorldName;
     header["savegameId"] = api.World.SavegameIdentifier;
     header["origin"] = new JArray(Origin.X, Origin.Y, Origin.Z);
