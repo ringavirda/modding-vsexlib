@@ -99,7 +99,12 @@ internal static class ConstructionWalk {
     System.Func<List<ItemStack>, ItemStack?, ItemStack?, StageClick> click
   ) {
     ItemStack? tool = PackLedger.Tool(ctx, label, rcc.Stages[stage].Tool);
-    ItemStack? offHand = PackLedger.OffHand(ctx, label, rcc.Stages[stage], tool);
+    ItemStack? offHand = PackLedger.OffHand(
+      ctx,
+      label,
+      rcc.Stages[stage],
+      tool
+    );
     StageClick last = click(supply, tool, offHand);
     PackLedger.Give(ctx, last.ToolLeft);
     PackLedger.Give(ctx, offHand);

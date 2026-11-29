@@ -647,9 +647,7 @@ public sealed partial class SetupScene : IDisposable
     throw Fail(
       where,
       $"stage {stage} of {Describe(pos)} was not built: OnBlockInteractStart answered {answered} with {(given.Length == 0 ? "nothing" : given)} in the hotbar"
-        + (
-          tool == null ? "" : $" and {tool.Collectible.Code} in the main hand"
-        )
+        + (tool == null ? "" : $" and {tool.Collectible.Code} in the main hand")
         + (
           offHand == null
             ? ""
@@ -671,7 +669,8 @@ public sealed partial class SetupScene : IDisposable
     toolLeft = null;
     InventoryGeneric hotbar = Player.Hotbar;
     if (
-      supply.Count > hotbar.Count - (tool == null ? 0 : 1) - (offHand == null ? 0 : 1)
+      supply.Count
+      > hotbar.Count - (tool == null ? 0 : 1) - (offHand == null ? 0 : 1)
     )
       throw Fail(
         where,

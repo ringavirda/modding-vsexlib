@@ -166,7 +166,13 @@ internal static class PackLedger {
     ItemStack? held;
     string? drawn;
     try {
-      held = SetupTools.OffHand(ctx.World, stage, mainHand, ctx.Pack, out drawn);
+      held = SetupTools.OffHand(
+        ctx.World,
+        stage,
+        mainHand,
+        ctx.Pack,
+        out drawn
+      );
     } catch (InvalidOperationException e) {
       throw new StepFailure($"{label}: {e.Message}", Suspect.Scenario, e);
     }

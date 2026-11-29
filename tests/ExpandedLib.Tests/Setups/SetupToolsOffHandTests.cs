@@ -27,13 +27,7 @@ public sealed class SetupToolsOffHandTests : IDisposable
   public void Dispose() => _world.Dispose();
 
   private ItemStack? OffHand(ExConstructionStage stage, Item main) =>
-    SetupTools.OffHand(
-      _world.World,
-      stage,
-      new ItemStack(main),
-      null,
-      out _
-    );
+    SetupTools.OffHand(_world.World, stage, new ItemStack(main), null, out _);
 
   // Fails when a chisel stage with no off-hand tool draws nothing, or something other than a hammer.
   [Fact]
