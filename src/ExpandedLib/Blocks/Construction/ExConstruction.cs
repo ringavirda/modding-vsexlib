@@ -348,7 +348,8 @@ public class ExRightClickConstruction {
   /// <param name="byEntity">The player's entity.</param>
   /// <returns><see cref="StageHoldProgress.Idle"/> when no hold is in progress for the player, the main
   /// hand no longer holds the tool or the materials are gone; hits counted stay in the first two
-  /// cases.</returns>
+  /// cases; also when the stage moved on since the hold began, or the stage now due names no tool, and
+  /// the hold is dropped with its hits.</returns>
   public StageHoldProgress StepHold(float secondsUsed, EntityAgent byEntity) {
     if (
       !holds.TryGetValue(byEntity.EntityId, out ConstructionHold? hold)
@@ -356,15 +357,20 @@ public class ExRightClickConstruction {
       || CurrentCompletedStage >= Stages.Length - 1
     )
       return StageHoldProgress.Idle;
-    ExConstructionToolStep[] steps = Stages[
-      CurrentCompletedStage + 1
-    ].ToolSteps;
-    ExConstructionToolStep step = CurrentStep();
-    ItemSlot hand = byEntity.RightHandItemSlot;
     bool client = api.Side == EnumAppSide.Client;
     ICraftEffects effects = client
       ? new AnimationOnly(new EntityCraftEffects(byEntity))
       : new EntityCraftEffects(byEntity);
+    ExConstructionToolStep[] steps = Stages[
+      CurrentCompletedStage + 1
+    ].ToolSteps;
+    if (hold.Stage != CurrentCompletedStage + 1 || steps.Length == 0) {
+      hold.Clear(effects);
+      holds.Remove(byEntity.EntityId);
+      return StageHoldProgress.Idle;
+    }
+    ExConstructionToolStep step = CurrentStep();
+    ItemSlot hand = byEntity.RightHandItemSlot;
     if (!HoldsTool(step, hand)) {
       StopHold(byEntity);
       return StageHoldProgress.Idle;

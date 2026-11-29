@@ -19,6 +19,9 @@ internal sealed class ConstructionHold {
   /// <summary>Hits counted on the stage, from 0.</summary>
   public int Struck => _hits;
 
+  /// <summary>The index of the stage the last <see cref="Begin"/> paid; -1 before any.</summary>
+  public int Stage => _stage;
+
   /// <summary>Whether a hold begun by <see cref="Begin"/> has neither ended nor been released.</summary>
   public bool Active { get; private set; }
 
