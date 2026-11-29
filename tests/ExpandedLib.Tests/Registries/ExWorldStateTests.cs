@@ -86,6 +86,8 @@ public class ExWorldStateTests {
       "the machine a station's match is marked with, set and restored around that match",
     ["ExpandedLib.Machines.CraftSequenceGate._diagram"] =
       "the diagram a station's match is marked with, set and restored around that match",
+    ["ExpandedLib.Recording.RecorderClientSettings.Table"] =
+      "the settings keys a recording reads, constant",
     ["ExpandedLib.Catalogues.ProcessRouteLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessRouteLoader.StageKeys"] = SchemaKeys,
     ["ExpandedLib.Definitions.KnownRootKeys.<Block>k__BackingField"] =

@@ -7,6 +7,7 @@ using ExpandedLib.Config;
 using ExpandedLib.Registries;
 using HarmonyLib;
 using Newtonsoft.Json.Linq;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -25,7 +26,8 @@ internal static class RecorderHeaders
   /// <param name="at">Where the player stands; null leaves <c>state</c> out.</param>
   /// <returns>An object with <c>game</c>, <c>side</c>, <c>start</c>, <c>choice</c>, <c>mods</c>, <c>builds</c>,
   /// <c>config</c>, <c>harmony</c>, <c>jsonPatches</c> and <c>state</c>, the <see cref="RecorderWorld.State"/> at
-  /// <paramref name="at"/>; a section that threw holds <c>{"error": message}</c> in place of its value.</returns>
+  /// <paramref name="at"/>; on a client <c>settings</c> (<see cref="RecorderClientSettings"/>) and <c>keys</c>
+  /// (every hotkey code to its bound combination, code-sorted); a section that threw holds <c>{"error": message}</c> in place of its value.</returns>
   public static JObject Build(
     ICoreAPI api,
     string choice,
@@ -48,6 +50,13 @@ internal static class RecorderHeaders
     };
     if (at != null)
       header["state"] = Section(() => RecorderWorld.State(api, at));
+    if (api is ICoreClientAPI capi)
+    {
+      header["settings"] = Section(() =>
+        RecorderClientSettings.Read(capi.Settings)
+      );
+      header["keys"] = Section(() => Keys(capi));
+    }
     return header;
   }
 
@@ -64,6 +73,19 @@ internal static class RecorderHeaders
     {
       return new JObject { ["error"] = e.Message };
     }
+  }
+
+  private static JToken Keys(ICoreClientAPI capi)
+  {
+    var keys = new JObject();
+    foreach (
+      HotKey hotKey in capi.Input.HotKeys.Values.OrderBy(
+        k => k.Code,
+        StringComparer.Ordinal
+      )
+    )
+      keys[hotKey.Code] = hotKey.CurrentMapping.ToString();
+    return keys;
   }
 
   private static JToken Mods(ICoreAPI api) =>

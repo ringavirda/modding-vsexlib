@@ -9,6 +9,7 @@ using ExpandedLib.Networks;
 using ExpandedLib.Recording;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -35,6 +36,7 @@ public sealed class RecorderCostProbe : IDisposable
     "shot-offthread",
     "schematic",
     "header",
+    "header-client",
     "projection",
     "command",
     "world",
@@ -114,6 +116,23 @@ public sealed class RecorderCostProbe : IDisposable
     Item ore = _rig.World.RegisterItem("game:ore-iron");
     var costs = Kinds.ToDictionary(k => k, _ => new List<double>());
 
+    var hotKeys = new Vintagestory.API.Datastructures.OrderedDictionary<
+      string,
+      HotKey
+    >();
+    for (int k = 0; k < 120; k++)
+      hotKeys.Add(
+        $"key{k}",
+        new HotKey
+        {
+          Code = $"key{k}",
+          CurrentMapping = new KeyCombination
+          {
+            KeyCode = (int)GlKeys.A + k % 26,
+          },
+        }
+      );
+    _rig.World.ClientApi.Input.HotKeys.Returns(hotKeys);
     for (int i = 0; i < Rounds; i++)
     {
       var at = new Vintagestory.API.MathTools.BlockPos(102 + i, 63, 201);
@@ -177,6 +196,14 @@ public sealed class RecorderCostProbe : IDisposable
         RecorderRig.Origin
       );
       costs["header"].Add(started.Elapsed.TotalMilliseconds);
+      started.Restart();
+      RecorderHeaders.Build(
+        _rig.World.ClientApi,
+        "all",
+        DateTime.UtcNow,
+        RecorderRig.Origin
+      );
+      costs["header-client"].Add(started.Elapsed.TotalMilliseconds);
     }
     _rig.System.Stop(_rig.Player);
     string path = Assert.Single(_rig.Zips());
