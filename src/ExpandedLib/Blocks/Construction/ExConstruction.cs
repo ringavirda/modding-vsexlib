@@ -147,6 +147,21 @@ public class ExRightClickConstruction {
             + (stage.Tool == "" ? "tool" : "offHandTool")
             + ", a stage names the item code or leaves the key out."
         );
+      if (stage.Tool == null && stage.OffHandTool != null)
+        api.Logger.Error(
+          $"{codeForErrorLogging}: stage {i} sets offHandTool '{stage.OffHandTool}' with no tool, so nothing reads it."
+        );
+      foreach (
+        (string key, string? pattern) in new[]
+        {
+          ("tool", stage.Tool),
+          ("offHandTool", stage.OffHandTool),
+        }
+      )
+        if (pattern != null && ToolCollectibles(pattern).Count == 0)
+          api.Logger.Error(
+            $"{codeForErrorLogging}: stage {i} {key} '{pattern}' matches no item."
+          );
       if (stage.Unread is { } unread)
         foreach (string key in new[] { "steps", "hits" })
           if (unread.ContainsKey(key))

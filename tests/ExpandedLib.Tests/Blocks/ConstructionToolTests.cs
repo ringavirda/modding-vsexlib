@@ -394,6 +394,54 @@ public class ConstructionToolTests {
     Assert.Contains(site.World.Log.Errors, m => m.Contains("'hits'"));
   }
 
+  // Fails when a tool pattern that matches no item loads without a word.
+  [Fact]
+  public void A_tool_matching_no_item_logs_an_error_at_load() {
+    var site = new Site(
+      properties: JObject.Parse(
+        """{ "stages": [ {}, { "tool": "test:nothing-*" } ] }"""
+      ),
+      expectedError: "tool 'test:nothing-*' matches no item"
+    );
+
+    Assert.Contains(
+      site.World.Log.Errors,
+      m => m.Contains("stage 1 tool 'test:nothing-*' matches no item")
+    );
+  }
+
+  // Fails when an off-hand pattern that matches no item loads without a word.
+  [Fact]
+  public void An_off_hand_tool_matching_no_item_logs_an_error_at_load() {
+    var site = new Site(
+      properties: JObject.Parse(
+        """{ "stages": [ {}, { "tool": "game:hammer-*", "offHandTool": "test:nothing-*" } ] }"""
+      ),
+      expectedError: "offHandTool 'test:nothing-*' matches no item"
+    );
+
+    Assert.Contains(
+      site.World.Log.Errors,
+      m => m.Contains("stage 1 offHandTool 'test:nothing-*' matches no item")
+    );
+  }
+
+  // Fails when an off-hand tool on a stage with no tool loads without a word.
+  [Fact]
+  public void An_off_hand_tool_on_a_stage_with_no_tool_logs_an_error_at_load() {
+    var site = new Site(
+      properties: JObject.Parse(
+        """{ "stages": [ {}, { "offHandTool": "game:hammer-*" } ] }"""
+      ),
+      expectedError: "with no tool"
+    );
+
+    Assert.Contains(
+      site.World.Log.Errors,
+      m => m.Contains("stage 1 sets offHandTool 'game:hammer-*' with no tool")
+    );
+  }
+
   // Fails when an empty tool or off-hand tool loads.
   [Theory]
   [InlineData("""{ "tool": "" }""")]
