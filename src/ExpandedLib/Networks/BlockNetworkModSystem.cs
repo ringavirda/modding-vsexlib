@@ -762,7 +762,7 @@ public class BlockNetworkModSystem : ModSystem {
       Block nBlock = world.GetBlock(nPos);
 
       bool connected =
-        IsValidNetworkNeighbour(world, pos, member, nBlock, nPos, face)
+        JoinsAcross(world, pos, member, world.GetBlock(pos), nBlock, nPos, face)
         || SealsAgainst(world, pos, nBlock, face);
       if (!connected)
         open.Add(face);
@@ -784,10 +784,11 @@ public class BlockNetworkModSystem : ModSystem {
       if (source.HasConnectorAt(world, pos, face)) {
         BlockPos neighborPos = pos.AddCopy(face);
         if (
-          IsValidNetworkNeighbour(
+          JoinsAcross(
             world,
             pos,
             source,
+            world.GetBlock(pos),
             world.GetBlock(neighborPos),
             neighborPos,
             face
@@ -829,11 +830,14 @@ public class BlockNetworkModSystem : ModSystem {
     world.GetBlock(pos) is BlockNetworkNode node
     && node.IsValidNonNetworkConnection(world, pos, neighbour, face);
 
-  /// <summary>Whether the cell across <paramref name="facing"/> joins <paramref name="source"/>.</summary>
-  private static bool IsValidNetworkNeighbour(
+  /// <summary>Whether the cell across <paramref name="facing"/> joins <paramref name="source"/>. Both cells are
+  /// asked whether they accept the other; the source cell is asked about <paramref name="sourceBlock"/>, so a
+  /// block not yet placed at <paramref name="sourcePos"/> can be tested.</summary>
+  internal static bool JoinsAcross(
     IBlockAccessor world,
     BlockPos sourcePos,
     INetworkMember source,
+    Block sourceBlock,
     Block neighbourBlock,
     BlockPos neighbourPos,
     BlockFacing facing
@@ -852,7 +856,7 @@ public class BlockNetworkModSystem : ModSystem {
     // Matching connectors and type do not imply the two physically couple; see INetworkMember.AcceptsNeighbour.
     if (
       !source.AcceptsNeighbour(neighbourBlock)
-      || !neighbour.AcceptsNeighbour(world.GetBlock(sourcePos))
+      || !neighbour.AcceptsNeighbour(sourceBlock)
     )
       return false;
 

@@ -192,7 +192,7 @@ internal static class HandAssemblyServer {
     return null;
   }
 
-  /// <summary>Takes the fixed piece at the packet's position off; a block that is not a network node counts as fixed whatever its record holds, and one with no record returns only itself. In survival the piece and the fasteners of every joint it was part of (<see cref="TakeOffReturns"/>) go to the player, what the pack cannot hold spawns at the player's feet, and the records of those joints clear; the player gets the line of what came back in the Info log chat, in the player's language. In creative nothing returns and no record is lost: the records the piece holds move onto the neighbours across their joints, and the records the neighbours hold toward the cell stay.</summary>
+  /// <summary>Takes the fixed piece at the packet's position off; a block that is not a network node counts as fixed whatever its record holds, and one with no record returns only itself. In survival the piece and the fasteners of every joint it was part of (<see cref="TakeOffReturns"/>) go to the player, what the pack cannot hold spawns at the player's feet, and the records of those joints clear. In creative nothing returns and no record is lost: the records the piece holds move onto the neighbours across their joints, and the records the neighbours hold toward the cell stay.</summary>
   /// <param name="world">The server world.</param>
   /// <param name="player">The sending player; the tool is read from the active hotbar slot.</param>
   /// <param name="take">The packet; nothing in it is trusted but the position; the dimension is the player's own.</param>
@@ -303,7 +303,6 @@ internal static class HandAssemblyServer {
       back,
       []
     );
-    TellTookOff(player, block, back);
     PlaySuccess(world, cell, toolSlot);
     if (creative)
       return null;
@@ -367,7 +366,6 @@ internal static class HandAssemblyServer {
       back,
       []
     );
-    TellTookOff(player, removal.Parts, fasteners);
     PlaySuccess(world, cell, toolSlot);
     if (creative)
       return null;
@@ -399,62 +397,6 @@ internal static class HandAssemblyServer {
       joint.StackSize -= taken;
     record.Blockentity.MarkDirty(true);
     return kept;
-  }
-
-  private static void TellTookOff(
-    IPlayer player,
-    IReadOnlyList<ItemStack> parts,
-    IReadOnlyList<ItemStack> fasteners
-  ) {
-    if (player is not IServerPlayer serverPlayer)
-      return;
-    string? lang = LanguageOf(player);
-    string Say(string key, params object[] args) =>
-      lang == null ? Lang.Get(key, args) : Lang.GetL(lang, key, args);
-    string piece = string.Join(
-      ", ",
-      Grouped(parts, lang)
-        .Select(g => Say("exlib:handassembly-hud-stack", g.Count, g.Name))
-    );
-    string line =
-      fasteners.Count == 0
-        ? Say("exlib:handassembly-hud-tookoff-bare", piece)
-        : Say(
-          "exlib:handassembly-hud-tookoff",
-          piece,
-          HandAssemblyHud.Stacks(Say, Grouped(fasteners, lang))
-        );
-    serverPlayer.SendMessage(
-      GlobalConstants.InfoLogChatGroup,
-      line,
-      EnumChatType.Notification
-    );
-  }
-
-  private static void TellTookOff(
-    IPlayer player,
-    Block block,
-    IReadOnlyList<ItemStack> back
-  ) {
-    if (player is not IServerPlayer serverPlayer)
-      return;
-    string? lang = LanguageOf(player);
-    string piece = NameKey(block.Code, EnumItemClass.Block, lang);
-    string Say(string key, params object[] args) =>
-      lang == null ? Lang.Get(key, args) : Lang.GetL(lang, key, args);
-    string line =
-      back.Count == 0
-        ? Say("exlib:handassembly-hud-tookoff-bare", piece)
-        : Say(
-          "exlib:handassembly-hud-tookoff",
-          piece,
-          HandAssemblyHud.Stacks(Say, Grouped(back, lang))
-        );
-    serverPlayer.SendMessage(
-      GlobalConstants.InfoLogChatGroup,
-      line,
-      EnumChatType.Notification
-    );
   }
 
   /// <summary>The stacks grouped by item, in the order each item first appears.</summary>
