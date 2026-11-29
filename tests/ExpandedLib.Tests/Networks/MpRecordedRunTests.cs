@@ -23,7 +23,12 @@ public sealed class MpRecordedRunTests
     int group = store.AddGroup(10f);
     int[] n = new int[3];
     for (int i = 0; i < 3; i++)
-      n[i] = store.AddNode(NodeKey.Centre(new BlockPos(i, 0, 0)), group, 0f, 0f);
+      n[i] = store.AddNode(
+        NodeKey.Centre(new BlockPos(i, 0, 0)),
+        group,
+        0f,
+        0f
+      );
     Assert.True(store.TryAddEdge(n[0], n[1], 1f, 1));
     Assert.True(store.TryAddEdge(n[1], n[2], 1f, 1));
     store.SetLoad(n[0], 40f);
@@ -45,12 +50,16 @@ public sealed class MpRecordedRunTests
     using var world = new TestWorld();
     var net = new MpEnergyNetwork(world.Networks);
     var run = (IRecordedRun)net;
-    net.RestoreState(new MpEnergyNetworkState { Speed = -5f, SupplyPower = 50f });
+    net.RestoreState(
+      new MpEnergyNetworkState { Speed = -5f, SupplyPower = 50f }
+    );
 
     Assert.Equal(-5f, run.SpeedRadS);
     Assert.Equal(10f, run.TorqueNm, 3);
 
-    net.RestoreState(new MpEnergyNetworkState { Speed = 0f, SupplyPower = 50f });
+    net.RestoreState(
+      new MpEnergyNetworkState { Speed = 0f, SupplyPower = 50f }
+    );
     Assert.Equal(0f, run.TorqueNm);
   }
 }

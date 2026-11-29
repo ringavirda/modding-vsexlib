@@ -8,8 +8,7 @@ namespace ExpandedLib.Industry.MechanicalPower;
 /// reservoir that producers drive, storage nodes buffer, and consumers load.</summary>
 public class MpEnergyNetwork : BlockNetwork
 #if GAME_GE_1_22
-  ,
-    ExpandedLib.Recording.IRecordedRun
+    , ExpandedLib.Recording.IRecordedRun
 #endif
 {
   public override string NetworkType => "mpenergy";
@@ -41,8 +40,10 @@ public class MpEnergyNetwork : BlockNetwork
 #if GAME_GE_1_22
   float ExpandedLib.Recording.IRecordedRun.SpeedRadS => State?.Speed ?? 0f;
 
-  float ExpandedLib.Recording.IRecordedRun.TorqueNm {
-    get {
+  float ExpandedLib.Recording.IRecordedRun.TorqueNm
+  {
+    get
+    {
       float speed = MathF.Abs(State?.Speed ?? 0f);
       return speed < 0.01f ? 0f : (State?.SupplyPower ?? 0f) / speed;
     }

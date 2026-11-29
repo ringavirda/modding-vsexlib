@@ -76,7 +76,10 @@ internal sealed class RecorderNetworkSampler(
     (int write, int left, bool reached) = budget.Take(rows.Count);
     if (write == 0)
       return null;
-    var fields = new JObject { ["networks"] = new JArray(rows.GetRange(0, write)) };
+    var fields = new JObject
+    {
+      ["networks"] = new JArray(rows.GetRange(0, write)),
+    };
     if (left > 0)
       fields["truncated"] = left;
     if (reached)
@@ -97,7 +100,9 @@ internal sealed class RecorderNetworkSampler(
       foreach (BlockNetwork network in system.AllNetworks)
         if (
           network is IRecordedRun run
-          && network.Nodes.Any(pos => concerns(new RecorderPos(pos.X, pos.Y, pos.Z)))
+          && network.Nodes.Any(pos =>
+            concerns(new RecorderPos(pos.X, pos.Y, pos.Z))
+          )
         )
           seen[network.Id.ToString("N")] = new Reading(
             network.NetworkType,

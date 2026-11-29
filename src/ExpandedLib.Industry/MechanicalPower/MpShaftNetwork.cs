@@ -73,8 +73,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
 #if GAME_GE_1_22
   float ExpandedLib.Recording.IRecordedRun.SpeedRadS => Speed;
 
-  float ExpandedLib.Recording.IRecordedRun.TorqueNm {
-    get {
+  float ExpandedLib.Recording.IRecordedRun.TorqueNm
+  {
+    get
+    {
       float torque = 0f;
       foreach (int node in Store.Nodes.Values)
         torque = MathF.Max(torque, Store.NodeTorque(node));

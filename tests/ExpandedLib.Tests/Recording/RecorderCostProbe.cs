@@ -152,10 +152,7 @@ public sealed class RecorderCostProbe : IDisposable
       hotbar[i].Itemstack = new ItemStack(ore, 1 + i);
       hotbar[i].MarkDirty();
       for (int cell = 0; cell < 64; cell++)
-        chunk.Data.SetFluid(
-          (i * 32 + cell / 21) * 32 + cell % 21,
-          900
-        );
+        chunk.Data.SetFluid((i * 32 + cell / 21) * 32 + cell % 21, 900);
       _rig.PutFluid(new BlockPos(96, 64, 192), "game:water-still-7", 900);
       wheel.Notch = i + 1;
       run.SpeedRadS *= 1.1f;
