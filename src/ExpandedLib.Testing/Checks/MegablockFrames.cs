@@ -59,7 +59,7 @@ public static class MegablockFrames {
   ) {
     reaches ??= [];
     Outcome outcome = Judge(
-      shapePath,
+      ShapeExtents.Surfaces(shapePath, Grid),
       spinDegrees,
       principal,
       structureAngle,
@@ -114,6 +114,7 @@ public static class MegablockFrames {
       prepare
     );
 
+    var drawn = new Dictionary<string, List<ShapeExtents.DrawnElement>>();
     var findings = new List<string>();
     var used = new Dictionary<string, HashSet<int>>();
     var unknown = new Dictionary<string, HashSet<int>>();
@@ -142,8 +143,11 @@ public static class MegablockFrames {
         );
         int spin = (int)Math.Round(block.Shape.rotateY);
         int angle = ((IFillerHost)block).StructureAngle;
+        string file = shapeFile(shapeBase);
+        if (!drawn.TryGetValue(file, out var elements))
+          drawn[file] = elements = ShapeExtents.Surfaces(file, Grid);
         Outcome outcome = Judge(
-          shapeFile(shapeBase),
+          elements,
           spin,
           (IFillerHost)block,
           angle,
@@ -248,7 +252,7 @@ public static class MegablockFrames {
   }
 
   private static Outcome Judge(
-    string shapePath,
+    List<ShapeExtents.DrawnElement> elements,
     int spin,
     IFillerHost principal,
     int angle,
@@ -256,10 +260,6 @@ public static class MegablockFrames {
     IReadOnlyList<MegablockReach> reaches
   ) {
     List<(float[] Lo, float[] Hi)> boxes = DeclaredBoxes(principal, angle);
-    List<ShapeExtents.DrawnElement> elements = ShapeExtents.Surfaces(
-      shapePath,
-      Grid
-    );
     float limit = overhang * 16f;
 
     var worst = new Dictionary<(Vec3i Cell, string Path), float>();
