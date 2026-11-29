@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Assembling;
@@ -14,7 +15,8 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>An item fitted onto a placed block that implements <see cref="IHandFitTarget"/>, from the main hand with the tool in the off hand: what the server checks and in what order, what it spends and records, and what the aim skips.</summary>
-public class HandAssemblyFitTests {
+public class HandAssemblyFitTests
+{
   private static readonly BlockPos Cell = new(64, 16, 64, 0);
 
   private const string FitSpec =
@@ -27,7 +29,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the fit spends no fasteners, spends another count than the def's perFit, or does not wear the tool.
   [Fact]
-  public void Fit_SpendsPerFitAndRecordsIt() {
+  public void Fit_SpendsPerFitAndRecordsIt()
+  {
     var scene = FitScene.Standing();
 
     Assert.Null(scene.Fit());
@@ -40,7 +43,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the distance to the piece is not checked.
   [Fact]
-  public void Fit_RefusedOutOfRange() {
+  public void Fit_RefusedOutOfRange()
+  {
     var scene = FitScene.Standing();
     scene.Player.Entity.Pos.SetPos(Cell.X + 40, Cell.Y, Cell.Z);
 
@@ -51,7 +55,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the land claim is not asked.
   [Fact]
-  public void Fit_RefusedOnClaimedLand() {
+  public void Fit_RefusedOnClaimedLand()
+  {
     var scene = FitScene.Standing();
     scene
       .World.World.Claims.TryAccess(
@@ -68,7 +73,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the tool in the off hand is not required: a tool elsewhere in the hotbar fits nothing.
   [Fact]
-  public void Fit_RefusedWithoutTool() {
+  public void Fit_RefusedWithoutTool()
+  {
     var scene = FitScene.Standing();
     scene.Player.HoldOffHand(null);
     scene.Player.Hotbar[2].Itemstack = new ItemStack(scene.Wrench);
@@ -80,7 +86,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the fasteners the fit needs are not counted before the swap.
   [Fact]
-  public void Fit_RefusedWithTooFewFasteners() {
+  public void Fit_RefusedWithTooFewFasteners()
+  {
     var scene = FitScene.Standing(bolts: 1);
 
     Assert.Equal(HandAssemblyServer.NeedsFasteners, scene.Fit()!.Code);
@@ -92,7 +99,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the fasteners are spent before the target is asked, or the target's refusal is not the one sent.
   [Fact]
-  public void Fit_TargetRefusalSpendsNothing() {
+  public void Fit_TargetRefusalSpendsNothing()
+  {
     var scene = FitScene.Standing(refuse: "exlib-test-jammed");
 
     Assert.Equal("exlib-test-jammed", scene.Fit()!.Code);
@@ -102,7 +110,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the tool check is skipped for a def whose fit costs no fasteners.
   [Fact]
-  public void Fit_PerFitZeroStillNeedsTool() {
+  public void Fit_PerFitZeroStillNeedsTool()
+  {
     var scene = FitScene.Standing(NoCostSpec);
     scene.Player.HoldOffHand(null);
 
@@ -113,7 +122,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the fit's spend is left out of the stacks a take-off returns.
   [Fact]
-  public void Fit_TakeOffReturnsFitFasteners() {
+  public void Fit_TakeOffReturnsFitFasteners()
+  {
     var scene = FitScene.Standing();
     Assert.Null(scene.Fit());
 
@@ -130,7 +140,8 @@ public class HandAssemblyFitTests {
 
   // Fails when creative spends the fasteners, wears the tool, asks for it, or records a spend.
   [Fact]
-  public void Fit_CreativeSpendsNothing() {
+  public void Fit_CreativeSpendsNothing()
+  {
     var scene = FitScene.Standing(bolts: 0);
     scene.Player.GameMode = EnumGameMode.Creative;
     scene.Player.HoldOffHand(null);
@@ -144,7 +155,8 @@ public class HandAssemblyFitTests {
 
   // Fails when FitOn reads only a null answer as a refusal: the refused fit is made and the target's block replaces the post.
   [Fact]
-  public void The_server_refuses_a_refused_fit_and_spends_nothing() {
+  public void The_server_refuses_a_refused_fit_and_spends_nothing()
+  {
     var scene = FitScene.Standing(refused: "testrefused");
 
     Assert.Equal("testrefused", scene.Fit()?.Code);
@@ -158,7 +170,8 @@ public class HandAssemblyFitTests {
 
   // Fails when AimFit returns false on a code: the refused fit drops its aim, block, ghost colour and shortfall.
   [Fact]
-  public void A_refused_fit_keeps_its_ghost_in_the_refused_colour() {
+  public void A_refused_fit_keeps_its_ghost_in_the_refused_colour()
+  {
     var scene = FitScene.Standing(refused: "testrefused");
     HandAssemblyControl control = scene.Control(out _, out _);
 
@@ -180,7 +193,8 @@ public class HandAssemblyFitTests {
   [InlineData(false)]
   public void A_press_on_a_refused_fit_shows_the_code_and_sends_nothing(
     bool sneak
-  ) {
+  )
+  {
     var scene = FitScene.Standing(refused: "testrefused");
     HandAssemblyControl control = scene.Control(
       out HandAssemblyControlTests.SentPackets channel,
@@ -197,7 +211,8 @@ public class HandAssemblyFitTests {
 
   // Keeps today's drop of a null answer; no mutation of its own beyond the aim-keeping test's.
   [Fact]
-  public void A_null_answer_with_a_code_still_drops_the_aim() {
+  public void A_null_answer_with_a_code_still_drops_the_aim()
+  {
     var scene = FitScene.Standing(refused: "testrefused", answerNull: true);
     HandAssemblyControl control = scene.Control(out _, out _);
 
@@ -210,7 +225,8 @@ public class HandAssemblyFitTests {
 
   // Fails when the replaceable check is dropped: an air or plant cell whose block implements the target is aimed at.
   [Fact]
-  public void HandFitAim_SkipsReplaceableCell() {
+  public void HandFitAim_SkipsReplaceableCell()
+  {
     var scene = FitScene.Standing();
     scene.Post.Replaceable = 6000;
 
@@ -226,7 +242,8 @@ public class HandAssemblyFitTests {
 
   #endregion
 
-  private sealed class FitScene {
+  private sealed class FitScene
+  {
     private FitScene(
       TestWorld world,
       string spec,
@@ -234,12 +251,14 @@ public class HandAssemblyFitTests {
       string? refuse,
       string? refused,
       bool answerNull
-    ) {
+    )
+    {
       World = world;
       Player = world.Player();
       Player.StandAt(Cell, BlockFacing.SOUTH);
       Player.GameMode = EnumGameMode.Survival;
-      Wrench = new WearCounter {
+      Wrench = new WearCounter
+      {
         Code = new AssetLocation("test:wrench-iron"),
         ItemId = 900,
         Durability = 100,
@@ -257,7 +276,8 @@ public class HandAssemblyFitTests {
         TestInventory.Of(world, 4, "backpack-test");
       Done = TestBlocks.Configure(new Block(), "test:done", 401);
       world.Register(Done);
-      Post = new PostBlock(world, Done, refuse, refused, answerNull) {
+      Post = new PostBlock(world, Done, refuse, refused, answerNull)
+      {
         Attributes = new JsonObject(JToken.Parse(spec)),
       };
       TestBlocks.Configure(Post, "test:post", 400);
@@ -281,7 +301,8 @@ public class HandAssemblyFitTests {
       string? refuse = null,
       string? refused = null,
       bool answerNull = false
-    ) {
+    )
+    {
       var world = new TestWorld();
       world.Place(
         Cell.AddCopy(BlockFacing.DOWN),
@@ -298,7 +319,8 @@ public class HandAssemblyFitTests {
     public HandAssemblyControl Control(
       out HandAssemblyControlTests.SentPackets channel,
       out List<string> refusals
-    ) {
+    )
+    {
       var sent = new HandAssemblyControlTests.SentPackets();
       var shown = new List<string>();
       channel = sent;
@@ -313,7 +335,8 @@ public class HandAssemblyFitTests {
       HandAssemblyServer.Fit(
         World.World,
         Player.Player,
-        new AssemblyFit {
+        new AssemblyFit
+        {
           X = Cell.X,
           Y = Cell.Y,
           Z = Cell.Z,
@@ -324,7 +347,8 @@ public class HandAssemblyFitTests {
         }
       );
 
-    public void AssertNothingChanged() {
+    public void AssertNothingChanged()
+    {
       Assert.Equal(3, Player.ActiveSlot.StackSize);
       Assert.Equal(10, Carried(Bolt));
       Assert.Equal(0, Wear);
@@ -338,13 +362,15 @@ public class HandAssemblyFitTests {
     string? refuse,
     string? refused,
     bool answerNull
-  ) : Block, IHandFitTarget {
+  ) : Block, IHandFitTarget
+  {
     public Block? FitResult(
       IBlockAccessor accessor,
       BlockPos pos,
       ItemStack held,
       out string? failureCode
-    ) {
+    )
+    {
       failureCode = refused;
       return answerNull ? null : done;
     }
@@ -355,8 +381,10 @@ public class HandAssemblyFitTests {
       IPlayer player,
       ItemSlot held,
       ref string failureCode
-    ) {
-      if (refuse != null) {
+    )
+    {
+      if (refuse != null)
+      {
         failureCode = refuse;
         return false;
       }
@@ -370,7 +398,8 @@ public class HandAssemblyFitTests {
     }
   }
 
-  private sealed class WearCounter : Item {
+  private sealed class WearCounter : Item
+  {
     public int Uses;
 
     public override void DamageItem(
@@ -382,3 +411,4 @@ public class HandAssemblyFitTests {
     ) => Uses += amount;
   }
 }
+#endif
