@@ -298,6 +298,24 @@ public sealed class RecorderPlayerTests : IDisposable
     Assert.Empty(Of("damage"));
   }
 
+  // Fails when damage of nothing is written.
+  [Fact]
+  public void Damage_of_nothing_gives_no_entry()
+  {
+    BeginSettled();
+
+    _rig.Damage(
+      new DamageSource
+      {
+        Source = EnumDamageSource.Block,
+        Type = EnumDamageType.Fire,
+      },
+      0
+    );
+
+    Assert.Empty(Of("damage"));
+  }
+
   // Fails when the stop leaves the behaviour on the entity.
   [Fact]
   public void Stopping_removes_the_damage_behaviour()
