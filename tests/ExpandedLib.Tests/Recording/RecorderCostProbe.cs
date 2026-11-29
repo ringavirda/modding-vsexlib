@@ -162,7 +162,10 @@ public sealed class RecorderCostProbe : IDisposable
       _rig.System.ServerCommand(_rig.Player, "time", "add 1")
         ?.Invoke(TextCommandResult.Success("hour added"));
       _rig.World.AdvanceHours(1);
-      var changes = new ExConfigRegister<EditableConfig>("probe.json", "probecfg");
+      var changes = new ExConfigRegister<EditableConfig>(
+        "probe.json",
+        "probecfg"
+      );
       changes.Set("Count", (20 + i).ToString(CultureInfo.InvariantCulture));
       changes.ImportJson($"{{\"Count\":{30 + i}}}");
       _rig.SettingChanges(

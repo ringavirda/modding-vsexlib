@@ -243,12 +243,13 @@ internal sealed class RecorderRig : IDisposable
   /// <paramref name="values"/>.</summary>
   public void SettingChanges<T>(ISettingsClass<T> values, string key, T value)
   {
-    var handler = (OnSettingsChanged<T>)
-      values
-        .ReceivedCalls()
-        .Where(call => call.GetMethodInfo().Name == "AddWatcher")
-        .Select(call => call.GetArguments())
-        .Last(args => (string?)args[0] == key)[1]!;
+    var handler =
+      (OnSettingsChanged<T>)
+        values
+          .ReceivedCalls()
+          .Where(call => call.GetMethodInfo().Name == "AddWatcher")
+          .Select(call => call.GetArguments())
+          .Last(args => (string?)args[0] == key)[1]!;
     handler(value);
   }
 

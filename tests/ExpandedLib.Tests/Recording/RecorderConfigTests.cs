@@ -58,8 +58,7 @@ public sealed class RecorderConfigTests : IDisposable
   private JObject[] Written(IEnumerable<JObject> entries, string kind) =>
     [
       .. entries.Where(e =>
-        (string?)e["kind"] == kind
-        && ((string?)e["section"] is null or Section)
+        (string?)e["kind"] == kind && ((string?)e["section"] is null or Section)
       ),
     ];
 
@@ -121,7 +120,13 @@ public sealed class RecorderConfigTests : IDisposable
 
     ExConfigChange change = Assert.Single(_seen);
     Assert.Equal(
-      new ExConfigChange(Section, "Label", "normal", "other", EnumAppSide.Client),
+      new ExConfigChange(
+        Section,
+        "Label",
+        "normal",
+        "other",
+        EnumAppSide.Client
+      ),
       change
     );
   }
@@ -157,7 +162,10 @@ public sealed class RecorderConfigTests : IDisposable
     Register().Load(api);
 
     ExConfigChange change = Assert.Single(_seen);
-    Assert.Equal(new ExConfigChange(Section, "Count", "10", "42", side), change);
+    Assert.Equal(
+      new ExConfigChange(Section, "Count", "10", "42", side),
+      change
+    );
   }
 
   // Fails when the server half writes a notice of the client side, or none of its own.
@@ -191,7 +199,10 @@ public sealed class RecorderConfigTests : IDisposable
     _rig.System.Stop(_rig.Player);
 
     JObject[] entries = InZip("config");
-    Assert.Equal(["Count", "Rate"], entries.Select(e => (string?)e["key"]).Order());
+    Assert.Equal(
+      ["Count", "Rate"],
+      entries.Select(e => (string?)e["key"]).Order()
+    );
     JObject own = entries.Single(e => (string?)e["key"] == "Rate");
     Assert.Equal("1.5", (string?)own["old"]);
     Assert.Equal("3.5", (string?)own["new"]);
@@ -301,13 +312,20 @@ public sealed class RecorderConfigTests : IDisposable
     string method
   ) =>
     [
-      .. new object[] { settings.Bool, settings.Int, settings.Float, settings.String }
-        .SelectMany(values =>
-          values
-            .ReceivedCalls()
+      .. new object[]
+      {
+        settings.Bool,
+        settings.Int,
+        settings.Float,
+        settings.String,
+      }.SelectMany(values =>
+        values
+          .ReceivedCalls()
           .Where(call => call.GetMethodInfo().Name == method)
-          .Select(call => ((string)call.GetArguments()[0]!, call.GetArguments()[1]!))
-        ),
+          .Select(call =>
+            ((string)call.GetArguments()[0]!, call.GetArguments()[1]!)
+          )
+      ),
     ];
 
   // Fails when the recording refuses to stop or to save with the switch off, or leaves the change out.

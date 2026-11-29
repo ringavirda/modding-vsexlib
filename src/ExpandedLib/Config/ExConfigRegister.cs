@@ -269,7 +269,13 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
     string newValue = Format(parsed);
     if (newValue != oldValue)
       ExConfigChanges.Raise(
-        new ExConfigChange(_modId, p.Name, oldValue, newValue, EnumAppSide.Server)
+        new ExConfigChange(
+          _modId,
+          p.Name,
+          oldValue,
+          newValue,
+          EnumAppSide.Server
+        )
       );
     return new ExConfigEditResult {
       Status = ExConfigEditStatus.Ok,
