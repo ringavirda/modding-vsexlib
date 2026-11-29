@@ -26,6 +26,21 @@ public class ExWorldStateTests {
   private static readonly Dictionary<string, string> Caches = new() {
     ["ExpandedLib.Helpers.ItemViewsPass.GameClips"] =
       "the game's own clip names, constants of the game that no world changes",
+    ["ExpandedLib.Definitions.ExReleases._override"] =
+      "the harness's ship-all override, set once by the testing module initializer",
+    ["ExpandedLib.Definitions.ExReleases._declared"] = ReleaseDeclarations,
+    ["ExpandedLib.Definitions.ExReleases._pages"] = ReleaseDeclarations,
+    ["ExpandedLib.Definitions.ExReleases._assets"] = ReleaseDeclarations,
+    ["ExpandedLib.Definitions.ExReleases._logged"] =
+      "the messages already logged, so a bad declaration is reported once per process",
+    ["ExpandedLib.Definitions.ExReleases._env"] =
+      "EXLIB_RELEASE, read once per process",
+    ["ExpandedLib.Definitions.ExDefinitions._view"] =
+      "the shipped split, rebuilt whenever ExReleases.Version moves, which every Register, Release and Clear does",
+    ["ExpandedLib.Definitions.ExDefinitions._viewVersion"] =
+      "the version _view was built at, compared before every use",
+    ["ExpandedLib.Catalogues.CraftSequenceLoader._instance._skipped"] =
+      "zeroed by every Load before it counts",
     ["ExpandedLib.Blocks.PersistScan._cache"] =
       "per-type binders, a pure function of the loaded types",
     ["ExpandedLib.Assembling.HandAssemblyServer._keepRecords"] =
@@ -161,6 +176,8 @@ public class ExWorldStateTests {
   private const string FrameState =
     "thread-static state of the replay step running on the thread, set and restored around the step";
   private const string SchemaKeys = "the catalogue schema's key set, constant";
+  private const string ReleaseDeclarations =
+    "a mod's declared releases and marked files, written by its startup code and kept for the process, replaced per domain and release";
   private const string WeakByWorld =
     "weak table keyed by a world's own object; the next world brings new keys";
   private const string TypeInitializers =

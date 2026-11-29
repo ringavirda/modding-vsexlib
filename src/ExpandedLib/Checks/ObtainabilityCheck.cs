@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Definitions;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.Util;
@@ -33,18 +34,27 @@ public static class ObtainabilityCheck {
   /// <returns>The check's <see cref="CheckResult"/>, named <c>Obtainability</c>, one error per
   /// distinct code nothing makes, naming where it is asked for, and one per
   /// <see cref="ExlibChecks.Produces"/> or <see cref="ExlibChecks.Gathered"/> declaration of
-  /// <paramref name="domain"/> that matches no loaded block or item; no errors when none.</returns>
+  /// <paramref name="domain"/> that matches no loaded block or item; no errors when none. A declaration
+  /// naming only codes the shipped release withholds is not reported.</returns>
   public static CheckResult Run(ILoadedGame game, string domain) {
     CollectibleObject[] loaded = [.. game.Collectibles];
     var made = new Made(loaded, game.RecipeOutputs);
     var errors = new List<string>();
     foreach (ExlibChecks.Declaration declared in ExlibChecks.Produced())
-      if (!made.Declare(loaded, declared.Code) && declared.Domain == domain)
+      if (
+        !made.Declare(loaded, declared.Code)
+        && declared.Domain == domain
+        && !ExDefinitions.NamesOnlyWithheld(declared.Code)
+      )
         errors.Add(
           $"{declared.Code} (made by {declared.Source}): matches no loaded block or item"
         );
     foreach (ExlibChecks.Gather gathered in ExlibChecks.GatheredDeclared())
-      if (!made.Declare(loaded, gathered.Pattern) && gathered.Domain == domain)
+      if (
+        !made.Declare(loaded, gathered.Pattern)
+        && gathered.Domain == domain
+        && !ExDefinitions.NamesOnlyWithheld(gathered.Pattern)
+      )
         errors.Add(
           $"{gathered.Pattern} (gathered: {gathered.How}): matches no loaded block or item"
         );

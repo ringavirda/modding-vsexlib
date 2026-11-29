@@ -19,6 +19,7 @@ public sealed class ExBlockDef : IExDef {
   private readonly string _code;
   private readonly string _assetName;
   private readonly JObject _root = new();
+  private readonly List<ExVariantRelease> _variantReleases = [];
 
   private ExBlockDef(string domain, string code, string assetName) {
     _domain = domain;
@@ -795,13 +796,15 @@ public sealed class ExBlockDef : IExDef {
   /// <param name="perJoint">Count of <paramref name="fastener"/> items one joint spends, at least 1.</param>
   /// <param name="cap">Item code of the cap held in the main hand, with the tool in the off hand, to close an open crossing of the part, wildcards allowed; null, the default, when the part takes no cap.</param>
   /// <param name="perFit">Count of <paramref name="fastener"/> items one fit onto the placed part spends, 0 by default.</param>
+  /// <param name="takeOff">Item code of the tool held in the main hand to take a part off, wildcards allowed; null, the default, for <paramref name="tool"/>.</param>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="perJoint"/> is below 1 or <paramref name="perFit"/> is negative.</exception>
   public ExBlockDef HandAssembly(
     string tool,
     string fastener,
     int perJoint,
     string? cap = null,
-    int perFit = 0
+    int perFit = 0,
+    string? takeOff = null
   ) {
     if (perFit < 0)
       throw new ArgumentOutOfRangeException(
@@ -825,6 +828,8 @@ public sealed class ExBlockDef : IExDef {
       spec["cap"] = cap;
     if (perFit > 0)
       spec["perFit"] = perFit;
+    if (takeOff != null)
+      spec["takeOff"] = takeOff;
     Attribute(Assembling.HandAssemblySpec.AttributeKey, spec);
     NestedArray("behaviors")
       .Insert(0, new JObject { ["name"] = "HandAssembly" });
@@ -1431,6 +1436,36 @@ public sealed class ExBlockDef : IExDef {
 
   #endregion
 
+  /// <summary>The release the whole def belongs to, or null when it ships always.</summary>
+  public string? ReleaseName { get; private set; }
+
+  /// <summary>The variants of this def that belong to a release, in the order they were marked.</summary>
+  public IReadOnlyList<ExVariantRelease> VariantReleases => _variantReleases;
+
+  /// <summary>Marks the whole def as belonging to <paramref name="release"/>; it is withheld when its
+  /// domain ships an earlier release (<see cref="ExReleases"/>).</summary>
+  /// <param name="release">A release the domain's order names; one it does not is logged and ships.</param>
+  public ExBlockDef Release(string release) {
+    ReleaseName = release;
+    ExReleases.Touch();
+    return this;
+  }
+
+  /// <summary>Marks the codes of this def matching <paramref name="wildcards"/> as belonging to
+  /// <paramref name="release"/>; a withheld one is added to <c>skipVariants</c> and listed in
+  /// <see cref="ExReleases.WithheldCodes"/>.</summary>
+  /// <param name="release">A release the domain's order names.</param>
+  /// <param name="wildcards">Variant-code wildcards as vanilla's <c>skipVariants</c> matches them,
+  /// <c>domain:</c> optional.</param>
+  public ExBlockDef ReleaseVariants(string release, params string[] wildcards) {
+    _variantReleases.Add(new ExVariantRelease(release, wildcards));
+    ExReleases.Touch();
+    return this;
+  }
+
+  internal IEnumerable<string> ExpandedCodes() =>
+    ExReleases.Expand(_domain, _code, _root);
+
   /// <summary>The explicit states of a variant group by its code. Empty when the group is absent
   /// or sourced from a worldproperty.</summary>
   public string[] VariantStates(string groupCode) {
@@ -1446,6 +1481,12 @@ public sealed class ExBlockDef : IExDef {
   public JObject ToJson() {
     var json = (JObject)_root.DeepClone();
     ShapeEntries.SpreadSelectiveElements(json);
+    ExReleases.MergeSkips(
+      json,
+      _domain,
+      _domain + ":" + _code,
+      _variantReleases
+    );
     return json;
   }
 

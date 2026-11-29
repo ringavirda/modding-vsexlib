@@ -639,7 +639,7 @@ public abstract class BlockNetworkNode
           ActionLangCode = ExlibLang.BlockhelpHandassemblyTakeoff,
           MouseButton = EnumMouseButton.Right,
           HotKeyCode = "shift",
-          Itemstacks = spec.ToolStacks(world),
+          Itemstacks = HandAssemblySpec.ToolStacks(world, spec.TakeOffTool),
         },
       ];
       if (
@@ -742,7 +742,10 @@ public abstract class BlockNetworkNode
           );
           turned = row.Turned(box => box.RotatedCopy(rotX, rotY, rotZ, pivot));
         }
-        cellCache[$"{kvp.Key}-{orient}"] = new ControlBoxes.PlacedCell(turned);
+        cellCache[$"{kvp.Key}-{orient}"] = new ControlBoxes.PlacedCell(
+          turned,
+          BlockControls.HasParts(this)
+        );
       }
     }
   }

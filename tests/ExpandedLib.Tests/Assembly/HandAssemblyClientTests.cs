@@ -291,4 +291,29 @@ public class HandAssemblyClientTests {
   }
 
   #endregion
+
+  // Fails when GhostModel ignores the frame.
+  [Fact]
+  public void The_ghost_stands_on_the_face_its_frame_names() {
+    float[] m = HandAssemblyClient.GhostModel(
+      3,
+      -2,
+      5,
+      ExCellFrames.Turn(BlockFacing.SOUTH, BlockFacing.EAST)
+    );
+
+    Assert.Equal(1 + 3, m[0] * 0.5 + m[4] * 0.5 + m[8] * 1 + m[12], 4);
+    Assert.Equal(0.5 - 2, m[1] * 0.5 + m[5] * 0.5 + m[9] * 1 + m[13], 4);
+    Assert.Equal(0.5 + 5, m[2] * 0.5 + m[6] * 0.5 + m[10] * 1 + m[14], 4);
+  }
+
+  // Fails when a ghost given no frame is still turned by a default one.
+  [Fact]
+  public void A_ghost_with_no_frame_is_the_plain_translation() {
+    float[] m = HandAssemblyClient.GhostModel(3, -2, 5, null);
+
+    Assert.Equal(3.5, m[0] * 0.5 + m[4] * 0.5 + m[8] * 1 + m[12], 4);
+    Assert.Equal(-1.5, m[1] * 0.5 + m[5] * 0.5 + m[9] * 1 + m[13], 4);
+    Assert.Equal(6, m[2] * 0.5 + m[6] * 0.5 + m[10] * 1 + m[14], 4);
+  }
 }

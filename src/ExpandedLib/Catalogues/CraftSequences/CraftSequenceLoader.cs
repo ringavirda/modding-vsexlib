@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Definitions;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -55,6 +56,8 @@ public sealed class CraftSequenceLoader
     "quantity",
   ];
 
+  private int _skipped;
+
   private CraftSequenceLoader() { }
 
   protected override string AssetPath => CataloguePath;
@@ -90,6 +93,16 @@ public sealed class CraftSequenceLoader
       out CraftSequenceSet? parsed,
       out error
     );
+    if (ok) {
+      CraftSequence[] kept =
+      [
+        .. parsed!.Sequences.Where(s =>
+          !ExDefinitions.DroppedRecipeNames.Contains(s.Recipe)
+        ),
+      ];
+      _skipped += parsed.Sequences.Length - kept.Length;
+      parsed = parsed with { Sequences = kept };
+    }
     set = parsed!;
     return ok;
   }
@@ -128,7 +141,19 @@ public sealed class CraftSequenceLoader
     _instance.ReadAssets(api);
 
   /// <summary>Reads the catalogue, repopulates the shared registry and runs its code
-  /// contributors.</summary>
-  public static CatalogueLoadReport Load(ICoreAPI api) =>
-    _instance.LoadCatalogue(api, CraftSequenceRegistry.Shared);
+  /// contributors. A sequence of a recipe the shipped release leaves out
+  /// (<see cref="ExDefinitions.BuildRecipeAssets"/>) is skipped and counted in one notification.</summary>
+  public static CatalogueLoadReport Load(ICoreAPI api) {
+    _instance._skipped = 0;
+    CatalogueLoadReport report = _instance.LoadCatalogue(
+      api,
+      CraftSequenceRegistry.Shared
+    );
+    if (_instance._skipped > 0)
+      api.Logger.Notification(
+        "[exlib] {0} craft sequence(s) of withheld recipes skipped.",
+        _instance._skipped
+      );
+    return report;
+  }
 }

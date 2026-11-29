@@ -418,6 +418,25 @@ public class FillerControlBoxesTests {
 #endif
 
 #if GAME_GE_1_22
+  // Fails when a block naming parts falls back to the collision body for a cell its controls emptied.
+  [Fact]
+  public void A_cell_of_a_block_naming_parts_selects_nothing_when_its_controls_hide()
+  {
+    var scene = new Scene(
+      controls: """
+      [{ "id": "frame", "kind": "part" }, { "id": "dial", "kind": "dial" }]
+      """
+    );
+    BlockPos pos = scene.Cell(5, 0, 0);
+    Assert.Single(scene.Filler.GetSelectionBoxes(scene.Accessor, pos));
+
+    scene.Principal.States["dial"] = ControlState.Hidden;
+
+    Assert.Empty(scene.Filler.GetSelectionBoxes(scene.Accessor, pos));
+  }
+#endif
+
+#if GAME_GE_1_22
   // Fails when the empty-selection fallback ignores whether a control was hidden.
   [Fact]
   public void An_explicit_empty_selection_leaves_the_cell_unselectable()
