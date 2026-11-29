@@ -117,6 +117,19 @@ public class MpShaftStepTests {
     Assert.Equal(0.2f * 10f / (1f + 3f * 4f), store.Speed(group), 5);
   }
 
+  // Fails when a group with no inertia is skipped by the step: it keeps its speed under its load and standing torque.
+  [Fact]
+  public void Step_NoInertiaGroupStopsUnderItsLoad() {
+    var store = new MpShaftStore();
+    int group = store.AddGroup(1.85f);
+    int node = store.AddNode(Key(0), group, 0f, 70f);
+    store.SetLoad(node, 1533f);
+
+    store.Step(0.2f, MaxSpeed);
+
+    Assert.Equal(0f, store.Speed(group));
+  }
+
   [Fact]
   public void Step_ClampsToMaxSpeed() {
     var store = new MpShaftStore();

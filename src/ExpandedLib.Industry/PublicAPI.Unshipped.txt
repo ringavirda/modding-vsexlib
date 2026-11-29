@@ -460,8 +460,10 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.To.get -> ExpandedLib.Ne
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.BEBehaviorMpOverrun(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Carried.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Connect(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int sense = 1) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Engaged.get -> bool
@@ -470,9 +472,12 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.From.get -> ExpandedLib
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Overrunning.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Ratio.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Sense.get -> int
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.SetFreewheeling(bool freewheeling) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.SetFreewheeling(bool freewheeling, float inputSpeed) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Sign.get -> int
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.SlipTorque(float relativeSpeed) -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Take(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int sense) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.TakesLine.get -> bool
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.TakesLine.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Thrown.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Thrown.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.To.get -> ExpandedLib.Networks.NodeKey
@@ -533,7 +538,7 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Engaged.get -> bool
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Freewheels(int heading) -> bool
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.From.get -> ExpandedLib.Networks.NodeKey
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Ratio.get -> float
-ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.SetFreewheeling(bool freewheeling) -> void
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.SetFreewheeling(bool freewheeling, float inputSpeed) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Sign.get -> int
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.SlipTorque(float relativeSpeed) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.To.get -> ExpandedLib.Networks.NodeKey
@@ -604,10 +609,14 @@ ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket.Z -> int[]!
 ExpandedLib.Industry.MechanicalPower.MpRunReading
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.get -> float
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading() -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading(float SpeedRadS, float AvailableTorqueNm) -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.Step.get -> long
+ExpandedLib.Industry.MechanicalPower.MpRunReading.Step.init -> void
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading.MpSegmentReading() -> void
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading.MpSegmentReading(float TorqueNm, float RatingNm, float Strain, float SpeedRadS, ExpandedLib.Industry.MechanicalPower.MpShaftSize Size) -> void
