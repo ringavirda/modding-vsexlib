@@ -8,7 +8,7 @@ using Newtonsoft.Json;
 
 namespace ExpandedLib.Recording;
 
-/// <summary>Writes a recording as one zip: <c>recording.json</c> and <c>shots/001.png</c>...</summary>
+/// <summary>Writes a recording as one zip: <c>recording.json</c> and <c>shots/001.jpg</c>...</summary>
 internal static class RecordingWriter {
   public const string JsonName = "recording.json";
   public const string ShotFolder = "shots/";
@@ -39,7 +39,7 @@ internal static class RecordingWriter {
   /// <summary>Writes <c>&lt;folder&gt;/&lt;world&gt;-&lt;yyyyMMdd-HHmmss&gt;.zip</c>, appending <c>-2</c>,
   /// <c>-3</c>... to the stem when the name is taken, and creating <paramref name="folder"/>.</summary>
   /// <param name="world">The already sanitised world part, see <see cref="WorldName"/>.</param>
-  /// <param name="shots">PNG bytes in order, stored as <c>shots/001.png</c> upward.</param>
+  /// <param name="shots">JPEG bytes in order, stored as <c>shots/001.jpg</c> upward.</param>
   /// <param name="at">The local time in the name; null reads the clock.</param>
   /// <returns>The full path written.</returns>
   public static string Write(
@@ -56,7 +56,7 @@ internal static class RecordingWriter {
       shots.Select(
         (bytes, i) =>
           (
-            $"{i + 1:000}.png",
+            $"{i + 1:000}.jpg",
             (Action<Stream>)(s => s.Write(bytes, 0, bytes.Length))
           )
       ),
@@ -65,7 +65,7 @@ internal static class RecordingWriter {
 
   /// <summary>Writes the zip like <see cref="Write(string, string, RecordingDocument, IReadOnlyList{byte[]}, DateTime?)"/>
   /// with the pictures read from files.</summary>
-  /// <param name="shotFiles">Paths of PNG files, each stored as <c>shots/&lt;file name&gt;</c>.</param>
+  /// <param name="shotFiles">Paths of JPEG files, each stored as <c>shots/&lt;file name&gt;</c>.</param>
   public static string WriteFiles(
     string folder,
     string world,

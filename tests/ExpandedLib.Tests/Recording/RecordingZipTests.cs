@@ -89,7 +89,7 @@ public sealed class RecordingZipTests : IDisposable {
 
     Assert.Equal("Alpha-20261129-140509.zip", Path.GetFileName(path));
     using var zip = System.IO.Compression.ZipFile.OpenRead(path);
-    Assert.NotNull(zip.GetEntry("shots/001.png"));
+    Assert.NotNull(zip.GetEntry("shots/001.jpg"));
     Assert.NotNull(zip.GetEntry("recording.json"));
   }
 

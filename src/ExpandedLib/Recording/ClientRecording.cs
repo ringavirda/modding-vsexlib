@@ -408,7 +408,7 @@ internal sealed class ClientRecording : IDisposable {
       number = ++shotFiles;
     }
     if (bytes != null) {
-      string name = $"{number:000}.png";
+      string name = $"{number:000}.jpg";
       try {
         Directory.CreateDirectory(shotDir);
         File.WriteAllBytes(Path.Combine(shotDir, name), bytes);

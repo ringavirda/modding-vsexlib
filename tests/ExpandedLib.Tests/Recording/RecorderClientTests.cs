@@ -67,7 +67,7 @@ public sealed class RecorderClientTests : IDisposable {
     Assert.Equal(new[] { "action", "shot", "shown", "client", "stop" }, kinds);
     Assert.Equal(new byte[] { 1 }, Assert.Single(shots));
     Assert.Equal(
-      "shots/001.png",
+      "shots/001.jpg",
       (string?)doc.Entries.Single(e => (string)e["kind"]! == "shot")["file"]
     );
     Assert.False(_rig.System.ClientRecordingActive);
@@ -258,7 +258,7 @@ public sealed class RecorderClientTests : IDisposable {
     Assert.Equal(".recording-" + _rig.Id, Path.GetFileName(folder));
     Assert.Equal(
       new byte[] { 1 },
-      File.ReadAllBytes(Path.Combine(folder, "001.png"))
+      File.ReadAllBytes(Path.Combine(folder, "001.jpg"))
     );
     _rig.System.Stop(_rig.Player);
     var (doc, shots) = ReadOnly();

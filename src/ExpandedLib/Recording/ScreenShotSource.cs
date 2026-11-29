@@ -74,8 +74,8 @@ internal sealed class ScreenShotSource : IShotSource, IRenderer {
     Task.Run(() => {
       var timer = Stopwatch.StartNew();
       try {
-        byte[] png = Encode(source);
-        done(png, null, timer.Elapsed.TotalMilliseconds);
+        byte[] jpeg = Encode(source);
+        done(jpeg, null, timer.Elapsed.TotalMilliseconds);
       } catch (Exception e) {
         done(null, e.Message, timer.Elapsed.TotalMilliseconds);
       } finally {
@@ -96,7 +96,8 @@ internal sealed class ScreenShotSource : IShotSource, IRenderer {
     }
   }
 
-  private static byte[] Encode(SKBitmap source) {
+  /// <summary>The picture as stored: JPEG at quality 85, scaled by <see cref="ShotScaler.Size"/>.</summary>
+  internal static byte[] Encode(SKBitmap source) {
     (int width, int height) = ShotScaler.Size(source.Width, source.Height);
     SKBitmap shown = source;
     if (width != source.Width) {
@@ -119,7 +120,7 @@ internal sealed class ScreenShotSource : IShotSource, IRenderer {
     }
     try {
       using SKImage image = SKImage.FromBitmap(shown);
-      using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+      using SKData data = image.Encode(SKEncodedImageFormat.Jpeg, 85);
       return data.ToArray();
     } finally {
       if (!ReferenceEquals(shown, source))
