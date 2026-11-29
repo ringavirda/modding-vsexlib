@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Helpers;
 using ExpandedLib.Recording;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -12,12 +13,10 @@ using Xunit;
 
 namespace ExpandedLib.Tests;
 
-/// <summary>Runs one harness recording and writes the mean main-thread cost of each entry kind to the file
-/// named by <c>EXLIB_RECORDER_COST_OUT</c>. Fails when a kind never appears in the recording.</summary>
+/// <summary>Runs one harness recording; with <c>EXLIB_RECORDER_COST_OUT</c> set, writes the mean main-thread cost
+/// of each entry kind to that file. Fails when a kind never appears in the recording.</summary>
 public sealed class RecorderCostProbe : IDisposable {
   private const string OutVariable = "EXLIB_RECORDER_COST_OUT";
-  private const string DefaultOut =
-    "/home/fallen/src/modding-vsex/work/orders/0148-the-play-recorder-both-halves/out/recorder-cost.txt";
   private const int Rounds = 5;
 
   private static readonly string[] Kinds =
@@ -31,7 +30,16 @@ public sealed class RecorderCostProbe : IDisposable {
     "shot-offthread",
     "schematic",
     "header",
+    "projection",
+    "command",
+    "world",
   ];
+
+  private sealed class Source : IPlacingProjection {
+    public JObject? Now;
+
+    public JObject? Drawn() => (JObject?)Now?.DeepClone();
+  }
 
   private readonly RecorderRig _rig = new();
 
@@ -41,6 +49,9 @@ public sealed class RecorderCostProbe : IDisposable {
   public void One_recording_writes_the_cost_of_every_kind() {
     ((IServerWorldAccessor)_rig.World.Api.World).WorldName.Returns("Probe");
     _rig.StartClient();
+    _rig.World.Mods.Register(_rig.System);
+    var source = new Source();
+    _rig.System.Projections.Add(source);
     _rig.Begin();
     var costs = Kinds.ToDictionary(k => k, _ => new List<double>());
 
@@ -59,6 +70,16 @@ public sealed class RecorderCostProbe : IDisposable {
           ""
         );
       _rig.System.Mark(_rig.Player, "probe " + i);
+      source.Now = new JObject {
+        ["projection"] = "cap",
+        ["code"] = "iiex:anvil-iron",
+        ["state"] = "round " + i,
+      };
+      _rig.World.StepClientFrames(0.3f, 1);
+      _rig.System.ServerCommand(_rig.Player, "time", "add 1")
+        ?.Invoke(TextCommandResult.Success("hour added"));
+      _rig.World.AdvanceHours(1);
+      _rig.World.FireBlockEntityTicks(0.3f);
       var started = System.Diagnostics.Stopwatch.StartNew();
       RecorderHeaders.Build(
         _rig.World.Api,
@@ -88,22 +109,22 @@ public sealed class RecorderCostProbe : IDisposable {
       if ((string?)entry["kind"] == "schematic")
         costs["schematic"].Add((double)entry["costMs"]!);
 
-    string target = Environment.GetEnvironmentVariable(OutVariable)
-      is { Length: > 0 } set
-      ? set
-      : DefaultOut;
-    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-    File.WriteAllLines(
-      target,
-      Kinds.Select(k =>
-        costs[k].Count == 0
-          ? $"recorder cost {k} missing n=0"
-          : string.Create(
-            CultureInfo.InvariantCulture,
-            $"recorder cost {k} {costs[k].Average():0.000} n={costs[k].Count}"
-          )
-      )
-    );
+    if (
+      Environment.GetEnvironmentVariable(OutVariable) is { Length: > 0 } target
+    ) {
+      Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+      File.WriteAllLines(
+        target,
+        Kinds.Select(k =>
+          costs[k].Count == 0
+            ? $"recorder cost {k} missing n=0"
+            : string.Create(
+              CultureInfo.InvariantCulture,
+              $"recorder cost {k} {costs[k].Average():0.000} n={costs[k].Count}"
+            )
+        )
+      );
+    }
     foreach (string kind in Kinds)
       Assert.NotEmpty(costs[kind]);
   }
