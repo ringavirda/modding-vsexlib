@@ -2,6 +2,7 @@
 // "ExRightClickConstructable", one implementation on every game version.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
@@ -235,6 +236,14 @@ public class ExRightClickConstructable
   ) {
     base.FromTreeAttributes(tree, world);
     rcc.FromTreeAttributes(tree);
+    if (
+      world.Side == EnumAppSide.Client
+      && Api != null
+      && !(shape.SelectiveElements ?? [])
+        .ToHashSet()
+        .SetEquals(rcc.getShapeElements())
+    )
+      UpdateShape();
     if (IsComplete && world.Side == EnumAppSide.Client)
       BlockBehaviorMultiblockStructure.DropPartOutline(world, Pos);
   }
