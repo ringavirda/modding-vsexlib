@@ -240,9 +240,12 @@ public class MpOverrunTests {
   private static readonly BlockPos I = new(1, 0, 4);
 
   // The driver at A spun up for 2 s with the coupling thrown out, then engaged for one step onto the driven body at D.
-  private static (TestWorld World, Cell Driver, BEBehaviorMpOverrun Coupling, float Before) Engaged(
-    BlockEntity driven
-  ) {
+  private static (
+    TestWorld World,
+    Cell Driver,
+    BEBehaviorMpOverrun Coupling,
+    float Before
+  ) Engaged(BlockEntity driven) {
     var w = new TestWorld();
     w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
     var a = new Cell(100f) { Drive = 100f };
@@ -270,11 +273,11 @@ public class MpOverrunTests {
   }
 
   // A driver at A behind a frame of the given ratio, a coupling at H, a segment at G and a body rated 1000 with standing 50 at I.
-  private static (TestWorld World, Strong Driver, BEBehaviorMpOverrun Coupling) Bounded(
-    float ratio,
-    float driverRatingNm,
-    float drivenRatingNm
-  ) {
+  private static (
+    TestWorld World,
+    Strong Driver,
+    BEBehaviorMpOverrun Coupling
+  ) Bounded(float ratio, float driverRatingNm, float drivenRatingNm) {
     var w = new TestWorld();
     w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
     var a = new Strong(100f, driverRatingNm) { Drive = 100f };
@@ -333,7 +336,11 @@ public class MpOverrunTests {
   [Fact]
   public void A_caught_coupling_overloaded_after_it_locks_slips_at_point_eight_of_cap() {
     var (w, driver, _, _) = Engaged(new Body(100f, 50f, 150f));
-    for (int i = 0; i < 20 && MathF.Abs(SpeedAt(w, A) - SpeedAt(w, D)) > 0.01f; i++)
+    for (
+      int i = 0;
+      i < 20 && MathF.Abs(SpeedAt(w, A) - SpeedAt(w, D)) > 0.01f;
+      i++
+    )
       Tick(w);
     Tick(w, 2);
 

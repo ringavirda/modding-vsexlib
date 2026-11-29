@@ -82,7 +82,11 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
   /// <param name="boundNm">N*m, 0 or more: the least rating on the path at the coupling; infinity when nothing on
   /// the path is rated.</param>
   /// <returns>N*m, 0 or more; 0 joins the sides by momentum.</returns>
-  public float CatchTorque(float relativeSpeed, float drivenNm, float boundNm) =>
+  public float CatchTorque(
+    float relativeSpeed,
+    float drivenNm,
+    float boundNm
+  ) =>
     _sense * relativeSpeed < 0f
       ? 0f
       : MathF.Min(

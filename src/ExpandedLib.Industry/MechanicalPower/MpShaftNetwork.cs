@@ -39,7 +39,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private readonly Dictionary<IMpEnergyLink, int> _slipping = [];
   private readonly Dictionary<IMpEnergyLink, bool> _built = [];
   private readonly HashSet<IMpEnergyLink> _catching = [];
-  private readonly Dictionary<IMpEnergyLink, (float DrivenNm, float BoundNm)> _catch = [];
+  private readonly Dictionary<
+    IMpEnergyLink,
+    (float DrivenNm, float BoundNm)
+  > _catch = [];
   private int _edgesSolved;
   private const int AngleSendTicks = 5;
   private const float AngleSendMoved = 0.02f;
@@ -844,14 +847,17 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     }
     foreach (var joint in open) {
       foreach (
-        var (key, rating) in new[] {
+        var (key, rating) in new[]
+        {
           (joint.Input, joint.InputRatingNm),
           (joint.Output, joint.OutputRatingNm),
         }
       ) {
         if (rating <= 0f)
           continue;
-        if (driven.TryGetValue(key, out float n) || driver.TryGetValue(key, out n))
+        if (
+          driven.TryGetValue(key, out float n) || driver.TryGetValue(key, out n)
+        )
           boundNm = MathF.Min(boundNm, rating * n);
       }
     }
@@ -875,10 +881,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         if (joint.Input.Equals(key) && !reached.ContainsKey(joint.Output)) {
           reached[joint.Output] = n / joint.Ratio;
           queue.Enqueue(joint.Output);
-        } else if (
-          joint.Output.Equals(key)
-          && !reached.ContainsKey(joint.Input)
-        ) {
+        } else if (joint.Output.Equals(key) && !reached.ContainsKey(joint.Input)) {
           reached[joint.Input] = n * joint.Ratio;
           queue.Enqueue(joint.Input);
         }

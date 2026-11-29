@@ -868,10 +868,32 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Host host = Machine();
     host.KindIs = Lathe with {
       RatedSpeed = 5f,
-      Steps = [
-        new MachineKindStep("face", CutMotion.Rotary, 300f, "cutter", null, null),
-        new MachineKindStep("turn", CutMotion.Rotary, 822f, "cutter", null, null),
-        new MachineKindStep("part", CutMotion.Rotary, 100f, "cutter", null, null),
+      Steps =
+      [
+        new MachineKindStep(
+          "face",
+          CutMotion.Rotary,
+          300f,
+          "cutter",
+          null,
+          null
+        ),
+        new MachineKindStep(
+          "turn",
+          CutMotion.Rotary,
+          822f,
+          "cutter",
+          null,
+          null
+        ),
+        new MachineKindStep(
+          "part",
+          CutMotion.Rotary,
+          100f,
+          "cutter",
+          null,
+          null
+        ),
       ],
     };
 
