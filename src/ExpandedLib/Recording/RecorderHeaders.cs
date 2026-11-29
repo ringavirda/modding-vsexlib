@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using ExpandedLib.Config;
+using ExpandedLib.Registries;
+using HarmonyLib;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+
+namespace ExpandedLib.Recording;
+
+/// <summary>Builds the header both halves write: what the game and the mods were when the recording began.</summary>
+internal static class RecorderHeaders {
+  private const string ExlibId = "exlib";
+
+  /// <summary>The header of one half.</summary>
+  /// <param name="api">The half's API; its side, mods, assets and logger are read.</param>
+  /// <param name="choice"><c>all</c> or <c>touched</c>.</param>
+  /// <param name="startUtc">The moment the recording began.</param>
+  /// <returns>An object with <c>game</c>, <c>side</c>, <c>start</c>, <c>choice</c>, <c>mods</c>, <c>builds</c>,
+  /// <c>config</c>, <c>harmony</c> and <c>jsonPatches</c>; a section that threw holds <c>{"error":
+  /// message}</c> in place of its value.</returns>
+  public static JObject Build(ICoreAPI api, string choice, DateTime startUtc) {
+    IReadOnlyCollection<string> family = Family();
+    return new JObject {
+      ["game"] = GameVersion.ShortGameVersion,
+      ["side"] = api.Side.ToString(),
+      ["start"] = startUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"),
+      ["choice"] = choice,
+      ["mods"] = Section(() => Mods(api)),
+      ["builds"] = Section(() => Builds(api, family)),
+      ["config"] = Section(Config),
+      ["harmony"] = Section(() => Patches(family)),
+      ["jsonPatches"] = Section(() => JsonPatches(api, family)),
+    };
+  }
+
+  private static IReadOnlyCollection<string> Family() =>
+    [.. ExHarmony.HeldIds().Append(ExlibId).Distinct()];
+
+  private static JToken Section(Func<JToken> build) {
+    try {
+      return build();
+    } catch (Exception e) {
+      return new JObject { ["error"] = e.Message };
+    }
+  }
+
+  private static JToken Mods(ICoreAPI api) =>
+    new JArray(
+      api.ModLoader.Mods.Select(mod => new JObject {
+        ["id"] = mod.Info.ModID,
+        ["version"] = mod.Info.Version,
+        ["source"] = mod.SourceType.ToString(),
+      })
+    );
+
+  private static JToken Builds(ICoreAPI api, IReadOnlyCollection<string> family) {
+    IEnumerable<Assembly> assemblies = api
+      .ModLoader.Mods.Where(mod => family.Contains(mod.Info.ModID))
+      .SelectMany(mod => mod.Systems ?? [])
+      .Select(system => system.GetType().Assembly)
+      .Append(typeof(RecorderHeaders).Assembly)
+      .DistinctBy(assembly => assembly.FullName);
+    return new JArray(
+      assemblies.Select(assembly => new JObject {
+        ["assembly"] = assembly.GetName().Name,
+        ["informationalVersion"] = assembly
+          .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+          ?.InformationalVersion,
+        ["mvid"] = assembly.ManifestModule.ModuleVersionId.ToString(),
+      })
+    );
+  }
+
+  private static JToken Config() {
+    var sections = new JArray();
+    foreach (
+      string code in ExConfigProfiles.Codes.Order(StringComparer.Ordinal)
+    ) {
+      if (!ExConfigProfiles.TryGet(code, out IExConfigAccess config))
+        continue;
+      sections.Add(
+        new JObject {
+          ["modId"] = config.ModId,
+          ["file"] = config.FileName,
+          ["values"] = JToken.Parse(config.ExportJson()),
+        }
+      );
+    }
+    return sections;
+  }
+
+  private static JToken Patches(IReadOnlyCollection<string> family) {
+    var methods = new JArray();
+    foreach (MethodBase method in Harmony.GetAllPatchedMethods()) {
+      Patches? info = Harmony.GetPatchInfo(method);
+      if (info == null || !info.Owners.Any(family.Contains))
+        continue;
+      methods.Add(
+        new JObject {
+          ["method"] = $"{method.DeclaringType?.Name}.{method.Name}",
+          ["prefix"] = Owners(info.Prefixes),
+          ["postfix"] = Owners(info.Postfixes),
+          ["transpiler"] = Owners(info.Transpilers),
+          ["finalizer"] = Owners(info.Finalizers),
+        }
+      );
+    }
+    return methods;
+  }
+
+  private static JArray Owners(IEnumerable<Patch> patches) =>
+    new(
+      patches.Select(patch => new JObject {
+        ["owner"] = patch.owner,
+        ["priority"] = patch.priority,
+      })
+    );
+
+  private static JToken JsonPatches(
+    ICoreAPI api,
+    IReadOnlyCollection<string> family
+  ) {
+    var result = new JArray();
+    foreach (IAsset asset in api.Assets.GetMany("patches/") ?? [])
+      foreach (JToken token in PatchList(asset)) {
+        string file = (string?)token["file"] ?? "";
+        int colon = file.IndexOf(':');
+        string domain = colon < 0 ? "game" : file[..colon];
+        if (!family.Contains(domain))
+          continue;
+        result.Add(
+          new JObject {
+            ["source"] = asset.Location.ToString(),
+            ["file"] = file,
+            ["op"] = token["op"],
+            ["path"] = token["path"],
+          }
+        );
+      }
+    return result;
+  }
+
+  private static IEnumerable<JToken> PatchList(IAsset asset) =>
+    JToken.Parse(asset.ToText()) is JArray list ? list : [];
+}

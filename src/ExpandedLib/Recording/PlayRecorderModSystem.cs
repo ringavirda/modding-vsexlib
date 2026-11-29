@@ -47,7 +47,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     );
     _recordings[player.PlayerUID] = recording;
     Hook();
-    recording.Start("{}");
+    recording.Start();
     return recording.Id;
   }
 
@@ -90,6 +90,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     events.HandInteract += OnHandInteract;
     events.AfterActiveSlotChanged += OnSlotChanged;
     events.PlayerDisconnect += OnDisconnect;
+    _serverApi.Logger.EntryAdded += OnLogged;
     _listenerId = _serverApi.World.RegisterGameTickListener(
       OnRecorderTick,
       ListenerIntervalMs
@@ -108,6 +109,7 @@ internal sealed class PlayRecorderModSystem : ModSystem {
     events.HandInteract -= OnHandInteract;
     events.AfterActiveSlotChanged -= OnSlotChanged;
     events.PlayerDisconnect -= OnDisconnect;
+    _serverApi.Logger.EntryAdded -= OnLogged;
     _serverApi.World.UnregisterGameTickListener(_listenerId);
     _listenerId = 0;
   }
@@ -166,6 +168,15 @@ internal sealed class PlayRecorderModSystem : ModSystem {
   private void OnDisconnect(IServerPlayer player) {
     if (_recordings.ContainsKey(player.PlayerUID))
       Drop(player);
+  }
+
+  private void OnLogged(
+    EnumLogType logType,
+    string message,
+    params object[] args
+  ) {
+    foreach (ServerRecording recording in _recordings.Values.ToList())
+      recording.Log(logType, message, args);
   }
 
   private void OnRecorderTick(float dt) {

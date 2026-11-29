@@ -45,6 +45,8 @@ public class ExWorldStateTests {
       "per-type binders, a pure function of the loaded types",
     ["ExpandedLib.Assembling.HandAssemblyServer._keepRecords"] =
       "a thread's flag set for one SetBlock of a creative take-off and cleared in its finally",
+    ["ExpandedLib.Recording.ServerRecording.working"] =
+      "a thread's flag set while the recorder reads the world or sends and cleared when that scope ends",
     ["ExpandedLib.Catalogues.BayOccupancyLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.BayOccupancyLoader.ItemKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessJobLoader.RootKeys"] = SchemaKeys,

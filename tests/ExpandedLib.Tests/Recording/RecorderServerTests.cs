@@ -371,4 +371,25 @@ public sealed class RecorderServerTests : IDisposable {
       _system.Start(_player, "all")
     );
   }
+
+  // Fails when a Warning is recorded in touched mode.
+  [Fact]
+  public void A_server_warning_is_recorded_in_all_mode_only() {
+    _world.Log.Expect(EnumLogType.Warning, "ring jammed");
+    Begin("all");
+    _world.Api.Logger.Warning("ring jammed at {0}", 3);
+    _world.Api.Logger.Notification("only a notice");
+    _system.Stop(_player);
+
+    JObject log = Last("log");
+    Assert.Equal("Warning", (string?)log["level"]);
+    Assert.Equal("ring jammed at 3", (string?)log["message"]);
+    Assert.Single(Entries(), e => (string?)e["kind"] == "log");
+
+    Begin("touched");
+    _world.Api.Logger.Warning("ring jammed at {0}", 4);
+    _system.Stop(_player);
+
+    Assert.DoesNotContain(Entries(), e => (string?)e["kind"] == "log");
+  }
 }

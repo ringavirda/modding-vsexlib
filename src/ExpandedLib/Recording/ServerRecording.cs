@@ -26,9 +26,26 @@ internal sealed class ServerRecording {
     bool Sneak
   );
 
+  [ThreadStatic]
+  private static bool working;
+
+  private readonly struct WorkScope : IDisposable {
+    private readonly bool outer;
+
+    public WorkScope() {
+      outer = working;
+      working = true;
+    }
+
+    public void Dispose() => working = outer;
+  }
+
   private readonly ICoreServerAPI api;
   private readonly IServerNetworkChannel channel;
   private readonly long startMs;
+  private readonly DateTime startUtc = DateTime.UtcNow;
+  private readonly RecorderSchematic schematic;
+  private readonly object sendLock = new();
   private PendingUse? pendingUse;
   private PendingBreak? pendingBreak;
   private int seq;
@@ -50,6 +67,7 @@ internal sealed class ServerRecording {
     Id = Guid.NewGuid().ToString("N");
     Origin = Absolute(player.Entity.Pos.AsBlockPos);
     startMs = api.World.ElapsedMilliseconds;
+    schematic = new RecorderSchematic(api.World, Origin);
   }
 
   public IServerPlayer Player { get; }
@@ -86,14 +104,38 @@ internal sealed class ServerRecording {
     tickSamples++;
   }
 
-  public void Start(string headerJson) =>
+  /// <summary>Sends the client its Start with the server header.</summary>
+  public void Start() {
+    using var scope = new WorkScope();
+    JObject header = RecorderHeaders.Build(api, Choice, startUtc);
+    header["world"] = api.World.WorldName;
+    header["savegameId"] = api.World.SavegameIdentifier;
+    header["origin"] = new JArray(Origin.X, Origin.Y, Origin.Z);
     Control(
       new RecorderControlPacket {
         Op = RecorderOp.Start,
         Choice = Choice,
-        HeaderJson = headerJson,
+        HeaderJson = header.ToString(Newtonsoft.Json.Formatting.None),
       }
     );
+  }
+
+  /// <summary>Writes a log entry for a line the server logged. Only an <c>all</c> recording takes it, and only
+  /// at Warning and above; a line raised while the recorder itself is working is left out.</summary>
+  public void Log(EnumLogType type, string message, object[] args) {
+    if (
+      Choice != "all"
+      || type
+        is not (EnumLogType.Warning or EnumLogType.Error or EnumLogType.Fatal)
+      || working
+    )
+      return;
+    var timer = Stopwatch.StartNew();
+    var entry = Entry("log");
+    entry["level"] = type.ToString();
+    entry["message"] = Format(message, args);
+    Send(entry, timer);
+  }
 
   public void Place(BlockSelection sel) {
     Close();
@@ -224,9 +266,15 @@ internal sealed class ServerRecording {
     stop["ended"] = "stop";
     Send(stop, timer);
     timer.Restart();
-    var schematic = Entry("schematic");
-    schematic["schematic"] = new JObject();
-    Send(schematic, timer);
+    var packed = Entry("schematic");
+    using var scope = new WorkScope();
+    try {
+      packed["schematic"] = schematic.Pack(Choice == "touched", Touched);
+    } catch (Exception e) {
+      packed["schematic"] = new JObject();
+      packed["schematicError"] = e.Message;
+    }
+    Send(packed, timer);
     var summary = new JObject {
       ["tick"] = new JObject {
         ["meanMs"] = Math.Round(
@@ -246,7 +294,7 @@ internal sealed class ServerRecording {
   }
 
   private void Open(bool held, BlockSelection sel) {
-    Touched.Add(Absolute(sel.Position));
+    Touch(sel.Position);
     pendingUse = new PendingUse {
       Held = held,
       Selection = sel.Clone(),
@@ -262,7 +310,8 @@ internal sealed class ServerRecording {
     BlockPos pos,
     Stopwatch timer
   ) {
-    Touched.Add(Absolute(pos));
+    using var scope = new WorkScope();
+    Touch(pos);
     var entry = Entry("action");
     entry["step"] = step;
     entry["selection"] = Selection(sel);
@@ -270,14 +319,28 @@ internal sealed class ServerRecording {
       ["block"] = api.World.BlockAccessor.GetBlock(pos).Code.ToString(),
     };
     result.Merge(RecorderTrees.Read(api.World.BlockAccessor, pos));
-    result["networks"] = Networks(pos);
+    result["networks"] = RecorderNetworks.At(api, pos);
     entry["result"] = result;
     entry["held"] = HeldHands();
     entry["tickMs"] = Math.Round(LastTickMs, 3);
     Send(entry, timer);
   }
 
-  private static JArray Networks(BlockPos pos) => [];
+  private static string Format(string message, object[] args) {
+    if (args is not { Length: > 0 })
+      return message;
+    try {
+      return string.Format(message, args);
+    } catch (FormatException) {
+      return message;
+    }
+  }
+
+  private void Touch(BlockPos pos) {
+    RecorderPos at = Absolute(pos);
+    if (Touched.Add(at))
+      schematic.Touch(at);
+  }
 
   private JObject Entry(string kind) =>
     new() { ["kind"] = kind, ["t"] = api.World.ElapsedMilliseconds - startMs };
@@ -285,10 +348,12 @@ internal sealed class ServerRecording {
   private void Send(JObject entry, Stopwatch timer) {
     entry["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
     string json = entry.ToString(Newtonsoft.Json.Formatting.None);
-    foreach (
-      RecorderEntryPacket part in RecorderEntryPacket.Split(Id, seq++, json)
-    )
-      channel.SendPacket(part, Player);
+    using var scope = new WorkScope();
+    lock (sendLock)
+      foreach (
+        RecorderEntryPacket part in RecorderEntryPacket.Split(Id, seq++, json)
+      )
+        channel.SendPacket(part, Player);
   }
 
   private void Control(RecorderControlPacket packet) {
