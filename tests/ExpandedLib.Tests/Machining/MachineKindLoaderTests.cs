@@ -107,6 +107,49 @@ public class MachineKindLoaderTests {
     Assert.Contains("'nowhere'", Assert.Single(errors));
   }
 
+  private const string Carried = """
+    { "schema": 1, "kinds": [ { "code": "test:m", "ratedSpeed": 4,
+      "anchors": { "centres": { "origin": [1, 2, 3], "rotation": [0, 0, 90] } },
+      "mounts": {
+        "test:rod": { "anchor": "centres", "carrier": "test:lathe/carrier-m" },
+        "test:bar": "centres",
+        "test:ghost": { "anchor": "nowhere", "carrier": "test:lathe/carrier-m" }
+      },
+      "steps": { "turn": { "motion": "rotary", "power": 1, "tooling": "cutter" } } } ] }
+    """;
+
+  // Fails when the parser ignores "carrier" in the object form, or the string form gains one.
+  [Fact]
+  public void A_mount_object_carries_its_carrier_and_a_string_mount_has_none() {
+    var registry = new MachineKindRegistry();
+    var files = new[] { ("test:config/machinekinds/f.json", Carried) };
+
+    MachineKindLoader.Load(files, registry);
+
+    registry.TryGet("test:m", out MachineKind? kind);
+    Assert.Equal(
+      [
+        new MachineMount("test:rod", "centres", "test:lathe/carrier-m"),
+        new MachineMount("test:bar", "centres"),
+      ],
+      kind!.Mounts
+    );
+    Assert.Null(kind.Mounts[1].Carrier);
+  }
+
+  // Fails when an object mount naming an undeclared anchor is kept, or dropped without a note.
+  [Fact]
+  public void A_mount_object_naming_no_anchor_is_logged_and_dropped() {
+    var registry = new MachineKindRegistry();
+    var files = new[] { ("test:config/machinekinds/f.json", Carried) };
+
+    var errors = MachineKindLoader.Load(files, registry);
+
+    registry.TryGet("test:m", out MachineKind? kind);
+    Assert.DoesNotContain(kind!.Mounts, m => m.Item == "test:ghost");
+    Assert.Contains("'nowhere'", Assert.Single(errors));
+  }
+
   // Fails when two kinds that differ only in mounts compare the same.
   [Fact]
   public void Kinds_that_differ_only_in_mounts_are_not_the_same_kind() {

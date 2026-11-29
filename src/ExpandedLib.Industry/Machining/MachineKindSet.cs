@@ -142,13 +142,20 @@ public sealed record MachineKindSet(
       foreach (
         (string item, JsonObject mountNode) in Members(kindNode["mounts"])
       ) {
-        string mountAnchor = mountNode.AsString("");
+        string mountAnchor;
+        string? carrier = null;
+        if (mountNode.IsObject()) {
+          mountAnchor = mountNode["anchor"].AsString("");
+          string named = mountNode["carrier"].AsString("");
+          carrier = string.IsNullOrWhiteSpace(named) ? null : named;
+        } else
+          mountAnchor = mountNode.AsString("");
         if (!anchors.Exists(a => a.Name == mountAnchor))
           notes.Add(
             $"machine kind '{code}': mount of '{item}' names anchor '{mountAnchor}', which the kind does not declare; it is dropped"
           );
         else
-          mounts.Add(new MachineMount(item, mountAnchor));
+          mounts.Add(new MachineMount(item, mountAnchor, carrier));
       }
 
       string feedName = kindNode["feed"].AsString("held");
