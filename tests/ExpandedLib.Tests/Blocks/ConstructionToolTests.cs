@@ -68,9 +68,7 @@ public class ConstructionToolTests {
               ?? (
                 s =>
                   s.Stage(_ => { })
-                    .Stage(t =>
-                      t.Tool("game:hammer-*").Require("test:rod", 1)
-                    )
+                    .Stage(t => t.Tool("game:hammer-*").Require("test:rod", 1))
               )
             )(new Definitions.ConstructionStages())
               .Build()
@@ -109,7 +107,9 @@ public class ConstructionToolTests {
 
   private static Definitions.ConstructionStages ChiselStage(
     Definitions.ConstructionStages s
-  ) => s.Stage(_ => { }).Stage(t => t.Tool("test:chisel-*").Require("test:rod", 1));
+  ) =>
+    s.Stage(_ => { })
+      .Stage(t => t.Tool("test:chisel-*").Require("test:rod", 1));
 
   // Fails when a click on a tool stage counts hits instead of paying at once.
   [Fact]
@@ -212,17 +212,24 @@ public class ConstructionToolTests {
 
     Assert.Equal(1, site.Stage);
     Assert.Equal(99, site.ChiselDurability);
-    Assert.Equal(100, site.Hammer.GetRemainingDurability(site.Payer.OffHandSlot.Itemstack));
+    Assert.Equal(
+      100,
+      site.Hammer.GetRemainingDurability(site.Payer.OffHandSlot.Itemstack)
+    );
   }
 
   // Fails when a stage naming an off-hand tool is paid with another, or no, stack there.
   [Theory]
   [InlineData(false)]
   [InlineData(true)]
-  public void A_named_off_hand_tool_is_asked_of_any_main_tool(bool hammerInOffHand) {
+  public void A_named_off_hand_tool_is_asked_of_any_main_tool(
+    bool hammerInOffHand
+  ) {
     var site = new Site(s =>
       s.Stage(_ => { })
-        .Stage(t => t.Tool("game:hammer-*", "test:tongs-*").Require("test:rod", 1))
+        .Stage(t =>
+          t.Tool("game:hammer-*", "test:tongs-*").Require("test:rod", 1)
+        )
     );
     site.Payer.HoldOffHand(hammerInOffHand ? new ItemStack(site.Hammer) : null);
 
@@ -291,7 +298,8 @@ public class ConstructionToolTests {
     var site = new Site(s =>
       s.Stage(_ => { })
         .Stage(t =>
-          t.Tool("game:hammer-*", null, "sounds/effect/clang").Require("test:rod", 1)
+          t.Tool("game:hammer-*", null, "sounds/effect/clang")
+            .Require("test:rod", 1)
         )
     );
 

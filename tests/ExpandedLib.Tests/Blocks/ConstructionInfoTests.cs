@@ -159,10 +159,7 @@ public class ConstructionInfoTests {
     rcc.Stages = new[]
     {
       new ExConstructionStage(),
-      new ExConstructionStage
-      {
-        Tool = pattern,
-      },
+      new ExConstructionStage { Tool = pattern },
       new ExConstructionStage(),
     };
     Load(rcc, 0);

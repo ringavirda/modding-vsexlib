@@ -298,7 +298,10 @@ public class ExRightClickConstruction {
     Refuse(
       byEntity,
       "missingtool",
-      Lang.Get("exlib:ingameerror-construction-missingtool", ToolKindName(pattern))
+      Lang.Get(
+        "exlib:ingameerror-construction-missingtool",
+        ToolKindName(pattern)
+      )
     );
 
   private void RefuseOffHand(EntityAgent byEntity, string pattern) =>
@@ -408,12 +411,11 @@ public class ExRightClickConstruction {
 
   // The off-hand tool a stage wants by kind name: its own, else the hammer of a chisel stage.
   private string? OffHandName(ExConstructionStage stage) =>
-    stage.OffHandTool != null
-      ? ToolKindName(stage.OffHandTool)
-      : stage.Tool != null
-      && ToolCollectibles(stage.Tool).Any(c => c.Tool == EnumTool.Chisel)
-        ? ToolKindName(HammerPattern)
-        : null;
+    stage.OffHandTool != null ? ToolKindName(stage.OffHandTool)
+    : stage.Tool != null
+    && ToolCollectibles(stage.Tool).Any(c => c.Tool == EnumTool.Chisel)
+      ? ToolKindName(HammerPattern)
+    : null;
 
   /// <summary>The shape elements completed so far, as "elem/*" selectors for the tesselator.</summary>
   public string[] getShapeElements() {
@@ -693,14 +695,13 @@ public class ExRightClickConstruction {
         }
       );
       ItemStack[] offHand = (
-        stage.OffHandTool != null
-          ? ToolCollectibles(stage.OffHandTool)
-          : ToolCollectibles(stage.Tool).Any(c => c.Tool == EnumTool.Chisel)
-            ? api.World.Collectibles.Where(c => c?.Tool == EnumTool.Hammer).ToList()
-            : []
-      )
-        .Select(t => new ItemStack(t))
-        .ToArray();
+        stage.OffHandTool != null ? ToolCollectibles(stage.OffHandTool)
+        : ToolCollectibles(stage.Tool).Any(c => c.Tool == EnumTool.Chisel)
+          ? api
+            .World.Collectibles.Where(c => c?.Tool == EnumTool.Hammer)
+            .ToList()
+        : []
+      ).Select(t => new ItemStack(t)).ToArray();
       if (stage.OffHandTool != null || offHand.Length > 0)
         list.Add(
           new WorldInteraction {

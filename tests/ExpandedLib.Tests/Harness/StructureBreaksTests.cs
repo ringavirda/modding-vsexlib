@@ -254,14 +254,12 @@ public class StructureBreaksTests
       {
         world.RegisterItem("game:stick");
         world.RegisterItem("test:chisel");
-              },
+      },
       Mega("tooled")
         .EntityClass("test-plain")
         .Construction(c =>
           c.Stage(s => s.Require("game:stick", 1))
-            .Stage(s =>
-              s.Tool("test:chisel").Require("game:stick", 2)
-            )
+            .Stage(s => s.Tool("test:chisel").Require("game:stick", 2))
         )
     );
 

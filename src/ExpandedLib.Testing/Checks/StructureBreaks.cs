@@ -1118,7 +1118,11 @@ public static class StructureBreaks
     }
   }
 
-  private static ItemStack ToolFor(TestWorld world, string pattern, int stage) =>
+  private static ItemStack ToolFor(
+    TestWorld world,
+    string pattern,
+    int stage
+  ) =>
     world
       .World.Collectibles.Where(c =>
         c?.Code != null && WildcardUtil.Match(pattern, c.Code.ToString())

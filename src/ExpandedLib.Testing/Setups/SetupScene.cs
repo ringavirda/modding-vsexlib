@@ -609,7 +609,14 @@ public sealed partial class SetupScene : IDisposable
       }
     if (drawn != null)
       Draw(where, drawn, 1);
-    bool answered = ClickStage(where, pos, supply, tool, 0, out ItemStack? toolLeft);
+    bool answered = ClickStage(
+      where,
+      pos,
+      supply,
+      tool,
+      0,
+      out ItemStack? toolLeft
+    );
     Give(toolLeft);
     if (rcc.CurrentCompletedStage == stage)
       return;
