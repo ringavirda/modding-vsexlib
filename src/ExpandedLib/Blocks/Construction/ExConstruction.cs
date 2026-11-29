@@ -102,7 +102,16 @@ public class ExConstructionToolStep {
 /// <summary>A required material for a stage; <see cref="StoreWildCard"/> records the chosen
 /// variant so later stages and drops resolve to the same one.</summary>
 public class ExConstructionIngredient : CraftingRecipeIngredient {
+  /// <summary>The variant group of the paid stack that is read as the chosen variant, and the key
+  /// it is stored under unless <see cref="StoreAs"/> names another.</summary>
   public string? StoreWildCard;
+
+  /// <summary>The key the chosen variant is stored under, for a <c>{key}</c> in later stages and
+  /// drops. Needed when the paid stack's variant group and the key differ; null stores it under
+  /// <see cref="StoreWildCard"/>.</summary>
+  public string? StoreAs;
+
+  internal string? StoredKey => StoreAs ?? StoreWildCard;
 
 #if GAME_GE_1_22
   public override ExConstructionIngredient Clone()
@@ -115,8 +124,10 @@ public class ExConstructionIngredient : CraftingRecipeIngredient {
   protected override void CloneTo(object cloneTo)
   {
     base.CloneTo(cloneTo);
-    if (cloneTo is ExConstructionIngredient ingredient)
+    if (cloneTo is ExConstructionIngredient ingredient) {
       ingredient.StoreWildCard = StoreWildCard;
+      ingredient.StoreAs = StoreAs;
+    }
   }
 
   internal bool MatchesByPattern => MatchingType != EnumRecipeMatchType.Exact;
@@ -125,6 +136,7 @@ public class ExConstructionIngredient : CraftingRecipeIngredient {
   public new ExConstructionIngredient Clone() {
     var c = CloneTo<ExConstructionIngredient>();
     c.StoreWildCard = StoreWildCard;
+    c.StoreAs = StoreAs;
     return c;
   }
 
@@ -577,10 +589,10 @@ public class ExRightClickConstruction {
         var resolved = ingredient.Clone();
         foreach (var wc in StoredWildCards)
           resolved.FillPlaceHolder(wc.Key, wc.Value);
-        if (resolved.StoreWildCard != null) {
+        if (resolved.StoredKey != null) {
           if (
             !StoredWildCards.TryGetValue(
-              resolved.StoreWildCard,
+              resolved.StoredKey,
               out string? stored
             )
           )
@@ -669,7 +681,7 @@ public class ExRightClickConstruction {
             remaining.RemoveAt(k);
             k--;
             if (ing.StoreWildCard != null)
-              newWildcards[ing.StoreWildCard] = slot.Itemstack
+              newWildcards[ing.StoredKey!] = slot.Itemstack
                 .Collectible
                 .Variant[ing.StoreWildCard];
           }
@@ -677,7 +689,7 @@ public class ExRightClickConstruction {
           newWildcards["wood"] = "oak";
           newWildcards["metal"] = "iron";
           if (ing.AllowedVariants is { Length: > 0 })
-            newWildcards.TryAdd(ing.StoreWildCard, ing.AllowedVariants[0]);
+            newWildcards.TryAdd(ing.StoredKey!, ing.AllowedVariants[0]);
         }
       }
     }

@@ -166,6 +166,7 @@ ExpandedLib.Blocks.DoorLeaf.Opening.get -> Vintagestory.API.MathTools.Cuboidf![]
 ExpandedLib.Blocks.DoorLeaf.Opening.init -> void
 ExpandedLib.Blocks.DoorLeaf.Shut.get -> Vintagestory.API.MathTools.Cuboidf![]!
 ExpandedLib.Blocks.DoorLeaf.Shut.init -> void
+ExpandedLib.Blocks.ExConstructionIngredient.StoreAs -> string?
 ExpandedLib.Blocks.ExConstructionStage.Animation -> string?
 ExpandedLib.Blocks.ExConstructionStage.Hits -> int
 ExpandedLib.Blocks.ExConstructionStage.ReturnStacks -> ExpandedLib.Blocks.ExConstructionIngredient![]?
@@ -296,6 +297,9 @@ ExpandedLib.Checks.GatheredSources.Source.Pattern.init -> void
 ExpandedLib.Checks.GatheredSources.Source.Source(Vintagestory.API.Common.EnumItemClass Type, string! Pattern, string! How) -> void
 ExpandedLib.Checks.GatheredSources.Source.Type.get -> Vintagestory.API.Common.EnumItemClass
 ExpandedLib.Checks.GatheredSources.Source.Type.init -> void
+*REMOVED*ExpandedLib.Definitions.ConstructionStage.Require(string! code, int quantity, string? name = null, string! type = "item", string? storeWildCard = null, string![]? allowedVariants = null) -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Definitions.ConstructionStage.Require(string! code, int quantity, string? name = null, string! type = "item", string? storeWildCard = null, string![]? allowedVariants = null, string? storeAs = null) -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Definitions.ConstructionStage.Require(string! code, int quantity, string? name, string! type, string? storeWildCard, string![]? allowedVariants) -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Definitions.ConstructionStage.Returns(string! code, int quantity) -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Definitions.ConstructionStage.Tool(string! tool, int hits = 2, string? animation = null, string? sound = null) -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Definitions.ConstructionStages.BrokenDropsLost(params string![]! codes) -> ExpandedLib.Definitions.ConstructionStages!

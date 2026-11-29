@@ -871,6 +871,45 @@ public class ConstructionTests {
     Assert.Equal(0, Planks(site, "game:plank-oak"));
   }
 
+  // Fails when the paid variant is stored under storeWildCard instead of storeAs: "brick" is never
+  // stored, so the returned {brick} is not filled and no fire brick comes back.
+  [Fact]
+  public void StoreAs_StoresTheVariantUnderItsOwnKey() {
+    var world = new TestWorld();
+    foreach (string brick in new[] { "fire", "red" })
+      world.RegisterItem($"game:burnedbrick-{brick}").VariantStrict["type"] =
+        brick;
+    var be = new StubBlockEntity {
+      Block = TestBlocks.Configure(new Block(), "stub:storeas", 5003),
+      Pos = new BlockPos(0, 0, 0, 0),
+    };
+    be.Initialize(world.Api);
+    var behavior = new ExRightClickConstructable(be);
+    JObject properties = new Definitions.ConstructionStages()
+      .Stage(_ => { })
+      .Stage(s =>
+        s.Require(
+          "game:burnedbrick-*",
+          4,
+          storeWildCard: "type",
+          storeAs: "brick"
+        )
+      )
+      .Stage(s => s.Returns("game:burnedbrick-{brick}", 4))
+      .Build();
+    behavior.Initialize(world.Api, new JsonObject(properties));
+    TestPlayer payer = world.Player();
+    payer.GameMode = EnumGameMode.Survival;
+    var site = new Site(world, behavior, payer);
+    Offer(site, "game:burnedbrick-fire 4");
+    Interact(site);
+
+    Assert.Equal(2, Interact(site));
+
+    Assert.Equal(4, Planks(site, "game:burnedbrick-fire"));
+    Assert.Equal(0, Planks(site, "game:burnedbrick-red"));
+  }
+
   #endregion
 
   #region ConstructedAnimator.IsConstructed

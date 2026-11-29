@@ -27,7 +27,9 @@ public sealed class ConstructionStages {
     JObject built = stage.Build();
     if (_stages.Count > 0 && built["requireStacks"] is JArray required)
       foreach (JToken ingredient in required)
-        if ((string?)ingredient["storeWildCard"] is { } key)
+        if (
+          (string?)(ingredient["storeAs"] ?? ingredient["storeWildCard"]) is { } key
+        )
           _stored.Add(key);
     _stages.Add(built);
     return this;
@@ -95,7 +97,7 @@ public sealed class ConstructionStage {
   public ConstructionStage()
     : this([]) { }
 
-  // stored: the storeWildCard keys earlier paid stages of the construction store.
+  // stored: the keys (storeAs, else storeWildCard) earlier paid stages of the construction store.
   internal ConstructionStage(IReadOnlyCollection<string> stored) =>
     _stored = stored;
 
@@ -174,10 +176,26 @@ public sealed class ConstructionStage {
   public ConstructionStage Require(
     string code,
     int quantity,
+    string? name,
+    string type,
+    string? storeWildCard,
+    string[]? allowedVariants
+  ) => Require(code, quantity, name, type, storeWildCard, allowedVariants, null);
+
+  /// <summary>Requires <paramref name="quantity"/> of an ingredient to advance this stage.
+  /// Accumulates across calls.</summary>
+  /// <param name="storeAs">The key the variant read from the paid stack's
+  /// <paramref name="storeWildCard"/> group is stored under for later <c>{key}</c> stages and
+  /// drops. Needed when that group and the key differ, as when a block's own variant group has the
+  /// paid item's group name; null stores it under <paramref name="storeWildCard"/>.</param>
+  public ConstructionStage Require(
+    string code,
+    int quantity,
     string? name = null,
     string type = "item",
     string? storeWildCard = null,
-    string[]? allowedVariants = null
+    string[]? allowedVariants = null,
+    string? storeAs = null
   ) {
     var ingredient = new JObject {
       ["type"] = type,
@@ -190,6 +208,8 @@ public sealed class ConstructionStage {
       ingredient["allowedVariants"] = new JArray(allowedVariants);
     if (storeWildCard != null)
       ingredient["storeWildCard"] = storeWildCard;
+    if (storeAs != null)
+      ingredient["storeAs"] = storeAs;
 
     _requireStacks ??= new JArray();
     _requireStacks.Add(ingredient);

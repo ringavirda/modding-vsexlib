@@ -753,7 +753,8 @@ public static class StructureBreaks
   /// wildcard, the allowed variant this stage pays it in.</summary>
   /// <param name="Pattern">The code with the stored keys filled, its wildcard kept.</param>
   /// <param name="Code">The code paid.</param>
-  /// <param name="Key">The key the ingredient stores, or null.</param>
+  /// <param name="Key">The variant group the ingredient reads, or null.</param>
+  /// <param name="Store">The key the ingredient stores the variant under, or null.</param>
   /// <param name="Variant">The variant paid for the wildcard, or null for an exact code.</param>
   /// <param name="Allowed">The ingredient's allowed variants; empty for an exact code.</param>
   private sealed record Offer(
@@ -762,6 +763,7 @@ public static class StructureBreaks
     EnumItemClass Type,
     int Quantity,
     string? Key,
+    string? Store,
     string? Variant,
     string[] Allowed
   )
@@ -819,7 +821,7 @@ public static class StructureBreaks
           stores["metal"] = "iron";
         }
         else
-          stores[offer.Key!] = offer.Variant!;
+          stores[offer.Store!] = offer.Variant!;
       if (i + 1 < rcc.Stages.Length)
         foreach (
           ExConstructionIngredient next in rcc.Stages[i + 1].RequireStacks ?? []
@@ -845,7 +847,7 @@ public static class StructureBreaks
         paid.Add(
           payment == Payment.CreativeWithCtrl
             ? (
-              offers[j].Key is { } key
+              offers[j].Store is { } key
               && rcc.StoredWildCards.TryGetValue(key, out string? seeded)
                 ? offers[j].In(seeded)
                 : offers[j].Pattern,
@@ -874,7 +876,7 @@ public static class StructureBreaks
     {
       string code = Filled(ing.Code.ToString(), rcc.StoredWildCards);
       if (
-        ing.StoreWildCard is { } key
+        ing.StoredKey is { } key
         && rcc.StoredWildCards.TryGetValue(key, out string? value)
       )
         code = code.Replace("*", value);
@@ -937,6 +939,7 @@ public static class StructureBreaks
             ing.Type,
             ing.Quantity,
             ing.StoreWildCard,
+            ing.StoredKey,
             null,
             []
           );
@@ -955,6 +958,7 @@ public static class StructureBreaks
           ing.Type,
           ing.Quantity,
           ing.StoreWildCard,
+          ing.StoredKey,
           variant,
           allowed
         );
@@ -1008,8 +1012,8 @@ public static class StructureBreaks
   {
     foreach (
       IGrouping<string, Offer> storing in offers
-        .Where(o => o.Key != null && o.Allowed.Distinct().Count() >= 2)
-        .GroupBy(o => o.Key!)
+        .Where(o => o.Store != null && o.Allowed.Distinct().Count() >= 2)
+        .GroupBy(o => o.Store!)
     )
     {
       Offer first = storing.First();

@@ -140,7 +140,7 @@ public class ExRightClickConstructable
       foreach ((string key, string value) in rcc.StoredWildCards)
         filled.FillPlaceHolder(key, value);
       filled.Resolve(Api.World, "construction stage of " + Block.Code);
-      ingredients.Add((filled, filled.StoreWildCard));
+      ingredients.Add((filled, filled.StoredKey));
     }
     if (
       ConstructionPayment.MixedVariant(

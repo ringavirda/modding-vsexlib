@@ -124,7 +124,7 @@ internal static class SetupConstruction {
         ingredient.StoreWildCard is { } key
         && stack.Collectible.Variant.TryGetValue(key, out string? variant)
       )
-        wanted[key] = variant;
+        wanted[ingredient.StoredKey!] = variant;
       stacks.Add(stack);
     }
     return stacks;
@@ -145,7 +145,7 @@ internal static class SetupConstruction {
         && c.Variant.TryGetValue(k, out string? v)
           ? v
           : null;
-      if (!Allows(ingredient.StoreWildCard, variant, wanted))
+      if (!Allows(ingredient.StoredKey, variant, wanted))
         continue;
       var stack = new ItemStack(c, ingredient.Quantity);
       if (ingredient.SatisfiesAsIngredient(stack, false))
