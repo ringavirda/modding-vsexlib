@@ -15,6 +15,23 @@ public sealed class RecorderAssemblerTests {
       ["pad"] = new string('x', padding),
     }.ToString(Newtonsoft.Json.Formatting.None);
 
+  // Fails when the cut is made plain, splitting a surrogate pair across two parts.
+  [Fact]
+  public void A_cut_never_lands_between_the_halves_of_a_surrogate_pair() {
+    string json =
+      new string('a', RecorderEntryPacket.MaxPartChars - 1)
+      + "\U0001F600"
+      + "tail";
+
+    var parts = RecorderEntryPacket.Split("id", 1, json);
+
+    Assert.Equal(2, parts.Count);
+    Assert.All(parts, p => Assert.Equal(2, p.Parts));
+    Assert.Equal(json, string.Concat(parts.Select(p => p.Json)));
+    Assert.False(char.IsHighSurrogate(parts[0].Json[^1]));
+    Assert.False(char.IsLowSurrogate(parts[1].Json[0]));
+  }
+
   [Fact]
   public void Split_cuts_at_the_part_limit_and_numbers_parts_from_zero() {
     string json = new('a', RecorderEntryPacket.MaxPartChars * 2 + 5);

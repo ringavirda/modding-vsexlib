@@ -125,22 +125,32 @@ internal static class RecorderHeaders {
     IReadOnlyCollection<string> family
   ) {
     var result = new JArray();
-    foreach (IAsset asset in api.Assets.GetMany("patches/") ?? [])
-      foreach (JToken token in PatchList(asset)) {
-        string file = (string?)token["file"] ?? "";
-        int colon = file.IndexOf(':');
-        string domain = colon < 0 ? "game" : file[..colon];
-        if (!family.Contains(domain))
-          continue;
+    foreach (IAsset asset in api.Assets.GetMany("patches/") ?? []) {
+      try {
+        foreach (JToken token in PatchList(asset)) {
+          string file = (string?)token["file"] ?? "";
+          int colon = file.IndexOf(':');
+          string domain = colon < 0 ? "game" : file[..colon];
+          if (!family.Contains(domain))
+            continue;
+          result.Add(
+            new JObject {
+              ["source"] = asset.Location.ToString(),
+              ["file"] = file,
+              ["op"] = token["op"],
+              ["path"] = token["path"],
+            }
+          );
+        }
+      } catch (Exception e) {
         result.Add(
           new JObject {
             ["source"] = asset.Location.ToString(),
-            ["file"] = file,
-            ["op"] = token["op"],
-            ["path"] = token["path"],
+            ["error"] = e.Message,
           }
         );
       }
+    }
     return result;
   }
 

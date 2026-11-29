@@ -62,29 +62,34 @@ internal sealed class RecorderEntryPacket {
   public string Json = string.Empty;
 
   /// <summary>Splits <paramref name="json"/> into packets of at most <see cref="MaxPartChars"/>
-  /// characters; an empty string gives one empty part.</summary>
+  /// characters, never cutting between the two halves of a surrogate pair; an empty string gives one empty
+  /// part.</summary>
   public static IReadOnlyList<RecorderEntryPacket> Split(
     string recordingId,
     int seq,
     string json
   ) {
-    int parts = Math.Max(1, (json.Length + MaxPartChars - 1) / MaxPartChars);
-    var packets = new List<RecorderEntryPacket>(parts);
-    for (int i = 0; i < parts; i++) {
-      int from = i * MaxPartChars;
+    var packets = new List<RecorderEntryPacket>();
+    int from = 0;
+    do {
+      int length = Math.Min(MaxPartChars, json.Length - from);
+      if (
+        from + length < json.Length
+        && char.IsHighSurrogate(json[from + length - 1])
+      )
+        length--;
       packets.Add(
         new RecorderEntryPacket {
           RecordingId = recordingId,
           Seq = seq,
-          Part = i,
-          Parts = parts,
-          Json = json.Substring(
-            from,
-            Math.Min(MaxPartChars, json.Length - from)
-          ),
+          Part = packets.Count,
+          Json = json.Substring(from, length),
         }
       );
-    }
+      from += length;
+    } while (from < json.Length);
+    foreach (RecorderEntryPacket packet in packets)
+      packet.Parts = packets.Count;
     return packets;
   }
 }
