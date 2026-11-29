@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using ExpandedLib.Recording;
+using Newtonsoft.Json.Linq;
+using NSubstitute;
+using Vintagestory.API.Common;
+using Vintagestory.API.Server;
+using Xunit;
+
+namespace ExpandedLib.Tests;
+
+/// <summary>Runs one harness recording and writes the mean main-thread cost of each entry kind to the file
+/// named by <c>EXLIB_RECORDER_COST_OUT</c>. Fails when a kind never appears in the recording.</summary>
+public sealed class RecorderCostProbe : IDisposable {
+  private const string OutVariable = "EXLIB_RECORDER_COST_OUT";
+  private const string DefaultOut =
+    "/home/fallen/src/modding-vsex/work/orders/0148-the-play-recorder-both-halves/out/recorder-cost.txt";
+  private const int Rounds = 5;
+
+  private static readonly string[] Kinds =
+  [
+    "action",
+    "client",
+    "shown",
+    "chat",
+    "mark",
+    "shot",
+    "schematic",
+    "header",
+  ];
+
+  private readonly RecorderRig _rig = new();
+
+  public void Dispose() => _rig.Dispose();
+
+  [Fact]
+  public void One_recording_writes_the_cost_of_every_kind() {
+    ((IServerWorldAccessor)_rig.World.Api.World).WorldName.Returns("Probe");
+    _rig.StartClient();
+    _rig.Begin();
+    var costs = Kinds.ToDictionary(k => k, _ => new List<double>());
+
+    for (int i = 0; i < Rounds; i++) {
+      var at = new Vintagestory.API.MathTools.BlockPos(102 + i, 63, 201);
+      _rig.Put(at, "iiex:anvil-iron", 41 + i);
+      _rig.RaisePlaced(at);
+      _rig.World.FireBlockEntityTicks(0.3f);
+      _rig.ClientClick(at);
+      _rig.RunCallbacks();
+      _rig.World.ClientApi.Event.ChatMessage +=
+        NSubstitute.Raise.Event<Vintagestory.API.Client.ChatLineDelegate>(
+          0,
+          "line " + i,
+          EnumChatType.Notification,
+          ""
+        );
+      _rig.System.Mark(_rig.Player, "probe " + i);
+      var started = System.Diagnostics.Stopwatch.StartNew();
+      RecorderHeaders.Build(_rig.World.Api, "all", DateTime.UtcNow);
+      costs["header"].Add(started.Elapsed.TotalMilliseconds);
+    }
+    _rig.System.Stop(_rig.Player);
+    string path = Assert.Single(_rig.Zips());
+
+    var (doc, _) = RecordingReader.Read(path);
+    foreach (JObject entry in doc.Entries)
+      if (
+        costs.TryGetValue((string)entry["kind"]!, out List<double>? list)
+        && entry["costMs"] != null
+      )
+        list.Add((double)entry["costMs"]!);
+
+    foreach (JObject entry in _rig.Entries())
+      if ((string?)entry["kind"] == "schematic")
+        costs["schematic"].Add((double)entry["costMs"]!);
+
+    string target = Environment.GetEnvironmentVariable(OutVariable)
+      is { Length: > 0 } set
+      ? set
+      : DefaultOut;
+    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+    File.WriteAllLines(
+      target,
+      Kinds.Select(k =>
+        costs[k].Count == 0
+          ? $"recorder cost {k} missing n=0"
+          : string.Create(
+            CultureInfo.InvariantCulture,
+            $"recorder cost {k} {costs[k].Average():0.000} n={costs[k].Count}"
+          )
+      )
+    );
+    foreach (string kind in Kinds)
+      Assert.NotEmpty(costs[kind]);
+  }
+}

@@ -215,6 +215,10 @@ internal sealed class PlayRecorderModSystem : ModSystem {
   /// <summary>Whether the client half is running.</summary>
   internal bool ClientRecordingActive => _clientRecording != null;
 
+  /// <summary>Whether the running client half is fed by a server half.</summary>
+  internal bool ClientRecordingHasServer =>
+    _clientRecording?.WithServer == true;
+
   public override void StartClientSide(ICoreClientAPI api) {
     _clientApi = api;
     _clientChannel = api
