@@ -19,7 +19,9 @@ public class PipeInfoPressureLangTests {
       language + ".json"
     );
     using var doc = JsonDocument.Parse(File.ReadAllText(path));
-    string line = doc.RootElement.GetProperty("pipe-info-pressure").GetString()!;
+    string line = doc
+      .RootElement.GetProperty("pipe-info-pressure")
+      .GetString()!;
 
     Assert.EndsWith("{0}", line);
   }
