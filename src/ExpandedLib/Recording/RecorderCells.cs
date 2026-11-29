@@ -29,6 +29,7 @@ internal sealed class RecorderCells
 
   private readonly IBlockAccessor accessor;
   private readonly RecorderPos origin;
+  private readonly Action<RecorderPos, int>? solidSeen;
   private readonly int[]? solid;
   private readonly int[]? fluid;
   private readonly Dictionary<RecorderPos, (int Solid, int Fluid)>? held;
@@ -40,14 +41,18 @@ internal sealed class RecorderCells
   /// <summary>Reads the box around <paramref name="origin"/>, x and z from -16 to +16 and y from -8 to +16, or
   /// holds nothing yet when <paramref name="touchedOnly"/>. A chunk that is not loaded reads as air until it is
   /// rebaselined.</summary>
+  /// <param name="solidSeen">Called with the cell and its block id for every solid layer cell this reads that
+  /// differs from the last read, the player's own cells and the first read included.</param>
   public RecorderCells(
     IBlockAccessor accessor,
     RecorderPos origin,
-    bool touchedOnly
+    bool touchedOnly,
+    Action<RecorderPos, int>? solidSeen = null
   )
   {
     this.accessor = accessor;
     this.origin = origin;
+    this.solidSeen = solidSeen;
     if (touchedOnly)
     {
       held = [];
@@ -73,7 +78,9 @@ internal sealed class RecorderCells
   {
     if (held == null || held.ContainsKey(at))
       return;
-    held[at] = (Id(at, Solid), Id(at, Fluid));
+    int id = Id(at, Solid);
+    held[at] = (id, Id(at, Fluid));
+    solidSeen?.Invoke(at, id);
     lock (gate)
       holding.Add((at.X >> 5, at.Y >> 5, at.Z >> 5));
   }
@@ -189,6 +196,8 @@ internal sealed class RecorderCells
           int ns = chunk.UnpackAndReadBlock(index, Solid);
           int nf = chunk.UnpackAndReadBlock(index, Fluid);
           held[at] = (ns, nf);
+          if (ns != s)
+            solidSeen?.Invoke(at, ns);
           Report(at, s, f, ns, nf, own, changes);
         }
       return true;
@@ -214,6 +223,8 @@ internal sealed class RecorderCells
         continue;
       solid[cell] = ns;
       fluid[cell] = nf;
+      if (ns != s)
+        solidSeen?.Invoke(at, ns);
       Report(at, s, f, ns, nf, own, changes);
     }
     return true;

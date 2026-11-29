@@ -5,10 +5,13 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Helpers;
+using ExpandedLib.Networks;
 using ExpandedLib.Recording;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Xunit;
 
@@ -40,7 +43,41 @@ public sealed class RecorderCostProbe : IDisposable
     "inventory",
     "blocks",
     "items",
+    "tree",
+    "networks",
   ];
+
+  private sealed class TreeEntity : BlockEntity
+  {
+    public int Notch;
+
+    public override void ToTreeAttributes(ITreeAttribute tree) =>
+      tree.SetInt("notch", Notch);
+  }
+
+  private sealed class SpeedNetwork(BlockNetworkModSystem system)
+    : BlockNetwork(system),
+      IRecordedRun
+  {
+    public override string NetworkType => "speedy";
+
+    public float SpeedRadS { get; set; }
+
+    public float TorqueNm => SpeedRadS * 2;
+
+    public override void OnTick(
+      IBlockAccessor blockAccessor,
+      float dt,
+      BlockNetworkModSystem manager
+    ) { }
+
+    public override void OnMerge(BlockNetwork other, IBlockAccessor world) { }
+
+    public override void OnSplitFragment(
+      BlockNetwork original,
+      IBlockAccessor world
+    ) { }
+  }
 
   private sealed class Source : IPlacingProjection
   {
@@ -61,6 +98,18 @@ public sealed class RecorderCostProbe : IDisposable
     _rig.World.Mods.Register(_rig.System);
     var source = new Source();
     _rig.System.Projections.Add(source);
+    var chunk = Vintagestory.Server.ServerChunk.CreateNew(
+      new Vintagestory.Common.ChunkDataPool(32, null)
+    );
+    _rig.BackChunk(3, 2, 6, chunk);
+    var wheel = new TreeEntity();
+    Block wheelBlock = _rig.Put(new BlockPos(110, 63, 205), "exlib:wheel", 60);
+    wheelBlock.EntityClass = "TreeEntity";
+    _rig.World.Place(new BlockPos(110, 63, 205), wheelBlock, wheel);
+    _rig.World.RegisterNetwork("speedy", sys => new SpeedNetwork(sys));
+    _rig.World.PlaceNode(new BlockPos(111, 63, 205), "speedy", "ew", 61);
+    var run = (SpeedNetwork)_rig.World.NetworkAt(new BlockPos(111, 63, 205))!;
+    run.SpeedRadS = 1f;
     _rig.Begin();
     Item ore = _rig.World.RegisterItem("game:ore-iron");
     var costs = Kinds.ToDictionary(k => k, _ => new List<double>());
@@ -103,15 +152,13 @@ public sealed class RecorderCostProbe : IDisposable
       hotbar[i].Itemstack = new ItemStack(ore, 1 + i);
       hotbar[i].MarkDirty();
       for (int cell = 0; cell < 64; cell++)
-        _rig.PutFluid(
-          new Vintagestory.API.MathTools.BlockPos(
-            96 + cell % 21,
-            64 + i,
-            192 + cell / 21
-          ),
-          "game:water-still-7",
+        chunk.Data.SetFluid(
+          (i * 32 + cell / 21) * 32 + cell % 21,
           900
         );
+      _rig.PutFluid(new BlockPos(96, 64, 192), "game:water-still-7", 900);
+      wheel.Notch = i + 1;
+      run.SpeedRadS *= 1.1f;
       _rig.Dirty(RecorderRig.Origin);
       var water = _rig.ItemEntity(
         101.5,
@@ -123,7 +170,7 @@ public sealed class RecorderCostProbe : IDisposable
       );
       _rig.RaiseSpawned(water);
       _rig.RaiseDespawned(water, EnumDespawnReason.PickedUp);
-      _rig.Pass();
+      _rig.Pass(10);
       _rig.World.FireBlockEntityTicks(0.3f);
       var started = System.Diagnostics.Stopwatch.StartNew();
       RecorderHeaders.Build(

@@ -77,6 +77,9 @@ internal sealed class ServerRecording
   private RecorderInventory? inventoryState;
   private RecorderCells? cells;
   private RecorderItems? items;
+  private RecorderTreeDiff? trees;
+  private RecorderNetworkSampler? networkSampler;
+  private int passes;
   private readonly RecorderCaps caps = new();
   private readonly HashSet<RecorderPos> ownSincePass = [];
   private double scanSumMs;
@@ -192,8 +195,12 @@ internal sealed class ServerRecording
     using var scope = new WorkScope(this);
     if (pendingUse != null)
       ownSincePass.Add(Absolute(pendingUse.Selection.Position));
+    passes++;
     bool wrote = ReadBlocks();
     wrote |= ReadItems();
+    wrote |= ReadTrees();
+    if (passes % 10 == 0)
+      wrote |= ReadNetworks();
     ownSincePass.Clear();
     if (wrote)
       return;
@@ -242,6 +249,24 @@ internal sealed class ServerRecording
     if (items?.Drain(caps.Items) is not { } fields)
       return false;
     SendFields("items", fields, Now, timer);
+    return true;
+  }
+
+  private bool ReadTrees()
+  {
+    var timer = Stopwatch.StartNew();
+    if (trees?.Sample(passes) is not { } fields)
+      return false;
+    SendFields("tree", fields, Now, timer);
+    return true;
+  }
+
+  private bool ReadNetworks()
+  {
+    var timer = Stopwatch.StartNew();
+    if (networkSampler?.Sample(caps.Networks) is not { } fields)
+      return false;
+    SendFields("networks", fields, Now, timer);
     return true;
   }
 
@@ -362,10 +387,17 @@ internal sealed class ServerRecording
     header["inventory"] = RecorderInventory.State(Player, api.World);
     eatingHook = new RecorderEating(Player.Entity, inventoryState.Ate);
     Player.Entity.AddBehavior(eatingHook);
+    trees = new RecorderTreeDiff(api, Origin, caps);
     cells = new RecorderCells(
       api.World.BlockAccessor,
       Origin,
-      Choice == "touched"
+      Choice == "touched",
+      trees.Seen
+    );
+    networkSampler = new RecorderNetworkSampler(
+      api,
+      Choice == "touched" ? Touched.Contains : cells.InBox,
+      () => trees.Entities
     );
     if (Choice == "all")
       items = new RecorderItems(Origin, schematic.Contains);
@@ -636,6 +668,7 @@ internal sealed class ServerRecording
     using var scope = new WorkScope(this);
     ownSincePass.Add(Absolute(pos));
     Touch(pos);
+    trees?.Rebaseline(Absolute(pos));
     var entry = Entry("action");
     entry["step"] = step;
     entry["selection"] = Selection(sel);

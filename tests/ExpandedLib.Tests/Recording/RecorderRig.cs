@@ -74,6 +74,11 @@ internal sealed class RecorderRig : IDisposable
     return _chunks[(cx, cy, cz)] = chunk;
   }
 
+  /// <summary>Makes <paramref name="chunk"/> the one the world's accessor answers for chunk coordinate
+  /// (<paramref name="cx"/>, <paramref name="cy"/>, <paramref name="cz"/>), in place of the substitute.</summary>
+  public void BackChunk(int cx, int cy, int cz, IWorldChunk chunk) =>
+    _chunks[(cx, cy, cz)] = chunk;
+
   /// <summary>Raises the game's <c>ChunkDirty</c> for the chunk holding <paramref name="pos"/>.</summary>
   public void Dirty(
     BlockPos pos,

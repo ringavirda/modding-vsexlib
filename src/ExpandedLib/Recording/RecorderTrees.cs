@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -30,6 +31,48 @@ internal static class RecorderTrees
       result["treeError"] = e.Message;
     }
     return result;
+  }
+
+  /// <summary>The block entity at <paramref name="pos"/> as its leaves: each leaf's path, the tree's own keys joined
+  /// with <c>/</c>, to its JSON text. An array is one leaf, written whole.</summary>
+  /// <returns>Null when the cell has no block entity or reading it threw.</returns>
+  public static Dictionary<string, string>? Flat(
+    IBlockAccessor accessor,
+    BlockPos pos
+  )
+  {
+    BlockEntity? be = accessor.GetBlockEntity(pos);
+    if (be == null)
+      return null;
+    try
+    {
+      var tree = new TreeAttribute();
+      be.ToTreeAttributes(tree);
+      var leaves = new Dictionary<string, string>();
+      Leaves(JToken.Parse(tree.ToJsonToken()), "", leaves);
+      return leaves;
+    }
+    catch (Exception)
+    {
+      return null;
+    }
+  }
+
+  private static void Leaves(
+    JToken token,
+    string path,
+    Dictionary<string, string> into
+  )
+  {
+    if (token is JObject obj)
+      foreach (JProperty property in obj.Properties())
+        Leaves(
+          property.Value,
+          path.Length == 0 ? property.Name : path + "/" + property.Name,
+          into
+        );
+    else
+      into[path] = token.ToString(Newtonsoft.Json.Formatting.None);
   }
 }
 #endif
