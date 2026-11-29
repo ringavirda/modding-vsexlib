@@ -405,16 +405,19 @@ public class ExRightClickConstruction {
       dsc.AppendLine(
         Lang.Get(ExlibLang.ConstructionInfoTool, ToolKindName(next.Tool))
       );
-    if (OffHandName(next) is { } offHand)
+    if (OffHandName(api.World, next) is { } offHand)
       dsc.AppendLine(Lang.Get(ExlibLang.ConstructionInfoOffhand, offHand));
   }
 
   // The off-hand tool a stage wants by kind name: its own, else the hammer of a chisel stage.
-  private string? OffHandName(ExConstructionStage stage) =>
-    stage.OffHandTool != null ? ToolKindName(stage.OffHandTool)
+  internal static string? OffHandName(
+    IWorldAccessor world,
+    ExConstructionStage stage
+  ) =>
+    stage.OffHandTool != null ? ToolKindName(world, stage.OffHandTool)
     : stage.Tool != null
-    && ToolCollectibles(stage.Tool).Any(c => c.Tool == EnumTool.Chisel)
-      ? ToolKindName(HammerPattern)
+    && ToolCollectibles(world, stage.Tool).Any(c => c.Tool == EnumTool.Chisel)
+      ? ToolKindName(world, HammerPattern)
     : null;
 
   /// <summary>The shape elements completed so far, as "elem/*" selectors for the tesselator.</summary>
