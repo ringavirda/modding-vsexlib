@@ -8,7 +8,7 @@ namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>
 /// An overrunning 1:1 coupling between two "mpshaft" runs: locked while the driver side is not behind the driven side,
-/// slipping at 0.8 of <c>MpOverrunCapNm</c>, catching a driven side it engages onto at <see cref="CatchTorque"/>.
+/// overload slipping at 0.8 of <c>MpOverrunCapNm</c>, catching a driven side it engages onto at <see cref="CatchTorque"/>.
 /// Ports 0 and 1 take <c>sense</c> 1, -1 or <c>"line"</c> (<see cref="TakesLine"/>); thrown flag and driver are saved.
 /// </summary>
 [BlockEntityBehaviorRegister]

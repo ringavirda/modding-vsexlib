@@ -465,6 +465,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           )
         ) {
           _slipping.Remove(link);
+          _catch.Remove(link);
           _catching.Add(link);
           _jointsStale = true;
         }
@@ -547,6 +548,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (fresh)
         coupling.Carried = true;
       _slipping.Remove(link);
+      _catch.Remove(link);
       _jointsStale = true;
     }
   }
@@ -759,6 +761,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     foreach (var link in _slipping.Keys.ToList())
       if (!_built.TryGetValue(link, out bool engaged) || !engaged)
         _slipping.Remove(link);
+    foreach (var link in _catch.Keys.ToList())
+      if (!_built.ContainsKey(link))
+        _catch.Remove(link);
     var entering = new List<(IMpEnergyLink Link, float Delta)>();
     foreach (var (link, engaged) in _built)
       if (
@@ -785,8 +790,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         !link.Freewheels(MathF.Sign(delta))
         && link.SlipTorque(delta) > 0f
         && link.CatchTorque(delta, driven, bound) == 0f
-      )
+      ) {
         _slipping.Remove(link);
+        _catch.Remove(link);
+      }
       else
         _catch[link] = (driven, bound);
     }
@@ -794,8 +801,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     var rebuilt = new MpShaftStore();
     rebuilt.TakeLoose(Store, NodeKeys);
     foreach (var refused in MpShaftJoints.Apply(rebuilt, joints))
-      if (refused.Link != null)
+      if (refused.Link != null) {
         _slipping[refused.Link] = 1;
+        _catch.Remove(refused.Link);
+      }
     rebuilt.Settle(apart);
     Store = rebuilt;
     _edgesSolved = 0;

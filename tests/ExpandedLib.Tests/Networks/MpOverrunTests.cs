@@ -195,7 +195,7 @@ public class MpOverrunTests {
     Assert.Equal(13.6f, carriedKNm, 0.1f);
   }
 
-  private sealed class Strong(float inertia, float ratingNm)
+  private sealed class Strong(float inertia, float ratingNm, float? acrossNm = null)
     : BlockEntity,
       IMpEnergyStorage,
       IMpEnergyProducer,
@@ -209,6 +209,8 @@ public class MpOverrunTests {
     public MpShaftSize Size => MpShaftSize.Line;
 
     public float RatingNm => ratingNm;
+
+    public float RatingAcross(BlockFacing face) => acrossNm ?? ratingNm;
 
     public float StandingNm => 0f;
 
@@ -322,6 +324,62 @@ public class MpOverrunTests {
     Assert.Equal(carriedNm, Run(w).CarriedNm(H), carriedNm * 0.01f);
   }
 
+  private static readonly BlockPos B = new(3, 0, 3);
+  private static readonly BlockPos Q = new(4, 0, 3);
+  private static readonly BlockPos R = new(2, 0, 3);
+
+  // A driver chain at A, C and E, the coupling at H, a segment at G rated 1000 (and acrossNm over its north face), a geared link at R taking the coupling's side as its input, a segment at B rated bRatingNm, and a body rated 150 with standing 50 at Q.
+  private static (TestWorld World, Strong Driver) BoundedDriven(
+    float ratio,
+    float bRatingNm,
+    float acrossNm
+  ) {
+    var w = new TestWorld();
+    w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
+    var a = new Strong(100f, 0f) { Drive = 100f };
+    var c = new Strong(1f, 0f);
+    var e = new Strong(1f, 0f);
+    var host = new Host();
+    var g = new Strong(1f, 1000f, acrossNm);
+    var gear = new Geared(ratio);
+    var b = new Strong(1f, bRatingNm);
+    var body = new Body(100f, 50f, 150f);
+    Put(w, A, a, new CellMember(a, "s"));
+    Put(w, C, c, new CellMember(c, "ns"));
+    Put(w, E, e, new CellMember(e, "ne"));
+    Put(w, H, host, new LinkMember(host));
+    Put(w, G, g, new CellMember(g, "ne"));
+    Put(w, R, gear, new EastWestLink(gear));
+    Put(w, B, b, new CellMember(b, "we"));
+    Put(w, Q, body, new CellMember(body, "w"));
+    var coupling = new BEBehaviorMpOverrun(host);
+    coupling.Connect(NodeKey.Port(H, 0), NodeKey.Port(H, 1));
+    host.Behaviors.Add(coupling);
+    coupling.Thrown = true;
+    Tick(w, 10);
+    coupling.Thrown = false;
+    Tick(w);
+    return (w, a);
+  }
+
+  // Fails when a rating beyond a geared link on the driven side is not taken by the walk's n / ratio (ratio 2 bounds a 100 N*m segment at 50, not 200; ratio 0.5 a 300 N*m one at 600, not 150), when the pulse there is not reflected the same way (200 and 800), or when a joint face rating under its segment's is left out of the bound (120, not 400).
+  [Theory]
+  [InlineData(2f, 0f, 1000f, 200f)]
+  [InlineData(2f, 100f, 1000f, 50f)]
+  [InlineData(0.5f, 0f, 1000f, 800f)]
+  [InlineData(0.5f, 300f, 1000f, 600f)]
+  [InlineData(1f, 0f, 120f, 120f)]
+  public void A_catch_is_bounded_through_a_geared_link_on_the_driven_side(
+    float ratio,
+    float bRatingNm,
+    float acrossNm,
+    float carriedNm
+  ) {
+    var (w, _) = BoundedDriven(ratio, bRatingNm, acrossNm);
+
+    Assert.Equal(carriedNm, Run(w).CarriedNm(H), carriedNm * 0.01f);
+  }
+
   // Fails when a coupling engaged onto a side with nothing to drive enters a catch that carries nothing: the driven side never comes up.
   [Fact]
   public void A_coupling_engaged_onto_nothing_joins_by_momentum() {
@@ -332,7 +390,69 @@ public class MpOverrunTests {
     Assert.False(coupling.Overrunning);
   }
 
-  // Fails when a catch outlives its lock: a coupling overloaded after it caught then slips at its pulse instead of 0.8 of the cap.
+  private sealed class Bypass : BlockEntity, IMpEnergyLink {
+    public bool Closed { get; set; }
+
+    public NodeKey From => NodeKey.Port(Pos, 0);
+
+    public NodeKey To => NodeKey.Port(Pos, 1);
+
+    public float Ratio => 2f;
+
+    public int Sign => 1;
+
+    public float CapNm => 1e9f;
+
+    public float Efficiency => 1f;
+
+    public bool Engaged => Closed;
+  }
+
+  private sealed class NorthEastLink : BEBehaviorNetworkMember, INetworkMember {
+    public NorthEastLink(BlockEntity be)
+      : base(be) {
+      NetworkType = "mpshaft";
+      DeclareConnectors("ne");
+    }
+
+    IReadOnlyList<byte> INetworkMember.Slots(
+      IBlockAccessor world,
+      BlockPos pos
+    ) => [NodeKey.PortBase, NodeKey.PortBase + 1];
+
+    IEnumerable<NodeCrossing> INetworkMember.Crossings(
+      IBlockAccessor world,
+      NodeKey key
+    ) {
+      yield return new NodeCrossing(
+        key.Slot == NodeKey.PortBase ? BlockFacing.NORTH : BlockFacing.EAST
+      );
+    }
+  }
+
+  // Fails when a catch outlives its lock into a ring refusal: a coupling that caught, locked and is then refused by a ratio-2 bypass closing a ring slips at its pulse (400) instead of 0.8 of the cap. Mutation: the catch left in place at the relock.
+  [Fact]
+  public void A_caught_coupling_refused_at_a_ring_slips_at_point_eight_of_cap() {
+    var (w, driver, _, _) = Engaged(new Body(100f, 50f, 150f));
+    for (
+      int i = 0;
+      i < 20 && MathF.Abs(SpeedAt(w, A) - SpeedAt(w, D)) > 0.01f;
+      i++
+    )
+      Tick(w);
+    Tick(w, 2);
+    var bypass = new Bypass();
+    Put(w, new BlockPos(0, 0, 1), bypass, new NorthEastLink(bypass));
+    Tick(w);
+
+    bypass.Closed = true;
+    driver.Drive = 40000f;
+    Tick(w);
+
+    Assert.Equal(13600f, Run(w).CarriedNm(F), 136f);
+  }
+
+  // Fails when a coupling overloaded after it caught slips at its pulse instead of 0.8 of the cap. Mutation: the catch left in place when ReleaseOverCap releases the link.
   [Fact]
   public void A_caught_coupling_overloaded_after_it_locks_slips_at_point_eight_of_cap() {
     var (w, driver, _, _) = Engaged(new Body(100f, 50f, 150f));
