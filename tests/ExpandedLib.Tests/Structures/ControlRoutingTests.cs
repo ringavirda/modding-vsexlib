@@ -254,6 +254,35 @@ public class ControlRoutingTests
     Assert.Null(scene.Principal.StartSelection);
   }
 
+  // Fails when the TakesHeldBlock ask is skipped.
+  [Fact]
+  public void Filler_ForwardsTakenBlock()
+  {
+    using var scene = new Scene(takes: true);
+    scene.FillerEntity.AllowAttach = true;
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null);
+
+    Assert.True(handled);
+    Assert.Equal("body", scene.Principal.Ran);
+    Assert.Equal(CellPos, scene.Principal.StartCell);
+  }
+
+  // Fails when the default of TakesHeldBlock is true.
+  [Fact]
+  public void Filler_KeepsPlacingOtherwise()
+  {
+    using var scene = new Scene();
+    scene.FillerEntity.AllowAttach = true;
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null);
+
+    Assert.False(handled);
+    Assert.Null(scene.Principal.StartSelection);
+  }
+
   #endregion
 
   #region Fixture
@@ -277,7 +306,7 @@ public class ControlRoutingTests
       TestBlocks.Configure(new Block(), "test:brick", 51)
     );
 
-    public Scene(bool withBody = true)
+    public Scene(bool withBody = true, bool takes = false)
     {
       var router = new ControlRouter()
         .On("anvil", held => held == null, c => Ran(c, "anvil"))
@@ -289,7 +318,7 @@ public class ControlRoutingTests
       if (withBody)
         router.OnBody(c => Ran(c, "body"));
       PrincipalBlock = TestBlocks.Configure(
-        new RoutedBlock(router),
+        takes ? new TakingBlock(router) : new RoutedBlock(router),
         "test:routed",
         50
       );
@@ -334,7 +363,7 @@ public class ControlRoutingTests
     public void Dispose() => TestWorld.Dispose();
   }
 
-  private sealed class RoutedBlock(ControlRouter router)
+  private class RoutedBlock(ControlRouter router)
     : Block,
       IFillerInteractionTarget
   {
@@ -395,6 +424,17 @@ public class ControlRoutingTests
       Target!.HelpSelection = principalSel;
       return [];
     }
+  }
+
+  private sealed class TakingBlock(ControlRouter router)
+    : RoutedBlock(router),
+      IFillerInteractionTarget
+  {
+    public bool TakesHeldBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockPos clickedCell
+    ) => true;
   }
 
   private sealed class RoutedPrincipal : BlockEntity, IControlStates
