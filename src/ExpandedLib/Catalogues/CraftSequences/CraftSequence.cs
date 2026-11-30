@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Catalogues;
@@ -206,6 +207,11 @@ public sealed record CraftSequenceSet(
               $"{machine}: a step of '{recipe}' names a 'uses' that is not a list";
             return false;
           }
+          if (stepNode["uses"].AsArray().Any(u => u.Token?.Type != JTokenType.String)) {
+            error =
+              $"{machine}: a step of '{recipe}' names a 'uses' entry that is not a string";
+            return false;
+          }
           uses = [.. stepNode["uses"].AsArray().Select(u => u.AsString(""))];
           if (uses.Any(string.IsNullOrWhiteSpace)) {
             error =
@@ -216,6 +222,14 @@ public sealed record CraftSequenceSet(
         string? draws = Blank(stepNode["draws"].AsString(""));
         if (stepNode["draws"].Exists && draws == null) {
           error = $"{machine}: a step of '{recipe}' names a blank 'draws'";
+          return false;
+        }
+        if (
+          stepNode["cuts"].Exists
+          && stepNode["cuts"].Token?.Type != JTokenType.Boolean
+        ) {
+          error =
+            $"{machine}: a step of '{recipe}' names a 'cuts' that is not true or false";
           return false;
         }
         steps.Add(

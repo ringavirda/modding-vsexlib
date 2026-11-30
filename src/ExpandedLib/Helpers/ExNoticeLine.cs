@@ -19,6 +19,9 @@ internal sealed class ExNoticeLine {
     _setAtMs = nowMs;
   }
 
+  /// <summary>Removes the showing line.</summary>
+  internal void Clear() => _text = null;
+
   /// <summary>The line to draw at <paramref name="nowMs"/>, null when none was set or it has run out.</summary>
   internal string? TextAt(long nowMs) =>
     _text != null && nowMs - _setAtMs < ShownMs ? _text : null;
