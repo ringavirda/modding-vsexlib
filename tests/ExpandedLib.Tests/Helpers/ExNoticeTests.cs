@@ -1,6 +1,7 @@
 using ExpandedLib.Helpers;
 using ExpandedLib.Testing;
 using NSubstitute;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Xunit;
 
@@ -55,5 +56,31 @@ public class ExNoticeTests {
 
     Assert.Equal("text", line.TextAt(1000 + ExNoticeLine.ShownMs - 1));
     Assert.Null(line.TextAt(1000 + ExNoticeLine.ShownMs));
+  }
+
+  // Fails when StartClientSide does not subscribe to InGameError.
+  [Fact]
+  public void A_game_error_clears_the_notice_line() {
+    var (world, system) = Started();
+    ExNotice.Show(world.ClientApi, "a", "Next: saw");
+
+    world.ClientApi.Event.InGameError += Raise.Event<IngameErrorDelegate>(
+      new object(),
+      "wrongtool",
+      "Wrong tool"
+    );
+
+    Assert.Null(system.Line.TextAt(0));
+  }
+
+  // Fails when Show does not blank the game's error line.
+  [Fact]
+  public void Show_blanks_the_game_error_line_and_keeps_its_own() {
+    var (world, system) = Started();
+
+    ExNotice.Show(world.ClientApi, "a", "Next: saw");
+
+    world.ClientApi.Received().TriggerIngameError(system, "", "");
+    Assert.Equal("Next: saw", system.Line.TextAt(0));
   }
 }
