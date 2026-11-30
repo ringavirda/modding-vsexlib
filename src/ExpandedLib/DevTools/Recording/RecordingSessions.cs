@@ -122,6 +122,38 @@ internal sealed class RecordingSessions : IDisposable
       }
   }
 
+  /// <summary>The first non-null <see cref="IRecordingSession.AnimatedAt"/> of the open sessions.</summary>
+  /// <returns>The position to sample; <paramref name="looked"/> when no session answers.</returns>
+  public BlockPos AnimatedAt(BlockPos looked)
+  {
+    foreach (IRecordingSession session in open.ToArray())
+      try
+      {
+        if (session.AnimatedAt(looked) is { } at)
+          return at;
+      }
+      catch (Exception e)
+      {
+        Drop(session, e);
+      }
+    return looked;
+  }
+
+  /// <summary>Calls <see cref="IRecordingSession.PoseAt"/> on every open session, in the order they
+  /// opened.</summary>
+  public void PoseAt(BlockPos pos, JObject into)
+  {
+    foreach (IRecordingSession session in open.ToArray())
+      try
+      {
+        session.PoseAt(pos, into);
+      }
+      catch (Exception e)
+      {
+        Drop(session, e);
+      }
+  }
+
   /// <summary>Disposes every open session; a session that throws is logged. Safe to call again.</summary>
   public void Dispose()
   {

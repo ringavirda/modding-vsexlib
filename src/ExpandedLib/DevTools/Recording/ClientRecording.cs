@@ -46,6 +46,16 @@ internal sealed class ClientRecording : IDisposable
     public void Dispose() => owner.working = outer;
   }
 
+  private sealed class Burst(int number, long startedAt, BlockPos at)
+  {
+    public int Number => number;
+    public long StartedAt => startedAt;
+    public BlockPos At => at;
+    public long NextSampleAt = RecorderMotion.SampleEveryMs;
+    public int ShotsTaken;
+    public JObject? Last;
+  }
+
   private sealed class FrameRenderer(ClientRecording owner) : IRenderer
   {
     public double RenderOrder => 1;
@@ -134,6 +144,11 @@ internal sealed class ClientRecording : IDisposable
   private bool open = true;
   private bool finished;
   private int marks;
+  private bool observing;
+  private Burst? burst;
+  private int bursts;
+  private int burstShots;
+  private bool shotsCapNoted;
   private int crashing;
   private bool unhooked;
 
@@ -200,6 +215,13 @@ internal sealed class ClientRecording : IDisposable
     );
   }
 
+  /// <summary>Whether a right click and a mark start a motion burst. Only the size measurement turns it
+  /// off.</summary>
+  internal bool Bursts { get; set; } = true;
+
+  /// <summary>The burst pictures one recording takes before samples go on without them.</summary>
+  internal int BurstShotCap { get; set; } = RecorderMotion.BurstShotCap;
+
   /// <summary>Raised when a screenshot or observation after a click throws; the recording is not usable
   /// after.</summary>
   public event Action<Exception>? Failed;
@@ -265,7 +287,10 @@ internal sealed class ClientRecording : IDisposable
     }
     RequestShot();
     if (capi.World.Player?.CurrentBlockSelection is { } sel)
+    {
       AddClientCopy(sel);
+      StartBurst(sel.Position);
+    }
     return n;
   }
 
@@ -478,6 +503,7 @@ internal sealed class ClientRecording : IDisposable
     {
       using var scope = new WorkScope(this);
       sessions.Tick();
+      AdvanceBurst();
     }
     catch (Exception e)
     {
@@ -491,11 +517,130 @@ internal sealed class ClientRecording : IDisposable
       return;
     if (capi.World.Player?.CurrentBlockSelection?.Clone() is not { } sel)
       return;
+    if (observing)
+      return;
+    observing = true;
     capi.Event.RegisterCallback(_ => Observe(sel), ShotDelayMs);
+    if (e.Button == EnumMouseButton.Right && open)
+      StartBurst(sel.Position);
+  }
+
+  private void StartBurst(BlockPos looked)
+  {
+    burst = null;
+    if (!Bursts)
+      return;
+    try
+    {
+      var timer = Stopwatch.StartNew();
+      using var scope = new WorkScope(this);
+      BlockPos at = sessions.AnimatedAt(looked);
+      if (SampleBlock(at) is not { } sample)
+        return;
+      var started = new Burst(++bursts, Now, at);
+      burst = started;
+      WriteSample(started, 0, sample, timer);
+    }
+    catch (Exception e)
+    {
+      Failed?.Invoke(e);
+    }
+  }
+
+  private void AdvanceBurst()
+  {
+    if (burst is not { } running)
+      return;
+    long at = Now - running.StartedAt;
+    bool sampleDue = at >= running.NextSampleAt;
+    bool shotDue =
+      running.ShotsTaken < RecorderMotion.ShotAtMs.Length
+      && at >= RecorderMotion.ShotAtMs[running.ShotsTaken];
+    if (!sampleDue && !shotDue)
+      return;
+    var timer = Stopwatch.StartNew();
+    if (SampleBlock(running.At) is not { } sample)
+    {
+      burst = null;
+      return;
+    }
+    if (sampleDue)
+    {
+      WriteSample(running, at, sample, timer);
+      running.NextSampleAt =
+        (at / RecorderMotion.SampleEveryMs + 1) * RecorderMotion.SampleEveryMs;
+    }
+    while (
+      running.ShotsTaken < RecorderMotion.ShotAtMs.Length
+      && at >= RecorderMotion.ShotAtMs[running.ShotsTaken]
+    )
+    {
+      running.ShotsTaken++;
+      TakeBurstShot(running);
+    }
+    if (at >= RecorderMotion.BurstMs)
+      burst = null;
+  }
+
+  // Null when the block at pos has neither an animator nor a pose to report.
+  private JObject? SampleBlock(BlockPos at)
+  {
+    IBlockAccessor blocks = capi.World.BlockAccessor;
+    AnimatorBase? animator = RecorderMotion.AnimatorAt(blocks, at);
+    var pose = new JObject();
+    sessions.PoseAt(at, pose);
+    if (animator == null && pose.Count == 0)
+      return null;
+    var sample = new JObject
+    {
+      ["abs"] = new JArray(at.X, at.Y, at.Z),
+      ["block"] = blocks.GetBlock(at)?.Code?.ToString(),
+      ["clips"] = animator != null ? RecorderMotion.Clips(animator) : [],
+    };
+    if (pose.Count > 0)
+      sample["pose"] = pose;
+    return sample;
+  }
+
+  private void WriteSample(
+    Burst running,
+    long at,
+    JObject sample,
+    Stopwatch timer
+  )
+  {
+    if (JToken.DeepEquals(sample, running.Last))
+      return;
+    running.Last = sample;
+    var entry = Entry("motion");
+    entry["burst"] = running.Number;
+    entry["at"] = at;
+    foreach (JProperty field in sample.Properties())
+      entry[field.Name] = field.Value.DeepClone();
+    Add(entry, timer);
+  }
+
+  private void TakeBurstShot(Burst running)
+  {
+    if (burstShots < BurstShotCap)
+    {
+      burstShots++;
+      RequestShot(running.Number);
+      return;
+    }
+    if (shotsCapNoted)
+      return;
+    shotsCapNoted = true;
+    var timer = Stopwatch.StartNew();
+    var entry = Entry("motion");
+    entry["burst"] = running.Number;
+    entry["shotsCapped"] = true;
+    Add(entry, timer);
   }
 
   private void Observe(BlockSelection sel)
   {
+    observing = false;
     if (!open)
       return;
     try
@@ -568,7 +713,7 @@ internal sealed class ClientRecording : IDisposable
     Add(entry, timer);
   }
 
-  private void RequestShot()
+  private void RequestShot(int inBurst = 0)
   {
     long requestedAt = capi.World.ElapsedMilliseconds - startMs;
     int ticket;
@@ -579,13 +724,14 @@ internal sealed class ClientRecording : IDisposable
     }
     shots.Request(
       (bytes, error, offThreadMs) =>
-        OnShot(ticket, requestedAt, bytes, error, offThreadMs)
+        OnShot(ticket, requestedAt, inBurst, bytes, error, offThreadMs)
     );
   }
 
   private void OnShot(
     int ticket,
     long requestedAt,
+    int inBurst,
     byte[]? bytes,
     string? error,
     double offThreadMs
@@ -598,6 +744,8 @@ internal sealed class ClientRecording : IDisposable
       ["t"] = requestedAt,
       ["offThreadMs"] = Math.Round(offThreadMs, 3),
     };
+    if (inBurst > 0)
+      entry["burst"] = inBurst;
     int number;
     lock (gate)
     {

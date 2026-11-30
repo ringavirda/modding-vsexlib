@@ -289,12 +289,16 @@ internal sealed class RecorderRig : IDisposable
     _callbacks.Clear();
   }
 
-  /// <summary>Aims the client player at <paramref name="pos"/> and releases the left mouse button.</summary>
-  public void ClientClick(BlockPos pos)
+  /// <summary>Aims the client player at <paramref name="pos"/> and releases a mouse button, the left by
+  /// default.</summary>
+  public void ClientClick(
+    BlockPos pos,
+    EnumMouseButton button = EnumMouseButton.Left
+  )
   {
     World.ClientApi.World.Player.CurrentBlockSelection.Returns(Sel(pos));
     World.ClientApi.Event.MouseUp += Raise.Event<MouseEventDelegate>(
-      new MouseEvent(0, 0, 0, 0, EnumMouseButton.Left, 0)
+      new MouseEvent(0, 0, 0, 0, button, 0)
     );
   }
 
@@ -328,6 +332,9 @@ internal sealed class FakeShots : IShotSource
   /// <summary>Whether requests wait for <see cref="Release"/>.</summary>
   public bool Holds { get; set; }
 
+  /// <summary>The size of each picture, in bytes; incompressible when above one.</summary>
+  public int PictureBytes { get; set; } = 1;
+
   /// <summary>The off-thread time each picture reports, in milliseconds.</summary>
   public double OffThreadMs { get; set; } = 2.5;
 
@@ -336,7 +343,13 @@ internal sealed class FakeShots : IShotSource
     if (Throws)
       throw new InvalidOperationException("no screen to read");
     byte number = (byte)++Requests;
-    void Complete() => completed([number], null, OffThreadMs);
+    byte[] picture = [number];
+    if (PictureBytes > 1)
+    {
+      picture = new byte[PictureBytes];
+      new Random(number).NextBytes(picture);
+    }
+    void Complete() => completed(picture, null, OffThreadMs);
     if (Holds)
       held.Add(Complete);
     else

@@ -30,5 +30,17 @@ public interface IRecordingSession : IDisposable
     Func<BlockPos, bool> inBox,
     ICollection<RecordedRunReading> into
   ) { }
+
+  /// <summary>Client half only, at each motion sample: the position whose block entity animates for a looked-at
+  /// position, such as a structure's principal for one of its cells. Main thread.</summary>
+  /// <param name="looked">The looked-at block position.</param>
+  /// <returns>The position to sample; null to leave the looked-at one. The first session to answer wins.</returns>
+  BlockPos? AnimatedAt(BlockPos looked) => null;
+
+  /// <summary>Client half only, at each motion sample: adds the provider's pose of the block at
+  /// <paramref name="pos"/> to <paramref name="into"/>, a property per part. Main thread. Default: nothing.</summary>
+  /// <param name="pos">The sampled block position, as <see cref="AnimatedAt"/> gave it.</param>
+  /// <param name="into">The sample's <c>pose</c>; the session only adds properties.</param>
+  void PoseAt(BlockPos pos, JObject into) { }
 }
 #endif

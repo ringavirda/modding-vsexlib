@@ -109,6 +109,8 @@ public class ExWorldStateTests {
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
     ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
     ["ExpandedLib.Recording.PlacingProjections.Tables"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecorderMotion.Readers"] =
+      "how to read the animation util of a block entity type, a pure function of the type",
     ["ExpandedLib.DevTools.RecorderCrash.threadCaught"] =
       "per thread, set by a thread crash line and cleared by that thread's next log call",
     ["ExpandedLib.DevTools.PlayRecorderModSystem.<Allowed>k__BackingField"] =

@@ -426,6 +426,9 @@ internal sealed class PlayRecorderModSystem : ModSystem
   /// <summary>Whether the client half is running.</summary>
   internal bool ClientRecordingActive => _clientRecording != null;
 
+  /// <summary>The running client half; null when none.</summary>
+  internal ClientRecording? ClientHalf => _clientRecording;
+
   /// <summary>Whether the running client half is fed by a server half.</summary>
   internal bool ClientRecordingHasServer =>
     _clientRecording?.WithServer == true;

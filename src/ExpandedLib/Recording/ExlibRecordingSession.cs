@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
+using ExpandedLib.Assembling;
+using ExpandedLib.Blocks;
 using ExpandedLib.Config;
 using ExpandedLib.DevTools;
 using ExpandedLib.Networks;
@@ -95,6 +97,54 @@ internal sealed class ExlibRecordingSession : IRecordingSession
     }
     drawn[source] = now;
     sink.Write("projection", (JObject)now.DeepClone(), started);
+  }
+
+  public BlockPos? AnimatedAt(BlockPos looked)
+  {
+    if (api is not ICoreClientAPI capi)
+      return null;
+    BlockPos principal = HandFitAim.PrincipalOf(
+      capi.World.BlockAccessor,
+      looked
+    );
+    return principal.Equals(looked) ? null : principal;
+  }
+
+  public void PoseAt(BlockPos pos, JObject into)
+  {
+    if (api is not ICoreClientAPI capi)
+      return;
+    IBlockAccessor blocks = capi.World.BlockAccessor;
+    BlockEntity? entity = blocks.GetBlockEntity(pos);
+    if (entity?.GetBehavior<BEBehaviorClipActions>() is { } actions)
+    {
+      var rows = new JArray();
+      foreach (var (group, clip, pose, target, rate) in actions.Poses())
+        rows.Add(
+          new JObject
+          {
+            ["group"] = group,
+            ["clip"] = clip,
+            ["pose"] = pose,
+            ["target"] = target,
+            ["rate"] = rate,
+          }
+        );
+      if (rows.Count > 0)
+        into["clipActions"] = rows;
+    }
+    IReadOnlyList<BlockControl> controls = BlockControls.Of(
+      blocks.GetBlock(pos)
+    );
+    if (controls.Count > 0)
+    {
+      var states = new JObject();
+      foreach (BlockControl control in controls)
+        states[control.Id] = ControlBoxes
+          .StateOf(entity, control.Id)
+          .ToString();
+      into["controls"] = states;
+    }
   }
 
   public void NetworksAt(BlockPos pos, JArray rows)
