@@ -123,8 +123,9 @@ public abstract class BlockEntityMachineTool
     }
   }
 
-  /// <summary>Progress gained per real second over the last cut tick, 0 to 1 a second; 0 while not cutting. Set on
-  /// the server and synced, so a client can carry <see cref="Progress"/> between syncs.</summary>
+  /// <summary>The job's progress fraction gained per real second over the last cut tick: above 1 for a job shorter than
+  /// a second, 0 while not cutting. Set on the server and synced, so a client can carry <see cref="Progress"/> between
+  /// syncs.</summary>
   public float ProgressRate => _rate;
 
   /// <summary>The verdict of the last tick while engaged; <see cref="MachineCutVerdict.Ready"/> before the first.</summary>
@@ -801,18 +802,6 @@ public abstract class BlockEntityMachineTool
     var location = new AssetLocation(kindCode);
     return Lang.GetIfExists($"{location.Domain}:machine-kind-{location.Path}")
       ?? kindCode;
-  }
-
-  /// <summary>Why this machine will not take <paramref name="stack"/> to work: no machine works it, or the steps and machines that do.</summary>
-  /// <param name="stack">The piece offered for mounting.</param>
-  /// <returns>The no-job or elsewhere line, or null when the block names no kind or one of its steps offers a job for the piece.</returns>
-  public string? RefusalOf(ItemStack stack) {
-    if (Kind is not { } kind)
-      return null;
-    string code = stack.Collectible.Code.ToString();
-    return kind.Steps.Any(step => OfferedJobs(kind, step.Step, code).Count > 0)
-      ? null
-      : NoJobLine(stack);
   }
 
   private string NoJobLine(ItemStack held) {
