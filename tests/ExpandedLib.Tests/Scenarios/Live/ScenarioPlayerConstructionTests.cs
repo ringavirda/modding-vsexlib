@@ -104,23 +104,6 @@ public class ScenarioPlayerConstructionTests {
     );
   }
 
-  /// <summary>Fails when the hold is shorter than the step's hits at the default stroke, or a stage with
-  /// no tool has a step to hold.</summary>
-  [Fact]
-  public void A_hold_runs_every_hit_of_the_step_and_a_plain_stage_has_none() {
-    Assert.Equal(
-      (3 * 1.05) + 0.1,
-      ConstructionWalk.HoldSeconds(
-        new ExConstructionStage { Tool = "game:hammer-*", Hits = 3 }.ToolSteps[
-          0
-        ],
-        null
-      ),
-      3
-    );
-    Assert.Empty(new ExConstructionStage().ToolSteps);
-  }
-
   /// <summary>Fails when a stage with no tool leaves the active slot empty, so a block that reads the
   /// hand for its ingredient (the bench's vice) is clicked with nothing in it, or when a tool is not
   /// kept in the active slot.</summary>
@@ -297,17 +280,23 @@ public class ScenarioPlayerConstructionTests {
     );
   }
 
-  /// <summary>Fails when the walk of a two-step stage pays the first step only, so the second tool is
-  /// never held and the stage is left unbuilt.</summary>
+  /// <summary>Fails when the off-hand tool is not passed to the click (null for the off hand in Pay), so a
+  /// chisel stage is refused for want of a hammer, or when the paid stage's off hand is not
+  /// reported.</summary>
   [Fact]
-  public void A_stage_with_two_tool_steps_is_paid_one_click_per_step_each_with_its_own_tool() {
+  public void A_chisel_stage_is_paid_with_one_click_with_the_chisel_and_a_hammer_in_the_off_hand() {
     var fixture = new LiveFixture();
     TestWorld world = fixture.Test;
+    Item chisel = world.RegisterItem("test:chisel-iron");
+    chisel.Tool = EnumTool.Chisel;
+    chisel.Durability = 100;
     Item hammer = world.RegisterItem("game:hammer-iron");
-    Item tongs = world.RegisterItem("test:tongs-iron");
+    hammer.Tool = EnumTool.Hammer;
+    hammer.Durability = 100;
+    hammer.StorageFlags |= EnumItemStorageFlags.Offhand;
     Item rod = world.RegisterItem("test:rod");
     var entity = new StubBlockEntity {
-      Block = TestBlocks.Configure(new Block(), "stub:twosteps", 5102),
+      Block = TestBlocks.Configure(new Block(), "stub:chiseled", 5102),
       Pos = new BlockPos(0, 0, 0, 0),
     };
     entity.Initialize(world.Api);
@@ -317,48 +306,31 @@ public class ScenarioPlayerConstructionTests {
       new JsonObject(
         new Definitions.ConstructionStages()
           .Stage(_ => { })
-          .Stage(t =>
-            t.Tool("game:hammer-*", 2)
-              .Tool("test:tongs-*", 3)
-              .Require("test:rod", 1)
-          )
+          .Stage(t => t.Tool("test:chisel-*").Require("test:rod", 1))
           .Build()
       )
     );
     TestPlayer payer = world.Player();
     payer.GameMode = EnumGameMode.Survival;
     payer.Entity.AnimManager = Substitute.For<IAnimationManager>();
-    var held = new List<string>();
-    var seconds = new List<double>();
+    var main = new List<string>();
+    var off = new List<string>();
 
     ConstructionWalk.StageClick Click(
       List<ItemStack> supply,
       ItemStack? tool,
-      double used
+      ItemStack? offHand
     ) {
-      held.Add(tool!.Collectible.Code.ToString());
-      seconds.Add(used);
+      main.Add(tool!.Collectible.Code.ToString());
+      off.Add(offHand!.Collectible.Code.ToString());
       payer.Hold(tool);
+      payer.HoldOffHand(offHand);
       payer.Hotbar[1].Itemstack = supply[0];
       EnumHandling handling = EnumHandling.PassThrough;
       var selection = new BlockSelection {
         Position = new BlockPos(0, 0, 0, 0),
       };
       bool answered = behavior.OnBlockInteractStart(
-        world.World,
-        payer.Player,
-        selection,
-        ref handling
-      );
-      behavior.OnBlockInteractStep(
-        (float)used,
-        world.World,
-        payer.Player,
-        selection,
-        ref handling
-      );
-      behavior.OnBlockInteractStop(
-        (float)used,
         world.World,
         payer.Player,
         selection,
@@ -380,21 +352,9 @@ public class ScenarioPlayerConstructionTests {
       Click
     );
 
-    Assert.Equal(["game:hammer-iron", "test:tongs-iron"], held);
+    Assert.Equal(["test:chisel-iron"], main);
+    Assert.Equal(["game:hammer-iron"], off);
     Assert.Equal(1, behavior.Construction.CurrentCompletedStage);
-    Assert.Equal(tongs, paid.Tool!.Collectible);
-    Assert.Equal(
-      [
-        ConstructionWalk.HoldSeconds(
-          behavior.Construction.Stages[1].ToolSteps[0],
-          new ItemStack(hammer)
-        ),
-        ConstructionWalk.HoldSeconds(
-          behavior.Construction.Stages[1].ToolSteps[1],
-          new ItemStack(tongs)
-        ),
-      ],
-      seconds
-    );
+    Assert.Equal(hammer, paid.OffHand!.Collectible);
   }
 }

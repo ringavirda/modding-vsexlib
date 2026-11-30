@@ -154,21 +154,6 @@ internal static class SetupConstruction {
     return null;
   }
 
-  /// <summary>The seconds a hold takes to finish every hit of <paramref name="step"/> with
-  /// <paramref name="tool"/>.</summary>
-  /// <param name="step">The tool step being paid.</param>
-  /// <param name="tool">The stack in the main hand; null when the step's tool is not held.</param>
-  public static double HoldSeconds(ExConstructionToolStep step, ItemStack? tool) {
-    float stroke =
-      CraftSequenceRegistry
-        .Shared.ToolDefault(
-          tool?.Collectible.Code.ToString() ?? step.Tool ?? ""
-        )
-        ?.Stroke
-      ?? CraftToolDefault.DefaultStroke;
-    return (Math.Max(1, step.Hits) * (double)stroke) + 0.1;
-  }
-
   /// <summary>The stack each hotbar slot holds for a construction click.</summary>
   /// <param name="slots">The hotbar's slot count.</param>
   /// <param name="hand">The active slot's index, 0 to <paramref name="slots"/> - 1.</param>

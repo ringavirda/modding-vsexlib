@@ -1091,7 +1091,8 @@ public static class StructureBreaks
     ExRightClickConstruction rcc = Rcc(behavior);
     var selection = new BlockSelection { Position = at.Copy() };
     EnumHandling handling = EnumHandling.PassThrough;
-    if (!rcc.NeedsTool(payer.Entity))
+    int stage = rcc.CurrentCompletedStage + 1;
+    if (rcc.Stages[stage].Tool is not { } pattern)
     {
       behavior.OnBlockInteractStart(
         world.World,
@@ -1101,78 +1102,56 @@ public static class StructureBreaks
       );
       return;
     }
-
-    int stage = rcc.CurrentCompletedStage + 1;
-    ExConstructionToolStep[] steps = rcc.Stages[stage].ToolSteps;
     try
     {
-      for (
-        int step = rcc.StepsPaid;
-        step < steps.Length && rcc.CurrentCompletedStage + 1 == stage;
-        step++
-      )
-      {
-        ItemStack tool = ToolFor(world, steps[step], stage);
-        payer.Hold(tool);
-        if (
-          !behavior.OnBlockInteractStart(
-            world.World,
-            payer.Player,
-            selection,
-            ref handling
-          )
-        )
-          break;
-        float seconds = (Math.Max(1, steps[step].Hits) * StrokeOf(tool)) + 0.1f;
-        float used = TestPlayer.HoldSteps(
-          seconds,
-          s =>
-          {
-            EnumHandling stepping = EnumHandling.PassThrough;
-            return behavior.OnBlockInteractStep(
-              s,
-              world.World,
-              payer.Player,
-              selection,
-              ref stepping
-            );
-          },
-          null
-        );
-        behavior.OnBlockInteractStop(
-          used,
-          world.World,
-          payer.Player,
-          selection,
-          ref handling
-        );
-      }
+      ItemStack tool = ToolFor(world, pattern, stage);
+      payer.Hold(tool);
+      if (OffHandFor(world, rcc.Stages[stage], stage, tool) is { } offHand)
+        payer.HoldOffHand(offHand);
+      behavior.OnBlockInteractStart(
+        world.World,
+        payer.Player,
+        selection,
+        ref handling
+      );
     }
     finally
     {
       payer.Hold(null);
+      payer.HoldOffHand(null);
     }
   }
 
-  private static float StrokeOf(ItemStack tool) =>
-    CraftSequenceRegistry
-      .Shared.ToolDefault(tool.Collectible.Code.ToString())
-      ?.Stroke
-    ?? CraftToolDefault.DefaultStroke;
+  private static ItemStack? OffHandFor(
+    TestWorld world,
+    ExConstructionStage stage,
+    int index,
+    ItemStack tool
+  ) =>
+    stage.OffHandTool is { } pattern ? ToolFor(world, pattern, index)
+    : tool.Collectible.Tool == EnumTool.Chisel
+      ? world
+        .World.Collectibles.Where(c => c?.Tool == EnumTool.Hammer)
+        .Select(c => new ItemStack(c))
+        .FirstOrDefault()
+        ?? throw new InvalidOperationException(
+          "a chisel stage takes a hammer in the off hand and the world holds none"
+        )
+    : null;
 
   private static ItemStack ToolFor(
     TestWorld world,
-    ExConstructionToolStep step,
+    string pattern,
     int stage
   ) =>
     world
       .World.Collectibles.Where(c =>
-        c?.Code != null && WildcardUtil.Match(step.Tool, c.Code.ToString())
+        c?.Code != null && WildcardUtil.Match(pattern, c.Code.ToString())
       )
       .Select(c => new ItemStack(c))
       .FirstOrDefault()
     ?? throw new InvalidOperationException(
-      $"stage {stage} takes the tool '{step.Tool}' and the world holds none"
+      $"stage {stage} takes the tool '{pattern}' and the world holds none"
     );
 
   private static string Describe(Payment payment) =>

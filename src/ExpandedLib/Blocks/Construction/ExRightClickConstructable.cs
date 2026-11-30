@@ -157,16 +157,15 @@ public class ExRightClickConstructable
 
   /// <summary>Pays the next stage from the player's hotbar when <see cref="OnAttemptConstruct"/>
   /// admits it, then updates <see cref="shape"/> and marks the block entity dirty. A stage that
-  /// names a tool is not paid here: the click starts the hold that
-  /// <see cref="OnBlockInteractStep"/> carries, and takes nothing. Always prevents the default
+  /// names a tool is paid by the click with the tool in hand, see
+  /// <see cref="ExRightClickConstruction.OnInteract"/>. Always prevents the default
   /// handling.</summary>
   /// <param name="world">The world the block is in; unused.</param>
   /// <param name="byPlayer">The player who clicked; pays from their hotbar.</param>
   /// <param name="blockSel">The clicked cell, passed to <see cref="OnAttemptConstruct"/>.</param>
   /// <param name="handling">Set to <see cref="EnumHandling.PreventDefault"/>.</param>
-  /// <returns>False when <see cref="OnAttemptConstruct"/> refused, or the stage names a tool the
-  /// main hand does not hold or a material the hotbar lacks; otherwise true, whether or
-  /// not a stage was built.</returns>
+  /// <returns>False when <see cref="OnAttemptConstruct"/> refused, or the stage names a tool and
+  /// was not paid; otherwise true, whether or not a stage was built.</returns>
   public bool OnBlockInteractStart(
     IWorldAccessor world,
     IPlayer byPlayer,
@@ -176,73 +175,48 @@ public class ExRightClickConstructable
     handling = EnumHandling.PreventDefault;
     if (OnAttemptConstruct != null && !OnAttemptConstruct(byPlayer, blockSel))
       return false;
-    if (rcc.NeedsTool(byPlayer.Entity))
-      return rcc.BeginHold(byPlayer.Entity);
+    bool tooled = rcc.NextStageNamesTool;
     if (rcc.OnInteract(byPlayer.Entity, byPlayer.Entity.RightHandItemSlot)) {
       UpdateShape();
       Blockentity.MarkDirty(true);
+      return true;
     }
-    return true;
+    return !tooled;
   }
 
-  /// <summary>Carries the hold of a tool stage one frame on; see
-  /// <see cref="ExRightClickConstruction.StepHold"/>. On the server the hit that completes the stage
-  /// pays it and updates <see cref="shape"/>.</summary>
-  /// <param name="secondsUsed">Seconds since the click began.</param>
+  /// <summary>Ends the interaction after the click: no stage is paid over time.</summary>
+  /// <param name="secondsUsed">Seconds since the click began; unused.</param>
   /// <param name="world">The world the block is in; unused.</param>
-  /// <param name="byPlayer">The holding player.</param>
-  /// <param name="blockSel">The held cell; unused.</param>
-  /// <param name="handling">Set to <see cref="EnumHandling.PreventDefault"/> while a hold is in
-  /// progress; left as it came otherwise.</param>
-  /// <returns>True while the swings continue; false once the stage is built or the hold cannot go
-  /// on.</returns>
+  /// <param name="byPlayer">The player; unused.</param>
+  /// <param name="blockSel">The clicked cell; unused.</param>
+  /// <param name="handling">Left as it came.</param>
+  /// <returns>False.</returns>
   public bool OnBlockInteractStep(
     float secondsUsed,
     IWorldAccessor world,
     IPlayer byPlayer,
     BlockSelection blockSel,
     ref EnumHandling handling
-  ) {
-    if (!rcc.IsHolding(byPlayer.Entity))
-      return false;
-    handling = EnumHandling.PreventDefault;
-    StageHoldProgress progress = rcc.StepHold(secondsUsed, byPlayer.Entity);
-    if (progress == StageHoldProgress.Built) {
-      UpdateShape();
-      Blockentity.MarkDirty(true);
-    } else if (
-        progress == StageHoldProgress.Stepped
-        && Api.Side == EnumAppSide.Server
-      )
-      Blockentity.MarkDirty();
-    return progress == StageHoldProgress.Working;
-  }
+  ) => false;
 
-  /// <summary>Ends the hold of a tool stage when the player lets go; the hits counted stay.</summary>
+  /// <summary>Does nothing; the click paid the stage.</summary>
   public void OnBlockInteractStop(
     float secondsUsed,
     IWorldAccessor world,
     IPlayer byPlayer,
     BlockSelection blockSel,
     ref EnumHandling handling
-  ) {
-    if (!rcc.IsHolding(byPlayer.Entity))
-      return;
-    handling = EnumHandling.PreventDefault;
-    rcc.StopHold(byPlayer.Entity);
-  }
+  ) { }
 
-  /// <summary>Ends the hold of a tool stage like <see cref="OnBlockInteractStop"/>.</summary>
+  /// <summary>Does nothing; the click paid the stage.</summary>
+  /// <returns>True.</returns>
   public bool OnBlockInteractCancel(
     float secondsUsed,
     IWorldAccessor world,
     IPlayer byPlayer,
     BlockSelection blockSel,
     ref EnumHandling handling
-  ) {
-    OnBlockInteractStop(secondsUsed, world, byPlayer, blockSel, ref handling);
-    return true;
-  }
+  ) => true;
 
   public override void FromTreeAttributes(
     ITreeAttribute tree,
