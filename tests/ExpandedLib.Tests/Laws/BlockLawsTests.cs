@@ -1735,11 +1735,44 @@ public class BlockLawsTests {
           .Behavior("BlockEntityInteract")
           .Construction(c =>
             c.Stage(s => s.Require("test:peg", 1))
-              .Stage(s => s.Tool("test:chisel", 2).Require("test:peg", 2))
+              .Stage(s => s.Tool("test:chisel").Require("test:peg", 2))
           )
       ),
       "test"
     );
+
+    Assert.Equal(1, law.Blocks);
+    Assert.Empty(law.Findings);
+  }
+
+  // Fails when a hold-to-build click leaves the off hand empty, which a chisel stage refuses for want
+  // of its hammer.
+  [Fact]
+  [PlantedDefect(typeof(InteractionLaw), nameof(InteractionLaw.Run))]
+  public void A_chisel_stage_is_paid_with_its_hammer_in_the_off_hand()
+  {
+    TestWorld world = Hands(
+      [
+        ExItemDef.Create("test", "chisel"),
+        ExItemDef.Create("test", "hammer").StorageFlags(256),
+      ],
+      ExBlockDef
+        .Create("test", "chiseled")
+        .Class("ExFilledMegastructure")
+        .FillerOffsets(TwoCells)
+        .EntityClass("test-plain")
+        .Behavior("BlockEntityInteract")
+        .Construction(c =>
+          c.Stage(s => s.Require("test:peg", 1))
+            .Stage(s => s.Tool("test:chisel").Require("test:peg", 2))
+        )
+    );
+    world.World.GetItem(new AssetLocation("test:chisel")).Tool =
+      EnumTool.Chisel;
+    world.World.GetItem(new AssetLocation("test:hammer")).Tool =
+      EnumTool.Hammer;
+
+    BlockLaws.Law law = InteractionLaw.Run(world, "test");
 
     Assert.Equal(1, law.Blocks);
     Assert.Empty(law.Findings);

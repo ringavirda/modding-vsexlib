@@ -9,10 +9,8 @@
         "stages": [
           {},
           {
-            "steps": [
-              { "tool": "game:stick" },
-              { "tool": "game:flint", "hits": 1 }
-            ],
+            "tool": "game:stick",
+            "offHandTool": "game:flint",
             "requireStacks": [
               { "type": "item", "code": "game:plank-*", "quantity": 1, "storeWildCard": "wood" }
             ]
