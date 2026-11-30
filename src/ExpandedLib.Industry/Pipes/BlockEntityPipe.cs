@@ -106,13 +106,23 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
       _ambientTickId = RegisterGameTickListener(OnAmbientTick, 1000);
   }
 
+  /// <summary>Whether a run plays the lava-like bubble: a gas other than air above 1 atm.</summary>
+  internal static bool BubblesUnderPressure(
+    bool liquid,
+    float pressure,
+    string medium
+  ) =>
+    !liquid
+    && pressure > 1f
+    && !string.Equals(medium, "Air", StringComparison.OrdinalIgnoreCase);
+
   /// <summary>Sparse per-pipe ambience: each pipe has a small chance to play each second at short
   /// range, and never while its previous clip is still playing.</summary>
   private void OnAmbientTick(float dt) {
     var world = Api.World;
     if (world.Rand.NextDouble() >= AmbientChance)
       return;
-    if (!IsLiquid && Pressure > 1f)
+    if (BubblesUnderPressure(IsLiquid, Pressure, Medium))
       ExSounds.PlayLoop(
         world,
         Pos,
@@ -218,6 +228,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
     if (
       Math.Abs(_lastSyncVol - newVol) > 0.1f
+      || (_lastSyncVol > 0f) != (newVol > 0f)
       || Math.Abs(_lastSyncTemp - newTemp) > 1f
       || _lastSyncMedium != newMedium
       || _openingsCount != newOpenings
