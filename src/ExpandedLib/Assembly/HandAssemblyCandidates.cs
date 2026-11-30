@@ -125,7 +125,7 @@ public static class HandAssemblyCandidates {
     return Order(offered, target, player, world, selection, part);
   }
 
-  /// <summary>The number of joints a placement makes now: one per arm whose neighbour has a crossing back that couples and shares its joint family. A block that is not a network node makes one.</summary>
+  /// <summary>The number of joints a placement makes now: one per arm whose neighbour has a crossing back that couples and shares its joint family, or draws a port there that is not live yet. A block that is not a network node makes one.</summary>
   /// <param name="world">The accessor to read the neighbours from.</param>
   /// <param name="cell">The cell the placement would fill.</param>
   /// <param name="candidate">The variant that would stand there.</param>
@@ -168,10 +168,15 @@ public static class HandAssemblyCandidates {
       neighbourPos,
       connector.NetworkTypeAt(world, cell)
     );
-    if (
-      neighbour == null
-      || !neighbour.HasConnectorAt(world, neighbourPos, face.Opposite)
-    )
+    if (neighbour == null)
+      return Crossing.None;
+    bool live = neighbour.HasConnectorAt(world, neighbourPos, face.Opposite);
+    bool dormant =
+      !live
+      && neighbour.DrawnConnectorAt(world, neighbourPos, face.Opposite)
+      && BEBehaviorAssembled.At(world, neighbourPos)?.CapAt(face.Opposite)
+        == null;
+    if (!live && !dormant)
       return Crossing.None;
 
     bool accepted =
@@ -179,7 +184,9 @@ public static class HandAssemblyCandidates {
       && neighbour.AcceptsNeighbour(part);
     if (!accepted)
       return Crossing.Refused;
-    return BlockNetworkModSystem.CouplesFrom(world, neighbourPos, neighbour)
+    return
+      dormant && !neighbour.IsNetworkEndPoint
+      || BlockNetworkModSystem.CouplesFrom(world, neighbourPos, neighbour)
       ? Crossing.Mates
       : Crossing.None;
   }

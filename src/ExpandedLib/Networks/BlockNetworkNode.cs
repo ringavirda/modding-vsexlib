@@ -1080,6 +1080,12 @@ public abstract class BlockNetworkNode
       && BEBehaviorAssembled.At(world, pos)?.CapAt(face) != null
     );
 
+  bool INetworkMember.DrawnConnectorAt(
+    IBlockAccessor world,
+    BlockPos pos,
+    BlockFacing face
+  ) => ShapeConnectorAt(world, pos, face);
+
   /// <summary>Position-aware connector test, answering <see cref="INetworkMember.HasConnectorAt"/>. Defaults to the position-less answer, <c>false</c> on a face a cap is fitted to (<see cref="BEBehaviorAssembled.CapAt"/>).</summary>
   public virtual bool HasConnectorAt(
     IBlockAccessor world,
