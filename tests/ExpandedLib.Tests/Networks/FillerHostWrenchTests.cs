@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Blocks;
@@ -96,7 +95,7 @@ public class FillerHostWrenchTests {
 
     public string? CodeAtCentre => World.GetBlock(Centre).Code?.ToString();
 
-    public static Scene Standing(string token, Func<string, PlainNode> make) {
+    public static Scene Standing(string token, System.Func<string, PlainNode> make) {
       var world = new TestWorld();
       world.RegisterNetwork("test", sys => new StubNetwork(sys));
 
