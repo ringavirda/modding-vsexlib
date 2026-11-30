@@ -185,6 +185,14 @@ public abstract class BlockNetworkNode
       return false;
     }
 
+    if (
+      block != null
+      && !block.CanPlaceBlock(world, byPlayer, blockSel, ref failureCode)
+    ) {
+      _tempOrientationsStore.TryRemove((world, blockSel.Position), out _);
+      return false;
+    }
+
     if (block != null) {
       bool placedVariant = block.DoPlaceBlock(
         world,
