@@ -160,6 +160,18 @@ public sealed partial class TestWorld : IDisposable {
   /// answers the entity throughout.</remarks>
   public bool SpawnInitializesBeforeRegistering { get; set; }
 
+  /// <summary>The tool items every new world registers, by code, with the <see cref="EnumTool"/>
+  /// each carries (null for none): the vanilla tools a construction stage names by default, so a
+  /// stage's tool pattern resolves without the test registering an item. A test project adds the
+  /// tools its own mod's stages name before its first world is built; a test's own
+  /// <see cref="RegisterItem"/> of the same code replaces the default.</summary>
+  internal static Dictionary<string, EnumTool?> DefaultTools { get; } =
+    new() {
+      ["game:chisel-iron"] = EnumTool.Chisel,
+      ["game:hammer-iron"] = EnumTool.Hammer,
+      ["game:wrench-iron"] = EnumTool.Wrench,
+    };
+
   public TestWorld() {
     Air = TestBlocks.Configure(new Block(), "game:air", 0);
     Air.Replaceable = 9999;
@@ -183,6 +195,9 @@ public sealed partial class TestWorld : IDisposable {
     Api = BuildApi();
     World.Api.Returns(Api);
     ClientApi = BuildClientApi();
+
+    foreach ((string code, EnumTool? tool) in DefaultTools.ToArray())
+      RegisterItem(code).Tool = tool;
 
     // StartServerSide is not called; the server world is primed directly.
     ReflectionHelpers.SetProperty(
