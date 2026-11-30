@@ -1084,7 +1084,12 @@ public abstract class BlockNetworkNode
     IBlockAccessor world,
     BlockPos pos,
     BlockFacing face
-  ) => ShapeConnectorAt(world, pos, face);
+  ) =>
+    ShapeConnectorAt(world, pos, face)
+    && !(
+      world.GetBlockEntity(pos) is INetworkNode node
+      && node.IsConnectionBroken()
+    );
 
   /// <summary>Position-aware connector test, answering <see cref="INetworkMember.HasConnectorAt"/>. Defaults to the position-less answer, <c>false</c> on a face a cap is fitted to (<see cref="BEBehaviorAssembled.CapAt"/>).</summary>
   public virtual bool HasConnectorAt(

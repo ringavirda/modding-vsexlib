@@ -170,13 +170,21 @@ public static class HandAssemblyCandidates {
     );
     if (neighbour == null)
       return Crossing.None;
-    bool live = neighbour.HasConnectorAt(world, neighbourPos, face.Opposite);
+    bool connects = neighbour.HasConnectorAt(
+      world,
+      neighbourPos,
+      face.Opposite
+    );
+    bool live =
+      connects
+      && BlockNetworkModSystem.CouplesFrom(world, neighbourPos, neighbour);
     bool dormant =
       !live
+      && !neighbour.IsNetworkEndPoint
       && neighbour.DrawnConnectorAt(world, neighbourPos, face.Opposite)
       && BEBehaviorAssembled.At(world, neighbourPos)?.CapAt(face.Opposite)
         == null;
-    if (!live && !dormant)
+    if (!connects && !dormant)
       return Crossing.None;
 
     bool accepted =
@@ -184,11 +192,7 @@ public static class HandAssemblyCandidates {
       && neighbour.AcceptsNeighbour(part);
     if (!accepted)
       return Crossing.Refused;
-    return
-      dormant && !neighbour.IsNetworkEndPoint
-      || BlockNetworkModSystem.CouplesFrom(world, neighbourPos, neighbour)
-      ? Crossing.Mates
-      : Crossing.None;
+    return live || dormant ? Crossing.Mates : Crossing.None;
   }
 
   private static bool ArmsAllowed(

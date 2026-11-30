@@ -1094,3 +1094,4 @@ ExpandedLib.Catalogues.CraftStep.Uses.init -> void
 static ExpandedLib.Helpers.ExMeasure.GaugeAtm(float absoluteAtm) -> float
 ExpandedLib.Blocks.ExRightClickConstructable.NextStageTakesBlock(Vintagestory.API.Common.ItemStack! held) -> bool
 ExpandedLib.Networks.INetworkMember.DrawnConnectorAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
+virtual ExpandedLib.Networks.BEBehaviorNetworkMember.DrawnConnectorAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
