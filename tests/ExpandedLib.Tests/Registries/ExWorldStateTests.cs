@@ -109,6 +109,8 @@ public class ExWorldStateTests {
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
     ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
     ["ExpandedLib.Recording.PlacingProjections.Tables"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecorderCrash.threadCaught"] =
+      "per thread, set by a thread crash line and cleared by that thread's next log call",
     ["ExpandedLib.DevTools.PlayRecorderModSystem.<Allowed>k__BackingField"] =
       "set by ExpandedLibModSystem.Start on every load, before any command runs, to read the config value",
     ["ExpandedLib.Blocks.ControlBoxes.Tables"] = WeakByWorld,
