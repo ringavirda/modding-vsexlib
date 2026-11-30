@@ -315,12 +315,10 @@ public static class SourceLaws {
     return findings;
   }
 
-  /// <summary>Every type in <paramref name="sourceFiles"/> whose file names the mechanical-power or
-  /// mpenergy or mpshaft world (<c>BEBehaviorMP*</c>, <c>BEBehaviorMp*</c>, <c>IMechanicalPowerDevice</c>,
-  /// <c>MechanicalNetwork</c>, <c>IMpEnergy*</c>, <c>MpEnergyNetwork*</c>, <c>MpShaft*</c> or either
-  /// namespace) and that sets a non-literal <c>AnimationSpeed</c> without naming a framing call, and
-  /// every type naming <c>BEBehaviorMPFillerPort</c> that feeds the port's <c>CurrentAngleRad</c> to
-  /// <c>FrameFromAngle</c>, <c>LockFrameToAngle</c> or <c>DriveCycleFrame</c>.</summary>
+  /// <summary>Every type in <paramref name="sourceFiles"/> that sets a non-literal <c>AnimationSpeed</c> in
+  /// the mechanical-power, mpenergy or mpshaft world without naming a framing call, or that feeds a
+  /// <c>BEBehaviorMPFillerPort</c>'s <c>CurrentAngleRad</c> to <c>FrameFromAngle</c>, <c>LockFrameToAngle</c> or
+  /// <c>DriveCycleFrame</c>.</summary>
   /// <remarks>A part turned by its own clock drifts out of phase with the axle beside it; its frame
   /// comes from the network angle through <c>MPAnim.FrameFromAngle</c>, <c>LockFrameToAngle</c>,
   /// <c>AdvanceFrame</c> or <c>BEBehaviorMPFillerPort.DrivenAngleRad</c>; a port's raw
