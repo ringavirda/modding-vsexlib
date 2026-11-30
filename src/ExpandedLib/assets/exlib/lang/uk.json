@@ -239,6 +239,8 @@
   "handassembly-hud-none": "Тут нічого не підходить.",
   "handassembly-hud-takeoff-free": "Зняти {0}, без кріплення: закріплено у творчому режимі",
   "handassembly-hud-stack": "{0} {1}",
+  "megablock-refused-room": "Немає місця: у зайнятій області стоїть суцільний блок.",
+  "megablock-refused-taken": "Немає місця: там стоїть частина іншої конструкції.",
   "blockhelp-handassembly-step": "Наступне положення",
   "blockhelp-handassembly-fix": "Натиснути, щоб закріпити деталь",
   "blockhelp-handassembly-cap": "Натиснути, щоб надіти ковпак",

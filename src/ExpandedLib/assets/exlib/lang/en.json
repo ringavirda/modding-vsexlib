@@ -239,6 +239,8 @@
   "handassembly-hud-none": "No placement fits here.",
   "handassembly-hud-takeoff-free": "Take off {0}, no fasteners: fixed in creative",
   "handassembly-hud-stack": "{0} {1}",
+  "megablock-refused-room": "No room: a solid block is in the footprint.",
+  "megablock-refused-taken": "No room: part of another structure stands there.",
   "blockhelp-handassembly-step": "Next placement",
   "blockhelp-handassembly-fix": "Click to fix the part",
   "blockhelp-handassembly-cap": "Click to fit the cap",
