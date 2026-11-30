@@ -65,9 +65,10 @@ public static class ExMeasure {
 
   #region Pressure
 
-  /// <summary>A pressure given in atmospheres, e.g. <c>"5.00 atm"</c> or <c>"73.48 psi"</c>.</summary>
-  public static string Pressure(float atm, string format = "F2") {
-    var (num, unit) = Pres(atm, format);
+  /// <summary>A pressure given in atmospheres, e.g. <c>"0.035 atm"</c> or <c>"73.48 psi"</c>.</summary>
+  /// <param name="format">Numeric format; null prints metric to three decimals and imperial to two.</param>
+  public static string Pressure(float atm, string? format = null) {
+    var (num, unit) = Pres(atm, format ?? (Imperial ? "F2" : "F3"));
     return num + " " + unit;
   }
 

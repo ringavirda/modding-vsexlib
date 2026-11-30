@@ -65,18 +65,25 @@ public class PipeInfoGaugeTests : System.IDisposable {
       .ToArray();
   }
 
-  // Fails when the gas line prints the absolute pressure: "1.05 atm".
+  // Fails when the gas line prints the absolute pressure: "1.051 atm".
   [Fact]
   public void A_closed_main_at_the_blower_ceiling_reads_its_gauge() {
     ExMeasure.System = MeasurementSystem.Metric;
-    Assert.StartsWith("0.05 ", Assert.Single(Readout("Air", 400f, 1.0513f)));
+    Assert.StartsWith("0.051 ", Assert.Single(Readout("Air", 400f, 1.0513f)));
   }
 
-  // Fails when GaugeAtm returns its input: the open main reads "1.00 atm".
+  // Fails when the metric readout prints two decimals: "0.04 ".
+  [Fact]
+  public void A_low_main_reads_three_decimals() {
+    ExMeasure.System = MeasurementSystem.Metric;
+    Assert.StartsWith("0.035 ", Assert.Single(Readout("Air", 400f, 1.035f)));
+  }
+
+  // Fails when GaugeAtm returns its input: the open main reads "1.000 atm".
   [Fact]
   public void An_open_main_reads_zero_gauge_and_leaks() {
     ExMeasure.System = MeasurementSystem.Metric;
-    Assert.StartsWith("0.00 ", Assert.Single(Readout("Air", 400f, 1f, 2)));
+    Assert.StartsWith("0.000 ", Assert.Single(Readout("Air", 400f, 1f, 2)));
   }
 
   // Fails when the gas line's _clientVolume guard is dropped.
@@ -91,11 +98,11 @@ public class PipeInfoGaugeTests : System.IDisposable {
     Assert.Empty(Readout("Water", 0f, 1f));
   }
 
-  // Fails when the clamp in GaugeAtm is removed: "-0.50 atm".
+  // Fails when the clamp in GaugeAtm is removed: "-0.500 atm".
   [Fact]
   public void A_part_filled_run_reads_zero_not_negative() {
     ExMeasure.System = MeasurementSystem.Metric;
-    Assert.StartsWith("0.00 ", Assert.Single(Readout("Air", 250f, 0.5f)));
+    Assert.StartsWith("0.000 ", Assert.Single(Readout("Air", 250f, 0.5f)));
   }
 
   // Fails when the psi path skips GaugeAtm: "73.48 psi".
