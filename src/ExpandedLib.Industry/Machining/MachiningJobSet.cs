@@ -84,6 +84,42 @@ public sealed record MachiningJobSet(
       if (error != null)
         return false;
 
+      float? length = Positive(
+        jobNode["length"],
+        "length",
+        step,
+        input,
+        out error
+      );
+      if (error != null)
+        return false;
+      float? across = Positive(
+        jobNode["across"],
+        "across",
+        step,
+        input,
+        out error
+      );
+      if (error != null)
+        return false;
+
+      var cuts = new List<MachiningCut>();
+      foreach (JsonObject cutNode in jobNode["cuts"].AsArray() ?? []) {
+        JsonObject[] span = cutNode.AsArray() ?? [];
+        if (span.Length != 3 || span[2].AsFloat(0f) <= 0f) {
+          error =
+            $"{step}: a cut of the job on '{input}' needs [from, to, radius] with a radius above 0";
+          return false;
+        }
+        cuts.Add(
+          new MachiningCut(
+            span[0].AsFloat(0f),
+            span[1].AsFloat(0f),
+            span[2].AsFloat(0f)
+          )
+        );
+      }
+
       var byproducts = new List<MachiningByproduct>();
       foreach (JsonObject byNode in jobNode["byproducts"].AsArray() ?? []) {
         string byCode = byNode["code"].AsString("");
@@ -131,7 +167,11 @@ public sealed record MachiningJobSet(
           byproducts,
           hand,
           Blank(jobNode["clip"].AsString(""))
-        )
+        ) {
+          Length = length,
+          Across = across,
+          Cuts = cuts,
+        }
       );
     }
 
