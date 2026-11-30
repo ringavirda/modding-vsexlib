@@ -71,6 +71,13 @@ public static class ExMeasure {
     return num + " " + unit;
   }
 
+  /// <summary>Converts an absolute pressure to the gauge pressure a player reads, the pressure over ambient.</summary>
+  /// <param name="absoluteAtm">Absolute pressure in atmospheres, 1 being ambient; any float.</param>
+  /// <returns>Gauge pressure in atmospheres: <paramref name="absoluteAtm"/> minus 1, and 0 at or below ambient.
+  /// Pass it to <see cref="Pressure"/> or <see cref="PressureRange"/> to print.</returns>
+  public static float GaugeAtm(float absoluteAtm) =>
+    Math.Max(0f, absoluteAtm - 1f);
+
   /// <summary>A pressure range (current / limit), e.g. <c>"3.0 / 8.0 atm"</c>.</summary>
   public static string PressureRange(
     float atm,
