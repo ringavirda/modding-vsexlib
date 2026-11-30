@@ -24,7 +24,8 @@ public static class ExNotice {
   /// <param name="code">What the line is about.</param>
   /// <param name="text">The line, already in the player's language.</param>
   public static void Show(ICoreClientAPI capi, string code, string text) {
-    ExNoticeModSystem? system = capi.ModLoader.GetModSystem<ExNoticeModSystem>();
+    ExNoticeModSystem? system =
+      capi.ModLoader.GetModSystem<ExNoticeModSystem>();
     if (system == null)
       return;
     capi.TriggerIngameError(system, "", "");

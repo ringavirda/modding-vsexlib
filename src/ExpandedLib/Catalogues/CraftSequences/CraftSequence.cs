@@ -207,7 +207,11 @@ public sealed record CraftSequenceSet(
               $"{machine}: a step of '{recipe}' names a 'uses' that is not a list";
             return false;
           }
-          if (stepNode["uses"].AsArray().Any(u => u.Token?.Type != JTokenType.String)) {
+          if (
+            stepNode["uses"]
+              .AsArray()
+              .Any(u => u.Token?.Type != JTokenType.String)
+          ) {
             error =
               $"{machine}: a step of '{recipe}' names a 'uses' entry that is not a string";
             return false;
