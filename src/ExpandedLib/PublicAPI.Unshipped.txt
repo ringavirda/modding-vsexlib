@@ -1017,7 +1017,6 @@ ExpandedLib.Definitions.ConstructionStage.Optional() -> ExpandedLib.Definitions.
 ExpandedLib.Helpers.ExNotice
 static ExpandedLib.Helpers.ExNotice.Send(Vintagestory.API.Server.IServerPlayer! player, string! code, string! text) -> void
 static ExpandedLib.Helpers.ExNotice.Show(Vintagestory.API.Client.ICoreClientAPI! capi, string! code, string! text) -> void
-override ExpandedLib.Structures.BlockStructureFiller.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
 ExpandedLib.Catalogues.CraftSequence.Chips.get -> string?
 ExpandedLib.Catalogues.CraftSequence.Chips.init -> void
 ExpandedLib.Catalogues.CraftSequence.ChipsCode.get -> string?
