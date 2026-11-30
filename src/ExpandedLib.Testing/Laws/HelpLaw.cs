@@ -10,10 +10,8 @@ namespace ExpandedLib.Testing;
 
 /// <summary>A built block's help matches what its clicks do: a control that answers an empty-hand
 /// click offers a help line on every face, and no line offered on a control, a part or a box with
-/// no id is a click that changes nothing. A line that opens a station's window is answered when the
-/// click reaches the station's window toggle (the window itself is the client's); a place line
-/// (an action code ending in "-place") that lists no items is judged with a plain placeable block
-/// in hand and answered when the block lands.</summary>
+/// no id is a click that changes nothing; a click that reaches a station's window toggle, or lands
+/// a block for a place line that lists no items, is a change.</summary>
 public static class HelpLaw
 {
   internal const string Name = "help";

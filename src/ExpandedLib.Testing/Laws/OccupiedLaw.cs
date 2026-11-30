@@ -22,10 +22,8 @@ public static class OccupiedLaw {
   /// placement that throws, one that lands over the taken cell, one that replaces the solid block, and
   /// one that refuses but leaves a block in the cell aimed at or in another cell of its footprint.
   /// The cells judged are the ones the placement raised fillers on; a block with none is not
-  /// judged. A block assembled by hand is placed through its fixing, as the placement law places
-  /// it, and the server offers it the facings the neighbours allow: it lands there as a finding only
-  /// when the footprint that lands covers the taken cell, and landing clear of it is the block
-  /// stepping to another facing.</remarks>
+  /// judged. A block assembled by hand is placed through its fixing and lands over the taken cell
+  /// only when the facing the server offered covers it.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and exlib's structure
   /// filler (<see cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are placed.</param>
