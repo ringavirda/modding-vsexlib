@@ -222,7 +222,7 @@ public static class InteractionLaw {
 
   /// <summary>Blocks either side of a site along X and Z that a formed structure's cells and its
   /// block entities stand within; sites are 32 apart.</summary>
-  private const int SiteReach = 15;
+  internal const int SiteReach = 15;
 
   /// <summary>Clicks each cell of the structure <paramref name="probe"/> stands, each click on a
   /// fresh structure <paramref name="block"/> anchors, and counts each in
@@ -301,6 +301,10 @@ public static class InteractionLaw {
     /// <summary>The id of the selection box the click is aimed at on its cell; null for the cell's
     /// top face.</summary>
     public string? Control { get; init; }
+
+    /// <summary>The selection the click is aimed with, in place of the one
+    /// <see cref="Control"/> or the cell's top face gives; null for those.</summary>
+    public BlockSelection? Aim { get; init; }
 
     /// <summary>The seconds the click is held; <see cref="BlockLaws.EntityCase.UseSeconds"/> unless it
     /// pays a construction stage by holding its tool.</summary>
@@ -677,6 +681,29 @@ public static class InteractionLaw {
     return true;
   }
 
+  /// <summary>Makes <paramref name="click"/> on <paramref name="step"/> and reads what it changed.</summary>
+  /// <param name="cells">The cells whose codes and trees the click may change.</param>
+  /// <param name="errorsCount">Whether an ingame error sent to the player counts as a change.</param>
+  /// <returns>Whether the block or the held item took the click, and whether anything changed; null
+  /// when a step threw or logged, or the entity left its cell.</returns>
+  internal static (bool Taken, bool Changed)? Probe(
+    TestWorld world,
+    TestPlayer player,
+    BlockLaws.EntityCase step,
+    Click click,
+    BlockPos[] cells,
+    bool errorsCount
+  ) {
+    Snapshot before = Snapshot.Of(world, step, cells);
+    bool? taken = Press(world, player, step, click, judged: false);
+    if (taken == null || !KeepsItsCell(step, click.Describe(), []))
+      return null;
+    return (
+      taken.Value,
+      before.Changed(world, player, step, cells, click, errorsCount)
+    );
+  }
+
   /// <summary>Holds a fresh stack of the click's item and its keys, clears the recorded calls the
   /// click's feedback is read from, clicks, and lets go.</summary>
   /// <returns>Whether the block or the held item took the click; null when a step threw or
@@ -708,11 +735,15 @@ public static class InteractionLaw {
       click.Offset.Z
     );
 #if GAME_GE_1_22
-    BlockSelection aim = click.Control is { } id
-      ? ControlAim.Selection(world.Accessor, cell, id, null)
-      : Selection(cell);
+    BlockSelection aim =
+      click.Aim
+      ?? (
+        click.Control is { } id
+          ? ControlAim.Selection(world.Accessor, cell, id, null)
+          : Selection(cell)
+      );
 #else
-    BlockSelection aim = Selection(cell);
+    BlockSelection aim = click.Aim ?? Selection(cell);
 #endif
     bool? taken = step.Use(
       aim,
@@ -806,14 +837,18 @@ public static class InteractionLaw {
       TestPlayer player,
       BlockLaws.EntityCase step,
       BlockPos[] cells,
-      Click click
+      Click click,
+      bool errorsCount = true
     ) {
       if (world.Drops.Count != _drops)
         return true;
       if (
         Listeners(world, player)
           .SelectMany(l => l.ReceivedCalls())
-          .Any(c => Feedback.Contains(c.GetMethodInfo().Name))
+          .Any(c =>
+            Feedback.Contains(c.GetMethodInfo().Name)
+            && (errorsCount || c.GetMethodInfo().Name != "SendIngameError")
+          )
       )
         return true;
       if (!Holds(player, click))
