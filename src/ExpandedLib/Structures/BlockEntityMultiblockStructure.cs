@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
@@ -689,19 +690,42 @@ public abstract class BlockEntityMultiblockStructure
       }
     );
 
-  /// <summary>Resolves a structure block code, which may be a wildcard, to a human-readable display name.</summary>
-  private string ResolveBlockName(AssetLocation wantBlockCode) {
-    Block? block = Api.World.GetBlock(wantBlockCode);
-    if (block == null) {
-      Block[] matches = Api.World.SearchBlocks(wantBlockCode);
-      if (matches.Length > 0)
-        block = matches[0];
-    }
-
-    return block != null
+  // A code that matches no block is named by its legend's lang key in this block's domain.
+  private string ResolveBlockName(AssetLocation wantBlockCode) =>
+    LegendBlock(Api.World, wantBlockCode) is { } block
       ? new ItemStack(block).GetName()
-      : wantBlockCode.ToShortString();
+      : Lang.GetWithFallback(
+        LegendLangKey(Block.Code.Domain, wantBlockCode),
+        "unknown"
+      );
+
+  /// <summary>The block a legend code is named after: the block of that exact code, else the first
+  /// registered block other than air that a regex code's earliest matching alternative, or a glob
+  /// code, matches, under the code's domain (<c>*</c> is any); null when none does.</summary>
+  internal static Block? LegendBlock(IWorldAccessor world, AssetLocation wanted) {
+    if (world.GetBlock(wanted) is { } exact)
+      return exact;
+
+    IEnumerable<string> paths = wanted.Path.StartsWith('@')
+      ? ExWildcards.Alternatives(wanted.Path[1..]).Select(p => "@" + p)
+      : [wanted.Path];
+    foreach (string path in paths) {
+      var needle = new AssetLocation(wanted.Domain, path);
+      foreach (Block block in world.Blocks)
+        if (
+          block is { Id: > 0, Code: not null, IsMissing: false }
+          && WildcardUtil.Match(needle, block.Code)
+        )
+          return block;
+    }
+    return null;
   }
+
+  /// <summary>The lang key naming a legend code that matches no block:
+  /// <c>{domain}:structure-legend-{code path, each run outside a-z and 0-9 read as -}</c>.</summary>
+  internal static string LegendLangKey(string domain, AssetLocation wanted) =>
+    $"{domain}:structure-legend-"
+    + Regex.Replace(wanted.Path, "[^a-z0-9]+", "-").Trim('-');
 
   /// <summary>Called when the structure transitions to complete. Default: no-op.</summary>
   protected virtual void OnStructureCompleted() { }
