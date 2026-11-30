@@ -107,6 +107,21 @@ public class LoadAsGameTests
     );
   }
 
+  // Fails when Release keeps the held world: the next Get returns it, or it is not disposed.
+  [Fact]
+  public void Release_disposes_the_held_world_and_the_next_get_loads_again()
+  {
+    TestWorld first = GameWorlds.Get([PngFixture]);
+    first.ConfigFiles.Write("held.json", new { });
+    string firstDir = first.ConfigFiles.Directory;
+
+    GameWorlds.Release();
+    TestWorld again = GameWorlds.Get([PngFixture]);
+
+    Assert.NotSame(first, again);
+    Assert.False(Directory.Exists(firstDir));
+  }
+
   // Fails when the cache returns a world for a different mod list, or builds again for one list.
   [Fact]
   public void The_cache_holds_one_world_and_rebuilds_for_another_list()

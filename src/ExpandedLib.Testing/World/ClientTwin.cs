@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Networks;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using NSubstitute.Core;
@@ -445,6 +446,15 @@ public sealed partial class TestWorld {
       );
 #endif
     events
+      .RegisterGameTickListener(
+        Arg.Any<Action<float>>(),
+        Arg.Any<int>(),
+        Arg.Any<int>()
+      )
+      .Returns(ci =>
+        AddClientTick(ci.Arg<Action<float>>(), ci.ArgAt<int>(1), null)
+      );
+    events
       .When(x => x.UnregisterGameTickListener(Arg.Any<long>()))
       .Do(ci => _clientTicks.Remove(ci.Arg<long>()));
   }
@@ -460,6 +470,7 @@ public sealed partial class TestWorld {
       );
     var power = new MechanicalPowerMod();
     loader.Register(power);
+    loader.Register(new BlockNetworkModSystem());
     foreach (
       RecipeRegistrySystem recipes in Mods.Systems.OfType<RecipeRegistrySystem>()
     )

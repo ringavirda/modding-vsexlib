@@ -119,8 +119,13 @@ public interface IMpEnergyMeshes {
   /// keeps it and marks itself dirty.</summary>
   void SetMeshStrain(BlockFacing face, float strain);
 
+  /// <summary>Torque (N*m) at which the mesh on <paramref name="face"/> strips at once, whatever its strain; zero or
+  /// less to use <see cref="IMpEnergySegment.UltimateNm"/>. 0 by default.</summary>
+  float MeshUltimateNm(BlockFacing face) => 0f;
+
   /// <summary>Called each step while the mesh on <paramref name="face"/> is at strain 1 or its joint carries at least
-  /// <see cref="IMpEnergySegment.UltimateNm"/>, and shaft failure is on; the block entity strips the mesh.</summary>
+  /// its <see cref="MeshUltimateNm"/>, or the segment's <see cref="IMpEnergySegment.UltimateNm"/> when that is 0,
+  /// and shaft failure is on; the block entity strips the mesh.</summary>
   void Strip(BlockFacing face);
 }
 
@@ -166,6 +171,14 @@ public interface IMpEnergyLink {
   /// (rad/s, input side over output side taken to the input's speed), at the input's own speed and
   /// never negative; 0.8 of <see cref="CapNm"/> by default.</summary>
   float SlipTorque(float relativeSpeed) => 0.8f * CapNm;
+
+  /// <summary>Torque (N*m), at the input shaft and never negative, the link carries while it slips from the moment it
+  /// engages with its sides apart until they meet; <see cref="SlipTorque"/> by default.</summary>
+  /// <param name="relativeSpeed">rad/s, input side over output side taken to the input's speed.</param>
+  /// <param name="boundNm">N*m, 0 or more: the least rating on the path, reflected to the input shaft; infinity when nothing on the path is rated.</param>
+  /// <returns>N*m, 0 or more.</returns>
+  float CatchTorque(float relativeSpeed, float boundNm) =>
+    SlipTorque(relativeSpeed);
 
   /// <summary>True when a locked link must let go rather than carry the torque it is under: the torque would
   /// leave the input side running ahead of the output side in direction <paramref name="heading"/>. False by

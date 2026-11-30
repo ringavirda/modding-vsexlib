@@ -150,6 +150,52 @@ public class HandbookSectionsTests : IDisposable
     );
   }
 
+  private const string ToolLine = "exlib:construction-info-tool";
+  private const string OffHandLine = "exlib:construction-info-offhand";
+
+  // Fails when the off hand of a chisel stage reads nothing, or reads through the tool line: the
+  // default hammer is the off-hand line.
+  [Fact]
+  public void A_chisel_stage_lists_the_default_hammer_as_its_off_hand_tool()
+  {
+    _world.RegisterItem("game:chisel-iron").Tool = EnumTool.Chisel;
+    _world.RegisterItem("game:hammer-iron").Tool = EnumTool.Hammer;
+
+    string[] page = Page(
+      Machine(s =>
+        s.Stage(_ => { })
+          .Stage(x => x.Tool("game:chisel-*").Require("game:rod-iron", 1))
+      )
+    );
+
+    Assert.Equal(
+      $"{StageKey}[1]: {Stack}[1,game:item-rod-iron], "
+        + $"{ToolLine}[exlib:construction-toolkind-chisel], "
+        + $"{OffHandLine}[exlib:construction-toolkind-hammer]",
+      page[1]
+    );
+  }
+
+  // Fails when a declared off-hand tool reads through the tool line, or the main-hand tool is dropped.
+  [Fact]
+  public void A_declared_off_hand_tool_is_listed_after_the_tool_in_its_own_line()
+  {
+    _world.RegisterItem("game:saw-iron");
+    _world.RegisterItem("game:hammer-iron").Tool = EnumTool.Hammer;
+
+    string[] page = Page(
+      Machine(s =>
+        s.Stage(_ => { }).Stage(x => x.Tool("game:saw-*", "game:hammer-*"))
+      )
+    );
+
+    Assert.Equal(
+      $"{StageKey}[1]: {ToolLine}[exlib:construction-toolkind-saw], "
+        + $"{OffHandLine}[exlib:construction-toolkind-hammer]",
+      page[1]
+    );
+  }
+
   // Fails when a stage that takes nothing loses its row: stage 3 would be numbered 2.
   [Fact]
   public void A_stage_that_takes_nothing_keeps_its_row_and_reads_none()
