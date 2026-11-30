@@ -778,6 +778,23 @@ internal static class ViewGates {
     );
   }
 
+  /// <summary>How far the shape's +Y points up in the slot and on the ground.</summary>
+  /// <param name="group">The group to measure, whose Gui and Ground transforms are read.</param>
+  /// <returns>The vertical component, from -1 to 1, of the unit vector the transform makes of +Y: positive up in the slot
+  /// view (pixel rows grow downward) and on the ground, in each view after its scale and rotation.</returns>
+  internal static (double Gui, double Ground) UpFace(ViewGroup group) {
+    Mat4 slot = ViewMatrices.Slot(group.Gui, group.IsBlock);
+    Vec3d from = slot.Apply(new Vec3d(0, 0, 0));
+    Vec3d to = slot.Apply(new Vec3d(0, 1, 0));
+    double length = Math.Sqrt(
+      Math.Pow(to.X - from.X, 2)
+        + Math.Pow(to.Y - from.Y, 2)
+        + Math.Pow(to.Z - from.Z, 2)
+    );
+    double gui = (from.Y - to.Y) / length;
+    return (gui, GroundTurn(group.Ground).Apply(new Vec3d(0, 1, 0)).Y);
+  }
+
   /// <summary>The ground transform's rotation alone, which stands the box on the ground.</summary>
   private static Mat4 GroundTurn(ModelTransform tf) =>
     Mat4
