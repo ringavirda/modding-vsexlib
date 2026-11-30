@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Blocks;
 using ExpandedLib.Definitions;
+using ExpandedLib.Machines;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
@@ -37,8 +38,11 @@ public class HelpLawTests
   private static readonly Cuboidf Gear = new(0.8f, 0.5f, 0.8f, 1f, 1f, 1f);
   private static readonly Cuboidf Valve = new(0f, 0.5f, 0.8f, 0.2f, 1f, 1f);
 
-  private static void Prepare(TestWorld world) =>
+  private static void Prepare(TestWorld world)
+  {
     world.RegisterClass("test-switchboard", typeof(Switchboard));
+    world.RegisterClass("test-windowed", typeof(Windowed));
+  }
 
   private static BlockLaws.Law Run(ExBlockDef def) =>
     HelpLaw.Run(BlockLaws.Stand([def], Exlib, Prepare), "test");
@@ -65,6 +69,14 @@ public class HelpLawTests
     string[] acts,
     string[] errors,
     params (string Id, string Action)[] lines
+  ) => Machine(code, acts, errors, [], lines);
+
+  private static ExBlockDef Machine(
+    string code,
+    string[] acts,
+    string[] errors,
+    string[] opens,
+    params (string Id, string Action)[] lines
   )
   {
     var principal = new CellBoxes(
@@ -82,12 +94,14 @@ public class HelpLawTests
     return ExBlockDef
       .Create("test", code)
       .Class("test-switchboard")
+      .EntityClass("test-windowed")
       .SideVariant()
       .FillerOffsets([new FillerCellSpec(1, 0, 0)])
       .Attribute("controls", Table())
       .Attribute("principalCell", row)
       .Attribute("acts", new JArray(acts))
       .Attribute("errors", new JArray(errors))
+      .Attribute("opens", new JArray(opens))
       .Attribute(
         "lines",
         new JArray(
@@ -168,6 +182,48 @@ public class HelpLawTests
     Assert.Empty(law.Findings);
   }
 
+  // Fails when the law stops counting a click that reaches the station's window toggle as an answer
+  // to the line that opens the window, or counts a click that does not reach it.
+  [Fact]
+  [PlantedDefect(typeof(HelpLaw), nameof(HelpLaw.Run))]
+  public void A_line_that_opens_a_station_window_is_answered_at_the_toggle()
+  {
+    BlockLaws.Law law = Run(
+      Machine(
+        "opener",
+        [],
+        [],
+        ["valve"],
+        ("valve", "test:open"),
+        ("bell", "test:shut")
+      )
+    );
+
+    Assert.Single(law.Findings);
+    Assert.True(Names(law, "\"test:shut\"", "control bell"));
+  }
+
+  // Fails when a place line that lists no items is clicked empty-handed instead of judged by a
+  // placeable block landing, or when a landing is not what answers it.
+  [Fact]
+  [PlantedDefect(typeof(HelpLaw), nameof(HelpLaw.Run))]
+  public void A_place_line_with_no_items_is_answered_when_a_block_lands()
+  {
+    BlockLaws.Law law = Run(
+      Machine("placer", [], [], ("bell", "test:bench-place"), ("tap", "test:bench-put"))
+    );
+
+    Assert.Single(law.Findings);
+    Assert.True(Names(law, "\"test:bench-put\"", "control tap"));
+  }
+
+  private sealed class Windowed : BlockEntityMachineStation
+  {
+    protected override MachineSlotSpec[] SlotSpecs => [];
+
+    public override string InventoryClassName => "test-windowed";
+  }
+
   private sealed class Switchboard : BlockFilledMegastructure
   {
     private bool Lists(string key, string? id) =>
@@ -188,6 +244,15 @@ public class HelpLawTests
           0,
           byPlayer
         );
+        return true;
+      }
+      if (
+        Lists("opens", id)
+        && world.BlockAccessor.GetBlockEntity(blockSel.Position)
+          is BlockEntityMachineStation station
+      )
+      {
+        station.ToggleWindow(byPlayer);
         return true;
       }
       if (Lists("errors", id))

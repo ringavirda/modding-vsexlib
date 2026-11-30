@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Blocks;
 using ExpandedLib.Definitions;
@@ -41,20 +42,44 @@ public class OccupiedLawTests {
   private static BlockLaws.Law Run(params ExBlockDef[] defs) =>
     OccupiedLaw.Run(BlockLaws.Stand(defs, Exlib, Prepare), "test");
 
-  private static BlockLaws.Law RunNode() {
+  private const string Footprint = """[{"x":1,"y":0,"z":0},{"x":0,"y":1,"z":0}]""";
+
+  private static readonly Dictionary<string, string> Turning = new() {
+    ["ns"] = Footprint,
+    ["we"] = """[{"x":0,"y":0,"z":1},{"x":0,"y":1,"z":0}]""",
+    ["ud"] = """[{"x":0,"y":0,"z":-1},{"x":0,"y":-1,"z":0}]""",
+  };
+
+  private static BlockLaws.Law RunNode() =>
+    RunNode(_ => Footprint, careless: false, byHand: false);
+
+  private static BlockLaws.Law RunNode(
+    System.Func<string, string> offsets,
+    bool careless,
+    bool byHand
+  ) {
     TestWorld world = BlockLaws.Stand([], Exlib, Prepare);
-    string offsets = """[{"x":1,"y":0,"z":0},{"x":0,"y":1,"z":0}]""";
+    Item wrench = world.RegisterItem("test:wrench-iron");
+    wrench.Durability = 100;
+    wrench.StorageFlags =
+      EnumItemStorageFlags.General | EnumItemStorageFlags.Offhand;
+    world.RegisterItem("test:bolt");
     for (int i = 0; i < 3; i++) {
       string token = new[] { "ns", "we", "ud" }[i];
       FilledNode node = TestBlocks.Configure(
-        new FilledNode(token),
+        new FilledNode(token, careless),
         $"test:node-{token}",
         900 + i,
         ("orientation", token)
       );
-      node.Attributes = new JsonObject(
-        new JObject { ["fillerOffsets"] = JToken.Parse(offsets) }
-      );
+      var attributes = new JObject {
+        ["fillerOffsets"] = JToken.Parse(offsets(token)),
+      };
+      if (byHand)
+        attributes["handAssembly"] = JToken.Parse(
+          """{"tool":"test:wrench-*","fastener":"test:bolt"}"""
+        );
+      node.Attributes = new JsonObject(attributes);
       var behaviour = new BlockBehaviorExOrientable(node);
       behaviour.Initialize(
         new JsonObject(JToken.Parse("""{"mode":"network","scheme":"Axis"}"""))
@@ -108,6 +133,35 @@ public class OccupiedLawTests {
     );
   }
 
+  // Fails when a hand-assembled block that lands clear of the taken cell, another facing stepping
+  // aside, is named as one that landed anyway.
+  [Fact]
+  [PlantedDefect(typeof(OccupiedLaw), nameof(OccupiedLaw.Run))]
+  public void A_hand_assembled_block_that_lands_clear_of_the_taken_cell_is_not_named() {
+    BlockLaws.Law law = RunNode(t => Turning[t], careless: false, byHand: true);
+
+    Assert.Equal(1, law.Blocks);
+    Assert.True(law.Cases >= 3);
+    Assert.Empty(law.Findings);
+  }
+
+  // Fails when the law stops naming a hand-assembled block whose landed footprint covers the taken
+  // cell.
+  [Fact]
+  [PlantedDefect(typeof(OccupiedLaw), nameof(OccupiedLaw.Run))]
+  public void A_hand_assembled_block_that_lands_over_the_taken_cell_is_named() {
+    BlockLaws.Law law = RunNode(_ => Footprint, careless: true, byHand: true);
+
+    Assert.Contains(
+      law.Findings,
+      f => f.Contains("with its cell at (1, 0, 0) taken landed anyway")
+    );
+    Assert.Contains(
+      law.Findings,
+      f => f.Contains("with its cell at (0, 1, 0) taken landed anyway")
+    );
+  }
+
   private sealed class Careless : BlockFilledMegastructure {
     protected override bool HasRoom(IWorldAccessor world, BlockPos pos) => true;
   }
@@ -131,7 +185,10 @@ public class OccupiedLawTests {
   }
 
   private sealed class FilledNode : BlockNetworkNode, IFillerHost {
-    public FilledNode(string orientation) {
+    private readonly bool _careless;
+
+    public FilledNode(string orientation, bool careless = false) {
+      _careless = careless;
       Type = "straight";
       Orientation = orientation;
     }
@@ -157,7 +214,8 @@ public class OccupiedLawTests {
       if (!base.CanPlaceBlock(world, byPlayer, blockSel, ref failureCode))
         return false;
       if (
-        !StructureFillers.CanPlace(
+        !_careless
+        && !StructureFillers.CanPlace(
           world,
           StructureFillers.FootprintCells(this, blockSel.Position, 0)
         )

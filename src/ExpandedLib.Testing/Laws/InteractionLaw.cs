@@ -5,6 +5,7 @@ using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
+using ExpandedLib.Machines;
 using NSubstitute;
 using NSubstitute.Core;
 using Vintagestory.API.Client;
@@ -818,6 +819,7 @@ public static class InteractionLaw {
     private string[] _codes = [];
     private TreeAttribute?[] _trees = [];
     private int _drops;
+    private int[] _toggles = [];
 
     internal static Snapshot Of(
       TestWorld world,
@@ -828,10 +830,11 @@ public static class InteractionLaw {
         _codes = [.. cells.Select(c => Code(world, c))],
         _trees = [.. cells.Select(c => Tree(world, step, c))],
         _drops = world.Drops.Count,
+        _toggles = [.. cells.Select(c => Toggles(world, c))],
       };
 
-    /// <summary>Whether the click changed anything this snapshot holds, or told, gave or played the
-    /// player anything.</summary>
+    /// <summary>Whether the click changed anything this snapshot holds, reached a station's window
+    /// toggle, or told, gave or played the player anything.</summary>
     internal bool Changed(
       TestWorld world,
       TestPlayer player,
@@ -854,6 +857,8 @@ public static class InteractionLaw {
       if (!Holds(player, click))
         return true;
       for (int i = 0; i < cells.Length; i++) {
+        if (Toggles(world, cells[i]) != _toggles[i])
+          return true;
         if (Code(world, cells[i]) != _codes[i])
           return true;
         TreeAttribute? tree = Tree(world, step, cells[i]);
@@ -895,6 +900,10 @@ public static class InteractionLaw {
           && held.Collectible.Code.Equals(put.Item.Code)
           && held.StackSize == put.Count
           && held.Attributes.Count == 0;
+
+    private static int Toggles(TestWorld world, BlockPos cell) =>
+      (world.GetBlockEntity(cell) as BlockEntityMachineStation)?.WindowToggles
+      ?? 0;
 
     private static string Code(TestWorld world, BlockPos cell) =>
       world.GetBlock(cell).Code?.ToString() ?? "";

@@ -10,7 +10,10 @@ namespace ExpandedLib.Testing;
 
 /// <summary>A built block's help matches what its clicks do: a control that answers an empty-hand
 /// click offers a help line on every face, and no line offered on a control, a part or a box with
-/// no id is a click that changes nothing.</summary>
+/// no id is a click that changes nothing. A line that opens a station's window is answered when the
+/// click reaches the station's window toggle (the window itself is the client's); a place line
+/// (an action code ending in "-place") that lists no items is judged with a plain placeable block
+/// in hand and answered when the block lands.</summary>
 public static class HelpLaw
 {
   internal const string Name = "help";
@@ -278,19 +281,50 @@ public static class HelpLaw
       box,
       face,
       (fresh, aim, cells) =>
-        InteractionLaw.Probe(
+        InteractionLaw.ClickOf(line, aim) is { Item: null } && IsPlaceLine(line)
+          ? (false, Lands(world, player, solid, aim, cells))
+          : InteractionLaw.Probe(
+            world,
+            player,
+            fresh,
+            InteractionLaw.ClickOf(line, aim) with
+            {
+              Aim = aim,
+              Offset = Offset(fresh.At, aim.Position),
+            },
+            cells,
+            errorsCount: false
+          )
+    )?.Changed;
+
+  private static bool IsPlaceLine(WorldInteraction line) =>
+    line.ActionLangCode.EndsWith("-place", System.StringComparison.Ordinal);
+
+  /// <summary>Whether <paramref name="block"/>, held by the player, lands against the face
+  /// <paramref name="aim"/> names; a face whose neighbour is a cell of the structure itself has
+  /// nowhere to land and is not judged.</summary>
+  private static bool Lands(
+    TestWorld world,
+    TestPlayer player,
+    Block block,
+    BlockSelection aim,
+    BlockPos[] structure
+  )
+  {
+    BlockPos target = aim.Position.AddCopy(aim.Face);
+    return structure.Any(c => c.Equals(target))
+      || (
+        PlacementLaw.PlaceAt(
           world,
           player,
-          fresh,
-          InteractionLaw.ClickOf(line, aim) with
-          {
-            Aim = aim,
-            Offset = Offset(fresh.At, aim.Position),
-          },
-          cells,
-          errorsCount: false
-        )
-    )?.Changed;
+          block,
+          target,
+          PlacementLaw.Stands[0].Eye,
+          aim.Face,
+          out _
+        ) && world.GetBlock(target).BlockId == block.BlockId
+      );
+  }
 
   private static Vec3i Offset(BlockPos principal, BlockPos cell) =>
     new(cell.X - principal.X, cell.Y - principal.Y, cell.Z - principal.Z);

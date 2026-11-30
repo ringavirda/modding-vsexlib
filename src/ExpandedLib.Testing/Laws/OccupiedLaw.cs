@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Assembling;
 using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -22,7 +23,9 @@ public static class OccupiedLaw {
   /// one that refuses but leaves a block in the cell aimed at or in another cell of its footprint.
   /// The cells judged are the ones the placement raised fillers on; a block with none is not
   /// judged. A block assembled by hand is placed through its fixing, as the placement law places
-  /// it.</remarks>
+  /// it, and the server offers it the facings the neighbours allow: it lands there as a finding only
+  /// when the footprint that lands covers the taken cell, and landing clear of it is the block
+  /// stepping to another facing.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and exlib's structure
   /// filler (<see cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are placed.</param>
@@ -68,6 +71,7 @@ public static class OccupiedLaw {
   ) {
     int cases = 0;
     BlockPos control = sites.Next();
+    bool handAssembled = HandAssemblySpec.Of(held) != null;
     (string Where, Vec3d Eye)? stand = null;
     BlockFacing? against = null;
     Vec3i[] offsets = [];
@@ -124,10 +128,12 @@ public static class OccupiedLaw {
           face0,
           out _
         );
-        if (went)
-          findings.Add(
-            $"{held.Code} placed {from.Where} with {cell} taken landed anyway"
-          );
+        if (went) {
+          if (!handAssembled || world.GetBlock(taken).BlockId != solid.BlockId)
+            findings.Add(
+              $"{held.Code} placed {from.Where} with {cell} taken landed anyway"
+            );
+        }
         else if (world.GetBlock(taken).BlockId != solid.BlockId)
           findings.Add(
             $"{held.Code} placed {from.Where} with {cell} taken was refused and replaced the "
