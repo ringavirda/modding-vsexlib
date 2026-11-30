@@ -188,7 +188,7 @@
   "machine-tool-info-notool": "No tool fitted",
   "machine-tool-info-wrongtool": "Needs a {0} tool",
   "machine-tool-info-tier": "Needs a tool of temper {0}",
-  "machine-tool-info-nofixture": "Needs {0} in the fixture slot",
+  "machine-tool-info-nofixture": "Needs {0} in the off hand",
   "machine-tool-info-chips": "The chips slot is full",
   "machine-tool-info-nodrive": "No drive",
   "machine-tool-info-cutting": "Cutting, {0}: {1}%",
