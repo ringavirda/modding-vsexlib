@@ -335,13 +335,12 @@ public static class SourceLaws {
   /// or <c>GetAnimationState</c> beside one names, and every type that feeds a
   /// <c>BEBehaviorMPFillerPort</c>'s <c>CurrentAngleRad</c> to <c>FrameFromAngle</c>,
   /// <c>LockFrameToAngle</c> or <c>DriveCycleFrame</c>.</summary>
-  /// <remarks>A clip written at speed 0 stands where its frame is set and never drifts, so it is
-  /// not a write. A part turned by its own clock drifts out of phase with the axle beside it; each of
+  /// <remarks>A part turned by its own clock drifts out of phase with the axle beside it; each of
   /// its clips takes its frame from the network angle through <c>MPAnim.FrameFromAngle</c>,
   /// <c>LockFrameToAngle</c>, <c>AdvanceFrame</c> or <c>BEBehaviorMPFillerPort.DrivenAngleRad</c>. A
-  /// clip is the <c>Code</c> or <c>Animation</c> of the <c>AnimationMetaData</c> initialiser the
-  /// write sits in; a write outside one names no clip and is a finding. A port's raw
-  /// <c>CurrentAngleRad</c> carries no sense for the face it sits on.</remarks>
+  /// clip is the <c>Code</c> or <c>Animation</c> of the initialiser the write sits in; a write
+  /// outside one is a finding, and a write of speed 0 is not. A port's raw <c>CurrentAngleRad</c>
+  /// carries no sense for the face it sits on.</remarks>
   /// <param name="sourceFiles">C# files to read; each is read whole.</param>
   /// <returns>One line per type, <c>file:line: Type; reason</c>; <see cref="Key"/> keys it. Empty
   /// when clean.</returns>
