@@ -104,6 +104,26 @@ public class MpRunTests {
     Assert.Equal(1000f - 100f, reader.AvailableTorqueNm, 1);
   }
 
+  // Fails when the reading leaves the settling speed unset.
+  [Fact]
+  public void Read_CarriesTheSpeedItSettlesTo() {
+    var w = new TestWorld();
+    var net = Wire(
+      w,
+      (0, new FallingDrive()),
+      (1, new LoadNode { Load = 100f }),
+      (2, new LoadNode { Standing = 50f })
+    );
+    Seed(net, 0f);
+
+    for (int i = 0; i < 300; i++)
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
+
+    var reader = net.Read(Key(2));
+    Assert.Equal(8.5f, reader.SettlingSpeedRadS, 3);
+    Assert.Equal(reader.SpeedRadS, reader.SettlingSpeedRadS, 2);
+  }
+
   // Fails when the speed is read unsigned.
   [Fact]
   public void Read_ReversedRunKeepsItsSign() {
