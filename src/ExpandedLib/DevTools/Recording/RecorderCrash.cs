@@ -18,19 +18,47 @@ internal static class RecorderCrash
   private const string LoadedMark = "Loaded Mods:";
   private const string HarmonyMark = "Involved Harmony IDs:";
   private const string WrittenMark = "Crash written to file";
+  private const string ThreadMark = "Caught unhandled exception in thread";
+  private const string TickFrame = "at Vintagestory.Server.ServerMain.Process(";
+
+  [ThreadStatic]
+  private static bool threadCaught;
 
   /// <summary>The crash a log call reports.</summary>
-  /// <param name="type">The log line's level; only Fatal is read.</param>
+  /// <param name="type">The log line's level. Fatal reports and exceptions are crashes; an Error exception is one
+  /// when its outermost frame is the server tick or it follows a thread's unhandled-exception line on this thread.</param>
   /// <param name="format">The format string as passed to the logger.</param>
   /// <param name="args">Its arguments; may be null or short.</param>
   /// <returns>The entry's fields (error, stack, optional mods and stackCut) without kind, t, side, thread or costMs;
-  /// null when the call is not one of the two crash shapes. Never throws.</returns>
+  /// null when the call is not a crash. Never throws. Every call on a thread clears that thread's mark, so each
+  /// log call on the thread must pass through here.</returns>
   public static JObject? Read(EnumLogType type, string format, object?[]? args)
   {
-    if (type != EnumLogType.Fatal)
+    bool caught = threadCaught;
+    threadCaught = false;
+    if (
+      type == EnumLogType.Fatal
+      && format?.StartsWith(ThreadMark, StringComparison.Ordinal) == true
+    )
+      threadCaught = true;
+    if (type != EnumLogType.Fatal && type != EnumLogType.Error)
       return null;
     try
     {
+      if (
+        type == EnumLogType.Error
+        && !(
+          format == ExceptionFormat
+          && args is { Length: >= 3 }
+          && (
+            caught
+            || EndsInTick(
+              (args[1]?.ToString() ?? "") + (args[2]?.ToString() ?? "")
+            )
+          )
+        )
+      )
+        return null;
       if (format == ExceptionFormat && args is { Length: >= 3 })
         return Fields(
           args[0]?.ToString() ?? "",
@@ -49,6 +77,16 @@ internal static class RecorderCrash
       return null;
     }
     return null;
+  }
+
+  private static bool EndsInTick(string stack)
+  {
+    string? last = stack
+      .Replace("\r", "")
+      .Split('\n')
+      .Select(l => l.Trim())
+      .LastOrDefault(l => l.StartsWith("at ", StringComparison.Ordinal));
+    return last != null && last.StartsWith(TickFrame, StringComparison.Ordinal);
   }
 
   private static JObject? Report(string report)

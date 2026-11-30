@@ -184,7 +184,122 @@ public sealed class RecorderCrashTests : IDisposable
     Assert.True((bool)cut["stackCut"]!);
     Assert.Equal("inner    at Here()", (string?)whole["stack"]);
     Assert.Null(whole["stackCut"]);
-    Assert.Null(RecorderCrash.Read(EnumLogType.Error, format, ["a", "b", "c"]));
+  }
+
+  private const string TickStack =
+    "   at Vintagestory.GameContent.BlockAxle.Tick() in BlockAxle.cs:line 9\n"
+    + "   at Vintagestory.Server.ServerMain.Process() in ServerMain.cs:line 1557";
+  private const string OtherStack =
+    "   at Vintagestory.GameContent.BlockAxle.Tick() in BlockAxle.cs:line 9\n"
+    + "   at Vintagestory.Server.ServerMain.HandlePacket() in ServerMain.cs:line 20";
+  private const string ThreadLine =
+    "Caught unhandled exception in thread '{0}'. Shutting down";
+
+  // Fails when the ServerMain.Process check is dropped.
+  [Fact]
+  public void A_server_tick_exception_is_a_crash()
+  {
+    JObject crash = RecorderCrash.Read(
+      EnumLogType.Error,
+      "Exception: {0}\n{1}{2}",
+      ["tick failed", "", TickStack]
+    )!;
+
+    Assert.Equal("tick failed", (string?)crash["error"]);
+    Assert.Equal(TickStack, (string?)crash["stack"]);
+  }
+
+  // Fails when the thread mark check is dropped.
+  [Fact]
+  public void A_thread_crash_line_and_its_exception_are_a_crash()
+  {
+    Assert.Null(RecorderCrash.Read(EnumLogType.Fatal, ThreadLine, ["Worker"]));
+
+    JObject crash = RecorderCrash.Read(
+      EnumLogType.Error,
+      "Exception: {0}\n{1}{2}",
+      ["worker failed", "", OtherStack]
+    )!;
+
+    Assert.Equal("worker failed", (string?)crash["error"]);
+  }
+
+  // Fails when every Error exception line is read as a crash.
+  [Fact]
+  public void A_plain_error_exception_is_a_log_entry_and_the_recording_goes_on()
+  {
+    _rig.ClientLog.Expect(EnumLogType.Error, "other mod failed");
+    _rig.StartClient();
+    _rig.System.Start("all", false);
+
+    _rig.World.ClientApi.Logger.Error(
+      "Exception: {0}\n{1}{2}",
+      "other mod failed",
+      "",
+      OtherStack
+    );
+    _rig.ClientClick(new BlockPos(102, 63, 201));
+    _rig.RunCallbacks();
+
+    Assert.True(_rig.System.ClientRecordingActive);
+    _rig.System.Stop();
+    List<JObject> entries = ZipEntries();
+    Assert.DoesNotContain(entries, e => (string?)e["kind"] == "crash");
+    Assert.Contains(
+      entries,
+      e =>
+        (string?)e["kind"] == "log"
+        && (string?)e["level"] == "Error"
+        && ((string?)e["message"])!.Contains("other mod failed")
+    );
+  }
+
+  // Fails when the mark is a plain static.
+  [Fact]
+  public async System.Threading.Tasks.Task The_thread_mark_holds_for_its_own_thread_only()
+  {
+    RecorderCrash.Read(EnumLogType.Fatal, ThreadLine, ["Worker"]);
+
+    JObject? other = await System.Threading.Tasks.Task.Run(() =>
+      RecorderCrash.Read(
+        EnumLogType.Error,
+        "Exception: {0}\n{1}{2}",
+        ["elsewhere", "", OtherStack]
+      )
+    );
+
+    Assert.Null(other);
+    Assert.NotNull(
+      RecorderCrash.Read(
+        EnumLogType.Error,
+        "Exception: {0}\n{1}{2}",
+        ["here", "", TickStack]
+      )
+    );
+    RecorderCrash.Read(EnumLogType.Fatal, ThreadLine, ["Worker"]);
+    Assert.NotNull(
+      RecorderCrash.Read(
+        EnumLogType.Error,
+        "Exception: {0}\n{1}{2}",
+        ["own", "", OtherStack]
+      )
+    );
+  }
+
+  // Fails when the mark is never cleared.
+  [Fact]
+  public void The_thread_mark_holds_for_the_next_line_only()
+  {
+    RecorderCrash.Read(EnumLogType.Fatal, ThreadLine, ["Worker"]);
+    Assert.Null(RecorderCrash.Read(EnumLogType.Warning, "between", []));
+
+    Assert.Null(
+      RecorderCrash.Read(
+        EnumLogType.Error,
+        "Exception: {0}\n{1}{2}",
+        ["late", "", OtherStack]
+      )
+    );
   }
 
   // Fails when the try/catch around the crash write is removed.
