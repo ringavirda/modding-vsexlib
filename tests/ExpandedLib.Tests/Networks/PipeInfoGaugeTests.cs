@@ -3,6 +3,7 @@ using System.Text;
 using ExpandedLib.Helpers;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Testing;
+using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
