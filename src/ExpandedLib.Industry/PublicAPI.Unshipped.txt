@@ -1085,3 +1085,5 @@ ExpandedLib.Industry.MechanicalPower.BeltProjection.Dispose() -> void
 ExpandedLib.Industry.MechanicalPower.BeltProjection.OnRenderFrame(float deltaTime, Vintagestory.API.Client.EnumRenderStage stage) -> void
 ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderOrder.get -> double
 ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderRange.get -> int
+static ExpandedLib.Industry.MechanicalPower.MPAnim.FaceSign(Vintagestory.API.MathTools.BlockFacing! face) -> int
+static ExpandedLib.Industry.Helpers.ExSoundLoop.PitchForSpeed(float speed, float nominal, float basePitch) -> float
