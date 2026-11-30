@@ -55,8 +55,8 @@ public class PipeInfoGaugeTests : System.IDisposable {
     Lang.AvailableLanguages["en"]!.ClearReceivedCalls();
     var sb = new StringBuilder();
     be.GetBlockInfo(w.Player().Player, sb);
-    return Lang
-      .AvailableLanguages["en"]!.ReceivedCalls()
+    return Lang.AvailableLanguages["en"]!
+      .ReceivedCalls()
       .Where(c => c.GetMethodInfo().Name == "Get")
       .Select(c => c.GetArguments())
       .Where(a => (string?)a[0] == PressureKey)
