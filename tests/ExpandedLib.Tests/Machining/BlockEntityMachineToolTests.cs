@@ -319,24 +319,6 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.True(twin.Inventory[BlockEntityMachineTool.ChipsSlot].Empty);
   }
 
-  // Fails when RefusalOf answers null for a piece no step offers a job for, or a line for one that has a job.
-  [Fact]
-  public void RefusalOf_names_a_piece_no_job_takes() {
-    Host host = Machine(piece: "");
-
-    Assert.Null(
-      host.RefusalOf(
-        new ItemStack(_w.GetItem(new AssetLocation("test:blank"))!)
-      )
-    );
-    Assert.Contains(
-      "machine-tool-info-nojob",
-      host.RefusalOf(
-        new ItemStack(_w.GetItem(new AssetLocation("test:other"))!)
-      )
-    );
-  }
-
   private double OneSecond => 24660d / Joules;
 
   // Fails when the cut tick ignores the holds: a lapsed hold goes on cutting.

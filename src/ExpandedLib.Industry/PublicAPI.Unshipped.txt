@@ -916,7 +916,6 @@ ExpandedLib.Industry.Machining.BlockEntityMachineTool.TryStart() -> bool
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Verdict.get -> ExpandedLib.Industry.Machining.MachineCutVerdict
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.WorkedAt(string! code) -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.InfoLine() -> string?
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.RefusalOf(Vintagestory.API.Common.ItemStack! stack) -> string?
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.DeclareState(ExpandedLib.Blocks.ExBlockState! state) -> void
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.GetBlockInfo(Vintagestory.API.Common.IPlayer! forPlayer, System.Text.StringBuilder! dsc) -> void
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.Initialize(Vintagestory.API.Common.ICoreAPI! api) -> void
