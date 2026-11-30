@@ -370,6 +370,18 @@ public class SourceLawsTests(ITestOutputHelper output) {
       )
     );
 
+  // Fails when UndrivenRotor names a clip held at speed 0 that no framing call pins.
+  [Fact]
+  public void A_clip_held_at_speed_zero_passes() =>
+    Assert.Empty(
+      Scan(
+        SourceLaws.UndrivenRotor,
+        "using ExpandedLib.Industry.MechanicalPower;\n"
+          + "class PoseEntity : BlockEntity {\n"
+          + "  void Hold() => Start(new AnimationMetaData { Code = \"turn\", AnimationSpeed = 0f });\n}"
+      )
+    );
+
   // Fails when UndrivenRotor stops taking a frozen literal clip whose frame a framing call pins.
   [Fact]
   public void A_frozen_clip_a_framing_call_pins_passes() =>

@@ -72,6 +72,11 @@ public static class SourceLaws {
     RegexOptions.Compiled
   );
 
+  private static readonly Regex FrozenSpeed = new(
+    @"^0+(?:\.0*)?[fFdDmM]?$",
+    RegexOptions.Compiled
+  );
+
   private static readonly Regex FramingCall = new(
     @"\b(?:FrameFromAngle|LockFrameToAngle|AdvanceFrame|DriveCycleFrame)\s*\(",
     RegexOptions.Compiled
@@ -330,7 +335,8 @@ public static class SourceLaws {
   /// or <c>GetAnimationState</c> beside one names, and every type that feeds a
   /// <c>BEBehaviorMPFillerPort</c>'s <c>CurrentAngleRad</c> to <c>FrameFromAngle</c>,
   /// <c>LockFrameToAngle</c> or <c>DriveCycleFrame</c>.</summary>
-  /// <remarks>A part turned by its own clock drifts out of phase with the axle beside it; each of
+  /// <remarks>A clip written at speed 0 stands where its frame is set and never drifts, so it is
+  /// not a write. A part turned by its own clock drifts out of phase with the axle beside it; each of
   /// its clips takes its frame from the network angle through <c>MPAnim.FrameFromAngle</c>,
   /// <c>LockFrameToAngle</c>, <c>AdvanceFrame</c> or <c>BEBehaviorMPFillerPort.DrivenAngleRad</c>. A
   /// clip is the <c>Code</c> or <c>Animation</c> of the <c>AnimationMetaData</c> initialiser the
@@ -369,6 +375,8 @@ public static class SourceLaws {
       (TypePart Part, Match Hit)? speed = parts
         .SelectMany(p => Hits(p, AnimationSpeedWrite).Select(m => (p, m)))
         .Where(h => {
+          if (FrozenSpeed.IsMatch(h.m.Groups["value"].Value.Trim()))
+            return false;
           string? clip = ClipCode(h.p, h.m.Index);
           return clip == null || !framed.Any(a => Mentions(a, clip));
         })
