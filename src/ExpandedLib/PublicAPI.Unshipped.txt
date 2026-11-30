@@ -379,6 +379,16 @@ ExpandedLib.ExlibConfig.MoltenBurnMinTemperature.get -> float
 ExpandedLib.ExlibConfig.MoltenBurnMinTemperature.set -> void
 ExpandedLib.ExlibConfig.MoltenSpillYield.get -> float
 ExpandedLib.ExlibConfig.MoltenSpillYield.set -> void
+ExpandedLib.ExlibConfig.MoltenSpillYieldBurnt.get -> float
+ExpandedLib.ExlibConfig.MoltenSpillYieldBurnt.set -> void
+ExpandedLib.ExlibConfig.MoltenSpillYieldCast.get -> float
+ExpandedLib.ExlibConfig.MoltenSpillYieldCast.set -> void
+ExpandedLib.ExlibConfig.MoltenSpillYieldGravel.get -> float
+ExpandedLib.ExlibConfig.MoltenSpillYieldGravel.set -> void
+ExpandedLib.ExlibConfig.MoltenSpillYieldSand.get -> float
+ExpandedLib.ExlibConfig.MoltenSpillYieldSand.set -> void
+ExpandedLib.ExlibConfig.MoltenSpillYieldSoil.get -> float
+ExpandedLib.ExlibConfig.MoltenSpillYieldSoil.set -> void
 ExpandedLib.ExlibConfig.MpBeltCapSize1Nm.get -> float
 ExpandedLib.ExlibConfig.MpBeltCapSize1Nm.set -> void
 ExpandedLib.ExlibConfig.MpBeltCapSize2Nm.get -> float
@@ -682,6 +692,11 @@ static ExpandedLib.ExlibValues.MoltenBarCells.get -> int
 static ExpandedLib.ExlibValues.MoltenBurnDamage.get -> float
 static ExpandedLib.ExlibValues.MoltenBurnMinTemperature.get -> float
 static ExpandedLib.ExlibValues.MoltenSpillYield.get -> float
+static ExpandedLib.ExlibValues.MoltenSpillYieldBurnt.get -> float
+static ExpandedLib.ExlibValues.MoltenSpillYieldCast.get -> float
+static ExpandedLib.ExlibValues.MoltenSpillYieldGravel.get -> float
+static ExpandedLib.ExlibValues.MoltenSpillYieldSand.get -> float
+static ExpandedLib.ExlibValues.MoltenSpillYieldSoil.get -> float
 static ExpandedLib.ExlibValues.MpBeltCapSize1Nm.get -> float
 static ExpandedLib.ExlibValues.MpBeltCapSize2Nm.get -> float
 static ExpandedLib.ExlibValues.MpBeltRatedRadS.get -> float
