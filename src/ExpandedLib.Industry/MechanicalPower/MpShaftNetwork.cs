@@ -95,6 +95,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         DrawnSpeedRadS =
           Store.NodeSpeed(node) * (node < _drawn.Length ? _drawn[node] : 1f),
         Step = _steps,
+        AngleRad = Store.NodeAngle(node),
       }
       : MpRunReading.None;
 

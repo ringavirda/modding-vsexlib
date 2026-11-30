@@ -498,6 +498,7 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.AngleRad(byte slot) 
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.BEBehaviorTurningParts(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.Parts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.TurningPart!>!
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.UseParts(System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.TurningPart!>! parts) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.NodeAngleRad(byte slot) -> double
 ExpandedLib.Industry.MechanicalPower.BeltPath
 ExpandedLib.Industry.MechanicalPower.BeltPaths
 ExpandedLib.Industry.MechanicalPower.BeltPaths.Check(ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b, System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockPos!>! claimed, ExpandedLib.Industry.MechanicalPower.IBeltPathOwner? self = null) -> string?
@@ -612,6 +613,8 @@ ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket.Z -> int[]!
 ExpandedLib.Industry.MechanicalPower.MpRunReading
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.AngleRad.get -> double
+ExpandedLib.Industry.MechanicalPower.MpRunReading.AngleRad.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading() -> void

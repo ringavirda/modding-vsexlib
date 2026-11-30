@@ -21,6 +21,12 @@ public readonly record struct MpRunReading(
   /// </summary>
   public long Step { get; init; }
 
+  /// <summary>
+  /// Angle in rad of the node, signed and unwrapped: the run's reference angle times the node's ratio, advancing at <see cref="SpeedRadS"/>.
+  /// A run is a server-side sum of steps, so the value is the same for every reader at one <see cref="Step"/>; 0 on <see cref="None"/> and before the run's first tick.
+  /// </summary>
+  public double AngleRad { get; init; }
+
   /// <summary>The reading of a node on no run: speed 0 and no torque available.</summary>
   public static MpRunReading None => default;
 }

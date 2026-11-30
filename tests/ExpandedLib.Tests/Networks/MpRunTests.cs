@@ -121,6 +121,25 @@ public class MpRunTests {
     Assert.Equal(0f, reading.AvailableTorqueNm);
   }
 
+  // Fails when the angle is folded into one turn, or reads 0, or loses the sign of a reversed run.
+  [Fact]
+  public void Read_AngleIsSignedAndUnwrapped() {
+    var w = new TestWorld();
+    w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
+    foreach (int x in new[] { 0, 1 })
+      w.PlaceNode(Cell(x), "mpshaft", "we");
+    var net = (MpShaftNetwork)w.NetworkAt(Cell(0))!;
+    Seed(net, -10f);
+
+    for (int i = 0; i < 10; i++)
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
+
+    double angle = MpRun.Read(w.Networks, Key(1)).AngleRad;
+    Assert.InRange(angle, -20.5, -19.5);
+    Assert.Equal(angle, MpRun.Read(w.Networks, Key(0)).AngleRad, 6);
+    Assert.Equal(0d, MpRunReading.None.AngleRad);
+  }
+
   // Fails when the step count moves on a read, or does not move by one at each tick.
   [Fact]
   public void Read_StepMovesOnceEachTick() {
