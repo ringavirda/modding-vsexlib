@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Catalogues;
@@ -10,14 +11,15 @@ namespace ExpandedLib.Catalogues;
 /// <param name="Tool">Item code the active-hand stack must match, wildcards allowed; null for bare hands.</param>
 /// <param name="Offhand">Item code the off-hand stack must match; null when the off hand is not checked.</param>
 /// <param name="Seconds">How long the step is held; above 0 for a timed step, 0 for one counted in Hits.</param>
-/// <param name="Animation">Entity animation played at each stroke; null for the held tool's default, none if it has none.</param>
+/// <param name="Animation">Entity animation code played on the holder at each stroke; null for the held tool's
+/// <see cref="CraftToolDefault"/>, and none when it has none.</param>
 /// <param name="Help">Lang key of the interaction-help line shown beside the step's tool; null for none.</param>
-/// <param name="At">Where the step is worked: <see cref="CraftStep.Vice"/>, which waits while the vice is
-/// open, or null for the top.</param>
-/// <param name="Sound">Asset path of the sound played at each stroke; null for the held tool's default.</param>
-/// <param name="Hits">Finished tool swings the step takes; 0 for a timed step. Hits survive the player letting go.</param>
-/// <param name="Uses">Item-code patterns, wildcards allowed, of the laid stacks the step works in; null for none.
-/// A station stops drawing a matching stack once the step is done.</param>
+/// <param name="At"><see cref="CraftStep.Vice"/>, which waits while the vice is open; null for the top.</param>
+/// <param name="Sound">Asset path of the sound played at each stroke; null for the held tool's
+/// <see cref="CraftToolDefault"/>, and none when it has none.</param>
+/// <param name="Hits">Finished tool swings the step takes; 0 for a timed step. A hit counts at the end of
+/// a swing, and the hits counted survive the player letting go.</param>
+/// <param name="Uses">Patterns of the laid stacks the step works in, hidden once it is done; null for none.</param>
 /// <param name="Draws">Code the work is drawn as from this step's end until a later step names another. Drawing only.</param>
 /// <param name="Cuts">True when the step removes metal, so a station may draw chips.</param>
 public sealed record CraftStep(
@@ -205,6 +207,15 @@ public sealed record CraftSequenceSet(
               $"{machine}: a step of '{recipe}' names a 'uses' that is not a list";
             return false;
           }
+          if (
+            stepNode["uses"]
+              .AsArray()
+              .Any(u => u.Token?.Type != JTokenType.String)
+          ) {
+            error =
+              $"{machine}: a step of '{recipe}' names a 'uses' entry that is not a string";
+            return false;
+          }
           uses = [.. stepNode["uses"].AsArray().Select(u => u.AsString(""))];
           if (uses.Any(string.IsNullOrWhiteSpace)) {
             error =
@@ -215,6 +226,14 @@ public sealed record CraftSequenceSet(
         string? draws = Blank(stepNode["draws"].AsString(""));
         if (stepNode["draws"].Exists && draws == null) {
           error = $"{machine}: a step of '{recipe}' names a blank 'draws'";
+          return false;
+        }
+        if (
+          stepNode["cuts"].Exists
+          && stepNode["cuts"].Token?.Type != JTokenType.Boolean
+        ) {
+          error =
+            $"{machine}: a step of '{recipe}' names a 'cuts' that is not true or false";
           return false;
         }
         steps.Add(

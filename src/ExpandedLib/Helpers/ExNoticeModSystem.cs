@@ -25,6 +25,10 @@ internal sealed class ExNoticeModSystem : ModSystem {
       .SetMessageHandler<ExNoticePacket>(p =>
         ExNotice.Show(api, p.Code, p.Text)
       );
+    api.Event.InGameError += (sender, _, _) => {
+      if (sender != this)
+        Line.Clear();
+    };
     api.Event.LevelFinalize += () => _ = new ExNoticeHud(api, Line);
   }
 

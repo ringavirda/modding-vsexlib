@@ -14,4 +14,10 @@ public sealed class MountedPieceRendererTests {
     Assert.Equal(1f + System.MathF.PI / 4f, cutting, 4);
     Assert.Equal(1f, idle);
   }
+
+  // Fails when Next ignores the driven angle and steps instead (mutant: Next returns Step(...)).
+  [Fact]
+  public void A_driven_spindle_angle_overrides_the_step() {
+    Assert.Equal(1.0f, MountedPieceRenderer.Next(1.0f, 0f, 180f, 1f, true));
+  }
 }

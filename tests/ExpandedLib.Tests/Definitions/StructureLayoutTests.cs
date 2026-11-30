@@ -227,5 +227,28 @@ public class StructureLayoutTests {
     Assert.True(DefinitionParity.Equal(a, b));
   }
 
+  [Fact]
+  [PlantedDefect(typeof(DefinitionParity), nameof(DefinitionParity.Equal))]
+  public void DefinitionParity_compares_floats_at_float_precision_and_integers_exactly() {
+    Assert.True(
+      DefinitionParity.Equal(
+        JObject.Parse("""{ "a": 9.4 }"""),
+        JObject.Parse("""{ "a": 9.399999618530273 }""")
+      )
+    );
+    Assert.False(
+      DefinitionParity.Equal(
+        JObject.Parse("""{ "a": 9.4 }"""),
+        JObject.Parse("""{ "a": 9.5 }""")
+      )
+    );
+    Assert.False(
+      DefinitionParity.Equal(
+        JObject.Parse("""{ "a": 16777217 }"""),
+        JObject.Parse("""{ "a": 16777216 }""")
+      )
+    );
+  }
+
   #endregion
 }

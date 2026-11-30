@@ -20,7 +20,7 @@ public enum MachineCutVerdict {
   /// <summary>The fitted tool's temper is below the job's floor.</summary>
   TierShort,
 
-  /// <summary>The job's fixture is not in place.</summary>
+  /// <summary>The job's diagram is not fixed: the input has several jobs and none is chosen yet.</summary>
   NoFixture,
 
   /// <summary>The chips slot cannot take the job's byproducts.</summary>
@@ -60,7 +60,7 @@ public static class MachineCut {
   /// <param name="job">The job for the piece mounted, or null when there is none.</param>
   /// <param name="kind">The machine kind.</param>
   /// <param name="tool">The fitted tool's spec, or null when none is fitted.</param>
-  /// <param name="fixturePresent">Whether the item the job's fixture names is in place.</param>
+  /// <param name="fixturePresent">Whether the job's diagram is fixed for the piece, or the input has one job.</param>
   /// <param name="chipsFree">Whether the chips slot can take the job's byproducts.</param>
   /// <param name="speed">The drive's speed, rad/s; 0 or less is no drive.</param>
   public static MachineCutVerdict Verdict(

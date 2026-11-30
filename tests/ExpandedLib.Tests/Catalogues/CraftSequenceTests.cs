@@ -363,6 +363,16 @@ public sealed class CraftSequenceTests
     "",
     "names a blank 'uses' entry"
   )]
+  [InlineData(
+    """{ "tool": "x", "uses": ["iiex:plate", 3] }""",
+    "",
+    "names a 'uses' entry that is not a string"
+  )]
+  [InlineData(
+    """{ "tool": "x", "cuts": "yes" }""",
+    "",
+    "names a 'cuts' that is not true or false"
+  )]
   [InlineData("""{ "tool": "x", "draws": " " }""", "", "names a blank 'draws'")]
   [InlineData(
     """{ "tool": "x" }""",
