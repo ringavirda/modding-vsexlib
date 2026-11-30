@@ -19,5 +19,10 @@ public class ExlibNetworkDefaultsTests {
     Assert.Equal(10, ExlibValues.MoltenMinFlowAmount);
     Assert.Equal(3, ExlibValues.MoltenMoldDrawRadius);
     Assert.Equal(0.75f, ExlibValues.MoltenSpillYield);
+    Assert.Equal(1f, ExlibValues.MoltenSpillYieldCast);
+    Assert.Equal(1f, ExlibValues.MoltenSpillYieldSand);
+    Assert.Equal(0.25f, ExlibValues.MoltenSpillYieldGravel);
+    Assert.Equal(0.25f, ExlibValues.MoltenSpillYieldSoil);
+    Assert.Equal(0.25f, ExlibValues.MoltenSpillYieldBurnt);
   }
 }
