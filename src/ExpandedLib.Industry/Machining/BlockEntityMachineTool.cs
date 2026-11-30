@@ -394,12 +394,6 @@ public abstract class BlockEntityMachineTool
   /// <inheritdoc/>
   public float StandingNm => _running ? Kind?.StandingNm ?? 0f : 0f;
 
-  /// <summary>The kind's largest step power over its rated speed, N*m; 0 with no kind.</summary>
-  public float RatedNm =>
-    Kind is { Steps.Count: > 0 } kind
-      ? kind.Steps.Max(s => s.Power) / kind.RatedSpeed
-      : 0f;
-
   #endregion
 
   #region The cut

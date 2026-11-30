@@ -74,24 +74,15 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
     _sense * relativeSpeed < 0f ? 0f : SlipFraction * CapNm;
 
   /// <summary>Torque (N*m) at the driver port while the coupling catches a driven side it engaged onto: 0 while the
-  /// driven side runs ahead, else <c>MpOverrunCatchFactor</c> times <paramref name="drivenNm"/>, held under
-  /// <paramref name="boundNm"/> and under 0.8 of <see cref="CapNm"/>.</summary>
+  /// driven side runs ahead, else 0.8 of <see cref="CapNm"/> held under <paramref name="boundNm"/>.</summary>
   /// <param name="relativeSpeed">rad/s, driver side over driven side.</param>
-  /// <param name="drivenNm">N*m, 0 or more: the rated and standing torque of the driven line at the coupling.</param>
   /// <param name="boundNm">N*m, 0 or more: the least rating on the path at the coupling; infinity when nothing on
   /// the path is rated.</param>
-  /// <returns>N*m, 0 or more; 0 joins the sides by momentum.</returns>
-  public float CatchTorque(
-    float relativeSpeed,
-    float drivenNm,
-    float boundNm
-  ) =>
+  /// <returns>N*m, 0 or more.</returns>
+  public float CatchTorque(float relativeSpeed, float boundNm) =>
     _sense * relativeSpeed < 0f
       ? 0f
-      : MathF.Min(
-        MathF.Min(ExlibValues.MpOverrunCatchFactor * drivenNm, boundNm),
-        SlipFraction * CapNm
-      );
+      : MathF.Min(boundNm, SlipFraction * CapNm);
 
   public bool Freewheels(int heading) => _sense * heading < 0;
 
