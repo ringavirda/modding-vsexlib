@@ -18,9 +18,9 @@ public static class ControlBoxes {
   ];
 
   /// <summary>
-  /// The collision and selection boxes of one cell for the given control states. Selection is the door
-  /// leaves, control boxes, then body boxes; a Hidden control drops its own, and an emptied selection
-  /// falls back to the collision body. On 1.22 leaves and controls carry their id.
+  /// The collision and selection boxes of one cell for the given control states: door leaves, control
+  /// boxes, then the body, which with no <see cref="CellBoxes.Selection"/> is one box over the collision
+  /// and shut leaves. A Hidden control drops its own box. On 1.22 leaves and controls carry their id.
   /// </summary>
   /// <param name="turned">The cell's boxes already turned into the placed orientation. When the cell has a
   /// <see cref="CellBoxes.Selection"/>, each <see cref="ControlBox.Box"/> must be the same instance as the
@@ -66,15 +66,38 @@ public static class ControlBoxes {
     }
 
     if (turned.Selection == null)
-      selection.AddRange(body);
+      selection.AddRange(BodyBox(body, turned.Doors));
     else
       foreach (Cuboidf box in turned.Selection)
         if (!IsControlBox(turned.Controls, box))
           selection.Add(box);
 
     if (selection.Count == 0 && hidden && !keepEmpty)
-      selection.AddRange(body);
+      selection.AddRange(BodyBox(body, turned.Doors));
     return ([.. collision], [.. selection]);
+  }
+
+  /// <summary>The one box over <paramref name="boxes"/> and the shut leaves of <paramref name="doors"/>.</summary>
+  /// <returns>No box when there is nothing to bound.</returns>
+  internal static Cuboidf[] BodyBox(
+    IEnumerable<Cuboidf> boxes,
+    IEnumerable<DoorLeaf>? doors = null
+  ) {
+    var all = new List<Cuboidf>(boxes);
+    foreach (DoorLeaf door in doors ?? [])
+      all.AddRange(door.Shut);
+    if (all.Count == 0)
+      return [];
+    var bounds = all[0].Clone();
+    foreach (Cuboidf box in all) {
+      bounds.X1 = System.Math.Min(bounds.X1, box.X1);
+      bounds.Y1 = System.Math.Min(bounds.Y1, box.Y1);
+      bounds.Z1 = System.Math.Min(bounds.Z1, box.Z1);
+      bounds.X2 = System.Math.Max(bounds.X2, box.X2);
+      bounds.Y2 = System.Math.Max(bounds.Y2, box.Y2);
+      bounds.Z2 = System.Math.Max(bounds.Z2, box.Z2);
+    }
+    return [bounds];
   }
 
   /// <summary>
