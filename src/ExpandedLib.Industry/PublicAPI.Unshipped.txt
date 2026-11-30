@@ -466,7 +466,7 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> boo
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.BEBehaviorMpOverrun(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.CapNm.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Carried.get -> bool
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.CatchTorque(float relativeSpeed, float drivenNm, float boundNm) -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.CatchTorque(float relativeSpeed, float boundNm) -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Connect(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int sense = 1) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Engaged.get -> bool
@@ -531,13 +531,12 @@ ExpandedLib.Industry.MechanicalPower.IBeltPathOwner.PathBlocked(Vintagestory.API
 ExpandedLib.Industry.MechanicalPower.IBeltPathOwner.Pos.get -> Vintagestory.API.MathTools.BlockPos!
 ExpandedLib.Industry.MechanicalPower.IBeltPathOwner.To.get -> ExpandedLib.Industry.MechanicalPower.BeltPulley?
 ExpandedLib.Industry.MechanicalPower.IMpEnergyConsumer.LoadSlope(float speed) -> float
-ExpandedLib.Industry.MechanicalPower.IMpEnergyConsumer.RatedNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyConsumer.StandingNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Advance(float dt, float hours, float slipPowerW) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Break() -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CapNm.get -> float
-ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CatchTorque(float relativeSpeed, float drivenNm, float boundNm) -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CatchTorque(float relativeSpeed, float boundNm) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Engaged.get -> bool
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Freewheels(int heading) -> bool
@@ -908,7 +907,6 @@ ExpandedLib.Industry.Machining.BlockEntityMachineTool.LoadTorque(float speed) ->
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.get -> ExpandedLib.Networks.BlockNetworkModSystem?
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.set -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Progress.get -> double
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.RatedNm.get -> float
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.StandingNm.get -> float
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Stop() -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.TryStart() -> bool

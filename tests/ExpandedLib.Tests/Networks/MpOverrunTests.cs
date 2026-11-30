@@ -266,12 +266,17 @@ public class MpOverrunTests {
     return (w, a, coupling, before);
   }
 
-  // Fails when the catch is the slip at 0.8 of the cap: the first step then carries 13.6 kN*m instead of twice the driven rated and standing torque.
+  // Fails when the catch is sized to the driven run's load rather than held only under the cap and the path's
+  // ratings: twice the bare run's 50 N*m standing brings its 100 kg*m^2 up by 0.1 rad/s a step, far behind the driver.
   [Fact]
-  public void An_engage_catches_at_the_driven_sides_pulse_not_the_cap() {
-    var (w, _, _, _) = Engaged(new Body(100f, 50f, 150f));
+  public void A_caught_coupling_brings_a_bare_driven_run_to_the_drivers_speed_within_two_steps() {
+    var (w, _, coupling, before) = Engaged(new Body(100f));
 
-    Assert.Equal(400f, Run(w).CarriedNm(F), 4f);
+    Tick(w);
+
+    Assert.True(before > 1f);
+    Assert.Equal(SpeedAt(w, A), SpeedAt(w, D), 0.01f * SpeedAt(w, A));
+    Assert.False(coupling.Overrunning);
   }
 
   // A driver at A behind a frame of the given ratio, a coupling at H, a segment at G and a body rated 1000 with standing 50 at I.
@@ -289,7 +294,7 @@ public class MpOverrunTests {
     var e = new Strong(1f, 0f);
     var host = new Host();
     var g = new Strong(1f, drivenRatingNm);
-    var body = new Body(100f, 50f, 1000f);
+    var body = new Body(100f, 50f);
     Put(w, A, a, new CellMember(a, "e"));
     Put(w, F, frame, new LinkMember(frame));
     Put(w, D, d, new CellMember(d, "nw"));
@@ -308,7 +313,7 @@ public class MpOverrunTests {
     return (w, a, coupling);
   }
 
-  // Fails when the bound is left out of the pulse (2100 N*m is carried), or a rating is not taken to the coupling's shaft by its speed ratio (a 150 N*m segment turning twice as fast bounds at 150, not 300).
+  // Fails when the bound is left out of the catch (13.6 kN*m is carried), or a rating is not taken to the coupling's shaft by its speed ratio (a 150 N*m segment turning twice as fast bounds at 150, not 300).
   [Theory]
   [InlineData(1f, 0f, 150f, 150f)]
   [InlineData(1f, 150f, 0f, 150f)]
@@ -343,7 +348,7 @@ public class MpOverrunTests {
     var g = new Strong(1f, 1000f, acrossNm);
     var gear = new Geared(ratio);
     var b = new Strong(1f, bRatingNm);
-    var body = new Body(100f, 50f, 150f);
+    var body = new Body(100f, 50f);
     Put(w, A, a, new CellMember(a, "s"));
     Put(w, C, c, new CellMember(c, "ns"));
     Put(w, E, e, new CellMember(e, "ne"));
@@ -362,11 +367,9 @@ public class MpOverrunTests {
     return (w, a);
   }
 
-  // Fails when a rating beyond a geared link on the driven side is not taken by the walk's n / ratio (ratio 2 bounds a 100 N*m segment at 50, not 200; ratio 0.5 a 300 N*m one at 600, not 150), when the pulse there is not reflected the same way (200 and 800), or when a joint face rating under its segment's is left out of the bound (120, not 400).
+  // Fails when a rating beyond a geared link on the driven side is not taken by the walk's n / ratio (ratio 2 bounds a 100 N*m segment at 50, not 200; ratio 0.5 a 300 N*m one at 600, not 150), or when a joint face rating under its segment's is left out of the bound (120, not 1000).
   [Theory]
-  [InlineData(2f, 0f, 1000f, 200f)]
   [InlineData(2f, 100f, 1000f, 50f)]
-  [InlineData(0.5f, 0f, 1000f, 800f)]
   [InlineData(0.5f, 300f, 1000f, 600f)]
   [InlineData(1f, 0f, 120f, 120f)]
   public void A_catch_is_bounded_through_a_geared_link_on_the_driven_side(
@@ -380,9 +383,10 @@ public class MpOverrunTests {
     Assert.Equal(carriedNm, Run(w).CarriedNm(H), carriedNm * 0.01f);
   }
 
-  // Fails when a coupling engaged onto a side with nothing to drive enters a catch that carries nothing: the driven side never comes up.
+  // Fails when the catch is not held to what brings the sides together within the step: 13.6 kN*m for 0.2 s throws the
+  // 100 kg*m^2 driver back to -25 rad/s and the free side on to 27.
   [Fact]
-  public void A_coupling_engaged_onto_nothing_joins_by_momentum() {
+  public void A_coupling_engaged_onto_a_free_side_meets_it_at_the_momentum_mean_in_one_step() {
     var (w, _, coupling, before) = Engaged(new Cell(100f));
 
     Assert.Equal(SpeedAt(w, A), SpeedAt(w, D), 1e-3f);
@@ -430,10 +434,10 @@ public class MpOverrunTests {
     }
   }
 
-  // Fails when a catch outlives its lock into a ring refusal: a coupling that caught, locked and is then refused by a ratio-2 bypass closing a ring slips at its pulse (400) instead of 0.8 of the cap. Mutation: the catch left in place at the relock and at the refusal.
+  // Fails when a catch outlives its lock into a ring refusal: a coupling that caught, locked and is then refused by a ratio-2 bypass closing a ring slips at its catch, bound at 5000 by the driven segment's rating, instead of 0.8 of the cap. Mutation: the catch left in place at the relock and at the refusal.
   [Fact]
   public void A_caught_coupling_refused_at_a_ring_slips_at_point_eight_of_cap() {
-    var (w, driver, _, _) = Engaged(new Body(100f, 50f, 150f));
+    var (w, driver, _, _) = Engaged(new Strong(100f, 5000f));
     for (
       int i = 0;
       i < 20 && MathF.Abs(SpeedAt(w, A) - SpeedAt(w, D)) > 0.01f;
@@ -452,10 +456,10 @@ public class MpOverrunTests {
     Assert.Equal(13600f, Run(w).CarriedNm(F), 136f);
   }
 
-  // Fails when a coupling overloaded after it caught slips at its pulse instead of 0.8 of the cap. Mutation: the catch left in place at the relock.
+  // Fails when a coupling overloaded after it caught slips at its catch, bound at 5000 by the driven segment's rating, instead of 0.8 of the cap. Mutation: the catch left in place at the relock.
   [Fact]
   public void A_caught_coupling_overloaded_after_it_locks_slips_at_point_eight_of_cap() {
-    var (w, driver, _, _) = Engaged(new Body(100f, 50f, 150f));
+    var (w, driver, _, _) = Engaged(new Strong(100f, 5000f));
     for (
       int i = 0;
       i < 20 && MathF.Abs(SpeedAt(w, A) - SpeedAt(w, D)) > 0.01f;
@@ -734,18 +738,15 @@ public class MpOverrunTests {
   }
 
   // A shaft body with a standing torque, so a side left to coast comes to rest.
-  private sealed class Body(
-    float inertia,
-    float standingNm = 50f,
-    float ratedNm = 0f
-  ) : BlockEntity, IMpEnergyStorage, IMpEnergyConsumer {
+  private sealed class Body(float inertia, float standingNm = 50f)
+    : BlockEntity,
+      IMpEnergyStorage,
+      IMpEnergyConsumer {
     public float Inertia => inertia;
 
     public float LoadTorque(float speed) => 0f;
 
     public float StandingNm => standingNm;
-
-    public float RatedNm => ratedNm;
   }
 
   private sealed class Motor(BlockEntity be)
@@ -776,8 +777,8 @@ public class MpOverrunTests {
   ) {
     var w = new TestWorld();
     w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
-    var a = new Body(100f, ratedNm: 500f);
-    var d = new Body(100f, drivenStandingNm, 500f);
+    var a = new Body(100f);
+    var d = new Body(100f, drivenStandingNm);
     var host = new Host();
     Put(w, A, a, new CellMember(a, "es"));
     Put(w, F, host, new LinkMember(host));
@@ -951,7 +952,7 @@ public class MpOverrunTests {
     var at = new BlockPos(30, 0, 0);
     var near = new BlockPos(31, 0, 0);
     var far = new BlockPos(32, 0, 0);
-    var load = new Body(100f, ratedNm: 500f);
+    var load = new Body(100f);
     var body = new Body(100f);
     var host = new Host();
     Put(w, driven, load, new CellMember(load, "e"));

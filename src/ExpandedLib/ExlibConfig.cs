@@ -179,11 +179,6 @@ public class ExlibConfig : IExVersionedConfig {
   /// <summary>Torque (N-m) an overrunning coupling carries locked before it slips.</summary>
   [ExConfigRange(0, 1000000)]
   public float MpOverrunCapNm { get; set; } = 17000f;
-
-  /// <summary>Multiplier on the driven line's rated torque and standing torque for the catch of an overrunning
-  /// coupling engaged with its sides apart; 0 joins every engage by momentum.</summary>
-  [ExConfigRange(0, 20)]
-  public float MpOverrunCatchFactor { get; set; } = 2f;
   #endregion
 
   #region Diagnostics

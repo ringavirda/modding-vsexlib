@@ -235,7 +235,7 @@ public class MpLinkSlipTests {
     public float StandingNm => load;
   }
 
-  private sealed class Rated(float ratedNm, float standingNm)
+  private sealed class Idle(float standingNm)
     : BlockEntity,
       IMpEnergyStorage,
       IMpEnergyConsumer {
@@ -244,8 +244,6 @@ public class MpLinkSlipTests {
     public float LoadTorque(float speed) => 0f;
 
     public float StandingNm => standingNm;
-
-    public float RatedNm => ratedNm;
   }
 
   // A driver at A, a belt of the pulley size at F, three light cells, a disengaging coupling at H and a load at G, engaged after the driver side has run for two seconds.
@@ -253,7 +251,7 @@ public class MpLinkSlipTests {
     TestWorld World,
     Cell Driver,
     BEBehaviorMpOverrun Coupling
-  ) Belted(int size, float ratedNm) {
+  ) Belted(int size) {
     var w = NewWorld();
     var a = new Cell(100f) { Drive = 100f };
     var belt = new Host();
@@ -261,7 +259,7 @@ public class MpLinkSlipTests {
     var c = new Cell(10f);
     var e = new Cell(10f);
     var coupled = new Host();
-    var g = new Rated(ratedNm, 30f);
+    var g = new Idle(30f);
     Put(w, A, a, new CellMember(a, "es"));
     Put(w, F, belt, new LinkMember(belt));
     Put(w, D, d, new CellMember(d, "nw"));
@@ -282,24 +280,10 @@ public class MpLinkSlipTests {
     return (w, a, coupling);
   }
 
-  // Fails when the catch is the slip at 0.8 of the coupling's cap: the pulse then passes the size 2 belt's 1300 N*m and it slips.
+  // Fails when the catch bound counts the belt's cap (the belt never slips), when every slipping link carries the catch (the belt carries 13.6 kN*m instead of 312 N*m), or when the belt does not relock as its sides meet.
   [Fact]
-  public void A_belt_holds_an_engage_whose_pulse_is_under_its_cap() {
-    var (w, _, coupling) = Belted(2, 200f);
-
-    for (int i = 0; i < 20; i++) {
-      Tick(w);
-      Assert.Equal(SpeedAt(w, A), SpeedAt(w, D), 0.01f * SpeedAt(w, A) + 1e-3f);
-    }
-
-    Assert.True(SpeedAt(w, G) > 1f);
-    Assert.False(coupling.Overrunning);
-  }
-
-  // Fails when the pulse bound counts the belt's cap (the belt never slips), when every slipping link carries the pulse (the belt carries 660 instead of 312 N*m), or when the belt does not relock as its sides meet.
-  [Fact]
-  public void A_belt_slipped_by_a_pulse_relocks_when_its_sides_meet() {
-    var (w, _, coupling) = Belted(1, 300f);
+  public void A_belt_slipped_by_an_engage_relocks_when_its_sides_meet() {
+    var (w, _, coupling) = Belted(1);
     bool slipped = false;
     float lowest = float.MaxValue;
 
