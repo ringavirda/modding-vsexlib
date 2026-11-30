@@ -80,9 +80,7 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
   /// the path is rated.</param>
   /// <returns>N*m, 0 or more.</returns>
   public float CatchTorque(float relativeSpeed, float boundNm) =>
-    _sense * relativeSpeed < 0f
-      ? 0f
-      : MathF.Min(boundNm, SlipFraction * CapNm);
+    _sense * relativeSpeed < 0f ? 0f : MathF.Min(boundNm, SlipFraction * CapNm);
 
   public bool Freewheels(int heading) => _sense * heading < 0;
 
