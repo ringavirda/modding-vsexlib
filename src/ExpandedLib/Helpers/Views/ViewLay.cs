@@ -50,11 +50,7 @@ internal sealed record Lay(Vec3d[] Axes, double[] Lo, double[] Hi) {
   /// <summary>The lay with axis <paramref name="k"/> pointing the other way over the same box.</summary>
   internal Lay Flip(int k) =>
     new(
-      [
-        .. Axes.Select(
-          (a, i) => i == k ? new Vec3d(-a.X, -a.Y, -a.Z) : a
-        ),
-      ],
+      [.. Axes.Select((a, i) => i == k ? new Vec3d(-a.X, -a.Y, -a.Z) : a)],
       [.. Lo.Select((lo, i) => i == k ? -Hi[i] : lo)],
       [.. Hi.Select((hi, i) => i == k ? -Lo[i] : hi)]
     );

@@ -59,8 +59,7 @@ public class ExRightClickConstructable
   /// <paramref name="held"/>.</summary>
   /// <param name="held">The stack in the player's active hotbar slot.</param>
   /// <returns>False when construction is complete or the next stage names a tool or no material.</returns>
-  public bool NextStageTakesBlock(ItemStack held) =>
-    rcc.NextStageTakes(held);
+  public bool NextStageTakesBlock(ItemStack held) => rcc.NextStageTakes(held);
 
   /// <summary>Set by a block entity that draws the built elements in its own
   /// <c>OnTesselation</c>, so this behavior adds no mesh of its own.</summary>

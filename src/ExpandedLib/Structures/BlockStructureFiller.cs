@@ -257,8 +257,7 @@ public partial class BlockStructureFiller
       return (
           principal is IFillerInteractionTarget target
           && target.TakesHeldBlock(world, player, cell)
-        )
-        || ConstructionTakesHeld(world, player, principalPos);
+        ) || ConstructionTakesHeld(world, player, principalPos);
     return block is IFillerInteractionTarget own
       && own.TakesHeldBlock(world, player, cell);
   }
@@ -270,7 +269,8 @@ public partial class BlockStructureFiller
     IPlayer player,
     BlockPos principalPos
   ) =>
-    player.InventoryManager?.ActiveHotbarSlot?.Itemstack is { Block: not null } held
+    player.InventoryManager?.ActiveHotbarSlot?.Itemstack
+      is { Block: not null } held
     && world
       .BlockAccessor.GetBlockEntity(principalPos)
       ?.GetBehavior<ExRightClickConstructable>()

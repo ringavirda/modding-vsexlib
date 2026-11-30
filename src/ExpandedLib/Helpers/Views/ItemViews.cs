@@ -991,7 +991,17 @@ public static class ItemViews {
     HandReference reference,
     Vec3d? guiRotation
   ) {
-    int[][] flips = [[], [1], [0], [2], [0, 1], [1, 2], [0, 2], [0, 1, 2]];
+    int[][] flips =
+    [
+      [],
+      [1],
+      [0],
+      [2],
+      [0, 1],
+      [1, 2],
+      [0, 2],
+      [0, 1, 2],
+    ];
     foreach (int[] flip in flips) {
       Lay candidate = lay;
       foreach (int k in flip)

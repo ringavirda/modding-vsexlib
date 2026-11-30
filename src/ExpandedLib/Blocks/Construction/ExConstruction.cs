@@ -299,8 +299,7 @@ public class ExRightClickConstruction {
           ingredient.Resolve(
             api.World,
             $"Held stack check on {codeForErrorLogging}"
-          )
-          || ingredient.MatchesByPattern
+          ) || ingredient.MatchesByPattern
         ) && ingredient.SatisfiesAsIngredient(held, false)
       )
         return true;
