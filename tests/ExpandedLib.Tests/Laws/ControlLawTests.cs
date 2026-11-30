@@ -323,7 +323,14 @@ public class ControlLawTests
   [PlantedDefect(typeof(ControlLaw), nameof(ControlLaw.Run))]
   public void Overlapping_boxes_of_one_control_are_left_alone()
   {
-    Cuboidf near = new(Dial.X1 + 0.01f, Dial.Y1, Dial.Z1, Dial.X2, Dial.Y2, Dial.Z2);
+    Cuboidf near = new(
+      Dial.X1 + 0.01f,
+      Dial.Y1,
+      Dial.Z1,
+      Dial.X2,
+      Dial.Y2,
+      Dial.Z2
+    );
     var cell = new CellBoxes(
       [Slab],
       [Slab, Dial, near],
