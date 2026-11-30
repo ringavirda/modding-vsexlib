@@ -61,7 +61,7 @@ internal static class BuiltStructure
   }
 
   /// <summary>Every selection box of every cell of <paramref name="step"/>, the principal's cell
-  /// first.</summary>
+  /// first; a cell that declares none is a box with no id over its whole cube.</summary>
   internal static List<BoxAt> Boxes(TestWorld world, BlockLaws.EntityCase step)
   {
     var boxes = new List<BoxAt>();
@@ -69,6 +69,8 @@ internal static class BuiltStructure
     {
       Cuboidf[] selection =
         world.GetBlock(cell).GetSelectionBoxes(world.Accessor, cell) ?? [];
+      if (selection.Length == 0)
+        boxes.Add(new BoxAt(cell, 0, new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f), null));
       for (int i = 0; i < selection.Length; i++)
         boxes.Add(
           new BoxAt(cell, i, selection[i], (selection[i] as CuboidfWithId)?.Id)

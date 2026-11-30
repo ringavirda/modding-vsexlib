@@ -217,6 +217,22 @@ public class HelpLawTests
     Assert.True(Names(law, "\"test:bench-put\"", "control tap"));
   }
 
+  // Fails when a cell that declares no selection box is left unclicked, so the lines it offers
+  // are never asked to change anything.
+  [Fact]
+  [PlantedDefect(typeof(HelpLaw), nameof(HelpLaw.Run))]
+  public void A_line_on_a_cell_with_no_selection_box_is_still_judged()
+  {
+    var row = new JObject();
+    new CellBoxes([Slab], [], [new ControlBox("tap", Tap)]).WriteTo(row);
+    ExBlockDef def = Machine("bare", [], [], ("", "test:flat"))
+      .Attribute("principalCell", row);
+
+    BlockLaws.Law law = Run(def);
+
+    Assert.True(Names(law, "\"test:flat\"", "box with no id"));
+  }
+
   private sealed class Windowed : BlockEntityMachineStation
   {
     protected override MachineSlotSpec[] SlotSpecs => [];
@@ -271,7 +287,7 @@ public class HelpLawTests
       [
         .. Attributes["lines"]
           .AsArray()
-          .Where(l => l["id"].AsString() == selection.SelectionBoxId)
+          .Where(l => l["id"].AsString() == (selection.SelectionBoxId ?? ""))
           .Select(l => new WorldInteraction
           {
             ActionLangCode = l["action"].AsString(),
