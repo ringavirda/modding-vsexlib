@@ -40,7 +40,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
   /// <summary>Whether this pipe's network currently carries water and not a gas.</summary>
   public bool IsLiquid => ExLiquids.Taxonomy.IsLiquid(Medium);
 
-  /// <summary>Pressure (atm) of this pipe's network, cached from the last broadcast - the volume
+  /// <summary>Absolute pressure (atm, 1 = ambient) of this pipe's network, cached from the last broadcast - the volume
   /// ratio for a gas, or the pump-set pressure for a water line.</summary>
   public float Pressure { get; protected set; }
 
@@ -365,9 +365,13 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
           ExMeasure.Temperature(Temperature, "F1")
         )
       );
-      dsc.AppendLine(
-        Lang.Get("exlib:pipe-info-pressure", ExMeasure.Pressure(Pressure))
-      );
+      if (_clientVolume > 0f)
+        dsc.AppendLine(
+          Lang.Get(
+            "exlib:pipe-info-pressure",
+            ExMeasure.Pressure(ExMeasure.GaugeAtm(Pressure))
+          )
+        );
     } else if (_clientMaxVolume > 0 && (Medium.Length > 0 || _clientFlowRate > 0)) {
       // Gated on flow rate as well as the medium label.
       dsc.AppendLine(
@@ -382,9 +386,13 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
           ExMeasure.Temperature(Temperature, "F1")
         )
       );
-      dsc.AppendLine(
-        Lang.Get("exlib:pipe-info-pressure", ExMeasure.Pressure(Pressure))
-      );
+      if (_clientVolume > 0f)
+        dsc.AppendLine(
+          Lang.Get(
+            "exlib:pipe-info-pressure",
+            ExMeasure.Pressure(ExMeasure.GaugeAtm(Pressure))
+          )
+        );
 
       if (
         Block is BlockPipe bp
