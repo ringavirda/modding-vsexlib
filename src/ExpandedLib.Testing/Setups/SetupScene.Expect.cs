@@ -70,7 +70,7 @@ public sealed partial class SetupScene
     BlockEntity be = EntityAt(step, out BlockPos at);
     JToken info = step.Body["info"]!;
     var text = new StringBuilder();
-    if (step.Body["control"] == null)
+    if (step.Body["control"] == null && Model.Aim != "ray")
     {
       Player.LookAway();
       be.GetBlockInfo(Player.Player, text);
@@ -79,13 +79,26 @@ public sealed partial class SetupScene
     {
       try
       {
-        string control = (string)step.Body["control"]!;
+        string? control = (string?)step.Body["control"];
         if (Model.Aim == "ray")
+        {
+          BlockFacing? face = step.Body["face"] is { } letter
+            ? FaceOf(step, (string?)letter)
+            : null;
           Player.LookAt(
-            SetupRay.Control(World.World.BlockAccessor, at, control, null, null)
+            control == null
+              ? SetupRay.Body(World.World.BlockAccessor, at, face)
+              : SetupRay.Control(
+                World.World.BlockAccessor,
+                at,
+                control,
+                face,
+                null
+              )
           );
+        }
         else
-          Player.LookAt(at, control);
+          Player.LookAt(at, control!);
       }
       catch (ArgumentException e)
       {

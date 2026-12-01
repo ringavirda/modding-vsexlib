@@ -335,5 +335,32 @@ public class SetupControlTests
 
     Assert.Contains("not reached by ray from up", e.Message);
   }
+
+  // Fails when a ray-mode info expect without a control reads the entity's info with the player looking away: it reads "body", not the box the ray enters.
+  [Fact]
+  public void A_ray_info_without_a_control_reads_the_box_the_ray_enters()
+  {
+    using SetupScene scene = Build(
+      "["
+        + Valve
+        + ", {\"expect\": {\"at\": {\"of\": \"valve\"}, \"info\": \"^Reads: handle$\"}}]",
+      Ray
+    );
+
+    Assert.NotNull(scene);
+  }
+
+  // Fails when direct mode stops reading the entity's info with the player looking away.
+  [Fact]
+  public void A_direct_info_without_a_control_reads_the_body()
+  {
+    using SetupScene scene = Build(
+      "["
+        + Valve
+        + ", {\"expect\": {\"at\": {\"of\": \"valve\"}, \"info\": \"^Reads: body$\"}}]"
+    );
+
+    Assert.NotNull(scene);
+  }
 }
 #endif
