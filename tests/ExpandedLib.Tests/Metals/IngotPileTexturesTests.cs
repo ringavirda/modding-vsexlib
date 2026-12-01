@@ -4,6 +4,7 @@ using System.Linq;
 using ExpandedLib.Industry.Metals;
 using ExpandedLib.Testing;
 using Newtonsoft.Json;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Xunit;
 
