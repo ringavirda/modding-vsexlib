@@ -487,9 +487,8 @@ public class StructureBreaksTests
     );
   }
 
-  // Fails when Offers sends an any-of code to Held (which names none, so the stage cannot be stood
-  // up), when it pays the same alternative at every stage instead of the next, or when the refund
-  // expects other than the code the construction stored.
+  // Fails when Offers sends an any-of code to Held, pays one alternative at every stage, or the
+  // refund expects other than the code the construction stored.
   [Fact]
   public void An_any_of_ingredient_is_paid_in_the_next_code_the_world_holds_and_refunded_as_stored()
   {
