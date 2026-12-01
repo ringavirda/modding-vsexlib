@@ -155,8 +155,7 @@ public sealed class RecorderTreeBudgetTests : System.IDisposable
     busy.Paths = 40;
     _rig.Begin();
 
-    int rounds = RecorderCaps.TreeShare / busy.Paths + 2;
-    for (int i = 1; i <= rounds; i++)
+    for (int i = 1; i <= 30; i++)
     {
       busy.Churn = i;
       _rig.Pass(10);
