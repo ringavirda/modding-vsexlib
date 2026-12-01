@@ -22,7 +22,9 @@ namespace ExpandedLib.Checks;
 /// stage, as the refund fills every storing ingredient with the last state stored, and later stages
 /// take it as <c>{key}</c>; one holding its own <c>{key}</c> stores what it was filled with. (b) and
 /// (c) decide block and item codes in covered domains only, items from the source's item types;
-/// other domains are left to the loaded game.
+/// other domains are left to the loaded game. An any-of code, <c>@</c> then a regex, is no wildcard:
+/// it carries <c>storeAs</c> (h), which the creative Ctrl build does not seed and (g) holds to one
+/// stage.
 /// </remarks>
 public static class StageWildcardsCheck {
   /// <summary>The stored keys the creative Ctrl build stores without
@@ -131,7 +133,11 @@ public static class StageWildcardsCheck {
             yield return $"{where}: (e) {{{name}}} is stored by no earlier paid stage";
         }
 
-        if (code.Contains('*')) {
+        bool anyOf = code.StartsWith('@');
+        if (anyOf && (string?)ing["storeAs"] == null)
+          yield return $"{where}: (h) an any-of code without storeAs";
+
+        if (code.Contains('*') && !anyOf) {
           if (group == null)
             yield return $"{where}: (a) a wildcard without storeWildCard";
           else
@@ -142,7 +148,8 @@ public static class StageWildcardsCheck {
         if (key == null)
           continue;
         if (
-          !CreativeKeys.Contains(key)
+          !anyOf
+          && !CreativeKeys.Contains(key)
           && Strings(ing["allowedVariants"]) is not { Length: > 0 }
         )
           yield return $"{where}: (d) key {key} is not seeded by the creative build";

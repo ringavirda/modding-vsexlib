@@ -1093,3 +1093,5 @@ ExpandedLib.Catalogues.CraftStep.Uses.get -> string![]!
 ExpandedLib.Catalogues.CraftStep.Uses.init -> void
 static ExpandedLib.Helpers.ExMeasure.GaugeAtm(float absoluteAtm) -> float
 ExpandedLib.Blocks.ExRightClickConstructable.NextStageTakesBlock(Vintagestory.API.Common.ItemStack! held) -> bool
+ExpandedLib.Definitions.ConstructionStage.RequireAnyOf(string![]! codes, int quantity, string? name = null, string! type = "item", string? storeAs = null) -> ExpandedLib.Definitions.ConstructionStage!
+static ExpandedLib.Definitions.ConstructionStage.AnyOfCode(params string![]! codes) -> string!

@@ -139,9 +139,9 @@ public class ExRightClickConstructable
     ].RequireStacks;
     if (required == null)
       return true;
-    var ingredients = new List<(CraftingRecipeIngredient, string?, string?)>();
+    var ingredients = new List<(ExConstructionIngredient, string?, string?)>();
     foreach (ExConstructionIngredient ingredient in required) {
-      if (ingredient.StoreWildCard == null)
+      if (ingredient.StoreWildCard == null && !ingredient.IsAnyOf)
         continue;
       ExConstructionIngredient filled = ingredient.Clone();
       foreach ((string key, string value) in rcc.StoredWildCards)
