@@ -101,6 +101,47 @@ public class HandAssemblyControlTests {
     return scene;
   }
 
+  private const string CapIsBoltSpec =
+    """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:bolt"}}""";
+
+  private static Scene KeyAimed(string spec) {
+    var scene = Scene.Standing(["we"]);
+    scene.FixedPipe(Cell, "we", spec);
+    scene.Pipe(East, "we");
+    scene.Bolts(10);
+    scene.Player.Hold(new ItemStack(scene.Bolt, 10));
+    return scene;
+  }
+
+  // Fails when a fastener in the main hand aimed at an open joint offers no key, or keys a joint an arm of which is not the nearest.
+  [Fact]
+  public void Refresh_OffersTheKeyForAnOpenJointWithTheFastenerInHand() {
+    Scene scene = KeyAimed(
+      """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}"""
+    );
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(1, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Equal(Cell, control.KeyAt);
+    Assert.Equal(BlockFacing.EAST, control.KeyFace);
+    Assert.Null(control.CapAt);
+  }
+
+  // Fails when the key is offered ahead of the cap, so a held item the spec names as both cap and fastener keys instead of capping.
+  [Fact]
+  public void Refresh_OffersTheCapAheadOfTheKey() {
+    Scene scene = KeyAimed(CapIsBoltSpec);
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(1, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Equal(Cell, control.CapAt);
+    Assert.Null(control.KeyAt);
+  }
+
   // Fails when the HUD does not read the part's own reason for an aim where it filtered every placement.
   [Fact]
   public void Refresh_ReadsThePartsReasonWhenItFilteredEveryPlacement() {

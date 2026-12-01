@@ -685,6 +685,20 @@ public abstract class BlockNetworkNode
             Itemstacks = ExItems.WrenchStacks(world),
           }
         );
+      if (
+        HandAssemblyServer.HoldsTool(
+          forPlayer.InventoryManager.ActiveHotbarSlot,
+          spec.Fastener
+        )
+      )
+        fixedHelp.Add(
+          new WorldInteraction {
+            ActionLangCode = ExlibLang.BlockhelpHandassemblyKey,
+            MouseButton = EnumMouseButton.Right,
+            HotKeyCode = "shift",
+            Itemstacks = HandAssemblySpec.ToolStacks(world, spec.Tool),
+          }
+        );
       return [.. fixedHelp];
     }
 

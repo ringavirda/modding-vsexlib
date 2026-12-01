@@ -13,7 +13,7 @@ namespace ExpandedLib.Assembling;
 public static class HandAssemblyCandidates {
   private const string TurnVariant = "turn";
 
-  private enum Crossing {
+  internal enum Crossing {
     None,
     Mates,
     Refused,
@@ -152,7 +152,8 @@ public static class HandAssemblyCandidates {
     Block part
   ) => CrossingAt(world, cell, face, part) == Crossing.Mates;
 
-  private static Crossing CrossingAt(
+  /// <summary>How the neighbour across <paramref name="face"/> of <paramref name="cell"/> meets <paramref name="part"/>: it draws or couples a connector back and accepts it (<see cref="Crossing.Mates"/>), refuses it, or offers none.</summary>
+  internal static Crossing CrossingAt(
     IBlockAccessor world,
     BlockPos cell,
     BlockFacing face,
