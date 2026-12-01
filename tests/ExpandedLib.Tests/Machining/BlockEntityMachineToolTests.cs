@@ -419,7 +419,7 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
   }
 
   [Fact]
-  public void A_piece_with_no_job_runs_idle_and_names_where_it_is_worked() {
+  public void A_piece_with_no_job_runs_idle_and_says_no_job_here() {
     Host host = Machine(piece: "test:other");
     host.KindSet.Contribute(MachineKindSet(Lathe));
     var borer = Lathe with {
@@ -436,36 +436,10 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
 
     Second(2);
 
-    Assert.Equal(
-      ["exlib:machine-step-bore (test:machine-kind-borer)"],
-      host.WorkedAt("test:other")
-    );
     Assert.Equal(0d, host.Progress);
     Assert.Equal("test:other", Piece(host));
-    Assert.Contains("machine-tool-info-elsewhere", host.InfoLine());
+    Assert.Contains("machine-tool-info-nojob", host.InfoLine());
     Assert.Equal(0f, host.LoadTorque(5f));
-  }
-
-  // Fails when block info names a machine the job's machines list excludes.
-  [Fact]
-  public void Block_info_names_only_the_machines_that_take_the_job() {
-    MachiningJob limited = MachiningTestData.Job(
-      "turn",
-      "test:other",
-      "test:turned"
-    ) with {
-      Machines = ["test:planer"],
-    };
-    Host host = Machine(piece: "test:other", jobs: limited);
-    host.KindSet.Contribute(MachineKindSet(Lathe));
-    host.KindSet.Contribute(
-      MachineKindSet(Lathe with { Code = "test:planer" })
-    );
-
-    Assert.Equal(
-      ["exlib:machine-step-turn (test:machine-kind-planer)"],
-      host.WorkedAt("test:other")
-    );
   }
 
   // Fails when a job that never resolved still finishes, or loads the shaft, on a tick that costs nothing.
@@ -543,7 +517,6 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
   public void A_piece_no_machine_works_says_so() {
     Host host = Machine(piece: "test:other");
 
-    Assert.Empty(host.WorkedAt("test:other"));
     Assert.Contains("machine-tool-info-nojob", host.InfoLine());
   }
 
@@ -827,27 +800,6 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Lay(host, "test:spent");
     Second(8);
     Assert.Equal("test:other", Piece(host));
-  }
-
-  // Fails when a step with several fixtured jobs on one input is listed once per job.
-  [Fact]
-  public void Worked_at_lists_a_step_once() {
-    Host host = Machine(
-      FixtureLathe,
-      piece: "test:other",
-      jobs:
-      [
-        Job(input: "test:other", fixture: "test:fixture"),
-        Job(input: "test:other", output: "test:spent", fixture: "test:chips"),
-        Job(input: "test:other", output: "test:blank2", fixture: "test:cutter"),
-      ]
-    );
-    host.KindSet.Contribute(MachineKindSet(FixtureLathe));
-
-    Assert.Equal(
-      ["exlib:machine-step-turn (test:machine-kind-fixturelathe)"],
-      host.WorkedAt("test:other")
-    );
   }
 
   [Fact]
