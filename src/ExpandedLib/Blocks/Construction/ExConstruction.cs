@@ -233,12 +233,11 @@ public class ExRightClickConstruction {
 
   /// <summary>Pays the next stage by a click: the tool the stage names in the main hand, the off-hand
   /// tool it wants, then the materials from the hotbar, checked in that order. A paid stage wears the
-  /// main-hand tool by one roll on the server and plays the stage's sound; without one, a stage that
-  /// takes material plays the place sound of the first material that has one (its own, else its
-  /// <see cref="CraftPlaceDefault"/>), and a stage that takes none plays the tool's default sound. A
-  /// creative player holding Ctrl needs no tool and no materials, wears nothing and plays
-  /// nothing.</summary>
-  /// <remarks>The off-hand tool is <see cref="ExConstructionStage.OffHandTool"/>; a stage whose tool is
+  /// main-hand tool by one roll on the server and plays its sound. A creative player holding Ctrl
+  /// needs no tool and no materials, wears nothing and plays nothing.</summary>
+  /// <remarks>The sound is the stage's own; without one, a stage that takes material plays the place
+  /// sound of the first material that has one (its own, else its <see cref="CraftPlaceDefault"/>),
+  /// and a stage that takes none plays the tool's default sound. The off-hand tool is <see cref="ExConstructionStage.OffHandTool"/>; a stage whose tool is
   /// a chisel and names none wants any hammer there. The off-hand tool wears nothing. On a client a
   /// refusal shows the player the tool or the material that is missing; on the server it shows
   /// nothing.</remarks>
