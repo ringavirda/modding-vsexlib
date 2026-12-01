@@ -120,7 +120,7 @@ public partial class BlockStructureFiller
   public MechanicalNetwork? GetNetwork(IWorldAccessor world, BlockPos pos) =>
     MpBehaviorAt(world.BlockAccessor, pos)?.Network;
 
-  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag.
+  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag or "attachFaces" letters.
   public override bool CanAttachBlockAt(
     IBlockAccessor blockAccessor,
     Block block,
@@ -130,7 +130,7 @@ public partial class BlockStructureFiller
   ) {
     if (
       blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller be
-      && be.AllowAttach
+      && be.AttachesAt(blockFace)
     )
       return base.CanAttachBlockAt(
         blockAccessor,
@@ -323,11 +323,11 @@ public partial class BlockStructureFiller
         return true;
     }
 
-    // Unhandled, allowAttach cell: let the engine do its normal placement.
+    // Unhandled, attach face: let the engine do its normal placement.
     if (
       world.BlockAccessor.GetBlockEntity(blockSel.Position)
         is BlockEntityStructureFiller be
-      && be.AllowAttach
+      && be.AttachesAt(blockSel.Face)
     )
       return false;
 
