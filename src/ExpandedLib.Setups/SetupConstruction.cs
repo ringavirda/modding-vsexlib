@@ -124,7 +124,7 @@ internal static class SetupConstruction {
         ingredient.StoreWildCard is { } key
         && stack.Collectible.Variant.TryGetValue(key, out string? variant)
       )
-        wanted[key] = variant;
+        wanted[ingredient.StoredKey!] = variant;
       stacks.Add(stack);
     }
     return stacks;
@@ -145,28 +145,13 @@ internal static class SetupConstruction {
         && c.Variant.TryGetValue(k, out string? v)
           ? v
           : null;
-      if (!Allows(ingredient.StoreWildCard, variant, wanted))
+      if (!Allows(ingredient.StoredKey, variant, wanted))
         continue;
       var stack = new ItemStack(c, ingredient.Quantity);
       if (ingredient.SatisfiesAsIngredient(stack, false))
         return stack;
     }
     return null;
-  }
-
-  /// <summary>The seconds a hold takes to finish every hit of <paramref name="step"/> with
-  /// <paramref name="tool"/>.</summary>
-  /// <param name="step">The tool step being paid.</param>
-  /// <param name="tool">The stack in the main hand; null when the step's tool is not held.</param>
-  public static double HoldSeconds(ExConstructionToolStep step, ItemStack? tool) {
-    float stroke =
-      CraftSequenceRegistry
-        .Shared.ToolDefault(
-          tool?.Collectible.Code.ToString() ?? step.Tool ?? ""
-        )
-        ?.Stroke
-      ?? CraftToolDefault.DefaultStroke;
-    return (Math.Max(1, step.Hits) * (double)stroke) + 0.1;
   }
 
   /// <summary>The stack each hotbar slot holds for a construction click.</summary>
