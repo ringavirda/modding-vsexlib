@@ -61,10 +61,7 @@ internal static class ControlReach
         "placed",
         id => hidden.Contains(id) ? ControlState.Hidden : ControlState.Shown
       ),
-      (
-        "all open",
-        id => ControlState.Open
-      ),
+      ("all open", id => ControlState.Open),
     };
     foreach (string door in doors)
       states.Add(
