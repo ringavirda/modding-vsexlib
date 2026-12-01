@@ -97,15 +97,25 @@ internal sealed class RecorderTreeDiff
     };
   }
 
-  /// <summary>Takes the tree at <paramref name="at"/> as it is now as the one later samples compare against;
-  /// does nothing when the cell is not tracked.</summary>
-  public void Rebaseline(RecorderPos at)
+  /// <summary>Takes the tree at <paramref name="at"/> as it is now as the one later samples compare against.
+  /// Clock paths are left out and no float change is held back.</summary>
+  /// <returns>The path changes between the previous baseline and the tree now, as a <c>tree</c> entry writes
+  /// them, unbudgeted; null when the cell is not tracked, had no baseline or could not be read (the baseline is then
+  /// kept).</returns>
+  public List<JObject>? Rebaseline(RecorderPos at)
   {
     if (!trees.TryGetValue(at, out Tracked? tracked))
-      return;
-    tracked.Baseline = Flat(at) ?? tracked.Baseline;
+      return null;
+    Dictionary<string, string>? now = Flat(at);
+    if (now == null)
+      return null;
+    Dictionary<string, string>? was = tracked.Baseline;
+    List<JObject>? changes =
+      was == null ? null : Changes(tracked, was, now, lastPass + FloatPasses);
+    tracked.Baseline = now;
     tracked.BaselinePass = lastPass;
     tracked.Written.Clear();
+    return changes;
   }
 
   private void Forget(RecorderPos at)
