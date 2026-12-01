@@ -30,8 +30,8 @@ internal static class ControlReach
   ];
 
   /// <summary>Composes every cell of <paramref name="block"/> in north orientation, at its offset from the
-  /// principal, in the states <c>placed</c> (controls with a stage above 0 hidden), <c>all open</c> and each
-  /// door open alone, and tests every id-carrying box that is not a tracked control's.</summary>
+  /// principal, in the states <c>placed</c> (controls with a stage above 0 hidden, the structure unbuilt),
+  /// <c>all open</c> and each door open alone (every control composed, staged ones included), and tests every id-carrying box that is not a tracked control's.</summary>
   /// <returns>One finding per unreachable box and state, naming the cell, the state, the control id and the
   /// boxes its face centres hit first.</returns>
   internal static IEnumerable<string> Findings(Block block)
@@ -63,17 +63,14 @@ internal static class ControlReach
       ),
       (
         "all open",
-        id => hidden.Contains(id) ? ControlState.Hidden : ControlState.Open
+        id => ControlState.Open
       ),
     };
     foreach (string door in doors)
       states.Add(
         (
           $"{door} open",
-          id =>
-            hidden.Contains(id) ? ControlState.Hidden
-            : id == door ? ControlState.Open
-            : ControlState.Shown
+          id => id == door ? ControlState.Open : ControlState.Shown
         )
       );
 

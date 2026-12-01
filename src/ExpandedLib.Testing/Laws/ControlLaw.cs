@@ -30,9 +30,9 @@ public static class ControlLaw
   /// id; in one cell, a control box overlapping the box of another control or a body box (the selection boxes that are
   /// no control's, or the collision boxes when the cell declares no selection) by more than 1e-4 on every axis;
   /// top-level collision or selection boxes beside <c>principalCell</c> other than the default cube; a placed cell
-  /// whose selection lacks a control's id; a control or door leaf box no face centre of which a ray from outside
-  /// reaches first, in the states placed, all open and each door open alone. A control whose <c>stage</c> is above 0
-  /// is hidden at placement and skips the selection check; a variant that fails to place is left to the placement law.</remarks>
+  /// whose selection lacks a control's id; a control or door leaf box no outside ray at a face centre meets first,
+  /// in the states placed, all open and each door open alone. A control of <c>stage</c> above 0 is hidden at placement:
+  /// it skips the selection check and the reach check's placed state; an unplaceable variant is not judged.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and exlib's structure
   /// filler (<see cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are judged.</param>
