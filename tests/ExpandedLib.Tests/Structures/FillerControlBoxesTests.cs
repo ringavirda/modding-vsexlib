@@ -46,7 +46,6 @@ public class FillerControlBoxesTests {
     1f
   );
   private static readonly Cuboidf DoorBody = new(0f, 0f, 0f, 1f, 0.25f, 1f);
-  private static readonly Cuboidf DoorSelect = new(0f, 0f, 0f, 1f, 1f, 1f);
   private static readonly Cuboidf DoorShut = new(0.75f, 0.25f, 0f, 1f, 1f, 1f);
   private static readonly Cuboidf DoorOpen = new(0f, 0.25f, 0.75f, 1f, 1f, 1f);
 
