@@ -320,7 +320,8 @@ public static class HelpLaw
           PlacementLaw.Stands[0].Eye,
           aim.Face,
           out _
-        ) && world.GetBlock(target).BlockId == block.BlockId
+        )
+        && world.GetBlock(target).BlockId == block.BlockId
       );
   }
 
