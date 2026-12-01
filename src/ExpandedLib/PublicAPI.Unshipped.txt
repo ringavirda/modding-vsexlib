@@ -282,7 +282,7 @@ ExpandedLib.Catalogues.CraftSequenceRegistry.Sequences(string? machine) -> Syste
 ExpandedLib.Catalogues.CraftSequenceRegistry.ToolDefault(string? toolCode) -> ExpandedLib.Catalogues.CraftToolDefault?
 ExpandedLib.Catalogues.CraftSequenceRegistry.Tools.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.CraftToolDefault!>!
 ExpandedLib.Catalogues.CraftSequenceSet
-ExpandedLib.Catalogues.CraftSequenceSet.CraftSequenceSet(int Schema, string! Machine, ExpandedLib.Catalogues.CraftSequence![]! Sequences, ExpandedLib.Catalogues.CraftToolDefault![]? Tools = null) -> void
+ExpandedLib.Catalogues.CraftSequenceSet.CraftSequenceSet(int Schema, string! Machine, ExpandedLib.Catalogues.CraftSequence![]! Sequences, ExpandedLib.Catalogues.CraftToolDefault![]? Tools = null, ExpandedLib.Catalogues.CraftPlaceDefault![]? Places = null) -> void
 ExpandedLib.Catalogues.CraftSequenceSet.Machine.get -> string!
 ExpandedLib.Catalogues.CraftSequenceSet.Machine.init -> void
 ExpandedLib.Catalogues.CraftSequenceSet.Schema.get -> int
@@ -1095,3 +1095,14 @@ static ExpandedLib.Helpers.ExMeasure.GaugeAtm(float absoluteAtm) -> float
 ExpandedLib.Blocks.ExRightClickConstructable.NextStageTakesBlock(Vintagestory.API.Common.ItemStack! held) -> bool
 ExpandedLib.Networks.INetworkMember.DrawnConnectorAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
 virtual ExpandedLib.Networks.BEBehaviorNetworkMember.DrawnConnectorAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
+ExpandedLib.Catalogues.CraftPlaceDefault
+ExpandedLib.Catalogues.CraftPlaceDefault.CraftPlaceDefault(string! Material, string! Sound) -> void
+ExpandedLib.Catalogues.CraftPlaceDefault.Material.get -> string!
+ExpandedLib.Catalogues.CraftPlaceDefault.Material.init -> void
+ExpandedLib.Catalogues.CraftPlaceDefault.Sound.get -> string!
+ExpandedLib.Catalogues.CraftPlaceDefault.Sound.init -> void
+ExpandedLib.Catalogues.CraftSequenceRegistry.DefinePlace(ExpandedLib.Catalogues.CraftPlaceDefault! place) -> void
+ExpandedLib.Catalogues.CraftSequenceRegistry.PlaceDefault(string? materialCode) -> ExpandedLib.Catalogues.CraftPlaceDefault?
+ExpandedLib.Catalogues.CraftSequenceRegistry.Places.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.CraftPlaceDefault!>!
+ExpandedLib.Catalogues.CraftSequenceSet.Places.get -> ExpandedLib.Catalogues.CraftPlaceDefault![]?
+ExpandedLib.Catalogues.CraftSequenceSet.Places.init -> void

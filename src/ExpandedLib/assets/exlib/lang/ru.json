@@ -239,6 +239,8 @@
   "handassembly-hud-none": "Здесь ничего не подходит.",
   "handassembly-hud-takeoff-free": "Снять {0}, без крепежа: закреплено в творческом режиме",
   "handassembly-hud-stack": "{0} {1}",
+  "megablock-refused-room": "Нет места: в занимаемой области стоит сплошной блок.",
+  "megablock-refused-taken": "Нет места: там стоит часть другой конструкции.",
   "blockhelp-handassembly-step": "Следующее положение",
   "blockhelp-handassembly-fix": "Нажать, чтобы закрепить деталь",
   "blockhelp-handassembly-cap": "Нажать, чтобы надеть заглушку",
