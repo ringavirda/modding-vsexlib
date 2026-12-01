@@ -139,12 +139,11 @@ internal sealed class RecorderTreeDiff
       .ToDictionary(pair => pair.Key, pair => pair.Value);
   }
 
-  /// <summary>Reads the tracked block entities of one slice of ten and compares each with its last tree. Every
-  /// tracked block entity falls in one slice, so it is read once in ten passes. Clock paths are left out. A float
-  /// path is written when it moved past <see cref="FloatRelative"/> of its last written value (and
-  /// <see cref="FloatFloor"/>) or <see cref="FloatPasses"/> passes after its last write; its baseline stays the
-  /// last written value. Each block entity writes at most <see cref="RecorderCaps.TreeShare"/> changes; past that
-  /// its changes count as dropped and the other block entities go on.</summary>
+  /// <summary>Compares the tracked block entities of one slice of ten with their last trees, clock paths left out.
+  /// A float path is written when it moved past <see cref="FloatRelative"/> of its last written value (and
+  /// <see cref="FloatFloor"/>) or <see cref="FloatPasses"/> passes after its last write, which stays its baseline.
+  /// Each block entity writes at most <see cref="RecorderCaps.TreeShare"/> changes; past that its changes count as
+  /// dropped and the other block entities go on.</summary>
   /// <param name="pass">The listener pass's number; its remainder by ten picks the slice.</param>
   /// <returns>The fields of a <c>tree</c> entry; null when no sampled tree changed or the recording's total of
   /// path changes is spent.</returns>
