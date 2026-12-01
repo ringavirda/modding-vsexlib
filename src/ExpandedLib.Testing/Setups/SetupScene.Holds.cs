@@ -62,14 +62,20 @@ public sealed partial class SetupScene
           ? Player.Click(
             control == null
               ? SetupRay.Body(World.World.BlockAccessor, at, face)
-              : SetupRay.Control(World.World.BlockAccessor, at, control, face, aim),
+              : SetupRay.Control(
+                World.World.BlockAccessor,
+                at,
+                control,
+                face,
+                aim
+              ),
             keys.Contains("sneak"),
             keys.Contains("ctrl"),
             keys.Contains("sprint"),
             seconds,
             TickSecond
           )
-          : control == null
+        : control == null
           ? Player.Interact(
             at,
             null,
@@ -80,18 +86,18 @@ public sealed partial class SetupScene
             face,
             TickSecond
           )
-          : Player.UseControl(
-            at,
-            control,
-            null,
-            keys.Contains("sneak"),
-            keys.Contains("ctrl"),
-            keys.Contains("sprint"),
-            seconds,
-            face,
-            TickSecond,
-            aim
-          );
+        : Player.UseControl(
+          at,
+          control,
+          null,
+          keys.Contains("sneak"),
+          keys.Contains("ctrl"),
+          keys.Contains("sprint"),
+          seconds,
+          face,
+          TickSecond,
+          aim
+        );
     }
     catch (ArgumentException e)
     {

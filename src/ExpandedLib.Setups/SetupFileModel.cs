@@ -302,8 +302,7 @@ internal sealed class SetupFileModel {
     if (root["aim"] != null) {
       aim = SetupJson.String(root["aim"], top.In("aim"));
       if (aim is not ("direct" or "ray"))
-        throw top.In("aim")
-          .Fail($"\"{aim}\" is not \"direct\" or \"ray\".");
+        throw top.In("aim").Fail($"\"{aim}\" is not \"direct\" or \"ray\".");
     }
     double timeout = seconds * 1.05 + 120;
     if (root["timeout"] != null) {

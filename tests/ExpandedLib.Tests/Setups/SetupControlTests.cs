@@ -231,7 +231,12 @@ public class SetupControlTests
   {
     InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
       Build(
-        "[" + Valve + ", " + Wall(0, 1) + Click(", \"control\": \"handle\", \"face\": \"u\"") + "]",
+        "["
+          + Valve
+          + ", "
+          + Wall(0, 1)
+          + Click(", \"control\": \"handle\", \"face\": \"u\"")
+          + "]",
         Ray
       )
     );
@@ -260,14 +265,22 @@ public class SetupControlTests
   {
     string wall = ", " + Wall(1, 0);
     using SetupScene north = Build(
-      "[" + Valve + wall + Click(", \"control\": \"handle\", \"face\": \"n\"") + "]",
+      "["
+        + Valve
+        + wall
+        + Click(", \"control\": \"handle\", \"face\": \"n\"")
+        + "]",
       Ray
     );
     Assert.Equal("handle", Valved(north).Seen);
 
     InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
       Build(
-        "[" + Valve + wall + Click(", \"control\": \"handle\", \"face\": \"e\"") + "]",
+        "["
+          + Valve
+          + wall
+          + Click(", \"control\": \"handle\", \"face\": \"e\"")
+          + "]",
         Ray
       )
     );
@@ -280,7 +293,12 @@ public class SetupControlTests
   public void Direct_aim_clicks_a_blocked_control()
   {
     using SetupScene scene = Build(
-      "[" + Valve + ", " + Wall(0, 1) + Click(", \"control\": \"handle\", \"face\": \"u\"") + "]",
+      "["
+        + Valve
+        + ", "
+        + Wall(0, 1)
+        + Click(", \"control\": \"handle\", \"face\": \"u\"")
+        + "]",
       ", \"aim\": \"direct\""
     );
 

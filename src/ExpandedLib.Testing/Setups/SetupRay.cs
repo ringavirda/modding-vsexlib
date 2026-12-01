@@ -60,7 +60,9 @@ internal static class SetupRay
       hit
     );
     Block block = accessor.GetBlock(cell);
-    Cuboidf box = block.GetSelectionBoxes(accessor, cell)[own.SelectionBoxIndex];
+    Cuboidf box = block.GetSelectionBoxes(accessor, cell)[
+      own.SelectionBoxIndex
+    ];
     var seen = new List<string>();
     foreach (BlockFacing side in face != null ? [face] : Order)
     {
@@ -122,14 +124,14 @@ internal static class SetupRay
     Vec3i n = side.Normali;
     return new Vec3d(
       n.X > 0 ? box.X2
-      : n.X < 0 ? box.X1
-      : (box.X1 + box.X2) / 2.0,
+        : n.X < 0 ? box.X1
+        : (box.X1 + box.X2) / 2.0,
       n.Y > 0 ? box.Y2
-      : n.Y < 0 ? box.Y1
-      : (box.Y1 + box.Y2) / 2.0,
+        : n.Y < 0 ? box.Y1
+        : (box.Y1 + box.Y2) / 2.0,
       n.Z > 0 ? box.Z2
-      : n.Z < 0 ? box.Z1
-      : (box.Z1 + box.Z2) / 2.0
+        : n.Z < 0 ? box.Z1
+        : (box.Z1 + box.Z2) / 2.0
     );
   }
 
@@ -226,8 +228,10 @@ internal static class SetupRay
               start[k] >= min[k] - Tolerance && start[k] <= max[k] + Tolerance;
         if (!aligned)
           continue;
-        double near = sign > 0 ? start[axis] - max[axis] : min[axis] - start[axis];
-        double far = sign > 0 ? start[axis] - min[axis] : max[axis] - start[axis];
+        double near =
+          sign > 0 ? start[axis] - max[axis] : min[axis] - start[axis];
+        double far =
+          sign > 0 ? start[axis] - min[axis] : max[axis] - start[axis];
         if (far <= 0)
           continue;
         double entry = Math.Max(near, 0);
@@ -239,7 +243,11 @@ internal static class SetupRay
           || entry < best.Entry - Tolerance
           || (
             Math.Abs(entry - best.Entry) <= Tolerance
-            && (preferId != null ? id == preferId && best.Id != preferId : pos.Equals(cell) && !best.Cell.Equals(cell))
+            && (
+              preferId != null
+                ? id == preferId && best.Id != preferId
+                : pos.Equals(cell) && !best.Cell.Equals(cell)
+            )
           );
         if (wins)
           best = new Hit(pos.Copy(), block, i, id, entry);
