@@ -197,9 +197,8 @@ public static class StructureFootprint {
 
   /// <summary>
   /// The cells with <see cref="FillerCellSpec.AttachFaces"/> set from <paramref name="attaches"/> and
-  /// <see cref="FillerCellSpec.AllowAttach"/> cleared. The predicate runs once per cell and face, faces in
-  /// <see cref="BlockFacing.ALLFACES"/> order; the letters of the faces that returned true are stored in
-  /// "neswud" order, so no true face gives "" (no face attaches), not null.
+  /// <see cref="FillerCellSpec.AllowAttach"/> cleared; no true face gives "", not null. The predicate runs
+  /// per cell and face in <see cref="BlockFacing.ALLFACES"/> order; the letters are stored in "neswud" order.
   /// </summary>
   /// <param name="cells">The result of <see cref="Layout"/>.</param>
   /// <param name="attaches">Whether a block may attach to the cell on the face, both in the north frame.</param>
@@ -238,10 +237,9 @@ public static class StructureFootprint {
   }
 
   /// <summary>
-  /// Validates a footprint: no cell may sit at the principal origin, and no two cells may share a
-  /// position, no control or door may have an empty id, and <see cref="FillerCellSpec.AttachFaces"/> must
-  /// be distinct letters of "neswud" and not combined with <see cref="FillerCellSpec.AllowAttach"/>.
-  /// Throws <see cref="ArgumentException"/> on a violation.
+  /// Validates a footprint: no cell at the principal origin, no two cells at one position, no control or
+  /// door with an empty id, and <see cref="FillerCellSpec.AttachFaces"/> distinct letters of "neswud" never
+  /// set with <see cref="FillerCellSpec.AllowAttach"/>. Throws <see cref="ArgumentException"/> on a violation.
   /// </summary>
   public static void Validate(IReadOnlyList<FillerCellSpec> cells) {
     var seen = new HashSet<(int, int, int)>();

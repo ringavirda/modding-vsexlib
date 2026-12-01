@@ -276,9 +276,9 @@ public class StructureFillerBoxesTests {
   // Fails when FootprintCells skips RotateFaceLetters; the rows also pin u as unchanged and angle 0 as identity.
   [Theory]
   [InlineData(0, "neu")]
-  [InlineData(90, "weu")]
+  [InlineData(90, "wnu")]
   [InlineData(180, "swu")]
-  [InlineData(270, "enu")]
+  [InlineData(270, "esu")]
   public void FootprintCells_rotates_attach_letters(int angle, string expected) {
     var host = new Host(
       Offsets("[{ \"x\": 1, \"y\": 0, \"z\": 0, \"attachFaces\": \"neu\" }]")

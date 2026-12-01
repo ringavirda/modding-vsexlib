@@ -291,9 +291,8 @@ public partial class BlockStructureFiller
     IPlayer byPlayer,
     BlockSelection blockSel
   ) {
-    // A held placeable block skips the forward, except a liquid container, a flame (a block with
-    // BlockBehaviorCanIgnite), a block the principal says it takes at this cell (TakesHeldBlock) and a
-    // block the principal's next construction stage takes.
+    // A held placeable block skips the forward, except a liquid container, a flame, a block the
+    // principal takes here (TakesHeldBlock) and one its next construction stage takes.
     ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
     bool placingBlock =
       held?.Block != null && held.Collectible is not BlockLiquidContainerBase;
