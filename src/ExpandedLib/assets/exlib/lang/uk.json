@@ -136,7 +136,6 @@
   "game:placefailure-exlib-handassembly-capjoined": "Ця грань з'єднана з блоком поруч.",
   "game:placefailure-exlib-handassembly-nofit": "Тут нічого не підходить.",
   "pipe-info-empty": "Порожньо",
-  "pipe-info-flow": "Пропускна здатність: {0}, {1} при {2}",
   "pipe-info-leaking": "Витік",
   "pipe-info-medium": "{0} при {1}",
   "pipe-info-overpressure": "Перевищення тиску!",

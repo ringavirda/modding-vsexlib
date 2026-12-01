@@ -136,7 +136,6 @@
   "game:placefailure-exlib-handassembly-capjoined": "That face is joined to the block beside it.",
   "game:placefailure-exlib-handassembly-nofit": "Nothing fits here.",
   "pipe-info-empty": "Empty",
-  "pipe-info-flow": "Throughput: {0} of {1} at {2}",
   "pipe-info-leaking": "Leaking",
   "pipe-info-medium": "{0} at {1}",
   "pipe-info-overpressure": "Over pressure!",

@@ -342,18 +342,8 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
   #region HUD
 
-  /// <summary>Whether the block info states the throughput in L/s beside the medium; false reads the medium and temperature alone, leaving the number to an indicator.</summary>
-  protected virtual bool ShowsFlowRate => false;
-
-  private string FlowLine(string medium, string temperature) =>
-    ShowsFlowRate
-      ? Lang.Get(
-        "exlib:pipe-info-flow",
-        ExMeasure.FlowRate(_clientFlowRate),
-        medium,
-        temperature
-      )
-      : Lang.Get("exlib:pipe-info-medium", medium, temperature);
+  private static string FlowLine(string medium, string temperature) =>
+    Lang.Get("exlib:pipe-info-medium", medium, temperature);
 
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
     foreach (var behavior in Behaviors) {

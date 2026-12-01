@@ -859,7 +859,6 @@ static ExpandedLib.Industry.Pipes.FlowBores.TryGet(string! tier, string! boreCla
 static ExpandedLib.Industry.Pipes.FlowPort.At(Vintagestory.API.Common.BlockEntity! machine, int index) -> ExpandedLib.Industry.Pipes.FlowPort?
 static readonly ExpandedLib.Industry.Helpers.ExParticles.MetalSpark -> int
 static readonly ExpandedLib.Industry.Helpers.ExSounds.MetalBreak -> Vintagestory.API.Common.AssetLocation!
-virtual ExpandedLib.Industry.Pipes.BlockEntityPipe.ShowsFlowRate.get -> bool
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.CupBox.get -> Vintagestory.API.MathTools.Cuboidf?
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.ExtraCupBoxes.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.IntakeAllowed() -> bool
