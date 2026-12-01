@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Definitions;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
@@ -84,6 +85,22 @@ public static class MetalFamilyEmitter {
       foreach (ExItemDef tool in MetalToolEmitter.Emit(metal, domain))
         yield return tool;
     }
+  }
+
+  /// <summary>The metals in <paramref name="metals"/> whose ingot <see cref="Emit"/> builds.</summary>
+  internal static IEnumerable<MetalDef> IngotMetals(
+    IEnumerable<MetalDef> metals
+  ) {
+    foreach (MetalDef metal in metals)
+      if (
+        metal.GenerateItemFamily
+        && !string.IsNullOrEmpty(metal.Code)
+        && !string.IsNullOrEmpty(metal.MoltenItem)
+        && ((IEnumerable<string>?)metal.ItemForms ?? DefaultForms).Contains(
+          "ingot"
+        )
+      )
+        yield return metal;
   }
 
   #region Shared surface
