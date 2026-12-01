@@ -150,6 +150,11 @@ public class HandAssemblyMachineKeysTests {
     host.CollectibleBehaviors = [.. host.BlockBehaviors];
     scene.World.Register(host);
     scene.World.Register(scene.World.Filler);
+    scene.World.Filler.EntityClass = "test.filler";
+    scene.World.RegisterBlockEntityFactory(
+      "test.filler",
+      () => new BlockEntityStructureFiller()
+    );
     BlockPos cell = new(64, 16, 64, 0);
     BEBehaviorAssembled shaft = FixedShaft(scene.World, cell.AddCopy(2, 0, 0));
     scene.Player.Hold(new ItemStack(host));
