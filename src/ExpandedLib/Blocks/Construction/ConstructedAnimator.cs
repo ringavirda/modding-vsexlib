@@ -28,7 +28,7 @@ public sealed class ConstructedAnimator {
   /// <param name="cacheKey">Per-block animator/shape cache key, evaluated lazily; null is
   /// <see cref="AnimatorKeys.Of"/> of the entity's current block.</param>
   /// <param name="onAnimatorBuilt">Optional hook run after each successful (re)build, before the
-  /// pose.</param>
+  /// running clips are dropped and before the pose.</param>
   /// <param name="texSource">Optional texture source for the build, evaluated per build.</param>
   /// <param name="composeElements">Optional refinement of the element set, applied to every
   /// build.</param>
@@ -75,8 +75,8 @@ public sealed class ConstructedAnimator {
   /// <remarks>When the entity has a <see cref="BEBehaviorClipActions"/>, this animator
   /// <see cref="BEBehaviorClipActions.Claim"/>s the build: the behaviour poses the animator built here and
   /// never builds its own.</remarks>
-  /// <param name="repose">Applies the pose after each build; null when the entity's clip actions pose
-  /// it.</param>
+  /// <param name="repose">Applies the pose after each build, which starts with no clip running; null
+  /// when the entity's clip actions pose it.</param>
   public void Initialize(Action? repose = null) {
     _repose = repose;
     _animatable = _be.GetBehavior<BEBehaviorAnimatable>();
@@ -99,7 +99,9 @@ public sealed class ConstructedAnimator {
     _repose?.Invoke();
   }
 
-  /// <summary>Rebuilds the mesh at the current construction stage and re-applies the pose.</summary>
+  /// <summary>Rebuilds the mesh at the current construction stage, which drops every running clip,
+  /// and re-applies the pose. On an entity whose <see cref="BEBehaviorClipActions"/> poses the
+  /// animator, the behaviour starts its clips again on its next step.</summary>
   public void Refresh() {
     Rebuild(_rcc?.shape?.SelectiveElements);
     _repose?.Invoke();
@@ -122,7 +124,14 @@ public sealed class ConstructedAnimator {
   }
 
   /// <summary>(Re)builds the animator to render exactly the currently-built elements, narrowed by
-  /// the constructor's element composer where one was supplied.</summary>
+  /// the constructor's element composer where one was supplied, and drops every clip the animation
+  /// utility lists as running. Does not re-pose: the caller, or <see cref="Refresh"/>, starts the clips
+  /// the entity's state wants.</summary>
+  /// <remarks>Clears <c>activeAnimationsByAnimCode</c> after the new renderer and the
+  /// <c>onAnimatorBuilt</c> hook have run, so the renderer keeps drawing; a clip the pose does not start
+  /// again stops at once, with no ease out. A no-op off-client or without a
+  /// <see cref="BEBehaviorAnimatable"/>.</remarks>
+  /// <param name="selectiveElements">Element names to draw; null draws the whole shape.</param>
   public void Rebuild(string[]? selectiveElements) {
     if (_be.Api is not ICoreClientAPI || _animatable == null)
       return;
@@ -162,6 +171,9 @@ public sealed class ConstructedAnimator {
     _ready = util.animator != null;
     if (_ready)
       _onAnimatorBuilt?.Invoke(util, meshData);
+
+    // The renderer has read the util's drawing state; clearing earlier would hide the block until the repose.
+    util.activeAnimationsByAnimCode.Clear();
   }
 
   // CreateMesh resolves joints from the clips alone, so the same steps run here with the joint names.
