@@ -342,6 +342,19 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
   #region HUD
 
+  /// <summary>Whether the block info states the throughput in L/s beside the medium; false reads the medium and temperature alone, leaving the number to an indicator.</summary>
+  protected virtual bool ShowsFlowRate => false;
+
+  private string FlowLine(string medium, string temperature) =>
+    ShowsFlowRate
+      ? Lang.Get(
+        "exlib:pipe-info-flow",
+        ExMeasure.FlowRate(_clientFlowRate),
+        medium,
+        temperature
+      )
+      : Lang.Get("exlib:pipe-info-medium", medium, temperature);
+
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
     foreach (var behavior in Behaviors) {
       try {
@@ -352,12 +365,9 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
     if (_openingsCount > 0)
       dsc.AppendLine(Lang.Get("exlib:pipe-info-leaking"));
 
-    // Reports throughput (L/s), not fill level.
     if (IsLiquid) {
       dsc.AppendLine(
-        Lang.Get(
-          "exlib:pipe-info-flow",
-          ExMeasure.FlowRate(_clientFlowRate),
+        FlowLine(
           Lang.Get("exlib:pipe-medium-water"),
           ExMeasure.Temperature(Temperature, "F1")
         )
@@ -368,9 +378,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
     } else if (_clientMaxVolume > 0 && (Medium.Length > 0 || _clientFlowRate > 0)) {
       // Gated on flow rate as well as the medium label.
       dsc.AppendLine(
-        Lang.Get(
-          "exlib:pipe-info-flow",
-          ExMeasure.FlowRate(_clientFlowRate),
+        FlowLine(
           Lang.Get(
             Medium.Length > 0
               ? "exlib:pipe-medium-" + Medium.ToLowerInvariant()
