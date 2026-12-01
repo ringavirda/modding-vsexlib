@@ -248,6 +248,18 @@ public abstract class BlockNetworkNode
     return false;
   }
 
+  public override bool DoPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    ItemStack byItemStack
+  ) {
+    bool placed = base.DoPlaceBlock(world, byPlayer, blockSel, byItemStack);
+    if (placed && this is IFillerHost && HandAssemblySpec.Of(this) == null)
+      HandAssemblyMachineKeys.KeyAgainst(world, byPlayer, blockSel.Position);
+    return placed;
+  }
+
   /// <summary>Stores the computed orientation choices on the block entity for wrench cycling, or falls back to a full recalculation.</summary>
   public override void OnBlockPlaced(
     IWorldAccessor world,
