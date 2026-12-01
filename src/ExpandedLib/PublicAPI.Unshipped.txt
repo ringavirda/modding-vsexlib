@@ -1075,7 +1075,9 @@ ExpandedLib.Helpers.ExCellFrames
 static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFacing! from, Vintagestory.API.MathTools.BlockFacing! to) -> float[]!
 ExpandedLib.Structures.IFillerInteractionTarget.TakesHeldBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.MathTools.BlockPos! clickedCell) -> bool
 ExpandedLib.Blocks.ExConstructionStage.Optional -> bool
+ExpandedLib.Blocks.ExConstructionStage.OpensPorts -> bool
 ExpandedLib.Definitions.ConstructionStage.Optional() -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Definitions.ConstructionStage.OpensPorts() -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Helpers.ExNotice
 static ExpandedLib.Helpers.ExNotice.Send(Vintagestory.API.Server.IServerPlayer! player, string! code, string! text) -> void
 static ExpandedLib.Helpers.ExNotice.Show(Vintagestory.API.Client.ICoreClientAPI! capi, string! code, string! text) -> void

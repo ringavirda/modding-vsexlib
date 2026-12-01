@@ -54,6 +54,11 @@ public class ExConstructionStage {
   /// <see cref="ExRightClickConstructable.IsComplete"/> stays false.</summary>
   public bool Optional;
 
+  /// <summary>The stage whose payment turns the host's latched ports live. Paying it bills one
+  /// key per unkeyed fixed shaft end those ports meet; a creative player is never billed and the
+  /// ends record free.</summary>
+  public bool OpensPorts;
+
   [JsonExtensionData]
   internal Dictionary<string, JToken>? Unread;
 }
@@ -117,6 +122,14 @@ public class ExRightClickConstruction {
   private ICoreAPI api = null!;
   private string codeForErrorLogging = "";
   private Func<Vec3d>? positionForSound;
+
+  /// <summary>Extra ingredients a stage bills beside its <see cref="ExConstructionStage.RequireStacks"/>,
+  /// asked for the next stage on every payment, info and help; null or an empty answer bills nothing.
+  /// A missing extra refuses the stage as a missing material does.</summary>
+  internal System.Func<
+    ExConstructionStage,
+    ExConstructionIngredient[]
+  >? ExtraStacks;
 
   /// <summary>Binds the stage table and the api; a paid stage then plays no sound.</summary>
   /// <param name="stages">The stages, or null for none.</param>
@@ -184,6 +197,10 @@ public class ExRightClickConstruction {
             );
     }
   }
+
+  internal bool NextStageOpensPorts =>
+    CurrentCompletedStage < Stages.Length - 1
+    && Stages[CurrentCompletedStage + 1].OpensPorts;
 
   internal bool NextStageNamesTool =>
     CurrentCompletedStage < Stages.Length - 1
@@ -451,7 +468,8 @@ public class ExRightClickConstruction {
     );
     ExConstructionStage next = Stages[CurrentCompletedStage + 1];
     ExConstructionIngredient[] stacks = next.RequireStacks ?? [];
-    if (stacks.Length == 0 && next.Tool == null)
+    ExConstructionIngredient[] keys = ExtraStacks?.Invoke(next) ?? [];
+    if (stacks.Length == 0 && keys.Length == 0 && next.Tool == null)
       return;
     dsc.AppendLine(Lang.Get(ExlibLang.ConstructionInfoNext));
     foreach (ExConstructionIngredient required in stacks) {
@@ -465,6 +483,14 @@ public class ExRightClickConstruction {
         Lang.Get(ExlibLang.ConstructionInfoStack, ing.Quantity, name)
       );
     }
+    foreach (ExConstructionIngredient key in keys)
+      dsc.AppendLine(
+        Lang.Get(
+          ExlibLang.ConstructionInfoKey,
+          key.Quantity,
+          ExactName(world, key)
+        )
+      );
     if (next.Tool != null)
       dsc.AppendLine(
         Lang.Get(ExlibLang.ConstructionInfoTool, ToolKindName(next.Tool))
@@ -581,14 +607,16 @@ public class ExRightClickConstruction {
       return false;
 
     var stage = Stages[CurrentCompletedStage + 1];
-    if (stage.RequireStacks == null)
+    ExConstructionIngredient[] extra = ExtraStacks?.Invoke(stage) ?? [];
+    if (stage.RequireStacks == null && extra.Length == 0)
       return true;
 
     var hotbar = player.InventoryManager.GetHotbarInventory();
     var toTake = new List<KeyValuePair<ItemSlot, int>>();
     var remaining = new List<ExConstructionIngredient>();
-    foreach (var ing in stage.RequireStacks)
+    foreach (var ing in stage.RequireStacks ?? [])
       remaining.Add(ing.Clone());
+    remaining.AddRange(extra);
 
     var newWildcards = new Dictionary<string, string>();
     bool creativeInstant = CreativeInstant(byEntity);
@@ -715,6 +743,7 @@ public class ExRightClickConstruction {
   private WorldInteraction[]? hint;
   private ExConstructionStage[]? hintStages;
   private int hintNextStage = -1;
+  private int hintOwed = -1;
   private readonly Dictionary<string, string> hintWildCards = new();
 
   /// <summary>The build-material hover help for the next stage.</summary>
@@ -728,9 +757,11 @@ public class ExRightClickConstruction {
     int next = CurrentCompletedStage + 1;
     if (next >= Stages.Length || Stages[next].Optional)
       return null;
+    int owed = (ExtraStacks?.Invoke(Stages[next]) ?? []).Sum(i => i.Quantity);
     if (
       hintStages == Stages
       && hintNextStage == next
+      && hintOwed == owed
       && SameWildCards(hintWildCards, StoredWildCards)
     )
       return hint;
@@ -738,6 +769,7 @@ public class ExRightClickConstruction {
     hint = BuildInteractionHelp(Stages[next]);
     hintStages = Stages;
     hintNextStage = next;
+    hintOwed = owed;
     hintWildCards.Clear();
     foreach (var wc in StoredWildCards)
       hintWildCards[wc.Key] = wc.Value;
@@ -809,6 +841,22 @@ public class ExRightClickConstruction {
           ActionLangCode = stage.ActionLangCode,
           Itemstacks = matching,
           GetMatchingStacks = (wi, bs, es) => matching,
+          MouseButton = EnumMouseButton.Right,
+        }
+      );
+    }
+    ExConstructionIngredient[] keys = ExtraStacks?.Invoke(stage) ?? [];
+    if (keys.Length > 0) {
+      var fasteners = new List<ItemStack>();
+      foreach (ExConstructionIngredient key in keys)
+        if (api.World.GetItem(key.Code) is { } item)
+          fasteners.Add(new ItemStack(item, key.Quantity));
+      ItemStack[] keyStacks = [.. fasteners];
+      list.Add(
+        new WorldInteraction {
+          ActionLangCode = "exlib:rcc-key",
+          Itemstacks = keyStacks,
+          GetMatchingStacks = (wi, bs, es) => keyStacks,
           MouseButton = EnumMouseButton.Right,
         }
       );

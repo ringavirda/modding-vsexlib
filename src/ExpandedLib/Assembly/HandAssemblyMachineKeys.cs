@@ -21,31 +21,91 @@ internal static class HandAssemblyMachineKeys {
   ) {
     if (player == null || world.Api.Side != EnumAppSide.Server)
       return;
+    bool creative = HandAssemblyGate.IsCreative(player);
+    foreach (End end in OpenEnds(world, principal)) {
+      if (!PortLive(world, end.Cell, end.Face, end.Shaft, end.ShaftPos))
+        continue;
+      if (creative)
+        end.Record.SetFree(end.Face.Opposite, true);
+      else if (
+        ExCarried.Take(player, end.Spec.Fastener, end.Spec.PerJoint) is { } key
+      )
+        end.Record.SetFastener(end.Face.Opposite, key);
+      else
+        continue;
+      end.Record.Blockentity.MarkDirty();
+    }
+  }
+
+  /// <summary>A fixed shaft end facing a port of a machine that holds no record, and the spec of the fastener that keys it.</summary>
+  /// <param name="ShaftPos">The shaft's cell.</param>
+  /// <param name="End">The shaft's face that meets the port.</param>
+  /// <param name="Spec">The shaft's hand-assembly spec.</param>
+  internal readonly record struct OwedJoint(
+    BlockPos ShaftPos,
+    BlockFacing End,
+    HandAssemblySpec Spec
+  );
+
+  /// <summary>The fixed shaft ends that meet a latched port of the machine whose principal stands at <paramref name="principal"/>: the member draws the port but does not couple yet, and the end holds no record on either side. Opening those ports makes each end a joint that needs a key.</summary>
+  /// <param name="world">The world; read on either side.</param>
+  /// <param name="principal">The machine's principal cell.</param>
+  /// <returns>The ends in cell, face order; empty when no port is latched against a shaft.</returns>
+  internal static List<OwedJoint> OwedAt(
+    IWorldAccessor world,
+    BlockPos principal
+  ) {
+    var owed = new List<OwedJoint>();
+    foreach (End end in OpenEnds(world, principal))
+      if (Dormant(world, end))
+        owed.Add(new OwedJoint(end.ShaftPos, end.Face.Opposite, end.Spec));
+    return owed;
+  }
+
+  private readonly record struct End(
+    BlockPos Cell,
+    BlockFacing Face,
+    BlockNetworkNode Shaft,
+    BlockPos ShaftPos,
+    HandAssemblySpec Spec,
+    BEBehaviorAssembled Record
+  );
+
+  private static IEnumerable<End> OpenEnds(
+    IWorldAccessor world,
+    BlockPos principal
+  ) {
     IBlockAccessor accessor = world.BlockAccessor;
     List<BlockPos> cells = CellsOf(world, principal);
-    bool creative = HandAssemblyGate.IsCreative(player);
     foreach (BlockPos cell in cells)
       foreach (BlockFacing face in BlockFacing.ALLFACES) {
         BlockPos shaftPos = cell.AddCopy(face);
-        if (cells.Exists(c => c.Equals(shaftPos)))
-          continue;
         if (
-          accessor.GetBlock(shaftPos) is not BlockNetworkNode shaft
+          cells.Exists(c => c.Equals(shaftPos))
+          || accessor.GetBlock(shaftPos) is not BlockNetworkNode shaft
           || HandAssemblySpec.Of(shaft) is not { } spec
           || BEBehaviorAssembled.At(accessor, shaftPos)
             is not { Fixed: true } record
           || !OpenEnd(accessor, shaftPos, record, shaft, face.Opposite)
-          || !PortLive(world, cell, face, shaft, shaftPos)
         )
           continue;
-        if (creative)
-          record.SetFree(face.Opposite, true);
-        else if (ExCarried.Take(player, spec.Fastener, spec.PerJoint) is { } key)
-          record.SetFastener(face.Opposite, key);
-        else
-          continue;
-        record.Blockentity.MarkDirty();
+        yield return new End(cell, face, shaft, shaftPos, spec, record);
       }
+  }
+
+  private static bool Dormant(IWorldAccessor world, End end) {
+    IBlockAccessor accessor = world.BlockAccessor;
+    INetworkMember? member = NetworkMembership.Resolve(
+      accessor,
+      end.Cell,
+      ((INetworkMember)end.Shaft).NetworkTypeAt(accessor, end.ShaftPos)
+    );
+    return member != null
+      && !member.IsNetworkEndPoint
+      && member.DrawnConnectorAt(accessor, end.Cell, end.Face)
+      && !PortLive(world, end.Cell, end.Face, end.Shaft, end.ShaftPos)
+      && member.AcceptsNeighbour(end.Shaft)
+      && end.Shaft.AcceptsNeighbour(accessor.GetBlock(end.Cell));
   }
 
   private static bool OpenEnd(
