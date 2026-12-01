@@ -113,7 +113,7 @@ public class HandAssemblyControlTests {
     return scene;
   }
 
-  // Fails when a fastener in the main hand aimed at an open joint offers no key, or keys a joint an arm of which is not the nearest.
+  // Fails when the fastener in the main hand aimed at an open joint offers no key, or offers one on another end than the nearest arm.
   [Fact]
   public void Refresh_OffersTheKeyForAnOpenJointWithTheFastenerInHand() {
     Scene scene = KeyAimed(
@@ -127,6 +127,37 @@ public class HandAssemblyControlTests {
     Assert.Equal(Cell, control.KeyAt);
     Assert.Equal(BlockFacing.EAST, control.KeyFace);
     Assert.Null(control.CapAt);
+  }
+
+  // Fails when a joint that already holds a record is offered the key again.
+  [Fact]
+  public void Refresh_OffersNoKeyForAKeyedJoint() {
+    Scene scene = KeyAimed(
+      """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}"""
+    );
+    scene
+      .RecordAt(Cell)
+      .SetFastener(BlockFacing.EAST, new ItemStack(scene.Bolt, 2));
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(1, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Null(control.KeyAt);
+  }
+
+  // Fails when an end with no mating neighbour is offered the key.
+  [Fact]
+  public void Refresh_OffersNoKeyWhereNothingMates() {
+    Scene scene = KeyAimed(
+      """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}"""
+    );
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(0, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Null(control.KeyAt);
   }
 
   // Fails when the key is offered ahead of the cap, so a held item the spec names as both cap and fastener keys instead of capping.
