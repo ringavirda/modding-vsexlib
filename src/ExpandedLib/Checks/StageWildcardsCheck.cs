@@ -10,8 +10,7 @@ namespace ExpandedLib.Checks;
 
 /// <summary>
 /// Checks every <c>ExRightClickConstructable</c> stage table in a domain, JSON and code-first,
-/// against vanilla's refund, which fills a paid <c>*</c> from <c>Variant[storeWildCard]</c> and
-/// stores it under <c>storeAs</c>, else <c>storeWildCard</c>.
+/// against vanilla's refund, which fills a paid <c>*</c> from <c>Variant[storeWildCard]</c>.
 /// </summary>
 /// <remarks>
 /// Rules, each finding prefixed with its letter: (a) a <c>*</c> carries <c>storeWildCard</c>;
@@ -22,9 +21,8 @@ namespace ExpandedLib.Checks;
 /// stage, as the refund fills every storing ingredient with the last state stored, and later stages
 /// take it as <c>{key}</c>; one holding its own <c>{key}</c> stores what it was filled with. (b) and
 /// (c) decide block and item codes in covered domains only, items from the source's item types;
-/// other domains are left to the loaded game. An any-of code, <c>@</c> then a regex, is no wildcard:
-/// it carries <c>storeAs</c> (h), which the creative Ctrl build does not seed and (g) holds to one
-/// stage.
+/// other domains are left to the loaded game; (h) an any-of code, <c>@</c> then a regex, is no
+/// wildcard and carries <c>storeAs</c>.
 /// </remarks>
 public static class StageWildcardsCheck {
   /// <summary>The stored keys the creative Ctrl build stores without

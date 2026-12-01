@@ -227,10 +227,8 @@ public sealed class ConstructionStage {
   }
 
   /// <summary>Requires <paramref name="quantity"/> of one ingredient any one of
-  /// <paramref name="codes"/> pays, across item families: a fire-brick stage that takes
-  /// <c>game:burnedbrick-fire</c> or any <c>game:refractorybrick-fired-tier*</c> brick. Accumulates
-  /// across calls. The paid code is stored whole under <paramref name="storeAs"/> for the refund,
-  /// and one stage is paid in one of the codes; see <see cref="AnyOfCode"/> for the JSON
+  /// <paramref name="codes"/> pays, across item families. The paid code is stored whole under
+  /// <paramref name="storeAs"/> for the refund; see <see cref="AnyOfCode"/> for the JSON
   /// form.</summary>
   /// <param name="codes">The alternatives, each with its domain; see <see cref="AnyOfCode"/>.</param>
   /// <param name="quantity">Items needed, 1 or more.</param>
