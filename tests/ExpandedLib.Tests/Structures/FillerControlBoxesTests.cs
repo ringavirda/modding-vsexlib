@@ -390,7 +390,7 @@ public class FillerControlBoxesTests {
     var leaf = Assert.IsType<CuboidfWithId>(selection[0]);
     Assert.Equal("hatch", leaf.Id);
     AssertBox(DoorOpen, leaf);
-    AssertBox(DoorSelect, selection[1]);
+    AssertBox(DoorBody, selection[1]);
 #endif
   }
 
@@ -413,7 +413,7 @@ public class FillerControlBoxesTests {
     );
 #if GAME_GE_1_22
     AssertBox(
-      DoorSelect,
+      DoorBody,
       Assert.Single(scene.Filler.GetSelectionBoxes(scene.Accessor, door))
     );
     AssertBox(

@@ -20,7 +20,7 @@ public static class ControlBoxes {
   /// <summary>
   /// The collision and selection boxes of one cell for the given control states: door leaves, control
   /// boxes, then the body, which with no <see cref="CellBoxes.Selection"/> is one box over the collision
-  /// and shut leaves. A Hidden control drops its own box. On 1.22 leaves and controls carry their id.
+  /// when the cell has no leaves or controls, else one box per collision box. A Hidden control drops its own box. On 1.22 leaves and controls carry their id.
   /// </summary>
   /// <param name="turned">The cell's boxes already turned into the placed orientation. When the cell has a
   /// <see cref="CellBoxes.Selection"/>, each <see cref="ControlBox.Box"/> must be the same instance as the
@@ -66,16 +66,24 @@ public static class ControlBoxes {
     }
 
     if (turned.Selection == null)
-      selection.AddRange(BodyBox(body, turned.Doors));
+      selection.AddRange(BodyBoxes(turned, body));
     else
       foreach (Cuboidf box in turned.Selection)
         if (!IsControlBox(turned.Controls, box))
           selection.Add(box);
 
     if (selection.Count == 0 && hidden && !keepEmpty)
-      selection.AddRange(BodyBox(body, turned.Doors));
+      selection.AddRange(BodyBoxes(turned, body));
     return ([.. collision], [.. selection]);
   }
+
+  /// <summary>The body selection of a cell with no selection list: each box of <paramref name="body"/> when
+  /// the cell has door leaves or control boxes, so a proud frame covers only its own stiles; else the one
+  /// box over <paramref name="body"/> and the shut leaves.</summary>
+  private static Cuboidf[] BodyBoxes(CellBoxes turned, Cuboidf[] body) =>
+    (turned.Doors?.Count ?? 0) + (turned.Controls?.Count ?? 0) > 0
+      ? [.. System.Linq.Enumerable.Select(body, b => b.Clone())]
+      : BodyBox(body, turned.Doors);
 
   /// <summary>The one box over <paramref name="boxes"/> and the shut leaves of <paramref name="doors"/>.</summary>
   /// <returns>No box when there is nothing to bound.</returns>
