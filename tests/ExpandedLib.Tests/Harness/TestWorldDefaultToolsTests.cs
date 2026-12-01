@@ -33,9 +33,7 @@ public class TestWorldDefaultToolsTests {
     behavior.Initialize(
       world.Api,
       new JsonObject(
-        JObject.Parse(
-          $$"""{ "stages": [ {}, { "tool": "{{pattern}}" } ] }"""
-        )
+        JObject.Parse($$"""{ "stages": [ {}, { "tool": "{{pattern}}" } ] }""")
       )
     );
 
