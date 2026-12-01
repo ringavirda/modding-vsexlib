@@ -79,7 +79,13 @@ public sealed partial class SetupScene
     {
       try
       {
-        Player.LookAt(at, (string)step.Body["control"]!);
+        string control = (string)step.Body["control"]!;
+        if (Model.Aim == "ray")
+          Player.LookAt(
+            SetupRay.Control(World.World.BlockAccessor, at, control, null, null)
+          );
+        else
+          Player.LookAt(at, control);
       }
       catch (ArgumentException e)
       {

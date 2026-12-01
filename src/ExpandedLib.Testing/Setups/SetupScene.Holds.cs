@@ -58,7 +58,18 @@ public sealed partial class SetupScene
     try
     {
       answer =
-        control == null
+        Model.Aim == "ray"
+          ? Player.Click(
+            control == null
+              ? SetupRay.Body(World.World.BlockAccessor, at, face)
+              : SetupRay.Control(World.World.BlockAccessor, at, control, face, aim),
+            keys.Contains("sneak"),
+            keys.Contains("ctrl"),
+            keys.Contains("sprint"),
+            seconds,
+            TickSecond
+          )
+          : control == null
           ? Player.Interact(
             at,
             null,
