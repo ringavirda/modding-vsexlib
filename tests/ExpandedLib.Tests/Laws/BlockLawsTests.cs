@@ -2618,6 +2618,7 @@ public class BlockLawsTests {
     protected virtual int Lines => 12;
 
     public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
+      base.GetBlockInfo(forPlayer, dsc);
       for (int i = 0; i < Lines; i++)
         dsc.AppendLine($"status {i}");
     }
