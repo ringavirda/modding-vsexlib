@@ -72,6 +72,7 @@ public class ChimneyDrawLoopTests {
 
   private static TestWorld ServerRun(out PipeNetwork run) {
     var w = new TestWorld();
+    w.World.ElapsedMilliseconds.Returns(1_000_000L);
     w.RegisterNetwork(
       "pipe",
       sys => new PipeNetwork(sys, new ChimneyVent(() => 4f))
