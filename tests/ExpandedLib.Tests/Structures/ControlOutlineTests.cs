@@ -17,7 +17,8 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>The outline of a hit control covers every box with its id across the principal and its linked
-/// fillers, the body covers every id-less box, and a structure without a table is outlined as vanilla does.</summary>
+/// fillers, a body hit covers the one box hit, and a structure without a table is outlined as vanilla
+/// does.</summary>
 public class ControlOutlineTests
 {
   private static readonly BlockPos PrincipalPos = new(10, 5, 10);
@@ -78,6 +79,17 @@ public class ControlOutlineTests
     $$""", { "x": 4, "y": 0, "z": 0, {{PartCell}} }, { "x": 5, "y": 0, "z": 0, {{PartCell}} }"""
   );
 
+  private const string SplitCell = """
+    {
+      "x": 7, "y": 0, "z": 0,
+      "collisionBoxes": [
+        { "x1": 0, "y1": 0, "z1": 0, "x2": 0.5, "y2": 0.25, "z2": 1 },
+        { "x1": 0.5, "y1": 0, "z1": 0, "x2": 1, "y2": 0.25, "z2": 1 }
+      ],
+      "controls": [{ "id": "valve", "box": { "x1": 0.1, "y1": 0.5, "z1": 0.1, "x2": 0.4, "y2": 0.9, "z2": 0.4 } }]
+    }
+    """;
+
   private static string LeverOffsets(string upperX2, string lowerY2) =>
     $$"""
       [
@@ -111,16 +123,37 @@ public class ControlOutlineTests
     Assert.All(boxes, b => Assert.Equal(0.5f, b.Y1, 4));
   }
 
-  // Fails when only the hit cell's boxes are collected.
+  // Fails when a body hit outlines every id-less box of the structure.
   [Fact]
-  public void A_body_hit_draws_every_body_box()
+  public void A_body_hit_draws_only_the_box_hit()
   {
     var scene = new Scene();
 
-    Cuboidf[] boxes = scene.Boxes(PrincipalPos, null)!;
+    Cuboidf box = Assert.Single(
+      ControlOutline.Boxes(scene.Accessor, new BlockPos(11, 5, 10), null, 1)!
+    );
 
-    Assert.Equal([0f, 0f, 1f, 2f, 3f], boxes.Select(b => b.X1).OrderBy(x => x));
-    Assert.Contains(boxes, b => b.Y2 > 1f);
+    Assert.Equal(0f, box.X1, 4);
+    Assert.Equal(1f, box.X2, 4);
+    Assert.Equal(0.5f, box.Y2, 4);
+  }
+
+  // Fails when a body hit on a cell with no selection list outlines every collision box instead of the box hit.
+  [Fact]
+  public void A_body_hit_on_a_cell_with_no_selection_list_draws_that_collision_box()
+  {
+    var scene = new Scene(split: true);
+    var cell = new BlockPos(17, 5, 10);
+    Cuboidf[] selection = scene.Filler.GetSelectionBoxes(scene.Accessor, cell);
+    Assert.Equal(3, selection.Length);
+
+    Cuboidf box = Assert.Single(
+      ControlOutline.Boxes(scene.Accessor, cell, null, 2)!
+    );
+
+    Assert.Equal(0.5f, box.X1, 4);
+    Assert.Equal(1f, box.X2, 4);
+    Assert.Equal(0.25f, box.Y2, 4);
   }
 
   // Fails when a part's boxes are collected by anything but its id, or only from the hit cell.
@@ -421,7 +454,8 @@ public class ControlOutlineTests
     public Scene(
       bool withTable = true,
       bool withParts = false,
-      string? lever = null
+      string? lever = null,
+      bool split = false
     )
     {
       Host = TestBlocks.Configure(
@@ -439,6 +473,7 @@ public class ControlOutlineTests
               "," + lever.Trim().TrimStart('[').TrimEnd(']')
             )
           : withParts ? PartOffsets
+          : split ? Offsets.Insert(Offsets.LastIndexOf(']'), "," + SplitCell)
           : Offsets
         ),
         ["principalCell"] = JObject.Parse("{" + Cell + "}"),
@@ -464,6 +499,8 @@ public class ControlOutlineTests
       if (withParts)
         for (int x = 4; x <= 5; x++)
           Relink(PrincipalPos.AddCopy(x, 0, 0), PrincipalPos);
+      if (split)
+        Relink(PrincipalPos.AddCopy(7, 0, 0), PrincipalPos);
       if (lever != null)
         for (int y = 0; y <= 1; y++)
           Relink(PrincipalPos.AddCopy(6, y, 0), PrincipalPos);
