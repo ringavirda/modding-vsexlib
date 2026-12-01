@@ -45,7 +45,8 @@ public class ExConstructionStage {
   public string? OffHandTool;
 
   /// <summary>Asset path of the sound played when the stage is paid with <see cref="Tool"/>; null for
-  /// the tool's <see cref="CraftToolDefault"/>, then the material's place sound.</summary>
+  /// the material's place sound on a stage that takes material, and for the tool's
+  /// <see cref="CraftToolDefault"/> on one that takes none.</summary>
   public string? Sound;
 
   /// <summary>A fitting the construction can do without: the block info and the help never ask for it,
@@ -232,9 +233,11 @@ public class ExRightClickConstruction {
 
   /// <summary>Pays the next stage by a click: the tool the stage names in the main hand, the off-hand
   /// tool it wants, then the materials from the hotbar, checked in that order. A paid stage wears the
-  /// main-hand tool by one roll on the server and plays the stage's sound, else the tool's default
-  /// sound, else the material's place sound. A creative player holding Ctrl needs no tool and no
-  /// materials and wears nothing.</summary>
+  /// main-hand tool by one roll on the server and plays the stage's sound; without one, a stage that
+  /// takes material plays the place sound of the first material that has one (its own, else its
+  /// <see cref="CraftPlaceDefault"/>), and a stage that takes none plays the tool's default sound. A
+  /// creative player holding Ctrl needs no tool and no materials, wears nothing and plays
+  /// nothing.</summary>
   /// <remarks>The off-hand tool is <see cref="ExConstructionStage.OffHandTool"/>; a stage whose tool is
   /// a chisel and names none wants any hammer there. The off-hand tool wears nothing. On a client a
   /// refusal shows the player the tool or the material that is missing; on the server it shows
@@ -263,9 +266,15 @@ public class ExRightClickConstruction {
       }
       toolSound =
         stage.Sound
-        ?? CraftSequenceRegistry
-          .Shared.ToolDefault(handslot.Itemstack.Collectible.Code.ToString())
-          ?.Sound;
+        ?? (
+          stage.RequireStacks is { Length: > 0 }
+            ? null
+            : CraftSequenceRegistry
+              .Shared.ToolDefault(
+                handslot.Itemstack.Collectible.Code.ToString()
+              )
+              ?.Sound
+        );
     }
     if (!TryConsumeIngredients(byEntity, handslot, toolSound == null))
       return false;
@@ -672,11 +681,19 @@ public class ExRightClickConstruction {
 #else
       sound = stack.Block.Sounds?.Place;
 #endif
+    sound ??= stack
+      .Collectible.GetBehavior<CollectibleBehaviorGroundStorable>()
+      ?.StorageProps?.PlaceRemoveSound?.Clone()
+      .WithPathPrefixOnce("sounds/");
     return sound
-      ?? stack
-        .Collectible.GetBehavior<CollectibleBehaviorGroundStorable>()
-        ?.StorageProps?.PlaceRemoveSound?.Clone()
-        .WithPathPrefixOnce("sounds/");
+      ?? (
+        CraftSequenceRegistry
+          .Shared.PlaceDefault(stack.Collectible.Code?.ToString())
+          ?.Sound
+          is { } fallback
+          ? new AssetLocation(fallback)
+          : null
+      );
   }
 
   public void ToTreeAttributes(ITreeAttribute tree) {
