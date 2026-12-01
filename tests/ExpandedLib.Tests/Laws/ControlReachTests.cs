@@ -178,9 +178,9 @@ public class ControlReachTests
     Assert.Contains(found, f => f.Contains("state hatch open"));
   }
 
-  // Fails when a control hidden at placement is composed in the placed state.
+  // Fails when a control hidden at placement is composed in the placed state, or hidden in the built states.
   [Fact]
-  public void A_control_hidden_at_placement_is_not_cast_at_in_the_placed_state()
+  public void A_staged_control_is_cast_at_only_in_the_built_states()
   {
     var cover = new ControlBox("cover", new Cuboidf(0f, 0.5f, 0f, 1f, 1f, 1f));
     var inner = new ControlBox(
@@ -197,7 +197,35 @@ public class ControlReachTests
       )
     );
 
-    Assert.Empty(found);
+    Assert.NotEmpty(found);
+    Assert.All(found, f => Assert.Contains("control inner", f));
+    Assert.All(found, f => Assert.DoesNotContain("state placed", f));
+    Assert.Contains(found, f => f.Contains("state all open"));
+  }
+
+  // Fails when a staged control is hidden in the built states and so no longer blocks the control behind it.
+  [Fact]
+  public void A_staged_control_blocks_the_control_behind_it_in_the_built_states()
+  {
+    var cover = new ControlBox("cover", new Cuboidf(0f, 0.5f, 0f, 1f, 1f, 1f));
+    var inner = new ControlBox(
+      "inner",
+      new Cuboidf(0.4f, 0.6f, 0.4f, 0.6f, 0.8f, 0.6f)
+    );
+    var cell = new CellBoxes([Slab], null, [cover, inner]);
+
+    string[] found = Unreached(
+      Machine(
+        "stagedcover",
+        cell,
+        Table(("cover", "valve", 1), ("inner", "valve", 0))
+      )
+    );
+
+    Assert.NotEmpty(found);
+    Assert.All(found, f => Assert.Contains("control inner", f));
+    Assert.All(found, f => Assert.Contains("cover in (1, 0, 0)", f));
+    Assert.All(found, f => Assert.DoesNotContain("state placed", f));
   }
 
   // Fails when one control's box lies over another's and the check does not name it.

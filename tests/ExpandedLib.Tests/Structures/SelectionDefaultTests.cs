@@ -8,7 +8,8 @@ using Xunit;
 
 namespace ExpandedLib.Tests;
 
-/// <summary>A cell that names no selection boxes selects one box over its collision, or each collision box when it has leaves or controls.</summary>
+/// <summary>A cell that names no selection boxes selects one box over its collision, or each collision box
+/// when it has leaves or controls.</summary>
 public class SelectionDefaultTests {
   private static readonly Cuboidf[] Pieces =
   [

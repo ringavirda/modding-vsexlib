@@ -17,7 +17,7 @@ public static class ControlOutline
 {
   /// <summary>
   /// The boxes to outline for a hit on <paramref name="hitPos"/>: those with <paramref name="hitId"/> in the
-  /// principal's cell and its linked fillers, or the id-less ones when it is null, each offset from the hit cell.
+  /// principal's cell and its linked fillers, or every id-less one when it is null, each offset from the hit cell.
   /// A control's boxes that meet face to face across cells, equal on the other two axes, come back as one.
   /// </summary>
   /// <param name="accessor">The accessor the selection boxes are read through.</param>
@@ -172,8 +172,8 @@ public static class ControlOutline
 
   /// <summary>
   /// Draws the outline of <paramref name="sel"/> through <paramref name="render"/> in vanilla's width and in
-  /// <paramref name="block"/>'s selection colour: <see cref="Boxes(IBlockAccessor, BlockPos, string?, int)"/> when it answers, else the hit cell's
-  /// own selection boxes as vanilla draws them. Draws nothing off the client.
+  /// <paramref name="block"/>'s selection colour: <see cref="Boxes(IBlockAccessor, BlockPos, string?, int)"/>
+  /// when it answers, else the hit cell's own boxes. Draws nothing off the client.
   /// </summary>
   /// <param name="block">The block at the selection, whose <c>RenderSelectionBoxes</c> is calling.</param>
   /// <param name="api">The calling side's api.</param>
