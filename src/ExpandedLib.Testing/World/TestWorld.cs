@@ -181,7 +181,11 @@ public sealed partial class TestWorld : IDisposable {
     _loadedChunk = Made<IWorldChunk>();
     // A chunk with no decors hands a block's boxes back unchanged, as the game's does.
     _loadedChunk
-      .AdjustSelectionBoxForDecor(Arg.Any<IBlockAccessor>(), Arg.Any<BlockPos>(), Arg.Any<Cuboidf[]>())
+      .AdjustSelectionBoxForDecor(
+        Arg.Any<IBlockAccessor>(),
+        Arg.Any<BlockPos>(),
+        Arg.Any<Cuboidf[]>()
+      )
       .Returns(call => call.ArgAt<Cuboidf[]>(2));
     Calendar = Made<IGameCalendar>();
     Calendar.SpeedOfTime.Returns(60f);
