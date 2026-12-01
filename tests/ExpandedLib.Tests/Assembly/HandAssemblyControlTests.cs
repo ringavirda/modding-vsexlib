@@ -160,6 +160,21 @@ public class HandAssemblyControlTests {
     Assert.Null(control.KeyAt);
   }
 
+  // Fails when an item other than the fastener in the main hand is offered the key.
+  [Fact]
+  public void Refresh_OffersNoKeyForAnItemThatIsNotTheFastener() {
+    Scene scene = KeyAimed(
+      """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}"""
+    );
+    scene.Player.Hold(new ItemStack(scene.Wrench));
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(1, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Null(control.KeyAt);
+  }
+
   // Fails when the key is offered ahead of the cap, so a held item the spec names as both cap and fastener keys instead of capping.
   [Fact]
   public void Refresh_OffersTheCapAheadOfTheKey() {
