@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Checks;
 using ExpandedLib.Definitions;
@@ -500,9 +501,8 @@ public static class BlockLaws {
 
   /// <summary>Registers a stand-in in <paramref name="world"/> for each construction ingredient
   /// its blocks' stages name that nothing there answers to: a bare item, or a plain block under the
-  /// next free id. A whole code stands for itself; a wildcard stands for each of its allowed
-  /// variants, and gives each the variant under the key the stage stores, where it names none; a
-  /// code holding a stored key (<c>{</c>) or an any-of code (<c>@(</c>) is skipped.</summary>
+  /// next free id. A whole code stands for itself, a wildcard for each allowed variant, an any-of
+  /// code (<c>@(</c>) for each alternative that is a whole code; a stored key (<c>{</c>) is skipped.</summary>
   private static void StandInIngredients(TestWorld world) {
     foreach (
       JsonObject ingredient in world
@@ -513,13 +513,18 @@ public static class BlockLaws {
         .SelectMany(stage => stage["requireStacks"].AsArray() ?? [])
     ) {
       string? code = ingredient["code"].AsString();
-      if (
-        code == null
-        || code.Contains('{')
-        || code.StartsWith("@(", StringComparison.Ordinal)
-      )
+      if (code == null || code.Contains('{'))
         continue;
       bool block = ingredient["type"].AsString("item") == "block";
+      if (code.StartsWith("@(", StringComparison.Ordinal)) {
+        foreach (string alternative in code[2..].TrimEnd(')').Split('|'))
+          if (
+            Regex.Unescape(alternative) is var plain
+            && PlainCode.IsMatch(plain)
+          )
+            StandIn(world, plain, block);
+        continue;
+      }
       string? key = ingredient["storeWildCard"].AsString();
       if (!code.Contains('*')) {
         StandIn(world, code, block);
@@ -536,6 +541,11 @@ public static class BlockLaws {
           collectible.VariantStrict[key] = variant;
     }
   }
+
+  private static readonly Regex PlainCode = new(
+    "^[a-z0-9_-]+:[a-z0-9_/-]+$",
+    RegexOptions.CultureInvariant
+  );
 
   private static CollectibleObject? StandIn(
     TestWorld world,
