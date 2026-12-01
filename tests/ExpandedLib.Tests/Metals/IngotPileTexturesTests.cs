@@ -36,35 +36,32 @@ public class IngotPileTexturesTests {
     };
 
   [Fact]
-  public void The_pile_holds_a_texture_for_every_emitted_family_ingot() {
+  public void The_pile_holds_exactly_the_tiered_family_ingots() {
     MetalDef[] metals =
     [
       Shipped("castiron"),
       Shipped("pigiron"),
-      Shipped("bessemersteel"),
+      Shipped("cruciblesteel"),
     ];
     Block pile = Pile();
 
     IngotPileTextures.Apply(pile, metals);
 
-    foreach (MetalDef metal in MetalFamilyEmitter.IngotMetals(metals)) {
-      Assert.True(pile.Textures.ContainsKey(metal.Code!), metal.Code);
-      Assert.Equal(
-        MetalFamilyEmitter.TextureOf(metal),
-        pile.Textures[metal.Code!].Base.ToString()
-      );
-    }
     Assert.Equal(
-      ["bessemersteel", "castiron", "iron", "pigiron"],
+      ["cruciblesteel", "iron"],
       pile.Textures.Keys.Order().ToArray()
+    );
+    Assert.Equal(
+      MetalFamilyEmitter.TextureOf(metals[2]),
+      pile.Textures["cruciblesteel"].Base.ToString()
     );
   }
 
   [Fact]
   public void A_metal_with_no_ingot_form_or_no_family_gets_no_texture() {
-    MetalDef noIngot = Shipped("castiron");
+    MetalDef noIngot = Shipped("cruciblesteel");
     noIngot.ItemForms = ["plate"];
-    MetalDef noFamily = Shipped("pigiron");
+    MetalDef noFamily = Shipped("cruciblesteel");
     noFamily.GenerateItemFamily = false;
     Block pile = Pile();
 
@@ -75,7 +72,7 @@ public class IngotPileTexturesTests {
 
   [Fact]
   public void A_texture_the_pile_already_has_is_kept() {
-    MetalDef iron = Shipped("castiron");
+    MetalDef iron = Shipped("cruciblesteel");
     iron.Code = "iron";
     Block pile = Pile();
 

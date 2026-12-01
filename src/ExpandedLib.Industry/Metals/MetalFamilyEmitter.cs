@@ -87,13 +87,15 @@ public static class MetalFamilyEmitter {
     }
   }
 
-  /// <summary>The metals in <paramref name="metals"/> whose ingot <see cref="Emit"/> builds.</summary>
-  internal static IEnumerable<MetalDef> IngotMetals(
+  /// <summary>The metals in <paramref name="metals"/> whose ingot <see cref="Emit"/> builds and the
+  /// anvil can work: those with a <see cref="MetalDef.RequiresAnvilTier"/>.</summary>
+  internal static IEnumerable<MetalDef> ForgeableIngotMetals(
     IEnumerable<MetalDef> metals
   ) {
     foreach (MetalDef metal in metals)
       if (
         metal.GenerateItemFamily
+        && metal.RequiresAnvilTier != null
         && !string.IsNullOrEmpty(metal.Code)
         && !string.IsNullOrEmpty(metal.MoltenItem)
         && ((IEnumerable<string>?)metal.ItemForms ?? DefaultForms).Contains(
