@@ -283,6 +283,41 @@ public class ControlOutlineTests
     AssertVanillaLook(scene, new BlockPos(11, 5, 10), looks);
   }
 
+  // Fails when a body hit outlines every id-less box of the structure again.
+  [Fact]
+  public void Render_draws_only_the_body_box_that_was_hit()
+  {
+    var scene = new Scene();
+    var drawn = new List<Cuboidf>();
+
+    ControlOutline.Render(
+      scene.Filler,
+      scene.Api,
+      new BlockSelection
+      {
+        Position = new BlockPos(12, 5, 10),
+        SelectionBoxIndex = 1,
+      },
+      (box, width, color) => drawn.Add(box)
+    );
+
+    Cuboidf one = Assert.Single(drawn);
+    Assert.Equal(0f, one.X1, 4);
+    Assert.Equal(1f, one.X2, 4);
+    Assert.Equal(0.5f, one.Y2, 4);
+  }
+
+  // Fails when a body hit with no such box in the cell draws the whole body instead of falling back.
+  [Fact]
+  public void A_body_hit_past_the_cells_boxes_falls_back_to_vanilla()
+  {
+    var scene = new Scene();
+
+    Assert.Null(
+      ControlOutline.Boxes(scene.Accessor, new BlockPos(12, 5, 10), null, 9)
+    );
+  }
+
   // Fails when the offset a placement leaves on the selection is ignored.
   [Theory]
   [InlineData(true, 4)]
