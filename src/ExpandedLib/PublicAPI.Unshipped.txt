@@ -665,6 +665,7 @@ static ExpandedLib.Blocks.ControlHit.Body.get -> ExpandedLib.Blocks.ControlHit
 static ExpandedLib.Blocks.ControlHit.LookedAt(Vintagestory.API.Common.Block! principal, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! principalPos, Vintagestory.API.Common.IPlayer? player) -> ExpandedLib.Blocks.ControlHit
 static ExpandedLib.Blocks.ControlHit.Of(Vintagestory.API.Common.Block! principal, Vintagestory.API.Common.BlockEntity? entity, Vintagestory.API.Common.BlockSelection! sel) -> ExpandedLib.Blocks.ControlHit
 static ExpandedLib.Blocks.ControlOutline.Boxes(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! hitPos, string? hitId) -> Vintagestory.API.MathTools.Cuboidf![]?
+static ExpandedLib.Blocks.ControlOutline.Boxes(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! hitPos, string? hitId, int hitIndex) -> Vintagestory.API.MathTools.Cuboidf![]?
 static ExpandedLib.Blocks.ControlOutline.Render(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.ICoreAPI! api, Vintagestory.API.Common.BlockSelection! sel, Vintagestory.GameContent.RenderBoxDelegate! render) -> void
 static ExpandedLib.Catalogues.CraftSequenceLoader.Load(System.Collections.Generic.IEnumerable<(string! Source, string! Json)>! files, ExpandedLib.Catalogues.CraftSequenceRegistry? registry = null) -> System.Collections.Generic.List<string!>!
 static ExpandedLib.Catalogues.CraftSequenceLoader.Load(Vintagestory.API.Common.ICoreAPI! api) -> ExpandedLib.Catalogues.CatalogueLoadReport!
@@ -1076,6 +1077,7 @@ ExpandedLib.Assembling.HandFitMesh.Frame.get -> float[]?
 ExpandedLib.Assembling.HandFitMesh.Frame.init -> void
 ExpandedLib.Helpers.ExCellFrames
 static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFacing! from, Vintagestory.API.MathTools.BlockFacing! to) -> float[]!
+*REMOVED*const ExpandedLib.ExlibLang.PipeInfoFlow = "exlib:pipe-info-flow" -> string!
 ExpandedLib.Structures.IFillerInteractionTarget.TakesHeldBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.MathTools.BlockPos! clickedCell) -> bool
 ExpandedLib.Blocks.ExConstructionStage.Optional -> bool
 ExpandedLib.Definitions.ConstructionStage.Optional() -> ExpandedLib.Definitions.ConstructionStage!
