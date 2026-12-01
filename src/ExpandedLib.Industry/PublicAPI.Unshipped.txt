@@ -548,6 +548,8 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.To.get -> ExpandedLib.Network
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.WornOut.get -> bool
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkSource
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkSource.LinksAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
+ExpandedLib.Industry.MechanicalPower.IMpEnergyMeanLoad
+ExpandedLib.Industry.MechanicalPower.IMpEnergyMeanLoad.MeanLoadTorque(float speed) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSlope(float speed) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSense.get -> int
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes
@@ -619,6 +621,8 @@ ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading() -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading(float SpeedRadS, float AvailableTorqueNm) -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.SettlingSpeedRadS.get -> float
+ExpandedLib.Industry.MechanicalPower.MpRunReading.SettlingSpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.Step.get -> long

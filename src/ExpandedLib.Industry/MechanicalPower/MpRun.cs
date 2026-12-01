@@ -27,6 +27,13 @@ public readonly record struct MpRunReading(
   /// </summary>
   public double AngleRad { get; init; }
 
+  /// <summary>
+  /// Speed in rad/s the node is settling to, signed as <see cref="SpeedRadS"/>: where the drives, along their curves,
+  /// meet the present resistance with pulsing loads at their cycle mean. 0 when the drive cannot hold the run turning
+  /// and on <see cref="None"/>; NaN when the drive always exceeds it or the run is not yet solved.
+  /// </summary>
+  public float SettlingSpeedRadS { get; init; }
+
   /// <summary>The reading of a node on no run: speed 0 and no torque available.</summary>
   public static MpRunReading None => default;
 }
