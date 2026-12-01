@@ -502,7 +502,7 @@ public static class BlockLaws {
   /// its blocks' stages name that nothing there answers to: a bare item, or a plain block under the
   /// next free id. A whole code stands for itself; a wildcard stands for each of its allowed
   /// variants, and gives each the variant under the key the stage stores, where it names none; a
-  /// code holding a stored key (<c>{</c>) is skipped.</summary>
+  /// code holding a stored key (<c>{</c>) or an any-of code (<c>@(</c>) is skipped.</summary>
   private static void StandInIngredients(TestWorld world) {
     foreach (
       JsonObject ingredient in world
@@ -513,7 +513,11 @@ public static class BlockLaws {
         .SelectMany(stage => stage["requireStacks"].AsArray() ?? [])
     ) {
       string? code = ingredient["code"].AsString();
-      if (code == null || code.Contains('{'))
+      if (
+        code == null
+        || code.Contains('{')
+        || code.StartsWith("@(", StringComparison.Ordinal)
+      )
         continue;
       bool block = ingredient["type"].AsString("item") == "block";
       string? key = ingredient["storeWildCard"].AsString();

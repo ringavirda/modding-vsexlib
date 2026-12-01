@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using ExpandedLib.Blocks;
@@ -830,6 +831,7 @@ public static class StructureBreaks
             Filled(next.Code.ToString(), stores) is var code
             && !code.Contains('*')
             && !code.Contains('{')
+            && !code.StartsWith("@(", StringComparison.Ordinal)
           )
             Resolvable(world, code, next.Type);
 
@@ -844,23 +846,37 @@ public static class StructureBreaks
           $"stage {i} was not paid {Describe(payment)}"
         );
       for (int j = 0; j < offers.Length; j++)
-        paid.Add(
-          payment == Payment.CreativeWithCtrl
-            ? (
-              offers[j].Store is { } key
-              && rcc.StoredWildCards.TryGetValue(key, out string? seeded)
-                ? offers[j].In(seeded)
-                : offers[j].Pattern,
-              offers[j].Type,
-              offers[j].Quantity
-            )
-            : (
-              offers[j].Code,
-              offers[j].Type,
-              before[j + FirstOffered]
-                - payer.Hotbar[j + FirstOffered].StackSize
-            )
-        );
+      {
+        int taken =
+          before[j + FirstOffered] - payer.Hotbar[j + FirstOffered].StackSize;
+        if (CraftWalk.AnyOf(offers[j].Pattern) != null)
+        {
+          if (
+            offers[j].Store is { } stored
+            && rcc.StoredWildCards.TryGetValue(stored, out string? kept)
+          )
+            paid.Add(
+              (
+                kept,
+                offers[j].Type,
+                payment == Payment.CreativeWithCtrl ? offers[j].Quantity : taken
+              )
+            );
+        }
+        else
+          paid.Add(
+            payment == Payment.CreativeWithCtrl
+              ? (
+                offers[j].Store is { } key
+                && rcc.StoredWildCards.TryGetValue(key, out string? seeded)
+                  ? offers[j].In(seeded)
+                  : offers[j].Pattern,
+                offers[j].Type,
+                offers[j].Quantity
+              )
+              : (offers[j].Code, offers[j].Type, taken)
+          );
+      }
       Fill(payer.Hotbar, []);
       if (offers.Any(o => o.Variant != null))
         turn++;
@@ -875,6 +891,15 @@ public static class StructureBreaks
     foreach (ExConstructionIngredient ing in rcc.Stages[0].RequireStacks ?? [])
     {
       string code = Filled(ing.Code.ToString(), rcc.StoredWildCards);
+      if (CraftWalk.AnyOf(code) != null)
+      {
+        if (
+          ing.StoredKey is { } anyKey
+          && rcc.StoredWildCards.TryGetValue(anyKey, out string? anyValue)
+        )
+          paid.Insert(0, (anyValue, ing.Type, ing.Quantity));
+        continue;
+      }
       if (
         ing.StoredKey is { } key
         && rcc.StoredWildCards.TryGetValue(key, out string? value)
@@ -932,6 +957,25 @@ public static class StructureBreaks
       .. (stage.RequireStacks ?? []).Select(ing =>
       {
         string pattern = Filled(ing.Code.ToString(), stored);
+        if (CraftWalk.AnyOf(pattern) is { } whole)
+        {
+          string[] held = HeldAnyOf(world, whole, ing);
+          if (held.Length == 0)
+            throw new InvalidOperationException(
+              $"stage {index} asks for {ing.Code} and the world holds none of it"
+            );
+          string chosen = held[turn % held.Length];
+          return new Offer(
+            pattern,
+            chosen,
+            ing.Type,
+            ing.Quantity,
+            null,
+            ing.StoreAs,
+            chosen,
+            []
+          );
+        }
         if (!pattern.Contains('*'))
           return new Offer(
             pattern,
@@ -963,6 +1007,25 @@ public static class StructureBreaks
           allowed
         );
       }),
+    ];
+
+  /// <summary>The codes <paramref name="whole"/> matches among the items or blocks, as
+  /// <paramref name="ingredient"/> asks, that <paramref name="world"/> holds, in ordinal order.</summary>
+  private static string[] HeldAnyOf(
+    TestWorld world,
+    Regex whole,
+    ExConstructionIngredient ingredient
+  ) =>
+    [
+      .. (
+        ingredient.Type == EnumItemClass.Item
+          ? world.World.Items.Cast<CollectibleObject>()
+          : world.World.Blocks
+      )
+        .Where(c => c?.Code != null && whole.IsMatch(c.Code.ToString()))
+        .Select(c => c.Code.ToString())
+        .Distinct()
+        .Order(StringComparer.Ordinal),
     ];
 
   /// <summary>The values <paramref name="pattern"/>'s wildcard takes over the items or blocks, as

@@ -487,6 +487,71 @@ public class StructureBreaksTests
     );
   }
 
+  // Fails when Offers sends an any-of code to Held (which names none, so the stage cannot be stood
+  // up), when it pays the same alternative at every stage instead of the next, or when the refund
+  // expects other than the code the construction stored.
+  [Fact]
+  public void An_any_of_ingredient_is_paid_in_the_next_code_the_world_holds_and_refunded_as_stored()
+  {
+    StructureBreaks.Result result = Run(
+      world =>
+      {
+        world.RegisterItem("game:flint");
+        world.RegisterItem("game:stick");
+      },
+      Mega("anyof")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s =>
+              s.RequireAnyOf(["game:flint", "game:stick"], 2, storeAs: "first")
+            )
+            .Stage(s =>
+              s.RequireAnyOf(["game:flint", "game:stick"], 3, storeAs: "second")
+            )
+        )
+    );
+
+    Assert.True(result.Failures.Count == 0, string.Join("\n", result.Failures));
+    Assert.Equal(
+      "game:flint x2, game:stick x1, game:stick x3",
+      string.Join(
+        ", ",
+        result
+          .Spawned.Single(s =>
+            s.Stage == 2
+            && s.Cell == -1
+            && s.Paid == StructureBreaks.Payment.Survival
+          )
+          .Stacks.Select(s => $"{s.Collectible.Code} x{s.StackSize}")
+          .Where(s => !s.StartsWith("test:", StringComparison.Ordinal))
+          .Order(StringComparer.Ordinal)
+      )
+    );
+  }
+
+  // Fails when Offers offers an any-of code nothing the world holds matches, instead of failing the
+  // stage as one that cannot be stood up.
+  [Fact]
+  public void An_any_of_ingredient_the_world_holds_none_of_cannot_be_stood_up()
+  {
+    StructureBreaks.Result result = Run(
+      Mega("anyofnone")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.RequireAnyOf(["game:nothingheld"], 1))
+        )
+    );
+
+    Assert.Contains(
+      result.Failures,
+      f =>
+        f.Contains("could not be stood up")
+        && f.Contains("and the world holds none of it")
+    );
+  }
+
   // Fails when InScope reads only the plain attributes.
   [Fact]
   [PlantedDefect(typeof(StructureBreaks), nameof(StructureBreaks.InScope))]
