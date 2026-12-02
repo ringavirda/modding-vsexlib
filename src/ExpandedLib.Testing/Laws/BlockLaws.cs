@@ -546,7 +546,7 @@ public static class BlockLaws {
         .TrimEnd(')')
         .Split('|')
         .Select(Regex.Unescape)
-        .Where(PlainCode.IsMatch)
+        .Where(plain => PlainCode.IsMatch(plain))
       : [];
 
   private static readonly Regex PlainCode = new(
