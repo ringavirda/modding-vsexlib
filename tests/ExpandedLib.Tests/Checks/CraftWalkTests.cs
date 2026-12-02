@@ -860,6 +860,49 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
       }
       """;
 
+  // Fails when Waits reads an any-of need as a literal code, which nothing reaches.
+  [Fact]
+  public void A_structure_with_an_any_of_stack_is_reached_when_one_alternative_is()
+  {
+    _files.Write(
+      "assets/walk/blocktypes/tower.json",
+      Tower("@(walk:a|walk:zz-.*)")
+    );
+    _files.Write("assets/walk/itemtypes/a.json", Plain("a"));
+    using TestWorld reached = Planted(
+      [],
+      [Recipe(Stick, "a"), Recipe(Stick, "tower", "block")],
+      Stick
+    );
+    Assert.Empty(Walk(reached).Findings);
+
+    using TestWorld noStack = Planted(
+      [],
+      [Recipe(Stick, "tower", "block")],
+      Stick
+    );
+    Assert.Contains(
+      Walk(noStack).Findings,
+      f =>
+        f.StartsWith("walk:tower | ")
+        && f.Contains("waits on @(walk:a|walk:zz-.*)")
+    );
+  }
+
+  // Fails when Matches parses an any-of kit row as an asset location, which names no loaded code.
+  [Fact]
+  public void An_any_of_kit_row_matching_a_loaded_code_is_not_stale()
+  {
+    using TestWorld world = Planted(["a"], [Recipe(Stick, "a")], Stick);
+
+    CraftWalk.Result result = Walk(
+      world,
+      kit: "{ \"@(game:stick|game:nothing)\": \"cut from a branch\" }"
+    );
+
+    Assert.Empty(result.Findings);
+  }
+
   [Fact]
   public void A_structure_is_reached_only_when_its_core_and_stage_stacks_are()
   {
