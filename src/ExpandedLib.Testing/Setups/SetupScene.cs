@@ -265,7 +265,7 @@ public sealed partial class SetupScene : IDisposable
       JToken body = step.Body;
       if (LackOf(step) is { } lacks)
         throw Fail(step.Path, $"\"{step.Kind}\" is refused: {lacks}.");
-      if (body["eye"] != null)
+      if (body is JObject && body["eye"] != null)
       {
         if (Model.Aim != "ray")
           throw Fail(
