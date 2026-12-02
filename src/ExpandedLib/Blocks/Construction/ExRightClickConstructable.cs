@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using ExpandedLib.Assembling;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
 using ExpandedLib.Registries;
@@ -116,8 +117,73 @@ public class ExRightClickConstructable
       () => Pos.ToVec3d().Add(0.5, 0.5, 0.5),
       "Block " + Block.Code
     );
+    rcc.ExtraStacks = KeyStacks;
     RefreshPaidTextures();
     UpdateShape();
+  }
+
+  private IPlayer? billed;
+
+  private T Billing<T>(IPlayer? player, System.Func<T> read) {
+    billed = player;
+    try {
+      return read();
+    } finally {
+      billed = null;
+    }
+  }
+
+  // The fastener stacks a stage that opens ports bills for the shaft ends its ports meet; the
+  // paying player is the clicking one, else the one looking (a client), and a creative one pays none.
+  private ExConstructionIngredient[] KeyStacks(ExConstructionStage stage) {
+    if (
+      !stage.OpensPorts
+      || (billed ?? (Api as ICoreClientAPI)?.World.Player) is not { } player
+      || HandAssemblyGate.IsCreative(player)
+    )
+      return [];
+    var perFastener = new Dictionary<string, int>();
+    foreach (
+      HandAssemblyMachineKeys.OwedJoint joint in HandAssemblyMachineKeys.OwedAt(
+        Api.World,
+        Pos
+      )
+    )
+      perFastener[joint.Spec.Fastener] =
+        perFastener.GetValueOrDefault(joint.Spec.Fastener)
+        + joint.Spec.PerJoint;
+    var stacks = new List<ExConstructionIngredient>();
+    foreach ((string fastener, int count) in perFastener) {
+      var ingredient = new ExConstructionIngredient {
+        Type = EnumItemClass.Item,
+        Code = new AssetLocation(fastener),
+        Quantity = count,
+      };
+      ingredient.Resolve(Api.World, "key of " + Block.Code);
+      stacks.Add(ingredient);
+    }
+    return [.. stacks];
+  }
+
+  private void RecordKeys(
+    IPlayer player,
+    List<HandAssemblyMachineKeys.OwedJoint> owed
+  ) {
+    bool creative = HandAssemblyGate.IsCreative(player);
+    foreach (HandAssemblyMachineKeys.OwedJoint joint in owed) {
+      if (
+        BEBehaviorAssembled.At(Api.World.BlockAccessor, joint.ShaftPos)
+        is not { } record
+      )
+        continue;
+      if (creative)
+        record.SetFree(joint.End, true);
+      else if (
+        Api.World.GetItem(new AssetLocation(joint.Spec.Fastener)) is { } item
+      )
+        record.SetFastener(joint.End, new ItemStack(item, joint.Spec.PerJoint));
+      record.Blockentity.MarkDirty();
+    }
   }
 
   private void RefreshPaidTextures() =>
@@ -166,6 +232,10 @@ public class ExRightClickConstructable
   /// names a tool is paid by the click with the tool in hand, see
   /// <see cref="ExRightClickConstruction.OnInteract"/>. Always prevents the default
   /// handling.</summary>
+  /// <remarks>A stage with <see cref="ExConstructionStage.OpensPorts"/> also takes one key per
+  /// unkeyed fixed shaft end its latched ports meet, and a stage that cannot pay them is not built.
+  /// On the server a built stage records each key on its shaft end, or a free mark for a creative
+  /// player, who is billed nothing.</remarks>
   /// <param name="world">The world the block is in; unused.</param>
   /// <param name="byPlayer">The player who clicked; pays from their hotbar.</param>
   /// <param name="blockSel">The clicked cell, passed to <see cref="OnAttemptConstruct"/>.</param>
@@ -182,7 +252,18 @@ public class ExRightClickConstructable
     if (OnAttemptConstruct != null && !OnAttemptConstruct(byPlayer, blockSel))
       return false;
     bool tooled = rcc.NextStageNamesTool;
-    if (rcc.OnInteract(byPlayer.Entity, byPlayer.Entity.RightHandItemSlot)) {
+    bool opens = rcc.NextStageOpensPorts && Api.Side == EnumAppSide.Server;
+    List<HandAssemblyMachineKeys.OwedJoint> owed = opens
+      ? HandAssemblyMachineKeys.OwedAt(world, Pos)
+      : [];
+    if (
+      Billing(
+        byPlayer,
+        () => rcc.OnInteract(byPlayer.Entity, byPlayer.Entity.RightHandItemSlot)
+      )
+    ) {
+      if (opens)
+        RecordKeys(byPlayer, owed);
       UpdateShape();
       Blockentity.MarkDirty(true);
       return true;
@@ -350,7 +431,13 @@ public class ExRightClickConstructable
     System.Text.StringBuilder dsc
   ) {
     base.GetBlockInfo(forPlayer, dsc);
-    rcc.AppendStageInfo(Api.World, dsc);
+    Billing(
+      forPlayer,
+      () => {
+        rcc.AppendStageInfo(Api.World, dsc);
+        return 0;
+      }
+    );
   }
 
   // The salvage fraction, from the owning mod's config when it registered one, else JSON/default.
@@ -423,7 +510,7 @@ public class ExRightClickConstructable
   /// <summary>The hover help of a placed block: the next construction stage's materials.</summary>
   /// <param name="world">The world the block is in; unused.</param>
   /// <param name="selection">The looked-at cell; unused.</param>
-  /// <param name="forPlayer">The looking player; unused.</param>
+  /// <param name="forPlayer">The looking player; a creative one is shown no key.</param>
   /// <param name="handling">Left as it came.</param>
   /// <returns>Null when construction is complete or only an optional stage is left; a stage that
   /// requires nothing answers one stack-less interaction.</returns>
@@ -432,7 +519,7 @@ public class ExRightClickConstructable
     BlockSelection selection,
     IPlayer forPlayer,
     ref EnumHandling handling
-  ) => rcc.GetInteractionHelp();
+  ) => Billing(forPlayer, rcc.GetInteractionHelp);
 
   /// <summary>Prepends the construction help of the block-entity at the selection (if it has this
   /// behavior) to <paramref name="baseHelp"/>.</summary>
