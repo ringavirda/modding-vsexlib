@@ -779,12 +779,12 @@ public static class StructureBreaks
   /// <remarks>A wildcard ingredient is paid in its next allowed variant, one wildcard stage after
   /// another; one that names none, which the game matches against any code, in the next variant of
   /// it the world holds. An any-of ingredient is paid in the next code it matches, its whole
-  /// alternatives registered first. Before paying a stage from the hotbar, a key the stage stores is offered in two
-  /// variants, and the stage must refuse it. What a stage paid with Ctrl held took is what the game
-  /// records: its codes with the stored keys filled.</remarks>
+  /// alternatives registered first. Before paying a stage from the hotbar, a key the stage stores
+  /// is offered in two variants, and the stage must refuse it. What a stage paid with Ctrl held
+  /// took is what the game records: its codes with the stored keys filled.</remarks>
   /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant, or
-  /// an any-of ingredient no whole code, and the world holds none of it, a stage is not paid, or a stage takes a stored key in two
-  /// variants.</exception>
+  /// an any-of ingredient no whole code, and the world holds none of it, a stage is not paid, or a
+  /// stage takes a stored key in two variants.</exception>
   internal static void Pay(
     TestWorld world,
     BlockPos at,
