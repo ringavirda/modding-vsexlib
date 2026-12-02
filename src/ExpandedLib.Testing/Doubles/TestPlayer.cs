@@ -682,8 +682,10 @@ public sealed class TestPlayer {
     entity.World = world.World;
     entity.Api = world.Api;
     entity.LocalEyePos = new Vec3d();
-    entity.SetCollisionBox(0.6f, 1.85f);
-    entity.SetSelectionBox(0.6f, 1.85f);
+    entity.CollisionBox = Box(0.6f, 1.85f);
+    entity.OriginCollisionBox = entity.CollisionBox.Clone();
+    entity.SelectionBox = Box(0.6f, 1.85f);
+    entity.OriginSelectionBox = entity.SelectionBox.Clone();
     entity.WatchedAttributes.SetString("playerUID", uid);
 
     TestPlayer? made = null;
@@ -737,6 +739,15 @@ public sealed class TestPlayer {
       .Returns(ci => made.GiveToHotbar(ci.Arg<ItemStack>()));
     return made;
   }
+
+  private static Cuboidf Box(float length, float height) =>
+    new() {
+      X1 = -length / 2,
+      Z1 = -length / 2,
+      X2 = length / 2,
+      Z2 = length / 2,
+      Y2 = height,
+    };
 
   private static IPlayerInventoryManager Inventories(
     TestWorld world,
