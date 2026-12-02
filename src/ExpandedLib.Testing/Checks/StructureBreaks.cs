@@ -944,9 +944,8 @@ public static class StructureBreaks
   /// <summary>What stage <paramref name="index"/> offers, its stored keys filled from
   /// <paramref name="stored"/> and each wildcard paid in the allowed variant, or when it names
   /// none the variant <paramref name="world"/> holds (<see cref="Held"/>),
-  /// <paramref name="turn"/> steps on. An any-of ingredient is paid in the next code it matches
-  /// that <paramref name="world"/> holds once each alternative that is a whole code is registered
-  /// there (<see cref="Resolvable"/>).</summary>
+  /// <paramref name="turn"/> steps on; an any-of in the next code it matches there, its whole
+  /// alternatives registered first (<see cref="Resolvable"/>).</summary>
   /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant
   /// and <paramref name="world"/> holds none of it, or an any-of ingredient names no whole code and
   /// <paramref name="world"/> holds none of it.</exception>
