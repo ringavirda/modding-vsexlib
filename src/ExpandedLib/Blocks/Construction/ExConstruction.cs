@@ -270,7 +270,8 @@ public class ExRightClickConstruction {
     if (!TryConsumeIngredients(byEntity, handslot, toolSound == null))
       return false;
     if (toolSound != null && positionForSound?.Invoke() is { } at)
-      api.World.PlaySoundAt(
+      MachineSound.Play(
+        api.World,
         new AssetLocation(toolSound),
         at.X,
         at.Y,

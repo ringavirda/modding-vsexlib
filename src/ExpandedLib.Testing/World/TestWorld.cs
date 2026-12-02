@@ -28,6 +28,7 @@ public sealed partial class TestWorld : IDisposable {
   private readonly Dictionary<string, Block> _blocksByCode = new();
   private readonly Dictionary<string, Item> _itemsByCode = new();
   private readonly Dictionary<int, Item> _itemsById = new();
+  private readonly HashSet<Item> _defaultTools = [];
   private readonly Dictionary<string, Func<BlockEntity>> _beFactories = new();
   private int _nextItemId = 1;
 
@@ -161,10 +162,11 @@ public sealed partial class TestWorld : IDisposable {
   public bool SpawnInitializesBeforeRegistering { get; set; }
 
   /// <summary>The tool items every new world registers, by code, with the <see cref="EnumTool"/>
-  /// each carries (null for none): the vanilla tools a construction stage names by default, so a
-  /// stage's tool pattern resolves without the test registering an item. A test project adds the
-  /// tools its own mod's stages name before its first world is built; a test's own
-  /// <see cref="RegisterItem"/> of the same code replaces the default.</summary>
+  /// each carries (null for none): the vanilla tools a construction stage names by default.</summary>
+  /// <remarks>A stage's tool pattern resolves without the test registering an item. The hammer and
+  /// wrench carry the General and Offhand storage flags, as in vanilla, so they may be held in the
+  /// off hand. A test project adds the tools its own mod's stages name before its first world is
+  /// built; a test's own <see cref="RegisterItem"/> of the same code replaces the default.</remarks>
   internal static Dictionary<string, EnumTool?> DefaultTools { get; } =
     new() {
       ["game:chisel-iron"] = EnumTool.Chisel,
@@ -196,8 +198,14 @@ public sealed partial class TestWorld : IDisposable {
     World.Api.Returns(Api);
     ClientApi = BuildClientApi();
 
-    foreach ((string code, EnumTool? tool) in DefaultTools.ToArray())
-      RegisterItem(code).Tool = tool;
+    foreach ((string code, EnumTool? tool) in DefaultTools.ToArray()) {
+      Item item = RegisterItem(code);
+      item.Tool = tool;
+      _defaultTools.Add(item);
+      if (tool is EnumTool.Hammer or EnumTool.Wrench)
+        item.StorageFlags =
+          EnumItemStorageFlags.General | EnumItemStorageFlags.Offhand;
+    }
 
     // StartServerSide is not called; the server world is primed directly.
     ReflectionHelpers.SetProperty(
