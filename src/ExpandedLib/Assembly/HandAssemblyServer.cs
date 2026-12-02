@@ -1145,14 +1145,13 @@ internal static class HandAssemblyServer {
         null or LatchSound or "game:" + LatchSound => AnvilSound,
         string own => own,
       };
-    world.PlaySoundAt(
+    MachineSound.Play(
+      world,
       new AssetLocation(sound),
       cell.X + 0.5,
       cell.Y + 0.5,
       cell.Z + 0.5,
-      null,
-      true,
-      16
+      range: 16f
     );
   }
 
