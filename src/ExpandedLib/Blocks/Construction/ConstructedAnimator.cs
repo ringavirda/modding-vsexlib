@@ -123,8 +123,10 @@ public sealed class ConstructedAnimator {
 
   /// <summary>(Re)builds the animator to render exactly the currently-built elements, narrowed by
   /// the constructor's element composer where one was supplied.</summary>
+  /// <remarks>The entity's <see cref="BEBehaviorClipActions"/>, when it has one, poses the new animator
+  /// before this returns: a framed clip reads its target and a play clip its last frame.</remarks>
   public void Rebuild(string[]? selectiveElements) {
-    if (_be.Api is not ICoreClientAPI || _animatable == null)
+    if (_be.Api is not ICoreClientAPI capi || _animatable == null)
       return;
 
     if (_composeElements != null)
@@ -160,8 +162,10 @@ public sealed class ConstructedAnimator {
 
     // A failed shape resolve leaves animUtil.animator null.
     _ready = util.animator != null;
-    if (_ready)
-      _onAnimatorBuilt?.Invoke(util, meshData);
+    if (!_ready)
+      return;
+    _onAnimatorBuilt?.Invoke(util, meshData);
+    _be.GetBehavior<BEBehaviorClipActions>()?.PoseNow(capi);
   }
 
   // CreateMesh resolves joints from the clips alone, so the same steps run here with the joint names.
