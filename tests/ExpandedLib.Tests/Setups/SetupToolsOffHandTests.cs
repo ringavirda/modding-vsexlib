@@ -20,7 +20,6 @@ public sealed class SetupToolsOffHandTests : IDisposable
     _chisel = _world.RegisterItem("test:chisel");
     _chisel.Tool = EnumTool.Chisel;
     _saw = _world.RegisterItem("test:saw");
-    _world.RegisterItem("test:hammer").Tool = EnumTool.Hammer;
     _world.RegisterItem("test:vise");
   }
 
@@ -35,7 +34,7 @@ public sealed class SetupToolsOffHandTests : IDisposable
   {
     ItemStack? held = OffHand(new ExConstructionStage(), _chisel);
 
-    Assert.Equal("test:hammer", held?.Collectible.Code.ToString());
+    Assert.Equal("game:hammer-iron", held?.Collectible.Code.ToString());
   }
 
   // Fails when a stage whose main tool is no chisel and names no off-hand tool is given one.
@@ -62,6 +61,8 @@ public sealed class SetupToolsOffHandTests : IDisposable
   public void A_chisel_stage_with_no_hammer_loaded_is_refused()
   {
     using var bare = new TestWorld();
+    // A world with no item whose Tool is Hammer.
+    bare.GetItem(new AssetLocation("game:hammer-iron"))!.Tool = null;
     Item chisel = bare.RegisterItem("test:chisel");
     chisel.Tool = EnumTool.Chisel;
 

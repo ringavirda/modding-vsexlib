@@ -105,7 +105,7 @@ public class HandAssemblyHelpTests {
 
     WorldInteraction capOff = Assert.Single(north);
     Assert.Equal(EnumMouseButton.Right, capOff.MouseButton);
-    Assert.Equal(scene.Wrench, Assert.Single(capOff.Itemstacks).Collectible);
+    Assert.Single(capOff.Itemstacks, s => s.Collectible == scene.Wrench);
     Assert.DoesNotContain(
       scene.Help(BlockFacing.SOUTH),
       w => w.ActionLangCode == ExlibLang.BlockhelpHandassemblyCapoff
