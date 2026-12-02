@@ -529,17 +529,17 @@ public class StructureBreaksTests
     );
   }
 
-  // Fails when Offers offers an any-of code nothing the world holds matches, instead of failing the
-  // stage as one that cannot be stood up.
+  // Fails when Offers stands in an alternative that is no whole code, or offers an any-of code
+  // nothing the world holds matches, instead of failing the stage as one that cannot be stood up.
   [Fact]
-  public void An_any_of_ingredient_the_world_holds_none_of_cannot_be_stood_up()
+  public void An_any_of_ingredient_naming_no_whole_code_the_world_holds_cannot_be_stood_up()
   {
     StructureBreaks.Result result = Run(
       Mega("anyofnone")
         .EntityClass("test-plain")
         .Construction(c =>
           c.Stage(s => s.Require("game:stick", 1))
-            .Stage(s => s.RequireAnyOf(["game:nothingheld"], 1))
+            .Stage(s => s.RequireAnyOf(["game:nothingheld-*"], 1))
         )
     );
 
@@ -548,6 +548,45 @@ public class StructureBreaksTests
       f =>
         f.Contains("could not be stood up")
         && f.Contains("and the world holds none of it")
+    );
+  }
+
+  // Fails when Offers reads an any-of code only against what the world already holds, so a
+  // stage naming a whole code nothing has registered cannot be stood up.
+  [Fact]
+  public void An_any_of_ingredient_the_world_lacks_is_paid_in_its_whole_alternative()
+  {
+    StructureBreaks.Result result = Run(
+      Mega("anyofwhole")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s =>
+              s.RequireAnyOf(
+                ["game:firebrick", "game:refractory-tier*"],
+                2,
+                storeAs: "brick"
+              )
+            )
+        )
+    );
+
+    Assert.True(result.Failures.Count == 0, string.Join("\n", result.Failures));
+    Assert.Equal((1 + 3) * (1 + TwoCells.Length), result.Breaks);
+    Assert.Equal(
+      "game:firebrick x2, game:stick x1",
+      string.Join(
+        ", ",
+        result
+          .Spawned.Single(s =>
+            s.Stage == 1
+            && s.Cell == -1
+            && s.Paid == StructureBreaks.Payment.Survival
+          )
+          .Stacks.Select(s => $"{s.Collectible.Code} x{s.StackSize}")
+          .Where(s => !s.StartsWith("test:", StringComparison.Ordinal))
+          .Order(StringComparer.Ordinal)
+      )
     );
   }
 

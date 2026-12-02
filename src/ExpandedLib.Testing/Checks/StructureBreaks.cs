@@ -778,11 +778,12 @@ public static class StructureBreaks
   /// took, at the salvage ratio, once a stage is paid.</summary>
   /// <remarks>A wildcard ingredient is paid in its next allowed variant, one wildcard stage after
   /// another; one that names none, which the game matches against any code, in the next variant of
-  /// it the world holds. Before paying a stage from the hotbar, a key the stage stores is offered in two
+  /// it the world holds. An any-of ingredient is paid in the next code it matches, its whole
+  /// alternatives registered first. Before paying a stage from the hotbar, a key the stage stores is offered in two
   /// variants, and the stage must refuse it. What a stage paid with Ctrl held took is what the game
   /// records: its codes with the stored keys filled.</remarks>
-  /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant and
-  /// the world holds none of it, a stage is not paid, or a stage takes a stored key in two
+  /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant, or
+  /// an any-of ingredient no whole code, and the world holds none of it, a stage is not paid, or a stage takes a stored key in two
   /// variants.</exception>
   internal static void Pay(
     TestWorld world,
@@ -943,9 +944,12 @@ public static class StructureBreaks
   /// <summary>What stage <paramref name="index"/> offers, its stored keys filled from
   /// <paramref name="stored"/> and each wildcard paid in the allowed variant, or when it names
   /// none the variant <paramref name="world"/> holds (<see cref="Held"/>),
-  /// <paramref name="turn"/> steps on.</summary>
+  /// <paramref name="turn"/> steps on. An any-of ingredient is paid in the next code it matches
+  /// that <paramref name="world"/> holds once each alternative that is a whole code is registered
+  /// there (<see cref="Resolvable"/>).</summary>
   /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant
-  /// and <paramref name="world"/> holds none of it.</exception>
+  /// and <paramref name="world"/> holds none of it, or an any-of ingredient names no whole code and
+  /// <paramref name="world"/> holds none of it.</exception>
   private static Offer[] Offers(
     TestWorld world,
     ExConstructionStage stage,
@@ -959,6 +963,8 @@ public static class StructureBreaks
         string pattern = Filled(ing.Code.ToString(), stored);
         if (CraftWalk.AnyOf(pattern) is { } whole)
         {
+          foreach (string alternative in BlockLaws.WholeAlternatives(pattern))
+            Resolvable(world, alternative, ing.Type);
           string[] held = HeldAnyOf(world, whole, ing);
           if (held.Length == 0)
             throw new InvalidOperationException(

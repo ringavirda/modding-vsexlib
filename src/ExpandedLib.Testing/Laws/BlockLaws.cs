@@ -517,12 +517,8 @@ public static class BlockLaws {
         continue;
       bool block = ingredient["type"].AsString("item") == "block";
       if (code.StartsWith("@(", StringComparison.Ordinal)) {
-        foreach (string alternative in code[2..].TrimEnd(')').Split('|'))
-          if (
-            Regex.Unescape(alternative) is var plain
-            && PlainCode.IsMatch(plain)
-          )
-            StandIn(world, plain, block);
+        foreach (string whole in WholeAlternatives(code))
+          StandIn(world, whole, block);
         continue;
       }
       string? key = ingredient["storeWildCard"].AsString();
@@ -541,6 +537,17 @@ public static class BlockLaws {
           collectible.VariantStrict[key] = variant;
     }
   }
+
+  /// <summary>The alternatives of the any-of code <paramref name="code"/> (<c>@(game:a|game:b.*)</c>)
+  /// that are whole codes, unescaped, in the order it names them; empty for any other code.</summary>
+  internal static IEnumerable<string> WholeAlternatives(string code) =>
+    code.StartsWith("@(", StringComparison.Ordinal)
+      ? code[2..]
+        .TrimEnd(')')
+        .Split('|')
+        .Select(Regex.Unescape)
+        .Where(PlainCode.IsMatch)
+      : [];
 
   private static readonly Regex PlainCode = new(
     "^[a-z0-9_-]+:[a-z0-9_/-]+$",
