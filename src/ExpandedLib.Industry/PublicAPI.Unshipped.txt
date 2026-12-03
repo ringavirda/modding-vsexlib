@@ -460,26 +460,14 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.To.get -> ExpandedLib.Ne
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Advance(float dt, float hours, float slipPowerW) -> void
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.BEBehaviorMpMesh(Vintagestory.API.Common.BlockEntity! blockentity) -> void
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Break() -> void
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.CapNm.get -> float
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Carried(float torqueNm, bool fromDrives, float hours) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Connect(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int zFrom, int zTo, float ratingNm, float ultimateNm, float efficiency) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Disconnect() -> void
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Efficiency.get -> float
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Engaged.get -> bool
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.FarCell.get -> Vintagestory.API.MathTools.BlockPos?
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Disconnect(Vintagestory.API.MathTools.BlockPos! far) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.FarNeighbours.get -> System.Collections.Generic.IEnumerable<Vintagestory.API.MathTools.BlockPos!>!
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.From.get -> ExpandedLib.Networks.NodeKey
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Ratio.get -> float
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Sign.get -> int
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.SlipTorque(float relativeSpeed) -> float
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Strain.get -> float
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Strain.set -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Links.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Meshes.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.MpMesh!>!
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.BEBehaviorMpMesh(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Stripped -> System.Action<ExpandedLib.Networks.NodeKey>?
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.To.get -> ExpandedLib.Networks.NodeKey
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.WornOut.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.BEBehaviorMpOverrun(Vintagestory.API.Common.BlockEntity! blockentity) -> void
@@ -1133,3 +1121,21 @@ ExpandedLib.Industry.Machining.MachiningCut.To.get -> float
 ExpandedLib.Industry.Machining.MachiningCut.To.init -> void
 static ExpandedLib.Industry.MechanicalPower.MPAnim.FaceSign(Vintagestory.API.MathTools.BlockFacing! face) -> int
 static ExpandedLib.Industry.Helpers.ExSoundLoop.PitchForSpeed(float speed, float nominal, float basePitch) -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkHolder
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkHolder.Links.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
+ExpandedLib.Industry.MechanicalPower.MpMesh
+ExpandedLib.Industry.MechanicalPower.MpMesh.Advance(float dt, float hours, float slipPowerW) -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh.Break() -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Carried(float torqueNm, bool fromDrives, float hours) -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh.Efficiency.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Engaged.get -> bool
+ExpandedLib.Industry.MechanicalPower.MpMesh.FarCell.get -> Vintagestory.API.MathTools.BlockPos!
+ExpandedLib.Industry.MechanicalPower.MpMesh.From.get -> ExpandedLib.Networks.NodeKey
+ExpandedLib.Industry.MechanicalPower.MpMesh.Ratio.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Sign.get -> int
+ExpandedLib.Industry.MechanicalPower.MpMesh.SlipTorque(float relativeSpeed) -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Strain.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Strain.set -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh.To.get -> ExpandedLib.Networks.NodeKey
+ExpandedLib.Industry.MechanicalPower.MpMesh.WornOut.get -> bool

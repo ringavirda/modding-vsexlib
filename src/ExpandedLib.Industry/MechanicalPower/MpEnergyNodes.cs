@@ -223,6 +223,12 @@ public interface IMpEnergyLink {
   void Break() { }
 }
 
+/// <summary>A block entity or behaviour that holds a changing set of links, read afresh each time the run is built, so one cell can hold several.</summary>
+public interface IMpEnergyLinkHolder {
+  /// <summary>The links the holder owns now, each once; a link the holder only records for the end that owns it is not listed. Empty when it holds none.</summary>
+  IEnumerable<IMpEnergyLink> Links { get; }
+}
+
 /// <summary>A block that will own links once placed, or a belt about to be strung to a cell, so the "mpshaft" network can try their joints before the block entity exists. A link may end at a key in another cell of the run.</summary>
 public interface IMpEnergyLinkSource {
   /// <summary>The links the block would hold standing at <paramref name="pos"/>, their port keys in that cell.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Networks;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
@@ -9,79 +10,42 @@ using Vintagestory.API.MathTools;
 namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>
-/// Two meshed gears of parallel shafts in different cells: the wheels turn against each other at the inverse of their
-/// tooth counts. The wheel fitted second holds the link through <see cref="Connect"/>; it strains above its rating and
-/// slips at once at its ultimate torque.
+/// The meshes of one cell's gears with gears of parallel shafts in other cells, one per partner cell, so a wheel
+/// between two partners is an idler. The wheel fitted second holds the mesh through <see cref="Connect"/>.
 /// </summary>
 [BlockEntityBehaviorRegister]
 public class BEBehaviorMpMesh(BlockEntity blockentity)
   : BlockEntityBehavior(blockentity),
-    IMpEnergyLink,
+    IMpEnergyLinkHolder,
     INetworkFarNeighbours {
-  private const string FarKey = "mpMeshFar";
-  private const string FromKeyName = "mpMeshFrom";
-  private const string ToKeyName = "mpMeshTo";
-  private const string BackKey = "mpMeshBack";
-  private const string TeethKey = "mpMeshTeeth";
-  private const string RatingKey = "mpMeshRating";
-  private const string UltimateKey = "mpMeshUltimate";
-  private const string EfficiencyKey = "mpMeshEfficiency";
-  private const string StrainKey = "mpMeshStrain";
-  private const string SlippedKey = "mpMeshSlipped";
+  private const string CountKey = "mpMeshCount";
+  private const string MeshKey = "mpMesh";
+  private const string FromKeyName = "from";
+  private const string ToKeyName = "to";
+  private const string BackKey = "back";
+  private const string TeethKey = "teeth";
+  private const string RatingKey = "rating";
+  private const string UltimateKey = "ultimate";
+  private const string EfficiencyKey = "efficiency";
+  private const string StrainKey = "strain";
+  private const string SlippedKey = "slipped";
 
-  private BlockPos? _far;
-  private bool _back;
-  private bool _connected;
-  private NodeKey _from;
-  private NodeKey _to;
-  private int _zFrom = 1;
-  private int _zTo = 1;
-  private float _ratingNm;
-  private float _ultimateNm;
-  private float _efficiency = 1f;
-  private float _strain;
-  private bool _slipped;
-  private bool _fromDrives = true;
+  private readonly List<MpMesh> _meshes = [];
 
-  /// <summary>Raised once when the mesh is worn out with shaft failure on, just before it unlinks itself, with the key of the end that was driven when it last carried. Only the end that holds the link raises it.</summary>
+  /// <summary>Raised once when a mesh this cell holds is worn out with shaft failure on, just before it unlinks itself, with the key of the end that was driven when it last carried. Only the end that holds the mesh raises it.</summary>
   public event Action<NodeKey>? Stripped;
 
-  /// <summary>Accumulated strain, 0 to 1; saved with the block. At 1 the mesh is worn out. At the back end it reads the holder's.</summary>
-  public float Strain {
-    get => Holder._strain;
-    set => Holder._strain = value;
-  }
+  /// <summary>The meshes of this cell, those it holds and the records of those a far cell holds; empty when none is fitted.</summary>
+  public IReadOnlyList<MpMesh> Meshes => _meshes;
 
-  public NodeKey From => _from;
+  /// <summary>The meshes this cell holds, each a link of the run; the records of the far cells' are not listed.</summary>
+  public IEnumerable<IMpEnergyLink> Links => [.. _meshes.Where(m => m.Held)];
 
-  public NodeKey To => _to;
+  /// <summary>Every far cell, listed so the graph walk joins it when its own mesh lists this cell back.</summary>
+  public IEnumerable<BlockPos> FarNeighbours =>
+    [.. _meshes.Select(m => m.FarCell)];
 
-  /// <summary>Tooth count of the wheel at <see cref="To"/> over that at <see cref="From"/>.</summary>
-  public float Ratio => (float)_zTo / _zFrom;
-
-  public int Sign => -1;
-
-  public float Efficiency => _efficiency;
-
-  /// <summary>False at the back end, which holds only the pointer to the end that holds the link.</summary>
-  public bool Engaged => _connected && !_back;
-
-  /// <summary>The cell at the other end of a fitted mesh, or null for a mesh not fitted.</summary>
-  public BlockPos? FarCell => _connected ? _far : null;
-
-  /// <summary>The far cell, listed so the graph walk joins it when its own mesh lists this cell back.</summary>
-  public IEnumerable<BlockPos> FarNeighbours => FarCell is { } far ? [far] : [];
-
-  /// <summary>Torque (N*m), at the input shaft, the mesh carries before it slips: its ultimate.</summary>
-  public float CapNm => _ultimateNm;
-
-  /// <summary>True once <see cref="Strain"/> has reached 1 or the mesh has slipped.</summary>
-  public bool WornOut => Holder._strain >= 1f || Holder._slipped;
-
-  private BEBehaviorMpMesh Holder =>
-    _back && _far != null && MeshAt(_far) is { } holder ? holder : this;
-
-  /// <summary>Fits the mesh between two wheels in different cells, joining the two runs. The partner's cell, when it has a mesh behaviour, takes the back pointer.</summary>
+  /// <summary>Fits a mesh between two wheels in different cells, joining the two runs. A mesh already to the partner's cell is replaced, meshes to other cells are left. The partner's cell, when it has a mesh behaviour, takes the back record.</summary>
   /// <param name="from">Port key of the holder's wheel, in this cell.</param>
   /// <param name="to">Port key of the partner's wheel, in another cell.</param>
   /// <param name="zFrom">Tooth count of the wheel at <paramref name="from"/>, 1 or more.</param>
@@ -119,70 +83,79 @@ public class BEBehaviorMpMesh(BlockEntity blockentity)
         "Efficiency is above 0 and at most 1.",
         nameof(efficiency)
       );
-    BlockPos? before = _far;
-    ReleaseFar();
-    _from = from;
-    _to = to;
-    _zFrom = zFrom;
-    _zTo = zTo;
-    _ratingNm = ratingNm;
-    _ultimateNm = ultimateNm;
-    _efficiency = efficiency;
-    _strain = 0f;
-    _slipped = false;
-    _fromDrives = true;
-    _back = false;
-    _far = to.Pos.Copy();
-    _connected = true;
+    BlockPos far = to.Pos.Copy();
+    Detach(far);
+    _meshes.Add(
+      new MpMesh(
+        this,
+        from,
+        to,
+        zFrom,
+        zTo,
+        ratingNm,
+        ultimateNm,
+        efficiency,
+        held: true
+      )
+    );
     Blockentity.MarkDirty();
-    MeshAt(_far)?.TakeBack(this);
-    Relink(_far, before);
+    MeshAt(far)?.TakeBack(_meshes[^1]);
+    Relink(far);
   }
 
-  /// <summary>Takes the mesh off: both ends are cleared and the graph is walked again, splitting the runs it joined. Does nothing for a mesh not fitted; called at the back end, it clears the holder too.</summary>
+  /// <summary>Takes off the mesh to <paramref name="far"/>, held or recorded, from both ends, and walks the graph again, splitting the runs it joined. Does nothing when there is none.</summary>
+  /// <param name="far">The partner's cell.</param>
+  public void Disconnect(BlockPos far) {
+    if (Detach(far))
+      Relink(far);
+  }
+
+  /// <summary>Takes off every mesh of this cell, held or recorded, from both ends, and walks the graph again.</summary>
   public void Disconnect() {
-    if (Holder is { } holder && !ReferenceEquals(holder, this)) {
-      holder.Disconnect();
-      return;
-    }
-    BlockPos? far = _far;
-    if (far == null)
-      return;
-    ReleaseFar();
-    _far = null;
-    _back = false;
-    _connected = false;
-    Blockentity.MarkDirty();
-    Relink(far, null);
+    BlockPos[] cells = [.. _meshes.Select(m => m.FarCell)];
+    foreach (BlockPos far in cells)
+      Detach(far);
+    if (cells.Length > 0)
+      Relink(cells);
   }
 
-  private void TakeBack(BEBehaviorMpMesh holder) {
-    if (!holder.Blockentity.Pos.Equals(_far))
-      ReleaseFar();
-    _from = holder._from;
-    _to = holder._to;
-    _zFrom = holder._zFrom;
-    _zTo = holder._zTo;
-    _ratingNm = holder._ratingNm;
-    _ultimateNm = holder._ultimateNm;
-    _efficiency = holder._efficiency;
-    _far = holder.Blockentity.Pos.Copy();
-    _back = true;
-    _connected = true;
-    Blockentity.MarkDirty();
+  internal void Strip(MpMesh mesh, NodeKey driven) {
+    BlockPos far = mesh.FarCell;
+    Stripped?.Invoke(driven);
+    Disconnect(far);
   }
 
-  private void ReleaseFar() {
-    if (
-      _far is { } far
-      && MeshAt(far) is { } other
-      && Blockentity.Pos.Equals(other._far)
-    ) {
-      other._far = null;
-      other._back = false;
-      other._connected = false;
+  internal MpMesh? HeldMeshAt(BlockPos far) =>
+    MeshAt(far)?._meshes.Find(m => m.Held && m.FarCell.Equals(Blockentity.Pos));
+
+  private bool Detach(BlockPos far) {
+    int index = _meshes.FindIndex(m => m.FarCell.Equals(far));
+    if (index < 0)
+      return false;
+    _meshes.RemoveAt(index);
+    Blockentity.MarkDirty();
+    if (MeshAt(far) is { } other) {
+      other._meshes.RemoveAll(m => m.FarCell.Equals(Blockentity.Pos));
       other.Blockentity.MarkDirty();
     }
+    return true;
+  }
+
+  private void TakeBack(MpMesh held) {
+    _meshes.Add(
+      new MpMesh(
+        this,
+        held.From,
+        held.To,
+        held.ZFrom,
+        held.ZTo,
+        held.RatingNm,
+        held.UltimateNm,
+        held.Efficiency,
+        held: false
+      )
+    );
+    Blockentity.MarkDirty();
   }
 
   private BEBehaviorMpMesh? MeshAt(BlockPos pos) =>
@@ -190,56 +163,33 @@ public class BEBehaviorMpMesh(BlockEntity blockentity)
       .Api?.World.BlockAccessor.GetBlockEntity(pos)
       ?.GetBehavior<BEBehaviorMpMesh>();
 
-  private void Relink(params BlockPos?[] cells) {
+  private void Relink(params BlockPos[] cells) {
     if (Blockentity.Api is not { Side: EnumAppSide.Server } api)
       return;
     var system = api.ModLoader.GetModSystem<BlockNetworkModSystem>();
     IBlockAccessor world = api.World.BlockAccessor;
     system.Relink(world, Blockentity.Pos);
-    foreach (BlockPos? cell in cells)
-      if (cell != null)
-        system.Relink(world, cell);
-  }
-
-  public float SlipTorque(float relativeSpeed) => _ultimateNm;
-
-  public void Advance(float dt, float hours, float slipPowerW) {
-    if (slipPowerW > 0f)
-      _slipped = true;
-  }
-
-  /// <summary>Adds strain of <c>(torque / rating - 1)</c> per <c>MpStrainTauHours</c> while the carried torque is over the rating, and notes which end drives.</summary>
-  public void Carried(float torqueNm, bool fromDrives, float hours) {
-    _fromDrives = fromDrives;
-    if (torqueNm <= _ratingNm || hours <= 0f)
-      return;
-    _strain = MathF.Min(
-      1f,
-      _strain
-        + (torqueNm / _ratingNm - 1f) * hours / ExlibValues.MpStrainTauHours
-    );
-  }
-
-  /// <summary>Raises <see cref="Stripped"/> with the driven end, then takes the mesh off.</summary>
-  public void Break() {
-    Stripped?.Invoke(_fromDrives ? _to : _from);
-    Disconnect();
+    foreach (BlockPos cell in cells)
+      system.Relink(world, cell);
   }
 
   public override void ToTreeAttributes(ITreeAttribute tree) {
     base.ToTreeAttributes(tree);
-    if (_far == null || !_connected)
-      return;
-    SetPos(tree, FarKey, _far);
-    SetKey(tree, FromKeyName, _from);
-    SetKey(tree, ToKeyName, _to);
-    tree.SetBool(BackKey, _back);
-    tree.SetInt(TeethKey, _zFrom * 1000 + _zTo);
-    tree.SetFloat(RatingKey, _ratingNm);
-    tree.SetFloat(UltimateKey, _ultimateNm);
-    tree.SetFloat(EfficiencyKey, _efficiency);
-    tree.SetFloat(StrainKey, _strain);
-    tree.SetBool(SlippedKey, _slipped);
+    tree.SetInt(CountKey, _meshes.Count);
+    for (int i = 0; i < _meshes.Count; i++) {
+      MpMesh mesh = _meshes[i];
+      var sub = new TreeAttribute();
+      SetKey(sub, FromKeyName, mesh.From);
+      SetKey(sub, ToKeyName, mesh.To);
+      sub.SetBool(BackKey, !mesh.Held);
+      sub.SetInt(TeethKey, mesh.ZFrom * 1000 + mesh.ZTo);
+      sub.SetFloat(RatingKey, mesh.RatingNm);
+      sub.SetFloat(UltimateKey, mesh.UltimateNm);
+      sub.SetFloat(EfficiencyKey, mesh.Efficiency);
+      sub.SetFloat(StrainKey, mesh.OwnStrain);
+      sub.SetBool(SlippedKey, mesh.OwnSlipped);
+      tree[MeshKey + i] = sub;
+    }
   }
 
   public override void FromTreeAttributes(
@@ -247,25 +197,29 @@ public class BEBehaviorMpMesh(BlockEntity blockentity)
     IWorldAccessor worldAccessForResolve
   ) {
     base.FromTreeAttributes(tree, worldAccessForResolve);
-    if (!tree.HasAttribute(FarKey + "X")) {
-      _far = null;
-      _back = false;
-      _connected = false;
-      return;
+    _meshes.Clear();
+    int count = tree.GetInt(CountKey);
+    for (int i = 0; i < count; i++) {
+      if (tree.GetTreeAttribute(MeshKey + i) is not { } sub)
+        continue;
+      int teeth = sub.GetInt(TeethKey, 1001);
+      _meshes.Add(
+        new MpMesh(
+          this,
+          GetKey(sub, FromKeyName),
+          GetKey(sub, ToKeyName),
+          teeth / 1000,
+          teeth % 1000,
+          sub.GetFloat(RatingKey),
+          sub.GetFloat(UltimateKey),
+          sub.GetFloat(EfficiencyKey, 1f),
+          held: !sub.GetBool(BackKey)
+        ) {
+          OwnStrain = sub.GetFloat(StrainKey),
+          OwnSlipped = sub.GetBool(SlippedKey),
+        }
+      );
     }
-    _far = GetPos(tree, FarKey);
-    _from = GetKey(tree, FromKeyName);
-    _to = GetKey(tree, ToKeyName);
-    _back = tree.GetBool(BackKey);
-    int teeth = tree.GetInt(TeethKey, 1001);
-    _zFrom = teeth / 1000;
-    _zTo = teeth % 1000;
-    _ratingNm = tree.GetFloat(RatingKey);
-    _ultimateNm = tree.GetFloat(UltimateKey);
-    _efficiency = tree.GetFloat(EfficiencyKey, 1f);
-    _strain = tree.GetFloat(StrainKey);
-    _slipped = tree.GetBool(SlippedKey);
-    _connected = true;
   }
 
   private static void SetPos(ITreeAttribute tree, string name, BlockPos pos) {

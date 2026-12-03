@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -123,7 +125,11 @@ public class MpMeshLinkTests {
     BlockEntity Far,
     BEBehaviorMpMesh Held,
     BEBehaviorMpMesh Back
-  );
+  ) {
+    public MpMesh HeldMesh => Held.Meshes[0];
+
+    public MpMesh BackMesh => Back.Meshes[0];
+  }
 
   private static Pair Meshed(
     BlockEntity near,
@@ -177,7 +183,7 @@ public class MpMeshLinkTests {
     Assert.Same(p.World.NetworkAt(A), p.World.NetworkAt(B));
     Assert.True(DrawnAt(p.World, A) > 10f);
     Assert.Equal(-DrawnAt(p.World, A), DrawnAt(p.World, B), 0.01f);
-    Assert.Equal(-1, p.Held.Sign);
+    Assert.Equal(-1, p.HeldMesh.Sign);
   }
 
   // Fails when the ratio is the tooth counts the wrong way round, so the driven wheel with twice the teeth turns twice as fast (mutant: Ratio = zFrom / zTo).
@@ -192,8 +198,8 @@ public class MpMeshLinkTests {
     for (int i = 0; i < 20; i++)
       Tick(p.World);
 
-    Assert.Equal(2f, p.Held.Ratio);
-    Assert.Equal(2f, p.Back.Ratio);
+    Assert.Equal(2f, p.HeldMesh.Ratio);
+    Assert.Equal(2f, p.BackMesh.Ratio);
     Assert.Equal(
       2f,
       MathF.Abs(DrawnAt(p.World, A) / DrawnAt(p.World, B)),
@@ -217,7 +223,7 @@ public class MpMeshLinkTests {
     Tick(p.World);
     Tick(p.World);
 
-    Assert.Equal(efficiency, p.Held.Efficiency);
+    Assert.Equal(efficiency, p.HeldMesh.Efficiency);
     Assert.Equal(carried, Run(p.World).CarriedNm(A), 1f);
   }
 
@@ -229,8 +235,8 @@ public class MpMeshLinkTests {
     p.World.AdvanceHours(0.5);
     Tick(p.World);
 
-    Assert.Equal(0f, p.Held.Strain);
-    Assert.False(p.Held.WornOut);
+    Assert.Equal(0f, p.HeldMesh.Strain);
+    Assert.False(p.HeldMesh.WornOut);
   }
 
   // Fails when the strain rate is not (torque / rating - 1) per MpStrainTauHours (mutant: tau doubled).
@@ -240,12 +246,12 @@ public class MpMeshLinkTests {
 
     p.World.AdvanceHours(ExlibValues.MpStrainTauHours / 2f);
     Tick(p.World);
-    Assert.Equal(0.5f, p.Held.Strain, 0.05f);
-    Assert.False(p.Held.WornOut);
+    Assert.Equal(0.5f, p.HeldMesh.Strain, 0.05f);
+    Assert.False(p.HeldMesh.WornOut);
 
     p.World.AdvanceHours(ExlibValues.MpStrainTauHours / 2f);
     Tick(p.World);
-    Assert.True(p.Held.WornOut);
+    Assert.True(p.HeldMesh.WornOut);
   }
 
   // Fails when the cap is the rating, so a mesh between its rating and ultimate slips and wears out at once (mutant: CapNm = rating).
@@ -256,8 +262,8 @@ public class MpMeshLinkTests {
     for (int i = 0; i < 5; i++)
       Tick(p.World);
 
-    Assert.Equal(Ultimate, p.Held.CapNm);
-    Assert.False(p.Held.WornOut);
+    Assert.Equal(Ultimate, p.HeldMesh.CapNm);
+    Assert.False(p.HeldMesh.WornOut);
   }
 
   // Fails when a mesh past its ultimate carries on instead of slipping into wear in a step or two.
@@ -268,7 +274,7 @@ public class MpMeshLinkTests {
     for (int i = 0; i < 3; i++)
       Tick(p.World);
 
-    Assert.True(p.Held.WornOut);
+    Assert.True(p.HeldMesh.WornOut);
   }
 
   // Fails when the stripped end is the driving one (mutant: fromDrives inverted).
@@ -290,7 +296,7 @@ public class MpMeshLinkTests {
     Tick(p.World);
 
     Assert.Equal([NodeKey.Centre(nearDrives ? B : A)], lost);
-    Assert.Null(p.Held.FarCell);
+    Assert.Empty(p.Held.Meshes);
     Assert.NotSame(p.World.NetworkAt(A), p.World.NetworkAt(B));
   }
 
@@ -315,11 +321,129 @@ public class MpMeshLinkTests {
       Ultimate,
       1f
     );
-    var gear = TestBlocks.Configure(new GearBlock(mesh), "test:gear", 4999);
+    var gear = TestBlocks.Configure(
+      new GearBlock(mesh.Links.Single()),
+      "test:gear",
+      4999
+    );
 
     bool accepted = Run(w).AcceptsMember(w.Accessor, C, gear, out string code);
 
     Assert.False(accepted);
     Assert.Equal("exlib-mpshaft-jam", code);
+  }
+
+  private static readonly BlockPos E = new(0, 0, 8);
+
+  private sealed record Train(
+    TestWorld World,
+    BEBehaviorMpMesh Middle,
+    BEBehaviorMpMesh Last
+  );
+
+  // A at 0, B at 4 and C at 8 along z, equal wheels; B meshes A and C.
+  private static Train IdlerTrain(float drive = 1000f) {
+    var w = NewWorld();
+    var a = new Cell(100f) { Drive = drive };
+    var b = new Cell(100f);
+    var c = new Cell(100f);
+    var meshA = new BEBehaviorMpMesh(a);
+    var meshB = new BEBehaviorMpMesh(b);
+    var meshC = new BEBehaviorMpMesh(c);
+    Put(w, A, a, new CellMember(a, ""), meshA);
+    Put(w, B, b, new CellMember(b, ""), meshB);
+    Put(w, E, c, new CellMember(c, ""), meshC);
+    meshB.Connect(
+      NodeKey.Centre(B),
+      NodeKey.Centre(A),
+      16,
+      16,
+      Rating,
+      Ultimate,
+      1f
+    );
+    meshB.Connect(
+      NodeKey.Centre(B),
+      NodeKey.Centre(E),
+      16,
+      16,
+      Rating,
+      Ultimate,
+      1f
+    );
+    return new Train(w, meshB, meshC);
+  }
+
+  // Fails when a second Connect clears the cell's other meshes (mutant: Connect clears the other meshes of the cell).
+  [Fact]
+  public void An_idler_train_turns_the_last_wheel_with_the_first() {
+    var t = IdlerTrain();
+    for (int i = 0; i < 20; i++)
+      Tick(t.World);
+
+    Assert.Equal(2, t.Middle.Meshes.Count);
+    Assert.True(DrawnAt(t.World, A) > 10f);
+    Assert.Equal(DrawnAt(t.World, A), DrawnAt(t.World, E), 0.01f);
+    Assert.Equal(-DrawnAt(t.World, A), DrawnAt(t.World, B), 0.01f);
+  }
+
+  // Fails when the graph walk lists only the first far cell (mutant: FarNeighbours lists only the first far cell).
+  [Fact]
+  public void The_graph_walk_joins_all_three_runs() {
+    var t = IdlerTrain();
+
+    Assert.Same(t.World.NetworkAt(A), t.World.NetworkAt(B));
+    Assert.Same(t.World.NetworkAt(A), t.World.NetworkAt(E));
+    Assert.Equal([A, E], t.Middle.FarNeighbours.OrderBy(p => p.Z));
+  }
+
+  // Fails when Disconnect(far) takes all the meshes off (mutant: Disconnect(far) takes all off).
+  [Fact]
+  public void Disconnect_far_takes_off_only_that_mesh() {
+    var t = IdlerTrain();
+
+    t.Middle.Disconnect(E);
+    for (int i = 0; i < 20; i++)
+      Tick(t.World);
+
+    Assert.Same(t.World.NetworkAt(A), t.World.NetworkAt(B));
+    Assert.NotSame(t.World.NetworkAt(A), t.World.NetworkAt(E));
+    Assert.Equal(A, Assert.Single(t.Middle.Meshes).FarCell);
+    Assert.Empty(t.Last.Meshes);
+    Assert.Equal(0f, DrawnAt(t.World, E));
+    Assert.True(DrawnAt(t.World, B) < -10f);
+  }
+
+  // Fails when strain is kept per behaviour, so one mesh's strain shows on the other (mutant: strain kept per behaviour).
+  [Fact]
+  public void Strain_on_one_mesh_leaves_the_other_at_zero() {
+    var t = IdlerTrain();
+    var toA = t.Middle.Meshes.Single(m => m.FarCell.Equals(A));
+    var toE = t.Middle.Meshes.Single(m => m.FarCell.Equals(E));
+
+    toA.Strain = 0.4f;
+
+    Assert.Equal(0.4f, toA.Strain);
+    Assert.Equal(0f, toE.Strain);
+    Assert.Equal(0f, t.Last.Meshes[0].Strain);
+  }
+
+  // Fails when only the first mesh is written to the tree (mutant: only the first mesh written).
+  [Fact]
+  public void Meshes_survive_a_tree_round_trip() {
+    var t = IdlerTrain();
+    t.Middle.Meshes.Single(m => m.FarCell.Equals(E)).Strain = 0.25f;
+    var tree = new TreeAttribute();
+    t.Middle.ToTreeAttributes(tree);
+
+    var copy = new BEBehaviorMpMesh(new Host { Pos = B.Copy() });
+    copy.FromTreeAttributes(tree, null!);
+
+    Assert.Equal(2, copy.Meshes.Count);
+    Assert.All(copy.Meshes, m => Assert.True(m.Engaged));
+    Assert.Equal([A, E], copy.Meshes.Select(m => m.FarCell).OrderBy(p => p.Z));
+    Assert.Equal(0.25f, copy.Meshes.Single(m => m.FarCell.Equals(E)).Strain);
+    Assert.Equal(0f, copy.Meshes.Single(m => m.FarCell.Equals(A)).Strain);
+    Assert.Equal(16f / 16f, copy.Meshes[0].Ratio);
   }
 }
