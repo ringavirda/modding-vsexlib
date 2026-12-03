@@ -459,6 +459,27 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.SlipTorque(float relativ
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.To.get -> ExpandedLib.Networks.NodeKey
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.set -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Advance(float dt, float hours, float slipPowerW) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.BEBehaviorMpMesh(Vintagestory.API.Common.BlockEntity! blockentity) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Break() -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Carried(float torqueNm, bool fromDrives, float hours) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Connect(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int zFrom, int zTo, float ratingNm, float ultimateNm, float efficiency) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Disconnect() -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Efficiency.get -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Engaged.get -> bool
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.FarCell.get -> Vintagestory.API.MathTools.BlockPos?
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.FarNeighbours.get -> System.Collections.Generic.IEnumerable<Vintagestory.API.MathTools.BlockPos!>!
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.From.get -> ExpandedLib.Networks.NodeKey
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Ratio.get -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Sign.get -> int
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.SlipTorque(float relativeSpeed) -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Strain.get -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Strain.set -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Stripped -> System.Action<ExpandedLib.Networks.NodeKey>?
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.To.get -> ExpandedLib.Networks.NodeKey
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.WornOut.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.BEBehaviorMpOverrun(Vintagestory.API.Common.BlockEntity! blockentity) -> void
@@ -534,6 +555,7 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyConsumer.StandingNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Advance(float dt, float hours, float slipPowerW) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Break() -> void
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Carried(float torqueNm, bool fromDrives, float hours) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CapNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CatchTorque(float relativeSpeed, float boundNm) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Efficiency.get -> float
@@ -757,6 +779,8 @@ override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.ToTreeAttributes(
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.Initialize(Vintagestory.API.Common.ICoreAPI! api, Vintagestory.API.Datastructures.JsonObject! properties) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
+override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
+override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Initialize(Vintagestory.API.Common.ICoreAPI! api, Vintagestory.API.Datastructures.JsonObject! properties) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void

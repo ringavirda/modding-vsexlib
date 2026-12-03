@@ -642,6 +642,19 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         Store.Nodes.TryGetValue(link.From, out int from) ? OwnSpeed(from) : 0f
       );
       link.Advance(dt, hours, power);
+      if (!_slipping.ContainsKey(link) && _built[link])
+        foreach (var (edge, edgeLink) in _links)
+          if (edgeLink == link && edge < _edgesSolved) {
+            int input = Store.IndexOf(link.From);
+            float ratio = Store.RatioOf(Store.IndexOf(link.To));
+            float inputRatio = Store.RatioOf(input);
+            if (ratio != 0f && inputRatio != 0f) {
+              float carried = Store.EdgeTorque(edge);
+              float flow = carried * Store.NodeSpeed(input) / inputRatio;
+              link.Carried(MathF.Abs(carried / ratio), flow >= 0f, hours);
+            }
+            break;
+          }
       if (failure && link.WornOut) {
         link.Break();
         _jointsStale = true;
