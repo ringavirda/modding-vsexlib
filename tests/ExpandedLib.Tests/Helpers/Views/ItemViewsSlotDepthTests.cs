@@ -36,10 +36,11 @@ public class ItemViewsSlotDepthTests {
   }
 
   // Fails when the slot views leave the gui translation's z at 0: the kit and the slab then draw behind the slot
-  // background.
+  // background; the rake fails when the shift sets the box centre alone, as its shaft reaches deeper behind it.
   [Theory]
   [InlineData("viewsdepth:deepkit")]
   [InlineData("viewsdepth:deepblock")]
+  [InlineData("viewsdepth:deeprake")]
   public void A_shape_far_behind_its_origin_draws_in_front_of_the_slot_background(
     string code
   ) {
