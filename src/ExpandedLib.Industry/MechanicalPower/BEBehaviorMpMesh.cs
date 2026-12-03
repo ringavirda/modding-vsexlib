@@ -9,10 +9,9 @@ using Vintagestory.API.MathTools;
 namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>
-/// Two gears of parallel shafts in different cells, meshed: the wheels turn against each other at the inverse of their
-/// tooth counts. The wheel fitted second holds the link with <see cref="Connect"/> and the partner's cell holds the far
-/// end; each lists the other through <see cref="INetworkFarNeighbours"/>. The mesh carries up to its rating without
-/// harm, strains in time above it, and slips at once at its ultimate torque, which wears it out.
+/// Two meshed gears of parallel shafts in different cells: the wheels turn against each other at the inverse of their
+/// tooth counts. The wheel fitted second holds the link through <see cref="Connect"/>; it strains above its rating and
+/// slips at once at its ultimate torque.
 /// </summary>
 [BlockEntityBehaviorRegister]
 public class BEBehaviorMpMesh(BlockEntity blockentity)
