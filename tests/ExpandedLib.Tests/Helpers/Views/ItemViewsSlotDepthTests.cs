@@ -25,9 +25,7 @@ public class ItemViewsSlotDepthTests {
   private static TestWorld World => GameWorlds.Get([Fixture]);
 
   private static ViewGroup Group(string code) =>
-    ViewGates
-      .Groups(World, "viewsdepth")
-      .Single(g => g.Codes.Contains(code));
+    ViewGates.Groups(World, "viewsdepth").Single(g => g.Codes.Contains(code));
 
   private static ModelTransform Unshifted(ModelTransform gui) {
     ModelTransform flat = gui.Clone();
@@ -58,11 +56,12 @@ public class ItemViewsSlotDepthTests {
     ViewGroup group = Group(code);
 
     GateReading reading = ViewGates.SlotDepth(
-      group with { Gui = Unshifted(group.Gui) }
+      group with {
+        Gui = Unshifted(group.Gui),
+      }
     );
 
     Assert.False(reading.Pass);
     Assert.True(reading.Value < ViewGates.SlotDepthFloor);
   }
-
 }

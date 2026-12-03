@@ -889,10 +889,7 @@ public static class ItemViews {
     ]);
     double centreDepth =
       s
-      * Mul(
-        r,
-        new Vec3d(centre.X - o.X, centre.Y - o.Y, centre.Z - o.Z)
-      ).Z
+      * Mul(r, new Vec3d(centre.X - o.X, centre.Y - o.Y, centre.Z - o.Z)).Z
       / 16;
     return new ModelTransform {
       Translation = new FastVec3f(
