@@ -46,7 +46,10 @@ public class StructureFillersTests {
     world.Air.Replaceable = 0;
     var air = new BlockPos(1, 1, 1, 0);
     var stone = new BlockPos(2, 1, 1, 0);
-    world.Place(stone, TestBlocks.Configure(new Block(), "game:rock-granite", 5));
+    world.Place(
+      stone,
+      TestBlocks.Configure(new Block(), "game:rock-granite", 5)
+    );
 
     var refusing = StructureFillers.RefusingCells(
       world.World,
