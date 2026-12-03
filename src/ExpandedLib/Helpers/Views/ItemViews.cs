@@ -882,11 +882,21 @@ public static class ItemViews {
       ? SpearSlotScale * SpearLength / lay.Extent(0)
       : SlotSpan * SlotPixels / (SlotItemPixels * span);
     Vec3d euler = Euler(r);
+    Vec3d centre = lay.Point([
+      .. lay.Lo.Select((lo, k) => (lo + lay.Hi[k]) / 2),
+    ]);
+    double centreDepth =
+      s
+      * Mul(
+        r,
+        new Vec3d(centre.X - o.X, centre.Y - o.Y, centre.Z - o.Z)
+      ).Z
+      / 16;
     return new ModelTransform {
       Translation = new FastVec3f(
         (float)(SlotShiftX - o.X / 16),
         (float)(SlotShiftY - o.Y / 16),
-        0
+        (float)SlotDepthShift(o.Z / 16 + centreDepth)
       ),
       Rotation = new FastVec3f(
         (float)Wrap(euler.X),
@@ -902,6 +912,15 @@ public static class ItemViews {
       Rotate = true,
     };
   }
+
+  /// <summary>The slot translation along z, in pixels at GUI scale 1, that brings a box centre at
+  /// <paramref name="depth"/> to the depth the game draws its own block's centre at.</summary>
+  /// <param name="depth">The depth of the box centre in blocks, as the origin's z and the turned offset of the centre
+  /// from the origin give it at slot scale.</param>
+  /// <remarks>The game moves the origin by its z times the item size, so a centre far behind the block's draws behind
+  /// the slot's background, which covers it.</remarks>
+  internal static double SlotDepthShift(double depth) =>
+    SlotItemPixels * (SlotCentreDepth - depth);
 
   // The short axis vertical and the long axis along x, the origin on the box centre, resting on y 0.
   private static ModelTransform Ground(Lay lay, HandReference reference) {
