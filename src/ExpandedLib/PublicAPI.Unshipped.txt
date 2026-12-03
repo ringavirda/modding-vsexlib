@@ -1126,3 +1126,4 @@ ExpandedLib.Catalogues.CraftSequenceRegistry.PlaceDefault(string? materialCode) 
 ExpandedLib.Catalogues.CraftSequenceRegistry.Places.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.CraftPlaceDefault!>!
 ExpandedLib.Catalogues.CraftSequenceSet.Places.get -> ExpandedLib.Catalogues.CraftPlaceDefault![]?
 ExpandedLib.Catalogues.CraftSequenceSet.Places.init -> void
+static ExpandedLib.Structures.StructureFillers.RefusingCells(Vintagestory.API.Common.IWorldAccessor! world, System.Collections.Generic.IEnumerable<ExpandedLib.Structures.FillerCell>! cells) -> System.Collections.Generic.List<Vintagestory.API.MathTools.BlockPos!>!
