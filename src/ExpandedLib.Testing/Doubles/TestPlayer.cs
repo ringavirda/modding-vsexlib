@@ -502,6 +502,28 @@ public sealed class TestPlayer {
     Player.CurrentBlockSelection.Returns(selection);
   }
 
+  internal void LookAt(BlockSelection selection) =>
+    Player.CurrentBlockSelection.Returns(selection);
+
+  internal bool Click(
+    BlockSelection selection,
+    bool sneak,
+    bool ctrl,
+    bool sprint,
+    float seconds,
+    Action? eachSecond
+  ) =>
+    Use(
+      selection.Position,
+      null,
+      sneak,
+      ctrl,
+      sprint,
+      seconds,
+      selection,
+      eachSecond
+    );
+
   internal void LookAway() =>
     Player.CurrentBlockSelection.Returns((BlockSelection)null!);
 #endif
