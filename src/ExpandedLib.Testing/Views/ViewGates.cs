@@ -1039,10 +1039,10 @@ internal static class ViewGates {
     bool held = group.IsLong;
     bool up = held || rise > min;
     bool handle = held || grip <= mid[0];
-    double miss =
-      CollectibleViews.HandGripOf(group.Representative) is { } declared
-        ? (new Vec3d(g[0], g[1], g[2]) - declared).Length()
-        : 0;
+    double miss = CollectibleViews.HandGripOf(group.Representative)
+      is { } declared
+      ? (new Vec3d(g[0], g[1], g[2]) - declared).Length()
+      : 0;
     bool closed = held || miss <= HandGripVoxels;
     return new GateReading(
       "G14",
