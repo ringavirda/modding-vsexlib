@@ -227,8 +227,13 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       collObj,
       selection,
       sel => {
-        (IReadOnlyList<BlockPos> clear, IReadOnlyList<BlockPos> refuse) =
-          Footprint(capi.World, (Block)collObj, player, sel);
+        var (clear, refuse, reason) = Evaluate(
+          capi.World,
+          (Block)collObj,
+          player,
+          sel
+        );
+        _preview.Reason = reason;
         return (clear, refuse);
       }
     );
