@@ -1,10 +1,16 @@
 using System.Linq;
+using ExpandedLib.Networks;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Xunit;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
+#endif
 
 namespace ExpandedLib.Tests;
 
@@ -192,5 +198,306 @@ public class MegablockPreviewTests {
 
     Assert.Empty(clear);
     Assert.Equal(["0,0,0", "0,1,0", "1,0,0"], Of(refuse));
+  }
+
+  // Fails when Aim returns the held variant: looking e, s or w still shows the north block.
+  [Theory]
+  [InlineData("north")]
+  [InlineData("east")]
+  [InlineData("south")]
+  [InlineData("west")]
+  public void The_shape_aim_is_the_variant_placement_places(string heading) {
+    var rig = ExOrientableRig.Megablock(Footprint);
+
+    ShapeAim? aim = rig.ShapeAimLooking(heading);
+    rig.PlaceLooking(heading);
+
+    Assert.Equal(rig.PlacedCode, aim!.Value.Placed.Code.ToString());
+  }
+
+  // Fails when Refused is a constant false: an occupied footprint cell shows the ghost unrefused.
+  [Fact]
+  public void An_occupied_footprint_cell_refuses_the_shape() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+
+    Assert.False(rig.ShapeAimLooking("north")!.Value.Refused);
+    rig.Occupy(Origin.UpCopy());
+
+    Assert.True(rig.ShapeAimLooking("north")!.Value.Refused);
+  }
+
+  // Fails when a solid block in the footprint is named as another structure, or goes unnamed.
+  [Fact]
+  public void A_solid_block_in_the_footprint_refuses_with_the_room_reason() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+    rig.Occupy(Origin.UpCopy());
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.True(aim.Refused);
+    Assert.Equal(ExlibLang.MegablockRefusedRoom, aim.Reason);
+  }
+
+  // Fails when a filler standing on a footprint cell is told as lack of room, since only it names the
+  // structure that holds the cell.
+  [Fact]
+  public void A_filler_of_another_structure_on_a_cell_refuses_with_the_taken_reason() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+    rig.World.Place(
+      Origin.UpCopy(),
+      TestBlocks.Configure(new BlockStructureFiller(), "test:other-filler", 93)
+    );
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.True(aim.Refused);
+    Assert.Equal(ExlibLang.MegablockRefusedTaken, aim.Reason);
+  }
+
+  // Fails when a refusal from a room check that blames no cell carries no reason.
+  [Fact]
+  public void A_room_check_that_blames_no_cell_refuses_with_the_room_reason() {
+    var rig = ExOrientableRig.WithVariants(
+      "exlib:noroom",
+      "side",
+      ["n"],
+      newBlock: () =>
+        new NoRoom {
+          Attributes = new Vintagestory.API.Datastructures.JsonObject(
+            Newtonsoft.Json.Linq.JToken.Parse(
+              $$"""{"fillerOffsets":{{Footprint}}}"""
+            )
+          ),
+        }
+    );
+    rig.World.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.True(aim.Refused);
+    Assert.Equal(ExlibLang.MegablockRefusedRoom, aim.Reason);
+  }
+
+  // Fails when a clear footprint carries a reason.
+  [Fact]
+  public void A_clear_footprint_has_no_reason() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.False(aim.Refused);
+    Assert.Null(aim.Reason);
+  }
+
+  // Fails when Joined is a constant true (the "we" neighbour shows joined) or when the HasConnectorAt filter is
+  // dropped (the faces without a connector are listed).
+  [Fact]
+  public void Each_port_is_joined_only_by_a_neighbour_that_couples_back() {
+    var rig = ExOrientableRig.PortedMegablock();
+    rig.World.RegisterNetwork("test", sys => new StubNetwork(sys));
+    BlockPos north = Origin.AddCopy(0, 0, -1);
+    rig.World.Place(north, TestNetworkBlock.Create("test", "ns", 101));
+
+    var joined = rig.ShapeAimLooking("north")!.Value.Ports;
+
+    Assert.Equal(
+      [(BlockFacing.NORTH, true), (BlockFacing.SOUTH, false)],
+      joined
+    );
+
+    rig.World.Place(north, TestNetworkBlock.Create("test", "we", 102));
+
+    var apart = rig.ShapeAimLooking("north")!.Value.Ports;
+
+    Assert.Equal(
+      [(BlockFacing.NORTH, false), (BlockFacing.SOUTH, false)],
+      apart
+    );
+  }
+
+#if GAME_GE_1_22
+  // Fails when Attach does not register the shape preview with the recorder, the drawn cells leave out the
+  // footprint, a refused footprint reads as fitting, or a preview whose block is not held is read.
+  [Fact]
+  public void The_shape_preview_tells_the_recorder_what_it_draws_while_held()
+  {
+    var rig = ExOrientableRig.PortedMegablock();
+    var recorder = new PlayRecorderModSystem();
+    rig.World.Mods.Register(recorder);
+    rig.World.ClientApi.ModLoader.Returns(rig.World.Mods);
+
+    CollectibleBehaviorMegablockPreview.Attach(rig.Held, rig.World.ClientApi);
+
+    Assert.IsType<MegablockShapePreview>(
+      Assert.Single(PlacingProjections.Of(rig.World.ClientApi))
+    );
+
+    rig = ExOrientableRig.Megablock(Footprint);
+    var shape = new MegablockShapePreview(rig.World.ClientApi, rig.Held);
+    TestPlayer player = rig.World.Player();
+    player.Entity.Pos.SetPos(Origin.X + 0.5, Origin.Y + 0.5, Origin.Z + 5.5);
+    player.Entity.LocalEyePos = new Vec3d(0, 0, 0);
+    player.Player.CurrentBlockSelection.Returns(
+      new BlockSelection
+      {
+        Position = Origin.Copy(),
+        Face = BlockFacing.UP,
+        HitPosition = new Vec3d(0.5, 0.5, 0.5),
+      }
+    );
+    rig.World.ClientApi.World.Player.InventoryManager.ActiveHotbarSlot.Returns(
+      new DummySlot(new ItemStack(rig.Held))
+    );
+    IBlockAccessor blocks = rig.World.World.BlockAccessor;
+    rig.World.ClientApi.World.BlockAccessor.Returns(blocks);
+    shape.Update(player.Player);
+
+    JObject drawn = shape.Drawn()!;
+
+    Assert.Equal("megablock", (string?)drawn["projection"]);
+    Assert.Equal("fits", (string?)drawn["state"]);
+    Assert.Null(drawn["line"]);
+    Assert.Equal(3, ((JArray)drawn["cells"]!).Count);
+
+    rig.Occupy(Origin.UpCopy());
+    shape.Update(player.Player);
+
+    JObject refused = shape.Drawn()!;
+    Assert.Equal("refused", (string?)refused["state"]);
+    Assert.False(string.IsNullOrEmpty((string?)refused["line"]));
+
+    rig.World.ClientApi.World.Player.InventoryManager.ActiveHotbarSlot.Returns(
+      new DummySlot()
+    );
+
+    Assert.Null(shape.Drawn());
+  }
+#endif
+
+  // Fails when the renderer branch is dropped (no renderer for the opted-in block) or made unconditional (the
+  // plain megablock gets one).
+  [Fact]
+  public void Only_a_block_that_previews_its_shape_gets_the_shape_renderer() {
+    var ported = ExOrientableRig.PortedMegablock();
+    var plain = ExOrientableRig.Megablock("[]");
+    int portedBefore = ported.World.ClientRendererCount;
+    int plainBefore = plain.World.ClientRendererCount;
+
+    CollectibleBehaviorMegablockPreview.Attach(
+      ported.Held,
+      ported.World.ClientApi
+    );
+    CollectibleBehaviorMegablockPreview.Attach(
+      plain.Held,
+      plain.World.ClientApi
+    );
+
+    Assert.Equal(portedBefore + 1, ported.World.ClientRendererCount);
+    Assert.Equal(plainBefore, plain.World.ClientRendererCount);
+  }
+
+  private sealed class Opted : BlockFilledMegastructure {
+    public override bool PreviewsPlacedShape => true;
+  }
+
+  // Fails when the hand-assembly check is removed from Attach: the block gets the tick and the renderer.
+  [Fact]
+  public void A_block_with_a_hand_assembly_spec_gets_no_megablock_preview() {
+    var world = new TestWorld();
+    var block = new Opted {
+      Attributes = new Vintagestory.API.Datastructures.JsonObject(
+        Newtonsoft.Json.Linq.JToken.Parse(
+          """{"handAssembly":{"tool":"test:wrench","fastener":"test:bolt"}}"""
+        )
+      ),
+    };
+    int renderers = world.ClientRendererCount;
+    int ticks = world.ClientTickCount;
+
+    CollectibleBehaviorMegablockPreview.Attach(block, world.ClientApi);
+
+    Assert.Equal(renderers, world.ClientRendererCount);
+    Assert.Equal(ticks, world.ClientTickCount);
+    Assert.Empty(block.CollectibleBehaviors);
+  }
+
+  private sealed class Footed : Block, IMegablockFootprint {
+    public Block? PlacedBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel
+    ) => this;
+
+    public System.Collections.Generic.List<FillerCell> ReservedCellsAt(
+      IWorldAccessor world,
+      BlockPos pos
+    ) =>
+      [
+        new FillerCell(pos.AddCopy(1, 0, 0), false, null),
+        new FillerCell(pos.AddCopy(0, 1, 0), false, null),
+      ];
+
+    public bool HasRoomAt(IWorldAccessor world, BlockPos pos) => true;
+
+    public bool PreviewsPlacedShape => false;
+  }
+
+  private static (
+    System.Collections.Generic.IReadOnlyList<BlockPos> Clear,
+    System.Collections.Generic.IReadOnlyList<BlockPos> Refuse
+  ) FootprintOf(Block held, TestWorld world) =>
+    CollectibleBehaviorMegablockPreview.Footprint(
+      world.World,
+      held,
+      world.Player().Player,
+      new BlockSelection {
+        Position = Origin.Copy(),
+        Face = BlockFacing.UP,
+        HitPosition = new Vec3d(0.5, 1, 0.5),
+      }
+    );
+
+  // Fails when Footprint takes only a BlockFilledMegastructure: a block that implements IMegablockFootprint
+  // alone gets two empty lists.
+  [Fact]
+  public void A_block_that_is_not_a_megastructure_previews_the_cells_it_reserves() {
+    var world = new TestWorld();
+    var held = TestBlocks.Configure(new Footed(), "test:footed", 1);
+    world.Register(held);
+    world.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    world.Place(
+      Origin.AddCopy(0, 1, 0),
+      TestBlocks.Configure(new Block(), "test:stone", 2)
+    );
+
+    var (clear, refuse) = FootprintOf(held, world);
+
+    Assert.Equal(["0,1,0"], Of(refuse));
+    Assert.Equal(["0,0,0", "1,0,0"], Of(clear));
+  }
+
+  // Fails when a block that implements neither interface is read for a footprint.
+  [Fact]
+  public void A_plain_block_previews_nothing() {
+    var world = new TestWorld();
+    var held = TestBlocks.Configure(new Block(), "test:plain", 1);
+    world.Register(held);
+
+    var (clear, refuse) = FootprintOf(held, world);
+
+    Assert.Empty(clear);
+    Assert.Empty(refuse);
   }
 }

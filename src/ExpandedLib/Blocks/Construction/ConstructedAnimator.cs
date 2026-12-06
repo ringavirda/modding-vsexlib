@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using ExpandedLib.Helpers;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -16,6 +18,7 @@ public sealed class ConstructedAnimator {
 
   // System.Func spelled out: Vintagestory.API.Common declares its own Func<,>, ambiguous otherwise.
   private readonly System.Func<string[]?, string[]?>? _composeElements;
+  private readonly System.Func<string[]?>? _hideElements;
 
   private BEBehaviorAnimatable? _animatable;
   private ExRightClickConstructable? _rcc;
@@ -26,23 +29,33 @@ public sealed class ConstructedAnimator {
   /// <param name="cacheKey">Per-block animator/shape cache key, evaluated lazily; null is
   /// <see cref="AnimatorKeys.Of"/> of the entity's current block.</param>
   /// <param name="onAnimatorBuilt">Optional hook run after each successful (re)build, before the
-  /// pose.</param>
+  /// running clips are dropped and before the pose.</param>
   /// <param name="texSource">Optional texture source for the build, evaluated per build.</param>
   /// <param name="composeElements">Optional refinement of the element set, applied to every
   /// build.</param>
+  /// <param name="hideElements">Optional names of elements cut out of the shape, with their children, at
+  /// any depth, evaluated per build; null, or a function that returns null, hides nothing.</param>
   public ConstructedAnimator(
     BlockEntity be,
     Func<string>? cacheKey = null,
     Action<BlockEntityAnimationUtil, MeshData>? onAnimatorBuilt = null,
     Func<ITexPositionSource?>? texSource = null,
-    System.Func<string[]?, string[]?>? composeElements = null
+    System.Func<string[]?, string[]?>? composeElements = null,
+    System.Func<string[]?>? hideElements = null
   ) {
     _be = be;
     _cacheKey = cacheKey;
     _onAnimatorBuilt = onAnimatorBuilt;
     _texSource = texSource;
     _composeElements = composeElements;
+    _hideElements = hideElements;
   }
+
+  /// <summary>Names of shape elements that get an animator joint although no clip keys them, so a pose
+  /// written to them (<c>ElementPose.degOffX</c> and its siblings) is drawn. Each named element and its
+  /// children get one. Empty, the default, resolves joints from the shape's clips alone. Read at every
+  /// build, so set it before <see cref="Initialize"/>.</summary>
+  public IReadOnlyList<string> JointElements { get; init; } = [];
 
   /// <summary>True once the player has finished the construction stages. Valid on the server
   /// too.</summary>
@@ -63,7 +76,8 @@ public sealed class ConstructedAnimator {
   /// <remarks>When the entity has a <see cref="BEBehaviorClipActions"/>, this animator
   /// <see cref="BEBehaviorClipActions.Claim"/>s the build: the behaviour poses the animator built here and
   /// never builds its own.</remarks>
-  /// <param name="repose">Applies the pose after each build; null when the entity's clip actions pose
+  /// <param name="repose">Applies the pose after each build, which starts with no clip running; a clip
+  /// it starts that ran before the build goes on where it was. Null when the entity's clip actions pose
   /// it.</param>
   public void Initialize(Action? repose = null) {
     _repose = repose;
@@ -78,40 +92,86 @@ public sealed class ConstructedAnimator {
     if (_rcc != null)
       _rcc.OnShapeChanged += OnShapeChanged;
 
-    Rebuild(_rcc?.shape?.SelectiveElements);
-    _repose?.Invoke();
+    Renew(_rcc?.shape?.SelectiveElements, _repose);
   }
 
-  private void OnShapeChanged(CompositeShape cs) {
-    Rebuild(cs?.SelectiveElements);
-    _repose?.Invoke();
+  private void OnShapeChanged(CompositeShape cs) =>
+    Renew(cs?.SelectiveElements, _repose);
+
+  /// <summary>Rebuilds the mesh at the current construction stage and re-applies the pose, with no
+  /// frame drawn at rest: a clip the pose starts again goes on from the frame, weight and iteration
+  /// it had, and the new animator is posed before this returns. A clip the pose does not start again
+  /// stops at once. Off-client only the pose runs.</summary>
+  public void Refresh() => Renew(_rcc?.shape?.SelectiveElements, _repose);
+
+  private Shape? HiddenShape() {
+    string[]? hidden = _hideElements?.Invoke();
+    if (hidden == null || hidden.Length == 0)
+      return null;
+
+    Shape? shape = Shape.TryGet(
+      _be.Api,
+      _be.Block.Shape.Base.Clone()
+        .WithPathPrefixOnce("shapes/")
+        .WithPathAppendixOnce(".json")
+    );
+    foreach (string name in hidden)
+      shape?.RemoveElementByName(name);
+    return shape;
   }
 
-  /// <summary>Rebuilds the mesh at the current construction stage and re-applies the pose.</summary>
-  public void Refresh() {
-    Rebuild(_rcc?.shape?.SelectiveElements);
-    _repose?.Invoke();
-  }
+  /// <summary>(Re)builds the animator to render exactly the given elements, narrowed by the
+  /// constructor's element composer where one was supplied, without the repose. The entity's
+  /// <see cref="BEBehaviorClipActions"/>, when it has one, poses the new animator; a clip it starts
+  /// again goes on from the frame, weight and iteration it had, and the animator is posed before this
+  /// returns.</summary>
+  /// <remarks>Without clip actions the caller starts the clips the entity's state wants, from their
+  /// own start frames, after this returns; <see cref="Refresh"/> does both with no frame at rest. Every
+  /// clip nothing starts again stops at once, with no ease out. A no-op off-client or without a
+  /// <see cref="BEBehaviorAnimatable"/>.</remarks>
+  /// <param name="selectiveElements">Element names to draw; null draws the whole shape.</param>
+  public void Rebuild(string[]? selectiveElements) =>
+    Renew(selectiveElements, null);
 
-  /// <summary>(Re)builds the animator to render exactly the currently-built elements, narrowed by
-  /// the constructor's element composer where one was supplied.</summary>
-  public void Rebuild(string[]? selectiveElements) {
-    if (_be.Api is not ICoreClientAPI || _animatable == null)
+  private void Renew(string[]? selectiveElements, Action? repose) {
+    if (_be.Api is not ICoreClientAPI capi || _animatable == null) {
+      repose?.Invoke();
       return;
+    }
+    BlockEntityAnimationUtil util = _animatable.animUtil;
+    Dictionary<string, ClipCarry.Held> held = ClipCarry.Hold(util);
+    Build(capi, util, selectiveElements);
+    repose?.Invoke();
+    if (_ready && util.animator is { } animator)
+      ClipCarry.Resume(util, animator, held);
+  }
 
+  private void Build(
+    ICoreClientAPI capi,
+    BlockEntityAnimationUtil util,
+    string[]? selectiveElements
+  ) {
     if (_composeElements != null)
       selectiveElements = _composeElements(selectiveElements);
 
-    BlockEntityAnimationUtil util = _animatable.animUtil;
-
-    // CreateMesh resolves a fresh shape each call; rotation is applied by the renderer, not the mesh.
-    MeshData meshData = util.CreateMesh(
-      Key(),
-      null,
-      out Shape resolvedShape,
-      _texSource?.Invoke(),
-      new TesselationMetaData { SelectiveElements = selectiveElements }
-    );
+    // Rotation is applied by the renderer, not the mesh.
+    MeshData meshData;
+    Shape? resolvedShape;
+    if (JointElements.Count == 0) {
+      meshData = util.CreateMesh(
+        Key(),
+        HiddenShape(),
+        out resolvedShape,
+        _texSource?.Invoke(),
+        new TesselationMetaData { SelectiveElements = selectiveElements }
+      );
+    } else {
+      meshData = CreateMeshWithJoints(
+        util,
+        selectiveElements,
+        out resolvedShape
+      );
+    }
 
     util.InitializeAnimator(
       Key(),
@@ -124,6 +184,66 @@ public sealed class ConstructedAnimator {
     _ready = util.animator != null;
     if (_ready)
       _onAnimatorBuilt?.Invoke(util, meshData);
+
+    // The renderer has read the util's drawing state; clearing earlier would hide the block until the repose.
+    util.activeAnimationsByAnimCode.Clear();
+    if (_ready)
+      _be.GetBehavior<BEBehaviorClipActions>()?.PoseNow(capi);
+  }
+
+  // CreateMesh resolves joints from the clips alone, so the same steps run here with the joint names.
+  private MeshData CreateMeshWithJoints(
+    BlockEntityAnimationUtil util,
+    string[]? selectiveElements,
+    out Shape? resolvedShape
+  ) {
+    var capi = (ICoreClientAPI)_be.Api;
+    Block block = _be.Block;
+    ITexPositionSource texSource =
+      _texSource?.Invoke() ?? capi.Tesselator.GetTextureSource(block);
+
+    AssetLocation shapePath = block
+      .Shape.Base.Clone()
+      .WithPathPrefixOnce("shapes/")
+      .WithPathAppendixOnce(".json");
+    Shape? shape = HiddenShape() ?? Shape.TryGet(capi, shapePath);
+    if (shape == null) {
+      capi.World.Logger.Error(
+        "Shape for block {0} not found or errored, was supposed to be at {1}. Block animations not loaded!",
+        block.Code,
+        shapePath
+      );
+      resolvedShape = null;
+      return new MeshData();
+    }
+
+    string key = Key();
+    var elementsByName = shape.CollectAndResolveReferences(
+      capi.World.Logger,
+      key
+    );
+    shape.CacheInvTransforms();
+    shape.ResolveAndFindJoints(
+      capi.World.Logger,
+      key,
+      elementsByName,
+      [.. JointElements]
+    );
+
+    var meta = new TesselationMetaData {
+      QuantityElements = block.Shape.QuantityElements,
+      SelectiveElements = selectiveElements ?? block.Shape.SelectiveElements,
+      IgnoreElements = block.Shape.IgnoreElements,
+      TexSource = texSource,
+      WithJointIds = true,
+      WithDamageEffect = true,
+      TypeForLogging = key,
+    };
+    capi.Tesselator.TesselateShape(meta, shape, out MeshData meshData);
+    util.OnAfterTesselate?.Invoke(meshData);
+
+    resolvedShape = shape;
+    return meshData;
   }
 
   private string Key() => _cacheKey?.Invoke() ?? AnimatorKeys.Of(_be.Block);

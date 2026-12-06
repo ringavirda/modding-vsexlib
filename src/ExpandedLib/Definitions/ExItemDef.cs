@@ -16,6 +16,7 @@ public sealed class ExItemDef : IExDef {
   private readonly string _code;
   private readonly string _assetName;
   private readonly JObject _root = new();
+  private readonly List<ExVariantRelease> _variantReleases = [];
 
   private ExItemDef(string domain, string code, string assetName) {
     _domain = domain;
@@ -458,6 +459,20 @@ public sealed class ExItemDef : IExDef {
       };
     if (Nested("attributes")["itemViews"]?["held"] is { } held)
       views["held"] = held;
+    if (Nested("attributes")["itemViews"]?["grip"] is { } grip)
+      views["grip"] = grip;
+    return Attribute("itemViews", views);
+  }
+
+  /// <summary>Sets <c>attributes.itemViews.grip</c>: the point of the item's shape that the right hand closes on, for an
+  /// item held by a handle that does not run along its working end, such as a cranked trowel. The other
+  /// <c>itemViews</c> entries are kept, whichever call comes first.</summary>
+  /// <param name="point">The point in voxels in the shape's frame, on the handle. Read only for an item that
+  /// declares a tip and is held one-handed as a lump, bar, plate or bulk item; the axis across the working end along which
+  /// it lies off the box centre points up out of the fist.</param>
+  public ExItemDef HandGrip(Vec3d point) {
+    var views = Nested("attributes")["itemViews"] as JObject ?? new JObject();
+    views["grip"] = new JArray(point.X, point.Y, point.Z);
     return Attribute("itemViews", views);
   }
 
@@ -570,6 +585,36 @@ public sealed class ExItemDef : IExDef {
 
   #endregion
 
+  /// <summary>The release the whole def belongs to, or null when it ships always.</summary>
+  public string? ReleaseName { get; private set; }
+
+  /// <summary>The variants of this def that belong to a release, in the order they were marked.</summary>
+  public IReadOnlyList<ExVariantRelease> VariantReleases => _variantReleases;
+
+  /// <summary>Marks the whole def as belonging to <paramref name="release"/>; it is withheld when its
+  /// domain ships an earlier release (<see cref="ExReleases"/>).</summary>
+  /// <param name="release">A release the domain's order names; one it does not is logged and ships.</param>
+  public ExItemDef Release(string release) {
+    ReleaseName = release;
+    ExReleases.Touch();
+    return this;
+  }
+
+  /// <summary>Marks the codes of this def matching <paramref name="wildcards"/> as belonging to
+  /// <paramref name="release"/>; a withheld one is added to <c>skipVariants</c> and listed in
+  /// <see cref="ExReleases.WithheldCodes"/>.</summary>
+  /// <param name="release">A release the domain's order names.</param>
+  /// <param name="wildcards">Variant-code wildcards as vanilla's <c>skipVariants</c> matches them,
+  /// <c>domain:</c> optional.</param>
+  public ExItemDef ReleaseVariants(string release, params string[] wildcards) {
+    _variantReleases.Add(new ExVariantRelease(release, wildcards));
+    ExReleases.Touch();
+    return this;
+  }
+
+  internal IEnumerable<string> ExpandedCodes() =>
+    ExReleases.Expand(_domain, _code, _root);
+
   /// <summary>The explicit states of a variant group by its code. Empty when absent or
   /// worldproperty-sourced.</summary>
   public string[] VariantStates(string groupCode) {
@@ -585,6 +630,12 @@ public sealed class ExItemDef : IExDef {
   public JObject ToJson() {
     var json = (JObject)_root.DeepClone();
     ShapeEntries.SpreadSelectiveElements(json);
+    ExReleases.MergeSkips(
+      json,
+      _domain,
+      _domain + ":" + _code,
+      _variantReleases
+    );
     return json;
   }
 

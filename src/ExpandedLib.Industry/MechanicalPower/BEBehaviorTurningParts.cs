@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
@@ -60,6 +61,11 @@ public class BEBehaviorTurningParts(BlockEntity blockentity)
   /// <param name="slot">The node's slot in this cell.</param>
   /// <returns>0 on the server, before the first packet that names the run, and for a slot with no run.</returns>
   public float AngleRad(byte slot) => (float)Wrap(NodeAngle(slot));
+
+  /// <summary>The angle of the run holding the node at <paramref name="slot"/> as this node turns, in rad, signed and unwrapped: the angle the cell is drawn at, before it is folded for <see cref="AngleRad"/>.</summary>
+  /// <param name="slot">The node's slot in this cell.</param>
+  /// <returns>0 on the server, before the first packet that names the run, and for a slot with no run.</returns>
+  public double NodeAngleRad(byte slot) => NodeAngle(slot);
 
   internal double NodeAngle(byte slot) {
     if (
@@ -241,7 +247,17 @@ internal sealed class TurningInstance(
               .Textures.OrderBy(t => t.Key, StringComparer.Ordinal)
               .Select(t => t.Key + "=" + t.Value.Base)
           );
-      return $"{block.Shape.Base}|{string.Join(",", part.Elements.OrderBy(e => e, StringComparer.Ordinal))}|{textures}";
+      string frame =
+        part.Frame == null
+          ? ""
+          : "|f:"
+            + string.Join(
+              ",",
+              part.Frame.Select(v =>
+                v.ToString("F4", CultureInfo.InvariantCulture)
+              )
+            );
+      return $"{block.Shape.Base}|{string.Join(",", part.Elements.OrderBy(e => e, StringComparer.Ordinal))}|{textures}{frame}";
     }
   }
 }

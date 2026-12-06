@@ -25,6 +25,7 @@ public class ScrollingMeshRenderer : IRenderer {
   private readonly ScrollAxis _axis;
   private readonly MeshData _mesh;
   private readonly float[] _baseUv;
+  private readonly MeshData _uvOnly;
   private readonly MeshRef _meshRef;
   private readonly Matrixf _modelMat = new();
   private float _drawnPhase;
@@ -69,6 +70,7 @@ public class ScrollingMeshRenderer : IRenderer {
     _axis = axis;
     _mesh = mesh.Clone();
     _baseUv = (float[])_mesh.Uv.Clone();
+    _uvOnly = UvOnly(_mesh);
     _meshRef = api.Render.UploadMesh(_mesh);
   }
 
@@ -83,6 +85,14 @@ public class ScrollingMeshRenderer : IRenderer {
       next += 1f;
     return next >= 1f ? 0f : next;
   }
+
+  /// <summary>A mesh holding only <paramref name="mesh"/>'s UVs, the same array, for
+  /// <see cref="IRenderAPI.UpdateMesh"/>, which uploads only the arrays a mesh has: a scroll sends its UVs and
+  /// nothing else.</summary>
+  /// <param name="mesh">The mesh whose UV array is shared; writes to that array show through the returned mesh.</param>
+  /// <returns>A mesh with <paramref name="mesh"/>'s UV array and vertex count, and no other array.</returns>
+  public static MeshData UvOnly(MeshData mesh) =>
+    new(false) { Uv = mesh.Uv, VerticesCount = mesh.VerticesCount };
 
   /// <summary>Writes the scrolled UVs: <paramref name="phase"/> taken off the scrolled coordinate of
   /// each vertex, the other coordinate copied.</summary>
@@ -119,7 +129,7 @@ public class ScrollingMeshRenderer : IRenderer {
     Phase = Advance(Phase, Speed, deltaTime);
     if (Phase != _drawnPhase) {
       Offset(_baseUv, _mesh.Uv, _mesh.VerticesCount, _axis, Phase);
-      render.UpdateMesh(_meshRef, _mesh);
+      render.UpdateMesh(_meshRef, _uvOnly);
       _drawnPhase = Phase;
     }
 
@@ -138,6 +148,11 @@ public class ScrollingMeshRenderer : IRenderer {
     shader.AddRenderFlags = 0;
     shader.ExtraGodray = 0f;
     shader.NormalShaded = 0;
+    // The shared shader keeps the last drawer's tint and glow.
+    shader.RgbaTint = ColorUtil.WhiteArgbVec;
+    shader.TempGlowMode = 0;
+    shader.ExtraGlow = 0;
+    shader.RgbaGlowIn = new Vec4f(0f, 0f, 0f, 0f);
     shader.RgbaLightIn = _api.World.BlockAccessor.GetLightRGBs(
       _pos.X,
       _pos.Y,

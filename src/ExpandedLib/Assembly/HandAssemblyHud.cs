@@ -79,6 +79,26 @@ internal static class HandAssemblyHud {
     return line.ToString();
   }
 
+  /// <summary>Builds the line of an aimed key, such as <c>Key Iron key | 1 Key, 4 carried</c>.</summary>
+  /// <param name="get">Translates a lang key with its arguments; <c>Lang.Get</c> in the game.</param>
+  /// <param name="key">The held fastener's name.</param>
+  /// <param name="cost">The fasteners keying spends; 0 leaves the cost clause out.</param>
+  /// <param name="fastener">The fastener's name.</param>
+  /// <param name="carried">How many of the fastener the player carries.</param>
+  public static string KeyLine(
+    Func<string, object[], string> get,
+    string key,
+    int cost,
+    string fastener,
+    int carried
+  ) {
+    var line = new StringBuilder(get(ExlibLang.HandassemblyHudKey, [key]));
+    if (cost > 0)
+      line.Append(" | ")
+        .Append(get(ExlibLang.HandassemblyHudCost, [cost, fastener, carried]));
+    return line.ToString();
+  }
+
   /// <summary>Builds the line of an aimed fit, such as <c>Fit: makes Shaft with key | 1 Key, 4 carried</c>.</summary>
   /// <param name="get">Translates a lang key with its arguments; <c>Lang.Get</c> in the game.</param>
   /// <param name="made">The name of the block the fit makes.</param>
@@ -86,13 +106,15 @@ internal static class HandAssemblyHud {
   /// <param name="fastener">The fastener's name.</param>
   /// <param name="carried">How many of the fastener the player carries.</param>
   /// <param name="companions">The further items the fit takes, each name with its count as in <see cref="Stacks"/>; null or empty leaves the clause out.</param>
+  /// <param name="refusal">The translated reason the target refuses the fit; when set it ends the line in place of the cost clause.</param>
   public static string FitLine(
     Func<string, object[], string> get,
     string made,
     int cost,
     string fastener,
     int carried,
-    IReadOnlyList<(string Name, int Count)>? companions = null
+    IReadOnlyList<(string Name, int Count)>? companions = null,
+    string? refusal = null
   ) {
     var line = new StringBuilder(get(ExlibLang.HandassemblyHudFit, [made]));
     if (companions is { Count: > 0 })
@@ -100,30 +122,31 @@ internal static class HandAssemblyHud {
         .Append(
           get(ExlibLang.HandassemblyHudCompanions, [Stacks(get, companions)])
         );
-    if (cost > 0)
+    if (refusal != null)
+      line.Append(" | ").Append(refusal);
+    else if (cost > 0)
       line.Append(" | ")
         .Append(get(ExlibLang.HandassemblyHudCost, [cost, fastener, carried]));
     return line.ToString();
   }
 
-  /// <summary>Builds the line of an aimed fixed piece the wrench would take off, such as <c>Take off Pipe and 2 Bolt, 1 Cap</c>.</summary>
+  /// <summary>Builds the line of an aimed fixed piece whose take-off keeps its fasteners back because every joint was made in creative, such as <c>Take off Pipe, no fasteners: fixed in creative</c>.</summary>
   /// <param name="get">Translates a lang key with its arguments; <c>Lang.Get</c> in the game.</param>
   /// <param name="piece">The aimed piece's name.</param>
   /// <param name="returns">What a survival take-off gives besides the piece, grouped by item as in <see cref="Stacks"/>; empty for none.</param>
   /// <param name="anyFree">Whether a joint of the piece was made in creative and is owed nothing.</param>
-  /// <param name="creative">Whether the player is in creative, where a take-off returns nothing; this wins over the other arguments.</param>
-  public static string TakeOffLine(
+  /// <param name="creative">Whether the player is in creative.</param>
+  /// <returns>The line; null for any other take-off, which the help line already covers.</returns>
+  public static string? TakeOffLine(
     Func<string, object[], string> get,
     string piece,
     IReadOnlyList<(string Name, int Count)> returns,
     bool anyFree,
     bool creative
   ) =>
-    creative ? get(ExlibLang.HandassemblyHudTakeoffCreative, [piece])
-    : returns.Count > 0
-      ? get(ExlibLang.HandassemblyHudTakeoff, [piece, Stacks(get, returns)])
-    : anyFree ? get(ExlibLang.HandassemblyHudTakeoffFree, [piece])
-    : get(ExlibLang.HandassemblyHudTakeoffBare, [piece]);
+    creative || returns.Count > 0 || !anyFree
+      ? null
+      : get(ExlibLang.HandassemblyHudTakeoffFree, [piece]);
 
   /// <summary>Joins the stacks into one phrase, such as <c>2 Bolt, 1 Cap</c>.</summary>
   /// <param name="get">Translates a lang key with its arguments; <c>Lang.Get</c> in the game.</param>

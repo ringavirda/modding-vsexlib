@@ -120,7 +120,7 @@ public partial class BlockStructureFiller
   public MechanicalNetwork? GetNetwork(IWorldAccessor world, BlockPos pos) =>
     MpBehaviorAt(world.BlockAccessor, pos)?.Network;
 
-  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag.
+  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag or "attachFaces" letters.
   public override bool CanAttachBlockAt(
     IBlockAccessor blockAccessor,
     Block block,
@@ -130,7 +130,7 @@ public partial class BlockStructureFiller
   ) {
     if (
       blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller be
-      && be.AllowAttach
+      && be.AttachesAt(blockFace)
     )
       return base.CanAttachBlockAt(
         blockAccessor,
@@ -143,7 +143,7 @@ public partial class BlockStructureFiller
   }
 
   // A cell answers from its row on the principal's definition; a row-less cell or an orphan falls back
-  // to the boxes saved on the BE, then to the definition's box.
+  // to the boxes saved on the BE (selected as their bounds), then to the definition's box.
   public override Cuboidf[] GetCollisionBoxes(
     IBlockAccessor blockAccessor,
     BlockPos pos
@@ -166,7 +166,7 @@ public partial class BlockStructureFiller
       return composed.Selection;
 #endif
     return be is { CollisionBoxes: { Length: > 0 } boxes }
-      ? boxes
+      ? ControlBoxes.BodyBox(boxes)
       : base.GetSelectionBoxes(blockAccessor, pos);
   }
 
@@ -187,6 +187,53 @@ public partial class BlockStructureFiller
         return principal.GetSounds(blockAccessor, blockSel, stack);
     }
     return base.GetSounds(blockAccessor, blockSel, stack);
+  }
+
+  /// <summary>The time a break of this cell starts from: the principal's own resistance, so every cell of
+  /// a structure breaks as long as its principal does. Falls back to this block's resistance when the
+  /// cell has no filler entity, no principal, or a principal that is gone.</summary>
+  /// <param name="blockAccessor">Accessor the cell and its principal are read through.</param>
+  /// <param name="pos">Position of the filler cell.</param>
+  /// <returns>The principal block's resistance read at the principal's position, or this block's
+  /// resistance on fallback.</returns>
+  public override float GetResistance(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) {
+    if (
+      blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller {
+        Principal: { } pp
+      }
+    ) {
+      Block principal = blockAccessor.GetBlock(pp);
+      if (principal.Id != 0 && principal != this)
+        return principal.GetResistance(blockAccessor, pp);
+    }
+    return base.GetResistance(blockAccessor, pos);
+  }
+
+  /// <summary>The light this cell emits: the answer of a principal that implements
+  /// <see cref="IFillerLightSource"/>, otherwise this block's own light.</summary>
+  /// <param name="blockAccessor">Accessor the cell and its principal are read through.</param>
+  /// <param name="pos">Position of the filler cell; null for an inventory or item render, which has no
+  /// principal and gets the base light.</param>
+  /// <param name="stack">The item stack being lit, or null.</param>
+  /// <returns>The principal's HSV for this cell, or the base HSV when there is no position, no
+  /// principal or a principal without the contract.</returns>
+  public override byte[] GetLightHsv(
+    IBlockAccessor blockAccessor,
+    BlockPos? pos,
+    ItemStack? stack = null
+  ) {
+    if (
+      pos != null
+      && blockAccessor.GetBlockEntity(pos)
+        is BlockEntityStructureFiller { Principal: { } pp }
+      && blockAccessor.GetBlock(pp) is { Id: not 0 } pb
+      && pb is IFillerLightSource source
+    )
+      return source.GetFillerLightHsv(blockAccessor, pp, pos, stack);
+    return base.GetLightHsv(blockAccessor, pos, stack);
   }
 
   /// <summary>Resolves the principal position and block; false when orphaned.</summary>
@@ -210,6 +257,50 @@ public partial class BlockStructureFiller
     return principalBlock.Id != 0;
   }
 
+  /// <summary>Whether the block at <paramref name="cell"/>, or the principal of the filler there, takes the
+  /// player's held stack at that cell through <see cref="IFillerInteractionTarget.TakesHeldBlock"/>.</summary>
+  /// <param name="world">World the cell is in.</param>
+  /// <param name="player">Player holding the stack.</param>
+  /// <param name="cell">Position of the cell the player aims at.</param>
+  /// <returns>False when the cell holds neither a filler with a resolvable principal nor a target block.</returns>
+  internal static bool TakesHeld(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockPos cell
+  ) {
+    Block block = world.BlockAccessor.GetBlock(cell);
+    if (
+      block is BlockStructureFiller filler
+      && filler.TryGetPrincipal(
+        world,
+        cell,
+        out BlockPos principalPos,
+        out Block principal
+      )
+    )
+      return (
+          principal is IFillerInteractionTarget target
+          && target.TakesHeldBlock(world, player, cell)
+        ) || ConstructionTakesHeld(world, player, principalPos);
+    return block is IFillerInteractionTarget own
+      && own.TakesHeldBlock(world, player, cell);
+  }
+
+  /// <summary>Whether the principal at <paramref name="principalPos"/> is a construction whose next stage
+  /// names no tool and takes the player's held block.</summary>
+  private static bool ConstructionTakesHeld(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockPos principalPos
+  ) =>
+    player.InventoryManager?.ActiveHotbarSlot?.Itemstack
+      is { Block: not null } held
+    && world
+      .BlockAccessor.GetBlockEntity(principalPos)
+      ?.GetBehavior<ExRightClickConstructable>()
+      is { } construction
+    && construction.NextStageTakesBlock(held);
+
   private static BlockSelection Repoint(
     BlockSelection sel,
     BlockPos principalPos
@@ -224,20 +315,29 @@ public partial class BlockStructureFiller
     IPlayer byPlayer,
     BlockSelection blockSel
   ) {
-    // A held placeable block skips the forward, except a liquid container and a flame (a block with
-    // BlockBehaviorCanIgnite), which the principal must see.
+    // A held placeable block skips the forward, except a liquid container, a flame, a block the
+    // principal takes here (TakesHeldBlock) and one its next construction stage takes.
     ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
     bool placingBlock =
       held?.Block != null && held.Collectible is not BlockLiquidContainerBase;
+    bool hasPrincipal = TryGetPrincipal(
+      world,
+      blockSel.Position,
+      out var pp,
+      out var pb
+    );
     bool forwards =
       !placingBlock
-      || held?.Block?.HasBehavior<BlockBehaviorCanIgnite>() == true;
+      || held?.Block?.HasBehavior<BlockBehaviorCanIgnite>() == true
+      || (
+        hasPrincipal
+        && pb is IFillerInteractionTarget taker
+        && taker.TakesHeldBlock(world, byPlayer, blockSel.Position)
+      )
+      || (hasPrincipal && ConstructionTakesHeld(world, byPlayer, pp));
 
     // Cell-aware principals (IFillerInteractionTarget) also get the clicked cell.
-    if (
-      forwards
-      && TryGetPrincipal(world, blockSel.Position, out var pp, out var pb)
-    ) {
+    if (forwards && hasPrincipal) {
       BlockSelection psel = Repoint(blockSel, pp);
       bool handled = pb is IFillerInteractionTarget target
         ? target.OnFillerInteractStart(world, byPlayer, psel, blockSel.Position)
@@ -246,11 +346,11 @@ public partial class BlockStructureFiller
         return true;
     }
 
-    // Unhandled, allowAttach cell: let the engine do its normal placement.
+    // Unhandled, attach face: let the engine do its normal placement.
     if (
       world.BlockAccessor.GetBlockEntity(blockSel.Position)
         is BlockEntityStructureFiller be
-      && be.AllowAttach
+      && be.AttachesAt(blockSel.Face)
     )
       return false;
 
@@ -302,6 +402,35 @@ public partial class BlockStructureFiller
       );
     else
       pb.OnBlockInteractStop(secondsUsed, world, byPlayer, psel);
+  }
+
+  /// <summary>Ends or relatches a hold begun on this cell. A hold on a tracked control that
+  /// <see cref="ControlHold.Relatch"/> keeps is refused (false); any other cancel goes to the principal's
+  /// <c>OnBlockInteractCancel</c> with the selection repointed at it, and to the base for an orphaned cell.</summary>
+  public override bool OnBlockInteractCancel(
+    float secondsUsed,
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    EnumItemUseCancelReason cancelReason
+  ) {
+    if (!TryGetPrincipal(world, blockSel.Position, out var pp, out var pb))
+      return base.OnBlockInteractCancel(
+        secondsUsed,
+        world,
+        byPlayer,
+        blockSel,
+        cancelReason
+      );
+    if (ControlHold.Relatch(pb, world, byPlayer, pp, blockSel, cancelReason))
+      return false;
+    return pb.OnBlockInteractCancel(
+      secondsUsed,
+      world,
+      byPlayer,
+      Repoint(blockSel, pp),
+      cancelReason
+    );
   }
 
   /// <summary>Answers a wrench (<see cref="IWrenchOrientable"/>), a flame (<see cref="IIgnitable"/>) and,

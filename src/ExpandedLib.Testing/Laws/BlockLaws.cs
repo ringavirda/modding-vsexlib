@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Checks;
 using ExpandedLib.Definitions;
@@ -104,8 +105,8 @@ public static class BlockLaws {
   /// <param name="assemblies">Where the definitions' classes live, exlib's included.</param>
   /// <param name="prepare">Registers on each world the network types and mod systems the blocks
   /// need, before any is defined; may run on several threads at once.</param>
-  /// <returns>In order, the laws <c>placement</c>, <c>break</c> (1.22 on), <c>multiblock</c>,
-  /// <c>megablock</c>, <c>draw</c> (1.22 on), <c>control</c> (1.22 on), <c>info</c>, <c>reload</c>, <c>neighbour</c>, <c>network</c>,
+  /// <returns>In order, the laws <c>placement</c>, <c>break</c> (1.22 on), <c>occupied</c>, <c>multiblock</c>,
+  /// <c>megablock</c>, <c>draw</c> (1.22 on), <c>control</c> (1.22 on), <c>help</c> (1.22 on), <c>readings</c> (1.22 on), <c>info</c>, <c>reload</c>, <c>neighbour</c>, <c>network</c>,
   /// <c>network port</c>, <c>interaction</c>, <c>container</c>, <c>formed interaction</c>, <c>formed
   /// container</c>.</returns>
   /// <exception cref="InvalidOperationException">No game install resolves, or a block's entity or
@@ -140,7 +141,7 @@ public static class BlockLaws {
   /// <summary>As <see cref="Run(string, IEnumerable{IExDef}, IReadOnlyList{Assembly}, Action{TestWorld}?, int)"/>,
   /// running only the laws named in <paramref name="only"/>.</summary>
   /// <remarks>The laws run in their usual order. A law compiled out below 1.22 (<c>break</c>,
-  /// <c>draw</c>, <c>control</c>) is unknown there.</remarks>
+  /// <c>draw</c>, <c>control</c>, <c>help</c>, <c>readings</c>) is unknown there.</remarks>
   /// <param name="domain">The domain whose blocks are judged.</param>
   /// <param name="defs">Block and item definitions; others, and exlib's filler, are skipped.</param>
   /// <param name="assemblies">Where the definitions' classes live, exlib's included.</param>
@@ -188,6 +189,14 @@ public static class BlockLaws {
       ),
 #endif
       (
+        OccupiedLaw.Name,
+        () =>
+          OnStood(
+            Stand(all, assemblies, prepare),
+            w => OccupiedLaw.Run(w, domain)
+          )
+      ),
+      (
         MultiblockLaw.Name,
         () =>
           OnStood(
@@ -217,11 +226,35 @@ public static class BlockLaws {
             w => ControlLaw.Run(w, domain)
           )
       ),
+      (
+        HelpLaw.Name,
+        () =>
+          OnStood(
+            Stand(all, assemblies, prepare, items),
+            w => HelpLaw.Run(w, domain)
+          )
+      ),
+      (
+        ReadingsLaw.Name,
+        () =>
+          OnStood(
+            Stand(all, assemblies, prepare),
+            w => ReadingsLaw.Run(w, domain)
+          )
+      ),
 #endif
       (
         InfoLaw.Name,
         () =>
           OnStood(Stand(all, assemblies, prepare), w => InfoLaw.Run(w, domain))
+      ),
+      (
+        StatusLaw.Name,
+        () =>
+          OnStood(
+            Stand(all, assemblies, prepare),
+            w => StatusLaw.Run(w, domain)
+          )
       ),
       (
         ReloadLaw.Name,
@@ -476,9 +509,8 @@ public static class BlockLaws {
 
   /// <summary>Registers a stand-in in <paramref name="world"/> for each construction ingredient
   /// its blocks' stages name that nothing there answers to: a bare item, or a plain block under the
-  /// next free id. A whole code stands for itself; a wildcard stands for each of its allowed
-  /// variants, and gives each the variant under the key the stage stores, where it names none; a
-  /// code holding a stored key (<c>{</c>) is skipped.</summary>
+  /// next free id. A whole code stands for itself, a wildcard for each allowed variant, an any-of
+  /// code (<c>@(</c>) for each alternative that is a whole code; a stored key (<c>{</c>) is skipped.</summary>
   private static void StandInIngredients(TestWorld world) {
     foreach (
       JsonObject ingredient in world
@@ -492,6 +524,11 @@ public static class BlockLaws {
       if (code == null || code.Contains('{'))
         continue;
       bool block = ingredient["type"].AsString("item") == "block";
+      if (code.StartsWith("@(", StringComparison.Ordinal)) {
+        foreach (string whole in WholeAlternatives(code))
+          StandIn(world, whole, block);
+        continue;
+      }
       string? key = ingredient["storeWildCard"].AsString();
       if (!code.Contains('*')) {
         StandIn(world, code, block);
@@ -508,6 +545,22 @@ public static class BlockLaws {
           collectible.VariantStrict[key] = variant;
     }
   }
+
+  /// <summary>The alternatives of the any-of code <paramref name="code"/> (<c>@(game:a|game:b.*)</c>)
+  /// that are whole codes, unescaped, in the order it names them; empty for any other code.</summary>
+  internal static IEnumerable<string> WholeAlternatives(string code) =>
+    code.StartsWith("@(", StringComparison.Ordinal)
+      ? code[2..]
+        .TrimEnd(')')
+        .Split('|')
+        .Select(Regex.Unescape)
+        .Where(plain => PlainCode.IsMatch(plain))
+      : [];
+
+  private static readonly Regex PlainCode = new(
+    "^[a-z0-9_-]+:[a-z0-9_/-]+$",
+    RegexOptions.CultureInvariant
+  );
 
   private static CollectibleObject? StandIn(
     TestWorld world,
@@ -709,6 +762,20 @@ public static class BlockLaws {
         () => entity.GetBlockInfo(player, text)
       )
         ? text.ToString()
+        : null;
+    }
+
+    /// <summary>The text <see cref="Block.GetPlacedBlockInfo"/> gives <paramref name="player"/> at
+    /// <see cref="At"/>, or null when it throws or logs; the step is never a fault, since
+    /// <see cref="Info"/> judges the entity's read.</summary>
+    internal string? Placed(IPlayer player, string when) {
+      string? text = null;
+      return Step(
+        $"placed info {when}",
+        false,
+        () => text = Block.GetPlacedBlockInfo(_world.World, At, player)
+      )
+        ? text
         : null;
     }
 

@@ -8,13 +8,18 @@ namespace ExpandedLib.Industry.MechanicalPower;
 /// <summary>A node that drives a mechanical-energy run, such as an engine generator.</summary>
 public interface IMpEnergyProducer {
   /// <summary>Drive torque (N*m) applied at the run's current shaft speed <paramref name="speed"/>
-  /// (rad/s).</summary>
+  /// (rad/s). It must change no state: the run also calls it at trial speeds.</summary>
   float DriveTorque(float speed);
 
   /// <summary>Slope of <see cref="DriveTorque"/> against speed (N*m per rad/s) at
   /// <paramref name="speed"/> (rad/s); zero or negative. The implicit shaft step reads it; 0 by
   /// default.</summary>
   float DriveSlope(float speed) => 0f;
+
+  /// <summary>+1 when the producer drives its node forward, -1 when it drives it backward. An "mpshaft" run
+  /// passes <see cref="DriveTorque"/> and <see cref="DriveSlope"/> the node's speed taken in this sense and
+  /// applies the torque along it; an "mpenergy" run does not read it. +1 by default.</summary>
+  int DriveSense => 1;
 }
 
 /// <summary>A node that stores energy: a flywheel, or the small inherent inertia of a cast-iron
@@ -38,6 +43,15 @@ public interface IMpEnergyConsumer {
   /// <summary>Coulomb standing torque (N*m) this machine adds to the run while it turns, constant
   /// with speed. 0 by default.</summary>
   float StandingNm => 0f;
+}
+
+/// <summary>A consumer whose load pulses within a cycle, such as cams or a stroke: it gives the load averaged over a
+/// whole cycle, which the run reads to find the speed it is settling to.</summary>
+public interface IMpEnergyMeanLoad : IMpEnergyConsumer {
+  /// <summary>Resisting torque (N*m), zero or more, averaged over one whole cycle at node speed
+  /// <paramref name="speed"/> (rad/s, signed as for <see cref="IMpEnergyConsumer.LoadTorque"/>). Called once each
+  /// network step at the present speed; it must change no state.</summary>
+  float MeanLoadTorque(float speed);
 }
 
 /// <summary>A node that knows which way the run turns, since shaft speed itself is unsigned.</summary>
@@ -114,8 +128,13 @@ public interface IMpEnergyMeshes {
   /// keeps it and marks itself dirty.</summary>
   void SetMeshStrain(BlockFacing face, float strain);
 
+  /// <summary>Torque (N*m) at which the mesh on <paramref name="face"/> strips at once, whatever its strain; zero or
+  /// less to use <see cref="IMpEnergySegment.UltimateNm"/>. 0 by default.</summary>
+  float MeshUltimateNm(BlockFacing face) => 0f;
+
   /// <summary>Called each step while the mesh on <paramref name="face"/> is at strain 1 or its joint carries at least
-  /// <see cref="IMpEnergySegment.UltimateNm"/>, and shaft failure is on; the block entity strips the mesh.</summary>
+  /// its <see cref="MeshUltimateNm"/>, or the segment's <see cref="IMpEnergySegment.UltimateNm"/> when that is 0,
+  /// and shaft failure is on; the block entity strips the mesh.</summary>
   void Strip(BlockFacing face);
 }
 
@@ -162,6 +181,14 @@ public interface IMpEnergyLink {
   /// never negative; 0.8 of <see cref="CapNm"/> by default.</summary>
   float SlipTorque(float relativeSpeed) => 0.8f * CapNm;
 
+  /// <summary>Torque (N*m), at the input shaft and never negative, the link carries while it slips from the moment it
+  /// engages with its sides apart until they meet; <see cref="SlipTorque"/> by default.</summary>
+  /// <param name="relativeSpeed">rad/s, input side over output side taken to the input's speed.</param>
+  /// <param name="boundNm">N*m, 0 or more: the least rating on the path, reflected to the input shaft; infinity when nothing on the path is rated.</param>
+  /// <returns>N*m, 0 or more.</returns>
+  float CatchTorque(float relativeSpeed, float boundNm) =>
+    SlipTorque(relativeSpeed);
+
   /// <summary>True when a locked link must let go rather than carry the torque it is under: the torque would
   /// leave the input side running ahead of the output side in direction <paramref name="heading"/>. False by
   /// default.</summary>
@@ -172,7 +199,9 @@ public interface IMpEnergyLink {
   /// <summary>Called each step on every link of the run with whether the link is slipping with its input side
   /// behind the output side in a direction it <see cref="Freewheels"/>; does nothing by default.</summary>
   /// <param name="freewheeling">True while the link is overrunning, false when it is locked, open or slipping under load.</param>
-  void SetFreewheeling(bool freewheeling) { }
+  /// <param name="inputSpeed">Signed speed (rad/s) of the input port (<see cref="From"/>) in its own drawn sense; 0 when
+  /// the run holds no such node.</param>
+  void SetFreewheeling(bool freewheeling, float inputSpeed) { }
 
   /// <summary>Called once a step on every link of the run, engaged or not.</summary>
   /// <param name="dt">Step length in seconds.</param>
@@ -180,12 +209,24 @@ public interface IMpEnergyLink {
   /// <param name="slipPowerW">Power (W) the link dissipated slipping over the step; 0 while it was locked or open.</param>
   void Advance(float dt, float hours, float slipPowerW) { }
 
+  /// <summary>Called each step on every engaged link that is locked, after <see cref="Advance"/>; does nothing by default.</summary>
+  /// <param name="torqueNm">N*m, 0 or more, carried at the output port's own speed.</param>
+  /// <param name="fromDrives">True when the input side drives the output side, false when the output side drives the input.</param>
+  /// <param name="hours">In-game hours the step spans; 0 when the calendar is unavailable.</param>
+  void Carried(float torqueNm, bool fromDrives, float hours) { }
+
   /// <summary>True once the link is worn out and breaks when shaft failure is on. False by default.</summary>
   bool WornOut => false;
 
   /// <summary>Called when the run finds the link <see cref="WornOut"/> with shaft failure on; the block
   /// entity opens the link and drops it. Does nothing by default.</summary>
   void Break() { }
+}
+
+/// <summary>A block entity or behaviour that holds a changing set of links, read afresh each time the run is built, so one cell can hold several.</summary>
+public interface IMpEnergyLinkHolder {
+  /// <summary>The links the holder owns now, each once; a link the holder only records for the end that owns it is not listed. Empty when it holds none.</summary>
+  IEnumerable<IMpEnergyLink> Links { get; }
 }
 
 /// <summary>A block that will own links once placed, or a belt about to be strung to a cell, so the "mpshaft" network can try their joints before the block entity exists. A link may end at a key in another cell of the run.</summary>

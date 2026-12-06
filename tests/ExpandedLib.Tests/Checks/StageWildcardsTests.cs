@@ -124,6 +124,28 @@ public class StageWildcardsTests {
 
   [Fact]
   [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_h_an_any_of_code_without_storeAs_is_reported() =>
+    Assert.Equal(
+      [
+        "plantedstages:rig stage 1 @(game:a-.*|game:b): (h) an any-of code without storeAs",
+      ],
+      Findings(
+        "[]",
+        """[{ "type": "item", "code": "@(game:a-.*|game:b)", "quantity": 1 }]"""
+      )
+    );
+
+  [Fact]
+  public void An_any_of_code_with_storeAs_is_no_wildcard_and_needs_no_seed() =>
+    Assert.Empty(
+      Findings(
+        "[]",
+        """[{ "type": "item", "code": "@(game:a-.*|game:b)", "quantity": 1, "storeAs": "pick" }]"""
+      )
+    );
+
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
   public void Rule_b_a_star_over_orientation_and_metal_is_reported() =>
     Assert.Equal(
       [
@@ -238,6 +260,34 @@ public class StageWildcardsTests {
       Findings(
         "[]",
         """[{ "type": "item", "code": "game:metalplate-*", "storeWildCard": "metal", "quantity": 2 }, { "type": "item", "code": "game:rod-{metal}", "quantity": 1 }]"""
+      )
+    );
+
+  // Fails when the stored key is read from storeWildCard: {plate} is then stored by no earlier stage.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_e_a_key_stored_through_storeAs_is_not_reported() =>
+    Assert.DoesNotContain(
+      Findings(
+        "[]",
+        """[{ "type": "item", "code": "game:metalplate-*", "storeWildCard": "metal", "storeAs": "plate", "allowedVariants": ["iron"], "quantity": 2 }]""",
+        """[{ "type": "item", "code": "game:nails-{plate}", "quantity": 1 }]"""
+      ),
+      f => f.Contains("(e)")
+    );
+
+  // Fails when rule (b) reads storeAs: wood is no group of the pipe, so the report names no span.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_b_the_star_span_is_read_against_storeWildCard_not_storeAs() =>
+    Assert.Equal(
+      [
+        "plantedstages:rig stage 1 plantedstages:pipe-*: (b) * spans "
+          + "[metal, orientation], stores metal",
+      ],
+      Findings(
+        "[]",
+        """[{ "type": "block", "code": "plantedstages:pipe-*", "storeWildCard": "metal", "storeAs": "wood", "quantity": 2 }]"""
       )
     );
 

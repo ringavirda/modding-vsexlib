@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Helpers;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -139,6 +140,84 @@ public class TurningPartsTests {
     Assert.Equal(3f, corner.X, 4);
     Assert.Equal(-2f, corner.Y, 4);
     Assert.Equal(5f, corner.Z, 4);
+  }
+
+  private static float[] ToEast =>
+    ExCellFrames.Turn(BlockFacing.SOUTH, BlockFacing.EAST);
+
+  // Fails when Compose drops the frame.
+  [Fact]
+  public void A_frame_turns_the_part_onto_its_face() {
+    float[] m = TurningPartsRenderer.Compose(
+      new Vec3f(0f, 0f, 0f),
+      new Vec3f(0f, 0f, 0f),
+      new TurningPart(["Shaft"], Frame: ToEast),
+      0d
+    );
+
+    Vec3f p = Map(m, 0.5f, 0.5f, 1f);
+    Assert.Equal(1f, p.X, 4);
+    Assert.Equal(0.5f, p.Y, 4);
+    Assert.Equal(0.5f, p.Z, 4);
+
+    float[] turned = TurningPartsRenderer.Compose(
+      new Vec3f(0f, 0f, 0f),
+      new Vec3f(0f, 0f, 0f),
+      new TurningPart(["Shaft"], Frame: ToEast),
+      System.Math.PI / 2
+    );
+    Vec3f q = Map(turned, 0.5f, 1f, 1f);
+    Assert.Equal(1f, q.X, 4);
+    Assert.Equal(0.5f, q.Y, 4);
+    Assert.Equal(1f, q.Z, 4);
+  }
+
+  // Fails when Compose applies both the block rotation and the frame.
+  [Fact]
+  public void A_frame_stands_in_place_of_the_block_rotation() {
+    float[] m = TurningPartsRenderer.Compose(
+      new Vec3f(0f, 0f, 0f),
+      new Vec3f(0f, 90f, 0f),
+      new TurningPart(["Shaft"], Frame: ToEast),
+      0d
+    );
+
+    Vec3f p = Map(m, 0.5f, 0.5f, 1f);
+    Assert.Equal(1f, p.X, 4);
+    Assert.Equal(0.5f, p.Y, 4);
+    Assert.Equal(0.5f, p.Z, 4);
+  }
+
+  // Fails when the group key ignores the frame.
+  [Fact]
+  public void Parts_on_two_frames_draw_apart() {
+    using var world = TurningFixtures.NewWorld();
+    Block block = TurningFixtures.Define(
+      world,
+      "shaft",
+      TurningFixtures.ShaftPart
+    );
+    var a = TurningFixtures.Stand(world, block, Here);
+    var b = TurningFixtures.Stand(world, block, Here.AddCopy(1, 0, 0));
+    var c = TurningFixtures.Stand(world, block, Here.AddCopy(2, 0, 0));
+    var d = TurningFixtures.Stand(world, block, Here.AddCopy(3, 0, 0));
+    TurningFixtures
+      .Behavior(a)
+      .UseParts([new TurningPart(["Shaft"], Frame: ToEast)]);
+    TurningFixtures
+      .Behavior(b)
+      .UseParts([
+        new TurningPart(
+          ["Shaft"],
+          Frame: ExCellFrames.Turn(BlockFacing.SOUTH, BlockFacing.WEST)
+        ),
+      ]);
+    TurningFixtures.Behavior(c).UseParts([new TurningPart(["Shaft"])]);
+    TurningFixtures.Behavior(d).UseParts([new TurningPart(["Shaft"])]);
+
+    var groups = TurningPartsRenderer.For(world.ClientApi).Groups;
+    Assert.Equal(3, groups.Count);
+    Assert.Contains(groups, g => g.Instances.Count == 2);
   }
 
   // Fails when the group key holds the block code, so blocks that share a shape draw apart.
@@ -311,6 +390,36 @@ public class TurningPartsTests {
       2 * System.Math.PI - 1.0,
       TurningFixtures.Behavior(twin).AngleRad(0),
       4
+    );
+  }
+
+  // Fails when the unwrapped angle is folded, loses its sign, or reads a server cell or an empty slot as a turn.
+  [Fact]
+  public void NodeAngleRad_is_signed_and_unwrapped() {
+    using var world = TurningFixtures.NewWorld();
+    Block block = TurningFixtures.Define(
+      world,
+      "shaft",
+      TurningFixtures.ShaftPart
+    );
+    var twin = TurningFixtures.Stand(world, block, Here);
+    TurningFixtures.NameRun(twin, Anchor, 2f);
+    TurningFixtures
+      .Angles(world)
+      .Receive(
+        TurningFixtures.Packet(Anchor, -1.0 - 4 * System.Math.PI, 0f),
+        0
+      );
+
+    Assert.Equal(
+      2 * (-1.0 - 4 * System.Math.PI),
+      TurningFixtures.Behavior(twin).NodeAngleRad(0),
+      4
+    );
+    Assert.Equal(0d, TurningFixtures.Behavior(twin).NodeAngleRad(3));
+    Assert.Equal(
+      0d,
+      twin.Server.GetBehavior<BEBehaviorTurningParts>()!.NodeAngleRad(0)
     );
   }
 

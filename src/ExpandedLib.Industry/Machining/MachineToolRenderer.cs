@@ -17,6 +17,20 @@ internal static class MachineToolRenderer {
       mesher.AddMeshData(mesh, transform);
   }
 
+  internal static void AddCarrier(
+    ICoreClientAPI capi,
+    ITerrainMeshPool mesher,
+    ITesselatorAPI tesselator,
+    string? carrier,
+    float[] transform
+  ) {
+    if (
+      carrier is not null
+      && CarrierMesh(capi, tesselator, carrier) is { } mesh
+    )
+      mesher.AddMeshData(mesh, transform);
+  }
+
   /// <summary>Whether a machine of <paramref name="kind"/> draws its mounted piece through a
   /// <see cref="MountedPieceRenderer"/>: its kind declares a spindle.</summary>
   internal static bool TakesRenderer(MachineKind? kind) =>
@@ -25,7 +39,8 @@ internal static class MachineToolRenderer {
   /// <summary>Whether a machine of <paramref name="kind"/> adds its mounted piece to the chunk mesh.</summary>
   internal static bool DrawsInChunk(MachineKind? kind) => !TakesRenderer(kind);
 
-  /// <summary>The piece's item mesh in its own unit cell, cached per item code; null when it cannot be tesselated.</summary>
+  /// <summary>The piece's mesh in its own unit cell with its textures on the block atlas, cached per item code; null when
+  /// it cannot be tesselated.</summary>
   internal static MeshData? PieceMesh(
     ICoreClientAPI capi,
     ITesselatorAPI tesselator,
@@ -34,15 +49,60 @@ internal static class MachineToolRenderer {
     ExMeshCache.GetOrCreate(
       capi,
       "machinepiece|" + piece.Collectible.Code,
-      () => Build(tesselator, piece)
+      () => Build(capi, tesselator, piece)
     );
 
-  private static MeshData? Build(ITesselatorAPI tesselator, ItemStack piece) {
-    MeshData mesh;
+  /// <summary>A carrier's shape mesh with the shape's own textures, cached per shape location; null, after one
+  /// logged warning, when the shape does not resolve.</summary>
+  /// <param name="carrier">Shape asset location, as in <see cref="MachineMount.Carrier"/>.</param>
+  internal static MeshData? CarrierMesh(
+    ICoreClientAPI capi,
+    ITesselatorAPI tesselator,
+    string carrier
+  ) =>
+    ExMeshCache.GetOrCreate(
+      capi,
+      "machinecarrier|" + carrier,
+      () => BuildCarrier(capi, tesselator, carrier)
+    );
+
+  private static MeshData? BuildCarrier(
+    ICoreClientAPI capi,
+    ITesselatorAPI tesselator,
+    string carrier
+  ) {
+    var location = new AssetLocation(carrier);
+    Shape? shape = ExMeshCache.LoadShape(
+      capi,
+      location
+        .Clone()
+        .WithPathPrefixOnce("shapes/")
+        .WithPathAppendixOnce(".json")
+    );
+    if (shape is null) {
+      capi.Logger.Warning(
+        "Machine mount carrier shape '{0}' did not resolve; it is not drawn.",
+        carrier
+      );
+      return null;
+    }
+    tesselator.TesselateShape(
+      "machinecarrier " + carrier,
+      shape,
+      out MeshData mesh,
+      new ShapeTextureSource(capi, shape, carrier)
+    );
+    return mesh;
+  }
+
+  private static MeshData? Build(
+    ICoreClientAPI capi,
+    ITesselatorAPI tesselator,
+    ItemStack piece
+  ) {
     if (piece.Class == EnumItemClass.Item)
-      tesselator.TesselateItem(piece.Item, out mesh);
-    else
-      tesselator.TesselateBlock(piece.Block, out mesh);
+      return ExChunkMesh.OfItem(capi, tesselator, piece.Item);
+    tesselator.TesselateBlock(piece.Block, out MeshData mesh);
     return mesh;
   }
 }

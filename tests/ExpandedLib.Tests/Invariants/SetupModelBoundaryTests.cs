@@ -60,7 +60,7 @@ public class SetupModelBoundaryTests {
     );
     Assert.Contains(
       "references ExpandedLib.Setups",
-      SetupModelTies(typeof(SetupScene).Assembly)
+      SetupModelTies(typeof(TestPlayer).Assembly)
     );
     Assert.Empty(SetupModelTies(typeof(ExpandedLibModSystem).Assembly));
   }

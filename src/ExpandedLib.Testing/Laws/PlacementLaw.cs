@@ -18,7 +18,7 @@ public static class PlacementLaw {
 
   /// <summary>Where the player stands, as a step from the target cell: the four horizontal sides,
   /// then above and below.</summary>
-  private static readonly (string Where, Vec3d Eye)[] Stands =
+  internal static readonly (string Where, Vec3d Eye)[] Stands =
   [
     ("from the north", new Vec3d(0.5, 0.5, -3.5)),
     ("from the east", new Vec3d(4.5, 0.5, 0.5)),
@@ -82,29 +82,11 @@ public static class PlacementLaw {
           foreach (BlockFacing face in BlockFacing.ALLFACES) {
             cases++;
             BlockPos at = sites.Next();
-            player.Entity.Pos.SetPos(at.X + eye.X, at.Y + eye.Y, at.Z + eye.Z);
             string against = $"{where} against its {face.Code} face";
             string failure = "";
             bool went;
             try {
-              BlockSelection aim = new() {
-                Position = at.Copy(),
-                Face = face,
-                HitPosition = new Vec3d(
-                  0.5 + 0.5 * face.Normali.X,
-                  0.5 + 0.5 * face.Normali.Y,
-                  0.5 + 0.5 * face.Normali.Z
-                ),
-              };
-              went = HandAssemblySpec.Of(held) is { } spec
-                ? PlaceByHand(world, player, held, spec, aim, out failure)
-                : held.TryPlaceBlock(
-                  world.World,
-                  player.Player,
-                  new ItemStack(held),
-                  aim,
-                  ref failure
-                );
+              went = PlaceAt(world, player, held, at, eye, face, out failure);
             } catch (Exception e) {
               findings.Add(
                 $"{held.Code} placed {against} threw {BlockLaws.Describe(e)}"
@@ -164,6 +146,43 @@ public static class PlacementLaw {
       }
     }
     return new BlockLaws.Law(Name, blocks, cases, findings);
+  }
+
+  /// <summary>Places <paramref name="held"/> as <paramref name="player"/> would from
+  /// <paramref name="eye"/>, a step from <paramref name="at"/>, aimed at the centre of
+  /// <paramref name="face"/> of the cell <paramref name="at"/>: by hand where the block is
+  /// assembled by hand, else through <see cref="Block.TryPlaceBlock"/>.</summary>
+  /// <param name="failure">The refusal's code, or empty when the block went down.</param>
+  /// <returns>Whether the block was placed.</returns>
+  internal static bool PlaceAt(
+    TestWorld world,
+    TestPlayer player,
+    Block held,
+    BlockPos at,
+    Vec3d eye,
+    BlockFacing face,
+    out string failure
+  ) {
+    failure = "";
+    player.Entity.Pos.SetPos(at.X + eye.X, at.Y + eye.Y, at.Z + eye.Z);
+    BlockSelection aim = new() {
+      Position = at.Copy(),
+      Face = face,
+      HitPosition = new Vec3d(
+        0.5 + 0.5 * face.Normali.X,
+        0.5 + 0.5 * face.Normali.Y,
+        0.5 + 0.5 * face.Normali.Z
+      ),
+    };
+    return HandAssemblySpec.Of(held) is { } spec
+      ? PlaceByHand(world, player, held, spec, aim, out failure)
+      : held.TryPlaceBlock(
+        world.World,
+        player.Player,
+        new ItemStack(held),
+        aim,
+        ref failure
+      );
   }
 
   /// <summary>Fixes <paramref name="held"/> at the aim through the server's handler with its tool in

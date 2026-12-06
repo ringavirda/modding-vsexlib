@@ -357,6 +357,98 @@ internal static class ViewGates {
       }
   }
 
+  /// <summary>The depth an inventory slot grid draws its stacks at, and the depth of the slot background drawn
+  /// before them, which hides any part of a stack behind it.</summary>
+  internal const double SlotStackDepth = 90;
+
+  internal const double SlotBackgroundDepth = 50;
+
+  /// <summary>The largest GUI scale the game's settings offer outside developer mode.</summary>
+  internal const double LargestGuiScale = 2;
+
+  /// <summary>The least share of a stack's drawn slot area that G19 holds in front of the slot background.</summary>
+  internal const double SlotDepthFloor = 0.98;
+
+  /// <summary>G19 slot.depth of <paramref name="group"/>: the share of its drawn area in the slot whose nearest
+  /// face lies in front of the slot background, at the largest GUI scale, where the game's push of the gui origin
+  /// along z is deepest.</summary>
+  /// <returns>A reading that passes at or above <see cref="SlotDepthFloor"/>; a group that draws no area in the
+  /// slot reads 0.</returns>
+  internal static GateReading SlotDepth(ViewGroup group) {
+    double share = FrontShare(group, LargestGuiScale);
+    return new GateReading(
+      "G19",
+      "slot.depth",
+      "gui",
+      share,
+      SlotDepthFloor,
+      1,
+      null,
+      share >= SlotDepthFloor,
+      $"{Fmt(share)} of the slot area in front of the slot background, below {Fmt(SlotDepthFloor)}"
+    );
+  }
+
+  // The share of the sampled slot area whose nearest drawn face lies in front of the slot background.
+  private static double FrontShare(ViewGroup group, double guiScale) {
+    Mat4 m = ViewMatrices.Slot(
+      group.Gui,
+      group.IsBlock,
+      guiScale,
+      0,
+      0,
+      SlotStackDepth
+    );
+    var nearest = new Dictionary<(int, int), double>();
+    for (int e = 0; e < group.Box.Drawn.Count; e++)
+      for (int f = 0; f < 6; f++) {
+        if (!group.Box.Faces[e][f])
+          continue;
+        Vec3d[] q = FaceCorners[f]
+          .Select(i => m.Apply(group.Box.Drawn[e][i] / 16))
+          .ToArray();
+        Nearest(nearest, q[0], q[1], q[2]);
+        Nearest(nearest, q[0], q[2], q[3]);
+      }
+    return nearest.Count == 0
+      ? 0
+      : nearest.Values.Count(z => z > SlotBackgroundDepth)
+        / (double)nearest.Count;
+  }
+
+  // Records, for each sample the triangle covers, the largest depth found there.
+  private static void Nearest(
+    Dictionary<(int, int), double> nearest,
+    Vec3d a,
+    Vec3d b,
+    Vec3d c
+  ) {
+    double area = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
+    if (area == 0)
+      return;
+    int x0 = (int)
+      Math.Ceiling(Math.Min(a.X, Math.Min(b.X, c.X)) * FaceSamples - 0.5);
+    int x1 = (int)
+      Math.Floor(Math.Max(a.X, Math.Max(b.X, c.X)) * FaceSamples - 0.5);
+    int y0 = (int)
+      Math.Ceiling(Math.Min(a.Y, Math.Min(b.Y, c.Y)) * FaceSamples - 0.5);
+    int y1 = (int)
+      Math.Floor(Math.Max(a.Y, Math.Max(b.Y, c.Y)) * FaceSamples - 0.5);
+    for (int i = x0; i <= x1; i++)
+      for (int j = y0; j <= y1; j++) {
+        double x = (i + 0.5) / FaceSamples,
+          y = (j + 0.5) / FaceSamples;
+        double u = ((b.X - x) * (c.Y - y) - (c.X - x) * (b.Y - y)) / area;
+        double v = ((c.X - x) * (a.Y - y) - (a.X - x) * (c.Y - y)) / area;
+        if (u < 0 || v < 0 || u + v > 1)
+          continue;
+        double z = u * a.Z + v * b.Z + (1 - u - v) * c.Z;
+        nearest[(i, j)] = nearest.TryGetValue((i, j), out double seen)
+          ? Math.Max(seen, z)
+          : z;
+      }
+  }
+
   /// <summary>G5 and G6 of <paramref name="group"/> on the ground, at no yaw and no scale jitter.</summary>
   internal static GroundMetrics Ground(ViewGroup group) {
     ModelTransform tf = group.Ground;
@@ -778,6 +870,23 @@ internal static class ViewGates {
     );
   }
 
+  /// <summary>How far the shape's +Y points up in the slot and on the ground.</summary>
+  /// <param name="group">The group to measure, whose Gui and Ground transforms are read.</param>
+  /// <returns>The vertical component, from -1 to 1, of the unit vector the transform makes of +Y: positive up in the slot
+  /// view (pixel rows grow downward) and on the ground, in each view after its scale and rotation.</returns>
+  internal static (double Gui, double Ground) UpFace(ViewGroup group) {
+    Mat4 slot = ViewMatrices.Slot(group.Gui, group.IsBlock);
+    Vec3d from = slot.Apply(new Vec3d(0, 0, 0));
+    Vec3d to = slot.Apply(new Vec3d(0, 1, 0));
+    double length = Math.Sqrt(
+      Math.Pow(to.X - from.X, 2)
+        + Math.Pow(to.Y - from.Y, 2)
+        + Math.Pow(to.Z - from.Z, 2)
+    );
+    double gui = (from.Y - to.Y) / length;
+    return (gui, GroundTurn(group.Ground).Apply(new Vec3d(0, 1, 0)).Y);
+  }
+
   /// <summary>The ground transform's rotation alone, which stands the box on the ground.</summary>
   private static Mat4 GroundTurn(ModelTransform tf) =>
     Mat4
@@ -787,6 +896,10 @@ internal static class ViewGates {
 
   private const double FlatTolerance = 0.5;
   private const double UprightDegrees = 1;
+
+  /// <summary>The farthest, in voxels, that the point the right hand closes on may lie from a declared
+  /// <c>itemViews.grip</c> (G14).</summary>
+  internal const double HandGripVoxels = 0.5;
 
   /// <summary>The least elevation in degrees at which a handle-held item carries its declared tip; the iron chisel's is 25 and the generic iron knife's 32.</summary>
   internal const double TipElevationDegrees = 20;
@@ -805,16 +918,16 @@ internal static class ViewGates {
   /// <summary>The farthest, in voxels, that a left grip may lie from the left anchor (G17).</summary>
   internal const double LeftGripVoxels = 0.5;
 
-  /// <summary>The rules G4 ground.flat, G9 hand.floor, G11 clips, G12 catalogue, G14 hand.tip, G15 hand.sheet, G16 hand.up, G17 hand.left and G18 hand.hidden of <paramref name="group"/>. They hold for every
+  /// <summary>The rules G4 ground.flat, G9 hand.floor, G11 clips, G12 catalogue, G14 hand.tip, G15 hand.sheet, G16 hand.up, G17 hand.left, G18 hand.hidden and G19 slot.depth of <paramref name="group"/>. They hold for every
   /// collectible whatever vanilla does and are not banded.</summary>
   /// <param name="world">The world the group comes from.</param>
   /// <param name="group">The group to judge.</param>
   /// <param name="catalogue">The design pages' sizes; null leaves G12 out.</param>
-  /// <returns>G4 on the ground, G9 in third and first person, G11, G14 when the group's collectible declares an
+  /// <returns>G4 on the ground, G19 in the slot, G9 in third and first person, G11, G14 when the group's collectible declares an
   /// <c>itemViews.tip</c>, G17 in third person when the group's collectible declares <c>itemViews.grips</c> or is a long item held in one of the long carries, G15 in third and first person when the group's box is a sheet, G16 in third and first person
   /// when the group is a block with a hand transform of its own (one with the rotation of <see cref="ModelTransform.BlockDefaultTp"/> is the game's hold for a block that
   /// authors none, rescaled and moved by the item views, and is not judged; a block with a vanilla twin may tilt as far as the twin's own hold plus 10%), and G12 when a row of <paramref name="catalogue"/> names one of the group's codes, each
-  /// with its pass or failure. A group that declares <c>itemViews.held: "hidden"</c> is judged on G4, G11, G12 and G18 alone: G18 hand.hidden holds when its
+  /// with its pass or failure. A group that declares <c>itemViews.held: "hidden"</c> is judged on G4, G11, G12, G18 and G19 alone: G18 hand.hidden holds when its
   /// third-person and first-person hand transforms scale to nothing and its collectible names no held idle or ready clip.</returns>
   internal static IReadOnlyList<GateReading> Rules(
     TestWorld world,
@@ -862,6 +975,7 @@ internal static class ViewGates {
       );
     }
 
+    readings.Add(SlotDepth(group));
     if (group.Hidden) {
       readings.Add(Clips(world, group));
       readings.Add(Empty(group, false));
@@ -925,6 +1039,11 @@ internal static class ViewGates {
     bool held = group.IsLong;
     bool up = held || rise > min;
     bool handle = held || grip <= mid[0];
+    double miss = CollectibleViews.HandGripOf(group.Representative)
+      is { } declared
+      ? (new Vec3d(g[0], g[1], g[2]) - declared).Length()
+      : 0;
+    bool closed = held || miss <= HandGripVoxels;
     return new GateReading(
       "G14",
       "hand.tip",
@@ -933,8 +1052,10 @@ internal static class ViewGates {
       min,
       double.PositiveInfinity,
       null,
-      up && handle,
-      up
+      up && handle && closed,
+      up && handle
+          ? $"the hand closes {Fmt(miss)} voxels from the declared grip, above {Fmt(HandGripVoxels)}"
+        : up
           ? $"the grip at {Fmt(grip)} voxels is not in the handle half below {Fmt(mid[0])}"
         : rise > 0
           ? $"the tip end {Fmt(rise)} degrees above the grip end, below {Fmt(min)}"

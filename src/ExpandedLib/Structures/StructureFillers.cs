@@ -21,6 +21,11 @@ public readonly record struct FillerOffset(
   string? PortNetworkType = null,
   CellBoxes? Boxes = null
 ) {
+  /// <summary>Face letters from "neswud", in the north frame, naming the faces other blocks may attach to,
+  /// or null to let <see cref="AllowAttach"/> decide all six. Empty means no face attaches; a set value
+  /// wins over <see cref="AllowAttach"/>.</summary>
+  public string? AttachFaces { get; init; }
+
   /// <summary>The cell without box data, as built before <see cref="Boxes"/> existed.</summary>
   public FillerOffset(
     Vec3i offset,
@@ -69,7 +74,11 @@ public readonly record struct FillerCell(
   FillerBehavior[]? Behaviors = null,
   string? PortFace = null,
   string? PortNetworkType = null
-);
+) {
+  /// <summary>Face letters from "neswud", in the world frame, naming the faces other blocks may attach to,
+  /// or null to let <see cref="AllowAttach"/> decide all six. Empty means no face attaches.</summary>
+  public string? AttachFaces { get; init; }
+}
 
 /// <summary>
 /// Helpers for the invisible mega-block footprint system. A mega-block occupies one grid cell but
@@ -116,7 +125,11 @@ public static class StructureFillers {
           entry["portFace"].AsString(),
           entry["portNetwork"].AsString(),
           CellBoxes.Read(entry)
-        )
+        ) {
+          AttachFaces = entry["attachFaces"].Exists
+            ? entry["attachFaces"].AsString("")
+            : null,
+        }
       );
     }
     return result;
@@ -201,7 +214,12 @@ public static class StructureFillers {
             ? null
             : ExOrientation.RotateSideWord(off.PortFace, angle),
           off.PortNetworkType
-        )
+        ) {
+          AttachFaces =
+            off.AttachFaces == null
+              ? null
+              : ExOrientation.RotateFaceLetters(off.AttachFaces, angle),
+        }
       );
     }
     return cells;
@@ -271,11 +289,14 @@ public static class StructureFillers {
   public static bool CanPlace(
     IWorldAccessor world,
     IEnumerable<FillerCell> cells
-  ) => ResolveFiller(world) != null && Refusing(world, cells).Count == 0;
+  ) => ResolveFiller(world) != null && RefusingCells(world, cells).Count == 0;
 
-  /// <summary>The positions among <paramref name="cells"/> that are neither air nor replaceable by the filler;
-  /// every position when the filler block is not registered.</summary>
-  internal static List<BlockPos> Refusing(
+  /// <summary>The positions among <paramref name="cells"/> that are neither air nor replaceable by the filler
+  /// block, in the order of <paramref name="cells"/>; empty when every cell is free. Every position is returned
+  /// when the filler block is not registered.</summary>
+  /// <param name="world">The world whose blocks and filler registration are read.</param>
+  /// <param name="cells">The footprint cells to test.</param>
+  public static List<BlockPos> RefusingCells(
     IWorldAccessor world,
     IEnumerable<FillerCell> cells
   ) {
@@ -313,6 +334,7 @@ public static class StructureFillers {
       ) {
         be.Principal = principalPos.Copy();
         be.AllowAttach = cell.AllowAttach;
+        be.AttachFaces = cell.AttachFaces;
         be.CollisionBoxes = cell.CollisionBoxes;
         be.PortFace = cell.PortFace;
         be.PortNetworkType = cell.PortNetworkType;

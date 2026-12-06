@@ -41,6 +41,7 @@ internal sealed class SandStationScene {
 
   private readonly DummySlot _hotbar = new();
   private readonly List<string> _errors = [];
+  private readonly List<object[]> _errorArgs = [];
   private readonly Dictionary<(BlockFacing, Vec3i), LaunderCell> _launders = [];
 
   /// <summary>The launder cell's block entity: holds metal a station drains.</summary>
@@ -92,6 +93,9 @@ internal sealed class SandStationScene {
   public IPlayer Player { get; }
 
   public string? LastError => _errors.Count == 0 ? null : _errors[^1];
+
+  public object[]? LastErrorArgs =>
+    _errorArgs.Count == 0 ? null : _errorArgs[^1];
 
   public ItemStack? Held => _hotbar.Itemstack;
 
@@ -153,6 +157,7 @@ internal sealed class SandStationScene {
     string mould = "open",
     int share = 0,
     string? cavityJson = null,
+    string? core = null,
     params string[] stations
   ) {
     stations = stations.Length == 0 ? [Station] : stations;
@@ -168,7 +173,9 @@ internal sealed class SandStationScene {
     string stationJson = string.Join(
       ",",
       stations.Select(s =>
-        $$"""{ "size": "{{s}}", "shape": "test:casting/{{type}}", "pieces": {{pieces}}, "mould": "{{mould}}", "share": {{share}}, "cavity": [{{cavity}}] }"""
+        $$"""{ "size": "{{s}}", "shape": "test:casting/{{type}}", "pieces": {{pieces}}, "mould": "{{mould}}", "share": {{share}}{{(
+          core == null ? "" : $", \"core\": \"{core}\""
+        )}}, "cavity": [{{cavity}}] }"""
       )
     );
     var attributes = JToken.Parse(
@@ -198,6 +205,7 @@ internal sealed class SandStationScene {
 
   public bool Interact(ItemStack? held) {
     _errors.Clear();
+    _errorArgs.Clear();
     _hotbar.Itemstack = held;
     return Entity.OnInteract(Player);
   }
@@ -263,7 +271,10 @@ internal sealed class SandStationScene {
           Arg.Any<object[]>()
         )
       )
-      .Do(ci => _errors.Add(ci.ArgAt<string>(0)));
+      .Do(ci => {
+        _errors.Add(ci.ArgAt<string>(0));
+        _errorArgs.Add(ci.ArgAt<object[]>(2));
+      });
     return player;
   }
 }

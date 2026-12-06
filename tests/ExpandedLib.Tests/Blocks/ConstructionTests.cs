@@ -80,6 +80,19 @@ public class ConstructionTests {
     Assert.False(behavior.StopsProductionWhenNotReady);
   }
 
+  // Fails when Build no longer emits paidTextures.
+  [Fact]
+  public void PaidTexture_writes_the_binding() {
+    JObject properties = new Definitions.ConstructionStages()
+      .PaidTexture("common", "common-{brick}")
+      .Build();
+
+    Assert.Equal(
+      "common-{brick}",
+      (string?)properties["paidTextures"]!["common"]
+    );
+  }
+
   #endregion
 
   #region ExRccSettings
@@ -307,6 +320,70 @@ public class ConstructionTests {
     Assert.Equal("iron", StoredMetal(site.Behavior));
   }
 
+  // Fails when LateInit leaves a saved stage past the table's end: the chunk load reads the tree
+  // before Initialize, which then throws drawing a stage that is not there, and so does the save.
+  [Fact]
+  public void A_saved_stage_past_the_last_loads_as_built_and_saves() {
+    var world = new TestWorld();
+    var be = new StubBlockEntity {
+      Block = TestBlocks.Configure(new Block(), "stub:shortened", 5003),
+      Pos = new BlockPos(0, 0, 0, 0),
+    };
+    be.Initialize(world.Api);
+    var behavior = new ExRightClickConstructable(be);
+    var saved = new TreeAttribute();
+    saved.SetInt("currentStage", 9);
+
+    behavior.FromTreeAttributes(saved, world.World);
+    behavior.Initialize(
+      world.Api,
+      new JsonObject(
+        new Definitions.ConstructionStages()
+          .Stage(_ => { })
+          .Stage(s => s.AddElements("Frame"))
+          .Stage(s => s.AddElements("Rim"))
+          .Build()
+      )
+    );
+    var tree = new TreeAttribute();
+    behavior.ToTreeAttributes(tree);
+
+    Assert.Equal(2, behavior.CurrentCompletedStage);
+    Assert.True(behavior.IsComplete);
+    Assert.Equal(
+      ["Frame/*", "Rim/*"],
+      behavior.shape.SelectiveElements!.Order()
+    );
+    Assert.Equal(2, tree.GetInt("currentStage", -1));
+    world.Log.Expect(
+      EnumLogType.Warning,
+      "saved stage 9 is past the last stage 2"
+    );
+  }
+
+  // Fails when FromTreeAttributes keeps a stage outside the bound table: 9 then throws on the save,
+  // and -1 reads as no stage at all.
+  [Theory]
+  [InlineData(9, 3)]
+  [InlineData(-1, 0)]
+  public void A_tree_read_after_Initialize_keeps_the_stage_inside_the_table(
+    int stored,
+    int read
+  ) {
+    Site site = Metalwork();
+    var tree = new TreeAttribute();
+    tree.SetInt("currentStage", stored);
+
+    site.Behavior.FromTreeAttributes(tree, site.World.World);
+    var saved = new TreeAttribute();
+    site.Behavior.ToTreeAttributes(saved);
+
+    Assert.Equal(read, site.Behavior.CurrentCompletedStage);
+    Assert.Equal(read, saved.GetInt("currentStage", -2));
+    if (stored > read)
+      site.World.Log.Expect(EnumLogType.Warning, "past the last stage");
+  }
+
   // Fails when the behaviour writes other keys than the ones the game's construction reads.
   [Fact]
   public void The_tree_the_behaviour_writes_holds_the_games_keys() {
@@ -327,11 +404,9 @@ public class ConstructionTests {
     );
   }
 
-  // Fails when the payment plays nothing, or plays the sound once per slot paid from: a stage paid
-  // with a block from two slots plays that block's place sound once.
-  [Fact]
-  public void A_stage_paid_with_a_block_plays_its_place_sound_once_at_the_block() {
-    var world = new TestWorld();
+  // A stub block entity at (3, 4, 5) whose second stage takes two planks, paid by a survival player
+  // holding one in each of two slots; returns the player after the payment.
+  internal static TestPlayer PayPlanks(TestWorld world) {
     var plank = TestBlocks.Configure(new Block(), "game:plank-oak", 6001);
     plank.Sounds = new BlockSounds();
 #if GAME_GE_1_22
@@ -374,6 +449,16 @@ public class ConstructionTests {
     );
 
     Assert.Equal(1, behavior.CurrentCompletedStage);
+    return payer;
+  }
+
+  // Fails when the payment plays nothing, or plays the sound once per slot paid from: a stage paid
+  // with a block from two slots plays that block's place sound once.
+  [Fact]
+  public void A_stage_paid_with_a_block_plays_its_place_sound_once_at_the_block() {
+    var world = new TestWorld();
+    TestPlayer payer = PayPlanks(world);
+
     world
       .World.Received(1)
       .PlaySoundAt(
@@ -856,6 +941,87 @@ public class ConstructionTests {
 
     Assert.Equal(4, Planks(site, "game:plank-pine"));
     Assert.Equal(0, Planks(site, "game:plank-oak"));
+  }
+
+  // Stage 1 takes four fire or red bricks, read from the type group and stored as brick; stage 2
+  // returns four bricks of the stored colour.
+  private static Site Brickwork(
+    EnumGameMode mode = EnumGameMode.Survival,
+    bool ctrl = false
+  ) {
+    var world = new TestWorld();
+    foreach (string brick in new[] { "fire", "red" })
+      world.RegisterItem($"game:burnedbrick-{brick}").VariantStrict["type"] =
+        brick;
+    var be = new StubBlockEntity {
+      Block = TestBlocks.Configure(new Block(), "stub:storeas", 5003),
+      Pos = new BlockPos(0, 0, 0, 0),
+    };
+    be.Initialize(world.Api);
+    var behavior = new ExRightClickConstructable(be);
+    JObject properties = new Definitions.ConstructionStages()
+      .Stage(_ => { })
+      .Stage(s =>
+        s.Require(
+          "game:burnedbrick-*",
+          4,
+          storeWildCard: "type",
+          allowedVariants: ["red", "fire"],
+          storeAs: "brick"
+        )
+      )
+      .Stage(s => s.Returns("game:burnedbrick-{brick}", 4))
+      .Build();
+    behavior.Initialize(world.Api, new JsonObject(properties));
+    TestPlayer payer = world.Player();
+    payer.GameMode = mode;
+    payer.CtrlHeld = ctrl;
+    return new Site(world, behavior, payer);
+  }
+
+  private static Dictionary<string, string> Stored(
+    ExRightClickConstructable behavior
+  ) =>
+    (Dictionary<string, string>)
+      ReflectionHelpers.GetField(Rcc(behavior), "StoredWildCards")!;
+
+  // Fails when the paid variant is stored under storeWildCard instead of storeAs: "brick" is never
+  // stored, so the returned {brick} is not filled and no fire brick comes back.
+  [Fact]
+  public void StoreAs_StoresTheVariantUnderItsOwnKey() {
+    Site site = Brickwork();
+    Offer(site, "game:burnedbrick-fire 4");
+    Interact(site);
+
+    Assert.Equal(2, Interact(site));
+
+    Assert.Equal(4, Planks(site, "game:burnedbrick-fire"));
+    Assert.Equal(0, Planks(site, "game:burnedbrick-red"));
+  }
+
+  // Fails when the one-material rule reads the stack's variant under the stored key: "brick" is no
+  // variant group of a brick, so two colours are taken.
+  [Fact]
+  public void StoreAs_RefusesTwoVariantsOfTheGroupItReads() {
+    Site site = Brickwork();
+    Offer(site, "game:burnedbrick-fire 2", "game:burnedbrick-red 2");
+
+    Assert.Equal(0, Interact(site));
+    Assert.Equal(4, Held(site));
+    Assert.Empty(Stored(site.Behavior));
+  }
+
+  // Fails when a creative Ctrl build seeds the first allowed variant under storeWildCard instead of
+  // storeAs: "type" is stored and "brick" is not.
+  [Fact]
+  public void StoreAs_SeedsTheCreativeBuildUnderItsOwnKey() {
+    Site site = Brickwork(EnumGameMode.Creative, ctrl: true);
+    Offer(site, "game:burnedbrick-fire 1");
+
+    Assert.Equal(1, Interact(site));
+
+    Assert.Equal("red", Stored(site.Behavior)["brick"]);
+    Assert.False(Stored(site.Behavior).ContainsKey("type"));
   }
 
   #endregion

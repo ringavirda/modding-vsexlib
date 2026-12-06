@@ -418,7 +418,7 @@ public class ExItemDefTests {
     ["HandbookPage(String)"] =
       "the guide line is written for blocks only: HandbookSections reads the page of a block",
     // Hand assembly is placing a block.
-    ["HandAssembly(String,String,Int32,String,Int32)"] =
+    ["HandAssembly(String,String,Int32,String,Int32,String)"] =
       "hand assembly is a block placement behaviour: items are not placed",
     // BlockType-only fields (verified absent from CollectibleType/ItemType).
     ["Material(EnumBlockMaterial)"] =
@@ -431,6 +431,16 @@ public class ExItemDefTests {
       "BlockType-only field, absent from CollectibleType/ItemType",
     ["MiningTier(Int32)"] =
       "requiredMiningTier; an item's ToolTier is a different, unmirrored concept",
+    ["SoundsFromMaterial()"] =
+      "BlockType-only field: Sounds is absent from CollectibleType/ItemType",
+    ["SoundsFromMaterial(String)"] =
+      "BlockType-only field: Sounds is absent from CollectibleType/ItemType",
+    ["SoundsFromMaterial(String,Boolean)"] =
+      "BlockType-only field: Sounds is absent from CollectibleType/ItemType",
+    ["ParticleTexture(String)"] =
+      "a placed block's break particles, named by one of the block's texture keys",
+    ["ParticleTexture(String,String)"] =
+      "a placed block's break particles, added under every texturesByType entry",
     ["LightAbsorption(Int32)"] =
       "BlockType-only field, absent from CollectibleType/ItemType",
     ["NoDrops()"] =
@@ -539,6 +549,8 @@ public class ExItemDefTests {
       "the tip names a working end; the block builder's Views takes the kind and the rotation only",
     ["Views(ItemViewKind,String,Vec3d)"] =
       "the tip names a working end; the block builder's Views takes the kind and the rotation only",
+    ["HandGrip(Vec3d)"] =
+      "the point a one-handed tool is held by; a block is held whole",
     ["GrindingProps(Object)"] =
       "the quern grinding recipe; blocks are never ground",
   };

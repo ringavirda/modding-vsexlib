@@ -10,11 +10,30 @@ using Vintagestory.Client.NoObf;
 
 namespace ExpandedLib.Testing;
 
-/// <summary>The texture source every draw-layer tesselation reads: it answers each key with the
-/// same rectangle and records the keys asked.</summary>
+/// <summary>The texture source every draw-layer tesselation reads: it answers each key with a
+/// rectangle of its own on its atlas, in the order the keys are first asked, and records the keys asked.</summary>
 internal sealed class DrawTextures : ITexPositionSource
 {
-  private readonly List<string> _keys = [];
+  /// <summary>The texture id of the stand-in block atlas, the only atlas a chunk's pools take.</summary>
+  internal const int BlockAtlasId = 1;
+
+  /// <summary>The texture id of the stand-in item atlas.</summary>
+  internal const int ItemAtlasId = 2;
+
+  private readonly List<string> _keys;
+  private readonly Dictionary<string, int> _slots;
+  private readonly int _atlasId;
+
+  internal DrawTextures(
+    int atlasId = BlockAtlasId,
+    List<string>? keys = null,
+    Dictionary<string, int>? slots = null
+  )
+  {
+    _atlasId = atlasId;
+    _keys = keys ?? [];
+    _slots = slots ?? [];
+  }
 
   public Size2i AtlasSize { get; } = new(256, 256);
 
@@ -22,19 +41,26 @@ internal sealed class DrawTextures : ITexPositionSource
 
   internal void Clear() => _keys.Clear();
 
+  internal void Record(string key) => _keys.Add(key);
+
+  /// <summary>An item-atlas source recording into this source's keys.</summary>
+  internal DrawTextures OnItemAtlas() => new(ItemAtlasId, _keys, _slots);
+
   public TextureAtlasPosition this[string textureCode]
   {
     get
     {
-      _keys.Add(textureCode);
+      Record(textureCode);
+      if (!_slots.TryGetValue(textureCode, out int slot))
+        _slots[textureCode] = slot = _slots.Count;
       return new TextureAtlasPosition
       {
-        x1 = 0,
+        x1 = slot / 256f,
         y1 = 0,
-        x2 = 1f / 16,
+        x2 = slot / 256f + 1f / 16,
         y2 = 1f / 16,
         atlasNumber = 0,
-        atlasTextureId = 1,
+        atlasTextureId = _atlasId,
       };
     }
   }
@@ -43,7 +69,8 @@ internal sealed class DrawTextures : ITexPositionSource
 /// <summary>The game's own <see cref="ShapeTesselator"/>, built with no client, behind the
 /// <see cref="ITesselatorAPI"/> a block entity's <c>OnTesselation</c> receives. A call that would
 /// build the game's texture source or voxelize a texture is answered with the draw layer's texture
-/// source or refused with <see cref="NotSupportedException"/>.</summary>
+/// source or refused with <see cref="NotSupportedException"/>. An item's own textures answer on the
+/// item atlas, as the game's item texture source does.</summary>
 internal sealed class DrawTesselator : ITesselatorAPI
 {
   private readonly ShapeTesselator _inner = new(null!, new(), new(), new());
@@ -53,19 +80,36 @@ internal sealed class DrawTesselator : ITesselatorAPI
     System.Func<AssetLocation, UnloadableShape?> shapeOf
   ) => _shapeOf = shapeOf;
 
+  /// <summary>A tesselator that answers every shape the blocks name with the one shape in
+  /// <paramref name="shapeJson"/>, read from the text.</summary>
+  internal static ITesselatorAPI OfShapeJson(string shapeJson)
+  {
+    var shape = Newtonsoft.Json.JsonConvert.DeserializeObject<UnloadableShape>(
+      shapeJson
+    )!;
+    shape.ResolveReferences(new RecordingLogger(), "draw tesselator shape");
+    shape.Loaded = true;
+    return new DrawTesselator(_ => shape);
+  }
+
   internal DrawTextures Textures { get; } = new();
+
+  internal DrawTextures ItemTextures =>
+    _itemTextures ??= Textures.OnItemAtlas();
+
+  private DrawTextures? _itemTextures;
 
   public void TesselateBlock(Block block, out MeshData modeldata) =>
     Composite("block", block.Code, block.Shape, out modeldata, Textures);
 
   public void TesselateItem(Item item, out MeshData modeldata) =>
-    Composite("item", item.Code, item.Shape, out modeldata, Textures);
+    Composite("item", item.Code, item.Shape, out modeldata, ItemTextures);
 
   public void TesselateItem(
     Item item,
     CompositeShape forShape,
     out MeshData modeldata
-  ) => Composite("item", item.Code, forShape, out modeldata, Textures);
+  ) => Composite("item", item.Code, forShape, out modeldata, ItemTextures);
 
   public void TesselateItem(
     Item item,
@@ -116,7 +160,7 @@ internal sealed class DrawTesselator : ITesselatorAPI
       "collectible shape",
       shape,
       out modeldata,
-      Textures,
+      textureSourceCollectible is Item ? ItemTextures : Textures,
       meshRotationDeg,
       0,
       0,
@@ -205,7 +249,7 @@ internal sealed class DrawTesselator : ITesselatorAPI
   public ITexPositionSource GetTextureSource(
     Item item,
     bool returnNullWhenMissing = false
-  ) => Textures;
+  ) => ItemTextures;
 
   public ITexPositionSource GetTextureSource(
     Entity entity,

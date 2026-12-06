@@ -6,7 +6,7 @@ namespace ExpandedLib.Testing;
 
 /// <summary>
 /// Semantic comparison of an authored <c>ExBlockDef</c>'s emitted JSON against the hand-written
-/// blocktype JSON it replaces. Numbers compare type-agnostically; <c>multiblockStructure</c> and
+/// blocktype JSON it replaces. Integers and floats compare type-agnostically, a float at float precision; <c>multiblockStructure</c> and
 /// <c>fillerOffsets</c> compare as unordered cell sets.
 /// </summary>
 public static class DefinitionParity {
@@ -44,7 +44,9 @@ public static class DefinitionParity {
         foreach (JToken item in arr)
           normArr.Add(Normalize(null, item));
         return normArr;
-      case JValue { Type: JTokenType.Integer or JTokenType.Float } v:
+      case JValue { Type: JTokenType.Float } v:
+        return new JValue((double)(float)v.Value<double>());
+      case JValue { Type: JTokenType.Integer } v:
         return new JValue(v.Value<double>());
       default:
         return token.DeepClone();
@@ -86,6 +88,7 @@ public static class DefinitionParity {
           Y: (int)c["y"]!,
           Z: (int)c["z"]!,
           Attach: (bool?)c["allowAttach"] ?? false,
+          Faces: (string?)c["attachFaces"],
           Behaviors: c["behaviors"] is JArray b
             ? Normalize(null, b)
             : new JArray()
@@ -103,6 +106,8 @@ public static class DefinitionParity {
           ["y"] = c.Y,
           ["z"] = c.Z,
           ["allowAttach"] = c.Attach,
+          ["attachFaces"] =
+            c.Faces == null ? null : new string([.. c.Faces.Order()]),
           ["behaviors"] = c.Behaviors,
         }
       );

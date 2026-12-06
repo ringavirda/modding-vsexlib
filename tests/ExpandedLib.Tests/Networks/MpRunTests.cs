@@ -104,6 +104,26 @@ public class MpRunTests {
     Assert.Equal(1000f - 100f, reader.AvailableTorqueNm, 1);
   }
 
+  // Fails when the reading leaves the settling speed unset.
+  [Fact]
+  public void Read_CarriesTheSpeedItSettlesTo() {
+    var w = new TestWorld();
+    var net = Wire(
+      w,
+      (0, new FallingDrive()),
+      (1, new LoadNode { Load = 100f }),
+      (2, new LoadNode { Standing = 50f })
+    );
+    Seed(net, 0f);
+
+    for (int i = 0; i < 300; i++)
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
+
+    var reader = net.Read(Key(2));
+    Assert.Equal(8.5f, reader.SettlingSpeedRadS, 3);
+    Assert.Equal(reader.SpeedRadS, reader.SettlingSpeedRadS, 2);
+  }
+
   // Fails when the speed is read unsigned.
   [Fact]
   public void Read_ReversedRunKeepsItsSign() {
@@ -119,6 +139,42 @@ public class MpRunTests {
     var reading = MpRun.Read(w.Networks, Key(1));
     Assert.Equal(-3f, reading.SpeedRadS, 2);
     Assert.Equal(0f, reading.AvailableTorqueNm);
+  }
+
+  // Fails when the angle is folded into one turn, or reads 0, or loses the sign of a reversed run.
+  [Fact]
+  public void Read_AngleIsSignedAndUnwrapped() {
+    var w = new TestWorld();
+    w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
+    foreach (int x in new[] { 0, 1 })
+      w.PlaceNode(Cell(x), "mpshaft", "we");
+    var net = (MpShaftNetwork)w.NetworkAt(Cell(0))!;
+    Seed(net, -10f);
+
+    for (int i = 0; i < 10; i++)
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
+
+    double angle = MpRun.Read(w.Networks, Key(1)).AngleRad;
+    Assert.InRange(angle, -20.5, -19.5);
+    Assert.Equal(angle, MpRun.Read(w.Networks, Key(0)).AngleRad, 6);
+    Assert.Equal(0d, MpRunReading.None.AngleRad);
+  }
+
+  // Fails when the step count moves on a read, or does not move by one at each tick.
+  [Fact]
+  public void Read_StepMovesOnceEachTick() {
+    var w = new TestWorld();
+    var net = Wire(w, (0, new DriveNode()), (1, new LoadNode { Load = 100f }));
+    Seed(net, 0f);
+
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    long first = net.Read(Key(0)).Step;
+    long again = net.Read(Key(1)).Step;
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+
+    Assert.Equal(1L, first);
+    Assert.Equal(first, again);
+    Assert.Equal(2L, net.Read(Key(0)).Step);
   }
 
   // Fails when a node on no run, or a missing system, throws or reads anything but None.

@@ -39,11 +39,11 @@ public class MpLinkSlipTests {
 
     public int Sign => 1;
 
-    public float CapNm => 1e9f;
+    public float CapNm { get; set; } = 1e9f;
 
     public float Efficiency => 1f;
 
-    public bool Engaged => true;
+    public bool Engaged { get; set; } = true;
   }
 
   private sealed class CellMember : BEBehaviorNetworkMember {
@@ -82,6 +82,7 @@ public class MpLinkSlipTests {
   private static readonly BlockPos C = new(0, 0, 1);
   private static readonly BlockPos H = new(1, 0, 2);
   private static readonly BlockPos G = new(1, 0, 3);
+  private static readonly BlockPos E = new(0, 0, 2);
 
   private static int _ids = 9000;
 
@@ -142,6 +143,49 @@ public class MpLinkSlipTests {
       a1 - d1 > 10f,
       $"before A {a0} D {d0}; after 10 s at 1000 N*m A {a1} D {d1}; a slipping belt gives D about {d0 + 31.2f}"
     );
+  }
+
+  // A 1000 N*m drive at A through a size 1 belt into D, which resists 600 N*m running plus 600 N*m standing: locked,
+  // the pair stays at rest and the belt would carry the whole 1000 N*m against its 390 N*m grip.
+  private static (TestWorld World, Cell Driver) Overloaded() {
+    var w = NewWorld();
+    var a = new Cell(100f) { Drive = 1000f };
+    var d = new Anchor(600f);
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, d, new CellMember(d, "wn"));
+    var belt = new BEBehaviorMpBelt(host);
+    belt.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), 1, 1);
+    host.Behaviors.Add(belt);
+    for (int i = 0; i < 10; i++)
+      Tick(w);
+    return (w, a);
+  }
+
+  // Fails when the demand read is the torque the slipping belt carries (mutant: MpShaftNetwork.DemandNm returns
+  // CarriedNm), 312 N*m in place of the 1000 N*m the load asked of it.
+  [Fact]
+  public void A_belt_over_its_grip_reads_the_demand_not_its_slip() {
+    var (w, _) = Overloaded();
+
+    Assert.Equal(312f, Run(w).CarriedNm(F), 1f);
+    Assert.Equal(1000f, MpRun.DemandNm(w.Networks, F), 10f);
+    Assert.Equal(0f, MpRun.DemandNm(w.Networks, A));
+  }
+
+  // Fails when a belt that meets again keeps the demand it slipped at (mutant: no _demand.Remove where a link leaves
+  // _slipping in StepSplit, AdvanceLinks, TakeLines and the BuildJoints prune).
+  [Fact]
+  public void A_belt_that_relocks_drops_its_demand() {
+    var (w, a) = Overloaded();
+    a.Drive = 0f;
+
+    for (int i = 0; i < 60; i++)
+      Tick(w);
+
+    Assert.Equal(0f, SpeedAt(w, A), 0.01f);
+    Assert.Equal(0f, MpRun.DemandNm(w.Networks, F));
   }
 
   // Fails when a belt engaged at rest into a mismatched ring is not kept slipping once the run turns.
@@ -234,6 +278,70 @@ public class MpLinkSlipTests {
     public float StandingNm => load;
   }
 
+  private sealed class Idle(float standingNm)
+    : BlockEntity,
+      IMpEnergyStorage,
+      IMpEnergyConsumer {
+    public float Inertia => 100f;
+
+    public float LoadTorque(float speed) => 0f;
+
+    public float StandingNm => standingNm;
+  }
+
+  // A driver at A, a belt of the pulley size at F, three light cells, a disengaging coupling at H and a load at G, engaged after the driver side has run for two seconds.
+  private static (
+    TestWorld World,
+    Cell Driver,
+    BEBehaviorMpOverrun Coupling
+  ) Belted(int size) {
+    var w = NewWorld();
+    var a = new Cell(100f) { Drive = 100f };
+    var belt = new Host();
+    var d = new Cell(10f);
+    var c = new Cell(10f);
+    var e = new Cell(10f);
+    var coupled = new Host();
+    var g = new Idle(30f);
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, belt, new LinkMember(belt));
+    Put(w, D, d, new CellMember(d, "nw"));
+    Put(w, C, c, new CellMember(c, "es"));
+    Put(w, E, e, new CellMember(e, "ne"));
+    Put(w, H, coupled, new LinkMember(coupled));
+    Put(w, G, g, new CellMember(g, "n"));
+    var strap = new BEBehaviorMpBelt(belt);
+    strap.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), size, size);
+    belt.Behaviors.Add(strap);
+    var coupling = new BEBehaviorMpOverrun(coupled);
+    coupling.Connect(NodeKey.Port(H, 0), NodeKey.Port(H, 1));
+    coupled.Behaviors.Add(coupling);
+    coupling.Thrown = true;
+    for (int i = 0; i < 10; i++)
+      Tick(w);
+    coupling.Thrown = false;
+    return (w, a, coupling);
+  }
+
+  // Fails when the catch bound counts the belt's cap (the belt never slips), when every slipping link carries the catch (the belt carries 13.6 kN*m instead of 312 N*m), or when the belt does not relock as its sides meet.
+  [Fact]
+  public void A_belt_slipped_by_an_engage_relocks_when_its_sides_meet() {
+    var (w, _, coupling) = Belted(1);
+    bool slipped = false;
+    float lowest = float.MaxValue;
+
+    for (int i = 0; i < 40; i++) {
+      Tick(w);
+      slipped |= MathF.Abs(Run(w).CarriedNm(F) - 312f) < 1f;
+      lowest = MathF.Min(lowest, MathF.Min(SpeedAt(w, A), SpeedAt(w, G)));
+    }
+
+    Assert.True(slipped);
+    Assert.True(lowest >= -1e-3f);
+    Assert.Equal(SpeedAt(w, A), SpeedAt(w, D), 0.02f * SpeedAt(w, A) + 1e-3f);
+    Assert.Equal(SpeedAt(w, D), SpeedAt(w, G), 0.02f * SpeedAt(w, D) + 1e-3f);
+  }
+
   // Fails when the cap takes the large pulley's grip, or ignores the pulley the grip is on: the grip of the smaller pulley, taken to the driving shaft.
   [Theory]
   [InlineData(1, 2, 390f)]
@@ -241,6 +349,23 @@ public class MpLinkSlipTests {
   [InlineData(2, 2, 1300f)]
   public void Belt_CapByPulleySize(int from, int to, float cap) =>
     Assert.Equal(cap, MpBeltWear.CapNm(from, to), 2);
+
+  // Fails when the life follows the driving shaft's cap, so a belt strung from the 2 m pulley lives twice as long as one strung from the 1 m: it is the smaller-grip end's slip torque at that end's shaft (mutant: LifeJ back to SlipTorque * MpBeltRatedRadS * a day).
+  [Theory]
+  [InlineData(1, 2, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(2, 1, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(1, 1, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(2, 2, 0.8f * 1300f * 2f * 86400f)]
+  public void Belt_LifeIsTheSameInEitherStringingOrder(
+    int from,
+    int to,
+    float life
+  ) {
+    var part = new MpBeltWear();
+    part.Fit(from, to);
+
+    Assert.Equal(life, part.LifeJ, 1e-4f * life);
+  }
 
   // Fails when the belt's life is taken from another torque or speed than the slip torque at the rated speed, or from another span than one in-game day.
   [Fact]
@@ -452,5 +577,188 @@ public class MpLinkSlipTests {
     Assert.Equal(2f, MpBeltWear.PulleyDiameter(2));
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(3, 1));
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(1, 0));
+  }
+
+  // Fails when each run's anchor is seeded with drawn 1 again: the belt's producer side is then driven backward past the junction and the belt's sides are read in mixed frames, so it never relocks when they meet.
+  [Fact]
+  public void A_belt_slipped_by_a_catch_relocks_when_its_sides_meet() {
+    using var rig = new CouplingRig(200f, 2f, 100f, 2000f, 110f);
+    rig.Coupling.Thrown = true;
+    rig.Tick(5);
+    Assert.True(rig.Joined(CouplingRig.BeltHost));
+    rig.Coupling.Thrown = false;
+
+    bool slipped = false;
+    bool pendingRelock = false;
+    for (int step = 0; step < 150; step++) {
+      rig.Tick();
+      bool joined = rig.Joined(CouplingRig.BeltHost);
+      slipped |= !joined;
+      Assert.True(
+        joined || !pendingRelock,
+        $"step {step}: the belt's sides met a step ago and it still slips"
+      );
+      Assert.True(
+        rig.SpeedAt(CouplingRig.Producer) >= 0f,
+        $"step {step}: the producer reversed to {rig.SpeedAt(CouplingRig.Producer)}"
+      );
+      float side = rig.OwnSpeedAt(CouplingRig.BeltIn);
+      float other = rig.OwnSpeedAt(CouplingRig.BeltOut);
+      pendingRelock =
+        !joined
+        && MathF.Abs(side - other)
+          <= 0.01f * MathF.Max(MathF.Abs(side), MathF.Abs(other));
+    }
+
+    Assert.True(slipped);
+    Assert.True(rig.Joined(CouplingRig.BeltHost));
+  }
+
+  // Drives A alone to speed with the link apart, then leaves both sides free.
+  private static void SpinApart(TestWorld w, Cell a, float drive) {
+    a.Drive = drive;
+    for (int i = 0; i < 4; i++)
+      Tick(w);
+    a.Drive = 0f;
+  }
+
+  private static float Gap(TestWorld w) => SpeedAt(w, A) - SpeedAt(w, D);
+
+  // Ticks until the sides have met; the gap keeps its sign through every tick and ends within 1 % of the speed.
+  private static void AssertMeetsWithoutCrossing(TestWorld w, float start) {
+    Assert.NotEqual(0f, start);
+    for (int i = 0; i < 40; i++) {
+      Tick(w);
+      float gap = Gap(w);
+      Assert.True(
+        gap * start >= -1e-3f * start * start,
+        $"tick {i}: gap {gap} after starting at {start}"
+      );
+    }
+    float scale = MathF.Max(MathF.Abs(SpeedAt(w, A)), MathF.Abs(SpeedAt(w, D)));
+    Assert.True(MathF.Abs(Gap(w)) <= 0.01f * scale, $"gap {Gap(w)} of {scale}");
+  }
+
+  // Fails (mutation: step the full dt, skipping the split) when a belt's slip torque drives the slow side past the matched speed within one step.
+  [Fact]
+  public void Belt_MeetsWithoutCrossingInAStep() {
+    var w = NewWorld();
+    var a = new Cell(1f) { Drive = 1000f };
+    var d = new Cell(1f);
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, d, new CellMember(d, "wn"));
+    var belt = new BEBehaviorMpBelt(host);
+    belt.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), 1, 1);
+    host.Behaviors.Add(belt);
+    for (int i = 0; i < 3; i++)
+      Tick(w);
+    a.Drive = 0f;
+
+    AssertMeetsWithoutCrossing(w, Gap(w));
+  }
+
+  // Fails (mutation: step the full dt, skipping the split) when an overrunning coupling's driver passes its driven side within one step as it catches up.
+  [Fact]
+  public void Overrun_CatchingItsDriverMeetsWithoutCrossingInAStep() {
+    var w = NewWorld();
+    var a = new Cell(1f);
+    var d = new Cell(1f) { Drive = 50f };
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, d, new CellMember(d, "wn"));
+    var coupling = new BEBehaviorMpOverrun(host) { Thrown = true };
+    coupling.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1));
+    host.Behaviors.Add(coupling);
+    for (int i = 0; i < 4; i++)
+      Tick(w);
+    d.Drive = 0f;
+    a.Drive = 1000f;
+    coupling.Thrown = false;
+
+    AssertMeetsWithoutCrossing(w, Gap(w));
+  }
+
+  // Fails (mutation: skip MeetCatches and step the full dt, skipping the split) when a clutch thrown in with its sides apart carries the slow side past the matched speed within one step.
+  [Fact]
+  public void Clutch_ReEngagedApartMeetsWithoutCrossingInAStep() {
+    var w = NewWorld();
+    var a = new Cell(1f);
+    var d = new Cell(1f);
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, d, new CellMember(d, "wn"));
+    var clutch = new BEBehaviorMpClutch(host);
+    clutch.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), MpShaftSize.Line);
+    host.Behaviors.Add(clutch);
+    SpinApart(w, a, 50f);
+    clutch.Engaged = true;
+
+    AssertMeetsWithoutCrossing(w, Gap(w));
+  }
+
+  // Fails (mutation: skip MeetCatches and step the full dt, skipping the split) when a frame station's slipping link carries the slow side past the matched speed within one step.
+  [Fact]
+  public void Frame_SlippingLinkMeetsWithoutCrossingInAStep() {
+    var w = NewWorld();
+    var a = new Cell(1f);
+    var d = new Cell(1f);
+    var link = new FrameEntity { Engaged = false, CapNm = 300f };
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, link, new LinkMember(link));
+    Put(w, D, d, new CellMember(d, "wn"));
+    SpinApart(w, a, 50f);
+    link.Engaged = true;
+
+    AssertMeetsWithoutCrossing(w, Gap(w));
+  }
+
+  private sealed class RecordingLink : BlockEntity, IMpEnergyLink {
+    public bool Apart { get; set; } = true;
+
+    public double JoulesSlipped { get; private set; }
+
+    public NodeKey From => NodeKey.Port(Pos, 0);
+
+    public NodeKey To => NodeKey.Port(Pos, 1);
+
+    public float Ratio => 1f;
+
+    public int Sign => 1;
+
+    public float CapNm => 1e9f;
+
+    public float Efficiency => 1f;
+
+    public bool Engaged => !Apart;
+
+    public float SlipTorque(float relativeSpeed) => 400f;
+
+    public void Advance(float dt, float hours, float slipPowerW) =>
+      JoulesSlipped += slipPowerW * dt;
+  }
+
+  // Fails (mutation: count a met catch's slip power at its full catch torque, dropping the _met share in AdvanceLinks) when the slip power is counted over the whole step the sides met in: two free inertias lose 0.5*I1*I2/(I1+I2)*dw^2.
+  [Fact]
+  public void Slip_EnergyCountsOnlyUpToTheMeetingPoint() {
+    var w = NewWorld();
+    var a = new Cell(1f);
+    var d = new Cell(2f);
+    var link = new RecordingLink();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, link, new LinkMember(link));
+    Put(w, D, d, new CellMember(d, "wn"));
+    SpinApart(w, a, 50f);
+    float dw = SpeedAt(w, A);
+    link.Apart = false;
+
+    for (int i = 0; i < 20; i++)
+      Tick(w);
+
+    double lost = 0.5 * (1.0 * 2.0 / 3.0) * dw * dw;
+    Assert.Equal(lost, link.JoulesSlipped, lost * 0.05);
   }
 }

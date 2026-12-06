@@ -57,6 +57,9 @@ public abstract class BlockNetworkNode
 
     if (api.Side == EnumAppSide.Server)
       NetworkSystem = api.ModLoader.GetModSystem<BlockNetworkModSystem>();
+
+    if (api is ICoreClientAPI capi && this is IMegablockFootprint)
+      CollectibleBehaviorMegablockPreview.Attach(this, capi);
   }
 
   /// <summary>Adds this block's <see cref="Type"/> to <see cref="AllowedOrientations"/> when this
@@ -185,6 +188,14 @@ public abstract class BlockNetworkNode
       return false;
     }
 
+    if (
+      block != null
+      && !block.CanPlaceBlock(world, byPlayer, blockSel, ref failureCode)
+    ) {
+      _tempOrientationsStore.TryRemove((world, blockSel.Position), out _);
+      return false;
+    }
+
     if (block != null) {
       bool placedVariant = block.DoPlaceBlock(
         world,
@@ -235,6 +246,18 @@ public abstract class BlockNetworkNode
       return true;
     BlockBehaviorExNetworkPlacement.SendRefusal(byPlayer, failureCode);
     return false;
+  }
+
+  public override bool DoPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    ItemStack byItemStack
+  ) {
+    bool placed = base.DoPlaceBlock(world, byPlayer, blockSel, byItemStack);
+    if (placed && this is IFillerHost && HandAssemblySpec.Of(this) == null)
+      HandAssemblyMachineKeys.KeyAgainst(world, byPlayer, blockSel.Position);
+    return placed;
   }
 
   /// <summary>Stores the computed orientation choices on the block entity for wrench cycling, or falls back to a full recalculation.</summary>
@@ -610,9 +633,9 @@ public abstract class BlockNetworkNode
   private static bool IsFullCubeBox(Cuboidf b) =>
     b.X1 <= 0 && b.Y1 <= 0 && b.Z1 <= 0 && b.X2 >= 1 && b.Y2 >= 1 && b.Z2 >= 1;
 
-  /// <summary>Whether a wrench can rotate this block at <paramref name="pos"/>; false when only one orientation is valid.</summary>
+  /// <summary>Whether a wrench can rotate this block at <paramref name="pos"/>; false when only one orientation is valid, and always false for an <see cref="IFillerHost"/>, whose fillers a turn would leave behind.</summary>
   protected virtual bool CanWrenchRotate(IWorldAccessor world, BlockPos pos) =>
-    GetWrenchOrientations(world, pos).Length > 1;
+    this is not IFillerHost && GetWrenchOrientations(world, pos).Length > 1;
   #endregion
 
   #region Interaction help
@@ -639,7 +662,7 @@ public abstract class BlockNetworkNode
           ActionLangCode = ExlibLang.BlockhelpHandassemblyTakeoff,
           MouseButton = EnumMouseButton.Right,
           HotKeyCode = "shift",
-          Itemstacks = spec.ToolStacks(world),
+          Itemstacks = HandAssemblySpec.ToolStacks(world, spec.TakeOffTool),
         },
       ];
       if (
@@ -660,6 +683,20 @@ public abstract class BlockNetworkNode
             ActionLangCode = ExlibLang.BlockhelpHandassemblyCapoff,
             MouseButton = EnumMouseButton.Right,
             Itemstacks = ExItems.WrenchStacks(world),
+          }
+        );
+      if (
+        HandAssemblyServer.HoldsTool(
+          forPlayer.InventoryManager.ActiveHotbarSlot,
+          spec.Fastener
+        )
+      )
+        fixedHelp.Add(
+          new WorldInteraction {
+            ActionLangCode = ExlibLang.BlockhelpHandassemblyKey,
+            MouseButton = EnumMouseButton.Right,
+            HotKeyCode = "shift",
+            Itemstacks = HandAssemblySpec.ToolStacks(world, spec.Tool),
           }
         );
       return [.. fixedHelp];
@@ -742,7 +779,10 @@ public abstract class BlockNetworkNode
           );
           turned = row.Turned(box => box.RotatedCopy(rotX, rotY, rotZ, pivot));
         }
-        cellCache[$"{kvp.Key}-{orient}"] = new ControlBoxes.PlacedCell(turned);
+        cellCache[$"{kvp.Key}-{orient}"] = new ControlBoxes.PlacedCell(
+          turned,
+          BlockControls.HasParts(this)
+        );
       }
     }
   }
@@ -1066,6 +1106,17 @@ public abstract class BlockNetworkNode
       && BEBehaviorAssembled.At(world, pos)?.CapAt(face) != null
     );
 
+  bool INetworkMember.DrawnConnectorAt(
+    IBlockAccessor world,
+    BlockPos pos,
+    BlockFacing face
+  ) =>
+    ShapeConnectorAt(world, pos, face)
+    && !(
+      world.GetBlockEntity(pos) is INetworkNode node
+      && node.IsConnectionBroken()
+    );
+
   /// <summary>Position-aware connector test, answering <see cref="INetworkMember.HasConnectorAt"/>. Defaults to the position-less answer, <c>false</c> on a face a cap is fitted to (<see cref="BEBehaviorAssembled.CapAt"/>).</summary>
   public virtual bool HasConnectorAt(
     IBlockAccessor world,
@@ -1089,7 +1140,7 @@ public abstract class BlockNetworkNode
     Cuboidi attachmentArea
   ) => HasConnectorAt(blockFace);
 
-  /// <summary>Recomputes the valid orientations for the block at <paramref name="pos"/>, updates the block entity, and swaps it out when the current orientation has become invalid. A piece hand assembly fixed keeps its token and is left as it is.</summary>
+  /// <summary>Recomputes the valid orientations for the block at <paramref name="pos"/>, updates the block entity, and swaps it out when the current orientation has become invalid. A piece hand assembly fixed keeps its token and is left as it is, and so does an <see cref="IFillerHost"/>, which a neighbour scan would turn without moving its fillers.</summary>
   public virtual void RecalculateAndSyncOrientations(
     IWorldAccessor world,
     BlockPos pos
@@ -1105,6 +1156,8 @@ public abstract class BlockNetworkNode
     )
       return;
     if (BEBehaviorAssembled.At(world.BlockAccessor, pos)?.Fixed == true)
+      return;
+    if (netBlock is IFillerHost)
       return;
 
     string[] finalChoices = netBlock.ComputeValidOrientations(

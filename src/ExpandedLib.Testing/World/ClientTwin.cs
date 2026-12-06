@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Networks;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using NSubstitute.Core;
@@ -62,7 +63,8 @@ public sealed class ClientTwin {
 
   /// <summary>Advances the client frame clock <paramref name="n"/> frames of <paramref name="dt"/>
   /// seconds each: in every frame the captured client tick listeners whose interval has come due
-  /// fire, each with the seconds since it last fired, then the captured renderers fire in stage order.</summary>
+  /// fire, each with the seconds since it last fired, then the captured renderers fire in stage order, within a stage by
+  /// <see cref="IRenderer.RenderOrder"/> as the game orders them, and in registration order on a tie.</summary>
   /// <remarks>The clock belongs to the whole world, so the renderers and ticks of every twin stood in
   /// it advance together.</remarks>
   /// <param name="dt">Seconds per frame, above zero.</param>
@@ -251,6 +253,7 @@ public sealed partial class TestWorld {
               && (only == null || ReferenceEquals(r.Owner, only))
             )
             .OrderBy(r => r.Stage)
+            .ThenBy(r => r.Renderer.RenderOrder)
             .ToList()
         )
           renderer.OnRenderFrame(dt, stage);
@@ -345,7 +348,12 @@ public sealed partial class TestWorld {
     TextureAtlasPosition standIn = new DrawTextures()["atlas"];
     drawAtlas.Size.Returns(new DrawTextures().AtlasSize);
     drawAtlas.UnknownTexturePosition.Returns(standIn);
-    drawAtlas[Arg.Any<AssetLocation>()].Returns(standIn);
+    drawAtlas[Arg.Any<AssetLocation>()]
+      .Returns(ci =>
+      {
+        DrawTesselator.Textures.Record(ci.Arg<AssetLocation>().ToShortString());
+        return standIn;
+      });
     drawAtlas
       .GetOrInsertTexture(
         Arg.Any<AssetLocation>(),
@@ -445,6 +453,15 @@ public sealed partial class TestWorld {
       );
 #endif
     events
+      .RegisterGameTickListener(
+        Arg.Any<Action<float>>(),
+        Arg.Any<int>(),
+        Arg.Any<int>()
+      )
+      .Returns(ci =>
+        AddClientTick(ci.Arg<Action<float>>(), ci.ArgAt<int>(1), null)
+      );
+    events
       .When(x => x.UnregisterGameTickListener(Arg.Any<long>()))
       .Do(ci => _clientTicks.Remove(ci.Arg<long>()));
   }
@@ -460,6 +477,7 @@ public sealed partial class TestWorld {
       );
     var power = new MechanicalPowerMod();
     loader.Register(power);
+    loader.Register(new BlockNetworkModSystem());
     foreach (
       RecipeRegistrySystem recipes in Mods.Systems.OfType<RecipeRegistrySystem>()
     )
