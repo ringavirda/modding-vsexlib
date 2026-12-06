@@ -291,6 +291,34 @@ public partial class BlockStructureFiller
       && own.TakesHeldBlock(world, player, cell);
   }
 
+  /// <summary>The pose the host of the cell aimed at gives the held block through
+  /// <see cref="IFillerInteractionTarget.ParkedPose"/>.</summary>
+  /// <param name="world">World the cell is in.</param>
+  /// <param name="player">Player holding the stack.</param>
+  /// <param name="aimed">The selection the player looks at.</param>
+  /// <returns>Null when the cell holds neither a filler with a resolvable principal nor a target block, or the
+  /// host gives no pose.</returns>
+  internal static (Block Placed, BlockPos Cell)? ParkedPoseAt(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection aimed
+  ) {
+    Block block = world.BlockAccessor.GetBlock(aimed.Position);
+    if (
+      block is BlockStructureFiller filler
+      && filler.TryGetPrincipal(
+        world,
+        aimed.Position,
+        out _,
+        out Block principal
+      )
+    )
+      block = principal;
+    return block is IFillerInteractionTarget target
+      ? target.ParkedPose(world, player, aimed)
+      : null;
+  }
+
   /// <summary>Whether the principal at <paramref name="principalPos"/> is a construction whose next stage
   /// names no tool and takes the player's held block.</summary>
   private static bool ConstructionTakesHeld(

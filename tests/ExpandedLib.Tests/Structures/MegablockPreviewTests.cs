@@ -4,6 +4,7 @@ using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Xunit;
@@ -531,5 +532,101 @@ public class MegablockPreviewTests {
 
     Assert.Empty(clear);
     Assert.Empty(refuse);
+  }
+
+  private sealed class Host(bool pose) : Block, IFillerInteractionTarget {
+    public Block? Parked;
+    public BlockPos? ParkedCell;
+
+    public bool OnFillerInteractStart(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => true;
+
+    public bool OnFillerInteractStep(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => true;
+
+    public void OnFillerInteractStop(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) { }
+
+    public WorldInteraction[] GetFillerInteractionHelp(
+      IWorldAccessor world,
+      BlockSelection principalSel,
+      IPlayer forPlayer,
+      BlockPos clickedCell
+    ) => [];
+
+    public bool TakesHeldBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockPos clickedCell
+    ) => true;
+
+    public (Block Placed, BlockPos Cell)? ParkedPose(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection aimed
+    ) => pose ? (Parked!, ParkedCell!) : null;
+  }
+
+  private static (ExOrientableRig Rig, Host Host) HostRig(bool pose) {
+    var rig = ExOrientableRig.Megablock(Footprint);
+    var host = (Host)
+      TestBlocks.Configure(new Host(pose), "test:takinghost", 94);
+    host.Parked = rig.Held;
+    host.ParkedCell = Origin.AddCopy(0, 0, 3);
+    rig.World.Register(host);
+    rig.World.Place(Origin, host);
+    return (rig, host);
+  }
+
+  // Fails when the TakesHeld check is dropped: the preview stands on the cell across the aimed face, not in
+  // the pose the host parks the block in.
+  [Fact]
+  public void A_block_the_aimed_host_takes_previews_in_the_hosts_parked_pose() {
+    var (rig, host) = HostRig(pose: true);
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+    var (clear, refuse) = rig.PreviewLooking("north");
+
+    Assert.Equal(host.ParkedCell, aim.Cell);
+    Assert.Same(host.Parked, aim.Placed);
+    Assert.False(aim.Refused);
+    Assert.Equal(["0,0,3"], Of(clear));
+    Assert.Empty(refuse);
+  }
+
+  // Fails when a host that takes the block but names no pose falls back to a free placement across the face.
+  [Fact]
+  public void A_host_that_names_no_pose_draws_nothing() {
+    var (rig, _) = HostRig(pose: false);
+
+    Assert.Null(rig.ShapeAimLooking("north"));
+    var (clear, refuse) = rig.PreviewLooking("north");
+    Assert.Empty(clear);
+    Assert.Empty(refuse);
+  }
+
+  // Fails when the key leaves the parked cell out: the redrawn ghost would stay where the aim was before.
+  [Fact]
+  public void The_aim_key_of_a_taking_host_follows_its_pose() {
+    var (rig, host) = HostRig(pose: true);
+    string before = rig.AimKeyLooking("north");
+
+    host.ParkedCell = Origin.AddCopy(0, 0, 4);
+
+    Assert.NotEqual(before, rig.AimKeyLooking("north"));
   }
 }

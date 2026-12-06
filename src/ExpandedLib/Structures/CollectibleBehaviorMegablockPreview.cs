@@ -65,6 +65,13 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     List<BlockPos> refuse = [];
     if (held is not IMegablockFootprint start)
       return (clear, refuse, null);
+    if (Taken(world, player, selection)) {
+      if (
+        BlockStructureFiller.ParkedPoseAt(world, player, selection) is { } pose
+      )
+        clear.Add(pose.Cell.Copy());
+      return (clear, refuse, null);
+    }
 
     BlockSelection placing = PlacingSelection(world, held, selection);
     Block? placed = start.PlacedBlock(world, player, placing);
@@ -123,6 +130,10 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   ) {
     if (selection == null)
       return "";
+    if (Taken(world, player, selection)) {
+      var pose = BlockStructureFiller.ParkedPoseAt(world, player, selection);
+      return "parked|" + pose?.Placed.Code + "|" + pose?.Cell;
+    }
     Block? placed = held is IMegablockFootprint mega
       ? mega.PlacedBlock(
         world,
@@ -150,6 +161,11 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   ) {
     if (selection == null || held is not IMegablockFootprint start)
       return null;
+    if (Taken(world, player, selection))
+      return
+        BlockStructureFiller.ParkedPoseAt(world, player, selection) is { } pose
+        ? new ShapeAim(pose.Placed, pose.Cell, false, null, [])
+        : null;
     BlockSelection placing = PlacingSelection(world, held, selection);
     if (start.PlacedBlock(world, player, placing) is not { } placed)
       return null;
@@ -199,6 +215,14 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     }
     return ports;
   }
+
+  /// <summary>Whether the block aimed at takes the held block itself, so the placement preview follows its
+  /// parked pose instead of a free placement.</summary>
+  private static bool Taken(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection selection
+  ) => BlockStructureFiller.TakesHeld(world, player, selection.Position);
 
   /// <summary>Whether the aimed cell is the principal or a filler of a standing structure of the held block.
   /// Such an aim is refused whichever own cell or face is aimed.</summary>
