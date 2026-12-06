@@ -897,6 +897,10 @@ internal static class ViewGates {
   private const double FlatTolerance = 0.5;
   private const double UprightDegrees = 1;
 
+  /// <summary>The farthest, in voxels, that the point the right hand closes on may lie from a declared
+  /// <c>itemViews.grip</c> (G14).</summary>
+  internal const double HandGripVoxels = 0.5;
+
   /// <summary>The least elevation in degrees at which a handle-held item carries its declared tip; the iron chisel's is 25 and the generic iron knife's 32.</summary>
   internal const double TipElevationDegrees = 20;
 
@@ -1035,6 +1039,11 @@ internal static class ViewGates {
     bool held = group.IsLong;
     bool up = held || rise > min;
     bool handle = held || grip <= mid[0];
+    double miss = CollectibleViews.HandGripOf(group.Representative)
+      is { } declared
+      ? (new Vec3d(g[0], g[1], g[2]) - declared).Length()
+      : 0;
+    bool closed = held || miss <= HandGripVoxels;
     return new GateReading(
       "G14",
       "hand.tip",
@@ -1043,8 +1052,10 @@ internal static class ViewGates {
       min,
       double.PositiveInfinity,
       null,
-      up && handle,
-      up
+      up && handle && closed,
+      up && handle
+          ? $"the hand closes {Fmt(miss)} voxels from the declared grip, above {Fmt(HandGripVoxels)}"
+        : up
           ? $"the grip at {Fmt(grip)} voxels is not in the handle half below {Fmt(mid[0])}"
         : rise > 0
           ? $"the tip end {Fmt(rise)} degrees above the grip end, below {Fmt(min)}"
