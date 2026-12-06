@@ -248,10 +248,10 @@
   "megablock-refused-room": "No room: a solid block is in the footprint.",
   "megablock-refused-taken": "No room: part of another structure stands there.",
   "blockhelp-handassembly-step": "Next placement",
-  "blockhelp-handassembly-fix": "Click to fix the part",
-  "blockhelp-handassembly-cap": "Click to fit the cap",
-  "blockhelp-handassembly-key": "Click to key the joint",
-  "blockhelp-handassembly-fit": "Hold sneak and click to fit",
-  "blockhelp-handassembly-takeoff": "Click to take the part off",
+  "blockhelp-handassembly-fix": "Fix the part",
+  "blockhelp-handassembly-cap": "Fit the cap",
+  "blockhelp-handassembly-key": "Key the joint",
+  "blockhelp-handassembly-fit": "Fit the part",
+  "blockhelp-handassembly-takeoff": "Take the part off",
   "blockhelp-handassembly-capoff": "Take the cap off"
 }
