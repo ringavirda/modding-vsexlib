@@ -358,6 +358,8 @@ public static class DefinitionGoldens {
         }
       }
       JToken json = def.ToJson();
+      if (json is JContainer container)
+        Widen(container);
       if (
         series == null
         && File.Exists(file)
@@ -376,6 +378,14 @@ public static class DefinitionGoldens {
         absent,
         only
       );
+  }
+
+  /// <summary>Rewrites each single-precision number under <paramref name="root"/> as the double
+  /// <see cref="DefinitionParity"/> compares it as, so a golden written from it parses equal to its def.</summary>
+  internal static void Widen(JContainer root) {
+    foreach (JValue value in root.Descendants().OfType<JValue>())
+      if (value.Value is float single)
+        value.Value = (double)single;
   }
 
   // Writes a marker for each selected shared golden the series lacks and deletes each selected

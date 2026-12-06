@@ -598,12 +598,13 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       _pressed,
       spec.Pieces
     );
+    if (outcome == SandStationPressOutcome.Full)
+      return Refuse(byPlayer, "exlib-sandstation-pressfull");
     if (outcome != SandStationPressOutcome.Bed)
       return Refuse(
         byPlayer,
-        outcome == SandStationPressOutcome.Full
-          ? "exlib-sandstation-pressfull"
-          : "exlib-sandstation-pressotherpattern"
+        "exlib-sandstation-pressotherpattern",
+        PatternName
       );
 
     _pressed++;
