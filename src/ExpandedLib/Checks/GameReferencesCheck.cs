@@ -314,7 +314,7 @@ public static class GameReferencesCheck {
   }
 
   /// <summary>The wildcards a definition's construction stages store for later stages to fill via
-  /// <c>storeWildCard</c>.</summary>
+  /// <c>storeAs</c> or <c>storeWildCard</c>.</summary>
   private static Dictionary<string, string[]> ConstructionWildCards(
     JToken definition
   ) {
@@ -332,7 +332,11 @@ public static class GameReferencesCheck {
     foreach (JToken stage in stages)
       if (stage["requireStacks"] is JArray required)
         foreach (JToken ingredient in required)
-          Bind(holes, ingredient, "storeWildCard");
+          Bind(
+            holes,
+            ingredient,
+            ingredient["storeAs"] != null ? "storeAs" : "storeWildCard"
+          );
     return holes;
   }
 
