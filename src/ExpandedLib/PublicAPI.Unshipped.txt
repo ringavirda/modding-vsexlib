@@ -1128,3 +1128,4 @@ ExpandedLib.Catalogues.CraftSequenceSet.Places.get -> ExpandedLib.Catalogues.Cra
 ExpandedLib.Catalogues.CraftSequenceSet.Places.init -> void
 ExpandedLib.Blocks.ExRightClickConstructable.StoreVariant(string! key, string! value) -> void
 ExpandedLib.Blocks.ExRightClickConstructable.StoredVariant(string! key) -> string?
+ExpandedLib.Definitions.ConstructionStages.PlacedKey(string! key) -> ExpandedLib.Definitions.ConstructionStages!
