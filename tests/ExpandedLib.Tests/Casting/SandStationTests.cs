@@ -6,6 +6,7 @@ using ExpandedLib.Industry.Casting;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
+using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -529,5 +530,46 @@ public class SandStationTests : IDisposable {
       s => s.Collectible.Code.ToString() == SandStationScene.PartCode
     );
     Assert.Equal(1, station.Shaken);
+  }
+
+  // Fails when the ready line names no fill (mutant: the PressedCapacity argument dropped), counts every piece rather
+  // than the pressed ones (mutant: PressedCapacity as spec.Capacity), or the core lines go (mutant: AppendCoreInfo's
+  // call removed, or its uncored range starting at Cores).
+  [Fact]
+  public void The_ready_line_names_its_fill_and_the_core_its_uncored_pieces_want() {
+    TestLang.Init();
+    var scene = SandStationScene.Build();
+    Item core = scene.World.RegisterItem("test:drycore");
+    ItemStack pattern = scene.PatternStack(
+      "column",
+      units: 25,
+      pieces: 4,
+      core: "test:drycore"
+    );
+    for (int i = 0; i < 3; i++)
+      scene.Interact(pattern);
+    Assert.True((bool)ReflectionHelpers.Invoke(scene.Entity, "SeatCore")!);
+    TestLang.Service.ClearReceivedCalls();
+
+    scene.Entity.GetBlockInfo(scene.Player, new System.Text.StringBuilder());
+
+    TestLang
+      .Service.Received()
+      .Get(
+        "exlib:sandstation-readypieces",
+        Arg.Is<object[]>(a => a.Length == 4 && (int)a[1] == 3 && (int)a[3] == 75)
+      );
+    TestLang
+      .Service.Received()
+      .Get(
+        "exlib:sandstation-core",
+        Arg.Is<object[]>(a => (string)a[0] == new ItemStack(core).GetName())
+      );
+    TestLang
+      .Service.Received()
+      .Get(
+        "exlib:sandstation-uncored",
+        Arg.Is<object[]>(a => (string)a[0] == "2, 3")
+      );
   }
 }
