@@ -477,6 +477,9 @@ internal sealed partial class MpShaftStore {
     _meanLoad[node] = _load[node];
   }
 
+  /// <summary>The load last declared for the node with <see cref="SetLoad"/>, N*m at the node's own speed.</summary>
+  internal float LoadOf(int node) => _load[node];
+
   /// <summary>Declares the node's load averaged over a whole cycle, for the speed the run is settling to; call after <see cref="SetLoad"/>, which sets it to the same load.</summary>
   /// <param name="torqueNm">Cycle-mean resisting torque at the node's present speed, N*m; negative values count as 0.</param>
   public void SetMeanLoad(int node, float torqueNm) =>

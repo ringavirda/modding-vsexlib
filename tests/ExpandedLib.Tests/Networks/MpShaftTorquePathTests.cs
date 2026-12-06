@@ -80,6 +80,21 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     public float LoadTorque(float speed) => Load;
   }
 
+  private sealed class DeclaringSegment
+    : SegmentNode,
+      IMpEnergyReadingLoad,
+      IMpEnergyStorage {
+    public float Inertia => 1f;
+
+    public float Load { get; set; }
+
+    float IMpEnergyConsumer.StandingNm => 10f;
+
+    public float ReadingTorqueNm => 50f;
+
+    public float LoadTorque(float speed) => Load;
+  }
+
   #region Path
 
   // Fails when an edge carries only its own end's torque instead of the sum beyond it.
@@ -420,6 +435,50 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     var afterJoin = segment.StoredTorques.Skip(1).ToList();
     Assert.NotEmpty(afterJoin);
     Assert.All(afterJoin, t => Assert.InRange(t, 64.9f, 65.1f));
+  }
+
+  // Fails when the network gates the sampled torque of a load that declares its reading: a 30 N*m pulse on 1 of every 3 steps with 10 N*m standing, beside a declared 50 N*m that holds the standing, must store the 50 plus the rest of the joint carries, every window, not the pulse step's sample; the standing is not counted twice.
+  [Fact]
+  public void Reading_NetworkStoresADeclaredLoadsTorqueWithTheRestGated() {
+    var w = new TestWorld();
+    var drive = new DriveSegment();
+    var segment = new DeclaringSegment();
+    var net = new MpShaftNetwork(w.Networks);
+    int id = 1;
+    foreach (
+      var (pos, be) in new (BlockPos, BlockEntity)[]
+      {
+        (new BlockPos(0, 0, 0), drive),
+        (new BlockPos(1, 0, 0), segment),
+      }
+    ) {
+      w.Place(
+        pos,
+        TestBlocks.Configure(new Block(), $"test:mpshaft{id}", id),
+        be
+      );
+      net.Nodes.Add(pos);
+      net.NodeKeys.Add(NodeKey.Centre(pos));
+      id++;
+    }
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    Assert.True(
+      net.Store.TryAddEdge(
+        net.Store.IndexOf(NodeKey.Centre(new BlockPos(0, 0, 0))),
+        net.Store.IndexOf(NodeKey.Centre(new BlockPos(1, 0, 0))),
+        1f,
+        1
+      )
+    );
+
+    for (int i = 0; i < 30; i++) {
+      segment.Load = i % 3 == 0 ? 30f : 0f;
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
+    }
+
+    var afterJoin = segment.StoredTorques.Skip(1).ToList();
+    Assert.NotEmpty(afterJoin);
+    Assert.All(afterJoin, t => Assert.InRange(t, 94.9f, 95.1f));
   }
 
   #endregion

@@ -204,8 +204,18 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     foreach (var (key, node) in Store.Nodes) {
       if (EntityOf(world, key.Pos) is not IMpEnergySegment segment)
         continue;
+      float torque = Store.NodeTorque(node);
+      var declared =
+        segment as IMpEnergyReadingLoad
+        ?? (segment as BlockEntity)
+          ?.Behaviors?.OfType<IMpEnergyReadingLoad>()
+          .FirstOrDefault();
+      if (declared != null)
+        torque =
+          MathF.Max(0f, torque - Store.LoadOf(node) - declared.StandingNm)
+          + declared.ReadingTorqueNm;
       var reading = new MpSegmentReading(
-        Store.NodeTorque(node),
+        torque,
         segment.RatingNm,
         segment.Strain,
         Store.NodeSpeed(node),
