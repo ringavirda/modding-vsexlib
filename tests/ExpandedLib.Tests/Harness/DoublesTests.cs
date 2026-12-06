@@ -32,6 +32,32 @@ public class DoublesTests {
     );
   }
 
+  // Fails when Create leaves the entity without the game player's selection box.
+  [Fact]
+  public void Created_player_has_the_game_players_selection_box() {
+    using var world = new TestWorld();
+    TestPlayer player = world.Player();
+
+    Assert.Equal(0.6f, player.Entity.SelectionBox.XSize, 3);
+    Assert.Equal(1.85f, player.Entity.SelectionBox.YSize, 3);
+  }
+
+  // Fails when a held tool's last durability cannot be spent: the break reads the entity's selection box.
+  [Fact]
+  public void Breaking_a_held_tool_through_DamageItem_does_not_throw() {
+    using var world = new TestWorld();
+    TestPlayer player = world.Player();
+    var tool = new Item {
+      Code = new AssetLocation("game:pick-iron"),
+      Durability = 1,
+    };
+    player.Hold(new ItemStack(tool));
+
+    tool.DamageItem(world.World, player.Entity, player.ActiveSlot, 1);
+
+    Assert.True(player.ActiveSlot.Empty);
+  }
+
   [Fact]
   public void Sneaking_is_reflected_in_the_entitys_own_controls() {
     using var world = new TestWorld();
