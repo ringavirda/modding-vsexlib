@@ -20,6 +20,23 @@ public class TestWorldDefaultsTests {
     return (world, block);
   }
 
+  #region Air
+
+  // Fails when the air keeps Block's default full-cube boxes.
+  [Fact]
+  public void The_air_of_a_fresh_world_has_no_collision_or_selection_box() {
+    var world = new TestWorld();
+    var air = world.Accessor.GetBlock(Pos);
+
+    Assert.Same(world.Air, air);
+    Assert.Empty(air.GetCollisionBoxes(world.Accessor, Pos) ?? []);
+    Assert.Empty(air.GetSelectionBoxes(world.Accessor, Pos) ?? []);
+    Assert.Equal(EnumDrawType.Empty, air.DrawType);
+    Assert.Equal(EnumMatterState.Gas, air.MatterState);
+  }
+
+  #endregion
+
   #region Sides
 
   // Fails when BuildWorld leaves World.Side unset.
