@@ -42,7 +42,8 @@ public class OccupiedLawTests {
   private static BlockLaws.Law Run(params ExBlockDef[] defs) =>
     OccupiedLaw.Run(BlockLaws.Stand(defs, Exlib, Prepare), "test");
 
-  private const string Footprint = """[{"x":1,"y":0,"z":0},{"x":0,"y":1,"z":0}]""";
+  private const string Footprint =
+    """[{"x":1,"y":0,"z":0},{"x":0,"y":1,"z":0}]""";
 
   private static readonly Dictionary<string, string> Turning = new() {
     ["ns"] = Footprint,
