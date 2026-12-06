@@ -1128,3 +1128,5 @@ ExpandedLib.Catalogues.CraftSequenceRegistry.PlaceDefault(string? materialCode) 
 ExpandedLib.Catalogues.CraftSequenceRegistry.Places.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.CraftPlaceDefault!>!
 ExpandedLib.Catalogues.CraftSequenceSet.Places.get -> ExpandedLib.Catalogues.CraftPlaceDefault![]?
 ExpandedLib.Catalogues.CraftSequenceSet.Places.init -> void
+ExpandedLib.Structures.FillerFaces
+static ExpandedLib.Structures.FillerFaces.Solid(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
