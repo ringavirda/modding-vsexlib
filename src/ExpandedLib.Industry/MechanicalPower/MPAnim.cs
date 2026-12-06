@@ -39,6 +39,17 @@ public static class MPAnim {
     return frame < totalFrames ? frame : 0f;
   }
 
+  /// <summary>The turn sense of a part drawn turning about its local axis whose positive end the
+  /// block's rotation puts on <paramref name="face"/>: multiply the run's angle in radians by it to
+  /// turn the part with a vanilla axle on that face. Returns +1 on east, south and down, -1 on west,
+  /// north and up, the sign <see cref="BEBehaviorMPFillerPort.DrivenAngleRad"/> applies.</summary>
+  public static int FaceSign(BlockFacing face) =>
+    face.Axis switch {
+      EnumAxis.X => face.Normali.X,
+      EnumAxis.Y => -face.Normali.Y,
+      _ => face.Normali.Z,
+    };
+
   /// <summary>Pins the running <paramref name="animCode"/> clip's frame to
   /// <paramref name="angleRad"/>. Call once per render frame. A block on an "mpshaft" run reads the angle
   /// from <see cref="BEBehaviorTurningParts.AngleRad"/>.</summary>
