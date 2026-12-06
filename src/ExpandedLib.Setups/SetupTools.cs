@@ -1,6 +1,7 @@
 #if GAME_GE_1_22
 using System;
 using System.Linq;
+using ExpandedLib.Blocks;
 using ExpandedLib.Machines;
 using Vintagestory.API.Common;
 using Vintagestory.API.Util;
@@ -77,6 +78,45 @@ internal static class SetupTools
         ),
       1
     );
+  }
+
+  /// <summary>The one-item stack a construction stage's off hand holds: the stack its
+  /// <see cref="ExConstructionStage.OffHandTool"/> names, or any hammer when the stage has none and
+  /// <paramref name="mainHand"/> is a chisel.</summary>
+  /// <param name="world">The world whose registered items are searched.</param>
+  /// <param name="stage">The stage being paid.</param>
+  /// <param name="mainHand">The stack the main hand holds, or null for an empty hand.</param>
+  /// <param name="pack">The case's pack, or null for none.</param>
+  /// <param name="drawn">The pack key the stack stands for, which the caller draws; null with no pack
+  /// or no stack.</param>
+  /// <returns>A stack of one at full durability, or null when the stage wants nothing in the off
+  /// hand.</returns>
+  /// <exception cref="InvalidOperationException">The pack holds, or with no pack the world loads,
+  /// nothing that fits.</exception>
+  public static ItemStack? OffHand(
+    IWorldAccessor world,
+    ExConstructionStage stage,
+    ItemStack? mainHand,
+    SetupPack? pack,
+    out string? drawn
+  )
+  {
+    drawn = null;
+    if (stage.OffHandTool is { } pattern)
+      return Held(world, pattern, pack, out drawn);
+    if (mainHand?.Collectible.Tool != EnumTool.Chisel)
+      return null;
+    if (pack == null)
+      return new ItemStack(
+        world.Items.FirstOrDefault(i => i?.Tool == EnumTool.Hammer)
+          ?? throw new InvalidOperationException("no loaded item is a hammer."),
+        1
+      );
+    drawn =
+      pack.HeldKeys.FirstOrDefault(k =>
+        world.GetItem(new AssetLocation(k))?.Tool == EnumTool.Hammer
+      ) ?? throw new InvalidOperationException("the pack holds no hammer.");
+    return new ItemStack(world.GetItem(new AssetLocation(drawn)), 1);
   }
 }
 #endif
