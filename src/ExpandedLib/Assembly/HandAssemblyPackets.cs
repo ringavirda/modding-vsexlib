@@ -107,6 +107,26 @@ internal class AssemblyCap {
   public string CapCode = "";
 }
 
+/// <summary>Client to server: key the open joint on one end of the fixed piece at a position with the fastener held in the main hand. Carries the aim, nothing about cost.</summary>
+[ProtoContract]
+internal class AssemblyKey {
+  [ProtoMember(1)]
+  public int X;
+
+  [ProtoMember(2)]
+  public int Y;
+
+  [ProtoMember(3)]
+  public int Z;
+
+  [ProtoMember(4)]
+  public int Dimension;
+
+  /// <summary>Index into <c>BlockFacing.ALLFACES</c> of the end to key.</summary>
+  [ProtoMember(5)]
+  public int Face;
+}
+
 /// <summary>Client to server: fit the item held in the main hand onto the placed block at a position. Carries the aim and what is held, nothing about cost.</summary>
 [ProtoContract]
 internal class AssemblyFit {
