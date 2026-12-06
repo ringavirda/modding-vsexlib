@@ -1146,4 +1146,7 @@ static ExpandedLib.Industry.Molten.MoltenCooling.Factor(ExpandedLib.Industry.Mol
 static ExpandedLib.Industry.Molten.MoltenCooling.HoursToCool(float rate, float from, float to) -> double
 static ExpandedLib.Industry.Molten.MoltenCooling.OpenVessel(float units, float floorArea, float wallPerimeter) -> float
 static ExpandedLib.Industry.Molten.MoltenCooling.Rate(float surfaceOverVolume, ExpandedLib.Industry.Molten.CoolingContact contact = ExpandedLib.Industry.Molten.CoolingContact.Lined) -> float
-static ExpandedLib.Industry.Molten.MoltenCooling.ShakeoutReady(float temperature, bool hardened) -> bool
+static ExpandedLib.Industry.Molten.MoltenCooling.ShakeoutReady(string! moltenItem, float temperature, bool hardened) -> bool
+ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.get -> bool?
+ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.set -> void
+static ExpandedLib.Industry.Metals.MetalRegistry.ShakeoutAtGateOf(Vintagestory.API.Common.AssetLocation! moltenItem) -> bool

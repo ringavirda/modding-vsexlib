@@ -541,6 +541,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       HasImpression,
       hasMetal: cell.CellAmount > 0,
       isHardened: MoltenCooling.ShakeoutReady(
+        cell.CellMetalType,
         cell.CellTemperature,
         cell.IsHardened
       ),
@@ -1066,11 +1067,14 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         cell.CellAmount,
         cell.MaxUnitCapacity,
         Lang.Get(
-          cell.CellState == MoltenState.Liquid
-            ? "exlib:metalstate-liquid"
-            : MoltenCooling.ShakeoutReady(cell.CellTemperature, cell.IsHardened)
-              ? "exlib:metalstate-shakeout"
-              : "exlib:metalstate-settoohot"
+          cell.CellState == MoltenState.Liquid ? "exlib:metalstate-liquid"
+          : MoltenCooling.ShakeoutReady(
+            cell.CellMetalType,
+            cell.CellTemperature,
+            cell.IsHardened
+          )
+            ? "exlib:metalstate-shakeout"
+          : "exlib:metalstate-settoohot"
         ),
         ExMeasure.Temperature(cell.CellTemperature)
       )

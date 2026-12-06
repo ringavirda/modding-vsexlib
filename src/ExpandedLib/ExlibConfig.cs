@@ -91,8 +91,9 @@ public class ExlibConfig : IExVersionedConfig {
   [ExConfigRange(1, 100)]
   public float MoltenSandContact { get; set; } = 9f;
 
-  /// <summary>Temperature (C) at or under which a sand station gives up its casting, whatever the metal's
-  /// hardened threshold; cast iron's structure is fixed under 727 C.</summary>
+  /// <summary>Temperature (C) at or under which a sand station gives up the casting of a metal that declares
+  /// <c>shakeoutAtGate</c> (cast iron: its structure is fixed under 727 C); other metals wait for their hardened
+  /// threshold.</summary>
   [ExConfigRange(0, 2000)]
   public float SandShakeoutTemperature { get; set; } = 700f;
 

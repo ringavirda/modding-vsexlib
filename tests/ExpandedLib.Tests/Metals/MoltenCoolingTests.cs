@@ -1,3 +1,4 @@
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using Xunit;
 
@@ -78,19 +79,39 @@ public class MoltenCoolingTests {
   [Fact]
   public void Already_cool_metal_takes_no_time_and_no_rate_never_cools() {
     Assert.Equal(0.0, MoltenCooling.HoursToCool(24f, 100f, 200f));
-    Assert.True(double.IsPositiveInfinity(MoltenCooling.HoursToCool(0f, 500f, 400f)));
+    Assert.True(
+      double.IsPositiveInfinity(MoltenCooling.HoursToCool(0f, 500f, 400f))
+    );
   }
 
-  // Fails when the gate is not the 700 C config, or hardened is not enough on its own.
+  // Fails when the gate is not the 700 C config, hardened is not enough on its own, or an ungated metal takes the gate.
   [Theory]
-  [InlineData(701f, false, false)]
-  [InlineData(700f, false, true)]
-  [InlineData(900f, true, true)]
-  public void Shake_out_is_ready_when_hardened_or_at_the_gate(
+  [InlineData("iiex:ingot-castiron", 701f, false, false)]
+  [InlineData("iiex:ingot-castiron", 700f, false, true)]
+  [InlineData("iiex:ingot-castiron", 900f, true, true)]
+  [InlineData("game:ingot-bronze", 650f, false, false)]
+  [InlineData("game:ingot-bronze", 650f, true, true)]
+  [InlineData("", 650f, false, false)]
+  public void Shake_out_is_ready_when_hardened_or_a_gated_metal_is_at_the_gate(
+    string metal,
     float temperature,
     bool hardened,
     bool ready
   ) {
-    Assert.Equal(ready, MoltenCooling.ShakeoutReady(temperature, hardened));
+    MetalRegistry.Register(
+      new MetalDef {
+        Code = "castiron",
+        MoltenItem = "iiex:ingot-castiron",
+        ShakeoutAtGate = true,
+      }
+    );
+    MetalRegistry.Register(
+      new MetalDef { Code = "bronze", MoltenItem = "game:ingot-bronze" }
+    );
+
+    Assert.Equal(
+      ready,
+      MoltenCooling.ShakeoutReady(metal, temperature, hardened)
+    );
   }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Industry.Casting;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
@@ -371,15 +372,25 @@ public class SandStationTests : IDisposable {
     Assert.Empty(scene.Harvested);
   }
 
-  // Fails when the shake-out gate is the hardened threshold (285 C for the bronze here) or is not enforced.
+  // Fails when the gate is not enforced for a gated metal, or an ungated metal shakes out above its hardened threshold.
   [Theory]
-  [InlineData(750f, false)]
-  [InlineData(701f, false)]
-  [InlineData(650f, true)]
-  public void A_casting_is_shaken_out_only_at_or_under_the_shake_out_temperature(
+  [InlineData(true, 750f, false)]
+  [InlineData(true, 701f, false)]
+  [InlineData(true, 650f, true)]
+  [InlineData(false, 650f, false)]
+  [InlineData(false, 250f, true)]
+  public void A_casting_is_shaken_out_at_the_gate_of_a_gated_metal_and_at_hardened_otherwise(
+    bool gated,
     float temperature,
     bool shakenOut
   ) {
+    MetalRegistry.Register(
+      new MetalDef {
+        Code = "bronze",
+        MoltenItem = SandStationScene.Metal,
+        ShakeoutAtGate = gated,
+      }
+    );
     var scene = SandStationScene.Build();
     scene.Interact(scene.PatternStack("row", units: 40));
     scene.Pour(40, temperature);
@@ -392,8 +403,7 @@ public class SandStationTests : IDisposable {
         scene.Harvested,
         s => s.Collectible.Code.ToString() == SandStationScene.PartCode
       );
-    }
-    else {
+    } else {
       Assert.Equal("exlib-sandstation-toohot", scene.LastError);
       Assert.Empty(scene.Harvested);
     }
@@ -413,13 +423,10 @@ public class SandStationTests : IDisposable {
     Assert.Equal(rate, scene.Molten.CooldownSpeed, 3);
     Assert.Equal(2f * 6.67f * 9f, scene.Molten.CooldownSpeed, 1);
 
-    scene.Pour(40, 300f);
+    scene.Pour(40, 250f);
     scene.Interact(null);
 
-    Assert.Equal(
-      ExlibValues.MoltenCooldownDefault,
-      scene.Molten.CooldownSpeed
-    );
+    Assert.Equal(ExlibValues.MoltenCooldownDefault, scene.Molten.CooldownSpeed);
   }
 
   // Fails when AfterShakeOut returns Empty, or the pieces yield is not the batch count.
@@ -583,9 +590,7 @@ public class SandStationTests : IDisposable {
     Assert.Equal(1, station.Shaken);
   }
 
-  // Fails when the ready line names no fill (mutant: the PressedCapacity argument dropped), counts every piece rather
-  // than the pressed ones (mutant: PressedCapacity as spec.Capacity), or the core lines go (mutant: AppendCoreInfo's
-  // call removed, or its uncored range starting at Cores).
+  // Fails when the ready line names no fill, counts every piece rather than the pressed ones, or the core lines go.
   [Fact]
   public void The_ready_line_names_its_fill_and_the_core_its_uncored_pieces_want() {
     TestLang.Init();

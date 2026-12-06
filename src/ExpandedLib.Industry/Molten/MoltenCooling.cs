@@ -1,4 +1,6 @@
 using System;
+using ExpandedLib.Industry.Metals;
+using Vintagestory.API.Common;
 
 namespace ExpandedLib.Industry.Molten;
 
@@ -29,9 +31,7 @@ public static class MoltenCooling {
     CoolingContact contact = CoolingContact.Lined
   ) =>
     surfaceOverVolume > 0f
-      ? ExlibValues.MoltenCoolingConstant
-        * Factor(contact)
-        * surfaceOverVolume
+      ? ExlibValues.MoltenCoolingConstant * Factor(contact) * surfaceOverVolume
       : 0f;
 
   /// <summary>The multiplier <paramref name="contact"/> puts on the rate.</summary>
@@ -73,10 +73,20 @@ public static class MoltenCooling {
     return hours;
   }
 
-  /// <summary>True when a sand station's metal may be shaken out: it has hardened, or has cooled to the
-  /// shake-out temperature.</summary>
+  /// <summary>True when a sand station's metal may be shaken out: it has hardened, or its metal is gated
+  /// (<see cref="Metals.MetalDef.ShakeoutAtGate"/>) and has cooled to the shake-out temperature.</summary>
+  /// <param name="moltenItem">Code of the metal's molten item; empty reads as an ungated metal.</param>
   /// <param name="temperature">The metal's temperature, deg C.</param>
   /// <param name="hardened">The metal is under its hardened threshold.</param>
-  public static bool ShakeoutReady(float temperature, bool hardened) =>
-    hardened || temperature <= ExlibValues.SandShakeoutTemperature;
+  public static bool ShakeoutReady(
+    string moltenItem,
+    float temperature,
+    bool hardened
+  ) =>
+    hardened
+    || (
+      moltenItem.Length > 0
+      && MetalRegistry.ShakeoutAtGateOf(new AssetLocation(moltenItem))
+      && temperature <= ExlibValues.SandShakeoutTemperature
+    );
 }
