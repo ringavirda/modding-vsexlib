@@ -380,26 +380,24 @@ public class MegablockPreviewTests {
   }
 #endif
 
-  // Fails when the renderer branch is dropped (no renderer for the opted-in block) or made unconditional (the
-  // plain megablock gets one).
+  // Fails when PreviewsPlacedShape defaults to false (the filled megastructure gets no renderer) or the renderer
+  // branch is made unconditional (the tint-only block gets one).
   [Fact]
-  public void Only_a_block_that_previews_its_shape_gets_the_shape_renderer() {
-    var ported = ExOrientableRig.PortedMegablock();
+  public void A_filled_megastructure_gets_the_shape_renderer_and_a_tint_only_block_does_not() {
     var plain = ExOrientableRig.Megablock("[]");
-    int portedBefore = ported.World.ClientRendererCount;
+    var world = new TestWorld();
+    var tinted = new Footed();
     int plainBefore = plain.World.ClientRendererCount;
+    int tintedBefore = world.ClientRendererCount;
 
-    CollectibleBehaviorMegablockPreview.Attach(
-      ported.Held,
-      ported.World.ClientApi
-    );
     CollectibleBehaviorMegablockPreview.Attach(
       plain.Held,
       plain.World.ClientApi
     );
+    CollectibleBehaviorMegablockPreview.Attach(tinted, world.ClientApi);
 
-    Assert.Equal(portedBefore + 1, ported.World.ClientRendererCount);
-    Assert.Equal(plainBefore, plain.World.ClientRendererCount);
+    Assert.Equal(plainBefore + 1, plain.World.ClientRendererCount);
+    Assert.Equal(tintedBefore, world.ClientRendererCount);
   }
 
   private sealed class Opted : BlockFilledMegastructure {
