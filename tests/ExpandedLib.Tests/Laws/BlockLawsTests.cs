@@ -2393,6 +2393,7 @@ public class BlockLawsTests {
         "megablock",
         "draw",
         "control",
+        "box purpose",
         "help",
         "readings",
         "info",
