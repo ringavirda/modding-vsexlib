@@ -354,4 +354,78 @@ public class MegablockPreviewTests {
     Assert.Equal(ticks, world.ClientTickCount);
     Assert.Empty(block.CollectibleBehaviors);
   }
+
+  private sealed class Footed : Block, IMegablockFootprint {
+    public Block? PlacedBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel
+    ) => this;
+
+    public System.Collections.Generic.List<FillerCell> ReservedCellsAt(
+      IWorldAccessor world,
+      BlockPos pos
+    ) =>
+      [
+        new FillerCell(pos.AddCopy(1, 0, 0), false, null),
+        new FillerCell(pos.AddCopy(0, 1, 0), false, null),
+      ];
+
+    public bool HasRoomAt(IWorldAccessor world, BlockPos pos) => true;
+
+    public bool PreviewsPlacedShape => false;
+  }
+
+  private static (
+    System.Collections.Generic.IReadOnlyList<BlockPos> Clear,
+    System.Collections.Generic.IReadOnlyList<BlockPos> Refuse
+  ) FootprintOf(Block held, TestWorld world) =>
+    CollectibleBehaviorMegablockPreview.Footprint(
+      world.World,
+      held,
+      world.Player().Player,
+      new BlockSelection {
+        Position = Origin.Copy(),
+        Face = BlockFacing.UP,
+        HitPosition = new Vec3d(0.5, 1, 0.5),
+      }
+    );
+
+  // Fails when Footprint takes only a BlockFilledMegastructure: a block that implements IMegablockFootprint
+  // alone gets two empty lists.
+  [Fact]
+  public void A_block_that_is_not_a_megastructure_previews_the_cells_it_reserves() {
+    var world = new TestWorld();
+    var held = TestBlocks.Configure(new Footed(), "test:footed", 1);
+    world.Register(held);
+    world.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    world.Place(
+      Origin.AddCopy(0, 1, 0),
+      TestBlocks.Configure(new Block(), "test:stone", 2)
+    );
+
+    var (clear, refuse) = FootprintOf(held, world);
+
+    Assert.Equal(["0,1,0"], Of(refuse));
+    Assert.Equal(["0,0,0", "1,0,0"], Of(clear));
+  }
+
+  // Fails when a block that implements neither interface is read for a footprint.
+  [Fact]
+  public void A_plain_block_previews_nothing() {
+    var world = new TestWorld();
+    var held = TestBlocks.Configure(new Block(), "test:plain", 1);
+    world.Register(held);
+
+    var (clear, refuse) = FootprintOf(held, world);
+
+    Assert.Empty(clear);
+    Assert.Empty(refuse);
+  }
 }
