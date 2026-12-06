@@ -1310,6 +1310,8 @@ public sealed class ExBlockDef : IExDef {
       ).WriteTo(entry);
       if (cell.AllowAttach)
         entry["allowAttach"] = true;
+      if (cell.AttachFaces != null)
+        entry["attachFaces"] = cell.AttachFaces;
       if (cell.PortFace != null)
         entry["portFace"] = cell.PortFace;
       if (cell.PortNetworkType != null)
