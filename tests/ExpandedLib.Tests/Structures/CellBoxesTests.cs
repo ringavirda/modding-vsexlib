@@ -168,9 +168,13 @@ public class CellBoxesTests {
     boxes.WriteTo(row);
     CellBoxes again = CellBoxes.Read(new JsonObject(row))!;
     AssertBoxes(boxes.ParticleCollision!, again.ParticleCollision!);
-    Assert.Null(ReadRow($$"""{ "collisionBox": {{Box}} }""")!.ParticleCollision);
     Assert.Null(
-      new CellBoxes(new[] { new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f) }).ParticleCollision
+      ReadRow($$"""{ "collisionBox": {{Box}} }""")!.ParticleCollision
+    );
+    Assert.Null(
+      new CellBoxes(
+        new[] { new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f) }
+      ).ParticleCollision
     );
   }
 
@@ -200,10 +204,31 @@ public class CellBoxesTests {
       ExOrientation.RotateBoxes(boxes.ParticleCollision!, 90),
       turned.ParticleCollision!
     );
-    Assert.NotEqual(boxes.ParticleCollision![0].X1, turned.ParticleCollision![0].X1);
+    Assert.NotEqual(
+      boxes.ParticleCollision![0].X1,
+      turned.ParticleCollision![0].X1
+    );
     AssertBoxes(
-      boxes.ParticleCollision.Select(b => new Cuboidf(b.X1, b.Y1 + 0.5f, b.Z1, b.X2, b.Y2 + 0.5f, b.Z2)).ToArray(),
-      boxes.Turned(b => new Cuboidf(b.X1, b.Y1 + 0.5f, b.Z1, b.X2, b.Y2 + 0.5f, b.Z2)).ParticleCollision!
+      boxes
+        .ParticleCollision.Select(b => new Cuboidf(
+          b.X1,
+          b.Y1 + 0.5f,
+          b.Z1,
+          b.X2,
+          b.Y2 + 0.5f,
+          b.Z2
+        ))
+        .ToArray(),
+      boxes
+        .Turned(b => new Cuboidf(
+          b.X1,
+          b.Y1 + 0.5f,
+          b.Z1,
+          b.X2,
+          b.Y2 + 0.5f,
+          b.Z2
+        ))
+        .ParticleCollision!
     );
   }
 
@@ -546,7 +571,11 @@ public class CellBoxesTests {
     CellBoxes read = ReadRow(StagedRow)!;
 
     Assert.Equal(
-      [new StageSpan(0, 3), new StageSpan(3, int.MaxValue), new StageSpan(1, 2)],
+      [
+        new StageSpan(0, 3),
+        new StageSpan(3, int.MaxValue),
+        new StageSpan(1, 2),
+      ],
       read.CollisionStages
     );
     Assert.Equal(
@@ -563,7 +592,12 @@ public class CellBoxesTests {
     Assert.Equal(read.CollisionStages, again.CollisionStages);
     Assert.Equal(read.SelectionStages, again.SelectionStages);
     Assert.Equal(read.Controls[0].Span, again.Controls![0].Span);
-    Assert.Equal(1, row["collisionBoxes"]![0]!.Children().Count(c => ((JProperty)c).Name == "until"));
+    Assert.Equal(
+      1,
+      row["collisionBoxes"]![0]!
+        .Children()
+        .Count(c => ((JProperty)c).Name == "until")
+    );
     Assert.Null(row["selectionBoxes"]![0]!["until"]);
   }
 
@@ -606,7 +640,10 @@ public class CellBoxesTests {
   [InlineData(2, 1)]
   [InlineData(3, 1)]
   [InlineData(9, 1)]
-  public void At_keeps_the_boxes_whose_span_holds_the_stage(int stage, int collision) {
+  public void At_keeps_the_boxes_whose_span_holds_the_stage(
+    int stage,
+    int collision
+  ) {
     CellBoxes at = ReadRow(StagedRow)!.At(stage);
 
     Assert.Equal(collision, at.Collision!.Length);
@@ -643,7 +680,11 @@ public class CellBoxesTests {
     Assert.Empty(collision);
     Assert.Empty(selection);
 
-    (collision, selection) = ControlBoxes.Compose(row, _ => ControlState.Shown, 2);
+    (collision, selection) = ControlBoxes.Compose(
+      row,
+      _ => ControlState.Shown,
+      2
+    );
     Assert.Single(collision);
     Assert.Single(selection);
   }

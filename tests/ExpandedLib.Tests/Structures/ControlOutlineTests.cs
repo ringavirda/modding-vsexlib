@@ -179,13 +179,20 @@ public class ControlOutlineTests
         "rcc",
         new ExRightClickConstruction
         {
-          Stages = [.. Enumerable.Range(0, 4).Select(_ => new ExConstructionStage())],
+          Stages =
+          [
+            .. Enumerable.Range(0, 4).Select(_ => new ExConstructionStage()),
+          ],
           CurrentCompletedStage = stage,
         }
       );
 
     Build(1);
-    Cuboidf[] early = ControlBoxes.BoxesOf(scene.Host, scene.Principal, "frame");
+    Cuboidf[] early = ControlBoxes.BoxesOf(
+      scene.Host,
+      scene.Principal,
+      "frame"
+    );
     Build(2);
     Cuboidf[] late = ControlBoxes.BoxesOf(scene.Host, scene.Principal, "frame");
 

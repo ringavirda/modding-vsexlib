@@ -73,7 +73,11 @@ public class PrincipalControlBoxesTests {
     var be = new StatesEntity { Pos = Pos, Block = block };
     scene.Accessor.GetBlockEntity(Pos).Returns(be);
 
-    Assert.Equal(0.5f, Assert.Single(block.GetCollisionBoxes(scene.Accessor, Pos)).Y2, 4);
+    Assert.Equal(
+      0.5f,
+      Assert.Single(block.GetCollisionBoxes(scene.Accessor, Pos)).Y2,
+      4
+    );
     Assert.Empty(ControlBoxes.ParticleCollision(block, scene.Accessor, Pos)!);
     Assert.Equal(int.MaxValue, ControlBoxes.BuiltStage(be));
     Assert.Equal(int.MaxValue, ControlBoxes.BuiltStage(null));
@@ -90,16 +94,29 @@ public class PrincipalControlBoxesTests {
     scene.Accessor.GetBlockEntity(Pos).Returns(be);
     ExRightClickConstruction Built(int stage) =>
       new() {
-        Stages = [.. Enumerable.Range(0, 4).Select(_ => new ExConstructionStage())],
+        Stages =
+        [
+          .. Enumerable.Range(0, 4).Select(_ => new ExConstructionStage()),
+        ],
         CurrentCompletedStage = stage,
       };
 
     ReflectionHelpers.SetField(rcc, "rcc", Built(1));
-    float early = Assert.Single(block.GetCollisionBoxes(scene.Accessor, Pos)).Y2;
-    Cuboidf[] earlyParticles = ControlBoxes.ParticleCollision(block, scene.Accessor, Pos)!;
+    float early = Assert
+      .Single(block.GetCollisionBoxes(scene.Accessor, Pos))
+      .Y2;
+    Cuboidf[] earlyParticles = ControlBoxes.ParticleCollision(
+      block,
+      scene.Accessor,
+      Pos
+    )!;
     ReflectionHelpers.SetField(rcc, "rcc", Built(2));
     float late = Assert.Single(block.GetCollisionBoxes(scene.Accessor, Pos)).Y2;
-    Cuboidf[] lateParticles = ControlBoxes.ParticleCollision(block, scene.Accessor, Pos)!;
+    Cuboidf[] lateParticles = ControlBoxes.ParticleCollision(
+      block,
+      scene.Accessor,
+      Pos
+    )!;
 
     Assert.Equal(0.25f, early, 4);
     Assert.Equal(0.125f, Assert.Single(earlyParticles).Y2, 4);
@@ -138,15 +155,22 @@ public class PrincipalControlBoxesTests {
       }
       """
     );
-    Cuboidf key = Assert.Single(withKey.Block.GetParticleCollisionBoxes(withKey.Accessor, Pos));
+    Cuboidf key = Assert.Single(
+      withKey.Block.GetParticleCollisionBoxes(withKey.Accessor, Pos)
+    );
     Assert.Equal(0.5f, key.Y2, 4);
 
     var without = new MegaScene(Cell);
-    Cuboidf plain = Assert.Single(without.Block.GetParticleCollisionBoxes(without.Accessor, Pos));
+    Cuboidf plain = Assert.Single(
+      without.Block.GetParticleCollisionBoxes(without.Accessor, Pos)
+    );
     Assert.Equal(0.25f, plain.Y2, 4);
 
     var noRow = new MegaScene(null);
-    Assert.Same(noRow.Block.CollisionBoxes, noRow.Block.GetParticleCollisionBoxes(noRow.Accessor, Pos));
+    Assert.Same(
+      noRow.Block.CollisionBoxes,
+      noRow.Block.GetParticleCollisionBoxes(noRow.Accessor, Pos)
+    );
   }
 
   // Fails when a block without a principalCell answers an empty array.

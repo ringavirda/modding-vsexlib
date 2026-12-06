@@ -458,9 +458,9 @@ public static class ControlBoxes {
           ? null
           : Compose(boxes, _ => ControlState.Shown, keepEmpty);
 
-      public (Cuboidf[] Collision, Cuboidf[] Selection) At(BlockEntity? principal) =>
-        Static
-        ?? Compose(Boxes, id => StateOf(principal, id), keepEmpty);
+      public (Cuboidf[] Collision, Cuboidf[] Selection) At(
+        BlockEntity? principal
+      ) => Static ?? Compose(Boxes, id => StateOf(principal, id), keepEmpty);
     }
 
     public readonly CellBoxes Boxes;

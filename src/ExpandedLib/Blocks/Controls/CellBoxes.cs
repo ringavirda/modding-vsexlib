@@ -143,7 +143,8 @@ public sealed record CellBoxes(
       Collision = collision,
       CollisionStages = Spans(collision),
       SelectionStages = Selection == null ? null : Spans(Selection),
-      ParticleStages = ParticleCollision == null ? null : Spans(ParticleCollision),
+      ParticleStages =
+        ParticleCollision == null ? null : Spans(ParticleCollision),
       Controls = Controls
         ?.Select(c => c with { Span = new StageSpan(stage, int.MaxValue) })
         .ToArray(),
@@ -191,7 +192,8 @@ public sealed record CellBoxes(
       ? ReadSpanned(row["selectionBoxes"])
       : null;
     List<Cuboidf>? selection = read == null ? null : [.. read.Value.Boxes];
-    List<StageSpan>? selectionSpans = read == null ? null : [.. read.Value.Spans];
+    List<StageSpan>? selectionSpans =
+      read == null ? null : [.. read.Value.Spans];
 
     var controls = new List<ControlBox>();
     var named = new HashSet<int>();
@@ -257,7 +259,10 @@ public sealed record CellBoxes(
     if (Selection != null)
       row["selectionBoxes"] = Corners(Selection, SelectionStages);
     if (ParticleCollision != null)
-      row["particleCollisionBoxes"] = Corners(ParticleCollision, ParticleStages);
+      row["particleCollisionBoxes"] = Corners(
+        ParticleCollision,
+        ParticleStages
+      );
     if (Controls is { Count: > 0 })
       row["controls"] = new JArray(
         Controls.Select(c => new JObject {
@@ -358,7 +363,9 @@ public sealed record CellBoxes(
   internal static StageSpan[]? Staged(StageSpan[]? spans) =>
     spans != null && spans.Any(s => s != StageSpan.Always) ? spans : null;
 
-  private static (Cuboidf[] Boxes, StageSpan[] Spans) ReadSpanned(JsonObject node) {
+  private static (Cuboidf[] Boxes, StageSpan[] Spans) ReadSpanned(
+    JsonObject node
+  ) {
     var boxes = new List<Cuboidf>();
     var spans = new List<StageSpan>();
     foreach (JsonObject item in node.AsArray() ?? [])
@@ -379,7 +386,10 @@ public sealed record CellBoxes(
   }
 
   private static JObject Spanned(Cuboidf box, StageSpan[]? spans, int at) =>
-    Spanned(box, spans != null && at < spans.Length ? spans[at] : StageSpan.Always);
+    Spanned(
+      box,
+      spans != null && at < spans.Length ? spans[at] : StageSpan.Always
+    );
 
   private static JArray Corners(Cuboidf[] boxes, StageSpan[]? spans = null) =>
     new(boxes.Select((box, at) => Spanned(box, spans, at)));
