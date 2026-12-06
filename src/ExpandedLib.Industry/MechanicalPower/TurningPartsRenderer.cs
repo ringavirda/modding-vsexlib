@@ -11,7 +11,7 @@ namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>
 /// Draws every <see cref="TurningInstance"/> of a client, one instanced draw per shape, part, texture set and atlas page, at
-/// the angle of its run. The Before stage advances the client's <see cref="MpRunAngles"/>.
+/// the angle of its run.
 /// </summary>
 internal sealed class TurningPartsRenderer : IRenderer {
   private const string CacheKey = "exlib:turningparts";
@@ -25,7 +25,6 @@ internal sealed class TurningPartsRenderer : IRenderer {
 
   private TurningPartsRenderer(ICoreClientAPI capi) {
     _capi = capi;
-    capi.Event.RegisterRenderer(this, EnumRenderStage.Before, "exlibturning");
     capi.Event.RegisterRenderer(this, EnumRenderStage.Opaque, "exlibturning");
   }
 
@@ -64,10 +63,6 @@ internal sealed class TurningPartsRenderer : IRenderer {
   }
 
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
-    if (stage == EnumRenderStage.Before) {
-      MpRunAngles.For(_capi).Advance(deltaTime, _capi.ElapsedMilliseconds);
-      return;
-    }
     foreach (Group group in _groups.Values)
       group.Prepare(_capi);
     if (_capi.World.Player?.Entity?.CameraPos is not { } camera)
