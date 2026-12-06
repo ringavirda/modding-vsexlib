@@ -83,6 +83,33 @@ public sealed class RecorderClientTests : IDisposable
     Assert.True(_rig.Shots.Disposed);
   }
 
+  // Fails when OnMouseUp registers its callback while the game is paused: the game throws there.
+  [Fact]
+  public void A_click_while_paused_is_not_observed_and_one_after_unpause_is()
+  {
+    BeginServerFed();
+    _rig.Put(At, "iiex:anvil-iron", 41);
+    var capi = _rig.World.ClientApi;
+    capi.Event.When(e =>
+        e.RegisterCallback(Arg.Any<Action<float>>(), Arg.Any<int>())
+      )
+      .Do(_ =>
+      {
+        if (capi.IsGamePaused)
+          throw new InvalidOperationException("paused");
+      });
+
+    capi.IsGamePaused.Returns(true);
+    _rig.ClientClick(At);
+    capi.IsGamePaused.Returns(false);
+    _rig.ClientClick(At);
+    _rig.RunCallbacks();
+    _rig.System.Stop(_rig.Player);
+
+    var (doc, _) = ReadOnly();
+    Assert.Single(doc.Entries, e => (string)e["kind"]! == "shown");
+  }
+
   [Fact]
   public void The_file_is_named_by_the_server_headers_world()
   {
