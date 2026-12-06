@@ -168,9 +168,13 @@ public class CellBoxesTests {
     boxes.WriteTo(row);
     CellBoxes again = CellBoxes.Read(new JsonObject(row))!;
     AssertBoxes(boxes.ParticleCollision!, again.ParticleCollision!);
-    Assert.Null(ReadRow($$"""{ "collisionBox": {{Box}} }""")!.ParticleCollision);
     Assert.Null(
-      new CellBoxes(new[] { new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f) }).ParticleCollision
+      ReadRow($$"""{ "collisionBox": {{Box}} }""")!.ParticleCollision
+    );
+    Assert.Null(
+      new CellBoxes(
+        new[] { new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f) }
+      ).ParticleCollision
     );
   }
 
@@ -200,10 +204,31 @@ public class CellBoxesTests {
       ExOrientation.RotateBoxes(boxes.ParticleCollision!, 90),
       turned.ParticleCollision!
     );
-    Assert.NotEqual(boxes.ParticleCollision![0].X1, turned.ParticleCollision![0].X1);
+    Assert.NotEqual(
+      boxes.ParticleCollision![0].X1,
+      turned.ParticleCollision![0].X1
+    );
     AssertBoxes(
-      boxes.ParticleCollision.Select(b => new Cuboidf(b.X1, b.Y1 + 0.5f, b.Z1, b.X2, b.Y2 + 0.5f, b.Z2)).ToArray(),
-      boxes.Turned(b => new Cuboidf(b.X1, b.Y1 + 0.5f, b.Z1, b.X2, b.Y2 + 0.5f, b.Z2)).ParticleCollision!
+      boxes
+        .ParticleCollision.Select(b => new Cuboidf(
+          b.X1,
+          b.Y1 + 0.5f,
+          b.Z1,
+          b.X2,
+          b.Y2 + 0.5f,
+          b.Z2
+        ))
+        .ToArray(),
+      boxes
+        .Turned(b => new Cuboidf(
+          b.X1,
+          b.Y1 + 0.5f,
+          b.Z1,
+          b.X2,
+          b.Y2 + 0.5f,
+          b.Z2
+        ))
+        .ParticleCollision!
     );
   }
 
