@@ -38,6 +38,7 @@ public class ClipActionsBehaviorTests {
       .RegisterClass("test-door", typeof(DoorEntity))
       .RegisterClass("test-claim", typeof(ClaimDoor))
       .RegisterClass("test-keyed", typeof(KeyedDoor))
+      .RegisterClass("test-held", typeof(HeldDoor))
       .RegisterClass("ClipActions", typeof(BEBehaviorClipActions));
 
   private static ExBlockDef DoorDef(string code, string shape) =>
@@ -530,6 +531,48 @@ public class ClipActionsBehaviorTests {
     Assert.Equal(0, Active(twin));
   }
 
+  // Fails when ConstructedAnimator.Rebuild leaves the new animator unposed until the next frame: the
+  // rebuilt state reads frame 0 at weight 0.
+  [Theory]
+  [InlineData("sync")]
+  [InlineData("refresh")]
+  [InlineData("rebuild")]
+  public void A_play_clip_at_its_end_holds_its_last_frame(string trigger) {
+    using var world = NewWorld();
+    var (door, twin) = Stand(world, Swing().EntityClass("test-held"));
+    var held = (HeldDoor)twin.Twin;
+    twin.Frames(Dt, 1);
+    Open(door, twin, true);
+    twin.Frames(Dt, 70);
+    Assert.Equal(30f, FrameOf(twin, "open"), 0.01f);
+    AnimatorBase before = twin.Animator!;
+
+    switch (trigger) {
+      case "sync":
+        Open(door, twin, true);
+        break;
+      case "refresh":
+        held.Animator!.Refresh();
+        break;
+      default:
+        held.Animator!.Rebuild(null);
+        break;
+    }
+
+    Assert.Equal(trigger == "sync", ReferenceEquals(before, twin.Animator));
+    RunningAnimation state = twin.Animator!.GetAnimationState("open")!;
+    Assert.Equal(30f, state.CurrentFrame, 0.01f);
+    Assert.Equal(1f, state.EasingFactor);
+    Assert.True(Playing(twin, "open"));
+    for (int frame = 0; frame < 10; frame++) {
+      twin.Frames(Dt, 1);
+      state = twin.Animator!.GetAnimationState("open")!;
+      Assert.Equal(30f, state.CurrentFrame, 0.01f);
+      Assert.Equal(1f, state.BlendedWeight);
+    }
+    Assert.False(Playing(twin, "closed"));
+  }
+
   private sealed class ClaimDoor : DoorEntity {
     public override void Initialize(ICoreAPI api) {
       base.Initialize(api);
@@ -543,6 +586,20 @@ public class ClipActionsBehaviorTests {
       base.Initialize(api);
       if (api is ICoreClientAPI)
         new ConstructedAnimator(this).Initialize();
+    }
+  }
+
+  private sealed class HeldDoor : DoorEntity {
+    public ConstructedAnimator? Animator { get; private set; }
+
+    public override void Initialize(ICoreAPI api) {
+      base.Initialize(api);
+      if (api is not ICoreClientAPI)
+        return;
+      Animator = new ConstructedAnimator(this);
+      Animator.Initialize(() =>
+        GetBehavior<BEBehaviorClipActions>()?.Play(Open ? "open" : "closed")
+      );
     }
   }
 
