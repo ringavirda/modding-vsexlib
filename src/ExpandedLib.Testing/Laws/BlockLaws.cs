@@ -257,6 +257,11 @@ public static class BlockLaws {
           )
       ),
       (
+        NameLaw.Name,
+        () =>
+          OnStood(Stand(all, assemblies, prepare), w => NameLaw.Run(w, domain))
+      ),
+      (
         ReloadLaw.Name,
         () =>
           OnStood(

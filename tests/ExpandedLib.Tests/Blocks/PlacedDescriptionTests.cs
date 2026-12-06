@@ -63,6 +63,35 @@ public class PlacedDescriptionTests {
     Assert.Equal("", PlacedInfo("dependent", "pdplaced", 2));
   }
 
+  // Fails when the mod system's AssetsFinalize no longer resolves the domains from the loaded mods.
+  [Fact]
+  public void The_mod_system_resolves_the_dependent_domains_at_asset_finalize() {
+    var world = new TestWorld();
+    world.Mods.Add("exlib", "1.0.0");
+    world.Mods.Add("dependent", "1.0.0", true, "exlib");
+    Describe("dependent", "pdfinalize", "A block that does a thing.");
+    PlacedDescriptionPatch.Resolve(new TestModLoader());
+    try {
+      new ExpandedLibModSystem().AssetsFinalize(world.Api);
+      using var fixture = Patched();
+      using (world) {
+        var block = TestBlocks.Configure(
+          new Block(),
+          "dependent:pdfinalize",
+          6
+        );
+        world.Place(Cell, block);
+
+        Assert.Equal(
+          "",
+          block.GetPlacedBlockInfo(world.World, Cell, world.Player().Player)
+        );
+      }
+    } finally {
+      PlacedDescriptionPatch.Resolve(new TestModLoader());
+    }
+  }
+
   // Fails when the domain test is dropped: a block of a mod not listing exlib loses its description.
   [Fact]
   public void A_placed_block_of_an_independent_mod_keeps_its_description() {

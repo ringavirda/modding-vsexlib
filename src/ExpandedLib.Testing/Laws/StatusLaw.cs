@@ -75,26 +75,17 @@ public static partial class StatusLaw {
   private static partial Regex Position();
 
   /// <summary>Places every variant of each block of <paramref name="domain"/> at a fresh cell of
-  /// <paramref name="world"/> as <see cref="InfoLaw.Run"/> does and reads the text
-  /// <see cref="Block.GetPlacedBlockInfo"/> gives a test player. A block that names an entity class
-  /// is read three times: fresh, after 5 s of block entity time, and after
-  /// <see cref="TestWorld.Reload"/>; a block without one is read fresh.</summary>
-  /// <remarks>A finding is a line that prints a coordinate triple (three signed integers joined by
-  /// commas), a text that contains the block's description (the <c>blockdesc-</c> lang text, when
-  /// it exists), or a state with more than <see cref="MaxLines"/> non-empty lines once the lines
-  /// <see cref="ExRightClickConstructable"/> prints for its stages are removed, a line over
-  /// <see cref="MaxWidth"/> visible characters (the construction lines included), a line that is
-  /// not a construction line and holds "takes" or "accepts" unless it renders from one of the
-  /// lang keys that state what the player set, and a line that is not a construction line and
-  /// opens, or opens after " - " or ": ", with an instruction verb or holds a key word (click,
-  /// sneak, shift, ctrl, let go, hold outside "(hold)"). A placement, tick,
-  /// reload or read that throws or logs is left to <see cref="InfoLaw"/>, and the state is skipped.
-  /// The description is judged on every block, entity or not.</remarks>
-  /// <param name="world">A world holding every variant of the blocks judged
-  /// (<see cref="BlockLaws.Run"/> stands one).</param>
+  /// <paramref name="world"/> as <see cref="InfoLaw.Run"/> does and reads its
+  /// <see cref="Block.GetPlacedBlockInfo"/> for a test player: fresh, and for a block with an
+  /// entity class also after 5 s of entity time and after <see cref="TestWorld.Reload"/>.</summary>
+  /// <remarks>A finding is a coordinate triple, the block's <c>blockdesc-</c> text, more than
+  /// <see cref="MaxLines"/> lines (construction stage lines not counted), a line over
+  /// <see cref="MaxWidth"/> visible characters (construction lines counted), or a non-construction
+  /// line that states what the block takes or reads as an instruction. A step that throws or logs
+  /// is left to <see cref="InfoLaw"/> and the state is skipped.</remarks>
+  /// <param name="world">A world holding every variant of the blocks judged.</param>
   /// <param name="domain">The domain whose blocks are placed.</param>
-  /// <returns>The law's blocktypes, variants placed and findings, each keyed by the variant's
-  /// code.</returns>
+  /// <returns>The law's blocktypes, variants placed and findings.</returns>
   public static BlockLaws.Law Run(TestWorld world, string domain) {
     var findings = new List<string>();
     var sites = new BlockLaws.Sites();
