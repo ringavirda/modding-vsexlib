@@ -638,7 +638,7 @@ public class MpLinkSlipTests {
     AssertMeetsWithoutCrossing(w, Gap(w));
   }
 
-  // Fails (mutation: step the full dt, skipping the split) when a clutch thrown in with its sides apart carries the slow side past the matched speed within one step.
+  // Fails (mutation: skip MeetCatches and step the full dt, skipping the split) when a clutch thrown in with its sides apart carries the slow side past the matched speed within one step.
   [Fact]
   public void Clutch_ReEngagedApartMeetsWithoutCrossingInAStep() {
     var w = NewWorld();
@@ -657,7 +657,7 @@ public class MpLinkSlipTests {
     AssertMeetsWithoutCrossing(w, Gap(w));
   }
 
-  // Fails (mutation: step the full dt, skipping the split) when a frame station's slipping link carries the slow side past the matched speed within one step.
+  // Fails (mutation: skip MeetCatches and step the full dt, skipping the split) when a frame station's slipping link carries the slow side past the matched speed within one step.
   [Fact]
   public void Frame_SlippingLinkMeetsWithoutCrossingInAStep() {
     var w = NewWorld();
@@ -698,7 +698,7 @@ public class MpLinkSlipTests {
       JoulesSlipped += slipPowerW * dt;
   }
 
-  // Fails (mutation: advance the locking part with the full dt instead of f*dt) when the slip power is counted over the whole step the sides met in: two free inertias lose 0.5*I1*I2/(I1+I2)*dw^2.
+  // Fails (mutation: count a met catch's slip power at its full catch torque, dropping the _met share in AdvanceLinks) when the slip power is counted over the whole step the sides met in: two free inertias lose 0.5*I1*I2/(I1+I2)*dw^2.
   [Fact]
   public void Slip_EnergyCountsOnlyUpToTheMeetingPoint() {
     var w = NewWorld();
