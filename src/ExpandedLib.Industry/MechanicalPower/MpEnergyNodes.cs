@@ -209,12 +209,24 @@ public interface IMpEnergyLink {
   /// <param name="slipPowerW">Power (W) the link dissipated slipping over the step; 0 while it was locked or open.</param>
   void Advance(float dt, float hours, float slipPowerW) { }
 
+  /// <summary>Called each step on every engaged link that is locked, after <see cref="Advance"/>; does nothing by default.</summary>
+  /// <param name="torqueNm">N*m, 0 or more, carried at the output port's own speed.</param>
+  /// <param name="fromDrives">True when the input side drives the output side, false when the output side drives the input.</param>
+  /// <param name="hours">In-game hours the step spans; 0 when the calendar is unavailable.</param>
+  void Carried(float torqueNm, bool fromDrives, float hours) { }
+
   /// <summary>True once the link is worn out and breaks when shaft failure is on. False by default.</summary>
   bool WornOut => false;
 
   /// <summary>Called when the run finds the link <see cref="WornOut"/> with shaft failure on; the block
   /// entity opens the link and drops it. Does nothing by default.</summary>
   void Break() { }
+}
+
+/// <summary>A block entity or behaviour that holds a changing set of links, read afresh each time the run is built, so one cell can hold several.</summary>
+public interface IMpEnergyLinkHolder {
+  /// <summary>The links the holder owns now, each once; a link the holder only records for the end that owns it is not listed. Empty when it holds none.</summary>
+  IEnumerable<IMpEnergyLink> Links { get; }
 }
 
 /// <summary>A block that will own links once placed, or a belt about to be strung to a cell, so the "mpshaft" network can try their joints before the block entity exists. A link may end at a key in another cell of the run.</summary>
