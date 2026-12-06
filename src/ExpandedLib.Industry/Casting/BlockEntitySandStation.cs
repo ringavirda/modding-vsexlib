@@ -351,8 +351,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private bool FaceJoined(LaunderFace face) =>
     this.BlockEntityAt<BlockEntity>(
       Pos.AddCopy(face.Offset.X, face.Offset.Y, face.Offset.Z).Add(face.Facing)
-    )
-      is IMoltenCell;
+    ) is IMoltenCell;
 
   private void RefreshJoinedFaces() {
     int joined = 0;
@@ -745,10 +744,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private string[] UnjoinedRunnerPrefixes() {
     List<string> prefixes = [];
     for (int i = 0; i < LaunderFaces.Count; i++)
-      if (
-        (_joinedFaces & (1 << i)) == 0
-        && RunnerBoxPrefix(i) is { } prefix
-      )
+      if ((_joinedFaces & (1 << i)) == 0 && RunnerBoxPrefix(i) is { } prefix)
         prefixes.Add(prefix);
     return [.. prefixes];
   }
@@ -888,7 +884,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
           capi,
           Block,
           SandStationLogic.FillingMeshKey(shapeRef, Pressed, CoredLimit)
-            + "|" + string.Join(",", UnjoinedRunnerPrefixes()),
+            + "|"
+            + string.Join(",", UnjoinedRunnerPrefixes()),
           () => BuildFillingMesh(capi, tesselator, shapeRef)
         )
           is { } mesh
