@@ -971,10 +971,12 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
             "exlib:sandstation-readypieces",
             PatternName,
             _pressed,
-            spec.Pieces
+            spec.Pieces,
+            PressedCapacity
           )
-          : Lang.Get("exlib:sandstation-ready", PatternName)
+          : Lang.Get("exlib:sandstation-ready", PatternName, PressedCapacity)
       );
+      AppendCoreInfo(dsc);
       return;
     }
 
@@ -993,6 +995,28 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     );
     if (_coldBatches != 0)
       dsc.AppendLine(Lang.Get("exlib:sandstation-coldshut"));
+  }
+
+  /// <summary>Names the core a cored pattern's pieces are cast round and, while some bedded pieces have none, those
+  /// pieces by their pressing order. Nothing for an uncored pattern or before a press.</summary>
+  private void AppendCoreInfo(StringBuilder dsc) {
+    if (Spec is not { Core: { } core } || Pressed == 0)
+      return;
+    dsc.AppendLine(
+      Lang.Get(
+        "exlib:sandstation-core",
+        Api?.World.GetItem(new AssetLocation(core)) is { } item
+          ? new ItemStack(item).GetName()
+          : core
+      )
+    );
+    if (Cores < Pressed)
+      dsc.AppendLine(
+        Lang.Get(
+          "exlib:sandstation-uncored",
+          string.Join(", ", Enumerable.Range(Cores + 1, Pressed - Cores))
+        )
+      );
   }
 
   #endregion
