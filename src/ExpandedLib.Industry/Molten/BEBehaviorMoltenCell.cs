@@ -99,9 +99,7 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
   /// <summary>The rate ( deg C per game hour) this cell stamps on its metal: from its exposure when one is set, else
   /// the declared <c>cooldownSpeed</c>.</summary>
   public float CooldownSpeed =>
-    _exposure > 0f
-      ? MoltenCooling.Rate(_exposure, _contact)
-      : _cooldownSpeed;
+    _exposure > 0f ? MoltenCooling.Rate(_exposure, _contact) : _cooldownSpeed;
 
   /// <summary>Sets the surface over volume of the metal this cell holds, replacing the declared <c>exposure</c>,
   /// and how it contacts its surroundings. The rate follows on the next thermal update.</summary>
