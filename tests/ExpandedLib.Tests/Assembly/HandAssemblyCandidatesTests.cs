@@ -281,6 +281,36 @@ public class HandAssemblyCandidatesTests {
     );
   }
 
+  // Fails when a neighbour whose drawn port is not live yet stops counting as a joint.
+  [Fact]
+  public void A_drawn_port_that_is_not_live_yet_counts_as_a_joint() {
+    var scene = Scene.Standing(["ns"]);
+    scene.Latched(Cell.AddCopy(BlockFacing.NORTH), "ns", endPoint: false);
+
+    int joints = HandAssemblyCandidates.JointsMade(
+      scene.World.Accessor,
+      Cell,
+      scene.Part("ns")
+    );
+
+    Assert.Equal(1, joints);
+  }
+
+  // Fails when a drawn port that is a fixed endpoint counts as a joint.
+  [Fact]
+  public void A_drawn_port_that_is_an_endpoint_makes_no_joint() {
+    var scene = Scene.Standing(["ns"]);
+    scene.Latched(Cell.AddCopy(BlockFacing.NORTH), "ns", endPoint: true);
+
+    int joints = HandAssemblyCandidates.JointsMade(
+      scene.World.Accessor,
+      Cell,
+      scene.Part("ns")
+    );
+
+    Assert.Equal(0, joints);
+  }
+
   #endregion
 
   /// <summary>The spec a block declares, read back.</summary>
@@ -347,6 +377,17 @@ public class HandAssemblyCandidatesTests {
 
     public void Pipe(BlockPos pos, string token, string family = "flanged") =>
       World.Place(pos, _pipes.Neighbour(token, family));
+
+    public void Latched(BlockPos pos, string token, bool endPoint) =>
+      World.Place(
+        pos,
+        TestBlocks.Configure(
+          new LatchedNode(token, endPoint),
+          $"test:latched-{token}-{endPoint}",
+          900 + (endPoint ? 1 : 0),
+          ("orientation", token)
+        )
+      );
 
     public HandAssemblyTarget Target(BlockPos aimed, BlockFacing face) =>
       HandAssemblyTarget.Resolve(
@@ -466,6 +507,32 @@ public class HandAssemblyCandidatesTests {
         variants
       );
     }
+  }
+
+  private sealed class LatchedNode : BlockNetworkNode {
+    private readonly bool _endPoint;
+
+    public LatchedNode(string token, bool endPoint) {
+      Type = "mixed";
+      Orientation = token;
+      _endPoint = endPoint;
+    }
+
+    public override string NetworkType => "test";
+
+    public override bool IsNetworkEndPoint => _endPoint;
+
+    public override bool HasConnectorAt(
+      IBlockAccessor world,
+      BlockPos pos,
+      BlockFacing face
+    ) => false;
+
+    protected internal override bool ShapeConnectorAt(
+      IBlockAccessor world,
+      BlockPos pos,
+      BlockFacing face
+    ) => base.HasConnectorAt(face);
   }
 
   private sealed class PipeNode : BlockNetworkNode, IHandAssemblyPart {
