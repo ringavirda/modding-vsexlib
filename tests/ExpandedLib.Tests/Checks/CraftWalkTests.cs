@@ -726,6 +726,67 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     );
   }
 
+  private static void StepFields(string step, string sequence = "") =>
+    CraftSequenceLoader.Load([
+      (
+        "walk:config/craftsequences/walk.json",
+        $$"""
+        {
+          "machine": "bench",
+          "sequences": [
+            { "recipe": "walk:a", "steps": [ { "tool": "game:stick", "seconds": 2{{step}} } ]{{sequence}} }
+          ]
+        }
+        """
+      ),
+    ]);
+
+  // Fails when a draws code that matches no loaded collectible passes the walk.
+  [Fact]
+  public void A_step_drawing_an_unloaded_code_fails()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    StepFields(""", "draws": "walk:ghost" """);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Equal(
+      "walk:a | the sequence of bench draws walk:ghost, which no loaded item or block is",
+      Assert.Single(result.Findings)
+    );
+  }
+
+  // Fails when a chips code that matches no loaded collectible passes the walk.
+  [Fact]
+  public void A_sequence_chipping_an_unloaded_code_fails()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    StepFields("", """, "chips": "walk:ghost" """);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Equal(
+      "walk:a | the sequence of bench chips walk:ghost, which no loaded item or block is",
+      Assert.Single(result.Findings)
+    );
+  }
+
+  // Fails when the walk skips matching a step's uses against the recipe's ingredients, or reports a
+  // pattern an ingredient matches.
+  [Fact]
+  public void A_uses_pattern_no_ingredient_matches_is_reported()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    StepFields(""", "uses": ["game:stick", "game:wrench-*"]""");
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Equal(
+      "walk:a | the sequence of bench step 1 uses game:wrench-*, which no ingredient of the recipe matches",
+      Assert.Single(result.Findings)
+    );
+  }
+
   private static string Sized(
     string output,
     int width,
@@ -930,7 +991,7 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     MachineKindRegistry.Shared.Contribute(
       new MachineKindSet(
         MachineKindSet.CurrentSchema,
-        [new MachineKind("walk:lathe", 4f, 0f, false, [], [])]
+        [new MachineKind("walk:lathe", 4f, 0f, [], [])]
       )
     );
     MachiningJobRegistry.Shared.Contribute(
