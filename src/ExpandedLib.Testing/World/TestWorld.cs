@@ -176,8 +176,18 @@ public sealed partial class TestWorld : IDisposable {
 
   public TestWorld() {
     Air = TestBlocks.Configure(new Block(), "game:air", 0);
+    // The fields the server registers for air.
+    Air.DrawType = EnumDrawType.Empty;
+    Air.MatterState = EnumMatterState.Gas;
+    Air.BlockMaterial = EnumBlockMaterial.Air;
     Air.Replaceable = 9999;
+    Air.LightAbsorption = 0;
+    Air.CollisionBoxes = null;
+    Air.SelectionBoxes = null;
+    Air.RainPermeable = true;
     Air.SideSolid = new SmallBoolArray(0);
+    Air.SideAo = new SmallBoolArray(0);
+    Air.AllSidesOpaque = false;
     _blocksById[0] = Air;
 
     _loadedChunk = Made<IWorldChunk>();

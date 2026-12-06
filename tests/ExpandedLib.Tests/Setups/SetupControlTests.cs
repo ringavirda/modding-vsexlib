@@ -14,6 +14,7 @@ internal sealed class SetupControlBlock : Block
   public string? Seen;
   public Vec3d? Hit;
   public int Index = -1;
+  public BlockFacing? Face;
 
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
@@ -36,6 +37,7 @@ internal sealed class SetupControlBlock : Block
     Seen = blockSel.SelectionBoxId;
     Hit = blockSel.HitPosition;
     Index = blockSel.SelectionBoxIndex;
+    Face = blockSel.Face;
     return true;
   }
 
@@ -361,6 +363,115 @@ public class SetupControlTests
     );
 
     Assert.NotNull(scene);
+  }
+
+  private static string Eyed(string eye, string extra = "") =>
+    Click(", \"control\": \"handle\", \"eye\": " + eye + extra);
+
+  // Fails when the eye segment is replaced by the axis ray: the wall above the valve blocks the control, and the
+  // eye below the wall's underside is not reached.
+  [Fact]
+  public void An_eye_reaches_a_control_the_axis_ray_cannot()
+  {
+    InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
+      Build(
+        "["
+          + Valve
+          + ", "
+          + Wall(0, 1)
+          + Click(", \"control\": \"handle\", \"face\": \"u\"")
+          + "]",
+        Ray
+      )
+    );
+    Assert.Contains("up: handle of (0, 1, 0) (setupcontrol:wall", e.Message);
+
+    using SetupScene scene = Build(
+      "[" + Valve + ", " + Wall(0, 1) + Eyed("[3, 0.9, 0.375]") + "]",
+      Ray
+    );
+    SetupControlBlock valve = Valved(scene);
+    Assert.Equal("handle", valve.Seen);
+    Assert.Equal(BlockFacing.EAST, valve.Face);
+    Assert.Equal(0.75, valve.Hit!.X, 6);
+    Assert.Equal(0.765, valve.Hit.Y, 6);
+    Assert.Equal(0.375, valve.Hit.Z, 6);
+  }
+
+  // Fails when the face sent is the axis side instead of the side the segment enters through: from above and to the
+  // east of the handle's box the segment meets the east side at x 0.75 first, from higher up the top.
+  [Fact]
+  public void An_eye_enters_by_the_side_the_geometry_gives()
+  {
+    using SetupScene east = Build(
+      "[" + Valve + Eyed("[2, 1.75, 0.375]") + "]",
+      Ray
+    );
+    Assert.Equal(BlockFacing.EAST, Valved(east).Face);
+    Assert.Equal(0.75, Valved(east).Hit!.X, 6);
+
+    using SetupScene top = Build(
+      "[" + Valve + Eyed("[1, 3, 0.375]") + "]",
+      Ray
+    );
+    Assert.Equal(BlockFacing.UP, Valved(top).Face);
+    Assert.Equal(1.0, Valved(top).Hit!.Y, 6);
+  }
+
+  // Fails when the reach is not checked: an eye 5.25 blocks from the entry is accepted.
+  [Fact]
+  public void An_eye_past_the_picking_range_fails_naming_the_distance()
+  {
+    InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
+      Build("[" + Valve + Eyed("[6, 0.75, 0.375]") + "]", Ray)
+    );
+
+    Assert.Contains("5.25 blocks from the eye", e.Message);
+    Assert.Contains("reach of 4.5", e.Message);
+
+    using SetupScene near = Build(
+      "[" + Valve + Eyed("[5.2, 0.75, 0.375]") + "]",
+      Ray
+    );
+    Assert.Equal("handle", Valved(near).Seen);
+  }
+
+  // Fails when an eye without a control aims anywhere but a box of the cell: the body click enters the east side.
+  [Fact]
+  public void An_eye_without_a_control_aims_at_the_cells_boxes()
+  {
+    using SetupScene scene = Build(
+      "[" + Valve + Click(", \"eye\": [3, 0.75, 0.375]") + "]",
+      Ray
+    );
+
+    Assert.Equal(BlockFacing.EAST, Valved(scene).Face);
+    Assert.Equal(0, Valved(scene).Index);
+  }
+
+  // Fails when an eye with a face is accepted.
+  [Fact]
+  public void An_eye_with_a_face_is_refused()
+  {
+    InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
+      Build(
+        "[" + Valve + Eyed("[3, 0.9, 0.375]", ", \"face\": \"u\"") + "]",
+        Ray
+      )
+    );
+
+    Assert.Contains("\"eye\" and \"face\"", e.Message);
+  }
+
+  // Fails when an eye in direct aim is accepted and silently ignored.
+  [Fact]
+  public void An_eye_needs_the_ray_aim()
+  {
+    InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
+      Build("[" + Valve + Eyed("[3, 0.9, 0.375]") + "]")
+    );
+
+    Assert.Contains("needs \"aim\": \"ray\"", e.Message);
   }
 }
 #endif
