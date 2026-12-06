@@ -188,7 +188,7 @@
   "machine-tool-info-notool": "Инструмент не установлен",
   "machine-tool-info-wrongtool": "Нужен инструмент вида {0}",
   "machine-tool-info-tier": "Нужен инструмент закалки {0}",
-  "machine-tool-info-nofixture": "Нужно {0} в слоте оснастки",
+  "machine-tool-info-nofixture": "Нужно {0} во второй руке",
   "machine-tool-info-chips": "Слот стружки полон",
   "machine-tool-info-nodrive": "Нет привода",
   "machine-tool-info-cutting": "Резка, {0}: {1}%",
