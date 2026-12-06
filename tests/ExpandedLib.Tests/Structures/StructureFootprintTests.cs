@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Structures;
+using Vintagestory.API.MathTools;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -114,7 +116,102 @@ public class StructureFootprintTests {
 
   #endregion
 
+  #region Attach faces
+
+  // Fails when AttachOn maps its symbol to FillerGlyph(AllowAttach: true).
+  [Fact]
+  public void AttachOn_sets_faces_and_clears_AllowAttach() {
+    IReadOnlyList<FillerCellSpec> cells = StructureFootprint.Layout(f =>
+      f.AttachOn('e', BlockFacing.EAST, BlockFacing.UP).Slice(0, "0e")
+    );
+
+    FillerCellSpec cell = Assert.Single(cells);
+    Assert.Equal("eu", cell.AttachFaces);
+    Assert.False(cell.AllowAttach);
+  }
+
+  [Fact]
+  public void AttachOn_with_no_faces_attaches_on_none() {
+    IReadOnlyList<FillerCellSpec> cells = StructureFootprint.Layout(f =>
+      f.AttachOn('e').Slice(0, "0e")
+    );
+
+    Assert.Equal("", Assert.Single(cells).AttachFaces);
+  }
+
+  // Fails when WithAttachFaces keeps AllowAttach, or stores the letters in ALLFACES order (ends "ue").
+  [Fact]
+  public void WithAttachFaces_sets_letters_in_order() {
+    IReadOnlyList<FillerCellSpec> cells = new List<FillerCellSpec>
+    {
+      new(1, 0, 0, AllowAttach: true),
+    }.WithAttachFaces(
+      (_, face) => face == BlockFacing.UP || face == BlockFacing.EAST
+    );
+
+    FillerCellSpec cell = Assert.Single(cells);
+    Assert.Equal("eu", cell.AttachFaces);
+    Assert.False(cell.AllowAttach);
+  }
+
+  [Fact]
+  public void WithAttachFaces_asks_once_per_cell_and_face() {
+    var asked = new List<(int X, BlockFacing Face)>();
+    new List<FillerCellSpec> { new(1, 0, 0), new(2, 0, 0) }.WithAttachFaces(
+      (cell, face) => {
+        asked.Add((cell.X, face));
+        return false;
+      }
+    );
+
+    Assert.Equal(12, asked.Count);
+    Assert.Equal(
+      BlockFacing.ALLFACES,
+      asked.Where(a => a.X == 2).Select(a => a.Face)
+    );
+  }
+
+  [Fact]
+  public void WithAttachFaces_rejects_null_arguments() {
+    IReadOnlyList<FillerCellSpec> cells = [new(1, 0, 0)];
+    Assert.Throws<ArgumentNullException>(() => cells.WithAttachFaces(null!));
+    Assert.Throws<ArgumentNullException>(() =>
+      ((IReadOnlyList<FillerCellSpec>)null!).WithAttachFaces((_, _) => true)
+    );
+  }
+
+  #endregion
+
   #region Validation
+
+  // Each row fails under the removal of its own guard only.
+  [Theory]
+  [InlineData("x", false, "outside")]
+  [InlineData("ee", false, "repeats")]
+  [InlineData("e", true, "both")]
+  public void Validate_rejects_bad_attach_faces(
+    string faces,
+    bool allowAttach,
+    string message
+  ) {
+    var ex = Assert.Throws<ArgumentException>(() =>
+      StructureFootprint.Validate([
+        new FillerCellSpec(1, 0, 0, AllowAttach: allowAttach)
+        {
+          AttachFaces = faces,
+        },
+      ])
+    );
+    Assert.Contains(message, ex.Message);
+  }
+
+  [Fact]
+  public void Validate_accepts_empty_and_full_attach_faces() {
+    StructureFootprint.Validate([
+      new FillerCellSpec(1, 0, 0) { AttachFaces = "" },
+      new FillerCellSpec(2, 0, 0) { AttachFaces = "neswud" },
+    ]);
+  }
 
   [Fact]
   public void Validate_rejects_a_cell_at_the_principal_origin() {
