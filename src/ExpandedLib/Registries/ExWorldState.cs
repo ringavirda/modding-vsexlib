@@ -54,6 +54,7 @@ public static class ExWorldState {
     BlockNetworkNode.ResetForWorld();
     NetworkMembership.ResetForWorld();
     NoSnowCells.Clear();
+    MachineSound.Player = null;
     StructureFillers.ResetForWorld();
 
     ExLiquids.ResetForWorld();
