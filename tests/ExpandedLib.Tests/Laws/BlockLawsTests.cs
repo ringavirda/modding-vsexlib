@@ -2394,6 +2394,7 @@ public class BlockLawsTests {
         "draw",
         "control",
         "box purpose",
+        "empty cell",
         "help",
         "readings",
         "info",

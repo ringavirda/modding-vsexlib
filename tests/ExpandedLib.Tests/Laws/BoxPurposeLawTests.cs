@@ -43,6 +43,7 @@ public class BoxPurposeLawTests
   {
     world.RegisterClass("test-purposeboard", typeof(Board));
     world.RegisterClass("test-purposeentity", typeof(Plain));
+    world.RegisterClass("test-purposedistant", typeof(Distant));
   }
 
   private static BlockLaws.Law Run(params ExBlockDef[] defs) =>
@@ -72,11 +73,12 @@ public class BoxPurposeLawTests
     string code,
     CellBoxes principal,
     JArray table,
-    CellBoxes? next = null
+    CellBoxes? next = null,
+    string @class = "ExFilledMegastructure"
   ) =>
     ExBlockDef
       .Create("test", code)
-      .Class("ExFilledMegastructure")
+      .Class(@class)
       .SideVariant()
       .FillerOffsets([
         next == null
@@ -191,6 +193,32 @@ public class BoxPurposeLawTests
     Assert.Contains("control crank", finding);
   }
 
+  // Fails when only the first box of a control id is judged: the crank box in the next cell,
+  // which no click answers, goes unnamed.
+  [Fact]
+  [PlantedDefect(typeof(BoxPurposeLaw), nameof(BoxPurposeLaw.Run))]
+  public void A_control_box_in_a_second_cell_that_no_click_answers_is_named()
+  {
+    Cuboidf crank = new(0f, 0.5f, 0f, 0.2f, 1f, 0.2f);
+    BlockLaws.Law law = Run(
+      Frame(
+        "distant",
+        new CellBoxes([Slab], [Slab, crank], [new ControlBox("crank", crank)]),
+        Table(("crank", "hud")),
+        new CellBoxes(
+          [Slab],
+          [Slab, crank.Clone()],
+          [new ControlBox("crank", crank.Clone())]
+        ),
+        "test-purposedistant"
+      )
+    );
+
+    string finding = Assert.Single(law.Findings);
+    Assert.Contains("control crank in", finding);
+    Assert.Contains("no click answers", finding);
+  }
+
   #endregion
 
   #region Parts
@@ -243,7 +271,38 @@ public class BoxPurposeLawTests
       )
     );
 
-    Assert.Empty(law.Findings);
+    Assert.DoesNotContain(law.Findings, f => f.Contains("part frame"));
+  }
+
+  // Fails when a piece with no cutter abutting it counts as cut: the posts and the gauge 0.3
+  // clear of both, all on one floor plane, are named.
+  [Fact]
+  [PlantedDefect(typeof(BoxPurposeLaw), nameof(BoxPurposeLaw.Run))]
+  public void Two_posts_of_a_part_with_an_instrument_clear_of_both_are_named()
+  {
+    Cuboidf west = new(0f, 0f, 0f, 0.1f, 0.5f, 1f);
+    Cuboidf east = new(0.9f, 0f, 0f, 1f, 0.5f, 1f);
+    Cuboidf gauge = new(0.4f, 0f, 0.4f, 0.6f, 0.3f, 0.6f);
+    BlockLaws.Law law = Run(
+      Frame(
+        "clear",
+        new CellBoxes(
+          [Full()],
+          [west, east, gauge],
+          [
+            new ControlBox("frame", west),
+            new ControlBox("frame", east),
+            new ControlBox("gauge", gauge),
+          ]
+        ),
+        Table(("frame", "part"), ("gauge", "instrument"))
+      )
+    );
+
+    Assert.Contains(
+      law.Findings,
+      f => f.Contains("part frame as 2 selection boxes")
+    );
   }
 
   // Fails when the boxes of other cells are not read: the part cut around the gauge reaching in
@@ -274,7 +333,7 @@ public class BoxPurposeLawTests
     );
 
     Assert.Equal(1, law.Blocks);
-    Assert.Empty(law.Findings);
+    Assert.DoesNotContain(law.Findings, f => f.Contains("part frame"));
   }
 
   #endregion
@@ -333,7 +392,10 @@ public class BoxPurposeLawTests
 
     BlockLaws.Law law = Run(Hatch("six", 6), Hatch("seven", 7));
 
-    string finding = Assert.Single(law.Findings);
+    string finding = Assert.Single(
+      law.Findings,
+      f => f.Contains("selection boxes with no id", StringComparison.Ordinal)
+    );
     Assert.StartsWith("test:seven", finding, StringComparison.Ordinal);
     Assert.Contains(
       "7 selection boxes with no id in its cell, over its 6",
@@ -381,6 +443,47 @@ public class BoxPurposeLawTests
   #endregion
 
   private sealed class Plain : BlockEntity { }
+
+  private sealed class Distant
+    : BlockFilledMegastructure,
+      IFillerInteractionTarget
+  {
+    public override bool OnBlockInteractStart(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel
+    ) => true;
+
+    public bool OnFillerInteractStart(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => clickedCell.Equals(principalSel.Position);
+
+    public bool OnFillerInteractStep(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => false;
+
+    public void OnFillerInteractStop(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) { }
+
+    public WorldInteraction[] GetFillerInteractionHelp(
+      IWorldAccessor world,
+      BlockSelection principalSel,
+      IPlayer forPlayer,
+      BlockPos clickedCell
+    ) => [];
+  }
 
   private sealed class Board : BlockFilledMegastructure
   {

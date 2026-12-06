@@ -35,7 +35,7 @@ public static class BoxPurposeLaw
   /// any other kind (doors too) a control. Findings: a control box whose info equals a body box's
   /// (no id, or a part) and that no click answers, an empty hand on its top face or each stack its
   /// right-click help shows, each on a fresh structure, an ingame error an answer; a part with
-  /// several boxes in a cell not each in a face plane of another id's box over their joint bounds,
+  /// several boxes in a cell not each abutting a face of another id's box over their joint bounds,
   /// other cells' boxes reaching in included; over four boxes with no id in a cell, or in a door's
   /// cell over four and its collision boxes; collision boxes no selection box, own or reaching in,
   /// overlaps by over 1e-4 on every axis. Variants are facings; one that fails to stand is
@@ -139,8 +139,7 @@ public static class BoxPurposeLaw
       foreach (
         BuiltStructure.BoxAt box in boxes
           .Where(b => IsControl(block, b.Id))
-          .GroupBy(b => b.Id!)
-          .Select(g => g.First())
+          .DistinctBy(b => (b.Id, b.Cell.X, b.Cell.Y, b.Cell.Z))
       )
       {
         BuiltStructure.BoxAt body =
@@ -382,7 +381,7 @@ public static class BoxPurposeLaw
           )
           .Select(a => a.Box),
       ];
-      if (!pieces.All(p => cutters.Any(c => SharesPlane(p, c))))
+      if (!pieces.All(p => cutters.Any(c => Abuts(p, c))))
         yield return $"{block.Code} has part {part.Key} as {pieces.Length} selection boxes in "
           + $"{where} that no other id's box cuts";
     }
@@ -414,16 +413,22 @@ public static class BoxPurposeLaw
       : null;
   }
 
-  private static bool SharesPlane(Cuboidf a, Cuboidf b) =>
-    Plane(a.X1, a.X2, b.X1, b.X2)
-    || Plane(a.Y1, a.Y2, b.Y1, b.Y2)
-    || Plane(a.Z1, a.Z2, b.Z1, b.Z2);
+  private static bool Abuts(Cuboidf p, Cuboidf c) =>
+    Meets(p.X1, p.X2, c.X1, c.X2)
+      && Across(p.Y1, p.Y2, c.Y1, c.Y2)
+      && Across(p.Z1, p.Z2, c.Z1, c.Z2)
+    || Meets(p.Y1, p.Y2, c.Y1, c.Y2)
+      && Across(p.X1, p.X2, c.X1, c.X2)
+      && Across(p.Z1, p.Z2, c.Z1, c.Z2)
+    || Meets(p.Z1, p.Z2, c.Z1, c.Z2)
+      && Across(p.X1, p.X2, c.X1, c.X2)
+      && Across(p.Y1, p.Y2, c.Y1, c.Y2);
 
-  private static bool Plane(float a1, float a2, float b1, float b2) =>
-    Math.Abs(a1 - b1) <= Overlap
-    || Math.Abs(a1 - b2) <= Overlap
-    || Math.Abs(a2 - b1) <= Overlap
-    || Math.Abs(a2 - b2) <= Overlap;
+  private static bool Meets(float p1, float p2, float c1, float c2) =>
+    Math.Abs(p2 - c1) <= Overlap || Math.Abs(p1 - c2) <= Overlap;
+
+  private static bool Across(float p1, float p2, float c1, float c2) =>
+    Math.Min(p2, c2) - Math.Max(p1, c1) > Overlap;
 
   private static bool Intersect(Cuboidf a, Cuboidf b) =>
     Math.Min(a.X2, b.X2) - Math.Max(a.X1, b.X1) > Overlap

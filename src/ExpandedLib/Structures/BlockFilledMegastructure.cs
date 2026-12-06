@@ -46,6 +46,11 @@ public class BlockFilledMegastructure
     ControlBoxes.Collision(this, blockAccessor, pos)
     ?? base.GetCollisionBoxes(blockAccessor, pos);
 
+  public override Cuboidf[] GetParticleCollisionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) => ParticleCollisionBoxes ?? GetCollisionBoxes(blockAccessor, pos);
+
 #if GAME_GE_1_22
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
