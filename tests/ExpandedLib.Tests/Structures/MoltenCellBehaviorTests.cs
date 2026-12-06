@@ -279,17 +279,19 @@ public class MoltenCellBehaviorTests {
   }
 
   [Fact]
-  // Fails when GetSpillRecoveryDrop ignores MoltenSpillYield and returns the whole charge.
-  public void GetSpillRecoveryDrop_returns_the_yield_share_of_the_charge() {
+  // Fails when GetSpillRecoveryDrop ignores its share and returns the whole charge or a fixed share.
+  public void GetSpillRecoveryDrop_returns_the_given_share_of_the_charge() {
     var w = NewWorld();
     var cell = NewCell(w, "{ \"capacity\": 100 }");
     cell.PushMetalRaw(80, Iron, 300f, w.World);
 
-    ItemStack? drop = cell.GetSpillRecoveryDrop(w.World);
+    ItemStack? drop = cell.GetSpillRecoveryDrop(w.World, 0.75f);
+    ItemStack? full = cell.GetSpillRecoveryDrop(w.World, 1f);
 
     Assert.NotNull(drop);
     Assert.Equal("game:metalbit-iron", drop!.Collectible.Code.ToString());
     Assert.Equal(12, drop.StackSize); // 80 * 0.75 = 60 units, 5 per bit
+    Assert.Equal(16, full!.StackSize);
   }
 
   [Fact]
@@ -297,10 +299,10 @@ public class MoltenCellBehaviorTests {
   public void GetSpillRecoveryDrop_is_null_under_one_bit_and_when_empty() {
     var w = NewWorld();
     var cell = NewCell(w, "{ \"capacity\": 100 }");
-    Assert.Null(cell.GetSpillRecoveryDrop(w.World));
+    Assert.Null(cell.GetSpillRecoveryDrop(w.World, 0.75f));
 
     cell.PushMetalRaw(6, Iron, 300f, w.World);
-    Assert.Null(cell.GetSpillRecoveryDrop(w.World));
+    Assert.Null(cell.GetSpillRecoveryDrop(w.World, 0.75f));
   }
 
   [Fact]
