@@ -236,11 +236,54 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     var at = (float torque, float strain) =>
       new MpSegmentReading(torque, 100f, strain, 1f, MpShaftSize.Line);
 
-    Assert.True(gate.TryAdmit(Key(0), at(10f, 0f), 0f));
-    Assert.False(gate.TryAdmit(Key(0), at(30f, 0f), 0.5f));
-    Assert.False(gate.TryAdmit(Key(0), at(11.5f, 0f), 2f));
-    Assert.True(gate.TryAdmit(Key(0), at(12.5f, 0f), 2f));
-    Assert.True(gate.TryAdmit(Key(1), at(0f, 0f), 2f));
+    Assert.True(gate.TryAdmit(Key(0), at(10f, 0f), 0f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(10.5f, 0f), 0.5f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(11.5f, 0f), 2f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(12.5f, 0f), 2.5f, out _));
+    Assert.True(gate.TryAdmit(Key(0), at(12.5f, 0f), 3f, out _));
+    Assert.True(gate.TryAdmit(Key(1), at(0f, 0f), 3f, out _));
+  }
+
+  // Fails when the gate writes the torque it sampled at the window's close instead of the peak of the window.
+  [Fact]
+  public void Reading_GateWritesThePeakOfEachSecond() {
+    var gate = new MpReadingGate();
+    var at = (float torque) =>
+      new MpSegmentReading(torque, 100f, 0f, 1f, MpShaftSize.Line);
+    float[] first = [0f, 50f, 0f, 0f, 0f];
+    float[] second = [10f, 0f, 0f, 0f, 20f];
+
+    Assert.True(gate.TryAdmit(Key(0), at(0f), 0f, out _));
+    for (int i = 0; i < 4; i++)
+      Assert.False(gate.TryAdmit(Key(0), at(first[i]), 0.2f * (i + 1), out _));
+    Assert.True(gate.TryAdmit(Key(0), at(first[4]), 1f, out var one));
+    Assert.Equal(50f, one.TorqueNm);
+    for (int i = 0; i < 4; i++)
+      Assert.False(
+        gate.TryAdmit(Key(0), at(second[i]), 1f + 0.2f * (i + 1), out _)
+      );
+    Assert.True(gate.TryAdmit(Key(0), at(second[4]), 2f, out var two));
+    Assert.Equal(20f, two.TorqueNm);
+  }
+
+  // Fails when a load that pulses with period 0.6 s reads, from its second second on, more than 5 % under its peak.
+  [Fact]
+  public void Reading_PulsingLoadReadsSteadyWithinFivePercent() {
+    var gate = new MpReadingGate();
+    float shown = 0f;
+    for (int i = 0; i <= 20; i++) {
+      var sample = new MpSegmentReading(
+        i % 3 == 0 ? 100f : 0f,
+        1000f,
+        0f,
+        1f,
+        MpShaftSize.Line
+      );
+      if (gate.TryAdmit(Key(0), sample, 0.2f * i, out var admitted))
+        shown = admitted.TorqueNm;
+      if (i >= 5)
+        Assert.InRange(shown, 95f, 100f);
+    }
   }
 
   // Fails when strain moves the gate by a different step than 1 %, or not at all.
@@ -250,9 +293,9 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     var at = (float strain) =>
       new MpSegmentReading(10f, 100f, strain, 1f, MpShaftSize.Line);
 
-    Assert.True(gate.TryAdmit(Key(0), at(0f), 0f));
-    Assert.False(gate.TryAdmit(Key(0), at(0.009f), 2f));
-    Assert.True(gate.TryAdmit(Key(0), at(0.011f), 2f));
+    Assert.True(gate.TryAdmit(Key(0), at(0f), 0f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(0.009f), 2f, out _));
+    Assert.True(gate.TryAdmit(Key(0), at(0.011f), 3f, out _));
   }
 
   // Fails when a segment removed from the run stays remembered by the gate.
@@ -260,13 +303,13 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
   public void Reading_GateForgetsRemovedSegments() {
     var gate = new MpReadingGate();
     var reading = new MpSegmentReading(10f, 100f, 0f, 1f, MpShaftSize.Line);
-    Assert.True(gate.TryAdmit(Key(0), reading, 0f));
-    Assert.True(gate.TryAdmit(Key(1), reading, 0f));
+    Assert.True(gate.TryAdmit(Key(0), reading, 0f, out _));
+    Assert.True(gate.TryAdmit(Key(1), reading, 0f, out _));
 
     gate.Retain(new HashSet<NodeKey> { Key(1) });
 
-    Assert.True(gate.TryAdmit(Key(0), reading, 0.1f));
-    Assert.False(gate.TryAdmit(Key(1), reading, 0.1f));
+    Assert.True(gate.TryAdmit(Key(0), reading, 0.1f, out _));
+    Assert.False(gate.TryAdmit(Key(1), reading, 0.1f, out _));
   }
 
   [Fact]

@@ -211,8 +211,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         Store.NodeSpeed(node),
         segment.Size
       );
-      if (_gate.TryAdmit(key, reading, _clockS))
-        segment.StoreReading(reading);
+      if (_gate.TryAdmit(key, reading, _clockS, out var admitted))
+        segment.StoreReading(admitted);
     }
     State = new MpShaftRunState(
       Store.GroupCount > 0 ? Store.Speed(0) : 0f,
