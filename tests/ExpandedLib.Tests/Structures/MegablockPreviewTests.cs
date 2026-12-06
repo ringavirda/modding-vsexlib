@@ -254,6 +254,40 @@ public class MegablockPreviewTests {
     Assert.Equal(ExlibLang.MegablockRefusedTaken, aim.Reason);
   }
 
+  // Fails when the cells the standing machine filled are counted against its own preview: aimed at the
+  // principal or a filler, from any face and look, over ten frames, the verdict is refused as taken every time.
+  [Theory]
+  [InlineData(0, 0, 0)]
+  [InlineData(1, 0, 0)]
+  [InlineData(0, 1, 0)]
+  public void A_standing_machine_previews_one_refused_verdict_over_its_own_cells(
+    int x,
+    int y,
+    int z
+  ) {
+    var rig = ExOrientableRig.NetworkMegablock(Footprint);
+    Assert.True(rig.PlaceLooking("north"));
+    foreach (
+      BlockPos cell in new[] { Origin.AddCopy(1, 0, 0), Origin.UpCopy() }
+    )
+      rig.World.Place(
+        cell,
+        rig.World.Filler,
+        new BlockEntityStructureFiller { Principal = Origin.Copy() }
+      );
+    BlockPos at = Origin.AddCopy(x, y, z);
+
+    foreach (
+      string face in new[] { "up", "north", "east", "south", "west", "down" }
+    )
+      for (int frame = 0; frame < 10; frame++) {
+        ShapeAim aim = rig.ShapeAimLooking("north", face, at)!.Value;
+
+        Assert.True(aim.Refused);
+        Assert.Equal(ExlibLang.MegablockRefusedTaken, aim.Reason);
+      }
+  }
+
   // Fails when a refusal from a room check that blames no cell carries no reason.
   [Fact]
   public void A_room_check_that_blames_no_cell_refuses_with_the_room_reason() {
@@ -380,26 +414,24 @@ public class MegablockPreviewTests {
   }
 #endif
 
-  // Fails when the renderer branch is dropped (no renderer for the opted-in block) or made unconditional (the
-  // plain megablock gets one).
+  // Fails when PreviewsPlacedShape defaults to false (the filled megastructure gets no renderer) or the renderer
+  // branch is made unconditional (the tint-only block gets one).
   [Fact]
-  public void Only_a_block_that_previews_its_shape_gets_the_shape_renderer() {
-    var ported = ExOrientableRig.PortedMegablock();
+  public void A_filled_megastructure_gets_the_shape_renderer_and_a_tint_only_block_does_not() {
     var plain = ExOrientableRig.Megablock("[]");
-    int portedBefore = ported.World.ClientRendererCount;
+    var world = new TestWorld();
+    var tinted = new Footed();
     int plainBefore = plain.World.ClientRendererCount;
+    int tintedBefore = world.ClientRendererCount;
 
-    CollectibleBehaviorMegablockPreview.Attach(
-      ported.Held,
-      ported.World.ClientApi
-    );
     CollectibleBehaviorMegablockPreview.Attach(
       plain.Held,
       plain.World.ClientApi
     );
+    CollectibleBehaviorMegablockPreview.Attach(tinted, world.ClientApi);
 
-    Assert.Equal(portedBefore + 1, ported.World.ClientRendererCount);
-    Assert.Equal(plainBefore, plain.World.ClientRendererCount);
+    Assert.Equal(plainBefore + 1, plain.World.ClientRendererCount);
+    Assert.Equal(tintedBefore, world.ClientRendererCount);
   }
 
   private sealed class Opted : BlockFilledMegastructure {
