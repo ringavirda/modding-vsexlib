@@ -1136,3 +1136,6 @@ static ExpandedLib.Helpers.ExChunkMesh.OfItem(Vintagestory.API.Client.ICoreClien
 static ExpandedLib.Helpers.ExChunkMesh.Textures(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Common.CollectibleObject! collectible, Vintagestory.API.Common.Shape? shape = null) -> Vintagestory.API.Client.ITexPositionSource!
 ExpandedLib.Structures.FillerFaces
 static ExpandedLib.Structures.FillerFaces.Solid(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
+ExpandedLib.Blocks.ExRightClickConstructable.StoreVariant(string! key, string! value) -> void
+ExpandedLib.Blocks.ExRightClickConstructable.StoredVariant(string! key) -> string?
+ExpandedLib.Definitions.ConstructionStages.PlacedKey(string! key) -> ExpandedLib.Definitions.ConstructionStages!

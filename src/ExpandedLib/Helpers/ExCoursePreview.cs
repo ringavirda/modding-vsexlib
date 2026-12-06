@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 #if GAME_GE_1_22
 using ExpandedLib.Recording;
@@ -39,6 +40,10 @@ public sealed class ExCoursePreview
   private BlockPos? _selected;
   private IReadOnlyList<BlockPos> _changing = [];
   private IReadOnlyList<BlockPos> _refusing = [];
+
+  /// <summary>The lang key that names why the current selection refuses, set by the caller's course function
+  /// while it computes; read by the play recorder as the entry's line. Cleared with the tint.</summary>
+  internal string? Reason { get; set; }
 
   /// <summary>Creates the preview and reserves its highlight slot.</summary>
   /// <param name="capi">The client API; its tick and leave-world events carry the clears.</param>
@@ -123,22 +128,32 @@ public sealed class ExCoursePreview
     _selected = null;
     _changing = [];
     _refusing = [];
+    Reason = null;
     _capi.World.HighlightBlocks(_player, _slotId, [], []);
   }
 
 #if GAME_GE_1_22
-  JObject? IPlacingProjection.Drawn() =>
-    _held == null || _selected == null || _changing.Count + _refusing.Count == 0
-      ? null
-      : new JObject
-      {
-        ["projection"] = "course",
-        ["code"] = _held.Code?.ToString(),
-        ["abs"] = PlacingProjections.Cell(_selected),
-        ["state"] = PlacingProjections.State(_refusing.Count > 0),
-        ["cells"] = PlacingProjections.Cells(_changing),
-        ["refusedCells"] = PlacingProjections.Cells(_refusing),
-      };
+  JObject? IPlacingProjection.Drawn()
+  {
+    if (
+      _held == null
+      || _selected == null
+      || _changing.Count + _refusing.Count == 0
+    )
+      return null;
+    var drawn = new JObject
+    {
+      ["projection"] = "course",
+      ["code"] = _held.Code?.ToString(),
+      ["abs"] = PlacingProjections.Cell(_selected),
+      ["state"] = PlacingProjections.State(_refusing.Count > 0),
+      ["cells"] = PlacingProjections.Cells(_changing),
+      ["refusedCells"] = PlacingProjections.Cells(_refusing),
+    };
+    if (_refusing.Count > 0 && Reason != null)
+      drawn["line"] = Lang.Get(Reason);
+    return drawn;
+  }
 #endif
 
   /// <summary>Clears the tint when the player no longer holds the item that drew it.</summary>
