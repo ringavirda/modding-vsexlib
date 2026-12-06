@@ -247,13 +247,35 @@ public partial class BlockStructureFiller
     Block block = world.BlockAccessor.GetBlock(cell);
     if (
       block is BlockStructureFiller filler
-      && filler.TryGetPrincipal(world, cell, out _, out Block principal)
+      && filler.TryGetPrincipal(
+        world,
+        cell,
+        out BlockPos principalPos,
+        out Block principal
+      )
     )
-      return principal is IFillerInteractionTarget target
-        && target.TakesHeldBlock(world, player, cell);
+      return (
+          principal is IFillerInteractionTarget target
+          && target.TakesHeldBlock(world, player, cell)
+        ) || ConstructionTakesHeld(world, player, principalPos);
     return block is IFillerInteractionTarget own
       && own.TakesHeldBlock(world, player, cell);
   }
+
+  /// <summary>Whether the principal at <paramref name="principalPos"/> is a construction whose next stage
+  /// names no tool and takes the player's held block.</summary>
+  private static bool ConstructionTakesHeld(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockPos principalPos
+  ) =>
+    player.InventoryManager?.ActiveHotbarSlot?.Itemstack
+      is { Block: not null } held
+    && world
+      .BlockAccessor.GetBlockEntity(principalPos)
+      ?.GetBehavior<ExRightClickConstructable>()
+      is { } construction
+    && construction.NextStageTakesBlock(held);
 
   private static BlockSelection Repoint(
     BlockSelection sel,
@@ -270,7 +292,8 @@ public partial class BlockStructureFiller
     BlockSelection blockSel
   ) {
     // A held placeable block skips the forward, except a liquid container, a flame (a block with
-    // BlockBehaviorCanIgnite) and a block the principal says it takes at this cell (TakesHeldBlock).
+    // BlockBehaviorCanIgnite), a block the principal says it takes at this cell (TakesHeldBlock) and a
+    // block the principal's next construction stage takes.
     ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
     bool placingBlock =
       held?.Block != null && held.Collectible is not BlockLiquidContainerBase;
@@ -287,7 +310,8 @@ public partial class BlockStructureFiller
         hasPrincipal
         && pb is IFillerInteractionTarget taker
         && taker.TakesHeldBlock(world, byPlayer, blockSel.Position)
-      );
+      )
+      || (hasPrincipal && ConstructionTakesHeld(world, byPlayer, pp));
 
     // Cell-aware principals (IFillerInteractionTarget) also get the clicked cell.
     if (forwards && hasPrincipal) {
