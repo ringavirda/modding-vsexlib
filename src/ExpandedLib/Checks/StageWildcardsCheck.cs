@@ -10,22 +10,22 @@ namespace ExpandedLib.Checks;
 
 /// <summary>
 /// Checks every <c>ExRightClickConstructable</c> stage table in a domain, JSON and code-first,
-/// against vanilla's refund, which fills a paid <c>*</c> from the paid item's
-/// <c>Variant[storeWildCard]</c>.
+/// against vanilla's refund, which fills a paid <c>*</c> from <c>Variant[storeWildCard]</c> and
+/// stores it under <c>storeAs</c>, else <c>storeWildCard</c>.
 /// </summary>
 /// <remarks>
 /// Rules, each finding prefixed with its letter: (a) a <c>*</c> carries <c>storeWildCard</c>;
-/// (b) the <c>*</c> spans only the key's variant group; (c) the key is a group of every match;
-/// (d) the key is <c>wood</c> or <c>metal</c>, or its ingredient lists <c>allowedVariants</c>, the
-/// keys a creative Ctrl build stores; (e) a <c>{key}</c> names a block variant group or a key an earlier paid stage stores; (f) a stage 0
-/// key is stored by stage 1; (g) a key is stored by one paid stage, as the refund fills every
-/// storing ingredient with the last state stored, and later stages take it as <c>{key}</c>; one
-/// holding its own <c>{key}</c> stores what it was filled with. (b) and (c) decide block and item
-/// codes in covered domains only, items from the source's item types; other domains are left to
-/// the loaded game.
+/// (b) the <c>*</c> spans only that variant group; (c) it is a group of every match; (d) the stored
+/// key is <c>wood</c> or <c>metal</c>, or its ingredient lists <c>allowedVariants</c>, the keys a
+/// creative Ctrl build stores; (e) a <c>{key}</c> names a block variant group or a key an earlier
+/// paid stage stores; (f) a stage 0 key is stored by stage 1; (g) a key is stored by one paid
+/// stage, as the refund fills every storing ingredient with the last state stored, and later stages
+/// take it as <c>{key}</c>; one holding its own <c>{key}</c> stores what it was filled with. (b) and
+/// (c) decide block and item codes in covered domains only, items from the source's item types;
+/// other domains are left to the loaded game.
 /// </remarks>
 public static class StageWildcardsCheck {
-  /// <summary>The <c>storeWildCard</c> keys the creative Ctrl build stores without
+  /// <summary>The stored keys the creative Ctrl build stores without
   /// <c>allowedVariants</c>.</summary>
   private static readonly string[] CreativeKeys = ["wood", "metal"];
 
@@ -119,7 +119,8 @@ public static class StageWildcardsCheck {
     for (int i = 0; i < c.Stages.Count; i++) {
       foreach (JToken ing in Ingredients(c.Stages, i)) {
         string code = (string?)ing["code"] ?? "";
-        string? key = (string?)ing["storeWildCard"];
+        string? group = (string?)ing["storeWildCard"];
+        string? key = (string?)ing["storeAs"] ?? group;
         string where = $"{c.Code} stage {i} {code}";
 
         // Stage 0 is refunded but never paid; its placeholders are filled from stage 1's keys.
@@ -131,10 +132,10 @@ public static class StageWildcardsCheck {
         }
 
         if (code.Contains('*')) {
-          if (key == null)
+          if (group == null)
             yield return $"{where}: (a) a wildcard without storeWildCard";
           else
-            foreach (string line in Spans(code, ing, key, source, catalogue))
+            foreach (string line in Spans(code, ing, group, source, catalogue))
               yield return $"{where}: {line}";
         }
 
@@ -187,7 +188,7 @@ public static class StageWildcardsCheck {
   /// <param name="pattern">The ingredient's code.</param>
   /// <param name="ing">The ingredient, for its <c>allowedVariants</c> and
   /// <c>skipVariants</c>.</param>
-  /// <param name="key">The <c>storeWildCard</c> key it stores.</param>
+  /// <param name="key">The <c>storeWildCard</c> variant group it reads.</param>
   /// <param name="catalogue">The concrete collectibles of the pattern's domain and item
   /// class.</param>
   internal static IEnumerable<string> Decide(
@@ -336,7 +337,7 @@ public static class StageWildcardsCheck {
 
   private static IEnumerable<string> KeysOf(JArray stages, int i) =>
     Ingredients(stages, i)
-      .Select(ing => (string?)ing["storeWildCard"])
+      .Select(ing => (string?)ing["storeAs"] ?? (string?)ing["storeWildCard"])
       .OfType<string>();
 
   private static string[]? Strings(JToken? token) =>
