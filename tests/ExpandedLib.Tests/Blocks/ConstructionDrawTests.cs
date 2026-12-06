@@ -3,6 +3,7 @@ using System.IO;
 using ExpandedLib.Blocks;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -173,6 +174,62 @@ public class ConstructionDrawTests
     world.GetBlockEntity(Here)!.MarkDirty();
     twin.Sync();
     Assert.Equal(1, told);
+  }
+
+  // Fails when UpdateShape drops its unchanged check: each serialisation tells the animator again.
+  [Fact]
+  public void Serialising_with_no_stage_change_tells_the_animator_nothing()
+  {
+    using TestWorld world = Stand(1);
+    var behavior = world
+      .GetBlockEntity(Here)!
+      .GetBehavior<ExRightClickConstructable>();
+    int told = 0;
+    behavior.OnShapeChanged += _ => told++;
+
+    behavior.ToTreeAttributes(new TreeAttribute());
+    behavior.ToTreeAttributes(new TreeAttribute());
+
+    Assert.Equal(0, told);
+  }
+
+  // Fails when UpdateShape stops telling the animator of a stage: the animator keeps the old elements.
+  [Fact]
+  public void A_stage_paid_tells_the_animator_once_through_serialising()
+  {
+    using TestWorld world = Stand(0);
+    var behavior = world
+      .GetBlockEntity(Here)!
+      .GetBehavior<ExRightClickConstructable>();
+    int told = 0;
+    behavior.OnShapeChanged += _ => told++;
+
+    PayOnServer(world, 1);
+    behavior.ToTreeAttributes(new TreeAttribute());
+    behavior.ToTreeAttributes(new TreeAttribute());
+
+    Assert.Equal(1, told);
+    Assert.Equal(8, DrawnCell.Of(world, Here).Vertices);
+  }
+
+  // Fails when ToTreeAttributes reshapes on the client: a read of a twin whose stage moved tells the animator.
+  [Fact]
+  public void Serialising_on_the_client_tells_the_animator_nothing()
+  {
+    (TestWorld world, ClientTwin twin) = StandUnpaid();
+    using TestWorld _ = world;
+    var behavior = twin.Twin.GetBehavior<ExRightClickConstructable>();
+    ReflectionHelpers.SetField(
+      ReflectionHelpers.GetField(behavior, "rcc")!,
+      "CurrentCompletedStage",
+      2
+    );
+    int told = 0;
+    behavior.OnShapeChanged += _ => told++;
+
+    behavior.ToTreeAttributes(new TreeAttribute());
+
+    Assert.Equal(0, told);
   }
 }
 #endif
