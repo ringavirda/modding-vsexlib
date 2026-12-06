@@ -72,7 +72,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       return (clear, refuse, null);
 
     List<FillerCell> cells = mega.ReservedCellsAt(world, placing.Position);
-    List<BlockPos> refusing = StructureFillers.Refusing(world, cells);
+    List<BlockPos> refusing = StructureFillers.RefusingCells(world, cells);
     Block principal = world.BlockAccessor.GetBlock(placing.Position);
     bool principalClear = principal.Id == 0 || principal.IsReplacableBy(placed);
 
