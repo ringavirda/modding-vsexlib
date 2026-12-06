@@ -21,6 +21,7 @@
   "construction-info-tool": "  Инструмент: {0}",
   "construction-info-offhand": "  В левой руке: {0}",
   "construction-toolkind-chisel": "зубило",
+  "construction-toolkind-crowbar": "монтировка",
   "construction-toolkind-hammer": "молот",
   "construction-toolkind-wrench": "ключ",
   "facing-n": "север",
@@ -247,10 +248,10 @@
   "megablock-refused-room": "Нет места: в занимаемой области стоит сплошной блок.",
   "megablock-refused-taken": "Нет места: там стоит часть другой конструкции.",
   "blockhelp-handassembly-step": "Следующее положение",
-  "blockhelp-handassembly-fix": "Нажать, чтобы закрепить деталь",
-  "blockhelp-handassembly-cap": "Нажать, чтобы надеть заглушку",
-  "blockhelp-handassembly-key": "Нажать, чтобы скрепить стык",
-  "blockhelp-handassembly-fit": "Присесть и удерживать клик, чтобы посадить",
-  "blockhelp-handassembly-takeoff": "Нажать, чтобы снять деталь",
+  "blockhelp-handassembly-fix": "Закрепить деталь",
+  "blockhelp-handassembly-cap": "Надеть заглушку",
+  "blockhelp-handassembly-key": "Скрепить стык",
+  "blockhelp-handassembly-fit": "Посадить деталь",
+  "blockhelp-handassembly-takeoff": "Снять деталь",
   "blockhelp-handassembly-capoff": "Снять заглушку"
 }

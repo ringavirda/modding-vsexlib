@@ -21,6 +21,7 @@
   "construction-info-tool": "  Інструмент: {0}",
   "construction-info-offhand": "  У лівій руці: {0}",
   "construction-toolkind-chisel": "зубило",
+  "construction-toolkind-crowbar": "лом",
   "construction-toolkind-hammer": "молот",
   "construction-toolkind-wrench": "ключ",
   "facing-n": "північ",
@@ -247,10 +248,10 @@
   "megablock-refused-room": "Немає місця: у зайнятій області стоїть суцільний блок.",
   "megablock-refused-taken": "Немає місця: там стоїть частина іншої конструкції.",
   "blockhelp-handassembly-step": "Наступне положення",
-  "blockhelp-handassembly-fix": "Натиснути, щоб закріпити деталь",
-  "blockhelp-handassembly-cap": "Натиснути, щоб надіти ковпак",
-  "blockhelp-handassembly-key": "Натиснути, щоб скріпити стик",
-  "blockhelp-handassembly-fit": "Присісти й утримувати клік, щоб посадити",
-  "blockhelp-handassembly-takeoff": "Натиснути, щоб зняти деталь",
+  "blockhelp-handassembly-fix": "Закріпити деталь",
+  "blockhelp-handassembly-cap": "Надіти ковпак",
+  "blockhelp-handassembly-key": "Скріпити стик",
+  "blockhelp-handassembly-fit": "Посадити деталь",
+  "blockhelp-handassembly-takeoff": "Зняти деталь",
   "blockhelp-handassembly-capoff": "Зняти ковпак"
 }

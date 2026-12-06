@@ -560,6 +560,8 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkSource
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkSource.LinksAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeanLoad
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeanLoad.MeanLoadTorque(float speed) -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergyReadingLoad
+ExpandedLib.Industry.MechanicalPower.IMpEnergyReadingLoad.ReadingTorqueNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSlope(float speed) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSense.get -> int
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes
@@ -608,6 +610,7 @@ ExpandedLib.Industry.MechanicalPower.MpCamLoad.LiftArc.get -> float
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.LiftArc.init -> void
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.LiftsPerTurn.get -> int
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.LiftsPerTurn.init -> void
+ExpandedLib.Industry.MechanicalPower.MpCamLoad.LiftTorque.get -> float
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.MeanTorque() -> float
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.MpCamLoad() -> void
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.MpCamLoad(float EnergyJ, int LiftsPerTurn, float LiftArc) -> void
