@@ -133,6 +133,7 @@ public class BlockFilledMegastructureTests {
       2
     );
     filler.SideSolid = new SmallBoolArray(0x3F);
+    filler.CollisionBoxes = [Cuboidf.Default()];
     world.Register(filler);
     BlockPos opted = At.AddCopy(1, 0, 0);
     BlockPos plain = At.AddCopy(2, 0, 0);
