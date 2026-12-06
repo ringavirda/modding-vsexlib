@@ -84,15 +84,22 @@ public class PrincipalControlBoxesTests {
       }
       """
     );
-    Cuboidf key = Assert.Single(withKey.Block.GetParticleCollisionBoxes(withKey.Accessor, Pos));
+    Cuboidf key = Assert.Single(
+      withKey.Block.GetParticleCollisionBoxes(withKey.Accessor, Pos)
+    );
     Assert.Equal(0.5f, key.Y2, 4);
 
     var without = new MegaScene(Cell);
-    Cuboidf plain = Assert.Single(without.Block.GetParticleCollisionBoxes(without.Accessor, Pos));
+    Cuboidf plain = Assert.Single(
+      without.Block.GetParticleCollisionBoxes(without.Accessor, Pos)
+    );
     Assert.Equal(0.25f, plain.Y2, 4);
 
     var noRow = new MegaScene(null);
-    Assert.Same(noRow.Block.CollisionBoxes, noRow.Block.GetParticleCollisionBoxes(noRow.Accessor, Pos));
+    Assert.Same(
+      noRow.Block.CollisionBoxes,
+      noRow.Block.GetParticleCollisionBoxes(noRow.Accessor, Pos)
+    );
   }
 
   // Fails when a block without a principalCell answers an empty array.

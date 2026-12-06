@@ -19,13 +19,10 @@ internal static class PlacedDescriptionPatch {
   /// <summary>Sets the domains the patch applies to: exlib's and every enabled mod's whose
   /// <c>modinfo.json</c> lists exlib as a dependency. Run once at <c>AssetsFinalize</c>.</summary>
   internal static void Resolve(IModLoader loader) =>
-    _domains =
-    [
+    _domains = [
       ExlibDomain,
       .. loader
-        .Mods.Where(m =>
-          m.Info.Dependencies.Any(d => d.ModID == ExlibDomain)
-        )
+        .Mods.Where(m => m.Info.Dependencies.Any(d => d.ModID == ExlibDomain))
         .Select(m => m.Info.ModID),
     ];
 
