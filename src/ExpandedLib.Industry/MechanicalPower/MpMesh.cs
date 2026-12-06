@@ -15,6 +15,7 @@ public sealed class MpMesh : IMpEnergyLink {
   private readonly float _ratingNm;
   private readonly float _ultimateNm;
   private float _strain;
+  private float _sentStrain;
   private bool _slipped;
   private bool _fromDrives = true;
 
@@ -52,7 +53,7 @@ public sealed class MpMesh : IMpEnergyLink {
 
   internal float OwnStrain {
     get => _strain;
-    set => _strain = value;
+    set => _strain = _sentStrain = value;
   }
 
   internal bool OwnSlipped {
@@ -71,14 +72,16 @@ public sealed class MpMesh : IMpEnergyLink {
   /// <summary>Tooth count of the wheel at <see cref="To"/> over that at <see cref="From"/>.</summary>
   public float Ratio => (float)_zTo / _zFrom;
 
+  /// <inheritdoc/>
   public int Sign => -1;
 
+  /// <inheritdoc/>
   public float Efficiency { get; }
 
   /// <summary>Accumulated strain, 0 to 1; saved with the block. At 1 the mesh is worn out. At the back end it reads the holder's.</summary>
   public float Strain {
     get => Holder._strain;
-    set => Holder._strain = value;
+    set => Holder.SetStrain(value);
   }
 
   /// <summary>The cell of the partner's wheel as seen from the behaviour that lists this mesh: the cell at <see cref="To"/> for the holder, the one at <see cref="From"/> for the back record.</summary>
@@ -93,8 +96,10 @@ public sealed class MpMesh : IMpEnergyLink {
   /// <summary>True once <see cref="Strain"/> has reached 1 or the mesh has slipped.</summary>
   public bool WornOut => Holder._strain >= 1f || Holder._slipped;
 
+  /// <inheritdoc/>
   public float SlipTorque(float relativeSpeed) => _ultimateNm;
 
+  /// <inheritdoc/>
   public void Advance(float dt, float hours, float slipPowerW) {
     if (slipPowerW > 0f)
       _slipped = true;
@@ -105,13 +110,26 @@ public sealed class MpMesh : IMpEnergyLink {
     _fromDrives = fromDrives;
     if (torqueNm <= _ratingNm || hours <= 0f)
       return;
-    _strain = MathF.Min(
-      1f,
-      _strain
-        + (torqueNm / _ratingNm - 1f) * hours / ExlibValues.MpStrainTauHours
+    SetStrain(
+      MathF.Min(
+        1f,
+        _strain
+          + (torqueNm / _ratingNm - 1f) * hours / ExlibValues.MpStrainTauHours
+      )
     );
   }
 
-  /// <summary>Raises <see cref="BEBehaviorMpMesh.Stripped"/> with the driven end, then takes this mesh off.</summary>
+  private void SetStrain(float value) {
+    _strain = value;
+    if (
+      MathF.Abs(_strain - _sentStrain) >= MpReadingGate.StrainStep
+      || (_strain >= 1f && _sentStrain < 1f)
+    ) {
+      _sentStrain = _strain;
+      _owner.Blockentity.MarkDirty();
+    }
+  }
+
+  /// <summary>Raises <see cref="BEBehaviorMpMesh.Stripped"/> with the end that was driven in the last step that carried torque, then takes this mesh off.</summary>
   public void Break() => _owner.Strip(this, _fromDrives ? To : From);
 }

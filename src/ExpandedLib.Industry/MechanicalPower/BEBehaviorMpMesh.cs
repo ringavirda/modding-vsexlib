@@ -32,8 +32,8 @@ public class BEBehaviorMpMesh(BlockEntity blockentity)
 
   private readonly List<MpMesh> _meshes = [];
 
-  /// <summary>Raised once when a mesh this cell holds is worn out with shaft failure on, just before it unlinks itself, with the key of the end that was driven when it last carried. Only the end that holds the mesh raises it.</summary>
-  public event Action<NodeKey>? Stripped;
+  /// <summary>Raised once when a mesh this cell holds is worn out with shaft failure on, just before it unlinks itself, with the mesh and the key of the end that was driven when it last carried. Only the end that holds the mesh raises it.</summary>
+  public event Action<MpMesh, NodeKey>? Stripped;
 
   /// <summary>The meshes of this cell, those it holds and the records of those a far cell holds; empty when none is fitted.</summary>
   public IReadOnlyList<MpMesh> Meshes => _meshes;
@@ -121,7 +121,7 @@ public class BEBehaviorMpMesh(BlockEntity blockentity)
 
   internal void Strip(MpMesh mesh, NodeKey driven) {
     BlockPos far = mesh.FarCell;
-    Stripped?.Invoke(driven);
+    Stripped?.Invoke(mesh, driven);
     Disconnect(far);
   }
 

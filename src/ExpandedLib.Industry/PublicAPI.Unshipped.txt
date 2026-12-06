@@ -467,7 +467,7 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.FarNeighbours.get -> Syste
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Links.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Meshes.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.MpMesh!>!
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.BEBehaviorMpMesh(Vintagestory.API.Common.BlockEntity! blockentity) -> void
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Stripped -> System.Action<ExpandedLib.Networks.NodeKey>?
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Stripped -> System.Action<ExpandedLib.Industry.MechanicalPower.MpMesh!, ExpandedLib.Networks.NodeKey>?
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> bool
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.BEBehaviorMpOverrun(Vintagestory.API.Common.BlockEntity! blockentity) -> void

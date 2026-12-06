@@ -25,6 +25,16 @@ public class MpMeshLinkTests {
     public float Inertia => inertia;
 
     public float DriveTorque(float speed) => Drive;
+
+    public int Dirtied { get; private set; }
+
+    public override void MarkDirty(
+      bool redrawOnClient = false,
+      IPlayer? skipPlayer = null
+    ) {
+      Dirtied++;
+      base.MarkDirty(redrawOnClient, skipPlayer);
+    }
   }
 
   private sealed class Host : BlockEntity;
@@ -288,7 +298,7 @@ public class MpMeshLinkTests {
     );
     Run(p.World).FailureOverride = true;
     var lost = new List<NodeKey>();
-    p.Held.Stripped += lost.Add;
+    p.Held.Stripped += (_, driven) => lost.Add(driven);
     Tick(p.World);
     Tick(p.World);
 
@@ -445,5 +455,65 @@ public class MpMeshLinkTests {
     Assert.Equal(0.25f, copy.Meshes.Single(m => m.FarCell.Equals(E)).Strain);
     Assert.Equal(0f, copy.Meshes.Single(m => m.FarCell.Equals(A)).Strain);
     Assert.Equal(16f / 16f, copy.Meshes[0].Ratio);
+  }
+
+  // Fails when carrying torque over the rating adds strain without marking the holder's entity dirty (mutant: SetStrain never calls MarkDirty).
+  [Fact]
+  public void Strain_gained_while_carrying_marks_the_holder_dirty() {
+    var near = new Cell(100f) { Drive = 2f * Rating * 3f };
+    var p = Meshed(near, new Cell(100f));
+    Run(p.World).FailureOverride = false;
+    Tick(p.World);
+    Tick(p.World);
+    int before = near.Dirtied;
+
+    p.World.AdvanceHours(ExlibValues.MpStrainTauHours * 0.2);
+    Tick(p.World);
+
+    Assert.True(p.HeldMesh.Strain > MpReadingGate.StrainStep);
+    Assert.True(near.Dirtied > before);
+  }
+
+  // Fails when a strain write moves the value without marking the holder's entity dirty (mutant: Strain setter skips MarkDirty).
+  [Fact]
+  public void A_strain_set_marks_the_holder_dirty_once_per_step() {
+    var near = new Cell(100f);
+    var p = Meshed(near, new Cell(100f));
+    int before = near.Dirtied;
+
+    p.HeldMesh.Strain = 0.004f;
+    int small = near.Dirtied;
+    p.HeldMesh.Strain = 0.3f;
+    int moved = near.Dirtied;
+    p.BackMesh.Strain = 0.9f;
+
+    Assert.Equal(before, small);
+    Assert.Equal(before + 1, moved);
+    Assert.Equal(before + 2, near.Dirtied);
+  }
+
+  // Fails when a reloaded mesh swaps its tooth counts or ignores the back flag (mutants: teeth /1000 and %1000 swapped; BackKey ignored).
+  [Fact]
+  public void A_two_to_one_mesh_and_its_back_record_survive_a_tree_round_trip() {
+    var p = Meshed(new Cell(100f), new Cell(100f), zFrom: 21, zTo: 11);
+    p.HeldMesh.Strain = 0.35f;
+    var heldTree = new TreeAttribute();
+    var backTree = new TreeAttribute();
+    p.Held.ToTreeAttributes(heldTree);
+    p.Back.ToTreeAttributes(backTree);
+
+    var heldCopy = new BEBehaviorMpMesh(new Host { Pos = A.Copy() });
+    var backCopy = new BEBehaviorMpMesh(new Host { Pos = B.Copy() });
+    heldCopy.FromTreeAttributes(heldTree, null!);
+    backCopy.FromTreeAttributes(backTree, null!);
+
+    var held = Assert.Single(heldCopy.Meshes);
+    Assert.True(held.Engaged);
+    Assert.Equal(11f / 21f, held.Ratio, 0.0001f);
+    Assert.Equal(0.35f, held.Strain, 0.0001f);
+    var back = Assert.Single(backCopy.Meshes);
+    Assert.False(back.Engaged);
+    Assert.Equal(A, back.FarCell);
+    Assert.Equal(11f / 21f, back.Ratio, 0.0001f);
   }
 }
