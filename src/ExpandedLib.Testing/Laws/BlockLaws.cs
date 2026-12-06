@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Checks;
 using ExpandedLib.Definitions;
@@ -508,9 +509,8 @@ public static class BlockLaws {
 
   /// <summary>Registers a stand-in in <paramref name="world"/> for each construction ingredient
   /// its blocks' stages name that nothing there answers to: a bare item, or a plain block under the
-  /// next free id. A whole code stands for itself; a wildcard stands for each of its allowed
-  /// variants, and gives each the variant under the key the stage stores, where it names none; a
-  /// code holding a stored key (<c>{</c>) is skipped.</summary>
+  /// next free id. A whole code stands for itself, a wildcard for each allowed variant, an any-of
+  /// code (<c>@(</c>) for each alternative that is a whole code; a stored key (<c>{</c>) is skipped.</summary>
   private static void StandInIngredients(TestWorld world) {
     foreach (
       JsonObject ingredient in world
@@ -524,6 +524,11 @@ public static class BlockLaws {
       if (code == null || code.Contains('{'))
         continue;
       bool block = ingredient["type"].AsString("item") == "block";
+      if (code.StartsWith("@(", StringComparison.Ordinal)) {
+        foreach (string whole in WholeAlternatives(code))
+          StandIn(world, whole, block);
+        continue;
+      }
       string? key = ingredient["storeWildCard"].AsString();
       if (!code.Contains('*')) {
         StandIn(world, code, block);
@@ -540,6 +545,22 @@ public static class BlockLaws {
           collectible.VariantStrict[key] = variant;
     }
   }
+
+  /// <summary>The alternatives of the any-of code <paramref name="code"/> (<c>@(game:a|game:b.*)</c>)
+  /// that are whole codes, unescaped, in the order it names them; empty for any other code.</summary>
+  internal static IEnumerable<string> WholeAlternatives(string code) =>
+    code.StartsWith("@(", StringComparison.Ordinal)
+      ? code[2..]
+        .TrimEnd(')')
+        .Split('|')
+        .Select(Regex.Unescape)
+        .Where(plain => PlainCode.IsMatch(plain))
+      : [];
+
+  private static readonly Regex PlainCode = new(
+    "^[a-z0-9_-]+:[a-z0-9_/-]+$",
+    RegexOptions.CultureInvariant
+  );
 
   private static CollectibleObject? StandIn(
     TestWorld world,
