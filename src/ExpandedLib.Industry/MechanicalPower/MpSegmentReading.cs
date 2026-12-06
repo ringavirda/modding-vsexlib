@@ -7,8 +7,8 @@ using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Industry.MechanicalPower;
 
-/// <summary>What the torque path last measured at one shaft segment, as a block entity shows it.</summary>
-/// <param name="TorqueNm">Largest torque a joint of the segment carried, N*m, zero or more.</param>
+/// <summary>What the torque path last measured at one shaft segment, as a block entity shows it: the torque is the peak over the last second.</summary>
+/// <param name="TorqueNm">Largest torque a joint of the segment carried at any step of the last second, N*m, zero or more.</param>
 /// <param name="RatingNm">The segment's working torque, N*m.</param>
 /// <param name="Strain">Permanent set as a fraction of failure, 0 to 1.</param>
 /// <param name="SpeedRadS">Segment speed in rad/s, signed.</param>

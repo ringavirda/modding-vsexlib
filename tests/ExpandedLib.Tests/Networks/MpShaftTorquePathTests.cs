@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -35,7 +36,7 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     return store;
   }
 
-  private sealed class SegmentNode : BlockEntity, IMpEnergySegment {
+  private class SegmentNode : BlockEntity, IMpEnergySegment {
     public MpShaftSize Size => MpShaftSize.Line;
 
     public float RatingNm => 100f;
@@ -48,12 +49,35 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
 
     public MpSegmentReading? Stored { get; private set; }
 
+    public List<float> StoredTorques { get; } = [];
+
     public int Stores { get; private set; }
 
     public void StoreReading(MpSegmentReading reading) {
       Stored = reading;
+      StoredTorques.Add(reading.TorqueNm);
       Stores++;
     }
+  }
+
+  private sealed class DriveSegment
+    : SegmentNode,
+      IMpEnergyProducer,
+      IMpEnergyStorage {
+    public float Inertia => 1f;
+
+    public float DriveTorque(float speed) => 100f;
+  }
+
+  private sealed class PulsingSegment
+    : SegmentNode,
+      IMpEnergyConsumer,
+      IMpEnergyStorage {
+    public float Inertia => 1f;
+
+    public float Load { get; set; }
+
+    public float LoadTorque(float speed) => Load;
   }
 
   #region Path
@@ -350,6 +374,50 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     Assert.Equal(2, segment.Stores);
     Assert.Equal(0.05f, segment.Stored!.Value.Strain);
     Assert.Equal(100f, segment.Stored.Value.RatingNm);
+  }
+
+  // Fails when the network hands the segment the instantaneous sample instead of the window's peak: a load of 30 N*m for 0.2 s of every 0.6 s makes the joint carry 65 N*m on that step and 50 N*m on the others, and the stored torque must always be the 65.
+  [Fact]
+  public void Reading_NetworkStoresThePeakOfAPulsingLoad() {
+    var w = new TestWorld();
+    var drive = new DriveSegment();
+    var segment = new PulsingSegment();
+    var net = new MpShaftNetwork(w.Networks);
+    int id = 1;
+    foreach (
+      var (pos, be) in new (BlockPos, BlockEntity)[]
+      {
+        (new BlockPos(0, 0, 0), drive),
+        (new BlockPos(1, 0, 0), segment),
+      }
+    ) {
+      w.Place(
+        pos,
+        TestBlocks.Configure(new Block(), $"test:mpshaft{id}", id),
+        be
+      );
+      net.Nodes.Add(pos);
+      net.NodeKeys.Add(NodeKey.Centre(pos));
+      id++;
+    }
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    Assert.True(
+      net.Store.TryAddEdge(
+        net.Store.IndexOf(NodeKey.Centre(new BlockPos(0, 0, 0))),
+        net.Store.IndexOf(NodeKey.Centre(new BlockPos(1, 0, 0))),
+        1f,
+        1
+      )
+    );
+
+    for (int i = 0; i < 20; i++) {
+      segment.Load = i % 3 == 0 ? 30f : 0f;
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
+    }
+
+    var afterJoin = segment.StoredTorques.Skip(1).ToList();
+    Assert.NotEmpty(afterJoin);
+    Assert.All(afterJoin, t => Assert.InRange(t, 64.9f, 65.1f));
   }
 
   #endregion
