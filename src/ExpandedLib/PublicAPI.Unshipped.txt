@@ -1131,3 +1131,6 @@ ExpandedLib.Catalogues.CraftSequenceRegistry.Places.get -> System.Collections.Ge
 ExpandedLib.Catalogues.CraftSequenceSet.Places.get -> ExpandedLib.Catalogues.CraftPlaceDefault![]?
 ExpandedLib.Catalogues.CraftSequenceSet.Places.init -> void
 static ExpandedLib.Structures.StructureFillers.RefusingCells(Vintagestory.API.Common.IWorldAccessor! world, System.Collections.Generic.IEnumerable<ExpandedLib.Structures.FillerCell>! cells) -> System.Collections.Generic.List<Vintagestory.API.MathTools.BlockPos!>!
+ExpandedLib.Helpers.ExChunkMesh
+static ExpandedLib.Helpers.ExChunkMesh.OfItem(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Client.ITesselatorAPI! tesselator, Vintagestory.API.Common.Item! item) -> Vintagestory.API.Client.MeshData?
+static ExpandedLib.Helpers.ExChunkMesh.Textures(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Common.CollectibleObject! collectible, Vintagestory.API.Common.Shape? shape = null) -> Vintagestory.API.Client.ITexPositionSource!
