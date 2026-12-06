@@ -479,6 +479,14 @@ public class MegablockPreviewTests {
     public bool HasRoomAt(IWorldAccessor world, BlockPos pos) => true;
 
     public bool PreviewsPlacedShape => false;
+
+    public bool Claims;
+
+    public bool ClaimsAim(
+      IWorldAccessor world,
+      IPlayer player,
+      BlockSelection selection
+    ) => Claims;
   }
 
   private static (
@@ -519,6 +527,66 @@ public class MegablockPreviewTests {
 
     Assert.Equal(["0,1,0"], Of(refuse));
     Assert.Equal(["0,0,0", "1,0,0"], Of(clear));
+  }
+
+  // Fails when Footprint, AimKey or Aim ignore ClaimsAim: a held block whose click acts on the aimed block
+  // still previews a placement there.
+  [Fact]
+  public void A_held_block_whose_click_claims_the_aim_previews_nothing() {
+    var world = new TestWorld();
+    var held = TestBlocks.Configure(new Footed(), "test:footed", 1);
+    world.Register(held);
+    world.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    var player = world.Player().Player;
+    var selection = new BlockSelection {
+      Position = Origin.Copy(),
+      Face = BlockFacing.UP,
+      HitPosition = new Vec3d(0.5, 1, 0.5),
+    };
+    string open = CollectibleBehaviorMegablockPreview.AimKey(
+      world.World,
+      held,
+      player,
+      selection
+    );
+    Assert.NotEmpty(FootprintOf(held, world).Clear);
+    Assert.NotNull(
+      CollectibleBehaviorMegablockPreview.Aim(
+        world.World,
+        held,
+        player,
+        selection
+      )
+    );
+
+    held.Claims = true;
+
+    var (clear, refuse) = FootprintOf(held, world);
+    Assert.Empty(clear);
+    Assert.Empty(refuse);
+    Assert.Null(
+      CollectibleBehaviorMegablockPreview.Aim(
+        world.World,
+        held,
+        player,
+        selection
+      )
+    );
+    Assert.NotEqual(
+      open,
+      CollectibleBehaviorMegablockPreview.AimKey(
+        world.World,
+        held,
+        player,
+        selection
+      )
+    );
   }
 
   // Fails when a block that implements neither interface is read for a footprint.
