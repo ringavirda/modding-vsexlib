@@ -50,6 +50,46 @@ public class MachiningJobLoaderTests {
     Assert.Equal("feed-drill", job.Clip);
   }
 
+  // Fails when "length", "across" or "cuts" is not read from the job.
+  [Fact]
+  public void A_job_reads_its_length_across_and_cuts() {
+    MachiningJob job = Assert.IsType<MachiningJob>(
+      MachiningTestData
+        .JobRegistry(
+          """
+          { "schema": 1, "jobs": [ { "step": "turn", "input": "test:a", "output": "test:b",
+            "length": 16.26, "across": 4.24, "cuts": [[8.67, 6.75, 2.0], [-3.0, -5.59, 1.5]] } ] }
+          """
+        )
+        .Job("turn", "test:a")
+    );
+
+    Assert.Equal(16.26f, job.Length);
+    Assert.Equal(4.24f, job.Across);
+    Assert.Equal(
+      [
+        new MachiningCut(8.67f, 6.75f, 2.0f),
+        new MachiningCut(-3.0f, -5.59f, 1.5f),
+      ],
+      job.Cuts
+    );
+  }
+
+  [Fact]
+  public void A_cut_with_no_radius_rejects_the_file() {
+    var errors = MachiningJobLoader.Load(
+      [
+        (
+          "test:config/machiningjobs/badcut.json",
+          """{ "schema": 1, "jobs": [ { "step": "turn", "input": "a", "output": "b", "cuts": [[1, 0]] } ] }"""
+        ),
+      ],
+      new MachiningJobRegistry()
+    );
+
+    Assert.Contains("cut", Assert.Single(errors));
+  }
+
   [Fact]
   public void A_job_with_no_optional_keys_takes_the_defaults() {
     MachiningJobRegistry registry = MachiningTestData.JobRegistry(
@@ -66,6 +106,9 @@ public class MachiningJobLoaderTests {
     Assert.Null(job.Removed);
     Assert.Null(job.Hand);
     Assert.Null(job.Clip);
+    Assert.Null(job.Length);
+    Assert.Null(job.Across);
+    Assert.Empty(job.Cuts);
     Assert.Empty(job.Machines);
   }
 
