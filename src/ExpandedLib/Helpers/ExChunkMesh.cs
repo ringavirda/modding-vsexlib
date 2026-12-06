@@ -56,11 +56,14 @@ public static class ExChunkMesh {
 
     public TextureAtlasPosition this[string textureCode] {
       get {
-        IDictionary<string, CompositeTexture>? textures = collectible is Item item
+        IDictionary<string, CompositeTexture>? textures = collectible
+          is Item item
           ? item.Textures
           : (collectible as Block)?.Textures;
         AssetLocation? path = null;
-        if (textures?.TryGetValue(textureCode, out CompositeTexture? tex) == true)
+        if (
+          textures?.TryGetValue(textureCode, out CompositeTexture? tex) == true
+        )
           path = tex.Baked?.BakedName ?? tex.Base;
         if (path == null && textures?.TryGetValue("all", out tex) == true)
           path = tex.Baked?.BakedName ?? tex.Base;
@@ -71,7 +74,8 @@ public static class ExChunkMesh {
         IBlockTextureAtlasAPI atlas = capi.BlockTextureAtlas;
         if (atlas[path] is { } known)
           return known;
-        return atlas.GetOrInsertTexture(path, out _, out TextureAtlasPosition? pos)
+        return
+          atlas.GetOrInsertTexture(path, out _, out TextureAtlasPosition? pos)
           && pos != null
           ? pos
           : atlas.UnknownTexturePosition;

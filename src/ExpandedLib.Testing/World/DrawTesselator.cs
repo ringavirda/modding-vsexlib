@@ -74,7 +74,8 @@ internal sealed class DrawTesselator : ITesselatorAPI
 
   internal DrawTextures Textures { get; } = new();
 
-  internal DrawTextures ItemTextures => _itemTextures ??= Textures.OnItemAtlas();
+  internal DrawTextures ItemTextures =>
+    _itemTextures ??= Textures.OnItemAtlas();
 
   private DrawTextures? _itemTextures;
 

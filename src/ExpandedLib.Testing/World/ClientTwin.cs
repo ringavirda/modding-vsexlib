@@ -348,9 +348,7 @@ public sealed partial class TestWorld {
     drawAtlas[Arg.Any<AssetLocation>()]
       .Returns(ci =>
       {
-        DrawTesselator.Textures.Record(
-          ci.Arg<AssetLocation>().ToShortString()
-        );
+        DrawTesselator.Textures.Record(ci.Arg<AssetLocation>().ToShortString());
         return standIn;
       });
     drawAtlas
