@@ -209,9 +209,17 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
   private static string GroupOf(ClipAction? action, string clip) =>
     action?.State is { } state ? "state:" + state : "clip:" + clip;
 
+  /// <summary>Poses the animator the utility holds now, as a frame of no time would: on a rebuilt
+  /// animator a framed clip reads its target and a play clip its last frame before the next frame
+  /// draws.</summary>
+  internal void PoseNow(ICoreClientAPI capi) => Pose(capi, 0f);
+
   private void Step(ICoreClientAPI capi, float dt) {
-    if (capi.IsGamePaused)
-      return;
+    if (!capi.IsGamePaused)
+      Pose(capi, dt);
+  }
+
+  private void Pose(ICoreClientAPI capi, float dt) {
     Block block = Blockentity.Block;
     if (!_claimed && _builtFor != block)
       Build(capi, block);
