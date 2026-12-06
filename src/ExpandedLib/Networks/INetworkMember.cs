@@ -18,6 +18,10 @@ public interface INetworkMember {
   /// <summary>True when this cell exposes a network connector on <paramref name="face"/>.</summary>
   bool HasConnectorAt(IBlockAccessor world, BlockPos pos, BlockFacing face);
 
+  /// <summary>True when the block's drawn shape has a port on <paramref name="face"/>, whether or not it is live yet. Defaults to a live connector on a cell that is not severed, so a member answers differently only where it latches its port until a stage is paid.</summary>
+  bool DrawnConnectorAt(IBlockAccessor world, BlockPos pos, BlockFacing face) =>
+    HasConnectorAt(world, pos, face) && !IsConnectionBroken(world, pos);
+
   /// <summary>When true, this cell is a fixed endpoint and is excluded from neighbour discovery.</summary>
   bool IsNetworkEndPoint => false;
 
