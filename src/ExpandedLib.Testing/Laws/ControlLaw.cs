@@ -27,7 +27,7 @@ public static class ControlLaw
   /// control or door keys, then places each variant (its facings) and reads every control cell's selection.</summary>
   /// <remarks>One finding per check and variant: a control or door id a cell names that the table lacks; a door
   /// on a control whose kind is not <c>door</c>; a table id no box and no door carries; an alsoId that is a table
-  /// id; in one cell, a control box overlapping another control's box or a body box (the selection boxes that are
+  /// id; in one cell, a control box overlapping the box of another control or a body box (the selection boxes that are
   /// no control's, or the collision boxes when the cell declares no selection) by more than 1e-4 on every axis;
   /// top-level collision or selection boxes beside <c>principalCell</c> other than the default cube; a placed cell
   /// whose selection lacks a control's id. A control whose <c>stage</c> is above 0 is hidden at placement and
@@ -186,16 +186,19 @@ public static class ControlLaw
 
   private static bool Overlapping(CellBoxes cell)
   {
-    Cuboidf[] controls = [.. (cell.Controls ?? []).Select(c => c.Box)];
+    ControlBox[] controls = [.. cell.Controls ?? []];
     Cuboidf[] body = cell.Selection is { } selection
-      ? [.. selection.Where(b => !controls.Any(c => ReferenceEquals(c, b)))]
+      ? [.. selection.Where(b => !controls.Any(c => ReferenceEquals(c.Box, b)))]
       : cell.Collision ?? [FullCube];
     for (int i = 0; i < controls.Length; i++)
     {
       for (int j = i + 1; j < controls.Length; j++)
-        if (Intersect(controls[i], controls[j]))
+        if (
+          controls[i].Id != controls[j].Id
+          && Intersect(controls[i].Box, controls[j].Box)
+        )
           return true;
-      if (body.Any(b => Intersect(controls[i], b)))
+      if (body.Any(b => Intersect(controls[i].Box, b)))
         return true;
     }
     return false;
