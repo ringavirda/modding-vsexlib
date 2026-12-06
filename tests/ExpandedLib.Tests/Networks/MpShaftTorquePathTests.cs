@@ -481,6 +481,41 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     Assert.All(afterJoin, t => Assert.InRange(t, 94.9f, 95.1f));
   }
 
+  // Fails when the difference between a declaring load's torque and its sampled load is not carried through every joint between it and the drive: a 100 N*m drive and a 30 N*m sampled load declaring 80 N*m, past two joints, must leave each joint's node with 0 residual and 80 declared; a node past the load carries none.
+  [Fact]
+  public void Reading_DeclaredDifferenceReachesEverySegmentCarryingTheLoad() {
+    var store = Chain(4, 10f, out var n);
+    store.SetDrive(n[0], 30f);
+    store.SetLoad(n[3], 30f);
+    store.SetReadingLoad(n[3], 80f);
+
+    store.Step(0.2f, 100f);
+    store.SolveTorquePath();
+
+    Assert.Equal(30f, store.NodeTorque(n[1]), 3);
+    Assert.Equal(0f, store.NodeResidualTorque(n[1]), 3);
+    Assert.Equal(80f, store.NodeDeclaredTorque(n[1]), 3);
+    Assert.Equal(0f, store.NodeResidualTorque(n[2]), 3);
+    Assert.Equal(80f, store.NodeDeclaredTorque(n[2]), 3);
+    Assert.Equal(80f, store.NodeDeclaredTorque(n[3]), 3);
+  }
+
+  // Fails when a node whose joints do not carry the declaring load is given its declared torque.
+  [Fact]
+  public void Reading_NodeBeforeTheLoadInTheLineCarriesNoDeclaredShare() {
+    var store = Chain(4, 10f, out var n);
+    store.SetDrive(n[1], 30f);
+    store.SetLoad(n[0], 20f);
+    store.SetLoad(n[3], 10f);
+    store.SetReadingLoad(n[3], 80f);
+
+    store.Step(0.2f, 100f);
+    store.SolveTorquePath();
+
+    Assert.Equal(0f, store.NodeDeclaredTorque(n[0]), 3);
+    Assert.Equal(20f, store.NodeResidualTorque(n[0]), 3);
+  }
+
   #endregion
 
   #region Standing and ratings
