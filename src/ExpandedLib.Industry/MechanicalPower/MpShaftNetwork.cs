@@ -119,6 +119,16 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     return torque;
   }
 
+  /// <summary>The speed of the cell at <paramref name="pos"/> after the last tick.</summary>
+  /// <param name="pos">The cell; its first node in the run counts.</param>
+  /// <returns>rad/s, signed, at the node's own speed (its run's reference speed times its gear ratio); 0 when the run holds no node of the cell.</returns>
+  public float NodeSpeedRadS(BlockPos pos) {
+    foreach (var (key, node) in Store.Nodes)
+      if (key.Pos.Equals(pos))
+        return Store.NodeSpeed(node);
+    return 0f;
+  }
+
   /// <summary>The torque the link block at <paramref name="pos"/> carried from its input to its output after the last tick; while the link slips, the torque it slips at.</summary>
   /// <param name="pos">The cell of the link's entity; the first link of the run with a port in it counts.</param>
   /// <returns>N*m at the output port's own speed, zero or more; 0 when the run holds no link at the cell.</returns>

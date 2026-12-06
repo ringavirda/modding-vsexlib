@@ -181,6 +181,28 @@ public class SetupMpShaftTests : IDisposable
     Assert.NotNull(scene);
   }
 
+  // Fails when the node speed reading answers nothing for a cell of the run (mutant: NodeSpeedRadS returns 0).
+  [Fact]
+  public void A_node_speed_reading_is_the_speed_of_its_own_cell()
+  {
+    string line =
+      "["
+      + Node(0)
+      + ", "
+      + Node(1)
+      + ", "
+      + Load(1, 0, 40)
+      + ", "
+      + Source
+      + ", {\"wait\": 40}, ";
+
+    using SetupScene scene = Build(
+      line + Read(1, 0, "NodeSpeedRadS()", "\"min\": 5.9, \"max\": 6.1") + "]"
+    );
+
+    Assert.NotNull(scene);
+  }
+
   // Fails when a load past the source's stall torque still reads as the stall torque, or the source is not a limit.
   [Fact]
   public void A_power_step_torque_is_the_most_the_line_can_carry()
