@@ -459,6 +459,20 @@ public sealed class ExItemDef : IExDef {
       };
     if (Nested("attributes")["itemViews"]?["held"] is { } held)
       views["held"] = held;
+    if (Nested("attributes")["itemViews"]?["grip"] is { } grip)
+      views["grip"] = grip;
+    return Attribute("itemViews", views);
+  }
+
+  /// <summary>Sets <c>attributes.itemViews.grip</c>: the point of the item's shape that the right hand closes on, for an
+  /// item held by a handle that does not run along its working end, such as a cranked trowel. The other
+  /// <c>itemViews</c> entries are kept, whichever call comes first.</summary>
+  /// <param name="point">The point in voxels in the shape's frame, on the handle. Read only for an item that
+  /// declares a tip and is held one-handed as a lump, bar, plate or bulk item; the axis across the working end along which
+  /// it lies off the box centre points up out of the fist.</param>
+  public ExItemDef HandGrip(Vec3d point) {
+    var views = Nested("attributes")["itemViews"] as JObject ?? new JObject();
+    views["grip"] = new JArray(point.X, point.Y, point.Z);
     return Attribute("itemViews", views);
   }
 
