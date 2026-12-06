@@ -1,9 +1,12 @@
 #if GAME_GE_1_22
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Testing;
@@ -12,11 +15,38 @@ namespace ExpandedLib.Testing;
 /// click offers a help line on every face, and no line offered on a control, a part or a box with
 /// no id is a click that changes nothing; a click that reaches a station's window toggle, or lands
 /// a block for a place line that lists no items, is a change.</summary>
-public static class HelpLaw
+public static partial class HelpLaw
 {
   internal const string Name = "help";
 
   private const string RotateLine = "exlib:blockhelp-rotate";
+
+  private const int MaxLength = 32;
+
+  private static readonly string[] KeyWords =
+  [
+    "click",
+    "clicks",
+    "right-click",
+    "left-click",
+    "sneak",
+    "shift",
+    "ctrl",
+    "let go",
+    "hold",
+  ];
+
+  [GeneratedRegex(@"<[^>]*>")]
+  private static partial Regex Tags();
+
+  [GeneratedRegex(@"\{[^}]*\}")]
+  private static partial Regex Placeholders();
+
+  [GeneratedRegex(
+    @"^(?<body>.*?) \((?:hold|(?<tool>[^()]+) in off hand)\)$",
+    RegexOptions.Singleline
+  )]
+  private static partial Regex Exempt();
 
   private static readonly BlockFacing[] Faces =
   [
@@ -34,7 +64,7 @@ public static class HelpLaw
   /// no code, tree, drop or hand and gives the player nothing but an ingame error; and the same
   /// line on a part or a box with no id. A refused empty-hand click that changes nothing exempts a
   /// control, so a control that takes a held item only is not asked for a line. Lines are
-  /// de-duplicated per control, action and face; the rotate line of a network node is not judged.</remarks>
+  /// de-duplicated per control, action and face; the rotate line of a network node is not judged. Each line offered, of either button, is also read as text (rows HT1 to HT7: at most 32 visible characters, no comma, "or", digit, bracket, key word, "when", "while" or "if") and as an icon (HI1 to HI3: no tool word where its stacks could show the tool, no stack's name in the words). A line may end in one exempt parenthesis, "(hold)" or "(tool in off hand)", which none of these rows but HI3 read.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and exlib's structure
   /// filler (<see cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are judged.</param>
@@ -48,6 +78,7 @@ public static class HelpLaw
       cases = 0;
     TestPlayer player = InteractionLaw.User(world);
     Block solid = BlockLaws.Solid(world);
+    HashSet<string> tools = ToolWords(world);
     foreach (
       IGrouping<string, Block> type in BlockLaws.Blocktypes(world, domain)
     )
@@ -65,7 +96,7 @@ public static class HelpLaw
         continue;
       blocks++;
       foreach (Block block in declaring)
-        cases += Judge(world, player, solid, block, sites, findings);
+        cases += Judge(world, player, solid, block, sites, tools, findings);
     }
     return new BlockLaws.Law(Name, blocks, cases, findings);
   }
@@ -76,10 +107,12 @@ public static class HelpLaw
     Block solid,
     Block block,
     BlockLaws.Sites sites,
+    HashSet<string> tools,
     List<string> findings
   )
   {
     int cases = 0;
+    var read = new Dictionary<string, WorldInteraction>();
     BlockLaws.EntityCase? survey = BuiltStructure.Stand(
       world,
       block,
@@ -101,9 +134,19 @@ public static class HelpLaw
       boxes = BuiltStructure.Boxes(world, survey);
       foreach (BuiltStructure.BoxAt box in boxes)
       foreach (BlockFacing face in FacesOf(block, box))
-      foreach (
-        WorldInteraction line in RightClick(world, player, survey, box, face)
-      )
+      foreach (WorldInteraction line in Lines(survey, box, face, player))
+      {
+        read.TryAdd(
+          line.ActionLangCode
+            + "|"
+            + string.Join(
+              ",",
+              (line.Itemstacks ?? []).Select(s => s.Collectible.Code)
+            ),
+          line
+        );
+        if (line.MouseButton != EnumMouseButton.Right)
+          continue;
         if (
           !offered.Any(o =>
             o.Face == face
@@ -112,10 +155,24 @@ public static class HelpLaw
           )
         )
           offered.Add((box, line, face));
+      }
     }
     finally
     {
       world.Free(principal, InteractionLaw.SiteReach);
+    }
+
+    foreach (WorldInteraction line in read.Values)
+    {
+      string visible = Visible(line.ActionLangCode);
+      foreach (string row in TextRows(visible, tools))
+        findings.Add(
+          $"{block.Code} help line \"{line.ActionLangCode}\" reads \"{visible}\" and breaks {row}"
+        );
+      foreach (string row in IconRows(visible, StacksOf(line), tools))
+        findings.Add(
+          $"{block.Code} help line \"{line.ActionLangCode}\" reads \"{visible}\" and breaks {row}"
+        );
     }
 
     var idle =
@@ -200,18 +257,126 @@ public static class HelpLaw
       ? a.Id == b.Id
       : b.Id == null && a.Cell.Equals(b.Cell) && a.Index == b.Index;
 
-  private static IEnumerable<WorldInteraction> RightClick(
-    TestWorld world,
-    TestPlayer player,
+  private static IEnumerable<WorldInteraction> Lines(
     BlockLaws.EntityCase survey,
     BuiltStructure.BoxAt box,
-    BlockFacing face
+    BlockFacing face,
+    TestPlayer player
   ) =>
     survey
       .Help(box.Cell, BuiltStructure.Aim(box, face), player.Player)
-      .Where(l =>
-        l.MouseButton == EnumMouseButton.Right && l.ActionLangCode != RotateLine
-      );
+      .Where(l => l.ActionLangCode != RotateLine);
+
+  private static string Visible(string actionLangCode) =>
+    Placeholders().Replace(Tags().Replace(Lang.Get(actionLangCode), ""), "X");
+
+  private static List<(string Name, string? Tool)> StacksOf(
+    WorldInteraction line
+  ) =>
+    [
+      .. (line.Itemstacks ?? []).Select(s =>
+        (
+          s.Collectible.GetHeldItemName(s),
+          s.Collectible.Tool?.ToString().ToLowerInvariant()
+        )
+      ),
+    ];
+
+  private static HashSet<string> ToolWords(TestWorld world)
+  {
+    var words = new HashSet<string>(
+      Enum.GetNames<EnumTool>().Select(n => n.ToLowerInvariant())
+    );
+    foreach (
+      CollectibleObject c in world
+        .World.Items.Cast<CollectibleObject>()
+        .Concat(world.World.Blocks)
+        .Where(c => c?.Tool != null)
+    )
+      words.Add(c.GetHeldItemName(new ItemStack(c)).ToLowerInvariant());
+    return words;
+  }
+
+  private static bool HasWord(string text, string word) =>
+    Regex.IsMatch(
+      text,
+      $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(word)}(?![\p{{L}}\p{{N}}])",
+      RegexOptions.IgnoreCase
+    );
+
+  private static string Body(
+    string visible,
+    HashSet<string> tools,
+    out string? offHandTool
+  )
+  {
+    offHandTool = null;
+    Match m = Exempt().Match(visible);
+    if (!m.Success)
+      return visible;
+    if (m.Groups["tool"].Success)
+    {
+      string tool = m.Groups["tool"].Value.ToLowerInvariant();
+      if (!tools.Contains(tool))
+        return visible;
+      offHandTool = tool;
+    }
+    return m.Groups["body"].Value;
+  }
+
+  /// <summary>The text rows a help line's visible text breaks.</summary>
+  /// <param name="visible">The line's en text with VTML tags removed.</param>
+  /// <param name="tools">The lowercased tool words; an off-hand parenthesis names one.</param>
+  /// <returns>The ids HT1 to HT7 of the rows broken, none for a clean line.</returns>
+  internal static List<string> TextRows(string visible, HashSet<string> tools)
+  {
+    string body = Body(visible, tools, out _);
+    var rows = new List<string>();
+    if (body.Length > MaxLength)
+      rows.Add("HT1");
+    if (body.Contains(','))
+      rows.Add("HT2");
+    if (HasWord(body, "or"))
+      rows.Add("HT3");
+    if (body.Any(char.IsDigit))
+      rows.Add("HT4");
+    if (body.IndexOfAny(['(', ')', '[', ']', '{', '}']) >= 0)
+      rows.Add("HT5");
+    if (KeyWords.Any(w => HasWord(body, w)))
+      rows.Add("HT6");
+    if (new[] { "when", "while", "if" }.Any(w => HasWord(body, w)))
+      rows.Add("HT7");
+    return rows;
+  }
+
+  /// <summary>The icon rows a help line breaks.</summary>
+  /// <param name="visible">The line's en text with VTML tags removed.</param>
+  /// <param name="stacks">The held name and lowercased <see cref="EnumTool"/> name (null for
+  /// none) of each stack the line shows.</param>
+  /// <param name="tools">The lowercased tool words.</param>
+  /// <returns>The ids HI1 to HI3 of the rows broken, none for a clean line.</returns>
+  internal static List<string> IconRows(
+    string visible,
+    List<(string Name, string? Tool)> stacks,
+    HashSet<string> tools
+  )
+  {
+    string body = Body(visible, tools, out string? offHand);
+    var rows = new List<string>();
+    if (stacks.Count == 0 && tools.Any(t => HasWord(body, t)))
+      rows.Add("HI1");
+    if (stacks.Any(s => s.Name.Length > 0 && HasWord(body, s.Name)))
+      rows.Add("HI2");
+    if (
+      offHand != null
+      && stacks.Any(s =>
+        s.Tool == offHand
+        || string.Equals(s.Name, offHand, StringComparison.OrdinalIgnoreCase)
+      )
+    )
+      rows.Add("HI3");
+    return rows;
+  }
 
   /// <summary>Whether the empty-hand click on <paramref name="box"/>'s top face, on a structure
   /// built afresh, is taken or changes something.</summary>
