@@ -152,6 +152,7 @@ internal static class SetupSteps {
       "tree",
       "info",
       "control",
+      "face",
       "network",
       "same",
       "of",
