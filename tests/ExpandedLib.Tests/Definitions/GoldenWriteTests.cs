@@ -155,8 +155,6 @@ public sealed class GoldenWriteTests : IDisposable {
 
     DefinitionGoldens.Widen(def);
 
-    Assert.True(
-      DefinitionParity.Equal(JObject.Parse(def.ToString()), Def())
-    );
+    Assert.True(DefinitionParity.Equal(JObject.Parse(def.ToString()), Def()));
   }
 }
