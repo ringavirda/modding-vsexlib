@@ -62,6 +62,39 @@ public sealed class CraftSequenceRegistry {
       ? null
       : _tools.LastOrDefault(t => WildcardUtil.Match(t.Tool, toolCode));
 
+  private readonly List<CraftPlaceDefault> _places = [];
+
+  /// <summary>The per-material place sounds, in declaration order; empty until a mod declares
+  /// one.</summary>
+  public IReadOnlyList<CraftPlaceDefault> Places => _places;
+
+  /// <summary>Sets the sound a construction stage plays for a paid material that has no place sound of
+  /// its own. A default for the same <see cref="CraftPlaceDefault.Material"/> pattern replaces the
+  /// earlier one.</summary>
+  /// <param name="place">The default to add.</param>
+  public void DefinePlace(CraftPlaceDefault place) {
+    _places.RemoveAll(p =>
+      string.Equals(
+        p.Material,
+        place.Material,
+        StringComparison.OrdinalIgnoreCase
+      )
+    );
+    _places.Add(place);
+  }
+
+  /// <summary>The place sound of the material whose code is <paramref name="materialCode"/>; the latest
+  /// declared pattern that matches wins.</summary>
+  /// <param name="materialCode">A full item or block code such as <c>game:rod-iron</c>.</param>
+  /// <returns>The default, or null when <paramref name="materialCode"/> is null or no pattern
+  /// matches.</returns>
+  public CraftPlaceDefault? PlaceDefault(string? materialCode) =>
+    materialCode == null
+      ? null
+      : _places.LastOrDefault(p =>
+        WildcardUtil.Match(p.Material, materialCode)
+      );
+
   /// <summary>
   /// Merges <paramref name="set"/> into the machine it names. Returns one human-readable message per
   /// sequence whose recipe the machine already has a sequence for.
@@ -72,6 +105,8 @@ public sealed class CraftSequenceRegistry {
 
     foreach (CraftToolDefault tool in set.Tools ?? [])
       DefineTool(tool);
+    foreach (CraftPlaceDefault place in set.Places ?? [])
+      DefinePlace(place);
 
     var conflicts = new List<string>();
     foreach (CraftSequence sequence in set.Sequences) {
@@ -121,10 +156,11 @@ public sealed class CraftSequenceRegistry {
   /// <summary>The machines with at least one sequence.</summary>
   public IReadOnlyCollection<string> Machines => _byMachine.Keys;
 
-  /// <summary>Drops every sequence and tool default but the built-in hammer's. The loader clears before
-  /// repopulating on each world load.</summary>
+  /// <summary>Drops every sequence, every place sound and every tool default but the built-in hammer's.
+  /// The loader clears before repopulating on each world load.</summary>
   public void Clear() {
     _byMachine.Clear();
+    _places.Clear();
     _tools.Clear();
     _tools.Add(CraftToolDefault.Hammer);
   }
