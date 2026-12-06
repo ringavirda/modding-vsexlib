@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -23,6 +24,36 @@ public interface IControlStates {
   /// object does not own. Read on physics threads through the box lookups, so it must not block or
   /// mutate.</summary>
   ControlState? StateOf(string controlId);
+}
+
+/// <summary>Implemented by a principal's block entity to name the pose its tracked controls stand in, so their
+/// selection boxes follow the drawing.</summary>
+public interface IControlPose {
+  /// <summary>The clip and frame the machine is posed at, or null at rest. Read on physics threads through the
+  /// box lookups, so it reads synced state, or on the client the pose the entity draws; it must not block or
+  /// mutate.</summary>
+  (string Clip, float Frame)? ControlPose { get; }
+
+  /// <summary>The clip and frame the machine stood at one server tick before <see cref="ControlPose"/>, or null at
+  /// rest. A click on a tracked control is admitted anywhere in the box swept from this pose to
+  /// <see cref="ControlPose"/>, grown by <c>ControlHold.ClickToleranceVoxels</c>, so a click that left the client
+  /// before the last tick still lands. Read on physics threads through the box lookups, so it reads synced state,
+  /// or on the client the pose the entity draws; it must not block or mutate.</summary>
+  /// <remarks>The default answers <see cref="ControlPose"/>: a machine that does not move between ticks sweeps
+  /// nothing and needs no override.</remarks>
+  (string Clip, float Frame)? PreviousControlPose => ControlPose;
+}
+
+/// <summary>Implemented by a principal's block entity or one of its behaviours to add selection boxes to controls the
+/// block declares, such as a box over a part the entity holds.</summary>
+public interface IControlBoxSource {
+  /// <summary>The extra selection boxes of the control <paramref name="controlId"/>, voxels (16 to the metre) of the
+  /// block's north frame from the principal cell's min corner. <see cref="ControlBoxes"/> adds them to that control's
+  /// own boxes, clipped to each cell they cross, for selection only: they never collide. A Hidden control gets none.
+  /// Read on physics threads through the box lookups, so it reads synced state; it must not block or mutate.</summary>
+  /// <param name="controlId">The control's id.</param>
+  /// <returns>The boxes, empty for an id this object adds none to.</returns>
+  IReadOnlyList<Cuboidf> ControlBoxesOf(string controlId);
 }
 
 /// <summary>Implemented by a principal's block entity to answer the collision of its cells from the entity's
