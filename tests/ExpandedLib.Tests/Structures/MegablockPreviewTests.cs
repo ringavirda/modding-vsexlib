@@ -537,6 +537,7 @@ public class MegablockPreviewTests {
   private sealed class Host(bool pose) : Block, IFillerInteractionTarget {
     public Block? Parked;
     public BlockPos? ParkedCell;
+    public string? Refusal;
 
     public bool OnFillerInteractStart(
       IWorldAccessor world,
@@ -574,11 +575,11 @@ public class MegablockPreviewTests {
       BlockPos clickedCell
     ) => true;
 
-    public (Block Placed, BlockPos Cell)? ParkedPose(
+    public (Block Placed, BlockPos Cell, string? Refusal)? ParkedPose(
       IWorldAccessor world,
       IPlayer byPlayer,
       BlockSelection aimed
-    ) => pose ? (Parked!, ParkedCell!) : null;
+    ) => pose ? (Parked!, ParkedCell!, Refusal) : null;
   }
 
   private static (ExOrientableRig Rig, Host Host) HostRig(bool pose) {
@@ -628,5 +629,33 @@ public class MegablockPreviewTests {
     host.ParkedCell = Origin.AddCopy(0, 0, 4);
 
     Assert.NotEqual(before, rig.AimKeyLooking("north"));
+  }
+
+  // Fails when Taken ignores Shift: a sneaking player's click places the block first, yet the ghost stays
+  // in the host's pose.
+  [Fact]
+  public void A_sneaking_player_previews_the_free_placement_over_a_taking_host() {
+    var (rig, host) = HostRig(pose: true);
+    rig.Sneaking = true;
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.NotEqual(host.ParkedCell, aim.Cell);
+    Assert.DoesNotContain("0,0,3", Of(rig.PreviewLooking("north").Clear));
+  }
+
+  // Fails when the pose's refusal is dropped: the ghost shows a fit where the click is refused.
+  [Fact]
+  public void A_pose_that_carries_a_refusal_previews_refused_with_its_reason() {
+    var (rig, host) = HostRig(pose: true);
+    host.Refusal = "game:ingameerror-iiex-ladlewet";
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+    var (clear, refuse) = rig.PreviewLooking("north");
+
+    Assert.True(aim.Refused);
+    Assert.Equal(host.Refusal, aim.Reason);
+    Assert.Empty(clear);
+    Assert.Equal(["0,0,3"], Of(refuse));
   }
 }

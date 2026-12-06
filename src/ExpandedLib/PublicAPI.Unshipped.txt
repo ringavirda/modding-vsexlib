@@ -1139,4 +1139,4 @@ static ExpandedLib.Structures.FillerFaces.Solid(Vintagestory.API.Common.IBlockAc
 ExpandedLib.Blocks.ExRightClickConstructable.StoreVariant(string! key, string! value) -> void
 ExpandedLib.Blocks.ExRightClickConstructable.StoredVariant(string! key) -> string?
 ExpandedLib.Definitions.ConstructionStages.PlacedKey(string! key) -> ExpandedLib.Definitions.ConstructionStages!
-ExpandedLib.Structures.IFillerInteractionTarget.ParkedPose(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! aimed) -> (Vintagestory.API.Common.Block! Placed, Vintagestory.API.MathTools.BlockPos! Cell)?
+ExpandedLib.Structures.IFillerInteractionTarget.ParkedPose(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! aimed) -> (Vintagestory.API.Common.Block! Placed, Vintagestory.API.MathTools.BlockPos! Cell, string? Refusal)?

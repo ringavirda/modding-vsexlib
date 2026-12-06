@@ -296,9 +296,9 @@ public partial class BlockStructureFiller
   /// <param name="world">World the cell is in.</param>
   /// <param name="player">Player holding the stack.</param>
   /// <param name="aimed">The selection the player looks at.</param>
-  /// <returns>Null when the cell holds neither a filler with a resolvable principal nor a target block, or the
+  /// <returns>The pose with its refusal. Null when the cell holds neither a filler with a resolvable principal nor a target block, or the
   /// host gives no pose.</returns>
-  internal static (Block Placed, BlockPos Cell)? ParkedPoseAt(
+  internal static (Block Placed, BlockPos Cell, string? Refusal)? ParkedPoseAt(
     IWorldAccessor world,
     IPlayer player,
     BlockSelection aimed
