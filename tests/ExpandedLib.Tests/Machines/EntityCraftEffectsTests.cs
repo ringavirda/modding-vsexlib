@@ -37,7 +37,7 @@ public sealed class EntityCraftEffectsTests
   }
 
   // Fails when the strike is played at another asset, not at the holder, for a named player, or with
-  // another range or volume.
+  // another pitch, range or volume.
   [Fact]
   public void A_strike_plays_at_the_holder_for_every_nearby_player()
   {
@@ -53,9 +53,11 @@ public sealed class EntityCraftEffectsTests
         Arg.Is<AssetLocation>(l =>
           l.ToString() == "game:sounds/effect/anvilhit"
         ),
-        holder,
+        holder.Pos.X,
+        holder.Pos.Y,
+        holder.Pos.Z,
         null,
-        Arg.Is<float>(p => p >= 0.9f && p <= 1.1f),
+        true,
         16f,
         0.35f
       );
