@@ -8,7 +8,8 @@ using Xunit;
 
 namespace ExpandedLib.Tests;
 
-/// <summary>A cell that names no selection boxes selects one box over its collision and shut door leaves.</summary>
+/// <summary>A cell that names no selection boxes selects one box over its collision, or each collision box
+/// when it has leaves or controls.</summary>
 public class SelectionDefaultTests {
   private static readonly Cuboidf[] Pieces =
   [
@@ -44,26 +45,49 @@ public class SelectionDefaultTests {
     Assert.Empty(selection);
   }
 
-  // Fails when the shut leaves are left out of the bounds.
+  // Fails when the shut leaves are bounded into the body again, covering the leaf's face.
   [Fact]
-  public void Shut_door_leaves_widen_the_box_whatever_the_door_state() {
+  public void A_door_cell_selects_each_collision_box_and_not_the_leaf_area() {
     var door = new DoorLeaf(
       "gate",
-      Shut: [new Cuboidf(0f, 0f, 0.75f, 1f, 1f, 1f)],
+      Shut: [new Cuboidf(0.1f, 0.1f, 0.5f, 0.9f, 0.9f, 0.6f)],
       Open: [new Cuboidf(0.9f, 0f, 0f, 1f, 1f, 1f)],
       Opening: [],
       OpenCollides: false
     );
-    var boxes = new CellBoxes(
-      Collision: [new Cuboidf(0f, 0f, 0f, 0.5f, 0.5f, 0.5f)],
-      Doors: [door]
-    );
+    Cuboidf[] frame =
+    [
+      new(0f, 0f, 0.4f, 0.1f, 1f, 0.7f),
+      new(0.9f, 0f, 0.4f, 1f, 1f, 0.7f),
+      new(0f, 0f, 0.4f, 1f, 0.1f, 0.7f),
+    ];
+    var boxes = new CellBoxes(Collision: frame, Doors: [door]);
 
     var (_, shut) = ControlBoxes.Compose(boxes, Shown);
     var (_, open) = ControlBoxes.Compose(boxes, id => ControlState.Open);
 
-    AssertBox(new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f), shut[^1]);
-    AssertBox(new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f), open[^1]);
+    Assert.Equal(1 + frame.Length, shut.Length);
+    Assert.Equal(1 + frame.Length, open.Length);
+    for (int i = 0; i < frame.Length; i++) {
+      AssertBox(frame[i], shut[1 + i]);
+      AssertBox(frame[i], open[1 + i]);
+    }
+  }
+
+  // Fails when a cell with a control box keeps the one hull over its collision.
+  [Fact]
+  public void A_cell_with_a_control_box_selects_each_collision_box() {
+    var lever = new ControlBox(
+      "lever",
+      new Cuboidf(0.4f, 0.4f, 0.8f, 0.6f, 0.6f, 1f)
+    );
+    var boxes = new CellBoxes(Collision: Pieces, Controls: [lever]);
+
+    var (_, selection) = ControlBoxes.Compose(boxes, Shown);
+
+    Assert.Equal(1 + Pieces.Length, selection.Length);
+    for (int i = 0; i < Pieces.Length; i++)
+      AssertBox(Pieces[i], selection[1 + i]);
   }
 
   // Fails when the full cube is not the default body of a cell with no collision key.
