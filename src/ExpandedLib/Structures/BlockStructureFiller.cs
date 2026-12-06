@@ -159,11 +159,6 @@ public partial class BlockStructureFiller
     int faceIndex
   ) => FillerFaces.Solid(blockAccess, pos, BlockFacing.ALLFACES[faceIndex]);
 
-  public override Cuboidf[] GetParticleCollisionBoxes(
-    IBlockAccessor blockAccessor,
-    BlockPos pos
-  ) => ParticleCollisionBoxes ?? GetCollisionBoxes(blockAccessor, pos);
-
   // A cell answers from its row on the principal's definition; a row-less cell or an orphan falls back
   // to the boxes saved on the BE (selected as their bounds), then to the definition's box.
   public override Cuboidf[] GetCollisionBoxes(
