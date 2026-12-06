@@ -129,6 +129,13 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private int PressedCapacity =>
     Spec is { } spec ? Pressed * spec.UnitsPerPiece + spec.Share : 0;
 
+  private void ApplyToCell() {
+    if (Cell is not { } cell)
+      return;
+    cell.SetCapacity(PressedCapacity);
+    cell.SetExposure(Spec?.Exposure ?? 0f, CoolingContact.Sand);
+  }
+
   private MoldSpec? ResolveSpec(string patternCode) {
     Item? pattern = Api?.World.GetItem(new AssetLocation(patternCode));
     return
@@ -235,7 +242,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   public override void Initialize(ICoreAPI api) {
     base.Initialize(api);
     if (Spec != null)
-      Cell?.SetCapacity(PressedCapacity);
+      ApplyToCell();
 
     if (api is ICoreClientAPI capi) {
       RebuildRenderer(capi);
@@ -533,7 +540,10 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       _sand,
       HasImpression,
       hasMetal: cell.CellAmount > 0,
-      isHardened: cell.IsHardened,
+      isHardened: MoltenCooling.ShakeoutReady(
+        cell.CellTemperature,
+        cell.IsHardened
+      ),
       closedImpression: ClosedImpression
     );
 
@@ -549,7 +559,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       case SandStationAction.Bedded:
         return Refuse(byPlayer, "exlib-sandstation-bedded");
       case SandStationAction.TooHot:
-        return Refuse(byPlayer, "exlib-sandstation-toohot");
+        return Refuse(
+          byPlayer,
+          "exlib-sandstation-toohot",
+          ExMeasure.Temperature(ExlibValues.SandShakeoutTemperature)
+        );
       default:
         return false;
     }
@@ -601,7 +615,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         _sand,
         spec.Mould == MouldKind.Closed
       );
-      Cell?.SetCapacity(PressedCapacity);
+      ApplyToCell();
       WearPattern(byPlayer, pattern);
       ExSounds.Play(Api, Pos, ExSounds.StoneCrush, 0.6f);
       MarkDirty(true);
@@ -631,7 +645,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       );
 
     _pressed++;
-    Cell?.SetCapacity(PressedCapacity);
+    ApplyToCell();
     WearPattern(byPlayer, pattern);
     ExSounds.Play(Api, Pos, ExSounds.StoneCrush, 0.6f);
     MarkDirty(true);
@@ -674,6 +688,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
     cell.ClearContents();
     cell.ClearCapacity();
+    cell.SetExposure(0f, CoolingContact.Sand);
     _patternCode = null;
     _spec = null;
     _pressed = 0;
@@ -1051,9 +1066,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         cell.CellAmount,
         cell.MaxUnitCapacity,
         Lang.Get(
-          cell.IsHardened
-            ? "exlib:metalstate-hardened"
-            : "exlib:metalstate-liquid"
+          cell.CellState == MoltenState.Liquid
+            ? "exlib:metalstate-liquid"
+            : MoltenCooling.ShakeoutReady(cell.CellTemperature, cell.IsHardened)
+              ? "exlib:metalstate-shakeout"
+              : "exlib:metalstate-settoohot"
         ),
         ExMeasure.Temperature(cell.CellTemperature)
       )

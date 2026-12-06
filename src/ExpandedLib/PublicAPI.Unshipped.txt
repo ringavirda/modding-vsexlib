@@ -1143,3 +1143,12 @@ ExpandedLib.Blocks.ExRightClickConstructable.StoreVariant(string! key, string! v
 ExpandedLib.Blocks.ExRightClickConstructable.StoredVariant(string! key) -> string?
 ExpandedLib.Definitions.ConstructionStages.PlacedKey(string! key) -> ExpandedLib.Definitions.ConstructionStages!
 ExpandedLib.Structures.IFillerInteractionTarget.ParkedPose(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! aimed) -> (Vintagestory.API.Common.Block! Placed, Vintagestory.API.MathTools.BlockPos! Cell, string? Refusal)?
+ExpandedLib.ExlibConfig.MoltenCoolingConstant.get -> float
+ExpandedLib.ExlibConfig.MoltenCoolingConstant.set -> void
+ExpandedLib.ExlibConfig.MoltenSandContact.get -> float
+ExpandedLib.ExlibConfig.MoltenSandContact.set -> void
+ExpandedLib.ExlibConfig.SandShakeoutTemperature.get -> float
+ExpandedLib.ExlibConfig.SandShakeoutTemperature.set -> void
+static ExpandedLib.ExlibValues.MoltenCoolingConstant.get -> float
+static ExpandedLib.ExlibValues.MoltenSandContact.get -> float
+static ExpandedLib.ExlibValues.SandShakeoutTemperature.get -> float

@@ -371,6 +371,57 @@ public class SandStationTests : IDisposable {
     Assert.Empty(scene.Harvested);
   }
 
+  // Fails when the shake-out gate is the hardened threshold (285 C for the bronze here) or is not enforced.
+  [Theory]
+  [InlineData(750f, false)]
+  [InlineData(701f, false)]
+  [InlineData(650f, true)]
+  public void A_casting_is_shaken_out_only_at_or_under_the_shake_out_temperature(
+    float temperature,
+    bool shakenOut
+  ) {
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", units: 40));
+    scene.Pour(40, temperature);
+
+    scene.Interact(null);
+
+    if (shakenOut) {
+      Assert.Null(scene.LastError);
+      Assert.Contains(
+        scene.Harvested,
+        s => s.Collectible.Code.ToString() == SandStationScene.PartCode
+      );
+    }
+    else {
+      Assert.Equal("exlib-sandstation-toohot", scene.LastError);
+      Assert.Empty(scene.Harvested);
+    }
+  }
+
+  // Fails when the station does not hand the pattern's exposure to its cell as sand contact, or keeps it after the
+  // shake-out.
+  [Fact]
+  public void The_cell_cools_at_the_rate_of_the_pressed_pattern_in_sand() {
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", units: 40, exposure: 2f));
+
+    float rate = ExpandedLib.Industry.Molten.MoltenCooling.Rate(
+      2f,
+      ExpandedLib.Industry.Molten.CoolingContact.Sand
+    );
+    Assert.Equal(rate, scene.Molten.CooldownSpeed, 3);
+    Assert.Equal(2f * 6.67f * 9f, scene.Molten.CooldownSpeed, 1);
+
+    scene.Pour(40, 300f);
+    scene.Interact(null);
+
+    Assert.Equal(
+      ExlibValues.MoltenCooldownDefault,
+      scene.Molten.CooldownSpeed
+    );
+  }
+
   // Fails when AfterShakeOut returns Empty, or the pieces yield is not the batch count.
   [Fact]
   public void After_cooling_an_empty_hand_gives_the_parts_and_the_station_stays_rammed() {
