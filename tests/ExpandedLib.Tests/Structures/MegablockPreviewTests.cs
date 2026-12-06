@@ -9,6 +9,7 @@ using Vintagestory.API.MathTools;
 using Xunit;
 #if GAME_GE_1_22
 using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 #endif
 
 namespace ExpandedLib.Tests;
@@ -264,7 +265,9 @@ public class MegablockPreviewTests {
 
     CollectibleBehaviorMegablockPreview.Attach(rig.Held, rig.World.ClientApi);
 
-    Assert.IsType<MegablockShapePreview>(Assert.Single(recorder.Projections));
+    Assert.IsType<MegablockShapePreview>(
+      Assert.Single(PlacingProjections.Of(rig.World.ClientApi))
+    );
 
     rig = ExOrientableRig.Megablock(Footprint);
     var shape = new MegablockShapePreview(rig.World.ClientApi, rig.Held);

@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
+using ExpandedLib.Registries;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -23,7 +25,18 @@ internal sealed class RecorderRig : IDisposable
 
   public RecorderRig()
   {
+    PlayRecorderModSystem.Allowed = () => ExlibValues.AllowPlayRecorder;
+    World.Api.ChatCommands.Parsers.Returns(
+      new CommandArgumentParsers(World.Api)
+    );
+    World.ClientApi.ChatCommands.Parsers.Returns(
+      new CommandArgumentParsers(World.ClientApi)
+    );
+    World.ClientApi.Logger.Returns(ClientLog);
+    ((ICoreAPI)World.ClientApi).Logger.Returns(ClientLog);
     System.StartServerSide(World.Api);
+    ExlibRecordingParts.Register(World.Api);
+    ExlibRecordingParts.Register(World.ClientApi);
     Channels = World.Channels("exlibRecorder");
     Player = Channels.Sender;
     Player.Entity.Pos.SetPos(100.5, 64, 200.5);
@@ -136,6 +149,9 @@ internal sealed class RecorderRig : IDisposable
     );
 
   public TestWorld World { get; } = new();
+
+  /// <summary>The logger of the client API, apart from the server API's <c>World.Log</c>.</summary>
+  public RecordingLogger ClientLog { get; } = new();
   public PlayRecorderModSystem System { get; } = new();
   public TestChannels Channels { get; }
   public IServerPlayer Player { get; }
@@ -237,6 +253,18 @@ internal sealed class RecorderRig : IDisposable
     System.ShotSource = _ => Shots;
     System.Background = work => work();
     System.StartClientSide(capi);
+    foreach (
+      var call in capi
+        .Event.ReceivedCalls()
+        .Where(c => c.GetMethodInfo().Name == "add_OnSendChatMessage")
+        .ToList()
+    )
+      if (
+        call.GetArguments()[0] is ClientChatLineDelegate hook
+        && hook.Method.DeclaringType?.DeclaringType
+          == typeof(RecordClientSubCommand)
+      )
+        capi.Event.OnSendChatMessage -= hook;
   }
 
   /// <summary>Raises the change of <paramref name="key"/> through the watcher the client half added to
@@ -261,12 +289,16 @@ internal sealed class RecorderRig : IDisposable
     _callbacks.Clear();
   }
 
-  /// <summary>Aims the client player at <paramref name="pos"/> and releases the left mouse button.</summary>
-  public void ClientClick(BlockPos pos)
+  /// <summary>Aims the client player at <paramref name="pos"/> and releases a mouse button, the left by
+  /// default.</summary>
+  public void ClientClick(
+    BlockPos pos,
+    EnumMouseButton button = EnumMouseButton.Left
+  )
   {
     World.ClientApi.World.Player.CurrentBlockSelection.Returns(Sel(pos));
     World.ClientApi.Event.MouseUp += Raise.Event<MouseEventDelegate>(
-      new MouseEvent(0, 0, 0, 0, EnumMouseButton.Left, 0)
+      new MouseEvent(0, 0, 0, 0, button, 0)
     );
   }
 
@@ -300,6 +332,9 @@ internal sealed class FakeShots : IShotSource
   /// <summary>Whether requests wait for <see cref="Release"/>.</summary>
   public bool Holds { get; set; }
 
+  /// <summary>The size of each picture, in bytes; incompressible when above one.</summary>
+  public int PictureBytes { get; set; } = 1;
+
   /// <summary>The off-thread time each picture reports, in milliseconds.</summary>
   public double OffThreadMs { get; set; } = 2.5;
 
@@ -308,7 +343,13 @@ internal sealed class FakeShots : IShotSource
     if (Throws)
       throw new InvalidOperationException("no screen to read");
     byte number = (byte)++Requests;
-    void Complete() => completed([number], null, OffThreadMs);
+    byte[] picture = [number];
+    if (PictureBytes > 1)
+    {
+      picture = new byte[PictureBytes];
+      new Random(number).NextBytes(picture);
+    }
+    void Complete() => completed(picture, null, OffThreadMs);
     if (Holds)
       held.Add(Complete);
     else
