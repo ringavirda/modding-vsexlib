@@ -45,6 +45,19 @@ public class ExMeasureTests : System.IDisposable {
     Assert.StartsWith("73.48 ", ExMeasure.Pressure(5f));
   }
 
+  // Fails when the clamp is removed: 0.5 gives -0.5.
+  [Theory]
+  [InlineData(1.0513f, 0.0513f)]
+  [InlineData(0.5f, 0f)]
+  [InlineData(1f, 0f)]
+  [InlineData(5f, 4f)]
+  public void GaugeAtm_is_the_pressure_over_ambient_and_never_negative(
+    float absolute,
+    float gauge
+  ) {
+    Assert.Equal(gauge, ExMeasure.GaugeAtm(absolute), 4);
+  }
+
   [Fact]
   public void Imperial_temperature_converts_celsius_to_fahrenheit() {
     ExMeasure.System = MeasurementSystem.Imperial;
