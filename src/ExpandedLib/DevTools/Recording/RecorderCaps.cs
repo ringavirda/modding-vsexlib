@@ -11,6 +11,10 @@ internal sealed class RecorderCaps
   /// <summary>Block entities the tree sampler tracks at once.</summary>
   public const int TrackedTrees = 256;
 
+  /// <summary>Path changes one tracked block entity may write in a recording, so a block entity that changes
+  /// constantly cannot spend the total of the others.</summary>
+  public const int TreeShare = 1000;
+
   /// <summary>One kind's rows: how many an entry and the recording may hold, and how many were written and
   /// left out so far.</summary>
   internal sealed class Budget(int entry, int total)
@@ -23,6 +27,9 @@ internal sealed class RecorderCaps
 
     /// <summary>Whether the recording's total is spent; the kind writes nothing more.</summary>
     public bool Spent => Written >= total;
+
+    /// <summary>Counts <paramref name="rows"/> rows found and not written.</summary>
+    public void Drop(int rows) => Dropped += rows;
 
     /// <summary>Settles <paramref name="found"/> rows for one entry.</summary>
     /// <returns><c>Write</c>, how many of them the entry holds (none once <see cref="Spent"/>);
