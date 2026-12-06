@@ -132,6 +132,13 @@ public sealed class ConstructionStage {
     return this;
   }
 
+  /// <summary>Makes this stage the one whose payment turns the host's latched ports live; see
+  /// <see cref="ExConstructionStage.OpensPorts"/>. Sets <c>opensPorts</c>.</summary>
+  public ConstructionStage OpensPorts() {
+    _stage["opensPorts"] = true;
+    return this;
+  }
+
   /// <summary>Gives the player <paramref name="quantity"/> of an item when this stage is built, after
   /// its requirements are taken. Sets <c>returnStacks</c>; accumulates across calls.</summary>
   /// <remarks>A stack the player's inventory cannot take falls at the block. A <c>{key}</c>
