@@ -7,8 +7,8 @@ using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Industry.MechanicalPower;
 
-/// <summary>What the torque path last measured at one shaft segment, as a block entity shows it: the torque is the peak over the last second.</summary>
-/// <param name="TorqueNm">Largest torque a joint of the segment carried at any step of the last second, N*m, zero or more.</param>
+/// <summary>What the torque path last measured at one shaft segment, as a block entity shows it: the torque is the peak over the last 3 s window.</summary>
+/// <param name="TorqueNm">Largest torque a joint of the segment carried at any step of the last window, N*m, zero or more.</param>
 /// <param name="RatingNm">The segment's working torque, N*m.</param>
 /// <param name="Strain">Permanent set as a fraction of failure, 0 to 1.</param>
 /// <param name="SpeedRadS">Segment speed in rad/s, signed.</param>
@@ -55,7 +55,7 @@ public readonly record struct MpSegmentReading(
   }
 }
 
-/// <summary>Decides when a segment's reading is worth writing, and with which torque: every second the torque is the peak sampled over that second, written when it is past 2 % of rating from the last one written or the strain is past 1 % from it.</summary>
+/// <summary>Decides when a segment's reading is worth writing, and with which torque: every 3 s the torque is the peak sampled over those 3 s, written when it is past 2 % of rating from the last one written or the strain is past 1 % from it.</summary>
 internal sealed class MpReadingGate {
   /// <summary>Torque change, as a fraction of rating, that earns a write.</summary>
   public const float TorqueFraction = 0.02f;
@@ -64,7 +64,7 @@ internal sealed class MpReadingGate {
   public const float StrainStep = 0.01f;
 
   /// <summary>Length of the window the torque peak is held over, and least time between two writes of one segment, seconds.</summary>
-  public const float MinIntervalS = 1f;
+  public const float WindowS = 3f;
 
   private struct Slot {
     public MpSegmentReading Written;
@@ -93,7 +93,7 @@ internal sealed class MpReadingGate {
       return true;
     }
     slot.PeakNm = MathF.Max(slot.PeakNm, reading.TorqueNm);
-    if (nowS - slot.WindowStartS < MinIntervalS) {
+    if (nowS - slot.WindowStartS < WindowS) {
       _slots[key] = slot;
       return false;
     }
