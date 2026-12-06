@@ -254,16 +254,62 @@ public class StructureBreaksTests
       {
         world.RegisterItem("game:stick");
         world.RegisterItem("test:chisel");
-        world.RegisterItem("test:file");
       },
       Mega("tooled")
         .EntityClass("test-plain")
         .Construction(c =>
           c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.Tool("test:chisel").Require("game:stick", 2))
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.Equal(4 * (1 + TwoCells.Length), result.Breaks);
+  }
+
+  // Fails when a chisel stage is paid with no hammer in the off hand, which the stage refuses.
+  [Fact]
+  public void A_chisel_stage_is_paid_with_a_hammer_in_the_off_hand()
+  {
+    StructureBreaks.Result result = Run(
+      world =>
+      {
+        world.RegisterItem("game:stick");
+        world.RegisterItem("test:chisel").Tool = EnumTool.Chisel;
+        Item hammer = world.RegisterItem("test:hammer");
+        hammer.Tool = EnumTool.Hammer;
+        hammer.StorageFlags |= EnumItemStorageFlags.Offhand;
+      },
+      Mega("chiseled")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.Tool("test:chisel").Require("game:stick", 2))
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.Equal(4 * (1 + TwoCells.Length), result.Breaks);
+  }
+
+  // Fails when a stage's declared off-hand tool is not held, which the stage refuses.
+  [Fact]
+  public void A_stage_with_an_off_hand_tool_is_paid_holding_it()
+  {
+    StructureBreaks.Result result = Run(
+      world =>
+      {
+        world.RegisterItem("game:stick");
+        world.RegisterItem("test:saw");
+        world.RegisterItem("test:vise").StorageFlags |=
+          EnumItemStorageFlags.Offhand;
+      },
+      Mega("offhanded")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
             .Stage(s =>
-              s.Tool("test:chisel", 2)
-                .Tool("test:file", 3)
-                .Require("game:stick", 2)
+              s.Tool("test:saw", "test:vise").Require("game:stick", 2)
             )
         )
     );
@@ -647,6 +693,34 @@ public class StructureBreaksTests
     );
 
     Assert.Empty(result.Failures);
+  }
+
+  // Fails when the offer stores the paid variant under storeWildCard instead of storeAs: the next
+  // stage's {brick} is never filled.
+  [Fact]
+  [PlantedDefect(typeof(StructureBreaks), nameof(StructureBreaks.Run))]
+  public void A_storeAs_stage_is_paid_under_its_stored_key_and_refuses_two_variants()
+  {
+    StructureBreaks.Result result = Run(
+      Mega("bricks")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s =>
+              s.Require(
+                "game:burnedbrick-*",
+                2,
+                storeWildCard: "type",
+                allowedVariants: ["fire", "red"],
+                storeAs: "brick"
+              )
+            )
+            .Stage(s => s.Require("game:burnedbrick-{brick}", 2))
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.True(result.Breaks > 0);
   }
 
   // Fails when a keyed stage with no allowedVariants stops being reported as not stood up.
