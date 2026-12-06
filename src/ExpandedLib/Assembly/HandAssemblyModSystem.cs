@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
@@ -12,6 +15,17 @@ public class HandAssemblyModSystem : ModSystem {
 
   private ICoreServerAPI? _sapi;
   private IServerNetworkChannel? _serverChannel;
+  private readonly List<Func<string?>> _lines = [];
+
+  /// <summary>Adds a source of the HUD line shown where hand assembly has none of its own.</summary>
+  internal void AddLine(Func<string?> line) => _lines.Add(line);
+
+  /// <summary>Removes a source <see cref="AddLine"/> added; does nothing for one never added.</summary>
+  internal void RemoveLine(Func<string?> line) => _lines.Remove(line);
+
+  /// <summary>The line of the first source, in the order added, that has one; null when none does.</summary>
+  internal string? OtherLine() =>
+    _lines.Select(line => line()).FirstOrDefault(text => text != null);
 
   /// <inheritdoc/>
   public override void StartClientSide(ICoreClientAPI api) {
@@ -22,7 +36,7 @@ public class HandAssemblyModSystem : ModSystem {
       .RegisterMessageType<AssemblyCap>()
       .RegisterMessageType<AssemblyFit>()
       .RegisterMessageType<AssemblyResult>();
-    var client = new HandAssemblyClient(api, channel);
+    var client = new HandAssemblyClient(api, channel, OtherLine);
     channel.SetMessageHandler<AssemblyResult>(client.ShowResult);
   }
 
