@@ -58,6 +58,9 @@ public class BlockLawsTests {
     world.RegisterClass("test-tickthrows", typeof(ThrowsOnceTicked));
     world.RegisterClass("test-tickbreaks", typeof(TickBreaks));
     world.RegisterClass("test-infologs", typeof(LogsItsInfo));
+    world.RegisterClass("test-statuspos", typeof(PrintsItsPosition));
+    world.RegisterClass("test-statuslines12", typeof(PrintsLines12));
+    world.RegisterClass("test-statuslines13", typeof(PrintsLines13));
     world.RegisterClass("test-forgets", typeof(ForgetsItsCount));
     world.RegisterClass("test-keeps", typeof(KeepsItsCount));
     world.RegisterClass("test-swaps", typeof(SwapsOnPlacement));
@@ -853,6 +856,104 @@ public class BlockLawsTests {
       ["test:orphan placed raised no test-other block entity"],
       law.Findings
     );
+  }
+
+  #endregion
+
+  #region Status
+
+  // Fails when the position pattern never matches.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_line_that_prints_a_position_is_named() {
+    BlockLaws.Law law = StatusLaw.Run(
+      Stand(Entity("showspos", "test-statuspos")),
+      "test"
+    );
+
+    Assert.Equal(1, law.Blocks);
+    Assert.Equal(
+      [
+        "test:showspos fresh prints a position: at 64, 64, 64",
+        "test:showspos ticked prints a position: at 64, 64, 64",
+        "test:showspos reloaded prints a position: at 64, 64, 64",
+      ],
+      law.Findings
+    );
+  }
+
+  // Fails when the law skips the description check.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_block_that_prints_its_description_is_named() {
+    const string key = "test:blockdesc-described";
+    TestLang.Init();
+    TestLang
+      .Service.GetMatching(key, Arg.Any<object[]>())
+      .Returns("A long description.");
+    BlockLaws.Law law = StatusLaw.Run(
+      Stand(
+        ExBlockDef.Create("test", "described"),
+        ExBlockDef.Create("test", "plain")
+      ),
+      "test"
+    );
+
+    Assert.Equal(2, law.Blocks);
+    Assert.Equal(["test:described fresh prints its description"], law.Findings);
+  }
+
+  // Fails when the line limit is raised above 12.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void An_entity_that_prints_thirteen_lines_is_named_and_twelve_pass() {
+    BlockLaws.Law law = StatusLaw.Run(
+      Stand(
+        Entity("lines12", "test-statuslines12"),
+        Entity("lines13", "test-statuslines13")
+      ),
+      "test"
+    );
+
+    Assert.Equal(
+      [
+        "test:lines13 fresh prints 13 status lines, over 12",
+        "test:lines13 ticked prints 13 status lines, over 12",
+        "test:lines13 reloaded prints 13 status lines, over 12",
+      ],
+      law.Findings
+    );
+  }
+
+  // Fails when the construction lines are counted among the status lines.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_constructable_block_does_not_count_its_stage_lines() {
+    BlockLaws.Law law = StatusLaw.Run(
+      Stand(
+        Entity("building", "test-statuslines12")
+          .Behavior("BlockEntityInteract")
+          .Construction(c =>
+            c.Stage(s => s.Require("game:stick", 1))
+              .Stage(s => s.Require("game:stick", 2))
+          )
+      ),
+      "test"
+    );
+
+    Assert.Equal(1, law.Blocks);
+    Assert.Empty(law.Findings);
+  }
+
+  [Fact]
+  public void A_clean_block_passes_the_status_law() {
+    BlockLaws.Law law = StatusLaw.Run(
+      Stand(Entity("clean", "test-plain")),
+      "test"
+    );
+
+    Assert.Equal(1, law.Cases);
+    Assert.Empty(law.Findings);
   }
 
   #endregion
@@ -2295,6 +2396,7 @@ public class BlockLawsTests {
         "help",
         "readings",
         "info",
+        "status",
         "reload",
         "neighbour",
         "network",
@@ -2314,6 +2416,7 @@ public class BlockLawsTests {
         "multiblock",
         "megablock",
         "info",
+        "status",
         "reload",
         "neighbour",
         "network",
@@ -2543,6 +2646,25 @@ public class BlockLawsTests {
   private sealed class LogsItsInfo : BlockEntity {
     public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) =>
       Api.Logger.Warning("read the info");
+  }
+
+  private sealed class PrintsItsPosition : BlockEntity {
+    public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) =>
+      dsc.AppendLine($"at {Pos.X}, {Pos.Y}, {Pos.Z}");
+  }
+
+  private class PrintsLines12 : BlockEntity {
+    protected virtual int Lines => 12;
+
+    public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
+      base.GetBlockInfo(forPlayer, dsc);
+      for (int i = 0; i < Lines; i++)
+        dsc.AppendLine($"status {i}");
+    }
+  }
+
+  private sealed class PrintsLines13 : PrintsLines12 {
+    protected override int Lines => 13;
   }
 
   private class ForgetsItsCount : BlockEntity {
