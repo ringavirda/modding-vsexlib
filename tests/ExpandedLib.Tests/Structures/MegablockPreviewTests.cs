@@ -254,6 +254,40 @@ public class MegablockPreviewTests {
     Assert.Equal(ExlibLang.MegablockRefusedTaken, aim.Reason);
   }
 
+  // Fails when the cells the standing machine filled are counted against its own preview: aimed at the
+  // principal or a filler, from any face and look, over ten frames, the verdict is refused as taken every time.
+  [Theory]
+  [InlineData(0, 0, 0)]
+  [InlineData(1, 0, 0)]
+  [InlineData(0, 1, 0)]
+  public void A_standing_machine_previews_one_refused_verdict_over_its_own_cells(
+    int x,
+    int y,
+    int z
+  ) {
+    var rig = ExOrientableRig.NetworkMegablock(Footprint);
+    Assert.True(rig.PlaceLooking("north"));
+    foreach (
+      BlockPos cell in new[] { Origin.AddCopy(1, 0, 0), Origin.UpCopy() }
+    )
+      rig.World.Place(
+        cell,
+        rig.World.Filler,
+        new BlockEntityStructureFiller { Principal = Origin.Copy() }
+      );
+    BlockPos at = Origin.AddCopy(x, y, z);
+
+    foreach (
+      string face in new[] { "up", "north", "east", "south", "west", "down" }
+    )
+      for (int frame = 0; frame < 10; frame++) {
+        ShapeAim aim = rig.ShapeAimLooking("north", face, at)!.Value;
+
+        Assert.True(aim.Refused);
+        Assert.Equal(ExlibLang.MegablockRefusedTaken, aim.Reason);
+      }
+  }
+
   // Fails when a refusal from a room check that blames no cell carries no reason.
   [Fact]
   public void A_room_check_that_blames_no_cell_refuses_with_the_room_reason() {
