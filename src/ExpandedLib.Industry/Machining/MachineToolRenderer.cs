@@ -25,7 +25,8 @@ internal static class MachineToolRenderer {
   /// <summary>Whether a machine of <paramref name="kind"/> adds its mounted piece to the chunk mesh.</summary>
   internal static bool DrawsInChunk(MachineKind? kind) => !TakesRenderer(kind);
 
-  /// <summary>The piece's item mesh in its own unit cell, cached per item code; null when it cannot be tesselated.</summary>
+  /// <summary>The piece's mesh in its own unit cell with its textures on the block atlas, cached per item code; null when
+  /// it cannot be tesselated.</summary>
   internal static MeshData? PieceMesh(
     ICoreClientAPI capi,
     ITesselatorAPI tesselator,
@@ -34,15 +35,17 @@ internal static class MachineToolRenderer {
     ExMeshCache.GetOrCreate(
       capi,
       "machinepiece|" + piece.Collectible.Code,
-      () => Build(tesselator, piece)
+      () => Build(capi, tesselator, piece)
     );
 
-  private static MeshData? Build(ITesselatorAPI tesselator, ItemStack piece) {
-    MeshData mesh;
+  private static MeshData? Build(
+    ICoreClientAPI capi,
+    ITesselatorAPI tesselator,
+    ItemStack piece
+  ) {
     if (piece.Class == EnumItemClass.Item)
-      tesselator.TesselateItem(piece.Item, out mesh);
-    else
-      tesselator.TesselateBlock(piece.Block, out mesh);
+      return ExChunkMesh.OfItem(capi, tesselator, piece.Item);
+    tesselator.TesselateBlock(piece.Block, out MeshData mesh);
     return mesh;
   }
 }
