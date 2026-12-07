@@ -30,9 +30,9 @@ namespace ExpandedLib.Testing;
 /// (<see cref="TestWorld.BreakRunsBlockHooks"/>, <see cref="TestWorld.RunsRemovalHooks"/>).</summary>
 /// <remarks>A structure with construction stages is paid stage by stage through its own
 /// interaction, <see cref="ExRightClickConstruction"/>, in each <see cref="Payment"/>, and
-/// broken from every cell at each stage, partly built or complete; one without is broken from every
-/// cell. A break passes when nothing throws, no cell of the structure is left standing, and the
-/// drops are the block's: what its block behaviours and its resolved <c>drops</c> yield, as the
+/// broken from every cell that has a selection box at each stage, partly built or complete, and a
+/// stage at which no cell has one fails; one without is broken from every cell. A break passes when
+/// nothing throws, no cell of the structure is left standing, and the drops are the block's: what its block behaviours and its resolved <c>drops</c> yield, as the
 /// game's own <see cref="Block.GetDrops"/> combines them (its <c>drops</c> alone when its class
 /// overrides that method), plus stage 0's materials and what every paid stage took, at the
 /// configured salvage ratio.</remarks>
@@ -483,14 +483,16 @@ public static class StructureBreaks
             cell,
             tally.Spawned,
             out bool unstood,
-            out int fillerCount
+            out int fillerCount,
+            out bool unselectable
           );
           if (cell < 0)
           {
             cells = principalOnly ? 0 : fillerCount;
             mostCells = Math.Max(mostCells, fillerCount);
           }
-          tally.Breaks++;
+          if (!unselectable)
+            tally.Breaks++;
           if (failure != null)
             tally.Failures.Add(failure);
           if (unstood)
@@ -571,7 +573,8 @@ public static class StructureBreaks
     int cell,
     List<Spawn> spawned,
     out bool noMoreCells,
-    out int fillerCount
+    out int fillerCount,
+    out bool unselectable
   )
   {
     try
@@ -584,7 +587,8 @@ public static class StructureBreaks
         cell,
         spawned,
         out noMoreCells,
-        out fillerCount
+        out fillerCount,
+        out unselectable
       );
     }
     finally
@@ -601,11 +605,13 @@ public static class StructureBreaks
     int cell,
     List<Spawn> spawned,
     out bool noMoreCells,
-    out int fillerCount
+    out int fillerCount,
+    out bool unselectable
   )
   {
     noMoreCells = false;
     fillerCount = 0;
+    unselectable = false;
     TestWorld world = site.World;
     BlockPos at = site.At;
     string where = cell < 0 ? "the principal" : $"filler cell {cell}";
@@ -641,7 +647,16 @@ public static class StructureBreaks
       return $"{code}{stage} could not be stood up: {Describe(e)}";
     }
 
+    bool Selects(BlockPos p) =>
+      world.GetBlock(p).GetSelectionBoxes(world.Accessor, p) is { Length: > 0 };
     BlockPos target = cell < 0 ? at : fillers[cell];
+    if (cell < 0 && !fillers.Prepend(at).Any(Selects))
+      return $"{code}{stage} has no cell with a selection box to break from";
+    if (!Selects(target))
+    {
+      unselectable = true;
+      return null;
+    }
     world.Drops.Clear();
     try
     {

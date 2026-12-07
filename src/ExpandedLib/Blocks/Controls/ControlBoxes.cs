@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Helpers;
 using ExpandedLib.Structures;
@@ -649,12 +650,68 @@ public static class ControlBoxes {
     )
       return false;
 
-    placed = table.Turned.GetOrAdd(
-      (north.X, north.Y, north.Z, angle),
+    placed = PlacedOf(table, (north.X, north.Y, north.Z), row, angle);
+    return true;
+  }
+
+  private static PlacedCell PlacedOf(
+    RowTable table,
+    (int, int, int) north,
+    CellBoxes row,
+    int angle
+  ) =>
+    table.Turned.GetOrAdd(
+      (north.Item1, north.Item2, north.Item3, angle),
       static (_, a) => new PlacedCell(a.row.Turned(a.angle), a.KeepEmpty),
       (row, angle, table.KeepEmpty)
     );
-    return true;
+
+  /// <summary>
+  /// The collision boxes that stand in each cell of <paramref name="principal"/> at <paramref name="to"/> and
+  /// did not at <paramref name="from"/>: its own cell and every filler cell of its <c>fillerOffsets</c>.
+  /// </summary>
+  /// <param name="principal">The principal's block, placed at <paramref name="principalPos"/>.</param>
+  /// <param name="principalPos">The principal's position.</param>
+  /// <param name="from">The built stage the construction stands at.</param>
+  /// <param name="to">The stage it is about to stand at.</param>
+  /// <returns>One entry per cell that gains a box, with its world position and the boxes in cell coordinates
+  /// turned to the placed orientation; empty when no cell gains one. Entity-answered collision is not
+  /// read.</returns>
+  internal static List<(BlockPos Cell, Cuboidf[] Boxes)> ArrivingCollision(
+    Block principal,
+    BlockPos principalPos,
+    int from,
+    int to
+  ) {
+    var arriving = new List<(BlockPos, Cuboidf[])>();
+    void Add(BlockPos cell, PlacedCell placed) {
+      Cuboidf[] before = placed.Boxes.At(from).Collision ?? [];
+      Cuboidf[] gained =
+      [
+        .. (placed.Boxes.At(to).Collision ?? []).Where(b =>
+          !before.Any(o => o.Equals(b))
+        ),
+      ];
+      if (gained.Length > 0)
+        arriving.Add((cell, gained));
+    }
+    if (PlacedFor(principal, out _) is { } own)
+      Add(principalPos, own);
+    if (principal is IFillerHost host) {
+      int angle = ((host.StructureAngle % 360) + 360) % 360;
+      RowTable table = TableOf(principal, host);
+      foreach (((int X, int Y, int Z) north, CellBoxes row) in table.North) {
+        Vec3i turned = ExOrientation.RotateOffset(
+          new Vec3i(north.X, north.Y, north.Z),
+          angle
+        );
+        Add(
+          principalPos.AddCopy(turned.X, turned.Y, turned.Z),
+          PlacedOf(table, north, row, angle)
+        );
+      }
+    }
+    return arriving;
   }
 
   #endregion
