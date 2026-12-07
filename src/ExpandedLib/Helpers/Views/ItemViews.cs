@@ -864,7 +864,8 @@ public static class ItemViews {
     if (longtool)
       mid[0] = lay.Lo[0] + SpearSlotOrigin * lay.Extent(0);
     Vec3d o = lay.Point(mid);
-    double reach = 0;
+    double reach = 0,
+      deepest = 0;
     for (int c = 0; c < 8; c++) {
       Vec3d corner = lay.Point([
         (c & 1) == 0 ? lay.Lo[0] : lay.Hi[0],
@@ -876,17 +877,28 @@ public static class ItemViews {
         new Vec3d(corner.X - o.X, corner.Y - o.Y, corner.Z - o.Z)
       );
       reach = Math.Max(reach, Math.Max(Math.Abs(v.X), Math.Abs(v.Y)));
+      deepest = Math.Min(deepest, v.Z);
     }
     double span = 2 * reach / 16;
     double s = longtool
       ? SpearSlotScale * SpearLength / lay.Extent(0)
       : SlotSpan * SlotPixels / (SlotItemPixels * span);
     Vec3d euler = Euler(r);
+    Vec3d centre = lay.Point([
+      .. lay.Lo.Select((lo, k) => (lo + lay.Hi[k]) / 2),
+    ]);
+    double centreDepth =
+      s
+      * Mul(r, new Vec3d(centre.X - o.X, centre.Y - o.Y, centre.Z - o.Z)).Z
+      / 16;
     return new ModelTransform {
       Translation = new FastVec3f(
         (float)(SlotShiftX - o.X / 16),
         (float)(SlotShiftY - o.Y / 16),
-        0
+        (float)SlotDepthShift(
+          o.Z / 16 + centreDepth,
+          centreDepth - s * deepest / 16
+        )
       ),
       Rotation = new FastVec3f(
         (float)Wrap(euler.X),
@@ -902,6 +914,18 @@ public static class ItemViews {
       Rotate = true,
     };
   }
+
+  /// <summary>The slot translation along z, in pixels at GUI scale 1, that brings a box centre at
+  /// <paramref name="depth"/> to the depth the game draws its own block's centre at, or nearer when the box reaches
+  /// farther behind its centre than that depth lies in front of the stack.</summary>
+  /// <param name="depth">The depth of the box centre in blocks, as the origin's z and the turned offset of the centre
+  /// from the origin give it at slot scale.</param>
+  /// <param name="behind">How far the deepest corner of the box lies behind its centre, in blocks at slot scale; 0
+  /// leaves the centre at the block's depth.</param>
+  /// <remarks>The game moves the origin by its z times the item size, so a box reaching behind the depth the stack
+  /// draws at can sink behind the slot's background, which covers it.</remarks>
+  internal static double SlotDepthShift(double depth, double behind = 0) =>
+    SlotItemPixels * (Math.Max(SlotCentreDepth, behind) - depth);
 
   // The short axis vertical and the long axis along x, the origin on the box centre, resting on y 0.
   private static ModelTransform Ground(Lay lay, HandReference reference) {
