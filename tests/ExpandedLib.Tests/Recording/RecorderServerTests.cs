@@ -26,9 +26,12 @@ public sealed class RecorderServerTests : IDisposable
   {
     public int Count;
     public string Pad = "";
+    public bool Fail;
 
     public override void ToTreeAttributes(ITreeAttribute tree)
     {
+      if (Fail)
+        throw new System.InvalidOperationException("will not save");
       base.ToTreeAttributes(tree);
       tree.SetInt("count", Count);
       if (Pad.Length > 0)
@@ -342,7 +345,7 @@ public sealed class RecorderServerTests : IDisposable
   {
     Begin();
     var at = new BlockPos(101, 64, 200);
-    Put(at, "iiex:lathe", new CounterEntity { Pad = "\"" });
+    Put(at, "iiex:lathe", new CounterEntity { Fail = true });
 
     RaisePlaced(Sel(at));
 
