@@ -231,7 +231,7 @@
   "fitsoneblock-toolong": "Longer than one block.",
   "metalstate-hardened": "hardened",
   "metalstate-shakeout": "ready to shake out",
-  "metalstate-settoohot": "set, too hot to shake out",
+  "metalstate-set": "set",
   "handassembly-tool-wrench": "wrench",
   "handassembly-tool-hammer": "hammer",
   "handassembly-tool-crowbar": "crowbar",

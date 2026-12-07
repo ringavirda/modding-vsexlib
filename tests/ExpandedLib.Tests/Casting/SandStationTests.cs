@@ -590,7 +590,29 @@ public class SandStationTests : IDisposable {
     Assert.Equal(1, station.Shaken);
   }
 
-  // Fails when the ready line names no fill, counts every piece rather than the pressed ones, or the core lines go.
+  // Fails when the casting line reads the cooling band as liquid (mutant: the key back to IsHardened alone), or reads
+  // the melting point of another metal (mutant: the melting point passed as 0).
+  [Theory]
+  [InlineData(1300f, "exlib:metalstate-liquid")]
+  [InlineData(500f, "exlib:metalstate-set")]
+  public void The_casting_line_reads_the_state_by_the_melting_point(
+    float temperature,
+    string key
+  ) {
+    TestLang.Init();
+    var scene = SandStationScene.Build();
+    Assert.True(scene.Interact(scene.PatternStack("plate", 100)));
+    scene.Pour(50, temperature);
+    TestLang.Service.ClearReceivedCalls();
+
+    scene.Entity.GetBlockInfo(scene.Player, new System.Text.StringBuilder());
+
+    TestLang.Service.Received().Get(key, Arg.Any<object[]>());
+  }
+
+  // Fails when the ready line names no fill (mutant: the PressedCapacity argument dropped), counts every piece rather
+  // than the pressed ones (mutant: PressedCapacity as spec.Capacity), or the core lines go (mutant: AppendCoreInfo's
+  // call removed, or its uncored range starting at Cores).
   [Fact]
   public void The_ready_line_names_its_fill_and_the_core_its_uncored_pieces_want() {
     TestLang.Init();

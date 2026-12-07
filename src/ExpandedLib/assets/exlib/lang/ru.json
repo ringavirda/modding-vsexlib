@@ -231,7 +231,7 @@
   "fitsoneblock-toolong": "Длиннее одного блока.",
   "metalstate-hardened": "затвердевший",
   "metalstate-shakeout": "можно выбивать",
-  "metalstate-settoohot": "застыл, слишком горячий для выбивки",
+  "metalstate-set": "застывший",
   "handassembly-tool-wrench": "гаечный ключ",
   "handassembly-tool-hammer": "молоток",
   "handassembly-tool-crowbar": "монтировка",
