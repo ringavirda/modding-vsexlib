@@ -226,6 +226,75 @@ public class MegablockPreviewTests {
     Assert.True(rig.ShapeAimLooking("north")!.Value.Refused);
   }
 
+  // Fails when a solid block in the footprint is named as another structure, or goes unnamed.
+  [Fact]
+  public void A_solid_block_in_the_footprint_refuses_with_the_room_reason() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+    rig.Occupy(Origin.UpCopy());
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.True(aim.Refused);
+    Assert.Equal(ExlibLang.MegablockRefusedRoom, aim.Reason);
+  }
+
+  // Fails when a filler standing on a footprint cell is told as lack of room, since only it names the
+  // structure that holds the cell.
+  [Fact]
+  public void A_filler_of_another_structure_on_a_cell_refuses_with_the_taken_reason() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+    rig.World.Place(
+      Origin.UpCopy(),
+      TestBlocks.Configure(new BlockStructureFiller(), "test:other-filler", 93)
+    );
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.True(aim.Refused);
+    Assert.Equal(ExlibLang.MegablockRefusedTaken, aim.Reason);
+  }
+
+  // Fails when a refusal from a room check that blames no cell carries no reason.
+  [Fact]
+  public void A_room_check_that_blames_no_cell_refuses_with_the_room_reason() {
+    var rig = ExOrientableRig.WithVariants(
+      "exlib:noroom",
+      "side",
+      ["n"],
+      newBlock: () =>
+        new NoRoom {
+          Attributes = new Vintagestory.API.Datastructures.JsonObject(
+            Newtonsoft.Json.Linq.JToken.Parse(
+              $$"""{"fillerOffsets":{{Footprint}}}"""
+            )
+          ),
+        }
+    );
+    rig.World.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.True(aim.Refused);
+    Assert.Equal(ExlibLang.MegablockRefusedRoom, aim.Reason);
+  }
+
+  // Fails when a clear footprint carries a reason.
+  [Fact]
+  public void A_clear_footprint_has_no_reason() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.False(aim.Refused);
+    Assert.Null(aim.Reason);
+  }
+
   // Fails when Joined is a constant true (the "we" neighbour shows joined) or when the HasConnectorAt filter is
   // dropped (the faces without a connector are listed).
   [Fact]
@@ -293,12 +362,15 @@ public class MegablockPreviewTests {
 
     Assert.Equal("megablock", (string?)drawn["projection"]);
     Assert.Equal("fits", (string?)drawn["state"]);
+    Assert.Null(drawn["line"]);
     Assert.Equal(3, ((JArray)drawn["cells"]!).Count);
 
     rig.Occupy(Origin.UpCopy());
     shape.Update(player.Player);
 
-    Assert.Equal("refused", (string?)shape.Drawn()!["state"]);
+    JObject refused = shape.Drawn()!;
+    Assert.Equal("refused", (string?)refused["state"]);
+    Assert.False(string.IsNullOrEmpty((string?)refused["line"]));
 
     rig.World.ClientApi.World.Player.InventoryManager.ActiveHotbarSlot.Returns(
       new DummySlot()

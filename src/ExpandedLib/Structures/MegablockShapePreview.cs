@@ -4,6 +4,7 @@ using ExpandedLib.Assembling;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 #if GAME_GE_1_22
 using ExpandedLib.Recording;
@@ -20,6 +21,7 @@ internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
 #endif
 {
   private ProjectionDrawing? _drawing;
+  private HandAssemblyHudDialog? _hud;
   private ShapeAim? _aim;
 
   public double RenderOrder => HandAssemblyClient.Order;
@@ -53,7 +55,7 @@ internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
           .Select(cell => cell.Pos)
           .Where(pos => !pos.Equals(aim.Cell))
       );
-    return new JObject
+    var drawn = new JObject
     {
       ["projection"] = "megablock",
       ["code"] = aim.Placed.Code?.ToString(),
@@ -68,6 +70,9 @@ internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
         })
       ),
     };
+    if (aim.Reason != null)
+      drawn["line"] = Lang.Get(aim.Reason);
+    return drawn;
   }
 #endif
 
@@ -75,10 +80,18 @@ internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
     IClientPlayer? player = capi.World.Player;
     if (!Holds(player)) {
       _aim = null;
+      _hud?.Hide();
       return;
     }
-    if (_aim is not { } aim)
+    if (_aim is not { } aim) {
+      _hud?.Hide();
       return;
+    }
+    if (aim.Reason != null) {
+      _hud ??= new HandAssemblyHudDialog(capi, "exlib-megablock-hud");
+      _hud.Show(Lang.Get(aim.Reason));
+    } else
+      _hud?.Hide();
 
     _drawing ??= new ProjectionDrawing(capi);
     Vec3d camera = player!.Entity.CameraPos;
@@ -112,5 +125,8 @@ internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
     previous?.Use();
   }
 
-  public void Dispose() => _drawing?.Dispose();
+  public void Dispose() {
+    _drawing?.Dispose();
+    _hud?.Dispose();
+  }
 }
