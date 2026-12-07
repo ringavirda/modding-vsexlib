@@ -25,7 +25,7 @@ public class FillerHostWrenchTests {
   // Fails when the filler host clause is deleted from CanWrenchRotate.
   [Fact]
   public void A_filler_host_offers_no_rotate_line() {
-    var scene = Scene.Standing<HostNode>("ns");
+    var scene = Scene.Standing("ns", t => new HostNode(t));
 
     Assert.DoesNotContain(scene.HelpCodes(), c => c == RotateLine);
     scene.Wrench(1);
@@ -36,7 +36,7 @@ public class FillerHostWrenchTests {
   // Fails when the filler host clause is deleted from RecalculateAndSyncOrientations.
   [Fact]
   public void A_neighbour_change_keeps_a_filler_hosts_facing() {
-    var scene = Scene.Standing<HostNode>("we");
+    var scene = Scene.Standing("we", t => new HostNode(t));
     scene.World.PlaceNode(new BlockPos(1, 0, 0), "test", "ns", id: 50);
     scene.World.PlaceNode(new BlockPos(-1, 0, 0), "test", "ns", id: 51);
 
@@ -48,13 +48,13 @@ public class FillerHostWrenchTests {
   // Guards the test block: without IFillerHost the same node turns and offers the line.
   [Fact]
   public void A_plain_node_still_offers_the_rotate_line_and_turns() {
-    var scene = Scene.Standing<PlainNode>("ns");
+    var scene = Scene.Standing("ns", t => new PlainNode(t));
 
     Assert.Contains(scene.HelpCodes(), c => c == RotateLine);
     scene.Wrench(1);
     Assert.Equal("test:facing-we", scene.CodeAtCentre);
 
-    var swapped = Scene.Standing<PlainNode>("we");
+    var swapped = Scene.Standing("we", t => new PlainNode(t));
     swapped.World.PlaceNode(new BlockPos(1, 0, 0), "test", "ns", id: 50);
     swapped.World.PlaceNode(new BlockPos(-1, 0, 0), "test", "ns", id: 51);
     swapped.Recalculate();
@@ -95,8 +95,10 @@ public class FillerHostWrenchTests {
 
     public string? CodeAtCentre => World.GetBlock(Centre).Code?.ToString();
 
-    public static Scene Standing<T>(string token)
-      where T : PlainNode {
+    public static Scene Standing(
+      string token,
+      System.Func<string, PlainNode> make
+    ) {
       var world = new TestWorld();
       world.RegisterNetwork("test", sys => new StubNetwork(sys));
 
@@ -106,7 +108,7 @@ public class FillerHostWrenchTests {
           (t, i) =>
           {
             PlainNode block = TestBlocks.Configure(
-              (PlainNode)System.Activator.CreateInstance(typeof(T), t)!,
+              make(t),
               $"test:facing-{t}",
               300 + i,
               ("orientation", t)
