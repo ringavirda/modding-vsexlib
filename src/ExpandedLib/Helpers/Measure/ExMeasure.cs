@@ -65,11 +65,19 @@ public static class ExMeasure {
 
   #region Pressure
 
-  /// <summary>A pressure given in atmospheres, e.g. <c>"5.00 atm"</c> or <c>"73.48 psi"</c>.</summary>
-  public static string Pressure(float atm, string format = "F2") {
-    var (num, unit) = Pres(atm, format);
+  /// <summary>A pressure given in atmospheres, e.g. <c>"0.035 atm"</c> or <c>"73.48 psi"</c>.</summary>
+  /// <param name="format">Numeric format; null prints metric to three decimals and imperial to two.</param>
+  public static string Pressure(float atm, string? format = null) {
+    var (num, unit) = Pres(atm, format ?? (Imperial ? "F2" : "F3"));
     return num + " " + unit;
   }
+
+  /// <summary>Converts an absolute pressure to the gauge pressure a player reads, the pressure over ambient.</summary>
+  /// <param name="absoluteAtm">Absolute pressure in atmospheres, 1 being ambient; any float.</param>
+  /// <returns>Gauge pressure in atmospheres: <paramref name="absoluteAtm"/> minus 1, and 0 at or below ambient.
+  /// Pass it to <see cref="Pressure"/> or <see cref="PressureRange"/> to print.</returns>
+  public static float GaugeAtm(float absoluteAtm) =>
+    Math.Max(0f, absoluteAtm - 1f);
 
   /// <summary>A pressure range (current / limit), e.g. <c>"3.0 / 8.0 atm"</c>.</summary>
   public static string PressureRange(
