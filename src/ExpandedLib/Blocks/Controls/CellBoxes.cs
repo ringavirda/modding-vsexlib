@@ -166,12 +166,10 @@ public sealed record CellBoxes(
   }
 
   /// <summary>
-  /// Reads a row's <c>collisionBoxes</c> (or <c>collisionBox</c>), <c>selectionBoxes</c>, <c>controls</c>
-  /// <c>doors</c> and <c>particleCollisionBoxes</c>. A control box equal within 1e-4 to a selection entry
-  /// names it when their spans match; any other is appended, or dropped when the row has no
-  /// <c>selectionBoxes</c>. A box object may carry <c>stage</c> (the first stage it stands at, default 0)
-  /// and <c>until</c> (the first stage it is gone at, default never).
+  /// Reads a row's box keys. A control box equal within 1e-4 to a selection entry of the same
+  /// <see cref="StageSpan"/> names it; any other is appended, or dropped when the row has no <c>selectionBoxes</c>.
   /// </summary>
+  /// <remarks>A box object may carry <c>stage</c> and <c>until</c>.</remarks>
   /// <returns>Null when the row has none of the box keys.</returns>
   public static CellBoxes? Read(JsonObject row) {
     if (
