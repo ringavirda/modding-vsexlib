@@ -34,6 +34,11 @@ public class ExpandedLibModSystem : ModSystem {
   }
 
   public override void Start(ICoreAPI api) {
+#if GAME_GE_1_22
+    DevTools.PlayRecorderModSystem.Allowed = () =>
+      ExlibValues.AllowPlayRecorder;
+#endif
+
     // Registers [BlockRegister]/[BlockEntityRegister]/[BlockBehaviorRegister] classes under the exlib domain.
     EntityRegistry.RegisterAll(api, Mod, GetType().Assembly);
 
@@ -99,6 +104,10 @@ public class ExpandedLibModSystem : ModSystem {
 
   public override void StartClientSide(ICoreClientAPI api) {
     try {
+#if GAME_GE_1_22
+      Recording.ExlibRecordingParts.Register(api);
+#endif
+
       // The library's own display preferences (metric/imperial unit system).
       PreferenceRegistry.RegisterAll(api, Mod, GetType().Assembly);
 
@@ -122,6 +131,10 @@ public class ExpandedLibModSystem : ModSystem {
 
   public override void StartServerSide(ICoreServerAPI api) {
     try {
+#if GAME_GE_1_22
+      Recording.ExlibRecordingParts.Register(api);
+#endif
+
       // The server-side counterpart: the universal exmod root, plus the /exmod recipes <mod> <level> switch.
       CommandRegistry.RegisterAll(api, Mod, GetType().Assembly);
 
