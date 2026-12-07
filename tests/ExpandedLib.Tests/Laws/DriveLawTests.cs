@@ -87,7 +87,7 @@ public class DriveLawTests
     server
       .GetBehavior<BEBehaviorTurningParts>()
       .SetRun(0, new NodeKey(Here, 0), 1f);
-    return DriveLaw.Judge(world, server, block.Code.ToString());
+    return DriveLaw.Judge(world, server, block.Code.ToString(), []);
   }
 
   // Fails when the law counts an element that moves while the run turns as idle.
