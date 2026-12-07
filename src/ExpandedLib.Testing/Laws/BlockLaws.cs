@@ -31,7 +31,7 @@ public static class BlockLaws {
   /// laws structures, one per variant <c>MultiblockLaw.OneFacing</c> picks.</param>
   /// <param name="Cases">Cases it ran: placements, breaks, structures stood up, block entities
   /// read or reloaded, faces a neighbour came and went on, network pairs joined from both sides,
-  /// port-to-member pairs coupled from both sides, clicks made, on a block or a formed structure, accepted stacks followed, block definitions read for their controls, or cells drawn.</param>
+  /// port-to-member pairs coupled from both sides, clicks made, on a block or a formed structure, accepted stacks followed, block definitions read for their controls, cells drawn, or variants walked.</param>
   /// <param name="Findings">One line per finding, each starting with the variant code it is
   /// about and a space.</param>
   public sealed record Law(

@@ -59,6 +59,7 @@ internal sealed class ClipTrace
   private const float Voxels = 0.05f / 16f;
   private const int SettledSteps = 5;
   private const int MaxClicks = 64;
+
   /// <summary>The client object cache key the game keeps built animators under, shared by every twin of a shape.</summary>
   internal const string CacheName = "animUtil-animCache";
   private const string NoAnimator = "has no animator after its first frame";

@@ -19,7 +19,8 @@ namespace ExpandedLib.Testing;
 /// element that moves at rest, on a clip of its own time, is not judged. A drawn angle summed from the turns a
 /// twin has seen, or read before the run's angle advances in the frame, leaves the walked element off the fresh
 /// one.</remarks>
-public static class DriveLaw {
+public static class DriveLaw
+{
   internal const string Name = "drive";
 
   private const float Dt = 1f / 60f;
@@ -33,10 +34,11 @@ public static class DriveLaw {
   /// unitless, translations in blocks.</summary>
   private const float Tolerance = 1e-3f;
 
-  /// <summary>The walk: each leg's run speed in rad/s, frame time in seconds and frames.</summary>
+  /// <summary>The walk: each leg's run speed in rad/s, frame time in seconds and frames. The first leg winds the
+  /// run past a whole turn.</summary>
   private static readonly (float Speed, float Dt, int Frames)[] Legs =
   [
-    (1.7f, 1f / 60f, 40),
+    (3.1f, 1f / 60f, 150),
     (-2.9f, 1f / 24f, 30),
     (0.6f, 1f / 90f, 25),
   ];
@@ -52,7 +54,8 @@ public static class DriveLaw {
   /// <param name="domain">The domain whose blocks are walked.</param>
   /// <returns>The law's blocktypes, variants walked and findings, each keyed by the variant's code.</returns>
   /// <exception cref="InvalidOperationException">No game install resolves.</exception>
-  public static BlockLaws.Law Run(TestWorld world, string domain) {
+  public static BlockLaws.Law Run(TestWorld world, string domain)
+  {
     MpRunAngles.For(world.ClientApi);
     Block solid = BlockLaws.Solid(world);
     var sites = new BlockLaws.Sites();
@@ -61,12 +64,12 @@ public static class DriveLaw {
       cases = 0;
     foreach (
       IGrouping<string, Block> type in BlockLaws.Blocktypes(world, domain)
-    ) {
+    )
+    {
       bool driven = false;
-      foreach (Block block in type) {
-        if (
-          block is BlockStructureFiller || InteractionLaw.Unplaceable(block)
-        )
+      foreach (Block block in type)
+      {
+        if (block is BlockStructureFiller || InteractionLaw.Unplaceable(block))
           continue;
         BlockLaws.EntityCase? step = InteractionLaw.StandUp(
           world,
@@ -82,7 +85,8 @@ public static class DriveLaw {
           break;
         string code = block.Code.ToString();
         int logged = world.Log.Entries.Count;
-        try {
+        try
+        {
           if (
             entity.GetBehavior<ExRightClickConstructable>() is { } construction
             && !construction.IsComplete
@@ -98,19 +102,23 @@ public static class DriveLaw {
             );
           NameRuns(world, step.At, turning);
           Walked walked = Judge(world, entity, code);
-          if (walked.Elements.Count > 0) {
+          if (walked.Elements.Count > 0)
+          {
             driven = true;
             cases++;
             findings.AddRange(walked.Findings);
           }
-        } catch (Exception e) {
+        }
+        catch (Exception e)
+        {
           findings.Add($"{code} threw {BlockLaws.Describe(e)}");
         }
         foreach (
           (EnumLogType kind, string message) in world
             .Log.Entries.Skip(logged)
             .ToList()
-        ) {
+        )
+        {
           world.Log.Expect(kind, message);
           if (kind is EnumLogType.Warning or EnumLogType.Error)
             findings.Add($"{code} logged {kind}: {message}");
@@ -139,11 +147,8 @@ public static class DriveLaw {
   /// <param name="server">A placed, initialised entity whose <see cref="BEBehaviorTurningParts"/> has its runs
   /// named.</param>
   /// <param name="code">The key each finding starts with.</param>
-  internal static Walked Judge(
-    TestWorld world,
-    BlockEntity server,
-    string code
-  ) {
+  internal static Walked Judge(TestWorld world, BlockEntity server, string code)
+  {
     NodeKey[] anchors =
     [
       .. server.GetBehavior<BEBehaviorTurningParts>()?.RunAnchors.Distinct()
@@ -158,7 +163,8 @@ public static class DriveLaw {
     float[] still;
     HashSet<int> idle;
     ClientTwin walked = Stand(world, server);
-    try {
+    try
+    {
       Frames(world, walked, Dt, RestFrames);
       if (walked.Animator is not { } animator || Pose(walked) is not { } rest)
         return new Walked([], []);
@@ -167,7 +173,8 @@ public static class DriveLaw {
       joints = Joints(animator);
       idle = [.. joints.Keys.Where(j => Gap(rest, still, j) > Tolerance)];
       double angle = StartRad;
-      foreach ((float speed, float dt, int frames) in Legs) {
+      foreach ((float speed, float dt, int frames) in Legs)
+      {
         Show(world, angles, anchors, angle, speed);
         Frames(world, walked, dt, frames);
         angle = angles.TryGet(anchors[0], out MpRunAngles.Run run)
@@ -175,7 +182,9 @@ public static class DriveLaw {
           : angle;
         ends.Add((angle, speed, Pose(walked)!));
       }
-    } finally {
+    }
+    finally
+    {
       world.ReleaseClientTwin(walked.Twin);
     }
     int[] driven =
@@ -188,19 +197,24 @@ public static class DriveLaw {
     ];
     var findings = new List<string>();
     var off = new HashSet<int>();
-    foreach ((double angle, float speed, float[] pose) in ends) {
+    foreach ((double angle, float speed, float[] pose) in ends)
+    {
       if (driven.Length == 0)
         break;
       Show(world, angles, anchors, angle, 0f);
       ClientTwin fresh = Stand(world, server);
       float[] stood;
-      try {
+      try
+      {
         Frames(world, fresh, Dt, RestFrames + StillFrames);
         stood = Pose(fresh)!;
-      } finally {
+      }
+      finally
+      {
         world.ReleaseClientTwin(fresh.Twin);
       }
-      foreach (int joint in driven) {
+      foreach (int joint in driven)
+      {
         float gap = Gap(pose, stood, joint);
         if (gap > Tolerance && off.Add(joint))
           findings.Add(
@@ -219,14 +233,15 @@ public static class DriveLaw {
     TestWorld world,
     BlockPos at,
     BEBehaviorTurningParts turning
-  ) {
+  )
+  {
     BlockPos[] cells = [at, .. BlockLaws.FillersOf(world, at)];
     foreach (
       MpShaftNetwork network in world.Networks.AllNetworks.OfType<MpShaftNetwork>()
     )
-      foreach (NodeKey key in network.Store.Nodes.Keys)
-        if (cells.Any(cell => cell.Equals(key.Pos)))
-          turning.SetRun(key.Slot, key, 1f);
+    foreach (NodeKey key in network.NodeKeys)
+      if (cells.Any(cell => cell.Equals(key.Pos)))
+        turning.SetRun(key.Slot, key, 1f);
   }
 
   /// <summary>Sets every run in <paramref name="anchors"/> to show <paramref name="angle"/> at once, then turning
@@ -237,7 +252,8 @@ public static class DriveLaw {
     NodeKey[] anchors,
     double angle,
     float speed
-  ) {
+  )
+  {
     long now = world.ClientApi.ElapsedMilliseconds;
     angles.Receive(Packet(anchors, angle, 0f), now);
     // A frame long enough for the shown angle to close any gap to the server's.
@@ -251,7 +267,8 @@ public static class DriveLaw {
     double angle,
     float speed
   ) =>
-    new() {
+    new()
+    {
       X = [.. anchors.Select(a => a.Pos.X)],
       Y = [.. anchors.Select(a => a.Pos.Y)],
       Z = [.. anchors.Select(a => a.Pos.Z)],
@@ -260,7 +277,8 @@ public static class DriveLaw {
       Speed = [.. anchors.Select(_ => speed)],
     };
 
-  private static ClientTwin Stand(TestWorld world, BlockEntity server) {
+  private static ClientTwin Stand(TestWorld world, BlockEntity server)
+  {
     world.ClientApi.ObjectCache.Remove(ClipTrace.CacheName);
     return ClientTwin.Stand(world, server)[0];
   }
@@ -270,7 +288,8 @@ public static class DriveLaw {
     ClientTwin twin,
     float dt,
     int frames
-  ) {
+  )
+  {
     for (int i = 0; i < frames; i++)
       world.StepTwinFrame(twin.Twin, dt);
   }
@@ -281,10 +300,13 @@ public static class DriveLaw {
       : null;
 
   /// <summary>Each joint above 0 the animator poses, named by the first element found on it.</summary>
-  private static Dictionary<int, string> Joints(AnimatorBase animator) {
+  private static Dictionary<int, string> Joints(AnimatorBase animator)
+  {
     var joints = new Dictionary<int, string>();
-    void Visit(IEnumerable<ElementPose>? poses) {
-      foreach (ElementPose pose in poses ?? []) {
+    void Visit(IEnumerable<ElementPose>? poses)
+    {
+      foreach (ElementPose pose in poses ?? [])
+      {
         if (pose.ForElement is { JointId: > 0 } element)
           joints.TryAdd(element.JointId, element.Name);
         Visit(pose.ChildElementPoses);
@@ -294,9 +316,14 @@ public static class DriveLaw {
     return joints;
   }
 
-  private static float Gap(float[] a, float[] b, int joint) {
+  private static float Gap(float[] a, float[] b, int joint)
+  {
     float gap = 0f;
-    for (int i = 16 * joint; i < 16 * joint + 16 && i < a.Length && i < b.Length; i++)
+    for (
+      int i = 16 * joint;
+      i < 16 * joint + 16 && i < a.Length && i < b.Length;
+      i++
+    )
       gap = Math.Max(gap, Math.Abs(a[i] - b[i]));
     return gap;
   }
