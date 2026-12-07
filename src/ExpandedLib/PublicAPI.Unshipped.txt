@@ -1152,5 +1152,6 @@ ExpandedLib.ExlibConfig.SandShakeoutTemperature.set -> void
 static ExpandedLib.ExlibValues.MoltenCoolingConstant.get -> float
 static ExpandedLib.ExlibValues.MoltenSandContact.get -> float
 static ExpandedLib.ExlibValues.SandShakeoutTemperature.get -> float
+override ExpandedLib.Structures.BlockStructureFiller.GetPlacedBlockName(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> string!
 ExpandedLib.Structures.IMegablockFootprint.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
 virtual ExpandedLib.Structures.BlockFilledMegastructure.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
