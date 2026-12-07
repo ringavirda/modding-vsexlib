@@ -1,0 +1,307 @@
+#if GAME_GE_1_22
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using ExpandedLib.Blocks;
+using ExpandedLib.Industry.MechanicalPower;
+using ExpandedLib.Networks;
+using ExpandedLib.Structures;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+
+namespace ExpandedLib.Testing;
+
+/// <summary>Every element a block's animator draws from the angle of its "mpshaft" run is drawn at the run's
+/// angle of the same frame: walked to an angle on a client twin through a run of changing speed and frame time,
+/// each such element stands as it does on a fresh twin stood at that angle with the run at rest.</summary>
+/// <remarks>An element is driven when it moves while the run turns and stood still while the run was at rest; an
+/// element that moves at rest, on a clip of its own time, is not judged. A drawn angle summed from the turns a
+/// twin has seen, or read before the run's angle advances in the frame, leaves the walked element off the fresh
+/// one.</remarks>
+public static class DriveLaw {
+  internal const string Name = "drive";
+
+  private const float Dt = 1f / 60f;
+  private const int RestFrames = 4;
+  private const int StillFrames = 30;
+
+  /// <summary>The run's angle, in rad, when the walked twin is stood.</summary>
+  private const double StartRad = 0.9;
+
+  /// <summary>Largest gap between two drawn matrices' entries that counts as the same pose: rotation terms are
+  /// unitless, translations in blocks.</summary>
+  private const float Tolerance = 1e-3f;
+
+  /// <summary>The walk: each leg's run speed in rad/s, frame time in seconds and frames.</summary>
+  private static readonly (float Speed, float Dt, int Frames)[] Legs =
+  [
+    (1.7f, 1f / 60f, 40),
+    (-2.9f, 1f / 24f, 30),
+    (0.6f, 1f / 90f, 25),
+  ];
+
+  /// <summary>Walks each variant of each block of <paramref name="domain"/> whose entity carries
+  /// <see cref="BEBehaviorTurningParts"/>: placed on a solid stand-in, built to its last construction stage,
+  /// each "mpshaft" node of its cells named as a run of its own, then judged as
+  /// <see cref="DriveLaw"/> says on client twins.</summary>
+  /// <remarks>A variant whose animator draws no element from its run is no case; a blocktype counts when one of
+  /// its variants is a case. A walk that throws or logs a warning is a finding.</remarks>
+  /// <param name="world">A world holding every variant of the blocks judged, with the "mpshaft" network
+  /// registered (<see cref="BlockLaws.Run"/> stands one), able to read the blocks' shapes.</param>
+  /// <param name="domain">The domain whose blocks are walked.</param>
+  /// <returns>The law's blocktypes, variants walked and findings, each keyed by the variant's code.</returns>
+  /// <exception cref="InvalidOperationException">No game install resolves.</exception>
+  public static BlockLaws.Law Run(TestWorld world, string domain) {
+    MpRunAngles.For(world.ClientApi);
+    Block solid = BlockLaws.Solid(world);
+    var sites = new BlockLaws.Sites();
+    var findings = new List<string>();
+    int blocks = 0,
+      cases = 0;
+    foreach (
+      IGrouping<string, Block> type in BlockLaws.Blocktypes(world, domain)
+    ) {
+      bool driven = false;
+      foreach (Block block in type) {
+        if (
+          block is BlockStructureFiller || InteractionLaw.Unplaceable(block)
+        )
+          continue;
+        BlockLaws.EntityCase? step = InteractionLaw.StandUp(
+          world,
+          block,
+          sites.Next(),
+          solid,
+          null,
+          null
+        );
+        if (step?.Entity is not { } entity)
+          continue;
+        if (entity.GetBehavior<BEBehaviorTurningParts>() is not { } turning)
+          break;
+        string code = block.Code.ToString();
+        int logged = world.Log.Entries.Count;
+        try {
+          if (
+            entity.GetBehavior<ExRightClickConstructable>() is { } construction
+            && !construction.IsComplete
+          )
+            StructureBreaks.Pay(
+              world,
+              step.At,
+              block,
+              construction,
+              construction.Construction.Stages.Length - 1,
+              StructureBreaks.Payment.CreativeWithCtrl,
+              []
+            );
+          NameRuns(world, step.At, turning);
+          Walked walked = Judge(world, entity, code);
+          if (walked.Elements.Count > 0) {
+            driven = true;
+            cases++;
+            findings.AddRange(walked.Findings);
+          }
+        } catch (Exception e) {
+          findings.Add($"{code} threw {BlockLaws.Describe(e)}");
+        }
+        foreach (
+          (EnumLogType kind, string message) in world
+            .Log.Entries.Skip(logged)
+            .ToList()
+        ) {
+          world.Log.Expect(kind, message);
+          if (kind is EnumLogType.Warning or EnumLogType.Error)
+            findings.Add($"{code} logged {kind}: {message}");
+        }
+      }
+      if (driven)
+        blocks++;
+    }
+    return new BlockLaws.Law(Name, blocks, cases, findings);
+  }
+
+  /// <summary>The elements a walk found driven and what it found wrong with them.</summary>
+  /// <param name="Elements">The driven elements, by name, in joint order; empty when the animator draws none
+  /// from the run, or the entity has no run or no animator.</param>
+  /// <param name="Findings">One line per driven element drawn off the run's angle, keyed by the code.</param>
+  internal sealed record Walked(
+    IReadOnlyList<string> Elements,
+    IReadOnlyList<string> Findings
+  );
+
+  /// <summary>Walks a twin of <paramref name="server"/> along <see cref="Legs"/> from <see cref="StartRad"/> and
+  /// compares its driven elements at the end of each leg with a fresh twin's stood at that leg's angle.</summary>
+  /// <remarks>Every run named to the entity's cells is turned at the same angle and speed. The client's run
+  /// angles are left at the last leg's angle, at rest.</remarks>
+  /// <param name="world">The world <paramref name="server"/> stands in.</param>
+  /// <param name="server">A placed, initialised entity whose <see cref="BEBehaviorTurningParts"/> has its runs
+  /// named.</param>
+  /// <param name="code">The key each finding starts with.</param>
+  internal static Walked Judge(
+    TestWorld world,
+    BlockEntity server,
+    string code
+  ) {
+    NodeKey[] anchors =
+    [
+      .. server.GetBehavior<BEBehaviorTurningParts>()?.RunAnchors.Distinct()
+        ?? [],
+    ];
+    if (anchors.Length == 0)
+      return new Walked([], []);
+    MpRunAngles angles = MpRunAngles.For(world.ClientApi);
+    Show(world, angles, anchors, StartRad, 0f);
+    var ends = new List<(double Angle, float Speed, float[] Pose)>();
+    Dictionary<int, string> joints;
+    float[] still;
+    HashSet<int> idle;
+    ClientTwin walked = Stand(world, server);
+    try {
+      Frames(world, walked, Dt, RestFrames);
+      if (walked.Animator is not { } animator || Pose(walked) is not { } rest)
+        return new Walked([], []);
+      Frames(world, walked, Dt, StillFrames);
+      still = Pose(walked)!;
+      joints = Joints(animator);
+      idle = [.. joints.Keys.Where(j => Gap(rest, still, j) > Tolerance)];
+      double angle = StartRad;
+      foreach ((float speed, float dt, int frames) in Legs) {
+        Show(world, angles, anchors, angle, speed);
+        Frames(world, walked, dt, frames);
+        angle = angles.TryGet(anchors[0], out MpRunAngles.Run run)
+          ? run.Angle
+          : angle;
+        ends.Add((angle, speed, Pose(walked)!));
+      }
+    } finally {
+      world.ReleaseClientTwin(walked.Twin);
+    }
+    int[] driven =
+    [
+      .. joints
+        .Keys.Where(j =>
+          !idle.Contains(j) && ends.Any(e => Gap(e.Pose, still, j) > Tolerance)
+        )
+        .Order(),
+    ];
+    var findings = new List<string>();
+    var off = new HashSet<int>();
+    foreach ((double angle, float speed, float[] pose) in ends) {
+      if (driven.Length == 0)
+        break;
+      Show(world, angles, anchors, angle, 0f);
+      ClientTwin fresh = Stand(world, server);
+      float[] stood;
+      try {
+        Frames(world, fresh, Dt, RestFrames + StillFrames);
+        stood = Pose(fresh)!;
+      } finally {
+        world.ReleaseClientTwin(fresh.Twin);
+      }
+      foreach (int joint in driven) {
+        float gap = Gap(pose, stood, joint);
+        if (gap > Tolerance && off.Add(joint))
+          findings.Add(
+            $"{code} draws {joints[joint]} off its run's angle: walked to "
+              + $"{Number(angle)} rad at {Number(speed)} rad/s it stands {Number(gap)} off a twin stood at that "
+              + "angle"
+          );
+      }
+    }
+    return new Walked([.. driven.Select(j => joints[j])], findings);
+  }
+
+  /// <summary>Names each "mpshaft" node on the cells of the structure at <paramref name="at"/> to
+  /// <paramref name="turning"/> as a run anchored on itself, at ratio 1.</summary>
+  private static void NameRuns(
+    TestWorld world,
+    BlockPos at,
+    BEBehaviorTurningParts turning
+  ) {
+    BlockPos[] cells = [at, .. BlockLaws.FillersOf(world, at)];
+    foreach (
+      MpShaftNetwork network in world.Networks.AllNetworks.OfType<MpShaftNetwork>()
+    )
+      foreach (NodeKey key in network.Store.Nodes.Keys)
+        if (cells.Any(cell => cell.Equals(key.Pos)))
+          turning.SetRun(key.Slot, key, 1f);
+  }
+
+  /// <summary>Sets every run in <paramref name="anchors"/> to show <paramref name="angle"/> at once, then turning
+  /// at <paramref name="speed"/>.</summary>
+  private static void Show(
+    TestWorld world,
+    MpRunAngles angles,
+    NodeKey[] anchors,
+    double angle,
+    float speed
+  ) {
+    long now = world.ClientApi.ElapsedMilliseconds;
+    angles.Receive(Packet(anchors, angle, 0f), now);
+    // A frame long enough for the shown angle to close any gap to the server's.
+    angles.Advance(10f, now);
+    if (speed != 0f)
+      angles.Receive(Packet(anchors, angle, speed), now);
+  }
+
+  private static MpRunAnglePacket Packet(
+    NodeKey[] anchors,
+    double angle,
+    float speed
+  ) =>
+    new() {
+      X = [.. anchors.Select(a => a.Pos.X)],
+      Y = [.. anchors.Select(a => a.Pos.Y)],
+      Z = [.. anchors.Select(a => a.Pos.Z)],
+      Slot = [.. anchors.Select(a => (int)a.Slot)],
+      Angle = [.. anchors.Select(_ => angle)],
+      Speed = [.. anchors.Select(_ => speed)],
+    };
+
+  private static ClientTwin Stand(TestWorld world, BlockEntity server) {
+    world.ClientApi.ObjectCache.Remove(ClipTrace.CacheName);
+    return ClientTwin.Stand(world, server)[0];
+  }
+
+  private static void Frames(
+    TestWorld world,
+    ClientTwin twin,
+    float dt,
+    int frames
+  ) {
+    for (int i = 0; i < frames; i++)
+      world.StepTwinFrame(twin.Twin, dt);
+  }
+
+  private static float[]? Pose(ClientTwin twin) =>
+    twin.Animator?.TransformationMatrices is { } matrices
+      ? [.. matrices]
+      : null;
+
+  /// <summary>Each joint above 0 the animator poses, named by the first element found on it.</summary>
+  private static Dictionary<int, string> Joints(AnimatorBase animator) {
+    var joints = new Dictionary<int, string>();
+    void Visit(IEnumerable<ElementPose>? poses) {
+      foreach (ElementPose pose in poses ?? []) {
+        if (pose.ForElement is { JointId: > 0 } element)
+          joints.TryAdd(element.JointId, element.Name);
+        Visit(pose.ChildElementPoses);
+      }
+    }
+    Visit(animator.RootPoses);
+    return joints;
+  }
+
+  private static float Gap(float[] a, float[] b, int joint) {
+    float gap = 0f;
+    for (int i = 16 * joint; i < 16 * joint + 16 && i < a.Length && i < b.Length; i++)
+      gap = Math.Max(gap, Math.Abs(a[i] - b[i]));
+    return gap;
+  }
+
+  private static string Number(double value) =>
+    value.ToString("0.###", CultureInfo.InvariantCulture);
+}
+#endif

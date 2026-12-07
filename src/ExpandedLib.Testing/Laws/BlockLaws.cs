@@ -106,7 +106,7 @@ public static class BlockLaws {
   /// <param name="prepare">Registers on each world the network types and mod systems the blocks
   /// need, before any is defined; may run on several threads at once.</param>
   /// <returns>In order, the laws <c>placement</c>, <c>break</c> (1.22 on), <c>occupied</c>, <c>multiblock</c>,
-  /// <c>megablock</c>, <c>draw</c> (1.22 on), <c>control</c> (1.22 on), <c>help</c> (1.22 on), <c>readings</c> (1.22 on), <c>info</c>, <c>reload</c>, <c>neighbour</c>, <c>network</c>,
+  /// <c>megablock</c>, <c>draw</c> (1.22 on), <c>drive</c> (1.22 on), <c>control</c> (1.22 on), <c>help</c> (1.22 on), <c>readings</c> (1.22 on), <c>info</c>, <c>reload</c>, <c>neighbour</c>, <c>network</c>,
   /// <c>network port</c>, <c>interaction</c>, <c>container</c>, <c>formed interaction</c>, <c>formed
   /// container</c>.</returns>
   /// <exception cref="InvalidOperationException">No game install resolves, or a block's entity or
@@ -141,7 +141,7 @@ public static class BlockLaws {
   /// <summary>As <see cref="Run(string, IEnumerable{IExDef}, IReadOnlyList{Assembly}, Action{TestWorld}?, int)"/>,
   /// running only the laws named in <paramref name="only"/>.</summary>
   /// <remarks>The laws run in their usual order. A law compiled out below 1.22 (<c>break</c>,
-  /// <c>draw</c>, <c>control</c>, <c>help</c>, <c>readings</c>) is unknown there.</remarks>
+  /// <c>draw</c>, <c>drive</c>, <c>control</c>, <c>help</c>, <c>readings</c>) is unknown there.</remarks>
   /// <param name="domain">The domain whose blocks are judged.</param>
   /// <param name="defs">Block and item definitions; others, and exlib's filler, are skipped.</param>
   /// <param name="assemblies">Where the definitions' classes live, exlib's included.</param>
@@ -217,6 +217,11 @@ public static class BlockLaws {
         DrawLaw.Name,
         () =>
           OnStood(Stand(all, assemblies, prepare), w => DrawLaw.Run(w, domain))
+      ),
+      (
+        DriveLaw.Name,
+        () =>
+          OnStood(Stand(all, assemblies, prepare), w => DriveLaw.Run(w, domain))
       ),
       (
         ControlLaw.Name,
