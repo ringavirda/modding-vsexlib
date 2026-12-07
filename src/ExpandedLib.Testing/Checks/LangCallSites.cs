@@ -9,7 +9,7 @@ namespace ExpandedLib.Testing;
 
 /// <summary>Checks that every literal lang key a mod's source hands to <c>Lang.Get</c>/<c>GetL</c>/
 /// <c>GetMatching</c>/<c>GetIfExists</c>, <c>SendLocalisedMessage</c>, <c>ActionLangCode</c> or
-/// <c>SendIngameError</c>, or returns from a <c>...Key =&gt;</c> property, exists in every locale it
+/// <c>SendIngameError</c> or <c>ExNotice</c>, or returns from a <c>...Key =&gt;</c> property, exists in every locale it
 /// ships; a concatenated key is skipped.</summary>
 public static class LangCallSites {
   #region Call-site scanning
@@ -25,7 +25,7 @@ public static class LangCallSites {
     RegexOptions.Compiled
   );
   private static readonly Regex ErrorCall = new(
-    @"\bSendIngameError\s*\(",
+    @"\b(?:SendIngameError|ExNotice\s*\.\s*(?:Send|Show))\s*\(",
     RegexOptions.Compiled
   );
   private static readonly Regex KeyProperty = new(
@@ -154,6 +154,13 @@ public static class LangCallSites {
       }
       foreach (Match call in ErrorCall.Matches(source)) {
         string region = ArgumentRegion(source, call.Index + call.Length - 1);
+        if (call.Value.StartsWith("ExNotice", StringComparison.Ordinal)) {
+          // A notice sends its text as given; a key named in it is read as Lang.Get's is.
+          foreach (string key in KeysIn(region, Literal, domain))
+            if (!found.Contains((rel, key)))
+              found.Add((rel, key));
+          continue;
+        }
         // The two-argument overload carries its own text and never reads a lang file.
         if (TopLevelCommas(region) > 0)
           continue;
