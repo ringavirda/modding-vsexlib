@@ -230,6 +230,7 @@
   "metalstate-liquid": "рідкий",
   "fitsoneblock-toolong": "Довше за один блок.",
   "metalstate-hardened": "затверділий",
+  "metalstate-set": "застиглий",
   "handassembly-tool-wrench": "гайковий ключ",
   "handassembly-tool-hammer": "молоток",
   "handassembly-tool-crowbar": "лом",
@@ -248,10 +249,10 @@
   "megablock-refused-room": "Немає місця: у зайнятій області стоїть суцільний блок.",
   "megablock-refused-taken": "Немає місця: там стоїть частина іншої конструкції.",
   "blockhelp-handassembly-step": "Наступне положення",
-  "blockhelp-handassembly-fix": "Натиснути, щоб закріпити деталь",
-  "blockhelp-handassembly-cap": "Натиснути, щоб надіти ковпак",
-  "blockhelp-handassembly-key": "Натиснути, щоб скріпити стик",
-  "blockhelp-handassembly-fit": "Присісти й утримувати клік, щоб посадити",
-  "blockhelp-handassembly-takeoff": "Натиснути, щоб зняти деталь",
+  "blockhelp-handassembly-fix": "Закріпити деталь",
+  "blockhelp-handassembly-cap": "Надіти ковпак",
+  "blockhelp-handassembly-key": "Скріпити стик",
+  "blockhelp-handassembly-fit": "Посадити деталь",
+  "blockhelp-handassembly-takeoff": "Зняти деталь",
   "blockhelp-handassembly-capoff": "Зняти ковпак"
 }
