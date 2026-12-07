@@ -12,13 +12,15 @@ using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
+using Vintagestory.GameContent.Mechanics;
 
 namespace ExpandedLib.Testing;
 
 /// <summary>Every element a block's animator draws from the angle of its "mpshaft" run is drawn at the run's
 /// angle of the same frame: walked to an angle on a client twin through a run of changing speed and frame time,
 /// each port's lip lies opposite the lip of the shaft stood against that port as its turning parts draw it, and
-/// each such element stands as it does on a fresh twin stood at that angle with the run at rest.</summary>
+/// each such element stands as it does on a fresh twin stood at that angle with the run at rest. A block drawn from a
+/// vanilla mechanical network draws the shaft at each end of a device's cell as vanilla draws an axle there.</summary>
 /// <remarks>An element is driven when it moves while the run turns and stood still while the run was at rest; an
 /// element that moves at rest, on a clip of its own time, is not judged. A lip is the leaves under an element
 /// whose name ends in LipN or LipS, near the joint plane and the axis; a port whose machine draws no lip there
@@ -38,7 +40,7 @@ public static class DriveLaw
   private const float NetworkTick = 0.2f;
 
   /// <summary>The run's angle, in rad, when the walked twin is stood.</summary>
-  private const double StartRad = 0.9;
+  internal const double StartRad = 0.9;
 
   /// <summary>Largest gap between two drawn matrices' entries that counts as the same pose: rotation terms are
   /// unitless, translations in blocks.</summary>
@@ -46,7 +48,7 @@ public static class DriveLaw
 
   /// <summary>The walk: each leg's run speed in rad/s, frame time in seconds and frames. The first leg winds the
   /// run past a whole turn.</summary>
-  private static readonly (float Speed, float Dt, int Frames)[] Legs =
+  internal static readonly (float Speed, float Dt, int Frames)[] Legs =
   [
     (3.1f, 1f / 60f, 150),
     (-2.9f, 1f / 24f, 30),
@@ -87,7 +89,8 @@ public static class DriveLaw
   }
 
   /// <summary>Walks each variant of each block of <paramref name="domain"/> whose entity carries
-  /// <see cref="BEBehaviorTurningParts"/>, each on a solid stand-in of its own built to its last construction stage,
+  /// <see cref="BEBehaviorTurningParts"/>, or is animated and heads a structure with a <see cref="BEBehaviorMPBase"/>
+  /// on one of its cells, each on a solid stand-in of its own built to its last construction stage,
   /// as built and in each of <paramref name="states"/>, with a shaft of <paramref name="shafts"/> stood at each port,
   /// and judges it as <see cref="DriveLaw"/> says on client twins.</summary>
   /// <remarks>A port is the empty cell beside a centre crossing of an "mpshaft" node that leads out of the structure;
@@ -137,12 +140,16 @@ public static class DriveLaw
             null,
             findings
           );
+          BEBehaviorTurningParts? turning =
+            step?.Entity?.GetBehavior<BEBehaviorTurningParts>();
           if (
             step?.Entity is { } entity
-            && entity.GetBehavior<BEBehaviorTurningParts>() is { } turning
+            && (
+              turning != null
+              || entity.GetBehavior<BEBehaviorAnimatable>() != null
+            )
           )
           {
-            turns = true;
             try
             {
               if (
@@ -159,7 +166,19 @@ public static class DriveLaw
                   StructureBreaks.Payment.CreativeWithCtrl,
                   []
                 );
+              BlockEntity[] hosts =
+                turning == null ? DriveDevices.Hosts(world, entity) : [];
+              if (turning == null && hosts.Length == 0)
+                return;
+              turns = true;
               state?.Set(world, entity);
+              if (turning == null)
+              {
+                Count(
+                  DriveDevices.Judge(world, entity, hosts, key, Legs, StartRad)
+                );
+                return;
+              }
               List<DrivePorts.Port> ports =
                 shafts == null
                   ? []
@@ -168,19 +187,34 @@ public static class DriveLaw
                 world.Networks.ListenerTick(world.Accessor, NetworkTick);
               if (!turning.RunAnchors.Any())
                 NameRuns(world, step.At, turning);
-              Walked walked = Judge(world, entity, key, ports);
-              if (walked.Elements.Count > 0)
-              {
-                driven = true;
-                cases++;
-              }
-              findings.AddRange(walked.Findings);
+              Count(Judge(world, entity, key, ports));
             }
             catch (Exception e)
             {
+              turns = true;
               findings.Add($"{key} threw {BlockLaws.Describe(e)}");
             }
+            finally
+            {
+              Logged(key, logged);
+            }
+            return;
           }
+          Logged(key, logged);
+        }
+
+        void Count(Walked walked)
+        {
+          if (walked.Elements.Count > 0)
+          {
+            driven = true;
+            cases++;
+          }
+          findings.AddRange(walked.Findings);
+        }
+
+        void Logged(string key, int logged)
+        {
           foreach (
             (EnumLogType kind, string message) in world
               .Log.Entries.Skip(logged)

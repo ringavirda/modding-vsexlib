@@ -187,7 +187,8 @@ internal static partial class DrivePorts
     foreach (
       (ShapeElement leaf, float[] rest) in Leaves(
         animator.RootPoses.Select(p => p.ForElement),
-        drawnBy
+        drawnBy,
+        true
       )
     )
     {
@@ -242,18 +243,21 @@ internal static partial class DrivePorts
       foreach (
         (ShapeElement leaf, float[] rest) in Leaves(
           ExShapeElements.Pruned(shape, instance.Part.Elements).Elements,
-          null
+          null,
+          true
         )
       )
         yield return Placed(Mat4f.Mul(Mat4f.Create(), m, rest), leaf);
     }
   }
 
-  /// <summary>Each leaf under an element named for a lap half that the tesselator draws given
-  /// <paramref name="drawnBy"/>, with the product of the local transforms from its root down to it.</summary>
-  private static IEnumerable<(ShapeElement Leaf, float[] Chain)> Leaves(
+  /// <summary>Each leaf the tesselator draws given <paramref name="drawnBy"/>, under an element named for a lap
+  /// half when <paramref name="lips"/>, with the product of the local transforms from its root down to it.
+  /// </summary>
+  internal static IEnumerable<(ShapeElement Leaf, float[] Chain)> Leaves(
     IEnumerable<ShapeElement?> roots,
-    string[]? drawnBy
+    string[]? drawnBy,
+    bool lips
   )
   {
     var found = new List<(ShapeElement, float[])>();
@@ -280,7 +284,7 @@ internal static partial class DrivePorts
     }
     foreach (ShapeElement? root in roots)
       if (root != null)
-        Walk(root, drawnBy, Mat4f.Create(), false);
+        Walk(root, drawnBy, Mat4f.Create(), !lips);
     return found;
   }
 
@@ -342,7 +346,9 @@ internal static partial class DrivePorts
     return false;
   }
 
-  private static (double[] Centre, double Volume) Placed(
+  /// <summary>The centre of <paramref name="leaf"/> placed by <paramref name="m"/>, in blocks, and its volume in
+  /// cubic voxels.</summary>
+  internal static (double[] Centre, double Volume) Placed(
     float[] m,
     ShapeElement leaf
   )
@@ -402,9 +408,9 @@ internal static partial class DrivePorts
   }
 
   /// <summary>The direction's angle about <paramref name="axis"/>, from a fixed axis across it.</summary>
-  private static double Angle(double[] direction, double[] axis)
+  internal static double Angle(double[] direction, double[] axis)
   {
-    double[] u = Math.Abs(axis[1]) > 0.5 ? [1, 0, 0] : [0, 1, 0];
+    double[] u = Across(axis);
     double[] w =
     [
       axis[1] * u[2] - axis[2] * u[1],
@@ -414,14 +420,18 @@ internal static partial class DrivePorts
     return Math.Atan2(Dot(direction, w), Dot(direction, u));
   }
 
+  /// <summary>The fixed direction across <paramref name="axis"/> that <see cref="Angle"/> measures from.</summary>
+  internal static double[] Across(double[] axis) =>
+    Math.Abs(axis[1]) > 0.5 ? [1, 0, 0] : [0, 1, 0];
+
   /// <summary>The angle folded to (-pi, pi].</summary>
-  private static double Wrap(double rad) =>
+  internal static double Wrap(double rad) =>
     rad - 2 * Math.PI * Math.Ceiling((rad - Math.PI) / (2 * Math.PI));
 
-  private static double Dot(double[] a, double[] b) =>
+  internal static double Dot(double[] a, double[] b) =>
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-  private static string Number(double value) =>
+  internal static string Number(double value) =>
     value.ToString("0.###", CultureInfo.InvariantCulture);
 
   [GeneratedRegex("Lip[NS]$")]
