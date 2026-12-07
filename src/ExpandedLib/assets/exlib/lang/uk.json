@@ -21,6 +21,7 @@
   "construction-info-tool": "  Інструмент: {0}",
   "construction-info-offhand": "  У лівій руці: {0}",
   "construction-toolkind-chisel": "зубило",
+  "construction-toolkind-crowbar": "лом",
   "construction-toolkind-hammer": "молот",
   "construction-toolkind-wrench": "ключ",
   "facing-n": "північ",
