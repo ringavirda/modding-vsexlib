@@ -204,15 +204,17 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     foreach (var (key, node) in Store.Nodes) {
       if (EntityOf(world, key.Pos) is not IMpEnergySegment segment)
         continue;
+      float torque =
+        Store.NodeResidualTorque(node) + Store.NodeDeclaredTorque(node);
       var reading = new MpSegmentReading(
-        Store.NodeTorque(node),
+        torque,
         segment.RatingNm,
         segment.Strain,
         Store.NodeSpeed(node),
         segment.Size
       );
-      if (_gate.TryAdmit(key, reading, _clockS))
-        segment.StoreReading(reading);
+      if (_gate.TryAdmit(key, reading, _clockS, out var admitted))
+        segment.StoreReading(admitted);
     }
     State = new MpShaftRunState(
       Store.GroupCount > 0 ? Store.Speed(0) : 0f,
@@ -455,6 +457,13 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       );
       if (consumer is IMpEnergyMeanLoad mean)
         Store.SetMeanLoad(node, mean.MeanLoadTorque(w));
+      var declared =
+        consumer as IMpEnergyReadingLoad
+        ?? be?.Behaviors?.OfType<IMpEnergyReadingLoad>().FirstOrDefault();
+      if (declared != null)
+        Store.SetReadingLoad(node, declared.ReadingTorqueNm);
+      else
+        Store.ClearReadingLoad(node);
       Store.SetSlip(node, 0f);
     }
     _met.Clear();

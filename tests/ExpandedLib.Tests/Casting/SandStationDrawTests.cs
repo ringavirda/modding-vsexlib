@@ -31,6 +31,28 @@ public class SandStationDrawTests : IDisposable {
       face == 1 ? "Box2" : null;
   }
 
+  private sealed class RunStation : BlockEntitySandStation {
+    public float Fill;
+
+    private static Cuboidf[] Row(float z) =>
+      [
+        new Cuboidf(0f, 2f, z, 4f, 3f, z + 1f),
+        new Cuboidf(4f, 2f, z, 8f, 3f, z + 1f),
+        new Cuboidf(8f, 2f, z, 12f, 3f, z + 1f),
+      ];
+
+    protected internal override IReadOnlyList<Cuboidf> FeedSurfacesOf(
+      int face
+    ) => Row(face * 4f);
+
+    protected internal override string? RunnerBoxPrefix(int face) =>
+      face == 1 ? "Box2" : null;
+
+    protected internal override float FeedFill => Fill;
+
+    protected internal override string? FeedMetalCode => SandStationScene.Metal;
+  }
+
   private sealed class ForcedFeedStation : BlockEntitySandStation {
     protected internal override IReadOnlyList<Cuboidf> FeedSurfaces =>
       [new Cuboidf(6f, 2f, 0f, 10f, 4f, 3f)];
@@ -275,7 +297,91 @@ public class SandStationDrawTests : IDisposable {
 
     scene.Entity.Initialize(client.Api);
 
-    Assert.Equal(8, Assert.Single(meshes).VerticesCount);
+    Assert.Equal(2, meshes.Count);
+    Assert.All(meshes, m => Assert.Equal(4, m.VerticesCount));
+  }
+
+  // Fails when every piece shares one level (the cell's amount over its capacity) instead of its own fill.
+  [Fact]
+  public void Each_pressed_piece_draws_its_own_fill() {
+    var scene = SandStationScene.Build();
+    Assert.True(scene.Interact(scene.PatternStack("plate", 100, pieces: 2)));
+    Assert.True(scene.Interact(scene.PatternStack("plate", 100, pieces: 2)));
+    var client = new Client(scene);
+    scene.Pour(150, 1300f);
+
+    scene.Entity.Initialize(client.Api);
+
+    MoltenSurfaceRenderer[] pieces =
+    [
+      .. client.Renderers.Cast<MoltenSurfaceRenderer>(),
+    ];
+    Assert.Equal(2, pieces.Length);
+    Assert.Equal(1f, pieces[0].FillRatio, 0.001f);
+    Assert.Equal(0.5f, pieces[1].FillRatio, 0.001f);
+  }
+
+  private static RunStation RunScene(
+    out SandStationScene scene,
+    out Client client
+  ) {
+    scene = SandStationScene.Build(
+      make: () => new RunStation(),
+      launderFaces: """[{ "z": -4, "turns": 2 }]"""
+    );
+    Assert.True(scene.Interact(scene.PatternStack("plate", 100)));
+    client = new Client(scene);
+    scene.Entity.Initialize(client.Api);
+    return (RunStation)scene.Entity;
+  }
+
+  private static void Redraw(BlockEntitySandStation be) =>
+    ReflectionHelpers.Invoke(be, "UpdateFeedRenderer");
+
+  private static float[] Ratios(Client client) =>
+    [
+      .. client
+        .Renderers.Skip(1)
+        .Cast<MoltenSurfaceRenderer>()
+        .Select(r => r.FillRatio),
+    ];
+
+  // Fails when a runner box's feed surfaces are drawn while its box is not: the unjoined face keeps its metal.
+  [Fact]
+  public void A_feed_face_is_drawn_only_with_its_runner_box() {
+    var station = RunScene(out var scene, out var client);
+    station.Fill = 1f;
+
+    Redraw(station);
+    Assert.Equal([1f, 1f, 1f, 0f, 0f, 0f], Ratios(client));
+
+    scene.Launder(60, 1300f, BlockFacing.NORTH, new Vec3i(0, 0, -4));
+    scene.Tick();
+    Redraw(station);
+    Assert.Equal([1f, 1f, 1f, 1f, 1f, 1f], Ratios(client));
+  }
+
+  // Fails when the surfaces of a face fill together instead of one after another in flow order.
+  [Theory]
+  [InlineData(0f, 0f, 0f, 0f)]
+  [InlineData(0.5f, 1f, 0.5f, 0f)]
+  [InlineData(0.75f, 1f, 1f, 0.25f)]
+  [InlineData(1f, 1f, 1f, 1f)]
+  public void A_feed_face_fills_its_surfaces_in_order(
+    float fill,
+    float first,
+    float second,
+    float third
+  ) {
+    var station = RunScene(out _, out var client);
+    station.Fill = fill;
+
+    Redraw(station);
+
+    Assert.Equal(
+      [first, second, third],
+      Ratios(client).Take(3).Select(r => MathF.Round(r, 2))
+    );
   }
 
   private const string Boxes = """
@@ -332,24 +438,30 @@ public class SandStationDrawTests : IDisposable {
 
     scene.Entity.Initialize(client.Api);
 
-    Assert.Equal(16, Assert.Single(meshes).VerticesCount);
+    Assert.Equal([12, 4], meshes.Select(m => m.VerticesCount));
   }
 
-  // Fails when the feed surface shows without the head standing in the runner box.
+  // Fails when the feed surface shows with no metal in the pieces or stays drawn once they are full, the head included.
   [Fact]
-  public void The_feed_surface_shows_only_while_the_head_stands() {
+  public void The_feed_surface_shows_only_while_the_pieces_fill() {
     var (scene, client) = Impressed(share: 10, make: () => new FeedStation());
-    scene.Pour(100, 1300f);
     scene.Entity.Initialize(client.Api);
     MoltenSurfaceRenderer feed = Assert.IsType<MoltenSurfaceRenderer>(
       client.Renderers[^1]
     );
     Assert.Equal(0f, feed.FillRatio);
 
+    scene.Pour(40, 1300f);
+    ReflectionHelpers.Invoke(scene.Entity, "UpdateFeedRenderer");
+    Assert.Equal(1f, feed.FillRatio);
+
+    scene.Pour(60, 1300f);
+    ReflectionHelpers.Invoke(scene.Entity, "UpdateFeedRenderer");
+    Assert.Equal(0f, feed.FillRatio);
+
     scene.Pour(5, 1300f);
     ReflectionHelpers.Invoke(scene.Entity, "UpdateFeedRenderer");
-
-    Assert.Equal(1f, feed.FillRatio);
+    Assert.Equal(0f, feed.FillRatio);
   }
 
   // Fails when removing the block leaves its renderers registered.
