@@ -481,6 +481,7 @@ public static class StructureBreaks
             stages == 0 ? null : built,
             payment,
             cell,
+            principalOnly,
             tally.Spawned,
             out bool unstood,
             out int fillerCount,
@@ -560,6 +561,8 @@ public static class StructureBreaks
   /// stage <paramref name="built"/> (null for a structure without stages) in
   /// <paramref name="payment"/>, breaks it from <paramref name="cell"/> (-1 the principal, else a
   /// filler cell's index) and adds what the break spawned to <paramref name="spawned"/>.</summary>
+  /// <param name="principalOnly">The run visits no filler cell, so a principal with no selection box at
+  /// the stage is replaced by the first filler cell that has one.</param>
   /// <param name="noMoreCells">Set when the structure could not be stood up, so no later cell can be
   /// broken.</param>
   /// <param name="fillerCount">The filler cells the structure stood up with, 0 when it could not be
@@ -571,6 +574,7 @@ public static class StructureBreaks
     int? built,
     Payment? payment,
     int cell,
+    bool principalOnly,
     List<Spawn> spawned,
     out bool noMoreCells,
     out int fillerCount,
@@ -585,6 +589,7 @@ public static class StructureBreaks
         built,
         payment,
         cell,
+        principalOnly,
         spawned,
         out noMoreCells,
         out fillerCount,
@@ -603,6 +608,7 @@ public static class StructureBreaks
     int? built,
     Payment? payment,
     int cell,
+    bool principalOnly,
     List<Spawn> spawned,
     out bool noMoreCells,
     out int fillerCount,
@@ -650,6 +656,8 @@ public static class StructureBreaks
     bool Selects(BlockPos p) =>
       world.GetBlock(p).GetSelectionBoxes(world.Accessor, p) is { Length: > 0 };
     BlockPos target = cell < 0 ? at : fillers[cell];
+    if (cell < 0 && principalOnly && !Selects(at))
+      target = fillers.FirstOrDefault(Selects) ?? at;
     if (cell < 0 && !fillers.Prepend(at).Any(Selects))
       return $"{code}{stage} has no cell with a selection box to break from";
     if (!Selects(target))

@@ -1228,10 +1228,11 @@ public class StructureBreaksTests
   private static ExBlockDef Gapped(
     CellBoxes own,
     CellBoxes first,
-    CellBoxes second
+    CellBoxes second,
+    string code = "gapped"
   ) =>
     ExBlockDef
-      .Create("test", "gapped")
+      .Create("test", code)
       .Class("ExFilledMegastructure")
       .FillerOffsets(
         TwoCells.WithBoxes(
@@ -1282,6 +1283,34 @@ public class StructureBreaksTests
       ThreeStageBreaks * (1 + TwoCells.Length) - skipped,
       result.Breaks
     );
+  }
+
+  // Fails when a principal-only run skips a break because the principal has no selection box at the
+  // stage, instead of breaking from a cell that has one.
+  [Fact]
+  public void A_principal_only_run_breaks_from_a_filler_when_the_principal_does_not_select()
+  {
+    ExBlockDef late = Gapped(
+        new CellBoxes([Slab], [Slab.Clone()])
+        {
+          SelectionStages = [new StageSpan(1, int.MaxValue)],
+        },
+        Gapped(true),
+        Gapped(true)
+      )
+      .VariantGroup("side", "n", "e");
+
+    StructureBreaks.Result result = Sampled(BreakSample.Reduced, late);
+
+    Assert.Empty(result.Failures);
+    int?[] stages =
+    [
+      .. result
+        .Spawned.Where(s => s.Code.EndsWith("-e"))
+        .Select(s => s.Stage)
+        .Order(),
+    ];
+    Assert.Equal([0, 2], stages);
   }
 
   private sealed class GrowsFillers : BlockFilledMegastructure

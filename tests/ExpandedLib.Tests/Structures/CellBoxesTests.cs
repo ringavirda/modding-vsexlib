@@ -414,6 +414,45 @@ public class CellBoxesTests {
     Assert.Equal(cells[1], withBoxes[1]);
   }
 
+  // Fails when WithBoxes or the ExBlockDef writer drops SelectionStages from the cell.
+  [Fact]
+  public void Selection_stages_survive_WithBoxes_into_the_written_row() {
+    var box = new Cuboidf(0f, 0f, 0f, 1f, 0.5f, 1f);
+    IReadOnlyList<FillerCellSpec> cells = StructureFootprint.Layout(f =>
+      f.Slice(0, "0##")
+    );
+    var withBoxes = cells.WithBoxes(
+      new Dictionary<(int, int, int), CellBoxes> {
+        [(0, 0, 1)] = new CellBoxes([box.Clone()], [box.Clone(), box.Clone()]) {
+          SelectionStages =
+          [
+            new StageSpan(0, 2),
+            new StageSpan(3, int.MaxValue),
+          ],
+        },
+      }
+    );
+
+    Assert.Equal(
+      [new StageSpan(0, 2), new StageSpan(3, int.MaxValue)],
+      withBoxes[0].SelectionStages
+    );
+
+    JObject json = ExBlockDef
+      .Create("test", "staged")
+      .Class("ExFilledMegastructure")
+      .FillerOffsets(withBoxes)
+      .ToJson();
+    CellBoxes read = ReadRow(
+      json["attributes"]!["fillerOffsets"]!.Children().First().ToString()
+    )!;
+
+    Assert.Equal(
+      [new StageSpan(0, 2), new StageSpan(3, int.MaxValue)],
+      read.SelectionStages
+    );
+  }
+
   // Fails when WithBoxes skips an offset no cell has.
   [Fact]
   public void WithBoxes_refuses_an_offset_with_no_cell() {
