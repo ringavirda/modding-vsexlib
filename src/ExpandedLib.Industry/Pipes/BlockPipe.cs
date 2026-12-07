@@ -375,7 +375,8 @@ public partial class BlockPipe
   // Each pipe tier registers its plain-segment burst pressure from its own config in ModSystem.Start.
   private static readonly Dictionary<string, Func<float>> _burstByTier = new();
 
-  private const float DefaultBurstPressure = 5f;
+  // Absolute atm, 1 = ambient: 5 atm gauge.
+  private const float DefaultBurstPressure = 6f;
 
   /// <summary>Drops every tier's burst, throughput (plain and per medium) and joint registration; run when a world starts
   /// loading, before the tiers' mods register again.</summary>
@@ -386,7 +387,7 @@ public partial class BlockPipe
     _jointByTier.Clear();
   }
 
-  /// <summary>Registers the plain-segment burst pressure (atm) for a <paramref name="tier"/>; a
+  /// <summary>Registers the plain-segment burst pressure (absolute atm, 1 = ambient) for a <paramref name="tier"/>; a
   /// later registration for the tier replaces the earlier one; one from another assembly logs a Warning
   /// naming both assemblies.</summary>
   public static void RegisterBurst(string tier, Func<float> burstPressure) =>
@@ -410,7 +411,7 @@ public partial class BlockPipe
     getter.Method.DeclaringType?.Assembly.GetName().Name
     ?? "an unknown assembly";
 
-  /// <summary>Pressure (atm) above which this pipe bursts, read from the per-tier registry keyed by
+  /// <summary>Absolute pressure (atm, 1 = ambient) above which this pipe bursts, read from the per-tier registry keyed by
   /// this block's <see cref="Tier"/>, or <see cref="DefaultBurstPressure"/> when unregistered.</summary>
   public virtual float BurstPressure =>
     Tier != null && _burstByTier.TryGetValue(Tier, out var f)
