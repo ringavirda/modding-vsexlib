@@ -11,7 +11,7 @@ using ExpandedLib.Recording;
 
 namespace ExpandedLib.Structures;
 
-/// <summary>Draws the held <see cref="BlockFilledMegastructure"/> as it will stand, translucent at the placing cell, with a ring on each port. The held tick feeds it through <see cref="Update"/>; it draws only while its block is held.</summary>
+/// <summary>Draws the held <see cref="IMegablockFootprint"/> block as it will stand, translucent at the placing cell, with a ring on each port. The held tick feeds it through <see cref="Update"/>; it draws only while its block is held.</summary>
 internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
   : IRenderer
 #if GAME_GE_1_22
