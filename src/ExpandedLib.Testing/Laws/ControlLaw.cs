@@ -24,14 +24,15 @@ public static class ControlLaw
 
   /// <summary>Reads the <c>controls</c> table, <c>principalCell</c> and <c>fillerOffsets</c> boxes of every
   /// block of <paramref name="domain"/> that declares a control, a principal cell or a cell row with selection,
-  /// control or door keys, then places each variant (its facings) and reads every control cell's selection.</summary>
+  /// control or door keys, places each variant and reads every control cell's selection.</summary>
   /// <remarks>One finding per check and variant: a control or door id a cell names that the table lacks; a door
   /// on a control whose kind is not <c>door</c>; a table id no box and no door carries; an alsoId that is a table
   /// id; in one cell, a control box overlapping the box of another control or a body box (the selection boxes that are
   /// no control's, or the collision boxes when the cell declares no selection) by more than 1e-4 on every axis;
   /// top-level collision or selection boxes beside <c>principalCell</c> other than the default cube; a placed cell
-  /// whose selection lacks a control's id. A control whose <c>stage</c> is above 0 is hidden at placement and
-  /// skips the last check; a variant that fails to place is left to the placement law.</remarks>
+  /// whose selection lacks a control's id; a control or door leaf box no outside ray at a face centre meets first,
+  /// in the states placed, all open and each door open alone. A control of <c>stage</c> above 0 is hidden at placement:
+  /// it skips the selection check and the reach check's placed state; an unplaceable variant is not judged.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and exlib's structure
   /// filler (<see cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are judged.</param>
@@ -64,6 +65,7 @@ public static class ControlLaw
         );
         findings.AddRange(Declared(code, block, cells));
         findings.AddRange(Placed(world, block, cells, sites.Next()));
+        findings.AddRange(ControlReach.Findings(block));
       }
     }
     return new BlockLaws.Law(Name, blocks, cases, findings);
