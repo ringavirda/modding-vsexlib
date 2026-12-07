@@ -390,7 +390,9 @@ public sealed partial class TestWorld {
           break;
         case Item item
           when call.GetMethodInfo().Name == nameof(ICoreServerAPI.RegisterItem)
-            && GetItem(item.Code) == null:
+            && (
+              GetItem(item.Code) is not { } held || _defaultTools.Contains(held)
+            ):
           item.ItemId = _nextItemId++;
           Register(item);
           loaded.Add(item);

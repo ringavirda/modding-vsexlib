@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Assembling;
+using ExpandedLib.Structures;
+using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -229,6 +231,126 @@ public class HandAssemblyControlTests {
     Assert.True(scene.RecordAt(Cell).Fixed);
     Assert.Equal(10 - (shown.Joints * 2), scene.Carried);
     Assert.Empty(driver.Refusals);
+  }
+
+  private static readonly BlockPos PrincipalPos = new(70, 16, 64, 0);
+
+  private sealed class TakingPrincipal(bool takes)
+    : Block,
+      IFillerInteractionTarget {
+    public bool TakesHeldBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockPos clickedCell
+    ) => takes;
+
+    public bool OnFillerInteractStart(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => false;
+
+    public bool OnFillerInteractStep(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => false;
+
+    public void OnFillerInteractStop(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) { }
+
+    public WorldInteraction[] GetFillerInteractionHelp(
+      IWorldAccessor world,
+      BlockSelection principalSel,
+      IPlayer forPlayer,
+      BlockPos clickedCell
+    ) => [];
+  }
+
+  private static Driver AimingAtAFillerOf(Scene scene, bool takes) {
+    scene.World.Place(
+      PrincipalPos,
+      TestBlocks.Configure(new TakingPrincipal(takes), "test:taking", 60)
+    );
+    scene.World.PlaceFiller(East, null, PrincipalPos);
+    return new Driver(scene, Scene.Select(East, BlockFacing.UP)).Start();
+  }
+
+  // Fails when Refresh offers the held part on a cell whose principal takes the held block: the press is claimed and steps.
+  [Fact]
+  public void Press_GivesAnUnsneakedClickToAPrincipalThatTakesTheHeldBlock() {
+    var scene = Scene.Standing(["ns", "we", "ud"]);
+    scene.Bolts(10);
+    Driver driver = AimingAtAFillerOf(scene, takes: true);
+    int index = driver.Control.Index;
+
+    bool first = driver.Control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(East, BlockFacing.UP),
+      sneak: false
+    );
+    driver.Up(0.1);
+    bool second = driver.Control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(East, BlockFacing.UP),
+      sneak: false
+    );
+
+    Assert.False(first);
+    Assert.False(second);
+    Assert.Empty(driver.Channel.Sent);
+    Assert.Null(driver.Control.Part);
+    Assert.Null(driver.Control.Shown);
+    Assert.Equal(index, driver.Control.Index);
+  }
+
+  // Fails when the sneak flag stops guarding the principal's claim: a sneak press on a taking principal sends no fix.
+  [Fact]
+  public void Press_KeepsTheSneakFixOnATakingPrincipal() {
+    var scene = Scene.Standing(["ns", "we", "ud"]);
+    scene.Bolts(10);
+    scene.Player.Sneaking = true;
+    Driver driver = AimingAtAFillerOf(scene, takes: true);
+
+    bool pressed = driver.Control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(East, BlockFacing.UP),
+      sneak: true
+    );
+
+    Assert.True(pressed);
+    Assert.IsType<AssemblyFix>(Assert.Single(driver.Channel.Sent));
+  }
+
+  // Fails when the principal's answer is ignored: a refused held block is still handed to the principal and the press does not step.
+  [Fact]
+  public void Press_StepsWhenThePrincipalRefusesTheHeldBlock() {
+    var scene = Scene.Standing(["ns", "we", "ud"]);
+    scene.Bolts(10);
+    Driver driver = AimingAtAFillerOf(scene, takes: false);
+    int index = driver.Control.Index;
+
+    bool pressed = driver.Control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(East, BlockFacing.UP),
+      sneak: false
+    );
+
+    Assert.True(pressed);
+    Assert.NotNull(driver.Control.Part);
+    Assert.NotEqual(index, driver.Control.Index);
   }
 
   // Fails when BeginTakeOff no longer sends on the click, so a sneak press with the tool in hand on a fixed piece sends nothing.
