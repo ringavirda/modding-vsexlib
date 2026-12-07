@@ -41,6 +41,12 @@ see the git history.
   The `/exmod` server root now requires only `chat`; `config`, `recipes`, `verify`, `heal` and `scenario` each require
   `controlserver` themselves, so a creative player who is not an op reaches `molten` and nothing else.
 
+### Changed
+
+- **`PlacedDescriptionPatch`** (ExpandedLib): the placed-block info of every block of exlib and of any mod whose modinfo lists exlib no longer carries the block's description; the description stays in the item tooltip and the handbook.
+- **Sand station state lines** (ExpandedLib): the `sandstation-needssand` and `sandstation-needspattern` lines read "No sand rammed" and "Sand rammed, no impression" in en, ru and uk, as states rather than instructions.
+- **`StatusLaw`** (ExpandedLib.Testing): reads a sand station's rammed-sand level and bars the word "ram" from a state line.
+
 ### Fixed
 
 - **A machine tool's tool and chips slots sync** to the client when they change, as its work slot does.
