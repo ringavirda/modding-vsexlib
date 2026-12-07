@@ -24,7 +24,7 @@ internal static class RecorderTrees
     {
       var tree = new TreeAttribute();
       be.ToTreeAttributes(tree);
-      result["tree"] = JToken.Parse(tree.ToJsonToken());
+      result["tree"] = ToJson(tree);
     }
     catch (Exception e)
     {
@@ -49,12 +49,36 @@ internal static class RecorderTrees
       var tree = new TreeAttribute();
       be.ToTreeAttributes(tree);
       var leaves = new Dictionary<string, string>();
-      Leaves(JToken.Parse(tree.ToJsonToken()), "", leaves);
+      Leaves(ToJson(tree), "", leaves);
       return leaves;
     }
     catch (Exception)
     {
       return null;
+    }
+  }
+
+  /// <summary>An attribute as JSON. A string is written as its text, so quotes and line breaks in it survive; a leaf
+  /// whose token does not parse is written as that token's text.</summary>
+  private static JToken ToJson(IAttribute attribute)
+  {
+    if (attribute is ITreeAttribute tree)
+    {
+      var obj = new JObject();
+      foreach (KeyValuePair<string, IAttribute> pair in tree)
+        obj[pair.Key] = ToJson(pair.Value);
+      return obj;
+    }
+    if (attribute is StringAttribute text)
+      return new JValue(text.value);
+    string token = attribute.ToJsonToken();
+    try
+    {
+      return JToken.Parse(token);
+    }
+    catch (Exception)
+    {
+      return new JValue(token);
     }
   }
 
