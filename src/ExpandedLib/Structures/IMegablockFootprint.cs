@@ -40,7 +40,8 @@ public interface IMegablockFootprint {
   bool PreviewsPlacedShape { get; }
 
   /// <summary>Whether the click of the held block on <paramref name="selection"/> acts on the aimed block
-  /// instead of placing, so the preview shows nothing there.</summary>
+  /// instead of placing, so the preview shows nothing there. A sneaking player places first, so the preview is
+  /// not hidden for one.</summary>
   /// <param name="world">The world the aim is in; read only.</param>
   /// <param name="player">The player aiming.</param>
   /// <param name="selection">The block looked at.</param>

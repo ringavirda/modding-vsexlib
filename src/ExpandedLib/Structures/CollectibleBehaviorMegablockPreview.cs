@@ -241,14 +241,16 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     return ports;
   }
 
-  /// <summary>Whether the held block's own click claims the aim, so no placement is previewed.</summary>
+  /// <summary>Whether the held block's own click claims the aim, so no placement is previewed. A sneaking
+  /// player places the block first, so no held block claims.</summary>
   private static bool Claimed(
     IWorldAccessor world,
     Block held,
     IPlayer player,
     BlockSelection selection
   ) =>
-    held is IMegablockFootprint start
+    player.Entity?.Controls.ShiftKey != true
+    && held is IMegablockFootprint start
     && start.ClaimsAim(world, player, selection);
 
   /// <summary>Whether the block aimed at takes the held block itself, so the placement preview follows its

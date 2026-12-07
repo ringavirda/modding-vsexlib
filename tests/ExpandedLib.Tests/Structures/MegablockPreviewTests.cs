@@ -589,6 +589,42 @@ public class MegablockPreviewTests {
     );
   }
 
+  // Fails when Claimed ignores Shift: a sneaking player's click places the block first, yet the preview
+  // stays hidden over a block the held block claims.
+  [Fact]
+  public void A_sneaking_player_previews_the_placement_over_a_claimed_aim() {
+    var world = new TestWorld();
+    var held = TestBlocks.Configure(new Footed(), "test:footed", 1);
+    held.Claims = true;
+    world.Register(held);
+    world.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    var player = world.Player();
+    var selection = new BlockSelection {
+      Position = Origin.Copy(),
+      Face = BlockFacing.UP,
+      HitPosition = new Vec3d(0.5, 1, 0.5),
+    };
+    Assert.Empty(FootprintOf(held, world).Clear);
+
+    player.Sneaking = true;
+
+    Assert.NotEmpty(FootprintOf(held, world).Clear);
+    Assert.NotNull(
+      CollectibleBehaviorMegablockPreview.Aim(
+        world.World,
+        held,
+        player.Player,
+        selection
+      )
+    );
+  }
+
   // Fails when a block that implements neither interface is read for a footprint.
   [Fact]
   public void A_plain_block_previews_nothing() {
