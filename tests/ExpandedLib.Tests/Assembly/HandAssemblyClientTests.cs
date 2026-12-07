@@ -395,4 +395,32 @@ public class HandAssemblyClientTests {
     Assert.Equal(-1.5, m[1] * 0.5 + m[5] * 0.5 + m[9] * 1 + m[13], 4);
     Assert.Equal(6, m[2] * 0.5 + m[6] * 0.5 + m[10] * 1 + m[14], 4);
   }
+
+  #region The other lines
+
+  // Fails when OtherLine returns the first source's value unskipped, so a source without a line hides the next.
+  [Fact]
+  public void Hud_OtherLineIsTheFirstSourceWithALine() {
+    var system = new HandAssemblyModSystem();
+    Assert.Null(system.OtherLine());
+
+    system.AddLine(() => null);
+    system.AddLine(() => "a");
+    system.AddLine(() => "b");
+
+    Assert.Equal("a", system.OtherLine());
+  }
+
+  // Fails when RemoveLine does nothing, so a removed source still shows its line.
+  [Fact]
+  public void Hud_RemovedSourceShowsNoLine() {
+    var system = new HandAssemblyModSystem();
+    Func<string?> source = () => "a";
+    system.AddLine(source);
+    system.RemoveLine(source);
+
+    Assert.Null(system.OtherLine());
+  }
+
+  #endregion
 }
