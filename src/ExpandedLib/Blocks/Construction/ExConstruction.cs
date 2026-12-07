@@ -173,6 +173,8 @@ public class ExRightClickConstruction {
   /// <param name="positionForSound">The world position a paid stage's sound plays at; null plays
   /// none.</param>
   /// <param name="codeForErrorLogging">Names this construction in resolve warnings.</param>
+  /// <remarks>A <see cref="CurrentCompletedStage"/> past the last stage, from a save made under a
+  /// longer table, is set to the last stage and logged as a warning.</remarks>
   /// <exception cref="InvalidOperationException">A tool step names no tool or takes below one hit, or
   /// an <see cref="ExConstructionStage.Optional"/> stage is stage 0 or not the last.</exception>
   public void LateInit(
@@ -221,6 +223,20 @@ public class ExRightClickConstruction {
                 + "a stage is paid by one click with one 'tool' and one 'offHandTool'."
             );
     }
+    ClampStage();
+  }
+
+  // A stage read past the end of the table is the last one built; below 0 is stage 0. Leaves the
+  // stage as read while no table is bound.
+  private void ClampStage() {
+    if (Stages.Length == 0)
+      return;
+    int read = CurrentCompletedStage;
+    CurrentCompletedStage = Math.Clamp(read, 0, Stages.Length - 1);
+    if (read > CurrentCompletedStage)
+      api?.Logger.Warning(
+        $"{codeForErrorLogging}: saved stage {read} is past the last stage {CurrentCompletedStage}, read as the last."
+      );
   }
 
   internal bool NextStageOpensPorts =>
@@ -671,7 +687,10 @@ public class ExRightClickConstruction {
       for (int k = 0; k < remaining.Count; k++) {
         var ing = remaining[k];
         if (!creativeInstant && ing.Accepts(slot.Itemstack, false)) {
-          int num = Math.Min(ing.Quantity, slot.Itemstack.StackSize);
+          int given = toTake.Where(t => t.Key == slot).Sum(t => t.Value);
+          int num = Math.Min(ing.Quantity, slot.Itemstack.StackSize - given);
+          if (num <= 0)
+            continue;
           toTake.Add(new KeyValuePair<ItemSlot, int>(slot, num));
           ing.Quantity -= num;
           if (ing.Quantity <= 0) {
@@ -762,6 +781,11 @@ public class ExRightClickConstruction {
     tree.SetInt("currentStage", CurrentCompletedStage);
   }
 
+  /// <summary>Reads the stored variants and the stage from the keys the game's construction writes.
+  /// With a stage table bound, a stage past its last is read as the last and one below 0 as 0;
+  /// before <see cref="LateInit(ExConstructionStage[], ICoreAPI, Func{Vec3d}, string)"/> the stage is
+  /// kept as read and clamped there.</summary>
+  /// <param name="tree">The saved or synced tree; a missing stage reads as 0.</param>
   public void FromTreeAttributes(ITreeAttribute tree) {
     StoredWildCards.Clear();
     if (tree["wildcards"] is TreeAttribute wildcards)
@@ -769,6 +793,7 @@ public class ExRightClickConstruction {
         if (entry.Value is StringAttribute s)
           StoredWildCards[entry.Key] = s.value;
     CurrentCompletedStage = tree.GetInt("currentStage", 0);
+    ClampStage();
   }
 
   private WorldInteraction[]? hint;
