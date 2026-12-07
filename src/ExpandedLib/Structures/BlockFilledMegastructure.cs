@@ -46,6 +46,13 @@ public class BlockFilledMegastructure
     ControlBoxes.Collision(this, blockAccessor, pos)
     ?? base.GetCollisionBoxes(blockAccessor, pos);
 
+  public override Cuboidf[] GetParticleCollisionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) =>
+    ControlBoxes.ParticleCollision(this, blockAccessor, pos)
+    ?? base.GetParticleCollisionBoxes(blockAccessor, pos);
+
 #if GAME_GE_1_22
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
@@ -92,8 +99,21 @@ public class BlockFilledMegastructure
   /// <summary>Whether the held block's placement preview draws the block <see cref="PlacedBlock"/> returns,
   /// as it will stand, translucent at the placing cell, instead of tinting the footprint; red when a footprint
   /// cell refuses it. When that block is an <see cref="INetworkMember"/>, each face where it has a connector
-  /// gets a ring: green where the cell across joins it, amber where it does not. False by default.</summary>
-  public virtual bool PreviewsPlacedShape => false;
+  /// gets a ring: green where the cell across joins it, amber where it does not. True by default; a block
+  /// overrides it to false only to tint its footprint instead.</summary>
+  public virtual bool PreviewsPlacedShape => true;
+
+  /// <summary>Whether the click of this block held on <paramref name="selection"/> acts on the aimed block
+  /// instead of placing, so the preview shows nothing there. False by default.</summary>
+  /// <param name="world">The world the aim is in; read only.</param>
+  /// <param name="player">The player aiming.</param>
+  /// <param name="selection">The block looked at.</param>
+  /// <returns>True when the block's own interaction claims the aim.</returns>
+  public virtual bool ClaimsAim(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection selection
+  ) => false;
 
   /// <summary>The block's world footprint cells for a principal at <paramref name="pos"/>.</summary>
   protected List<FillerCell> FootprintCells(BlockPos pos) =>
