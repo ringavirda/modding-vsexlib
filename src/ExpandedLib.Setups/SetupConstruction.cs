@@ -148,7 +148,7 @@ internal static class SetupConstruction {
       if (!Allows(ingredient.StoredKey, variant, wanted))
         continue;
       var stack = new ItemStack(c, ingredient.Quantity);
-      if (ingredient.SatisfiesAsIngredient(stack, false))
+      if (ingredient.Accepts(stack, false))
         return stack;
     }
     return null;
