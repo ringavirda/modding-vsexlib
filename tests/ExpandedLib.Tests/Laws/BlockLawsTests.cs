@@ -2536,6 +2536,7 @@ public class BlockLawsTests {
         "megablock",
         "draw",
         "drive",
+        "stage sound",
         "control",
         "help",
         "readings",
