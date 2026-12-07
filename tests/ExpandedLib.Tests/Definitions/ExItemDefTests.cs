@@ -549,6 +549,8 @@ public class ExItemDefTests {
       "the tip names a working end; the block builder's Views takes the kind and the rotation only",
     ["Views(ItemViewKind,String,Vec3d)"] =
       "the tip names a working end; the block builder's Views takes the kind and the rotation only",
+    ["HandGrip(Vec3d)"] =
+      "the point a one-handed tool is held by; a block is held whole",
     ["GrindingProps(Object)"] =
       "the quern grinding recipe; blocks are never ground",
   };

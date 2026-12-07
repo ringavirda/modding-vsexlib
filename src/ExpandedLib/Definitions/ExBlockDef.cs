@@ -1307,9 +1307,14 @@ public sealed class ExBlockDef : IExDef {
         cell.SelectionBoxes?.ToArray(),
         cell.Controls,
         cell.Doors
-      ).WriteTo(entry);
+      ) {
+        CollisionStages = cell.CollisionStages?.ToArray(),
+        SelectionStages = cell.SelectionStages?.ToArray(),
+      }.WriteTo(entry);
       if (cell.AllowAttach)
         entry["allowAttach"] = true;
+      if (cell.AttachFaces != null)
+        entry["attachFaces"] = cell.AttachFaces;
       if (cell.PortFace != null)
         entry["portFace"] = cell.PortFace;
       if (cell.PortNetworkType != null)

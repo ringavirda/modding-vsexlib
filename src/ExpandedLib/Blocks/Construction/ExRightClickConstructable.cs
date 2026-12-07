@@ -4,12 +4,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using ExpandedLib.Assembling;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
 using ExpandedLib.Registries;
 using ExpandedLib.Structures;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Util;
@@ -51,8 +53,25 @@ public class ExRightClickConstructable
   /// <summary>The construction state behind this behavior: its stages and stored variants.</summary>
   internal ExRightClickConstruction Construction => rcc;
 
-  /// <summary>Raised with the new <see cref="shape"/> whenever a stage is built or the state is
-  /// saved.</summary>
+  /// <summary>The variant stored under <paramref name="key"/>, by a paid stage's wildcard or by
+  /// <see cref="StoreVariant"/>.</summary>
+  /// <param name="key">The stored name, as a stage's <c>storeAs</c> or <c>storeWildCard</c>.</param>
+  /// <returns>Null when nothing is stored under <paramref name="key"/>.</returns>
+  public string? StoredVariant(string key) =>
+    rcc.StoredWildCards.GetValueOrDefault(key);
+
+  /// <summary>Stores <paramref name="value"/> under <paramref name="key"/> as a paid stage's wildcard
+  /// would: later stages' <c>{key}</c> placeholders, the refund and the paid textures read it. Replaces
+  /// any value stored before. The caller marks the block entity dirty.</summary>
+  /// <param name="key">The stored name, as a stage's <c>storeAs</c> or <c>storeWildCard</c>.</param>
+  /// <param name="value">The variant, e.g. a brick colour.</param>
+  public void StoreVariant(string key, string value) {
+    rcc.StoredWildCards[key] = value;
+    RefreshPaidTextures();
+  }
+
+  /// <summary>Raised with the new <see cref="shape"/> whenever a stage changes the set of built
+  /// elements. Saving the state raises nothing.</summary>
   public event Action<CompositeShape>? OnShapeChanged;
 
   /// <summary>Whether the next stage is paid in materials only, with no tool, and one of them takes
@@ -116,8 +135,73 @@ public class ExRightClickConstructable
       () => Pos.ToVec3d().Add(0.5, 0.5, 0.5),
       "Block " + Block.Code
     );
+    rcc.ExtraStacks = KeyStacks;
     RefreshPaidTextures();
     UpdateShape();
+  }
+
+  private IPlayer? billed;
+
+  private T Billing<T>(IPlayer? player, System.Func<T> read) {
+    billed = player;
+    try {
+      return read();
+    } finally {
+      billed = null;
+    }
+  }
+
+  // The fastener stacks a stage that opens ports bills for the shaft ends its ports meet; the
+  // paying player is the clicking one, else the one looking (a client), and a creative one pays none.
+  private ExConstructionIngredient[] KeyStacks(ExConstructionStage stage) {
+    if (
+      !stage.OpensPorts
+      || (billed ?? (Api as ICoreClientAPI)?.World.Player) is not { } player
+      || HandAssemblyGate.IsCreative(player)
+    )
+      return [];
+    var perFastener = new Dictionary<string, int>();
+    foreach (
+      HandAssemblyMachineKeys.OwedJoint joint in HandAssemblyMachineKeys.OwedAt(
+        Api.World,
+        Pos
+      )
+    )
+      perFastener[joint.Spec.Fastener] =
+        perFastener.GetValueOrDefault(joint.Spec.Fastener)
+        + joint.Spec.PerJoint;
+    var stacks = new List<ExConstructionIngredient>();
+    foreach ((string fastener, int count) in perFastener) {
+      var ingredient = new ExConstructionIngredient {
+        Type = EnumItemClass.Item,
+        Code = new AssetLocation(fastener),
+        Quantity = count,
+      };
+      ingredient.Resolve(Api.World, "key of " + Block.Code);
+      stacks.Add(ingredient);
+    }
+    return [.. stacks];
+  }
+
+  private void RecordKeys(
+    IPlayer player,
+    List<HandAssemblyMachineKeys.OwedJoint> owed
+  ) {
+    bool creative = HandAssemblyGate.IsCreative(player);
+    foreach (HandAssemblyMachineKeys.OwedJoint joint in owed) {
+      if (
+        BEBehaviorAssembled.At(Api.World.BlockAccessor, joint.ShaftPos)
+        is not { } record
+      )
+        continue;
+      if (creative)
+        record.SetFree(joint.End, true);
+      else if (
+        Api.World.GetItem(new AssetLocation(joint.Spec.Fastener)) is { } item
+      )
+        record.SetFastener(joint.End, new ItemStack(item, joint.Spec.PerJoint));
+      record.Blockentity.MarkDirty();
+    }
   }
 
   private void RefreshPaidTextures() =>
@@ -139,10 +223,8 @@ public class ExRightClickConstructable
     ].RequireStacks;
     if (required == null)
       return true;
-    var ingredients = new List<(CraftingRecipeIngredient, string?, string?)>();
+    var ingredients = new List<(ExConstructionIngredient, string?, string?)>();
     foreach (ExConstructionIngredient ingredient in required) {
-      if (ingredient.StoreWildCard == null)
-        continue;
       ExConstructionIngredient filled = ingredient.Clone();
       foreach ((string key, string value) in rcc.StoredWildCards)
         filled.FillPlaceHolder(key, value);
@@ -166,12 +248,17 @@ public class ExRightClickConstructable
   /// names a tool is paid by the click with the tool in hand, see
   /// <see cref="ExRightClickConstruction.OnInteract"/>. Always prevents the default
   /// handling.</summary>
+  /// <remarks>A stage with <see cref="ExConstructionStage.OpensPorts"/> also takes one key per
+  /// unkeyed fixed shaft end its latched ports meet, and a stage that cannot pay them is not built.
+  /// On the server a built stage records each key on its shaft end, or a free mark for a creative
+  /// player, who is billed nothing.</remarks>
   /// <param name="world">The world the block is in; unused.</param>
   /// <param name="byPlayer">The player who clicked; pays from their hotbar.</param>
   /// <param name="blockSel">The clicked cell, passed to <see cref="OnAttemptConstruct"/>.</param>
   /// <param name="handling">Set to <see cref="EnumHandling.PreventDefault"/>.</param>
-  /// <returns>False when <see cref="OnAttemptConstruct"/> refused, or the stage names a tool and
-  /// was not paid; otherwise true, whether or not a stage was built.</returns>
+  /// <returns>False when <see cref="OnAttemptConstruct"/> refused, an interactable entity stands where
+  /// the stage's new collision boxes would be (vanilla's <c>entityintersecting</c>, shown to a client
+  /// player), or the stage names a tool and was not paid; otherwise true, whether or not a stage was built.</returns>
   public bool OnBlockInteractStart(
     IWorldAccessor world,
     IPlayer byPlayer,
@@ -181,13 +268,57 @@ public class ExRightClickConstructable
     handling = EnumHandling.PreventDefault;
     if (OnAttemptConstruct != null && !OnAttemptConstruct(byPlayer, blockSel))
       return false;
+    if (EntityInTheWay())
+      return false;
     bool tooled = rcc.NextStageNamesTool;
-    if (rcc.OnInteract(byPlayer.Entity, byPlayer.Entity.RightHandItemSlot)) {
+    bool opens = rcc.NextStageOpensPorts && Api.Side == EnumAppSide.Server;
+    List<HandAssemblyMachineKeys.OwedJoint> owed = opens
+      ? HandAssemblyMachineKeys.OwedAt(world, Pos)
+      : [];
+    if (
+      Billing(
+        byPlayer,
+        () => rcc.OnInteract(byPlayer.Entity, byPlayer.Entity.RightHandItemSlot)
+      )
+    ) {
+      if (opens)
+        RecordKeys(byPlayer, owed);
       UpdateShape();
       Blockentity.MarkDirty(true);
       return true;
     }
     return !tooled;
+  }
+
+  private bool EntityInTheWay() {
+    int from = rcc.CurrentCompletedStage;
+    if (from >= rcc.Stages.Length - 1)
+      return false;
+    foreach (
+      (BlockPos cell, Cuboidf[] boxes) in ControlBoxes.ArrivingCollision(
+        Blockentity.Block,
+        Pos,
+        from,
+        from + 1
+      )
+    ) {
+      if (
+        Api.World.GetIntersectingEntities(
+          cell,
+          boxes,
+          e => e.IsInteractable
+        ).Length == 0
+      )
+        continue;
+      if (Api is ICoreClientAPI capi)
+        capi.TriggerIngameError(
+          this,
+          "entityintersecting",
+          Lang.Get("placefailure-entityintersecting")
+        );
+      return true;
+    }
+    return false;
   }
 
   /// <summary>Ends the interaction after the click: no stage is paid over time.</summary>
@@ -259,7 +390,8 @@ public class ExRightClickConstructable
     rcc.ToTreeAttributes(tree);
     RefreshPaidTextures();
     base.ToTreeAttributes(tree);
-    UpdateShape();
+    if (Api?.Side != EnumAppSide.Client)
+      UpdateShape();
   }
 
   /// <summary>Adds the mesh of the block's shape with the built stages' elements to the chunk and
@@ -349,7 +481,13 @@ public class ExRightClickConstructable
     System.Text.StringBuilder dsc
   ) {
     base.GetBlockInfo(forPlayer, dsc);
-    rcc.AppendStageInfo(Api.World, dsc);
+    Billing(
+      forPlayer,
+      () => {
+        rcc.AppendStageInfo(Api.World, dsc);
+        return 0;
+      }
+    );
   }
 
   // The salvage fraction, from the owning mod's config when it registered one, else JSON/default.
@@ -422,7 +560,7 @@ public class ExRightClickConstructable
   /// <summary>The hover help of a placed block: the next construction stage's materials.</summary>
   /// <param name="world">The world the block is in; unused.</param>
   /// <param name="selection">The looked-at cell; unused.</param>
-  /// <param name="forPlayer">The looking player; unused.</param>
+  /// <param name="forPlayer">The looking player; a creative one is shown no key.</param>
   /// <param name="handling">Left as it came.</param>
   /// <returns>Null when construction is complete or only an optional stage is left; a stage that
   /// requires nothing answers one stack-less interaction.</returns>
@@ -431,7 +569,7 @@ public class ExRightClickConstructable
     BlockSelection selection,
     IPlayer forPlayer,
     ref EnumHandling handling
-  ) => rcc.GetInteractionHelp();
+  ) => Billing(forPlayer, rcc.GetInteractionHelp);
 
   /// <summary>Prepends the construction help of the block-entity at the selection (if it has this
   /// behavior) to <paramref name="baseHelp"/>.</summary>
@@ -455,11 +593,16 @@ public class ExRightClickConstructable
   }
 
   private void UpdateShape() {
+    string[] elements = rcc.getShapeElements();
+    bool unchanged = (shape.SelectiveElements ?? [])
+      .ToHashSet()
+      .SetEquals(elements);
     shape = new CompositeShape {
       Base = Block.Shape.Base,
       rotateY = Block.Shape.rotateY,
-      SelectiveElements = rcc.getShapeElements(),
+      SelectiveElements = elements,
     };
-    OnShapeChanged?.Invoke(shape);
+    if (!unchanged)
+      OnShapeChanged?.Invoke(shape);
   }
 }

@@ -98,12 +98,58 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
   private const double AmbientChance = 0.08;
   private long _ambientTickId;
   private long _ambientSoundMs;
+  private ExSoundLoop? _drawLoop;
+  private BlockPos? _chimneyPos;
+  private long _drawLoopTickId;
 
   public override void Initialize(ICoreAPI api) {
     base.Initialize(api);
     // Client ambience for pressurised gas (lava-like bubble) or water (creek-like trickle).
-    if (api.Side == EnumAppSide.Client)
-      _ambientTickId = RegisterGameTickListener(OnAmbientTick, 1000);
+    if (api.Side != EnumAppSide.Client)
+      return;
+    _ambientTickId = RegisterGameTickListener(OnAmbientTick, 1000);
+    if (Block is IChimneyVentable) {
+      _drawLoop = new ExSoundLoop(ExSounds.Fire, 0.3f, 20f);
+      _chimneyPos = Pos.UpCopy();
+      _drawLoopTickId = RegisterGameTickListener(OnDrawLoopTick, 250);
+    }
+  }
+
+  /// <summary>Whether a vented piece is drawing its run up a chimney: it is
+  /// <see cref="IChimneyVentable"/>, open on top under a chimney, carries a gas, and the run's
+  /// synced flow is above zero.</summary>
+  internal static bool DrawsUpChimney(
+    bool ventable,
+    bool topConnector,
+    Block? above,
+    bool liquid,
+    float flowRate
+  ) =>
+    ventable
+    && topConnector
+    && ChimneyVent.IsChimney(above)
+    && !liquid
+    && flowRate > 0f;
+
+  private void OnDrawLoopTick(float dt) =>
+    _drawLoop?.Update(
+      Api,
+      _chimneyPos!,
+      DrawsUpChimney(
+        true,
+        HasConnectorAt(BlockFacing.UP),
+        Api.World.BlockAccessor.GetBlock(_chimneyPos!),
+        IsLiquid,
+        _clientFlowRate
+      )
+    );
+
+  private void DisposeDrawLoop() {
+    if (_drawLoopTickId != 0) {
+      UnregisterGameTickListener(_drawLoopTickId);
+      _drawLoopTickId = 0;
+    }
+    _drawLoop?.Dispose();
   }
 
   /// <summary>Whether a run plays the lava-like bubble: a gas other than air above 1 atm.</summary>
@@ -147,12 +193,14 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
   public override void OnBlockRemoved() {
     if (_ambientTickId != 0)
       UnregisterGameTickListener(_ambientTickId);
+    DisposeDrawLoop();
     base.OnBlockRemoved();
   }
 
   public override void OnBlockUnloaded() {
     if (_ambientTickId != 0)
       UnregisterGameTickListener(_ambientTickId);
+    DisposeDrawLoop();
     base.OnBlockUnloaded();
   }
 
@@ -353,6 +401,9 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
   #region HUD
 
+  private static string FlowLine(string medium, string temperature) =>
+    Lang.Get("exlib:pipe-info-medium", medium, temperature);
+
   /// <summary>Appends the run's readout. The leaking line shows only while the run has open ends
   /// and holds air to lose, the condition under which <see cref="PipeNetwork"/> sprays leak particles; an empty open
   /// run shows none.</summary>
@@ -366,12 +417,9 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
     if (_openingsCount > 0 && _clientVolume > 0f)
       dsc.AppendLine(Lang.Get("exlib:pipe-info-leaking"));
 
-    // Reports throughput (L/s), not fill level.
     if (IsLiquid) {
       dsc.AppendLine(
-        Lang.Get(
-          "exlib:pipe-info-flow",
-          ExMeasure.FlowRate(_clientFlowRate),
+        FlowLine(
           Lang.Get("exlib:pipe-medium-water"),
           ExMeasure.Temperature(Temperature, "F1")
         )
@@ -386,9 +434,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
     } else if (_clientMaxVolume > 0 && (Medium.Length > 0 || _clientFlowRate > 0)) {
       // Gated on flow rate as well as the medium label.
       dsc.AppendLine(
-        Lang.Get(
-          "exlib:pipe-info-flow",
-          ExMeasure.FlowRate(_clientFlowRate),
+        FlowLine(
           Lang.Get(
             Medium.Length > 0
               ? "exlib:pipe-medium-" + Medium.ToLowerInvariant()

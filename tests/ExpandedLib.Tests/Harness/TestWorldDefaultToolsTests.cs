@@ -42,4 +42,20 @@ public class TestWorldDefaultToolsTests {
       c => c.Code.ToString().StartsWith(pattern[..^1]) && c.Tool == tool
     );
   }
+
+  // Fails when the default hammer and wrench lose their Offhand storage flag (257).
+  [Theory]
+  [InlineData("game:hammer-iron")]
+  [InlineData("game:wrench-iron")]
+  public void The_default_hammer_and_wrench_can_be_held_in_the_off_hand(
+    string code
+  ) {
+    using var world = new TestWorld();
+    TestPlayer player = world.Player();
+    var stack = new ItemStack(world.GetItem(new AssetLocation(code))!);
+
+    player.HoldOffHand(stack);
+
+    Assert.Same(stack, player.OffHandSlot.Itemstack);
+  }
 }

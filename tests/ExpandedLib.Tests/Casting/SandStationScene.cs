@@ -157,6 +157,8 @@ internal sealed class SandStationScene {
     string mould = "open",
     int share = 0,
     string? cavityJson = null,
+    string? core = null,
+    float exposure = 0f,
     params string[] stations
   ) {
     stations = stations.Length == 0 ? [Station] : stations;
@@ -172,7 +174,9 @@ internal sealed class SandStationScene {
     string stationJson = string.Join(
       ",",
       stations.Select(s =>
-        $$"""{ "size": "{{s}}", "shape": "test:casting/{{type}}", "pieces": {{pieces}}, "mould": "{{mould}}", "share": {{share}}, "cavity": [{{cavity}}] }"""
+        $$"""{ "size": "{{s}}", "shape": "test:casting/{{type}}", "pieces": {{pieces}}, "mould": "{{mould}}", "share": {{share}}, "exposure": {{exposure}}{{(
+          core == null ? "" : $", \"core\": \"{core}\""
+        )}}, "cavity": [{{cavity}}] }"""
       )
     );
     var attributes = JToken.Parse(

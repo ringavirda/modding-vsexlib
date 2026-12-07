@@ -45,6 +45,12 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private readonly Dictionary<IMpEnergyLink, bool> _built = [];
   private readonly HashSet<IMpEnergyLink> _catching = [];
   private readonly Dictionary<IMpEnergyLink, float> _catch = [];
+
+  // The torque, N*m at the input's own speed, each link released over its cap would have carried locked; held while it slips.
+  private readonly Dictionary<IMpEnergyLink, float> _demand = [];
+
+  // The share of its catch torque each catch cut down by MeetCatches carries in the store this step.
+  private readonly Dictionary<IMpEnergyLink, float> _met = [];
   private int _edgesSolved;
   private const int AngleSendTicks = 5;
   private const float AngleSendMoved = 0.02f;
@@ -52,7 +58,12 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private float[] _sentSpeed = [];
   private int _anchorTopology = -1;
   private float[] _drawn = [];
+  private IMpEnergyProducer?[] _producers = [];
+  private int[] _senses = [];
   private Dictionary<NodeKey, float> _drawnByKey = [];
+
+  // Each node's group momentum before BuildJoints last rebuilt the store, kg*m^2*rad/s, zero or more.
+  private Dictionary<NodeKey, float> _heldByKey = [];
   private int _sendTicks;
 
   /// <summary>Overrides <c>MpShaftFailure</c> for this run when set.</summary>
@@ -95,6 +106,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         DrawnSpeedRadS =
           Store.NodeSpeed(node) * (node < _drawn.Length ? _drawn[node] : 1f),
         Step = _steps,
+        AngleRad = Store.NodeAngle(node),
+        SettlingSpeedRadS = Store.NodeSettling(node),
       }
       : MpRunReading.None;
 
@@ -107,6 +120,16 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (key.Pos.Equals(pos))
         torque = MathF.Max(torque, Store.NodeTorque(node));
     return torque;
+  }
+
+  /// <summary>The speed of the cell at <paramref name="pos"/> after the last tick.</summary>
+  /// <param name="pos">The cell; its first node in the run counts.</param>
+  /// <returns>rad/s, signed, at the node's own speed (its run's reference speed times its gear ratio); 0 when the run holds no node of the cell.</returns>
+  public float NodeSpeedRadS(BlockPos pos) {
+    foreach (var (key, node) in Store.Nodes)
+      if (key.Pos.Equals(pos))
+        return Store.NodeSpeed(node);
+    return 0f;
   }
 
   /// <summary>The torque the link block at <paramref name="pos"/> carried from its input to its output after the last tick; while the link slips, the torque it slips at.</summary>
@@ -124,6 +147,17 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
         return MathF.Max(0f, SlipNm(link, SlipEnds(link).Delta));
     return 0f;
+  }
+
+  /// <summary>The torque a link with a port in the cell at <paramref name="pos"/> was asked to carry locked when it last started to slip over its <see cref="IMpEnergyLink.CapNm"/>; held until it stops slipping.</summary>
+  /// <param name="pos">The cell of a port of the link; of several such links slipping over their caps, the largest demand counts.</param>
+  /// <returns>N*m at the link's input node's own speed, above its cap; 0 when the run holds no such link, while it holds or is open, and while it slips for another reason than its cap: freewheeling, engaged with its sides apart, or refused by the run.</returns>
+  public float DemandNm(BlockPos pos) {
+    float demand = 0f;
+    foreach (var (link, nm) in _demand)
+      if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
+        demand = MathF.Max(demand, nm);
+    return demand;
   }
 
   private (float Inertia, float Momentum) PendingTotals() {
@@ -162,6 +196,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       MeetCatches(dt);
     }
     StepSplit(world, dt, MathF.Max(0f, hours));
+    Store.SolveSettling(DriveAt);
     TakeLines(world);
     AccrueStrain(world, MathF.Max(0f, hours));
     _clockS += dt;
@@ -169,15 +204,17 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     foreach (var (key, node) in Store.Nodes) {
       if (EntityOf(world, key.Pos) is not IMpEnergySegment segment)
         continue;
+      float torque =
+        Store.NodeResidualTorque(node) + Store.NodeDeclaredTorque(node);
       var reading = new MpSegmentReading(
-        Store.NodeTorque(node),
+        torque,
         segment.RatingNm,
         segment.Strain,
         Store.NodeSpeed(node),
         segment.Size
       );
-      if (_gate.TryAdmit(key, reading, _clockS))
-        segment.StoreReading(reading);
+      if (_gate.TryAdmit(key, reading, _clockS, out var admitted))
+        segment.StoreReading(admitted);
     }
     State = new MpShaftRunState(
       Store.GroupCount > 0 ? Store.Speed(0) : 0f,
@@ -234,8 +271,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (_anchors[g] is not { } least || AnchorOrder(key, least) < 0)
         _anchors[g] = key;
     }
-    _drawn = DrawnSenses(world);
-    KeepTurningDirection();
+    (_drawn, int[] parts) = DrawnSenses(world);
+    KeepDrawnSenses(parts);
     foreach (var (key, node) in Store.Nodes)
       EntityOf(world, key.Pos)
         ?.GetBehavior<BEBehaviorTurningParts>()
@@ -248,27 +285,32 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     _sendTicks = AngleSendTicks;
   }
 
-  // A run whose nodes were all re-signed by a new reference node (the least key changed) is turned back, so each part keeps its direction of turning; a run is read by its least node that was drawn before.
-  private void KeepTurningDirection() {
-    var seen = new bool[Store.GroupCount];
-    foreach (
-      var (key, node) in Store.Nodes.OrderBy(
-        n => n.Key,
-        Comparer<NodeKey>.Create(AnchorOrder)
-      )
-    ) {
-      int g = Store.GroupOf(node);
-      if (seen[g] || !_drawnByKey.TryGetValue(key, out float old))
+  // Each connected part keeps the drawn senses it had whatever its least key: they are negated when its reference node, the node drawn before whose group held the most momentum (the least such key on a tie), had the other sense. The store is not touched.
+  private void KeepDrawnSenses(int[] parts) {
+    var reference = new Dictionary<int, (float Held, NodeKey Key, int Node)>();
+    foreach (var (key, node) in Store.Nodes) {
+      if (!_drawnByKey.ContainsKey(key))
         continue;
-      seen[g] = true;
-      if (old * _drawn[node] < 0f)
-        Store.Reverse(g);
+      float held = _heldByKey.GetValueOrDefault(key);
+      if (
+        !reference.TryGetValue(parts[node], out var best)
+        || held > best.Held
+        || (held == best.Held && AnchorOrder(key, best.Key) < 0)
+      )
+        reference[parts[node]] = (held, key, node);
     }
+    var flipped = reference
+      .Where(r => _drawnByKey[r.Value.Key] * _drawn[r.Value.Node] < 0f)
+      .Select(r => r.Key)
+      .ToHashSet();
+    for (int n = 0; n < _drawn.Length; n++)
+      if (flipped.Contains(parts[n]))
+        _drawn[n] = -_drawn[n];
     _drawnByKey = Store.Nodes.ToDictionary(n => n.Key, n => _drawn[n.Value]);
   }
 
-  // The drawn sense of each node in the built layout, by a walk over every joint and every link in any state from the least key of each connected component; the first sense a node is reached with stands, and no run's split or a link's state changes it.
-  private float[] DrawnSenses(IBlockAccessor world) {
+  // The drawn sense of each node in the built layout, by a walk over every joint and every link in any state from the least key of each connected component, and the component each node is in, named by its root's index; the first sense a node is reached with stands, and no run's split or a link's state changes it.
+  private (float[] Drawn, int[] Parts) DrawnSenses(IBlockAccessor world) {
     var keys = new NodeKey[Store.NodeCount];
     foreach (var (key, node) in Store.Nodes)
       keys[node] = key;
@@ -291,6 +333,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         around[to].Add((from, null, null));
       }
     var drawn = new float[keys.Length];
+    var parts = new int[keys.Length];
     var queue = new Queue<int>();
     var order = Comparer<NodeKey>.Create(AnchorOrder);
     foreach (
@@ -302,6 +345,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       queue.Enqueue(root);
       while (queue.Count > 0) {
         int node = queue.Dequeue();
+        parts[node] = root;
         foreach (
           var (far, own, theirs) in around[node]
             .OrderBy(j => keys[j.Far], order)
@@ -319,7 +363,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     for (int n = 0; n < drawn.Length; n++)
       if (drawn[n] == 0f)
         drawn[n] = 1f;
-    return drawn;
+    return (drawn, parts);
   }
 
   private static int SenseAcross(
@@ -351,9 +395,19 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     return order != 0 ? order : a.Slot.CompareTo(b.Slot);
   }
 
+  // The drive torque of a node at node speed v, as SetDrive stores it for the node's producer and applied sense.
+  private float DriveAt(int node, float v) =>
+    node < _producers.Length && _producers[node] is { } producer
+      ? _senses[node] * MathF.Max(0f, producer.DriveTorque(_senses[node] * v))
+      : 0f;
+
   private void SetNodeData(IBlockAccessor world) {
     if (_anchorTopology != Store.Topology)
       RefreshAnchors(world);
+    if (_producers.Length != Store.NodeCount) {
+      _producers = new IMpEnergyProducer?[Store.NodeCount];
+      _senses = new int[Store.NodeCount];
+    }
     foreach (var (edge, link) in _links) {
       int output = Store.IndexOf(link.To);
       float ratio = Store.RatioOf(output);
@@ -388,6 +442,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       int sense = (producer?.DriveSense ?? 1) < 0 ? -1 : 1;
       if (_drawn[node] < 0f)
         sense = -sense;
+      _producers[node] = producer;
+      _senses[node] = sense;
       Store.SetDrive(
         node,
         producer?.DriveTorque(sense * w) ?? 0f,
@@ -399,8 +455,18 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         consumer?.LoadTorque(w) ?? 0f,
         consumer?.LoadSlope(w) ?? 0f
       );
+      if (consumer is IMpEnergyMeanLoad mean)
+        Store.SetMeanLoad(node, mean.MeanLoadTorque(w));
+      var declared =
+        consumer as IMpEnergyReadingLoad
+        ?? be?.Behaviors?.OfType<IMpEnergyReadingLoad>().FirstOrDefault();
+      if (declared != null)
+        Store.SetReadingLoad(node, declared.ReadingTorqueNm);
+      else
+        Store.ClearReadingLoad(node);
       Store.SetSlip(node, 0f);
     }
+    _met.Clear();
     foreach (var (link, heading) in _slipping)
       AddLinkSlip(Store, link, heading, 1f);
   }
@@ -441,7 +507,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       float left = GapIn(free, link);
       if (left * gap <= 0f || left == carried)
         continue;
-      AddLinkSlip(Store, link, heading, left / (left - carried) - 1f);
+      float share = left / (left - carried);
+      AddLinkSlip(Store, link, heading, share - 1f);
+      _met[link] = share;
     }
   }
 
@@ -491,12 +559,15 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         MathF.Sign(carried)
         * MathF.Sign(ratio)
         * (int)DrawnOf(trial.IndexOf(link.From));
-      if (
-        !link.Freewheels(heading)
-        && MathF.Abs(carried / ratio) <= link.CapNm * 1.0001f
-      )
+      float demand = MathF.Abs(carried / ratio);
+      bool freewheels = link.Freewheels(heading);
+      if (!freewheels && demand <= link.CapNm * 1.0001f)
         continue;
       _slipping[link] = heading;
+      if (freewheels)
+        _demand.Remove(link);
+      else
+        _demand[link] = demand;
       released = true;
     }
     return released;
@@ -523,6 +594,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       _edgesSolved = Store.EdgeCount;
       AdvanceLinks(part, hours * part / dt, before);
       _slipping.Remove(link);
+      _demand.Remove(link);
       _catching.Add(link);
       _jointsStale = true;
       left -= part;
@@ -573,7 +645,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (before.TryGetValue(link, out float start)) {
         var (input, output, delta) = SlipEnds(link);
         power =
-          SlipNm(link, start) * (MathF.Abs(start) + MathF.Abs(delta)) / 2f;
+          SlipNm(link, start)
+          * _met.GetValueOrDefault(link, 1f)
+          * (MathF.Abs(start) + MathF.Abs(delta))
+          / 2f;
         float scale = MathF.Max(
           MathF.Abs(Store.NodeSpeed(input)),
           MathF.Abs(Store.NodeSpeed(output) * link.Ratio)
@@ -589,6 +664,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           )
         ) {
           _slipping.Remove(link);
+          _demand.Remove(link);
           _catch.Remove(link);
           _catching.Add(link);
           _jointsStale = true;
@@ -604,6 +680,19 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         Store.Nodes.TryGetValue(link.From, out int from) ? OwnSpeed(from) : 0f
       );
       link.Advance(dt, hours, power);
+      if (!_slipping.ContainsKey(link) && _built[link])
+        foreach (var (edge, edgeLink) in _links)
+          if (edgeLink == link && edge < _edgesSolved) {
+            int input = Store.IndexOf(link.From);
+            float ratio = Store.RatioOf(Store.IndexOf(link.To));
+            float inputRatio = Store.RatioOf(input);
+            if (ratio != 0f && inputRatio != 0f) {
+              float carried = Store.EdgeTorque(edge);
+              float flow = carried * Store.NodeSpeed(input) / inputRatio;
+              link.Carried(MathF.Abs(carried / ratio), flow >= 0f, hours);
+            }
+            break;
+          }
       if (failure && link.WornOut) {
         link.Break();
         _jointsStale = true;
@@ -672,6 +761,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (fresh)
         coupling.Carried = true;
       _slipping.Remove(link);
+      _demand.Remove(link);
       _catch.Remove(link);
       _jointsStale = true;
     }
@@ -885,8 +975,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           apart.Add(link.To);
         }
     foreach (var link in _slipping.Keys.ToList())
-      if (!_built.TryGetValue(link, out bool engaged) || !engaged)
+      if (!_built.TryGetValue(link, out bool engaged) || !engaged) {
         _slipping.Remove(link);
+        _demand.Remove(link);
+      }
     foreach (var link in _catch.Keys.ToList())
       if (!_built.ContainsKey(link))
         _catch.Remove(link);
@@ -921,6 +1013,16 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         _catch.Remove(refused.Link);
       }
     rebuilt.Settle(apart);
+    float[] held =
+    [
+      .. Enumerable
+        .Range(0, Store.GroupCount)
+        .Select(g => MathF.Abs(Store.ReflectedInertia(g) * Store.Speed(g))),
+    ];
+    _heldByKey = Store.Nodes.ToDictionary(
+      n => n.Key,
+      n => held[Store.GroupOf(n.Value)]
+    );
     Store = rebuilt;
     _edgesSolved = 0;
     _links.Clear();
@@ -1056,6 +1158,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   public override void OnMerge(BlockNetwork other, IBlockAccessor world) {
     var run = (MpShaftNetwork)other;
     Store.Take(run.Store, run.Store.Nodes.Keys.ToHashSet());
+    foreach (var (key, drawn) in run._drawnByKey)
+      _drawnByKey[key] = drawn;
     RestoreState(new MpShaftRunState(run._pendingSpeed, run._pendingInertia));
     foreach (var (key, saved) in run._pending)
       RestoreState(key, saved);
@@ -1072,6 +1176,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   ) {
     var run = (MpShaftNetwork)original;
     Store.Take(run.Store, fragmentKeys);
+    foreach (var (key, drawn) in run._drawnByKey)
+      if (fragmentKeys.Contains(key))
+        _drawnByKey[key] = drawn;
     foreach (var (key, saved) in run._pending)
       if (fragmentKeys.Contains(key))
         _pending[key] = saved;
@@ -1087,6 +1194,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     if (source is not MpShaftNetwork run)
       return;
     Store = run.Store;
+    foreach (var (key, drawn) in run._drawnByKey)
+      _drawnByKey[key] = drawn;
     foreach (var (key, saved) in run._pending)
       RestoreState(key, saved);
     RestoreState(new MpShaftRunState(run._pendingSpeed, run._pendingInertia));

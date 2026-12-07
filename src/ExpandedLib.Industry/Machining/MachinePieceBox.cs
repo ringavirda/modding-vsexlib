@@ -12,6 +12,9 @@ internal static class MachinePieceBox {
     Cuboidf?
   > Cache = new();
 
+  /// <summary>Empties the cache; the shapes it was read from belong to the world being left.</summary>
+  internal static void Reset() => Cache.Clear();
+
   /// <summary>The box of the piece <paramref name="item"/> mounted at <paramref name="anchor"/>, cached per item
   /// code, anchor and override.</summary>
   /// <param name="item">Domain-qualified item code of the piece.</param>

@@ -69,12 +69,14 @@ public class ItemDomainMetalPlateTests {
     var registry = new RecipeRegistrySystem();
     registry.StartPre(world.Api);
     world.Mods.Register(registry);
+    var ingredient = new CraftingRecipeIngredient {
+      Type = EnumItemClass.Item,
+      Code = ingot.Code,
+    };
+    ingredient.ResolvedItemStack = new ItemStack(ingot);
     registry.SmithingRecipes.Add(
       new SmithingRecipe {
-        Ingredient = new CraftingRecipeIngredient {
-          Type = EnumItemClass.Item,
-          Code = ingot.Code,
-        },
+        Ingredient = ingredient,
         Output = new JsonItemStack { ResolvedItemstack = new ItemStack(pin) },
       }
     );

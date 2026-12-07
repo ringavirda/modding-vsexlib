@@ -84,6 +84,7 @@ public class ExWorldStateTests {
     ["ExpandedLib.Catalogues.CraftSequenceLoader.StepKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.CraftSequenceLoader.ByproductKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.CraftSequenceLoader.ToolKeys"] = SchemaKeys,
+    ["ExpandedLib.Catalogues.CraftSequenceLoader.PlaceKeys"] = SchemaKeys,
     ["ExpandedLib.Machines.CraftSequenceGate._machine"] =
       "the machine a station's match is marked with, set and restored around that match",
     ["ExpandedLib.Machines.CraftSequenceGate._diagram"] =
@@ -111,6 +112,8 @@ public class ExWorldStateTests {
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
     ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
     ["ExpandedLib.Recording.PlacingProjections.Tables"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecorderTreeDiff.ClockLeaves"] =
+      "the clock leaf names a recording diff skips, constants no world changes",
     ["ExpandedLib.DevTools.RecorderMotion.Readers"] =
       "how to read the animation util of a block entity type, a pure function of the type",
     ["ExpandedLib.DevTools.RecorderCrash.threadCaught"] =

@@ -120,7 +120,8 @@ public partial class BlockStructureFiller
   public MechanicalNetwork? GetNetwork(IWorldAccessor world, BlockPos pos) =>
     MpBehaviorAt(world.BlockAccessor, pos)?.Network;
 
-  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag.
+  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag or "attachFaces" letters,
+  // and then only on a face its collision boxes cover whole.
   public override bool CanAttachBlockAt(
     IBlockAccessor blockAccessor,
     Block block,
@@ -130,17 +131,33 @@ public partial class BlockStructureFiller
   ) {
     if (
       blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller be
-      && be.AllowAttach
+      && be.AttachesAt(blockFace)
     )
-      return base.CanAttachBlockAt(
-        blockAccessor,
-        block,
-        pos,
-        blockFace,
-        attachmentArea
-      );
+      return FillerFaces.Covers(
+          GetCollisionBoxes(blockAccessor, pos),
+          blockFace
+        )
+        && base.CanAttachBlockAt(
+          blockAccessor,
+          block,
+          pos,
+          blockFace,
+          attachmentArea
+        );
     return false;
   }
+
+  // A face is solid where the cell's collision boxes cover it whole; the static SideSolid stays true on every face.
+  public override bool SideIsSolid(BlockPos pos, int faceIndex) =>
+    api?.World.BlockAccessor is { } accessor
+      ? SideIsSolid(accessor, pos, faceIndex)
+      : base.SideIsSolid(pos, faceIndex);
+
+  public override bool SideIsSolid(
+    IBlockAccessor blockAccess,
+    BlockPos pos,
+    int faceIndex
+  ) => FillerFaces.Solid(blockAccess, pos, BlockFacing.ALLFACES[faceIndex]);
 
   // A cell answers from its row on the principal's definition; a row-less cell or an orphan falls back
   // to the boxes saved on the BE (selected as their bounds), then to the definition's box.
@@ -155,6 +172,19 @@ public partial class BlockStructureFiller
       ? boxes
       : base.GetCollisionBoxes(blockAccessor, pos);
   }
+
+  public override Cuboidf[] GetParticleCollisionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) =>
+    ControlBoxes.TryFillerParticles(
+      blockAccessor,
+      pos,
+      blockAccessor.GetBlockEntity(pos) as BlockEntityStructureFiller,
+      out var boxes
+    )
+      ? boxes
+      : base.GetParticleCollisionBoxes(blockAccessor, pos);
 
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
@@ -212,6 +242,30 @@ public partial class BlockStructureFiller
     return base.GetResistance(blockAccessor, pos);
   }
 
+  /// <summary>The light this cell emits: the answer of a principal that implements
+  /// <see cref="IFillerLightSource"/>, otherwise this block's own light.</summary>
+  /// <param name="blockAccessor">Accessor the cell and its principal are read through.</param>
+  /// <param name="pos">Position of the filler cell; null for an inventory or item render, which has no
+  /// principal and gets the base light.</param>
+  /// <param name="stack">The item stack being lit, or null.</param>
+  /// <returns>The principal's HSV for this cell, or the base HSV when there is no position, no
+  /// principal or a principal without the contract.</returns>
+  public override byte[] GetLightHsv(
+    IBlockAccessor blockAccessor,
+    BlockPos? pos,
+    ItemStack? stack = null
+  ) {
+    if (
+      pos != null
+      && blockAccessor.GetBlockEntity(pos)
+        is BlockEntityStructureFiller { Principal: { } pp }
+      && blockAccessor.GetBlock(pp) is { Id: not 0 } pb
+      && pb is IFillerLightSource source
+    )
+      return source.GetFillerLightHsv(blockAccessor, pp, pos, stack);
+    return base.GetLightHsv(blockAccessor, pos, stack);
+  }
+
   /// <summary>Resolves the principal position and block; false when orphaned.</summary>
   private bool TryGetPrincipal(
     IWorldAccessor world,
@@ -262,6 +316,34 @@ public partial class BlockStructureFiller
       && own.TakesHeldBlock(world, player, cell);
   }
 
+  /// <summary>The pose the host of the cell aimed at gives the held block through
+  /// <see cref="IFillerInteractionTarget.ParkedPose"/>.</summary>
+  /// <param name="world">World the cell is in.</param>
+  /// <param name="player">Player holding the stack.</param>
+  /// <param name="aimed">The selection the player looks at.</param>
+  /// <returns>The pose with its refusal. Null when the cell holds neither a filler with a resolvable principal nor a target block, or the
+  /// host gives no pose.</returns>
+  internal static (Block Placed, BlockPos Cell, string? Refusal)? ParkedPoseAt(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection aimed
+  ) {
+    Block block = world.BlockAccessor.GetBlock(aimed.Position);
+    if (
+      block is BlockStructureFiller filler
+      && filler.TryGetPrincipal(
+        world,
+        aimed.Position,
+        out _,
+        out Block principal
+      )
+    )
+      block = principal;
+    return block is IFillerInteractionTarget target
+      ? target.ParkedPose(world, player, aimed)
+      : null;
+  }
+
   /// <summary>Whether the principal at <paramref name="principalPos"/> is a construction whose next stage
   /// names no tool and takes the player's held block.</summary>
   private static bool ConstructionTakesHeld(
@@ -291,9 +373,8 @@ public partial class BlockStructureFiller
     IPlayer byPlayer,
     BlockSelection blockSel
   ) {
-    // A held placeable block skips the forward, except a liquid container, a flame (a block with
-    // BlockBehaviorCanIgnite), a block the principal says it takes at this cell (TakesHeldBlock) and a
-    // block the principal's next construction stage takes.
+    // A held placeable block skips the forward, except a liquid container, a flame, a block the
+    // principal takes here (TakesHeldBlock) and one its next construction stage takes.
     ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
     bool placingBlock =
       held?.Block != null && held.Collectible is not BlockLiquidContainerBase;
@@ -323,11 +404,11 @@ public partial class BlockStructureFiller
         return true;
     }
 
-    // Unhandled, allowAttach cell: let the engine do its normal placement.
+    // Unhandled, attach face: let the engine do its normal placement.
     if (
       world.BlockAccessor.GetBlockEntity(blockSel.Position)
         is BlockEntityStructureFiller be
-      && be.AllowAttach
+      && be.AttachesAt(blockSel.Face)
     )
       return false;
 
@@ -590,6 +671,12 @@ public partial class BlockStructureFiller
     if (!TryGetPrincipal(world, pos, out var pp, out var pb))
       return base.GetPlacedBlockInfo(world, pos, forPlayer);
     return pb.GetPlacedBlockInfo(world, pp, forPlayer);
+  }
+
+  public override string GetPlacedBlockName(IWorldAccessor world, BlockPos pos) {
+    if (!TryGetPrincipal(world, pos, out var pp, out var pb))
+      return base.GetPlacedBlockName(world, pos);
+    return pb.GetPlacedBlockName(world, pp);
   }
 
   public override WorldInteraction[] GetPlacedBlockInteractionHelp(

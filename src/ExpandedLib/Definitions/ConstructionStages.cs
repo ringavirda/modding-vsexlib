@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using Newtonsoft.Json.Linq;
 
@@ -10,6 +11,7 @@ namespace ExpandedLib.Definitions;
 public sealed class ConstructionStages {
   private readonly JArray _stages = new();
   private readonly HashSet<string> _stored = new(StringComparer.Ordinal);
+  private readonly List<string> _placed = [];
   private float? _brokenDropsRatio;
   private string[]? _brokenDropsLost;
   private bool? _gatesProduction;
@@ -35,6 +37,17 @@ public sealed class ConstructionStages {
         )
           _stored.Add(key);
     _stages.Add(built);
+    return this;
+  }
+
+  /// <summary>Declares <paramref name="key"/> as a variant the placement stores through
+  /// <see cref="Blocks.ExRightClickConstructable.StoreVariant"/>, so every stage may take it as
+  /// <c>{key}</c> and the stage check reads it as stored before stage 1. Writes the top-level
+  /// <c>placedKeys</c>.</summary>
+  /// <param name="key">The stored key, such as <c>brick</c>.</param>
+  public ConstructionStages PlacedKey(string key) {
+    _placed.Add(key);
+    _stored.Add(key);
     return this;
   }
 
@@ -76,6 +89,8 @@ public sealed class ConstructionStages {
 
   internal JObject Build() {
     var properties = new JObject { ["stages"] = _stages };
+    if (_placed.Count > 0)
+      properties["placedKeys"] = new JArray(_placed);
     if (_brokenDropsRatio.HasValue)
       properties["brokenDropsRatio"] = _brokenDropsRatio.Value;
     if (_brokenDropsLost != null)
@@ -128,6 +143,13 @@ public sealed class ConstructionStage {
   /// stage 0, is refused when it loads. Sets <c>optional</c>.</summary>
   public ConstructionStage Optional() {
     _stage["optional"] = true;
+    return this;
+  }
+
+  /// <summary>Makes this stage the one whose payment turns the host's latched ports live; see
+  /// <see cref="ExConstructionStage.OpensPorts"/>. Sets <c>opensPorts</c>.</summary>
+  public ConstructionStage OpensPorts() {
+    _stage["opensPorts"] = true;
     return this;
   }
 
@@ -223,6 +245,52 @@ public sealed class ConstructionStage {
     _requireStacks.Add(ingredient);
     _stage["requireStacks"] = _requireStacks;
     return this;
+  }
+
+  /// <summary>Requires <paramref name="quantity"/> of one ingredient any one of
+  /// <paramref name="codes"/> pays, across item families. The paid code is stored whole under
+  /// <paramref name="storeAs"/> for the refund; see <see cref="AnyOfCode"/> for the JSON
+  /// form.</summary>
+  /// <param name="codes">The alternatives, each with its domain; see <see cref="AnyOfCode"/>.</param>
+  /// <param name="quantity">Items needed, 1 or more.</param>
+  /// <param name="name">The lang key or text that names the ingredient in help and lists.</param>
+  /// <param name="type"><c>item</c> or <c>block</c>, the class of every alternative.</param>
+  /// <param name="storeAs">The key the paid code is stored under. A key must be stored by one
+  /// stage only, so each any-of ingredient of a construction needs its own; null names it from the
+  /// stage and ingredient position.</param>
+  public ConstructionStage RequireAnyOf(
+    string[] codes,
+    int quantity,
+    string? name = null,
+    string type = "item",
+    string? storeAs = null
+  ) =>
+    Require(
+      AnyOfCode(codes),
+      quantity,
+      name,
+      type,
+      storeAs: storeAs ?? $"anyof{_index ?? 0}_{_requireStacks?.Count ?? 0}"
+    );
+
+  /// <summary>The ingredient <c>code</c> that matches any one of <paramref name="codes"/>: vanilla's
+  /// regex form, <c>@</c> then a pattern over the whole code with its domain. A JSON ingredient
+  /// writes the same <c>@(game:a|game:b-.*)</c> and carries a <c>storeAs</c>.</summary>
+  /// <param name="codes">The alternatives, each <c>domain:path</c>; a <c>*</c> in a path spans any
+  /// text and every other character is literal.</param>
+  /// <exception cref="ArgumentException"><paramref name="codes"/> is empty.</exception>
+  public static string AnyOfCode(params string[] codes) {
+    if (codes.Length == 0)
+      throw new ArgumentException(
+        "An any-of ingredient needs a code.",
+        nameof(codes)
+      );
+    return "@("
+      + string.Join(
+        "|",
+        codes.Select(c => Regex.Escape(c).Replace(@"\*", ".*"))
+      )
+      + ")";
   }
 
   /// <summary>Requires iron or steel metal plate: of the metal an earlier paid stage stored, or
