@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Industry.Casting;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
@@ -369,6 +370,63 @@ public class SandStationTests : IDisposable {
 
     Assert.Equal("exlib-sandstation-toohot", scene.LastError);
     Assert.Empty(scene.Harvested);
+  }
+
+  // Fails when the gate is not enforced for a gated metal, or an ungated metal shakes out above its hardened threshold.
+  [Theory]
+  [InlineData(true, 750f, false)]
+  [InlineData(true, 701f, false)]
+  [InlineData(true, 650f, true)]
+  [InlineData(false, 650f, false)]
+  [InlineData(false, 250f, true)]
+  public void A_casting_is_shaken_out_at_the_gate_of_a_gated_metal_and_at_hardened_otherwise(
+    bool gated,
+    float temperature,
+    bool shakenOut
+  ) {
+    MetalRegistry.Register(
+      new MetalDef {
+        Code = "bronze",
+        MoltenItem = SandStationScene.Metal,
+        ShakeoutAtGate = gated,
+      }
+    );
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", units: 40));
+    scene.Pour(40, temperature);
+
+    scene.Interact(null);
+
+    if (shakenOut) {
+      Assert.Null(scene.LastError);
+      Assert.Contains(
+        scene.Harvested,
+        s => s.Collectible.Code.ToString() == SandStationScene.PartCode
+      );
+    } else {
+      Assert.Equal("exlib-sandstation-toohot", scene.LastError);
+      Assert.Empty(scene.Harvested);
+    }
+  }
+
+  // Fails when the station does not hand the pattern's exposure to its cell as sand contact, or keeps it after the
+  // shake-out.
+  [Fact]
+  public void The_cell_cools_at_the_rate_of_the_pressed_pattern_in_sand() {
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", units: 40, exposure: 2f));
+
+    float rate = ExpandedLib.Industry.Molten.MoltenCooling.Rate(
+      2f,
+      ExpandedLib.Industry.Molten.CoolingContact.Sand
+    );
+    Assert.Equal(rate, scene.Molten.CooldownSpeed, 3);
+    Assert.Equal(2f * 6.67f * 9f, scene.Molten.CooldownSpeed, 1);
+
+    scene.Pour(40, 250f);
+    scene.Interact(null);
+
+    Assert.Equal(ExlibValues.MoltenCooldownDefault, scene.Molten.CooldownSpeed);
   }
 
   // Fails when AfterShakeOut returns Empty, or the pieces yield is not the batch count.

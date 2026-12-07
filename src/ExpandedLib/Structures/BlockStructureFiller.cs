@@ -673,6 +673,12 @@ public partial class BlockStructureFiller
     return pb.GetPlacedBlockInfo(world, pp, forPlayer);
   }
 
+  public override string GetPlacedBlockName(IWorldAccessor world, BlockPos pos) {
+    if (!TryGetPrincipal(world, pos, out var pp, out var pb))
+      return base.GetPlacedBlockName(world, pos);
+    return pb.GetPlacedBlockName(world, pp);
+  }
+
   public override WorldInteraction[] GetPlacedBlockInteractionHelp(
     IWorldAccessor world,
     BlockSelection selection,
