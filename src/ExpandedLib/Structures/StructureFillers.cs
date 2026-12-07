@@ -170,7 +170,13 @@ public static class StructureFillers {
   /// takes precedence (an empty array reads as an empty array: no collision), else a single
   /// <c>collisionBox</c>, else null (the full cube).
   /// </summary>
-  internal static Cuboidf[]? ReadBoxes(JsonObject entry) {
+  internal static Cuboidf[]? ReadBoxes(JsonObject entry) =>
+    ReadBoxes(entry, out _);
+
+  /// <summary>As <see cref="ReadBoxes(JsonObject)"/>, also giving the <c>stage</c> and <c>until</c> span of
+  /// each box, index for index; null when every box stands at every stage.</summary>
+  internal static Cuboidf[]? ReadBoxes(JsonObject entry, out StageSpan[]? spans) {
+    spans = null;
     if (entry["collisionBoxes"].Exists) {
       var nodes = entry["collisionBoxes"].AsArray();
       if (nodes == null)
@@ -178,15 +184,21 @@ public static class StructureFillers {
       if (nodes.Length == 0)
         return [];
       var boxes = new List<Cuboidf>(nodes.Length);
+      var read = new List<StageSpan>(nodes.Length);
       foreach (var node in nodes)
-        if (node.AsObject<Cuboidf>() is { } box)
+        if (node.AsObject<Cuboidf>() is { } box) {
           boxes.Add(box);
+          read.Add(CellBoxes.SpanOf(node));
+        }
+      spans = CellBoxes.Staged([.. read]);
       return boxes.Count > 0 ? [.. boxes] : null;
     }
-    if (entry["collisionBox"].Exists)
-      return entry["collisionBox"].AsObject<Cuboidf>() is { } box
-        ? [box]
-        : null;
+    if (entry["collisionBox"].Exists) {
+      if (entry["collisionBox"].AsObject<Cuboidf>() is not { } single)
+        return null;
+      spans = CellBoxes.Staged([CellBoxes.SpanOf(entry["collisionBox"])]);
+      return [single];
+    }
     return null;
   }
 
