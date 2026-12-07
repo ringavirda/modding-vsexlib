@@ -9,7 +9,9 @@ using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.GameContent.Mechanics;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -49,6 +51,10 @@ public class DriveLawTests
     world.RegisterClass("test-summed", typeof(Summed));
     world.RegisterClass("test-some", typeof(Some));
     world.RegisterClass("test-throws", typeof(Throws));
+    world.RegisterClass("test-axle", typeof(AxleAtAngle));
+    world.RegisterClass("test-axle-offset", typeof(AxleOffset));
+    world.RegisterClass("test-axle-unreversed", typeof(AxleUnreversed));
+    world.RegisterClass("test-axle-across", typeof(AxleAcross));
   }
 
   private static ExBlockDef Beam(string code, string entityClass) =>
@@ -172,6 +178,171 @@ public class DriveLawTests
     Assert.Contains(law.Findings, f => f.StartsWith("jointed:broken "));
     Assert.Equal(0, law.Cases);
   }
+
+  #region Vanilla network
+
+  private static BlockLaws.Law RunAxle(string entityClass)
+  {
+    ExBlockDef def = ExBlockDef
+      .Create("jointed", entityClass)
+      .Shape("jointed:axle")
+      .EntityClass(entityClass)
+      .EntityBehavior("Animatable");
+    using TestWorld world = BlockLaws.Stand([def], Exlib, Prepare);
+    return DriveLaw.Run(world, "jointed");
+  }
+
+  // Fails when the law skips a block drawn from a vanilla network, or judges its shaft against a turn other than
+  // the device's AngleRad about its AxisSign.
+  [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
+  public void A_shaft_drawn_at_its_devices_angle_is_a_case_and_passes()
+  {
+    BlockLaws.Law law = RunAxle("test-axle");
+
+    Assert.Empty(law.Findings);
+    Assert.Equal(1, law.Blocks);
+    Assert.Equal(1, law.Cases);
+  }
+
+  // Fails when the law drops a shaft that turns off the axle vanilla draws by a constant.
+  [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
+  public void A_shaft_drawn_at_a_constant_offset_is_a_finding()
+  {
+    BlockLaws.Law law = RunAxle("test-axle-offset");
+
+    Assert.Contains(
+      law.Findings,
+      f =>
+        f.StartsWith(
+          "jointed:test-axle-offset draws its shaft at the east end of (0,0,0) 0.3 rad off the axle vanilla "
+            + "draws there, propagating along its axis"
+        )
+    );
+  }
+
+  // Fails when the law walks one propagation direction only.
+  [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
+  public void A_shaft_that_ignores_the_devices_reversal_is_a_finding_against_its_axis()
+  {
+    BlockLaws.Law law = RunAxle("test-axle-unreversed");
+
+    Assert.Contains(
+      law.Findings,
+      f => f.Contains("propagating against its axis")
+    );
+  }
+
+  // Fails when the law passes over a device cell where no shaft turns about the device's axis.
+  [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
+  public void A_device_whose_axis_no_shaft_turns_about_is_a_finding()
+  {
+    BlockLaws.Law law = RunAxle("test-axle-across");
+
+    Assert.Equal(
+      [
+        "jointed:test-axle-across draws no shaft turning about the axis at either end of (0,0,0), where "
+          + "vanilla couples an axle",
+      ],
+      law.Findings
+    );
+    Assert.Equal(0, law.Cases);
+  }
+
+  /// <summary>A vanilla device on the x axis whose turn the network sets; never joins a power manager or leaves one.</summary>
+  private sealed class Device : BEBehaviorMPBase
+  {
+    public Device(BlockEntity be, int[] axis)
+      : base(be) => AxisSign = axis;
+
+    public override void Initialize(ICoreAPI api, JsonObject properties) { }
+
+    public override void OnBlockRemoved() { }
+
+    public override void OnBlockUnloaded() { }
+
+    public override float GetResistance() => 0f;
+
+    public MechanicalNetwork? Turning => Network;
+  }
+
+  /// <summary>Draws its axle turned about x by <see cref="Turn"/> each frame.</summary>
+  private abstract class Axle : BlockEntity, IRenderer
+  {
+    private ConstructedAnimator? _animator;
+
+    protected Axle(int[] axis) => Behaviors.Add(new Device(this, axis));
+
+    protected Axle()
+      : this([1, 0, 0]) { }
+
+    public double RenderOrder => 0.0;
+
+    public int RenderRange => 24;
+
+    protected Device Shaft => GetBehavior<Device>();
+
+    public override void Initialize(ICoreAPI api)
+    {
+      base.Initialize(api);
+      if (api is not ICoreClientAPI capi)
+        return;
+      _animator = new ConstructedAnimator(this) { JointElements = ["axle"] };
+      _animator.Initialize(Hold);
+      capi.Event.RegisterRenderer(this, EnumRenderStage.Before, "test-axle");
+    }
+
+    private void Hold() =>
+      _animator?.Pose(util =>
+        util.StartAnimation(
+          new AnimationMetaData
+          {
+            Animation = "open",
+            Code = "open",
+            AnimationSpeed = 0f,
+          }.Init()
+        )
+      );
+
+    public void OnRenderFrame(float dt, EnumRenderStage stage)
+    {
+      if (_animator?.AnimUtil?.animator?.GetPosebyName("axle") is { } axle)
+        axle.degOffX = (float)(Turn() * GameMath.RAD2DEG);
+    }
+
+    /// <summary>The axle's turn about x this frame, in rad.</summary>
+    protected abstract double Turn();
+
+    public void Dispose() { }
+  }
+
+  private sealed class AxleAtAngle : Axle
+  {
+    protected override double Turn() => Shaft.AngleRad;
+  }
+
+  private sealed class AxleOffset : Axle
+  {
+    protected override double Turn() => Shaft.AngleRad + 0.3;
+  }
+
+  private sealed class AxleUnreversed : Axle
+  {
+    protected override double Turn() => Shaft.Turning?.AngleRad ?? 0;
+  }
+
+  private sealed class AxleAcross : Axle
+  {
+    public AxleAcross()
+      : base([0, 0, 1]) { }
+
+    protected override double Turn() => Shaft.AngleRad;
+  }
+
+  #endregion
 
   private abstract class Driven : BlockEntity, IRenderer
   {
