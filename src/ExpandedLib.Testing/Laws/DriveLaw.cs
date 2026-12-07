@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using ExpandedLib.Blocks;
+using ExpandedLib.Definitions;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Structures;
@@ -43,18 +45,57 @@ public static class DriveLaw
     (0.6f, 1f / 90f, 25),
   ];
 
+  /// <summary>Stands a world holding every variant of <paramref name="defs"/>' blocks and items, beside the
+  /// vanilla blocktypes and itemtypes the hand laws load, and runs
+  /// <see cref="Run(TestWorld, string, System.Func{Block, IEnumerable{FacingLaw.State}}?)"/> over it.</summary>
+  /// <param name="domain">The domain whose blocks are walked; other domains' definitions stand beside them.</param>
+  /// <param name="defs">Block and item definitions; others, and exlib's filler, are skipped.</param>
+  /// <param name="assemblies">Where the definitions' classes live, exlib's included.</param>
+  /// <param name="prepare">Registers on the world the network types, mod systems and items the blocks need,
+  /// before any is defined; the "mpshaft" network among them.</param>
+  /// <param name="states">The states each block's entity is walked in beside built; null or an empty sequence
+  /// for none.</param>
+  /// <returns>As the overload over a world, with <see cref="BlockLaws.Law.Elapsed"/> set.</returns>
+  /// <exception cref="InvalidOperationException">No game install resolves.</exception>
+  public static BlockLaws.Law Run(
+    string domain,
+    IEnumerable<IExDef> defs,
+    IReadOnlyList<Assembly> assemblies,
+    Action<TestWorld>? prepare,
+    System.Func<Block, IEnumerable<FacingLaw.State>>? states
+  )
+  {
+    IExDef[] given = [.. defs];
+    using TestWorld world = BlockLaws.Stand(
+      given.OfType<ExBlockDef>(),
+      assemblies,
+      prepare,
+      given.OfType<ExItemDef>()
+    );
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    return Run(world, domain, states) with { Elapsed = clock.Elapsed };
+  }
+
   /// <summary>Walks each variant of each block of <paramref name="domain"/> whose entity carries
-  /// <see cref="BEBehaviorTurningParts"/>: placed on a solid stand-in, built to its last construction stage,
-  /// each "mpshaft" node of its cells named as a run of its own, then judged as
-  /// <see cref="DriveLaw"/> says on client twins.</summary>
-  /// <remarks>A variant whose animator draws no element from its run is no case; a blocktype counts when one of
-  /// its variants is a case. A walk that throws or logs a warning is a finding.</remarks>
+  /// <see cref="BEBehaviorTurningParts"/>, each on a solid stand-in of its own, built to its last construction
+  /// stage: as built, then in each of <paramref name="states"/>; each "mpshaft" node of its cells named as a run
+  /// of its own, then judged as <see cref="DriveLaw"/> says on client twins.</summary>
+  /// <remarks>A walk whose animator draws no element from its run is no case; a blocktype counts when one of its
+  /// variants' walks is a case. A placement, state or walk that throws or logs a warning or an error is a finding.
+  /// A finding of a state's walk names the state after the code.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged, with the "mpshaft" network
   /// registered (<see cref="BlockLaws.Run"/> stands one), able to read the blocks' shapes.</param>
   /// <param name="domain">The domain whose blocks are walked.</param>
-  /// <returns>The law's blocktypes, variants walked and findings, each keyed by the variant's code.</returns>
+  /// <param name="states">The states each block's entity is walked in beside built, asked once per variant whose
+  /// entity carries <see cref="BEBehaviorTurningParts"/>; null for none.</param>
+  /// <returns>The law's blocktypes, walks that found a driven element and findings, each keyed by the variant's
+  /// code.</returns>
   /// <exception cref="InvalidOperationException">No game install resolves.</exception>
-  public static BlockLaws.Law Run(TestWorld world, string domain)
+  public static BlockLaws.Law Run(
+    TestWorld world,
+    string domain,
+    System.Func<Block, IEnumerable<FacingLaw.State>>? states = null
+  )
   {
     MpRunAngles.For(world.ClientApi);
     Block solid = BlockLaws.Solid(world);
@@ -71,58 +112,73 @@ public static class DriveLaw
       {
         if (block is BlockStructureFiller || InteractionLaw.Unplaceable(block))
           continue;
-        BlockLaws.EntityCase? step = InteractionLaw.StandUp(
-          world,
-          block,
-          sites.Next(),
-          solid,
-          null,
-          null
-        );
-        if (step?.Entity is not { } entity)
-          continue;
-        if (entity.GetBehavior<BEBehaviorTurningParts>() is not { } turning)
-          break;
         string code = block.Code.ToString();
-        int logged = world.Log.Entries.Count;
-        try
+        bool turns = false;
+        void Walk(string key, FacingLaw.State? state)
         {
+          int logged = world.Log.Entries.Count;
+          BlockLaws.EntityCase? step = InteractionLaw.StandUp(
+            world,
+            block,
+            sites.Next(),
+            solid,
+            null,
+            findings
+          );
           if (
-            entity.GetBehavior<ExRightClickConstructable>() is { } construction
-            && !construction.IsComplete
+            step?.Entity is { } entity
+            && entity.GetBehavior<BEBehaviorTurningParts>() is { } turning
           )
-            StructureBreaks.Pay(
-              world,
-              step.At,
-              block,
-              construction,
-              construction.Construction.Stages.Length - 1,
-              StructureBreaks.Payment.CreativeWithCtrl,
-              []
-            );
-          NameRuns(world, step.At, turning);
-          Walked walked = Judge(world, entity, code);
-          if (walked.Elements.Count > 0)
           {
-            driven = true;
-            cases++;
-            findings.AddRange(walked.Findings);
+            turns = true;
+            try
+            {
+              if (
+                entity.GetBehavior<ExRightClickConstructable>()
+                  is { } construction
+                && !construction.IsComplete
+              )
+                StructureBreaks.Pay(
+                  world,
+                  step.At,
+                  block,
+                  construction,
+                  construction.Construction.Stages.Length - 1,
+                  StructureBreaks.Payment.CreativeWithCtrl,
+                  []
+                );
+              state?.Set(world, entity);
+              NameRuns(world, step.At, turning);
+              Walked walked = Judge(world, entity, key);
+              if (walked.Elements.Count > 0)
+              {
+                driven = true;
+                cases++;
+                findings.AddRange(walked.Findings);
+              }
+            }
+            catch (Exception e)
+            {
+              findings.Add($"{key} threw {BlockLaws.Describe(e)}");
+            }
+          }
+          foreach (
+            (EnumLogType kind, string message) in world
+              .Log.Entries.Skip(logged)
+              .ToList()
+          )
+          {
+            world.Log.Expect(kind, message);
+            if (kind is EnumLogType.Warning or EnumLogType.Error)
+              findings.Add($"{key} logged {kind}: {message}");
           }
         }
-        catch (Exception e)
-        {
-          findings.Add($"{code} threw {BlockLaws.Describe(e)}");
-        }
-        foreach (
-          (EnumLogType kind, string message) in world
-            .Log.Entries.Skip(logged)
-            .ToList()
-        )
-        {
-          world.Log.Expect(kind, message);
-          if (kind is EnumLogType.Warning or EnumLogType.Error)
-            findings.Add($"{code} logged {kind}: {message}");
-        }
+
+        Walk(code, null);
+        if (!turns)
+          continue;
+        foreach (FacingLaw.State state in states?.Invoke(block) ?? [])
+          Walk($"{code} {state.Name}", state);
       }
       if (driven)
         blocks++;

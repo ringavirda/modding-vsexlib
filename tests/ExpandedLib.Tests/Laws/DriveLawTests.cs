@@ -5,6 +5,7 @@ using ExpandedLib.Blocks;
 using ExpandedLib.Definitions;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -27,6 +28,44 @@ public class DriveLawTests
   );
 
   private static readonly BlockPos Here = new(0, 64, 0);
+
+  private static readonly System.Reflection.Assembly[] Exlib =
+  [
+    typeof(BlockStructureFiller).Assembly,
+  ];
+
+  private static readonly FacingLaw.State RunNamed = new(
+    "with its run named",
+    (_, entity) =>
+      entity
+        .GetBehavior<BEBehaviorTurningParts>()
+        .SetRun(0, new NodeKey(entity.Pos, 0), 1f)
+  );
+
+  private static void Prepare(TestWorld world)
+  {
+    world.ClientAssets("jointed", Fixtures);
+    world.RegisterClass("test-absolute", typeof(Absolute));
+    world.RegisterClass("test-summed", typeof(Summed));
+    world.RegisterClass("test-some", typeof(Some));
+    world.RegisterClass("test-throws", typeof(Throws));
+  }
+
+  private static ExBlockDef Beam(string code, string entityClass) =>
+    ExBlockDef
+      .Create("jointed", code)
+      .Shape("jointed:beam")
+      .EntityClass(entityClass)
+      .EntityBehavior("ClipActions");
+
+  private static BlockLaws.Law Run(
+    ExBlockDef def,
+    params FacingLaw.State[] states
+  )
+  {
+    using TestWorld world = BlockLaws.Stand([def], Exlib, Prepare);
+    return DriveLaw.Run(world, "jointed", _ => states);
+  }
 
   private static DriveLaw.Walked Walk(string entityClass)
   {
@@ -53,6 +92,7 @@ public class DriveLawTests
 
   // Fails when the law counts an element that moves while the run turns as idle.
   [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
   public void An_arm_posed_at_its_runs_angle_is_driven_and_passes()
   {
     DriveLaw.Walked walked = Walk("test-absolute");
@@ -63,6 +103,7 @@ public class DriveLawTests
 
   // Fails when the law compares the walked twin with itself.
   [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
   public void An_arm_posed_at_the_turns_it_has_summed_is_a_finding()
   {
     DriveLaw.Walked walked = Walk("test-summed");
@@ -77,6 +118,7 @@ public class DriveLawTests
   // Fails when the law compares the walked twin with itself, or StepTwinFrame fires a stage's renderers by
   // registration and not by RenderOrder.
   [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
   public void An_arm_posed_before_its_run_advances_is_a_finding()
   {
     DriveLaw.Walked walked = Walk("test-early");
@@ -85,6 +127,50 @@ public class DriveLawTests
       walked.Findings,
       f => f.StartsWith("jointed:test-early draws arm off its run's angle")
     );
+  }
+
+  // Fails when the law stops walking the states its caller names, or walks them with the built walk's key.
+  [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
+  public void An_arm_driven_only_in_a_state_the_caller_names_is_walked_in_it()
+  {
+    BlockLaws.Law law = Run(Beam("named", "test-summed"), RunNamed);
+
+    Assert.Equal(1, law.Blocks);
+    Assert.Equal(1, law.Cases);
+    Assert.Contains(
+      law.Findings,
+      f =>
+        f.StartsWith(
+          "jointed:named with its run named draws arm off its run's angle"
+        )
+    );
+  }
+
+  // Fails when a variant whose entity carries no turning parts ends the walk of its blocktype's later variants.
+  [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
+  public void A_turning_variant_after_a_plain_one_is_walked()
+  {
+    BlockLaws.Law law = Run(
+      Beam("pair", "test-some").VariantGroup("kind", "plain", "turning"),
+      RunNamed
+    );
+
+    Assert.Empty(law.Findings);
+    Assert.Equal(1, law.Blocks);
+    Assert.Equal(1, law.Cases);
+  }
+
+  // Fails when the law drops the faults of a placement that throws.
+  [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
+  public void A_block_whose_placement_throws_is_a_finding()
+  {
+    BlockLaws.Law law = Run(Beam("broken", "test-throws"), RunNamed);
+
+    Assert.Contains(law.Findings, f => f.StartsWith("jointed:broken "));
+    Assert.Equal(0, law.Cases);
   }
 
   private abstract class Driven : BlockEntity, IRenderer
@@ -158,6 +244,25 @@ public class DriveLawTests
       _last = angle;
       return _turned;
     }
+  }
+
+  /// <summary>Carries no turning parts on a "plain" variant.</summary>
+  private sealed class Some : Driven
+  {
+    public override void Initialize(ICoreAPI api)
+    {
+      if (api.World.BlockAccessor.GetBlock(Pos).Variant["kind"] == "plain")
+        Behaviors.Remove(GetBehavior<BEBehaviorTurningParts>());
+      base.Initialize(api);
+    }
+
+    protected override double Pose() => Angle;
+  }
+
+  private sealed class Throws : BlockEntity
+  {
+    public override void Initialize(ICoreAPI api) =>
+      throw new System.InvalidOperationException("no stand");
   }
 
   private sealed class Early : Driven
