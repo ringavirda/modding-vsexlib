@@ -588,6 +588,55 @@ public class SandStationLogicTests {
     Assert.False(SandStationLogic.HeadStands(null, pressed, amount));
   }
 
+  // Fails when the feed surface stays drawn once the pressed pieces are full, or is drawn with no metal or no share.
+  [Theory]
+  [InlineData(10, 2, 10, true)]
+  [InlineData(0, 2, 10, false)]
+  [InlineData(40, 2, 10, false)]
+  [InlineData(80, 2, 10, false)]
+  [InlineData(10, 2, 0, false)]
+  public void The_feed_surface_shows_only_while_the_pieces_fill(
+    int amount,
+    int pressed,
+    int share,
+    bool shown
+  ) {
+    var spec = new MoldSpec(
+      1,
+      "testflask",
+      "test:casting/x",
+      2,
+      40,
+      [],
+      default,
+      new JsonItemStack { Code = null! },
+      0f,
+      Share: share
+    );
+
+    Assert.Equal(shown, SandStationLogic.FeedFilling(spec, pressed, amount));
+    Assert.False(SandStationLogic.FeedFilling(null, pressed, amount));
+  }
+
+  // Fails when a band reads another's word: the cooling band (over the hardened threshold, under the melting point)
+  // reads liquid, or hardened wins over the temperature.
+  [Theory]
+  [InlineData(1200f, 1200f, false, "exlib:metalstate-liquid")]
+  [InlineData(1074f, 1200f, false, "exlib:metalstate-set")]
+  [InlineData(500f, 1200f, false, "exlib:metalstate-set")]
+  [InlineData(300f, 1200f, true, "exlib:metalstate-hardened")]
+  public void A_casting_reads_liquid_set_or_hardened(
+    float temperature,
+    float meltingPoint,
+    bool hardened,
+    string key
+  ) {
+    Assert.Equal(
+      key,
+      SandStationLogic.MetalStateKey(temperature, meltingPoint, hardened)
+    );
+  }
+
   #region Cold shut
 
   private static IReadOnlyList<int[]> ThreeChain =>

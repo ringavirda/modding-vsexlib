@@ -853,9 +853,9 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   private ItemStack? CellMetal() => MetalStack(Cell?.CellMetalType);
 
-  /// <summary>Whether the feed's metal surface is drawn; the head standing in the runner box by default.</summary>
+  /// <summary>Whether the feed's metal surface is drawn; while the pour fills the pressed pieces by default, and not once they are full.</summary>
   protected internal virtual bool FeedShown =>
-    SandStationLogic.HeadStands(Spec, Pressed, Cell?.CellAmount ?? 0);
+    SandStationLogic.FeedFilling(Spec, Pressed, Cell?.CellAmount ?? 0);
 
   /// <summary>How far the metal has run along each runner box's feed surfaces, 0 to 1: the surfaces fill one after another in <see cref="FeedSurfacesOf"/> order. 1 while <see cref="FeedShown"/> and 0 otherwise by default.</summary>
   protected internal virtual float FeedFill => FeedShown ? 1f : 0f;
@@ -1051,9 +1051,13 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         cell.CellAmount,
         cell.MaxUnitCapacity,
         Lang.Get(
-          cell.IsHardened
-            ? "exlib:metalstate-hardened"
-            : "exlib:metalstate-liquid"
+          SandStationLogic.MetalStateKey(
+            cell.CellTemperature,
+            MetalStack(cell.CellMetalType) is { } stack
+              ? MoltenMetal.MeltingPointOf(Api.World, stack)
+              : 0f,
+            cell.IsHardened
+          )
         ),
         ExMeasure.Temperature(cell.CellTemperature)
       )

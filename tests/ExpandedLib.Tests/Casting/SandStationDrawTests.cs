@@ -441,21 +441,27 @@ public class SandStationDrawTests : IDisposable {
     Assert.Equal([12, 4], meshes.Select(m => m.VerticesCount));
   }
 
-  // Fails when the feed surface shows without the head standing in the runner box.
+  // Fails when the feed surface shows with no metal in the pieces or stays drawn once they are full, the head included.
   [Fact]
-  public void The_feed_surface_shows_only_while_the_head_stands() {
+  public void The_feed_surface_shows_only_while_the_pieces_fill() {
     var (scene, client) = Impressed(share: 10, make: () => new FeedStation());
-    scene.Pour(100, 1300f);
     scene.Entity.Initialize(client.Api);
     MoltenSurfaceRenderer feed = Assert.IsType<MoltenSurfaceRenderer>(
       client.Renderers[^1]
     );
     Assert.Equal(0f, feed.FillRatio);
 
+    scene.Pour(40, 1300f);
+    ReflectionHelpers.Invoke(scene.Entity, "UpdateFeedRenderer");
+    Assert.Equal(1f, feed.FillRatio);
+
+    scene.Pour(60, 1300f);
+    ReflectionHelpers.Invoke(scene.Entity, "UpdateFeedRenderer");
+    Assert.Equal(0f, feed.FillRatio);
+
     scene.Pour(5, 1300f);
     ReflectionHelpers.Invoke(scene.Entity, "UpdateFeedRenderer");
-
-    Assert.Equal(1f, feed.FillRatio);
+    Assert.Equal(0f, feed.FillRatio);
   }
 
   // Fails when removing the block leaves its renderers registered.
