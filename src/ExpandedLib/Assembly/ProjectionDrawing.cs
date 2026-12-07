@@ -74,6 +74,31 @@ internal sealed class ProjectionDrawing(ICoreClientAPI capi) : IDisposable {
     render.GlToggleBlend(false);
   }
 
+  /// <summary>Draws <paramref name="mesh"/> unlit and unculled in the flat white texture tinted <paramref name="color"/>, with the origin at (<paramref name="x"/>, <paramref name="y"/>, <paramref name="z"/>) from the camera; restores blend, depth mask and culling.</summary>
+  /// <param name="shader">The shader <see cref="Begin"/> returned.</param>
+  /// <param name="color">A <see cref="ProjectionColors"/> colour.</param>
+  internal void DrawFlat(
+    IStandardShaderProgram shader,
+    MeshRef mesh,
+    int color,
+    double x,
+    double y,
+    double z
+  ) {
+    IRenderAPI render = capi.Render;
+    shader.NormalShaded = 0;
+    shader.RgbaTint = ProjectionColors.Tint(color);
+    shader.ModelMatrix = _model.Identity().Translate(x, y, z).Values;
+    shader.BindTexture2D("tex", White().TextureId, 0);
+    render.GlDisableCullFace();
+    render.GlToggleBlend(true);
+    render.GLDepthMask(false);
+    render.RenderMesh(mesh);
+    render.GLDepthMask(true);
+    render.GlToggleBlend(false);
+    render.GlEnableCullFace();
+  }
+
   /// <summary>The uploaded mesh of <paramref name="block"/> as <see cref="HandAssemblyClient.GhostMesh"/> builds it, kept by block id until <see cref="Dispose"/>.</summary>
   internal MultiTextureMeshRef Ghost(Block block) {
     if (!_ghosts.TryGetValue(block.Id, out MultiTextureMeshRef? uploaded))
