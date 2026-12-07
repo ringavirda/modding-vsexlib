@@ -263,9 +263,12 @@ internal sealed class HandAssemblyControl {
       else
         SendFix(world, player);
     } else if (FitAt != null) {
-      if (FitRefusal != null)
-        _refuse(FitRefusal, []);
-      else if (!sneak && !HandAssemblyGate.IsCreative(player)) {
+      if (FitRefusal != null) {
+        (string code, string[] args) = HandAssemblyServer.SplitFailure(
+          FitRefusal
+        );
+        _refuse(code, args);
+      } else if (!sneak && !HandAssemblyGate.IsCreative(player)) {
         if (
           !HandAssemblyServer.HoldsTool(
             player.Entity.LeftHandItemSlot,

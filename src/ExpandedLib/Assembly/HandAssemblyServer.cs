@@ -841,7 +841,7 @@ internal static class HandAssemblyServer {
 
     string failure = "";
     if (!aim.Target.Fit(world, cell, player, heldSlot, ref failure))
-      return Refusal(string.IsNullOrEmpty(failure) ? NoFit : failure);
+      return FitRefusal(string.IsNullOrEmpty(failure) ? NoFit : failure);
 
     ItemStack? spent =
       cost > 0 ? ExCarried.Take(player, spec.Fastener, cost) : null;
@@ -929,7 +929,7 @@ internal static class HandAssemblyServer {
         ref failure
       )
     )
-      return Refusal(string.IsNullOrEmpty(failure) ? NoFit : failure);
+      return FitRefusal(string.IsNullOrEmpty(failure) ? NoFit : failure);
 
     var spent = new List<ItemStack>();
     if (!creative) {
@@ -1169,6 +1169,19 @@ internal static class HandAssemblyServer {
       HandAssemblySpec.Of(part)!
     );
     return true;
+  }
+
+  /// <summary>Splits a fit failure into its code and the arguments of its line: a target may append them to the code, each after a <c>|</c>.</summary>
+  /// <param name="failure">The failure a fit target gave.</param>
+  internal static (string Code, string[] Args) SplitFailure(string failure) {
+    string[] parts = failure.Split('|');
+    return (parts[0], parts[1..]);
+  }
+
+  /// <summary>The refusal of a fit target's failure, with the arguments it appended to its code.</summary>
+  internal static AssemblyResult FitRefusal(string failure) {
+    (string code, string[] args) = SplitFailure(failure);
+    return Refusal(code, args);
   }
 
   /// <summary>The line-and-arguments of a refusal; the client formats <c>game:placefailure-</c> and the code with the arguments.</summary>
