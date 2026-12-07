@@ -95,8 +95,7 @@ public static class DriveLaw
   /// <see cref="DriveLaw"/> says on client twins.</summary>
   /// <remarks>A port is the empty cell beside a centre crossing of an "mpshaft" node that leads out of the structure;
   /// with no shaft each node of its cells is a run of its own. A walk whose animator draws no element from its run
-  /// is no case. A placement, state or walk that throws or logs a warning or an error is a finding, and a state's
-  /// findings name the state after the code.</remarks>
+  /// is no case. A placement, state or walk that throws or logs a warning or an error is a finding.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged, with the "mpshaft" network
   /// registered (<see cref="BlockLaws.Run"/> stands one), able to read the blocks' shapes.</param>
   /// <param name="domain">The domain whose blocks are walked.</param>
