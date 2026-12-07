@@ -248,6 +248,14 @@ public static class BlockLaws {
           OnStood(Stand(all, assemblies, prepare), w => InfoLaw.Run(w, domain))
       ),
       (
+        StatusLaw.Name,
+        () =>
+          OnStood(
+            Stand(all, assemblies, prepare),
+            w => StatusLaw.Run(w, domain)
+          )
+      ),
+      (
         ReloadLaw.Name,
         () =>
           OnStood(
@@ -733,6 +741,20 @@ public static class BlockLaws {
         () => entity.GetBlockInfo(player, text)
       )
         ? text.ToString()
+        : null;
+    }
+
+    /// <summary>The text <see cref="Block.GetPlacedBlockInfo"/> gives <paramref name="player"/> at
+    /// <see cref="At"/>, or null when it throws or logs; the step is never a fault, since
+    /// <see cref="Info"/> judges the entity's read.</summary>
+    internal string? Placed(IPlayer player, string when) {
+      string? text = null;
+      return Step(
+        $"placed info {when}",
+        false,
+        () => text = Block.GetPlacedBlockInfo(_world.World, At, player)
+      )
+        ? text
         : null;
     }
 

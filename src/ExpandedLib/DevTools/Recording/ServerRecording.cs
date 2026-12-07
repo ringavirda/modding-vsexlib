@@ -800,7 +800,7 @@ internal sealed class ServerRecording
     using var scope = new WorkScope(this);
     ownSincePass.Add(Absolute(pos));
     Touch(pos);
-    trees?.Rebaseline(Absolute(pos));
+    List<JObject>? changes = trees?.Rebaseline(Absolute(pos));
     var entry = Entry("action");
     entry["step"] = step;
     entry["selection"] = Selection(sel);
@@ -809,6 +809,8 @@ internal sealed class ServerRecording
       ["block"] = api.World.BlockAccessor.GetBlock(pos).Code.ToString(),
     };
     result.Merge(RecorderTrees.Read(api.World.BlockAccessor, pos));
+    if (changes is { Count: > 0 })
+      result["changes"] = new JArray(changes);
     result["networks"] = RecorderNetworks.At(api, pos, sessions);
     entry["result"] = result;
     entry["held"] = HeldHands();
