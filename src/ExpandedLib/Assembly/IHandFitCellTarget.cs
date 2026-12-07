@@ -52,7 +52,7 @@ public interface IHandFitCellTarget : IHandFitTakeOff {
   /// <param name="principal">The principal's cell.</param>
   /// <param name="at">The cell aimed and the hit in it; with several candidate places on one megablock, the one it points at is the one meant.</param>
   /// <param name="held">The stack in the player's main hand; never null, count at least 1.</param>
-  /// <param name="failureCode">The placement failure code the player is shown, without the <c>game:placefailure-</c> prefix. With a null result it names why the item does not fit at the point. With a plan it refuses the fit: the ghost is shown in the refused colour with the code, and the fit is never made. Null when the fit is accepted.</param>
+  /// <param name="failureCode">The placement failure code the player is shown, without the <c>game:placefailure-</c> prefix, with the arguments of its line, if any, each appended after a <c>|</c>. With a null result it names why the item does not fit at the point. With a plan it refuses the fit: the ghost is shown in the refused colour with the code, and the fit is never made. Null when the fit is accepted.</param>
   /// <returns>The plan; null when the held item does not fit at the point and no ghost is shown.</returns>
   HandFitPlan? Plan(
     IBlockAccessor accessor,
@@ -83,7 +83,7 @@ public interface IHandFitCellTarget : IHandFitTakeOff {
   /// <param name="at">The cell aimed and the hit in it.</param>
   /// <param name="player">The fitting player.</param>
   /// <param name="held">The slot of the main hand.</param>
-  /// <param name="failureCode">When the result is false, the placement failure code the player is shown, without the <c>game:placefailure-</c> prefix.</param>
+  /// <param name="failureCode">When the result is false, the placement failure code the player is shown, without the <c>game:placefailure-</c> prefix, with the arguments of its line, if any, each appended after a <c>|</c>.</param>
   /// <returns>True when the fit was made; false, with nothing changed, when it was refused.</returns>
   bool Fit(
     IWorldAccessor world,
