@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ExpandedLib.Definitions;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -244,14 +245,16 @@ public static class ObtainabilityCheck {
         _codes[block].Add(code.ToString());
     }
 
-    // A single * narrowed by allowed states matches exactly those states' codes; the allowed
-    // states of a code with several are not read.
+    // @( starts a regex over the whole code, domain included. A single * narrowed by allowed
+    // states matches exactly those states' codes; a code with several is not read.
     internal bool Makes(
       bool isBlock,
       string code,
       string[]? allowed,
       string[]? skipped
     ) {
+      if (code.StartsWith("@(", StringComparison.Ordinal))
+        return MakesAnyOf(isBlock, code);
       if (allowed != null && code.Count(c => c == '*') == 1)
         return allowed
           .Where(s => skipped?.Contains(s) != true)
@@ -272,6 +275,22 @@ public static class ObtainabilityCheck {
           WildcardUtil.Match(target, c)
           && (skipped == null || !WildcardUtil.Match(target, c, skipped))
         );
+    }
+
+    private bool MakesAnyOf(bool isBlock, string code) {
+      string body = code.EndsWith(')') ? code[2..^1] : code[2..];
+      Regex whole;
+      try {
+        whole = new Regex($"^(?:{body})$", RegexOptions.CultureInvariant);
+      } catch (ArgumentException) {
+        return false;
+      }
+      if (_codes[isBlock].Any(c => whole.IsMatch(c)))
+        return true;
+      var alternatives = body.Split('|')
+        .Select(a => Regex.Unescape(a).Replace(".*", "*"))
+        .ToHashSet(StringComparer.Ordinal);
+      return _patterns[isBlock].Any(p => alternatives.Contains(p.ToString()));
     }
 
     private static readonly char[] Wild = ['*', '@', '{'];
