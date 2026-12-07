@@ -1,0 +1,12 @@
+{
+  "code": "deeprake",
+  "class": "Item",
+  "shape": {
+    "base": "viewsdepth:item/deeprake"
+  },
+  "attributes": {
+    "itemViews": {
+      "kind": "longtool"
+    }
+  }
+}
