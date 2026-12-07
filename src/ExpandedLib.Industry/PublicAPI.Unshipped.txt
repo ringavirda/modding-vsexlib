@@ -1040,6 +1040,21 @@ ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.get -> float[]?
 ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.init -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySense
 ExpandedLib.Industry.MechanicalPower.IMpEnergySense.SenseAt(byte slot, Vintagestory.API.MathTools.BlockFacing! face) -> int
+
+ExpandedLib.Industry.Machining.MachiningJob.Across.get -> float?
+ExpandedLib.Industry.Machining.MachiningJob.Across.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Cuts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningCut!>!
+ExpandedLib.Industry.Machining.MachiningJob.Cuts.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Length.get -> float?
+ExpandedLib.Industry.Machining.MachiningJob.Length.init -> void
+ExpandedLib.Industry.Machining.MachiningCut
+ExpandedLib.Industry.Machining.MachiningCut.From.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.From.init -> void
+ExpandedLib.Industry.Machining.MachiningCut.MachiningCut(float From, float To, float Radius) -> void
+ExpandedLib.Industry.Machining.MachiningCut.Radius.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.Radius.init -> void
+ExpandedLib.Industry.Machining.MachiningCut.To.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.To.init -> void
 ExpandedLib.Industry.MechanicalPower.BeltAim
 ExpandedLib.Industry.MechanicalPower.BeltAim.Held.get -> Vintagestory.API.MathTools.BlockPos!
 ExpandedLib.Industry.MechanicalPower.BeltAim.Held.init -> void
