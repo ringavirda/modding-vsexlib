@@ -124,10 +124,24 @@ public class ExCoursePreviewTests {
     var rig = new Rig("test:preview-" + Guid.NewGuid());
 
     rig.Drive(rig.Held, rig.Aim(1));
+    rig.Player.Hold(new ItemStack(rig.Other));
     rig.Drive(rig.Other, rig.Aim(1));
 
     Assert.Equal(2, rig.Computes);
     Assert.Equal(2, rig.Pushes().Count);
+  }
+
+  // Fails when Drive tints for an item that is not in the active hotbar slot (an off-hand item's held tick).
+  [Fact]
+  public void An_item_outside_the_active_slot_draws_no_tint() {
+    var rig = new Rig("test:preview-" + Guid.NewGuid());
+    rig.Drive(rig.Aim(1));
+    rig.Player.Hold(new ItemStack(rig.Other));
+
+    rig.Drive(rig.Held, rig.Aim(2));
+
+    Assert.Equal(1, rig.Computes);
+    Assert.Empty(rig.Pushes().Last().Positions);
   }
 
   // Fails when a null selection leaves the tint up.
