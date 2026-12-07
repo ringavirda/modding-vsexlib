@@ -60,6 +60,7 @@ public class BlockLawsTests {
     world.RegisterClass("test-infologs", typeof(LogsItsInfo));
     world.RegisterClass("test-statuspos", typeof(PrintsItsPosition));
     world.RegisterClass("test-statustext", typeof(PrintsItsText));
+    world.RegisterClass("test-statusrammed", typeof(PrintsWhenRammed));
     world.RegisterClass("test-statuslines6", typeof(PrintsLines6));
     world.RegisterClass("test-statuslines7", typeof(PrintsLines7));
     world.RegisterClass("test-forgets", typeof(ForgetsItsCount));
@@ -1054,6 +1055,8 @@ public class BlockLawsTests {
   [InlineData("Charged: light it", true)]
   [InlineData("- add more fuel", true)]
   [InlineData("Use the tongs", true)]
+  [InlineData("Ram sand into the station", true)]
+  [InlineData("Sand rammed", false)]
   [InlineData("Click the face", true)]
   [InlineData("Press sneak to fit", true)]
   [InlineData("Feed it (hold)", false)]
@@ -1067,6 +1070,21 @@ public class BlockLawsTests {
     Assert.Equal(
       named ? [$"test:reads fresh prints an instruction: {text}"] : [],
       Fresh(Reads(text))
+    );
+  }
+
+  // Fails when the law never reads an entity with its sand rammed, or the rammed read is not judged.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_station_that_instructs_once_its_sand_is_rammed_is_named() {
+    BlockLaws.Law law = StatusLaw.Run(
+      Stand(Entity("rammed", "test-statusrammed")),
+      "test"
+    );
+
+    Assert.Equal(
+      ["test:rammed rammed prints an instruction: Press the pattern in"],
+      law.Findings
     );
   }
 
@@ -2785,6 +2803,26 @@ public class BlockLawsTests {
       foreach (string line in Block.Attributes["info"].AsString("").Split('\n'))
         dsc.AppendLine(line);
     }
+  }
+
+  private sealed class PrintsWhenRammed : BlockEntity {
+    private int _sand;
+
+    public override void ToTreeAttributes(ITreeAttribute tree) {
+      base.ToTreeAttributes(tree);
+      tree.SetInt("cc_sand", _sand);
+    }
+
+    public override void FromTreeAttributes(
+      ITreeAttribute tree,
+      IWorldAccessor worldAccessForResolve
+    ) {
+      base.FromTreeAttributes(tree, worldAccessForResolve);
+      _sand = tree.GetInt("cc_sand");
+    }
+
+    public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) =>
+      dsc.AppendLine(_sand == 2 ? "Press the pattern in" : "No sand rammed");
   }
 
   private class PrintsLines6 : BlockEntity {

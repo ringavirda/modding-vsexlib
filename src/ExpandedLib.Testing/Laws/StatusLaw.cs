@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Checks;
+using ExpandedLib.Industry.Casting;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 
@@ -25,6 +26,10 @@ public static partial class StatusLaw {
   /// lines of its construction stages included.</summary>
   [CheckHelper("the width Run holds a state's lines to")]
   public const int MaxWidth = 60;
+
+  // The tree key a sand station persists its sand level under, and the level of fully rammed sand.
+  private const string RammedSandKey = "cc_sand";
+  private const int RammedSandLevel = (int)SandStationLevel.Full;
 
   // Lang keys whose line states what the player set or a reading, not what the block takes.
   private static readonly string[] TakesKeys =
@@ -49,6 +54,7 @@ public static partial class StatusLaw {
     "pour",
     "press",
     "put",
+    "ram",
     "reheat",
     "remove",
     "right-click",
@@ -77,7 +83,8 @@ public static partial class StatusLaw {
   /// <summary>Places every variant of each block of <paramref name="domain"/> at a fresh cell of
   /// <paramref name="world"/> as <see cref="InfoLaw.Run"/> does and reads its
   /// <see cref="Block.GetPlacedBlockInfo"/> for a test player: fresh, and for a block with an
-  /// entity class also after 5 s of entity time and after <see cref="TestWorld.Reload"/>.</summary>
+  /// entity class also after 5 s of entity time, after <see cref="TestWorld.Reload"/> and, for an entity that
+  /// persists a sand level, with its sand rammed full.</summary>
   /// <remarks>A finding is a coordinate triple, the block's <c>blockdesc-</c> text, more than
   /// <see cref="MaxLines"/> lines (construction stage lines not counted), a line over
   /// <see cref="MaxWidth"/> visible characters (construction lines counted), or a non-construction
@@ -121,6 +128,12 @@ public static partial class StatusLaw {
           continue;
         if (step.Placed(player, "reloaded") is { } reloaded)
           Judge(world, block, step, "reloaded", reloaded, findings, false);
+        if (
+          !step.SetPersistedInt(RammedSandKey, RammedSandLevel, judged: false)
+        )
+          continue;
+        if (step.Placed(player, "rammed") is { } rammed)
+          Judge(world, block, step, "rammed", rammed, findings, false);
       }
     }
     return new BlockLaws.Law(Name, blocks, cases, findings);
