@@ -492,10 +492,26 @@ public class MegablockPreviewTests {
   private static (
     System.Collections.Generic.IReadOnlyList<BlockPos> Clear,
     System.Collections.Generic.IReadOnlyList<BlockPos> Refuse
-  ) FootprintOf(Block held, TestWorld world) =>
+  ) FootprintFor(
+    Block held,
+    TestWorld world,
+    IPlayer player,
+    BlockSelection selection
+  ) =>
     CollectibleBehaviorMegablockPreview.Footprint(
       world.World,
       held,
+      player,
+      selection
+    );
+
+  private static (
+    System.Collections.Generic.IReadOnlyList<BlockPos> Clear,
+    System.Collections.Generic.IReadOnlyList<BlockPos> Refuse
+  ) FootprintOf(Block held, TestWorld world) =>
+    FootprintFor(
+      held,
+      world,
       world.Player().Player,
       new BlockSelection {
         Position = Origin.Copy(),
@@ -610,11 +626,11 @@ public class MegablockPreviewTests {
       Face = BlockFacing.UP,
       HitPosition = new Vec3d(0.5, 1, 0.5),
     };
-    Assert.Empty(FootprintOf(held, world).Clear);
+    Assert.Empty(FootprintFor(held, world, player.Player, selection).Clear);
 
-    player.Sneaking = true;
+    player.Entity.Controls.ShiftKey = true;
 
-    Assert.NotEmpty(FootprintOf(held, world).Clear);
+    Assert.NotEmpty(FootprintFor(held, world, player.Player, selection).Clear);
     Assert.NotNull(
       CollectibleBehaviorMegablockPreview.Aim(
         world.World,
