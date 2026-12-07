@@ -493,7 +493,10 @@ public static partial class HelpLaw
   private static Vec3i Offset(BlockPos principal, BlockPos cell) =>
     new(cell.X - principal.X, cell.Y - principal.Y, cell.Z - principal.Z);
 
-  private static (bool Taken, bool Changed)? OnFresh(
+  /// <summary>Runs <paramref name="act"/> on a structure of <paramref name="block"/> built afresh,
+  /// aimed at <paramref name="box"/>'s <paramref name="face"/> side moved to the fresh structure,
+  /// with the fresh structure's cells; null when the structure could not be built.</summary>
+  internal static (bool Taken, bool Changed)? OnFresh(
     TestWorld world,
     TestPlayer player,
     Block solid,
