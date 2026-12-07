@@ -392,7 +392,8 @@ public class StageSoundLawTests
         world
           .BlockAccessor.GetBlockEntity(blockSel.Position)
           ?.GetBehavior<ExRightClickConstructable>()
-          ?.Construction.CurrentCompletedStage ?? -1;
+          ?.Construction.CurrentCompletedStage
+        ?? -1;
       if (stage == _knocked)
         return base.OnBlockInteractStart(world, byPlayer, blockSel);
       _knocked = stage;
