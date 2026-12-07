@@ -85,17 +85,7 @@ public sealed partial class SetupScene
           BlockFacing? face = step.Body["face"] is { } letter
             ? FaceOf(step, (string?)letter)
             : null;
-          Player.LookAt(
-            control == null
-              ? SetupRay.Body(World.World.BlockAccessor, at, face)
-              : SetupRay.Control(
-                World.World.BlockAccessor,
-                at,
-                control,
-                face,
-                null
-              )
-          );
+          Player.LookAt(Ray(at, control, face, null, EyeOf(step)));
         }
         else
           Player.LookAt(at, control!);
