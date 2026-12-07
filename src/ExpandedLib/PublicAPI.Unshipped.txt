@@ -1170,5 +1170,15 @@ ExpandedLib.Structures.FillerCellSpec.CollisionStages.get -> System.Collections.
 ExpandedLib.Structures.FillerCellSpec.CollisionStages.init -> void
 ExpandedLib.Structures.FillerCellSpec.SelectionStages.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.StageSpan>?
 ExpandedLib.Structures.FillerCellSpec.SelectionStages.init -> void
+ExpandedLib.ExlibConfig.MoltenCoolingConstant.get -> float
+ExpandedLib.ExlibConfig.MoltenCoolingConstant.set -> void
+ExpandedLib.ExlibConfig.MoltenSandContact.get -> float
+ExpandedLib.ExlibConfig.MoltenSandContact.set -> void
+ExpandedLib.ExlibConfig.SandShakeoutTemperature.get -> float
+ExpandedLib.ExlibConfig.SandShakeoutTemperature.set -> void
+static ExpandedLib.ExlibValues.MoltenCoolingConstant.get -> float
+static ExpandedLib.ExlibValues.MoltenSandContact.get -> float
+static ExpandedLib.ExlibValues.SandShakeoutTemperature.get -> float
+override ExpandedLib.Structures.BlockStructureFiller.GetPlacedBlockName(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> string!
 ExpandedLib.Structures.IMegablockFootprint.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
 virtual ExpandedLib.Structures.BlockFilledMegastructure.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
