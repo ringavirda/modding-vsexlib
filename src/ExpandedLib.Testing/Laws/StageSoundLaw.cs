@@ -7,6 +7,7 @@ using ExpandedLib.Structures;
 using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.GameContent.Mechanics;
 
 namespace ExpandedLib.Testing;
 
@@ -24,9 +25,10 @@ public static class StageSoundLaw
 
   /// <summary>Pays each stage of each variant of <paramref name="domain"/>'s blocks that carry construction
   /// stages, placed on a solid stand-in, and judges each as <see cref="StageSoundLaw"/> says.</summary>
-  /// <remarks>Clears the received calls of <see cref="TestWorld.World"/> before each click. A blocktype counts
-  /// when one of its variants has a stage past stage 0. A payment that throws or logs a warning or an error is a
-  /// finding.</remarks>
+  /// <remarks>Registers and starts a <see cref="MechanicalPowerMod"/> when the world holds none. Clears the
+  /// received calls of <see cref="TestWorld.World"/> before each click. A blocktype counts when one of its
+  /// variants has a stage past stage 0. A placement or payment of a block that declares the behaviour that throws
+  /// or logs a warning or an error is a finding.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and the items their stages and
   /// help name. The sounds a paid stage resolves come from the world's collectibles and from
   /// <c>CraftSequenceRegistry.Shared</c>, so a world loaded as the game (<see cref="TestWorld.LoadAsGame"/>)
@@ -36,6 +38,12 @@ public static class StageSoundLaw
   /// <returns>The law's blocktypes, stages paid and findings, each keyed by the variant's code.</returns>
   public static BlockLaws.Law Run(TestWorld world, string domain)
   {
+    if (world.Mods.GetModSystem<MechanicalPowerMod>() == null)
+    {
+      var power = new MechanicalPowerMod();
+      world.Mods.Register(power);
+      power.Start(world.Api);
+    }
     Block solid = BlockLaws.Solid(world);
     var sites = new BlockLaws.Sites();
     var findings = new List<string>();
@@ -48,7 +56,14 @@ public static class StageSoundLaw
       bool staged = false;
       foreach (Block block in type)
       {
-        if (block is BlockStructureFiller || InteractionLaw.Unplaceable(block))
+        if (
+          block is BlockStructureFiller
+          || InteractionLaw.Unplaceable(block)
+          || block.BlockEntityBehaviors?.Any(b =>
+            b.Name == nameof(ExRightClickConstructable)
+          )
+            is not true
+        )
           continue;
         BlockLaws.EntityCase? step = InteractionLaw.StandUp(
           world,
@@ -56,7 +71,7 @@ public static class StageSoundLaw
           sites.Next(),
           solid,
           null,
-          null
+          findings
         );
         if (
           step?.Entity?.GetBehavior<ExRightClickConstructable>()

@@ -6,6 +6,7 @@ using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.GameContent.Mechanics;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -33,6 +34,23 @@ public class StageSoundLawTests
     world.RegisterClass("test-fitted", typeof(Fitted));
     world.RegisterClass("test-refuses", typeof(Refuses));
     world.RegisterClass("test-handed", typeof(Handed));
+    world.RegisterClass("test-powered", typeof(Powered));
+    world.RegisterClass("test-throws", typeof(Throws));
+  }
+
+  private static TestWorld StandWithoutPower(ExBlockDef def)
+  {
+    var world = new TestWorld();
+    world.RegisterVanillaClasses();
+    world.RegisterClasses(Exlib);
+    Prepare(world);
+    world.DefineBlocks(
+      [
+        ExDefinitions.DefinitionsOf(typeof(BlockStructureFiller), "exlib").Single(),
+        def,
+      ]
+    );
+    return world;
   }
 
   private static BlockLaws.Law Run(ExBlockDef def) =>
@@ -126,9 +144,56 @@ public class StageSoundLawTests
     Assert.Equal(1, law.Cases);
   }
 
+  // Fails when the law stops starting mechanical power in a world that has none, which a block entity with a
+  // vanilla power behaviour needs to be placed.
+  [Fact]
+  [PlantedDefect(typeof(StageSoundLaw), nameof(StageSoundLaw.Run))]
+  public void A_block_needing_mechanical_power_is_paid_in_a_world_without_it()
+  {
+    BlockLaws.Law law = StageSoundLaw.Run(
+      StandWithoutPower(
+        Staged(
+            "powered",
+            c =>
+              c.Stage(s => s.Require("game:stick", 1))
+                .Stage(s => s.Require("test:part", 1))
+          )
+          .EntityClass("test-powered")
+      ),
+      "test"
+    );
+
+    Assert.Empty(law.Findings);
+    Assert.Equal(1, law.Blocks);
+    Assert.Equal(1, law.Cases);
+  }
+
   #endregion
 
   #region Silent and unpaid stages are findings
+
+  // Fails when a staged block whose placement throws is passed over unjudged.
+  [Fact]
+  [PlantedDefect(typeof(StageSoundLaw), nameof(StageSoundLaw.Run))]
+  public void A_staged_block_whose_placement_throws_is_a_finding()
+  {
+    BlockLaws.Law law = Run(
+      Staged(
+          "throws",
+          c =>
+            c.Stage(s => s.Require("game:stick", 1))
+              .Stage(s => s.Require("test:part", 1))
+        )
+        .EntityClass("test-throws")
+    );
+
+    string finding = Assert.Single(law.Findings);
+    Assert.StartsWith(
+      "test:throws placed threw InvalidOperationException: no stand",
+      finding
+    );
+    Assert.Equal(0, law.Blocks);
+  }
 
   // Fails when the law stops reading the sounds a click played, or reads them across stages.
   [Fact]
@@ -191,9 +256,38 @@ public class StageSoundLawTests
     Assert.Equal(0, law.Blocks);
   }
 
+  // Fails when the law places a block that declares no construction, whose placement here throws.
+  [Fact]
+  [PlantedDefect(typeof(StageSoundLaw), nameof(StageSoundLaw.Run))]
+  public void A_block_without_construction_is_not_placed()
+  {
+    BlockLaws.Law law = Run(
+      ExBlockDef.Create("test", "unbuilt").EntityClass("test-throws")
+    );
+
+    Assert.Empty(law.Findings);
+    Assert.Equal(0, law.Blocks);
+  }
+
   #endregion
 
   private sealed class PlainBe : BlockEntity { }
+
+  private sealed class Powered : BlockEntity
+  {
+    public override void Initialize(ICoreAPI api)
+    {
+      if (api.ModLoader.GetModSystem<MechanicalPowerMod>() == null)
+        throw new System.NullReferenceException("no mechanical power");
+      base.Initialize(api);
+    }
+  }
+
+  private sealed class Throws : BlockEntity
+  {
+    public override void Initialize(ICoreAPI api) =>
+      throw new System.InvalidOperationException("no stand");
+  }
 
   private sealed class OwnSound : Block
   {
