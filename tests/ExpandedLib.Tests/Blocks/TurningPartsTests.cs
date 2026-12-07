@@ -393,6 +393,36 @@ public class TurningPartsTests {
     );
   }
 
+  // Fails when the unwrapped angle is folded, loses its sign, or reads a server cell or an empty slot as a turn.
+  [Fact]
+  public void NodeAngleRad_is_signed_and_unwrapped() {
+    using var world = TurningFixtures.NewWorld();
+    Block block = TurningFixtures.Define(
+      world,
+      "shaft",
+      TurningFixtures.ShaftPart
+    );
+    var twin = TurningFixtures.Stand(world, block, Here);
+    TurningFixtures.NameRun(twin, Anchor, 2f);
+    TurningFixtures
+      .Angles(world)
+      .Receive(
+        TurningFixtures.Packet(Anchor, -1.0 - 4 * System.Math.PI, 0f),
+        0
+      );
+
+    Assert.Equal(
+      2 * (-1.0 - 4 * System.Math.PI),
+      TurningFixtures.Behavior(twin).NodeAngleRad(0),
+      4
+    );
+    Assert.Equal(0d, TurningFixtures.Behavior(twin).NodeAngleRad(3));
+    Assert.Equal(
+      0d,
+      twin.Server.GetBehavior<BEBehaviorTurningParts>()!.NodeAngleRad(0)
+    );
+  }
+
   // Fails when a run named by the server is not written to the tree, or is read back with the wrong anchor.
   [Fact]
   public void A_run_survives_the_tree() {

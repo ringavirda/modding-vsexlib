@@ -146,6 +146,77 @@ public sealed class CraftSequenceTests
     );
   }
 
+  // Fails when the loader drops a file's place sounds or the registry does not take them in.
+  [Fact]
+  public void A_files_place_sounds_load_into_the_registry()
+  {
+    var registry = new CraftSequenceRegistry();
+
+    List<string> errors = CraftSequenceLoader.Load(
+      [
+        (
+          "iiex:config/craftsequences/workbench.json",
+          """
+          {
+            "machine": "workbench",
+            "places": [ { "material": "game:rod-*", "sound": "game:sounds/block/anvil" } ],
+            "sequences": []
+          }
+          """
+        ),
+      ],
+      registry
+    );
+
+    Assert.Empty(errors);
+    Assert.Equal(
+      new CraftPlaceDefault("game:rod-*", "game:sounds/block/anvil"),
+      registry.PlaceDefault("game:rod-iron")
+    );
+  }
+
+  // Fails when the loader accepts a place sound that names no material or no sound, or an unknown key.
+  [Theory]
+  [InlineData("""{ "sound": "s" }""", "no 'material'")]
+  [InlineData("""{ "material": "m" }""", "no 'sound'")]
+  [InlineData("""{ "material": "m", "sound": "s", "volume": 1 }""", "volume")]
+  public void A_malformed_place_sound_is_reported_and_skipped(
+    string place,
+    string message
+  )
+  {
+    List<CraftSequenceSet> sets = Parse(
+      out List<string> errors,
+      $$"""{ "machine": "workbench", "places": [ {{place}} ], "sequences": [] }"""
+    );
+
+    Assert.Empty(sets);
+    Assert.Contains(message, Assert.Single(errors));
+  }
+
+  // Fails when the registry starts with a place sound, the latest matching pattern does not win, a
+  // pattern declared again is kept twice, or Clear keeps a place sound.
+  [Fact]
+  public void The_registry_starts_with_no_place_sound_and_the_latest_pattern_wins()
+  {
+    var registry = new CraftSequenceRegistry();
+    Assert.Null(registry.PlaceDefault("game:rod-iron"));
+    Assert.Null(registry.PlaceDefault(null));
+
+    registry.DefinePlace(new CraftPlaceDefault("game:*", "sounds/a"));
+    registry.DefinePlace(new CraftPlaceDefault("game:rod-*", "sounds/b"));
+    Assert.Equal("sounds/b", registry.PlaceDefault("game:rod-iron")?.Sound);
+    Assert.Equal("sounds/a", registry.PlaceDefault("game:plate-iron")?.Sound);
+    Assert.Null(registry.PlaceDefault("iiex:pinion"));
+
+    registry.DefinePlace(new CraftPlaceDefault("game:*", "sounds/c"));
+    Assert.Equal(2, registry.Places.Count);
+    Assert.Equal("sounds/c", registry.PlaceDefault("game:plate-iron")?.Sound);
+
+    registry.Clear();
+    Assert.Empty(registry.Places);
+  }
+
   // Fails when a tool default of stroke 0 or less is accepted, which hangs the run at its first hold.
   [Theory]
   [InlineData(0f)]
