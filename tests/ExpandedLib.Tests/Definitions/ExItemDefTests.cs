@@ -431,6 +431,16 @@ public class ExItemDefTests {
       "BlockType-only field, absent from CollectibleType/ItemType",
     ["MiningTier(Int32)"] =
       "requiredMiningTier; an item's ToolTier is a different, unmirrored concept",
+    ["SoundsFromMaterial()"] =
+      "BlockType-only field: Sounds is absent from CollectibleType/ItemType",
+    ["SoundsFromMaterial(String)"] =
+      "BlockType-only field: Sounds is absent from CollectibleType/ItemType",
+    ["SoundsFromMaterial(String,Boolean)"] =
+      "BlockType-only field: Sounds is absent from CollectibleType/ItemType",
+    ["ParticleTexture(String)"] =
+      "a placed block's break particles, named by one of the block's texture keys",
+    ["ParticleTexture(String,String)"] =
+      "a placed block's break particles, added under every texturesByType entry",
     ["LightAbsorption(Int32)"] =
       "BlockType-only field, absent from CollectibleType/ItemType",
     ["NoDrops()"] =
