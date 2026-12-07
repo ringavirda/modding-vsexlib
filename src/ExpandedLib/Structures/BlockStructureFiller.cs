@@ -161,6 +161,19 @@ public partial class BlockStructureFiller
       : base.GetCollisionBoxes(blockAccessor, pos);
   }
 
+  public override Cuboidf[] GetParticleCollisionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) =>
+    ControlBoxes.TryFillerParticles(
+      blockAccessor,
+      pos,
+      blockAccessor.GetBlockEntity(pos) as BlockEntityStructureFiller,
+      out var boxes
+    )
+      ? boxes
+      : base.GetParticleCollisionBoxes(blockAccessor, pos);
+
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
     BlockPos pos
