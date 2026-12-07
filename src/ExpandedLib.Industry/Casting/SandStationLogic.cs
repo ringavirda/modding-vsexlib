@@ -317,17 +317,20 @@ public static class SandStationLogic {
     && amount > 0
     && amount < pressed * spec.UnitsPerPiece;
 
-  /// <summary>The lang key of the word a casting's state reads as: liquid at or over the melting point, set between the melting point and the hardened threshold (too hot to shake out), hardened once under it.</summary>
+  /// <summary>The lang key of the word a casting's state reads as: liquid at or over the melting point, set between the melting point and the shake-out gate (too hot to shake out), ready to shake out once the gate is reached, hardened once under the hardened threshold.</summary>
   /// <param name="temperature">The cast metal's temperature in degrees Celsius.</param>
   /// <param name="meltingPoint">The metal's melting point in degrees Celsius.</param>
   /// <param name="hardened">Whether the metal is under the hardened threshold.</param>
+  /// <param name="shakeoutReady">Whether the metal has reached its shake-out gate.</param>
   public static string MetalStateKey(
     float temperature,
     float meltingPoint,
-    bool hardened
+    bool hardened,
+    bool shakeoutReady = false
   ) =>
     hardened ? "exlib:metalstate-hardened"
     : temperature >= meltingPoint ? "exlib:metalstate-liquid"
+    : shakeoutReady ? "exlib:metalstate-shakeout"
     : "exlib:metalstate-set";
 
   /// <summary>The rammed-sand filling shape for the station's current state, or <c>null</c> for no sand.</summary>

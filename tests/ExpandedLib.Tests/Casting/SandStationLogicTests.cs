@@ -637,6 +637,31 @@ public class SandStationLogicTests {
     );
   }
 
+  // Fails when a casting that reached its shake-out gate still reads set (mutant: shakeoutReady ignored), or the
+  // gate outranks liquid or hardened (mutant: the shake-out term moved first).
+  [Theory]
+  [InlineData(650f, 1200f, false, true, "exlib:metalstate-shakeout")]
+  [InlineData(650f, 1200f, false, false, "exlib:metalstate-set")]
+  [InlineData(300f, 1200f, true, true, "exlib:metalstate-hardened")]
+  [InlineData(1300f, 1200f, false, true, "exlib:metalstate-liquid")]
+  public void A_casting_at_its_shake_out_gate_reads_ready(
+    float temperature,
+    float meltingPoint,
+    bool hardened,
+    bool shakeoutReady,
+    string key
+  ) {
+    Assert.Equal(
+      key,
+      SandStationLogic.MetalStateKey(
+        temperature,
+        meltingPoint,
+        hardened,
+        shakeoutReady
+      )
+    );
+  }
+
   #region Cold shut
 
   private static IReadOnlyList<int[]> ThreeChain =>
