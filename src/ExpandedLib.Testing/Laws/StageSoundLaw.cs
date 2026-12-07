@@ -16,8 +16,8 @@ namespace ExpandedLib.Testing;
 /// <remarks>The click goes through the block's own <see cref="Block.OnBlockInteractStart"/>, as the game's does,
 /// aimed at the top face of the principal cell, with the stage's materials on the hotbar and its tools in hand. A
 /// stage that click leaves unpaid is clicked again holding each stack the block's help names there, in order,
-/// until one pays it. A stage no such click pays is a finding, and the variant's later stages are not
-/// judged.</remarks>
+/// then each of the stage's materials, until one pays it. A stage no such click pays is a finding, and the
+/// variant's later stages are not judged.</remarks>
 public static class StageSoundLaw
 {
   internal const string Name = "stage sound";
@@ -28,7 +28,10 @@ public static class StageSoundLaw
   /// when one of its variants has a stage past stage 0. A payment that throws or logs a warning or an error is a
   /// finding.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and the items their stages and
-  /// help name.</param>
+  /// help name. The sounds a paid stage resolves come from the world's collectibles and from
+  /// <c>CraftSequenceRegistry.Shared</c>, so a world loaded as the game (<see cref="TestWorld.LoadAsGame"/>)
+  /// hears what a server plays; a world of bare stand-ins hears only what the blocks play
+  /// themselves.</param>
   /// <param name="domain">The domain whose blocks are paid.</param>
   /// <returns>The law's blocktypes, stages paid and findings, each keyed by the variant's code.</returns>
   public static BlockLaws.Law Run(TestWorld world, string domain)
@@ -82,8 +85,8 @@ public static class StageSoundLaw
               {
                 unpaid = true;
                 findings.Add(
-                  $"{code} stage {stage} is not paid by a click on the block with its materials, its tool or "
-                    + "a stack its help names"
+                  $"{code} stage {stage} is not paid by a click on the block holding its tool, a stack its "
+                    + "help names or one of its materials"
                 );
                 return;
               }
@@ -122,7 +125,8 @@ public static class StageSoundLaw
   }
 
   /// <summary>Clicks the block standing at <paramref name="step"/>'s principal with what the payer holds, then,
-  /// while <paramref name="stage"/> is unpaid, with each stack the block's help names.</summary>
+  /// while <paramref name="stage"/> is unpaid, with each stack the block's help names in hand, then each stack on
+  /// its hotbar past the hand.</summary>
   /// <returns>Whether <paramref name="stage"/> is paid.</returns>
   private static bool Click(
     TestWorld world,
@@ -144,9 +148,16 @@ public static class StageSoundLaw
         .GetBlock(step.At)
         .GetPlacedBlockInteractionHelp(world.World, selection, payer.Player)
       ?? [];
+    ItemStack[] bill =
+    [
+      .. payer.Hotbar.Skip(1).Select(slot => slot.Itemstack).OfType<ItemStack>(),
+    ];
     var tried = new HashSet<string>();
     foreach (
-      ItemStack stack in help.SelectMany(h => h.Itemstacks ?? []).OfType<ItemStack>()
+      ItemStack stack in help
+        .SelectMany(h => h.Itemstacks ?? [])
+        .OfType<ItemStack>()
+        .Concat(bill)
     )
     {
       if (!tried.Add(stack.Collectible.Code.ToString()))

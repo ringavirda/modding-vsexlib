@@ -11,7 +11,7 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>The stage sound law against constructions whose stages sound by their materials, by nothing, by the
-/// block's own click, and only with a stack the block's help names.</summary>
+/// block's own click, and only with a stack the block's help names or a material in hand.</summary>
 public class StageSoundLawTests
 {
   private static readonly System.Reflection.Assembly[] Exlib =
@@ -32,6 +32,7 @@ public class StageSoundLawTests
     world.RegisterClass("test-ownsound", typeof(OwnSound));
     world.RegisterClass("test-fitted", typeof(Fitted));
     world.RegisterClass("test-refuses", typeof(Refuses));
+    world.RegisterClass("test-handed", typeof(Handed));
   }
 
   private static BlockLaws.Law Run(ExBlockDef def) =>
@@ -106,6 +107,25 @@ public class StageSoundLawTests
     Assert.Equal(1, law.Cases);
   }
 
+  // Fails when the law stops clicking with the stage's materials in hand.
+  [Fact]
+  [PlantedDefect(typeof(StageSoundLaw), nameof(StageSoundLaw.Run))]
+  public void A_stage_fitted_from_the_hand_is_paid_with_its_material_held()
+  {
+    BlockLaws.Law law = Run(
+      Staged(
+        "handed",
+        c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.Require("test:part", 1)),
+        "test-handed"
+      )
+    );
+
+    Assert.Empty(law.Findings);
+    Assert.Equal(1, law.Cases);
+  }
+
   #endregion
 
   #region Silent and unpaid stages are findings
@@ -146,8 +166,8 @@ public class StageSoundLawTests
 
     Assert.Equal(
       [
-        "test:refused stage 1 is not paid by a click on the block with its materials, its tool or a stack its "
-          + "help names",
+        "test:refused stage 1 is not paid by a click on the block holding its tool, a stack its help names or "
+          + "one of its materials",
       ],
       law.Findings
     );
@@ -222,6 +242,24 @@ public class StageSoundLawTests
           ],
         },
       ];
+  }
+
+  private sealed class Handed : Block
+  {
+    public override bool OnBlockInteractStart(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel
+    ) =>
+      byPlayer.InventoryManager.ActiveHotbarSlot.Itemstack?.Collectible.Code.ToString()
+        == "test:part"
+      && base.OnBlockInteractStart(world, byPlayer, blockSel);
+
+    public override WorldInteraction[] GetPlacedBlockInteractionHelp(
+      IWorldAccessor world,
+      BlockSelection selection,
+      IPlayer forPlayer
+    ) => [];
   }
 
   private sealed class Refuses : Block
