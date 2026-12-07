@@ -1220,17 +1220,23 @@ public class StructureBreaksTests
   private static CellBoxes Gapped(bool whole) =>
     whole
       ? new CellBoxes([Slab])
-      : new CellBoxes([Slab, Slab.Clone()]) {
+      : new CellBoxes([Slab, Slab.Clone()])
+      {
         CollisionStages = [new StageSpan(0, 1), new StageSpan(2, int.MaxValue)],
       };
 
-  private static ExBlockDef Gapped(CellBoxes own, CellBoxes first, CellBoxes second) =>
+  private static ExBlockDef Gapped(
+    CellBoxes own,
+    CellBoxes first,
+    CellBoxes second
+  ) =>
     ExBlockDef
       .Create("test", "gapped")
       .Class("ExFilledMegastructure")
       .FillerOffsets(
         TwoCells.WithBoxes(
-          new Dictionary<(int X, int Y, int Z), CellBoxes> {
+          new Dictionary<(int X, int Y, int Z), CellBoxes>
+          {
             [(-1, 0, 0)] = first,
             [(1, 0, 0)] = second,
           }
@@ -1253,7 +1259,10 @@ public class StructureBreaksTests
       Gapped(Gapped(false), Gapped(false), Gapped(false))
     );
 
-    string[] failures = [.. result.Failures.Where(f => f.Contains("no cell with a selection box"))];
+    string[] failures =
+    [
+      .. result.Failures.Where(f => f.Contains("no cell with a selection box")),
+    ];
     Assert.Equal(3, failures.Length);
     Assert.All(failures, f => Assert.Contains("at stage 1", f));
     Assert.Equal(failures.Length, result.Failures.Count);

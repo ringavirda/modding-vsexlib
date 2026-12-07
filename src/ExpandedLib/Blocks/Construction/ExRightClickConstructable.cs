@@ -303,8 +303,11 @@ public class ExRightClickConstructable
       )
     ) {
       if (
-        Api.World.GetIntersectingEntities(cell, boxes, e => e.IsInteractable)
-          .Length == 0
+        Api.World.GetIntersectingEntities(
+          cell,
+          boxes,
+          e => e.IsInteractable
+        ).Length == 0
       )
         continue;
       if (Api is ICoreClientAPI capi)

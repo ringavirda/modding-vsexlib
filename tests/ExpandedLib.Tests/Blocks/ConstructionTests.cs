@@ -8,8 +8,8 @@ using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Common;
-using Vintagestory.API.Datastructures;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
 using Xunit;
@@ -1083,20 +1083,29 @@ public class ConstructionTests {
 
   // Stage 1 takes a stick. The principal's own cell holds a slab from stage 0 and the filler cell east
   // of it holds a slab from stage ownFrom and fillerFrom.
-  private static (TestWorld World, ExRightClickConstructable Behavior, TestPlayer Payer) Staged(
-    int ownFrom,
-    int fillerFrom
-  ) {
+  private static (
+    TestWorld World,
+    ExRightClickConstructable Behavior,
+    TestPlayer Payer
+  ) Staged(int ownFrom, int fillerFrom) {
     var world = new TestWorld();
     ItemStack stick = new(world.RegisterItem("game:stick"), 1);
-    StagedHost block = TestBlocks.Configure(new StagedHost(), "stub:staged", 6101);
+    StagedHost block = TestBlocks.Configure(
+      new StagedHost(),
+      "stub:staged",
+      6101
+    );
     block.Attributes = new JsonObject(
       JObject.Parse(
         $$"""
         {
-          "principalCell": { "collisionBox": {{Slab[..^2]}}, "stage": {{ownFrom}} } },
+          "principalCell": { "collisionBox": {{Slab[
+          ..^2
+        ]}}, "stage": {{ownFrom}} } },
           "fillerOffsets": [
-            { "x": 1, "y": 0, "z": 0, "collisionBox": {{Slab[..^2]}}, "stage": {{fillerFrom}} } }
+            { "x": 1, "y": 0, "z": 0, "collisionBox": {{Slab[
+          ..^2
+        ]}}, "stage": {{fillerFrom}} } }
           ]
         }
         """

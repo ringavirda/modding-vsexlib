@@ -144,8 +144,10 @@ internal static class ConstructionWalk {
     while (rcc.CurrentCompletedStage < target) {
       int stage = rcc.CurrentCompletedStage + 1;
       if (
-        ctx.World.BlockAccessor.GetBlock(at)
-          .GetSelectionBoxes(ctx.World.BlockAccessor, at) is not { Length: > 0 }
+        ctx
+          .World.BlockAccessor.GetBlock(at)
+          .GetSelectionBoxes(ctx.World.BlockAccessor, at)
+        is not { Length: > 0 }
       )
         throw new StepFailure(
           $"stage {stage} of {FailureDetail.Cell(cell)} cannot be paid: the cell has no selection box at stage {rcc.CurrentCompletedStage}.",
