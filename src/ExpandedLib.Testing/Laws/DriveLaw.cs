@@ -87,24 +87,20 @@ public static class DriveLaw
   }
 
   /// <summary>Walks each variant of each block of <paramref name="domain"/> whose entity carries
-  /// <see cref="BEBehaviorTurningParts"/>, each on a solid stand-in of its own, built to its last construction
-  /// stage: as built, then in each of <paramref name="states"/>; a shaft of <paramref name="shafts"/> stood in the
-  /// empty cell beside each centre crossing of its "mpshaft" nodes that leads out of the structure and the runs
-  /// named by a network tick, or with no shaft each node of its cells named as a run of its own; then judged as
-  /// <see cref="DriveLaw"/> says on client twins.</summary>
-  /// <remarks>A walk whose animator draws no element from its run is no case; a blocktype counts when one of its
-  /// variants' walks is a case. A placement, state or walk that throws or logs a warning or an error is a finding.
-  /// A finding of a state's walk names the state after the code.</remarks>
+  /// <see cref="BEBehaviorTurningParts"/>, each on a solid stand-in of its own built to its last construction stage,
+  /// as built and in each of <paramref name="states"/>, with a shaft of <paramref name="shafts"/> stood at each port,
+  /// and judges it as <see cref="DriveLaw"/> says on client twins.</summary>
+  /// <remarks>A port is the empty cell beside a centre crossing of an "mpshaft" node that leads out of the structure;
+  /// a network tick names the runs, or with no shaft each node of its cells is a run of its own. A walk whose
+  /// animator draws no element from its run is no case. A placement, state or walk that throws or logs a warning or
+  /// an error is a finding; a state's findings name the state after the code.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged, with the "mpshaft" network
   /// registered (<see cref="BlockLaws.Run"/> stands one), able to read the blocks' shapes.</param>
   /// <param name="domain">The domain whose blocks are walked.</param>
-  /// <param name="states">The states each block's entity is walked in beside built, asked once per variant whose
-  /// entity carries <see cref="BEBehaviorTurningParts"/>; null for none.</param>
-  /// <param name="shafts">The shaft block stood against a port on each axis, an "mpshaft" member drawn by
-  /// <see cref="BEBehaviorTurningParts"/>; null stands none and judges no lip. A code that names no block is a
-  /// finding.</param>
-  /// <returns>The law's blocktypes, walks that found a driven element and findings, each keyed by the variant's
-  /// code.</returns>
+  /// <param name="states">The states walked beside built, asked once per variant; null for none.</param>
+  /// <param name="shafts">The "mpshaft" shaft block drawn by <see cref="BEBehaviorTurningParts"/> stood at a port on
+  /// each axis; null stands none and judges no lip. A code that names no block is a finding.</param>
+  /// <returns>The law's blocktypes with a case, walks that found a driven element and findings by code.</returns>
   /// <exception cref="InvalidOperationException">No game install resolves.</exception>
   public static BlockLaws.Law Run(
     TestWorld world,
@@ -262,12 +258,7 @@ public static class DriveLaw
     ClientTwin[] shafts = [];
     try
     {
-      shafts =
-      [
-        .. ports.Select(p =>
-          ClientTwin.Stand(world, p.Shaft)[0]
-        ),
-      ];
+      shafts = [.. ports.Select(p => ClientTwin.Stand(world, p.Shaft)[0])];
       Frames(world, walked, Dt, RestFrames);
       if (walked.Animator is not { } animator || Pose(walked) is not { } rest)
         return new Walked([], []);
@@ -285,7 +276,8 @@ public static class DriveLaw
           : angle;
         ends.Add((angle, speed, Pose(walked)!));
         float[] model = DrivePorts.Model(walked.Twin);
-        string[]? drawnBy = walked.Twin.GetBehavior<BEBehaviorAnimatable>()
+        string[]? drawnBy = walked
+          .Twin.GetBehavior<BEBehaviorAnimatable>()
           ?.animUtil
           is { } util
           ? ConstructedAnimator.DrawnBy(util)

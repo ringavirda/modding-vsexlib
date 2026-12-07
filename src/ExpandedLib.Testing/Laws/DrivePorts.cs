@@ -70,7 +70,9 @@ internal static partial class DrivePorts
       [
         .. member
           .Slots(accessor, cell)
-          .SelectMany(slot => member.Crossings(accessor, new NodeKey(cell, slot)))
+          .SelectMany(slot =>
+            member.Crossings(accessor, new NodeKey(cell, slot))
+          )
           .Where(c => c.Edge == null)
           .Select(c => c.Face)
           .Distinct(),
@@ -91,7 +93,9 @@ internal static partial class DrivePorts
         if (world.GetBlockEntity(beside) is { } entity)
           ports.Add(new Port(at.Copy(), cell.Copy(), face, entity));
         else
-          findings.Add($"{key}: the shaft {code} beside {face.Code} has no entity");
+          findings.Add(
+            $"{key}: the shaft {code} beside {face.Code} has no entity"
+          );
       }
     }
     return ports;
@@ -136,8 +140,11 @@ internal static partial class DrivePorts
         ? $"draws no lip at its {port.Face.Code} port, where its shape has one"
         : null;
     }
-    if (Direction(Shaft(world, shaft, port.Origin), centre, axis)
-      is not ({ } beside, _))
+    if (
+      Direction(Shaft(world, shaft, port.Origin), centre, axis)
+      is not
+      ({ } beside, _)
+    )
       return $"stands a shaft at its {port.Face.Code} port that draws no lip half at the joint";
     double turn = Wrap(Angle(drawn, axis) - Angle(beside, axis) - Math.PI);
     return Math.Abs(turn) > Tolerance
@@ -149,9 +156,8 @@ internal static partial class DrivePorts
   /// its custom transform, or the block's turn about the vertical through the cell's centre.</summary>
   internal static float[] Model(BlockEntity twin)
   {
-    AnimatableRenderer? renderer = twin.GetBehavior<BEBehaviorAnimatable>()
-      ?.animUtil
-      ?.renderer;
+    AnimatableRenderer? renderer =
+      twin.GetBehavior<BEBehaviorAnimatable>()?.animUtil?.renderer;
     float[] m = Mat4f.Create();
     if (renderer?.CustomTransform is { } custom)
       return Mat4f.Mul(m, m, custom);
@@ -187,7 +193,11 @@ internal static partial class DrivePorts
     {
       float[] m = Mat4f.Create();
       if (leaf.JointId > 0 && 16 * leaf.JointId + 16 <= joints.Length)
-        Mat4f.Mul(m, model, joints[(16 * leaf.JointId)..(16 * leaf.JointId + 16)]);
+        Mat4f.Mul(
+          m,
+          model,
+          joints[(16 * leaf.JointId)..(16 * leaf.JointId + 16)]
+        );
       else
         Mat4f.Mul(m, m, model);
       yield return Placed(Mat4f.Mul(m, m, rest), leaf);
@@ -302,7 +312,10 @@ internal static partial class DrivePorts
       if (
         path == "*"
         || path == name + "/*"
-        || (path[^1] == '*' && name.StartsWith(path[..^1], StringComparison.Ordinal))
+        || (
+          path[^1] == '*'
+          && name.StartsWith(path[..^1], StringComparison.Ordinal)
+        )
       )
       {
         below = ["*"];
