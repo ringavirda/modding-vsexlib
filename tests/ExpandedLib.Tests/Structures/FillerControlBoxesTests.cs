@@ -417,7 +417,10 @@ public class FillerControlBoxesTests {
     );
 
     AssertBox(
-      ExOrientation.RotateBoxes([new Cuboidf(0f, 0f, 0f, 0.5f, 0.25f, 0.25f)], angle)[0],
+      ExOrientation.RotateBoxes(
+        [new Cuboidf(0f, 0f, 0f, 0.5f, 0.25f, 0.25f)],
+        angle
+      )[0],
       Assert.Single(particles)
     );
   }
