@@ -2392,6 +2392,7 @@ public class BlockLawsTests {
         "multiblock",
         "megablock",
         "draw",
+        "drive",
         "control",
         "help",
         "readings",
