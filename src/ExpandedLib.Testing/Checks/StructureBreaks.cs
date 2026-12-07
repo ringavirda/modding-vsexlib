@@ -663,7 +663,7 @@ public static class StructureBreaks
     if (!Selects(target))
     {
       unselectable = true;
-      return null;
+      return default;
     }
     world.Drops.Clear();
     try
