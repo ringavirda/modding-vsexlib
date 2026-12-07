@@ -7,6 +7,7 @@ using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
@@ -1087,7 +1088,7 @@ public class ConstructionTests {
     TestWorld World,
     ExRightClickConstructable Behavior,
     TestPlayer Payer
-  ) Staged(int ownFrom, int fillerFrom) {
+  ) Staged(int ownFrom, int fillerFrom, bool client = false) {
     var world = new TestWorld();
     ItemStack stick = new(world.RegisterItem("game:stick"), 1);
     StagedHost block = TestBlocks.Configure(
@@ -1112,10 +1113,11 @@ public class ConstructionTests {
       )
     );
     var be = new StubBlockEntity { Block = block, Pos = Principal };
-    be.Initialize(world.Api);
+    ICoreAPI api = client ? world.ClientApi : world.Api;
+    be.Initialize(api);
     var behavior = new ExRightClickConstructable(be);
     behavior.Initialize(
-      world.Api,
+      api,
       new JsonObject(
         new Definitions.ConstructionStages()
           .Stage(_ => { })
@@ -1129,9 +1131,9 @@ public class ConstructionTests {
     return (world, behavior, payer);
   }
 
-  private static void Stand(TestWorld world, int x) =>
-    world
-      .World.GetIntersectingEntities(
+  private static void Stand(TestWorld world, int x, bool client = false) =>
+    (client ? (IWorldAccessor)world.ClientApi.World : world.World)
+      .GetIntersectingEntities(
         Arg.Any<BlockPos>(),
         Arg.Any<Cuboidf[]>(),
         Arg.Any<ActionConsumable<Entity>>()
@@ -1208,6 +1210,49 @@ public class ConstructionTests {
         Arg.Is<Cuboidf[]>(b => b.Length == 1 && b[0].Y2 == 0.25f),
         Arg.Any<ActionConsumable<Entity>>()
       );
+  }
+
+  // Fails when the refusal is not shown to a client player, or shows another message than vanilla's.
+  [Fact]
+  public void A_client_refused_over_an_entity_is_told_it_is_in_the_way() {
+    (TestWorld world, ExRightClickConstructable behavior, TestPlayer payer) =
+      Staged(0, 1, client: true);
+    var clientPlayer = Substitute.For<IClientPlayer>();
+    clientPlayer.PlayerUID.Returns("test");
+    world.AddPlayer("test", clientPlayer);
+    Stand(world, Principal.X + 1, client: true);
+
+    Assert.False(Click(world, behavior, payer));
+
+    world
+      .ClientApi.Received(1)
+      .TriggerIngameError(
+        Arg.Any<object>(),
+        "entityintersecting",
+        Arg.Any<string>()
+      );
+  }
+
+  // Fails when the filter handed to the world admits an entity that cannot be interacted with, such as a
+  // dropped item, which vanilla lets a block be placed over.
+  [Fact]
+  public void A_stage_is_paid_when_only_a_dropped_item_lies_in_the_new_box() {
+    (TestWorld world, ExRightClickConstructable behavior, TestPlayer payer) =
+      Staged(0, 1);
+    world
+      .World.GetIntersectingEntities(
+        Arg.Any<BlockPos>(),
+        Arg.Any<Cuboidf[]>(),
+        Arg.Any<ActionConsumable<Entity>>()
+      )
+      .Returns(call => {
+        Entity item = new EntityItem();
+        return call.ArgAt<ActionConsumable<Entity>>(2)(item) ? [item] : [];
+      });
+
+    Click(world, behavior, payer);
+
+    Assert.Equal(1, behavior.CurrentCompletedStage);
   }
 
   #endregion
