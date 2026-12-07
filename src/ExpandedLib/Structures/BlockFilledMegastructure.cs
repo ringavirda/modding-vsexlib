@@ -103,6 +103,18 @@ public class BlockFilledMegastructure
   /// overrides it to false only to tint its footprint instead.</summary>
   public virtual bool PreviewsPlacedShape => true;
 
+  /// <summary>Whether the click of this block held on <paramref name="selection"/> acts on the aimed block
+  /// instead of placing, so the preview shows nothing there. False by default.</summary>
+  /// <param name="world">The world the aim is in; read only.</param>
+  /// <param name="player">The player aiming.</param>
+  /// <param name="selection">The block looked at.</param>
+  /// <returns>True when the block's own interaction claims the aim.</returns>
+  public virtual bool ClaimsAim(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection selection
+  ) => false;
+
   /// <summary>The block's world footprint cells for a principal at <paramref name="pos"/>.</summary>
   protected List<FillerCell> FootprintCells(BlockPos pos) =>
     StructureFillers.FootprintCells((IFillerHost)this, pos, StructureAngle);

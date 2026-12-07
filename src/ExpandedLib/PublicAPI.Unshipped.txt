@@ -1170,3 +1170,5 @@ ExpandedLib.Structures.FillerCellSpec.CollisionStages.get -> System.Collections.
 ExpandedLib.Structures.FillerCellSpec.CollisionStages.init -> void
 ExpandedLib.Structures.FillerCellSpec.SelectionStages.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.StageSpan>?
 ExpandedLib.Structures.FillerCellSpec.SelectionStages.init -> void
+ExpandedLib.Structures.IMegablockFootprint.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
+virtual ExpandedLib.Structures.BlockFilledMegastructure.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
