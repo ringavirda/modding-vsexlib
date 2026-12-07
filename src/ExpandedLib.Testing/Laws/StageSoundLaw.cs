@@ -95,7 +95,6 @@ public static class StageSoundLaw
             [],
             (stage, payer) =>
             {
-              world.World.ClearReceivedCalls();
               if (!Click(world, step, construction, stage, payer))
               {
                 unpaid = true;
@@ -142,6 +141,8 @@ public static class StageSoundLaw
   /// <summary>Clicks the block standing at <paramref name="step"/>'s principal with what the payer holds, then,
   /// while <paramref name="stage"/> is unpaid, with each stack the block's help names in hand, then each stack on
   /// its hotbar past the hand.</summary>
+  /// <remarks>Clears the received calls of <see cref="TestWorld.World"/> before each click, so the calls left are
+  /// the paying click's own.</remarks>
   /// <returns>Whether <paramref name="stage"/> is paid.</returns>
   private static bool Click(
     TestWorld world,
@@ -153,6 +154,7 @@ public static class StageSoundLaw
   {
     BlockSelection selection = InteractionLaw.Selection(step.At);
     bool Paid() => construction.Construction.CurrentCompletedStage >= stage;
+    world.World.ClearReceivedCalls();
     world
       .GetBlock(step.At)
       .OnBlockInteractStart(world.World, payer.Player, selection);
@@ -180,6 +182,7 @@ public static class StageSoundLaw
       if (!tried.Add(stack.Collectible.Code.ToString()))
         continue;
       payer.Hold(stack.Clone());
+      world.World.ClearReceivedCalls();
       world
         .GetBlock(step.At)
         .OnBlockInteractStart(world.World, payer.Player, selection);

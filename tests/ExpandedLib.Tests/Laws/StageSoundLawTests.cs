@@ -33,6 +33,7 @@ public class StageSoundLawTests
     world.RegisterClass("test-ownsound", typeof(OwnSound));
     world.RegisterClass("test-fitted", typeof(Fitted));
     world.RegisterClass("test-refuses", typeof(Refuses));
+    world.RegisterClass("test-knocks", typeof(Knocks));
     world.RegisterClass("test-handed", typeof(Handed));
     world.RegisterClass("test-powered", typeof(Powered));
     world.RegisterClass("test-throws", typeof(Throws));
@@ -214,6 +215,26 @@ public class StageSoundLawTests
     Assert.Equal(2, law.Cases);
   }
 
+  // Fails when the law hears the sounds of every click it made for a stage and not only the paying one's.
+  [Fact]
+  [PlantedDefect(typeof(StageSoundLaw), nameof(StageSoundLaw.Run))]
+  public void A_stage_paid_silently_after_a_refused_click_that_sounds_is_a_finding()
+  {
+    BlockLaws.Law law = Run(
+      Staged(
+        "knocks",
+        c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.Require("test:part", 1))
+            .Stage(s => s.Tool("test:awl").Require("test:part", 1)),
+        "test-knocks"
+      )
+    );
+
+    Assert.Equal(["test:knocks stage 2 is paid without a sound"], law.Findings);
+    Assert.Equal(2, law.Cases);
+  }
+
   // Fails when a stage no click pays passes, or is named as a throw.
   [Fact]
   [PlantedDefect(typeof(StageSoundLaw), nameof(StageSoundLaw.Run))]
@@ -354,6 +375,53 @@ public class StageSoundLawTests
       BlockSelection selection,
       IPlayer forPlayer
     ) => [];
+  }
+
+  /// <summary>Refuses the first click of each stage with a knock, and names only the awl in its help.</summary>
+  private sealed class Knocks : Block
+  {
+    private int _knocked = -1;
+
+    public override bool OnBlockInteractStart(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel
+    )
+    {
+      int stage =
+        world
+          .BlockAccessor.GetBlockEntity(blockSel.Position)
+          ?.GetBehavior<ExRightClickConstructable>()
+          ?.Construction.CurrentCompletedStage ?? -1;
+      if (stage == _knocked)
+        return base.OnBlockInteractStart(world, byPlayer, blockSel);
+      _knocked = stage;
+      world.PlaySoundAt(
+        new AssetLocation("game:sounds/block/anvil"),
+        blockSel.Position.X,
+        blockSel.Position.Y,
+        blockSel.Position.Z,
+        byPlayer
+      );
+      return false;
+    }
+
+    public override WorldInteraction[] GetPlacedBlockInteractionHelp(
+      IWorldAccessor world,
+      BlockSelection selection,
+      IPlayer forPlayer
+    ) =>
+      [
+        new WorldInteraction
+        {
+          ActionLangCode = "test-knock",
+          MouseButton = EnumMouseButton.Right,
+          Itemstacks =
+          [
+            new ItemStack(world.GetItem(new AssetLocation("test:awl"))),
+          ],
+        },
+      ];
   }
 
   private sealed class Refuses : Block
