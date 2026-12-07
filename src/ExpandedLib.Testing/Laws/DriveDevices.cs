@@ -166,11 +166,7 @@ internal static class DriveDevices
   private static string Face(double[] axis, int end) =>
     BlockFacing
       .FromNormal(
-        new Vec3i(
-          (int)axis[0] * end,
-          (int)axis[1] * end,
-          (int)axis[2] * end
-        )
+        new Vec3i((int)axis[0] * end, (int)axis[1] * end, (int)axis[2] * end)
       )
       .Code;
 

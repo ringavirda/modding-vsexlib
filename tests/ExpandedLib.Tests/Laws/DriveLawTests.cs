@@ -54,6 +54,7 @@ public class DriveLawTests
     world.RegisterClass("test-axle", typeof(AxleAtAngle));
     world.RegisterClass("test-axle-offset", typeof(AxleOffset));
     world.RegisterClass("test-axle-unreversed", typeof(AxleUnreversed));
+    world.RegisterClass("test-axle-reversed", typeof(AxleReversed));
     world.RegisterClass("test-axle-across", typeof(AxleAcross));
   }
 
@@ -222,17 +223,32 @@ public class DriveLawTests
     );
   }
 
-  // Fails when the law walks one propagation direction only.
+  // Fails when the law does not walk the direction vanilla reverses the turn in.
   [Fact]
   [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
-  public void A_shaft_that_ignores_the_devices_reversal_is_a_finding_against_its_axis()
+  public void A_shaft_that_ignores_the_devices_reversal_is_a_finding_along_its_axis()
   {
     BlockLaws.Law law = RunAxle("test-axle-unreversed");
 
     Assert.Contains(
       law.Findings,
+      f => f.Contains("propagating along its axis")
+    );
+    Assert.DoesNotContain(law.Findings, f => f.Contains("propagating against"));
+  }
+
+  // Fails when the law walks one propagation direction only.
+  [Fact]
+  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
+  public void A_shaft_that_always_turns_reversed_is_a_finding_against_its_axis()
+  {
+    BlockLaws.Law law = RunAxle("test-axle-reversed");
+
+    Assert.Contains(
+      law.Findings,
       f => f.Contains("propagating against its axis")
     );
+    Assert.DoesNotContain(law.Findings, f => f.Contains("propagating along"));
   }
 
   // Fails when the law passes over a device cell where no shaft turns about the device's axis.
@@ -332,6 +348,11 @@ public class DriveLawTests
   private sealed class AxleUnreversed : Axle
   {
     protected override double Turn() => Shaft.Turning?.AngleRad ?? 0;
+  }
+
+  private sealed class AxleReversed : Axle
+  {
+    protected override double Turn() => -(Shaft.Turning?.AngleRad ?? 0);
   }
 
   private sealed class AxleAcross : Axle
