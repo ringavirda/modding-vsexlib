@@ -50,6 +50,36 @@ public class ConstructionDrawTests
     return world;
   }
 
+  private static (TestWorld World, ClientTwin Twin) StandUnpaid()
+  {
+    var world = new TestWorld();
+    world.LoadAssets(Fixture);
+    world.ClientAssets(
+      "constructfixture",
+      Path.Combine(Fixture, "assets", "constructfixture")
+    );
+    world.ClientTesselates = true;
+    Block block = world.World.GetBlock(
+      new AssetLocation("constructfixture:stand")
+    );
+    world.Accessor.SetBlock(block.BlockId, Here, new ItemStack(block));
+    return (world, ClientTwin.Stand(world, world.GetBlockEntity(Here)!)[0]);
+  }
+
+  private static void PayOnServer(TestWorld world, int stage)
+  {
+    Block block = world.GetBlock(Here);
+    StructureBreaks.Pay(
+      world,
+      Here,
+      block,
+      world.GetBlockEntity(Here)!.GetBehavior<ExRightClickConstructable>(),
+      stage,
+      StructureBreaks.Payment.CreativeWithCtrl,
+      []
+    );
+  }
+
   private static ExRightClickConstructable Twin(TestWorld world) =>
     world
       .ClientApi.World.BlockAccessor.GetBlockEntity(Here)!
@@ -100,6 +130,49 @@ public class ConstructionDrawTests
 
     Assert.True(cell.SkipsBlockMesh);
     Assert.Equal(0, cell.Vertices);
+  }
+
+  // Fails when FromTreeAttributes does not rebuild the shape on the client: the twin keeps drawing stage 0.
+  [Theory]
+  [InlineData(1, 8)]
+  [InlineData(2, 12)]
+  public void A_stage_paid_after_the_client_loaded_draws_on_the_client(
+    int stage,
+    int vertices
+  )
+  {
+    (TestWorld world, ClientTwin twin) = StandUnpaid();
+    using TestWorld _ = world;
+    Assert.Equal(4, DrawnCell.Of(twin).Vertices);
+
+    PayOnServer(world, stage);
+    twin.Sync();
+
+    Assert.Equal(vertices, DrawnCell.Of(twin).Vertices);
+    Assert.NotEmpty(
+      twin
+        .Twin.GetBehavior<ExRightClickConstructable>()
+        .shape.SelectiveElements!
+    );
+  }
+
+  // Fails when FromTreeAttributes rebuilds on every sync: a sync with no stage change tells the animator again.
+  [Fact]
+  public void A_paid_stage_tells_the_animator_once()
+  {
+    (TestWorld world, ClientTwin twin) = StandUnpaid();
+    using TestWorld _ = world;
+    int told = 0;
+    twin.Twin.GetBehavior<ExRightClickConstructable>().OnShapeChanged += _ =>
+      told++;
+
+    PayOnServer(world, 1);
+    twin.Sync();
+    Assert.Equal(1, told);
+
+    world.GetBlockEntity(Here)!.MarkDirty();
+    twin.Sync();
+    Assert.Equal(1, told);
   }
 }
 #endif
