@@ -153,7 +153,8 @@ public class BlockEntityStructureFiller : BlockEntity {
       for (int i = 0; i < hosted.Length; i++) {
         bt.SetString($"c{i}", hosted[i].Code);
         bt.SetString($"f{i}", hosted[i].ConnectorFace?.Code ?? "");
-        bt.SetString($"p{i}", hosted[i].Properties?.ToString() ?? "");
+        string props = hosted[i].Properties?.ToString() ?? "";
+        bt[$"p{i}"] = new ByteArrayAttribute(Encoding.UTF8.GetBytes(props));
       }
       tree["hostedBehaviors"] = bt;
     }
@@ -215,7 +216,9 @@ public class BlockEntityStructureFiller : BlockEntity {
       if (string.IsNullOrEmpty(code))
         continue;
       string faceCode = bt.GetString($"f{i}", "");
-      string propsJson = bt.GetString($"p{i}", "");
+      string propsJson = bt[$"p{i}"] is ByteArrayAttribute { value: { } bytes }
+        ? Encoding.UTF8.GetString(bytes)
+        : bt.GetString($"p{i}", "");
       list.Add(
         new FillerBehavior(
           code,
