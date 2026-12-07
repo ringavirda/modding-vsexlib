@@ -44,12 +44,12 @@ public class StageSoundLawTests
     world.RegisterVanillaClasses();
     world.RegisterClasses(Exlib);
     Prepare(world);
-    world.DefineBlocks(
-      [
-        ExDefinitions.DefinitionsOf(typeof(BlockStructureFiller), "exlib").Single(),
-        def,
-      ]
-    );
+    world.DefineBlocks([
+      ExDefinitions
+        .DefinitionsOf(typeof(BlockStructureFiller), "exlib")
+        .Single(),
+      def,
+    ]);
     return world;
   }
 

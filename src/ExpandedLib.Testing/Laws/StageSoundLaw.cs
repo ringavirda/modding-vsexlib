@@ -165,12 +165,14 @@ public static class StageSoundLaw
       ?? [];
     ItemStack[] bill =
     [
-      .. payer.Hotbar.Skip(1).Select(slot => slot.Itemstack).OfType<ItemStack>(),
+      .. payer
+        .Hotbar.Skip(1)
+        .Select(slot => slot.Itemstack)
+        .OfType<ItemStack>(),
     ];
     var tried = new HashSet<string>();
     foreach (
-      ItemStack stack in help
-        .SelectMany(h => h.Itemstacks ?? [])
+      ItemStack stack in help.SelectMany(h => h.Itemstacks ?? [])
         .OfType<ItemStack>()
         .Concat(bill)
     )
