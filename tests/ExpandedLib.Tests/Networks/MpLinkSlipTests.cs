@@ -145,6 +145,49 @@ public class MpLinkSlipTests {
     );
   }
 
+  // A 1000 N*m drive at A through a size 1 belt into D, which resists 600 N*m running plus 600 N*m standing: locked,
+  // the pair stays at rest and the belt would carry the whole 1000 N*m against its 390 N*m grip.
+  private static (TestWorld World, Cell Driver) Overloaded() {
+    var w = NewWorld();
+    var a = new Cell(100f) { Drive = 1000f };
+    var d = new Anchor(600f);
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, d, new CellMember(d, "wn"));
+    var belt = new BEBehaviorMpBelt(host);
+    belt.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), 1, 1);
+    host.Behaviors.Add(belt);
+    for (int i = 0; i < 10; i++)
+      Tick(w);
+    return (w, a);
+  }
+
+  // Fails when the demand read is the torque the slipping belt carries (mutant: MpShaftNetwork.DemandNm returns
+  // CarriedNm), 312 N*m in place of the 1000 N*m the load asked of it.
+  [Fact]
+  public void A_belt_over_its_grip_reads_the_demand_not_its_slip() {
+    var (w, _) = Overloaded();
+
+    Assert.Equal(312f, Run(w).CarriedNm(F), 1f);
+    Assert.Equal(1000f, MpRun.DemandNm(w.Networks, F), 10f);
+    Assert.Equal(0f, MpRun.DemandNm(w.Networks, A));
+  }
+
+  // Fails when a belt that meets again keeps the demand it slipped at (mutant: no _demand.Remove where a link leaves
+  // _slipping in StepSplit, AdvanceLinks, TakeLines and the BuildJoints prune).
+  [Fact]
+  public void A_belt_that_relocks_drops_its_demand() {
+    var (w, a) = Overloaded();
+    a.Drive = 0f;
+
+    for (int i = 0; i < 60; i++)
+      Tick(w);
+
+    Assert.Equal(0f, SpeedAt(w, A), 0.01f);
+    Assert.Equal(0f, MpRun.DemandNm(w.Networks, F));
+  }
+
   // Fails when a belt engaged at rest into a mismatched ring is not kept slipping once the run turns.
   [Fact]
   public void Belt_InAMismatchedRingEngagedAtRestSlips() {
