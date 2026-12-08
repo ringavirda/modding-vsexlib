@@ -200,18 +200,42 @@ public class ControlOutlineTests
     Assert.Equal(2, late.Length);
   }
 
-  // Fails when a part's boxes are collected by anything but its id, or only from the hit cell.
+  // Fails when the part check is removed: a part id then gathers its boxes in every cell.
   [Fact]
-  public void A_part_hit_draws_that_parts_boxes_in_every_cell_and_nothing_else()
+  public void A_part_hit_draws_exactly_the_box_hit()
   {
     var scene = new Scene(withParts: true);
 
-    Cuboidf[] boxes = scene.Boxes(new BlockPos(14, 5, 10), "frame")!;
+    var cell = new BlockPos(14, 5, 10);
+    Cuboidf[] own = scene.Filler.GetSelectionBoxes(scene.Accessor, cell);
+    int index = System.Array.FindIndex(
+      own,
+      b => (b as CuboidfWithId)?.Id == "frame"
+    );
 
-    Assert.Equal(2, boxes.Length);
-    Assert.All(boxes, b => Assert.Equal(0.3f, b.X2 - b.X1, 4));
-    Assert.Equal(0.6f, boxes.Min(b => b.X1), 4);
-    Assert.Equal(1.6f, boxes.Max(b => b.X1), 4);
+    Cuboidf box = Assert.Single(
+      ControlOutline.Boxes(scene.Accessor, cell, "frame", index)!
+    );
+
+    Assert.Equal(0.6f, box.X1, 4);
+    Assert.Equal(0.9f, box.X2, 4);
+    Assert.Equal(0.5f, box.Y1, 4);
+  }
+
+  // Fails when the part check is widened to every kind: a valve hit then draws only the box hit.
+  [Fact]
+  public void A_control_hit_with_an_index_still_draws_its_boxes_in_every_cell()
+  {
+    var scene = new Scene();
+
+    Cuboidf[] boxes = ControlOutline.Boxes(
+      scene.Accessor,
+      new BlockPos(11, 5, 10),
+      "valve",
+      1
+    )!;
+
+    Assert.Equal(4, boxes.Length);
   }
 
   // Fails when the Merge call is removed from ControlOutline.Boxes.
