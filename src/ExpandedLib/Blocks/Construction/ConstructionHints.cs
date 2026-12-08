@@ -63,10 +63,7 @@ internal static class ConstructionHints {
     foreach (var collectible in world.Collectibles)
       if (
         collectible != null
-        && ingredient.SatisfiesAsIngredient(
-          new ItemStack(collectible, 1),
-          false
-        )
+        && ingredient.Accepts(new ItemStack(collectible, 1), false)
       )
         matching.Add(collectible);
     return entries[key] = matching.ToArray();
