@@ -78,9 +78,8 @@ public static class DefinitionParity {
     };
   }
 
-  // A fillerOffsets array reduces to its cells sorted, each compared whole: allowAttach made explicit,
-  // attachFaces letters in any order, behaviors normalized (array order kept, object keys not). Box
-  // keys (collision, selection, controls, doors, stage spans) compare as written.
+  // Cells sorted and compared whole: allowAttach made explicit, attachFaces letters in any order, behaviors
+  // keep their array order; box, control and door keys compare as written.
   private static JToken CanonicalCells(JArray cells) {
     var canon = cells
       .Select(c => {
