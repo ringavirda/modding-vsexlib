@@ -219,7 +219,7 @@ public interface IMpEnergyLink {
   /// <param name="slipPowerW">Power (W) the link dissipated slipping over the step; 0 while it was locked or open.</param>
   void Advance(float dt, float hours, float slipPowerW) { }
 
-  /// <summary>Called each step on every engaged link that is locked, after <see cref="Advance"/>; does nothing by default.</summary>
+  /// <summary>Called each step on every engaged link that is locked or slipping over its <see cref="CapNm"/>, with the torque it was asked to carry; does nothing by default.</summary>
   /// <param name="torqueNm">N*m, 0 or more, carried at the output port's own speed.</param>
   /// <param name="fromDrives">True when the input side drives the output side, false when the output side drives the input.</param>
   /// <param name="hours">In-game hours the step spans; 0 when the calendar is unavailable.</param>
