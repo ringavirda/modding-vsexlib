@@ -285,6 +285,29 @@ public class ExRightClickConstruction {
     return true;
   }
 
+  internal bool NextStageTakes(ItemStack held) {
+    if (CurrentCompletedStage >= Stages.Length - 1)
+      return false;
+    ExConstructionStage stage = Stages[CurrentCompletedStage + 1];
+    if (stage.Tool != null || stage.RequireStacks == null)
+      return false;
+    foreach (ExConstructionIngredient required in stage.RequireStacks) {
+      ExConstructionIngredient ingredient = required.Clone();
+      foreach (var wc in StoredWildCards)
+        ingredient.FillPlaceHolder(wc.Key, wc.Value);
+      if (
+        (
+          ingredient.Resolve(
+            api.World,
+            $"Held stack check on {codeForErrorLogging}"
+          ) || ingredient.MatchesByPattern
+        ) && ingredient.SatisfiesAsIngredient(held, false)
+      )
+        return true;
+    }
+    return false;
+  }
+
   private static bool HoldsTool(string pattern, ItemSlot hand) =>
     hand.Itemstack is { } held
     && WildcardUtil.Match(pattern, held.Collectible.Code.ToString());
