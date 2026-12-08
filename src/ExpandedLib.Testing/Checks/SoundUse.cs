@@ -35,12 +35,8 @@ public static class SoundUse {
   private static readonly Dictionary<string, string> DirectCallAllowed = new() {
     ["ExpandedLib.Industry/Helpers/ExSounds.cs"] =
       "the helpers every other sound goes through; they apply MachineVolume and the sound type",
-    ["ExpandedLib/Blocks/Construction/ExConstruction.cs"] =
-      "the paying block's place sound at the block's centre, for the paying player; not a machine sound",
-    ["ExpandedLib/Assembly/HandAssemblyServer.cs"] =
-      "the one sound of a fix, a cap fit or a take-off at its cell; not a machine sound",
-    ["ExpandedLib/Machines/EntityCraftEffects.cs"] =
-      "a held craft step's stroke sound at its holder; not a machine sound",
+    ["ExpandedLib/Helpers/MachineSound.cs"] =
+      "the core library's one-shot seam; it hands the sound to ExSounds when the industry module is loaded",
   };
 
   private static readonly Regex ClipLengthOf = new(
