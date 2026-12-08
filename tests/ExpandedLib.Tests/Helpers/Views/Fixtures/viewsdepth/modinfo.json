@@ -1,0 +1,9 @@
+{
+  "type": "content",
+  "modid": "viewsdepth",
+  "name": "Views depth fixture",
+  "version": "1.0.0",
+  "dependencies": {
+    "exlib": "*"
+  }
+}
