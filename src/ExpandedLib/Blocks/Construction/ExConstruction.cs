@@ -687,7 +687,10 @@ public class ExRightClickConstruction {
       for (int k = 0; k < remaining.Count; k++) {
         var ing = remaining[k];
         if (!creativeInstant && ing.Accepts(slot.Itemstack, false)) {
-          int num = Math.Min(ing.Quantity, slot.Itemstack.StackSize);
+          int given = toTake.Where(t => t.Key == slot).Sum(t => t.Value);
+          int num = Math.Min(ing.Quantity, slot.Itemstack.StackSize - given);
+          if (num <= 0)
+            continue;
           toTake.Add(new KeyValuePair<ItemSlot, int>(slot, num));
           ing.Quantity -= num;
           if (ing.Quantity <= 0) {

@@ -54,6 +54,16 @@ public interface IMpEnergyMeanLoad : IMpEnergyConsumer {
   float MeanLoadTorque(float speed);
 }
 
+/// <summary>A consumer whose pulses are too uneven for a peak window to read steadily, such as cams whose lifts beat
+/// against the network step: it declares the torque its pulses demand, which the shaft segment's reading shows in
+/// place of what the network sampled of them. The reading is this figure plus the gated peak of whatever else the
+/// segment's joints carry beyond the load's own sampled torque and <see cref="IMpEnergyConsumer.StandingNm"/>.</summary>
+public interface IMpEnergyReadingLoad : IMpEnergyConsumer {
+  /// <summary>Torque (N*m), zero or more, the load demands of the run at its steadiest: the same at every speed, and
+  /// including <see cref="IMpEnergyConsumer.StandingNm"/>, which the segment's reading does not add again.</summary>
+  float ReadingTorqueNm { get; }
+}
+
 /// <summary>A node that knows which way the run turns, since shaft speed itself is unsigned.</summary>
 public interface IMpEnergyDirection {
   /// <summary>True when the run turns in reverse.</summary>

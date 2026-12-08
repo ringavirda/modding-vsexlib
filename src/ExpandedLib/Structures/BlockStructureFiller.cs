@@ -120,7 +120,8 @@ public partial class BlockStructureFiller
   public MechanicalNetwork? GetNetwork(IWorldAccessor world, BlockPos pos) =>
     MpBehaviorAt(world.BlockAccessor, pos)?.Network;
 
-  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag or "attachFaces" letters.
+  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag or "attachFaces" letters,
+  // and then only on a face its collision boxes cover whole.
   public override bool CanAttachBlockAt(
     IBlockAccessor blockAccessor,
     Block block,
@@ -132,13 +133,17 @@ public partial class BlockStructureFiller
       blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller be
       && be.AttachesAt(blockFace)
     )
-      return base.CanAttachBlockAt(
-        blockAccessor,
-        block,
-        pos,
-        blockFace,
-        attachmentArea
-      );
+      return FillerFaces.Covers(
+          GetCollisionBoxes(blockAccessor, pos),
+          blockFace
+        )
+        && base.CanAttachBlockAt(
+          blockAccessor,
+          block,
+          pos,
+          blockFace,
+          attachmentArea
+        );
     return false;
   }
 

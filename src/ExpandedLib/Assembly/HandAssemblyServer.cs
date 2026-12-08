@@ -1164,10 +1164,22 @@ internal static class HandAssemblyServer {
     string code,
     params string[] args
   ) {
+    (code, args) = SplitFailure(code, args);
     object[] formatArgs = [.. args];
     return langCode == null
       ? Lang.Get("game:placefailure-" + code, formatArgs)
       : Lang.GetL(langCode, "game:placefailure-" + code, formatArgs);
+  }
+
+  /// <summary>Separates a failure code that carries its arguments after <c>|</c> (<c>code|a|b</c>) into the code and those arguments followed by <paramref name="args"/>; a plain code comes back unchanged.</summary>
+  internal static (string Code, string[] Args) SplitFailure(
+    string code,
+    string[] args
+  ) {
+    if (!code.Contains('|'))
+      return (code, args);
+    string[] parts = code.Split('|');
+    return (parts[0], [.. parts[1..], .. args]);
   }
 
   /// <summary>The language of <paramref name="player"/>; null on the client, where the current one applies.</summary>
@@ -1223,8 +1235,10 @@ internal static class HandAssemblyServer {
   }
 
   /// <summary>The line-and-arguments of a refusal; the client formats <c>game:placefailure-</c> and the code with the arguments.</summary>
-  internal static AssemblyResult Refusal(string code, params string[] args) =>
-    new() { Code = code, Args = args };
+  internal static AssemblyResult Refusal(string code, params string[] args) {
+    (code, args) = SplitFailure(code, args);
+    return new() { Code = code, Args = args };
+  }
 
   /// <summary>The name of the first item matching <paramref name="pattern"/> in the language <paramref name="langCode"/> (the current one when null), or the pattern itself when none is registered.</summary>
   internal static string ToolName(
