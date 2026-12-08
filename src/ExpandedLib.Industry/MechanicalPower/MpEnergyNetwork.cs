@@ -6,7 +6,11 @@ namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>Concrete <see cref="BlockNetwork"/> for the mechanical-energy system: one shared
 /// reservoir that producers drive, storage nodes buffer, and consumers load.</summary>
-public class MpEnergyNetwork : BlockNetwork {
+public class MpEnergyNetwork : BlockNetwork
+#if GAME_GE_1_22
+    , ExpandedLib.Recording.IRecordedRun
+#endif
+{
   public override string NetworkType => "mpenergy";
 
   // FrictionCoeff is the windage coefficient, IdleTorque the standing-resistance floor, MaxSpeed
@@ -32,6 +36,19 @@ public class MpEnergyNetwork : BlockNetwork {
     if (source is MpEnergyNetwork other)
       State = other.State;
   }
+
+#if GAME_GE_1_22
+  float ExpandedLib.Recording.IRecordedRun.SpeedRadS => State?.Speed ?? 0f;
+
+  float ExpandedLib.Recording.IRecordedRun.TorqueNm
+  {
+    get
+    {
+      float speed = MathF.Abs(State?.Speed ?? 0f);
+      return speed < 0.01f ? 0f : (State?.SupplyPower ?? 0f) / speed;
+    }
+  }
+#endif
 
   #region Tick
 
