@@ -59,7 +59,8 @@ public class HandAssemblyFixTests {
 
     AssemblyResult? result = scene.Fix("we", North, BlockFacing.SOUTH);
 
-    Assert.StartsWith("exlib-handassembly-noanchor|", result!.Code);
+    Assert.Equal("exlib-handassembly-noanchor", result!.Code);
+    Assert.Single(result.Args);
     scene.AssertNothingTaken(10);
   }
 
