@@ -134,7 +134,9 @@ internal static class HandAssemblyServer {
     Block? requested = world.GetBlock(new AssetLocation(fix.CandidateCode));
     if (requested == null)
       return Refusal(NotOffered);
-    if (!BlockStructureFiller.ReplaceableBy(world.BlockAccessor, cell, requested))
+    if (
+      !BlockStructureFiller.ReplaceableBy(world.BlockAccessor, cell, requested)
+    )
       return Refusal(Occupied);
     if (HandAssemblyCaps.InTheWay(world.BlockAccessor, cell) != null)
       return Refusal(CapInWay);
@@ -230,7 +232,12 @@ internal static class HandAssemblyServer {
     IPlayer player,
     AssemblyTakeOff take
   ) {
-    var cell = new BlockPos(take.X, take.Y, take.Z, player.Entity.Pos.Dimension);
+    var cell = new BlockPos(
+      take.X,
+      take.Y,
+      take.Z,
+      player.Entity.Pos.Dimension
+    );
     AssetLocation? piece = world.BlockAccessor.GetBlock(cell).Code;
     AssemblyResult? refusal = TakeOffPiece(world, player, take);
     if (refusal != null)

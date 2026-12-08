@@ -49,7 +49,11 @@ internal static class RecorderSteps
     string result
   )
   {
-    var body = new JObject { ["gesture"] = gesture, ["at"] = Relative(at, origin) };
+    var body = new JObject
+    {
+      ["gesture"] = gesture,
+      ["at"] = Relative(at, origin),
+    };
     if (code != null)
       body["code"] = code;
     body["result"] = result;

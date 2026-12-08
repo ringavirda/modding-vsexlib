@@ -103,7 +103,12 @@ public sealed class RecorderAssemblyTests : IDisposable
       HandAssemblyServer.Fix(
         world,
         _player,
-        new AssemblyFix { X = At.X, Y = At.Y, Z = At.Z }
+        new AssemblyFix
+        {
+          X = At.X,
+          Y = At.Y,
+          Z = At.Z,
+        }
       )
     );
     Note(
@@ -111,7 +116,12 @@ public sealed class RecorderAssemblyTests : IDisposable
       HandAssemblyServer.TakeOff(
         world,
         _player,
-        new AssemblyTakeOff { X = At.X, Y = At.Y, Z = At.Z }
+        new AssemblyTakeOff
+        {
+          X = At.X,
+          Y = At.Y,
+          Z = At.Z,
+        }
       )
     );
     Note(
@@ -119,7 +129,12 @@ public sealed class RecorderAssemblyTests : IDisposable
       HandAssemblyServer.FitCap(
         world,
         _player,
-        new AssemblyCap { X = At.X, Y = At.Y, Z = At.Z }
+        new AssemblyCap
+        {
+          X = At.X,
+          Y = At.Y,
+          Z = At.Z,
+        }
       )
     );
     Note("key", HandAssemblyServer.Key(world, _player, cell, BlockFacing.UP));
@@ -128,7 +143,12 @@ public sealed class RecorderAssemblyTests : IDisposable
       HandAssemblyServer.Fit(
         world,
         _player,
-        new AssemblyFit { X = At.X, Y = At.Y, Z = At.Z }
+        new AssemblyFit
+        {
+          X = At.X,
+          Y = At.Y,
+          Z = At.Z,
+        }
       )
     );
     Note(

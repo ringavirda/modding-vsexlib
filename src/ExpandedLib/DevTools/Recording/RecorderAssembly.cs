@@ -6,8 +6,7 @@ using Vintagestory.API.Server;
 namespace ExpandedLib.DevTools;
 
 /// <summary>The hand-assembly server's way into the play recorder.</summary>
-internal static class RecorderAssembly
-{
+internal static class RecorderAssembly {
   /// <summary>Tells the recorder of <paramref name="player"/> a gesture was done; nothing when the player is not recording or the game is older than the recorder.</summary>
   /// <param name="gesture">The gesture: fix, takeoff, fit, cap, captakeoff or key.</param>
   /// <param name="cell">The cell the gesture was done at.</param>
@@ -20,12 +19,12 @@ internal static class RecorderAssembly
     BlockPos cell,
     string? code,
     AssemblyResult? refusal
-  )
-  {
+  ) {
 #if GAME_GE_1_22
     if (
       player is IServerPlayer server
-      && world.Api.ModLoader.GetModSystem<PlayRecorderModSystem>() is { } recorder
+      && world.Api.ModLoader.GetModSystem<PlayRecorderModSystem>()
+        is { } recorder
     )
       recorder.Assembled(server, gesture, cell, code, refusal?.Code ?? "ok");
 #endif

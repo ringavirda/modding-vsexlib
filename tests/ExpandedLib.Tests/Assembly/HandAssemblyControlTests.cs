@@ -214,10 +214,7 @@ public class HandAssemblyControlTests {
     ).Start();
 
     Assert.Null(driver.Control.Shown);
-    Assert.StartsWith(
-      "exlib-handassembly-noanchor|",
-      driver.Control.Refusal
-    );
+    Assert.StartsWith("exlib-handassembly-noanchor|", driver.Control.Refusal);
   }
 
 #if GAME_GE_1_22

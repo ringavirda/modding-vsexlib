@@ -44,8 +44,7 @@ public readonly record struct HandAssemblyTarget(
       return true;
     return world.GetBlock(aimed) is BlockStructureFiller
       && part is BlockNetworkNode node
-      && node
-        .AllowedOrientations.Values.SelectMany(tokens => tokens)
+      && node.AllowedOrientations.Values.SelectMany(tokens => tokens)
         .Distinct()
         .Any(token =>
           world.GetBlock(

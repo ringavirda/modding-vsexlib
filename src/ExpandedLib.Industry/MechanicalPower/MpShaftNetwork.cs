@@ -679,7 +679,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         freewheeling,
         Store.Nodes.TryGetValue(link.From, out int from) ? OwnSpeed(from) : 0f
       );
-      if (_demand.TryGetValue(link, out float over) && _slipping.TryGetValue(link, out int sense))
+      if (
+        _demand.TryGetValue(link, out float over)
+        && _slipping.TryGetValue(link, out int sense)
+      )
         link.Carried(over, sense >= 0, hours);
       link.Advance(dt, hours, power);
       if (!_slipping.ContainsKey(link) && _built[link])

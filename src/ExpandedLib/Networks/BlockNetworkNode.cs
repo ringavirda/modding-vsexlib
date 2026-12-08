@@ -119,11 +119,7 @@ public abstract class BlockNetworkNode
     IBlockAccessor accessor = world.BlockAccessor;
     if (
       accessor.GetBlock(blockSel.Position).IsReplacableBy(this)
-      || !BlockStructureFiller.ReplaceableBy(
-        accessor,
-        blockSel.Position,
-        this
-      )
+      || !BlockStructureFiller.ReplaceableBy(accessor, blockSel.Position, this)
     )
       return base.CanPlaceBlock(world, byPlayer, blockSel, ref failureCode);
 
@@ -133,7 +129,8 @@ public abstract class BlockNetworkNode
         blockSel.Position,
         GetCollisionBoxes(accessor, blockSel.Position),
         e => e.IsInteractable
-      ) is { Length: > 0 }
+      )
+        is { Length: > 0 }
     ) {
       failureCode = "entityintersecting";
       return false;
