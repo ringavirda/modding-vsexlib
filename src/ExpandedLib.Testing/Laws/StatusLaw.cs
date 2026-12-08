@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
+using ExpandedLib.Checks;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 
@@ -16,6 +17,7 @@ public static partial class StatusLaw {
 
   /// <summary>The most status lines one state of a block prints, the lines of its construction
   /// stages not counted.</summary>
+  [CheckHelper("the limit Run holds a state's status lines to")]
   public const int MaxLines = 12;
 
   [GeneratedRegex(@"(?<![\w.])-?\d+, ?-?\d+, ?-?\d+(?![\w.])")]
