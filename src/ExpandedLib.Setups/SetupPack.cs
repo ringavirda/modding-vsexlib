@@ -326,7 +326,25 @@ internal sealed class SetupPack {
     _held[code] = _held.GetValueOrDefault(code) + count;
 
   private static bool Reaches(string key, string code) =>
-    Matches(key, code) || (code.Contains('*') && Matches(code, key));
+    key == code
+    || (
+      AnyOf(code) is { } whole
+        ? whole.IsMatch(key)
+        : Matches(key, code) || (code.Contains('*') && Matches(code, key))
+    );
+
+  // An any-of code (@(game:a|game:b.*)) is a regex over the whole domain:path of a held key; a body that
+  // is not a regex matches nothing.
+  private static Regex? AnyOf(string code) {
+    if (!code.StartsWith("@(", StringComparison.Ordinal))
+      return null;
+    string body = code.EndsWith(')') ? code[2..^1] : code[2..];
+    try {
+      return new Regex($"^(?:{body})$", RegexOptions.CultureInvariant);
+    } catch (ArgumentException) {
+      return new Regex("(?!)");
+    }
+  }
 
   private List<string> Reached(string code) =>
     _held
