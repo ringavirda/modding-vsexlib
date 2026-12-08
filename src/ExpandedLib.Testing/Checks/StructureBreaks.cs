@@ -808,6 +808,8 @@ public static class StructureBreaks
   /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant, or
   /// an any-of ingredient no whole code, and the world holds none of it, a stage is not paid, or a
   /// stage takes a stored key in two variants.</exception>
+  /// <param name="click">Clicks to pay a stage in place of the behaviour's own interaction, given the stage and
+  /// the payer, with the stage's materials on the hotbar and its tools in hand; null clicks the behaviour.</param>
   internal static void Pay(
     TestWorld world,
     BlockPos at,
@@ -815,7 +817,8 @@ public static class StructureBreaks
     ExRightClickConstructable behavior,
     int built,
     Payment payment,
-    Dictionary<string, (float Low, float High)> expected
+    Dictionary<string, (float Low, float High)> expected,
+    Action<int, TestPlayer>? click = null
   )
   {
     ExRightClickConstruction rcc = Rcc(behavior);
@@ -864,7 +867,7 @@ public static class StructureBreaks
 
       Fill(payer.Hotbar, offers.Select(o => (o.Code, o.Type, o.Quantity)));
       int[] before = [.. payer.Hotbar.Select(s => s.StackSize)];
-      Interact(world, behavior, payer, at);
+      Interact(world, behavior, payer, at, click);
       if (rcc.CurrentCompletedStage != i)
         throw new InvalidOperationException(
           $"stage {i} was not paid {Describe(payment)}"
@@ -1176,21 +1179,29 @@ public static class StructureBreaks
     TestWorld world,
     ExRightClickConstructable behavior,
     TestPlayer payer,
-    BlockPos at
+    BlockPos at,
+    Action<int, TestPlayer>? click = null
   )
   {
     ExRightClickConstruction rcc = Rcc(behavior);
     var selection = new BlockSelection { Position = at.Copy() };
     EnumHandling handling = EnumHandling.PassThrough;
     int stage = rcc.CurrentCompletedStage + 1;
+    void Click()
+    {
+      if (click != null)
+        click(stage, payer);
+      else
+        behavior.OnBlockInteractStart(
+          world.World,
+          payer.Player,
+          selection,
+          ref handling
+        );
+    }
     if (rcc.Stages[stage].Tool is not { } pattern)
     {
-      behavior.OnBlockInteractStart(
-        world.World,
-        payer.Player,
-        selection,
-        ref handling
-      );
+      Click();
       return;
     }
     try
@@ -1199,12 +1210,7 @@ public static class StructureBreaks
       payer.Hold(tool);
       if (OffHandFor(world, rcc.Stages[stage], stage, tool) is { } offHand)
         payer.HoldOffHand(offHand);
-      behavior.OnBlockInteractStart(
-        world.World,
-        payer.Player,
-        selection,
-        ref handling
-      );
+      Click();
     }
     finally
     {
