@@ -1,4 +1,3 @@
-using ExpandedLib.Assembling;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -18,7 +17,7 @@ internal static class RecorderAssembly {
     string gesture,
     BlockPos cell,
     string? code,
-    AssemblyResult? refusal
+    string? refusal
   ) {
 #if GAME_GE_1_22
     if (
@@ -26,7 +25,7 @@ internal static class RecorderAssembly {
       && world.Api.ModLoader.GetModSystem<PlayRecorderModSystem>()
         is { } recorder
     )
-      recorder.Assembled(server, gesture, cell, code, refusal?.Code ?? "ok");
+      recorder.Assembled(server, gesture, cell, code, refusal ?? "ok");
 #endif
   }
 }

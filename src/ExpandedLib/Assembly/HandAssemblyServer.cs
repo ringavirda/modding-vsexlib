@@ -83,7 +83,7 @@ internal static class HandAssemblyServer {
       "fix",
       cell,
       fix.CandidateCode,
-      refusal
+      refusal?.Code
     );
     return refusal;
   }
@@ -248,7 +248,7 @@ internal static class HandAssemblyServer {
       "takeoff",
       cell,
       piece?.ToString(),
-      refusal
+      refusal?.Code
     );
     return refusal;
   }
@@ -602,7 +602,14 @@ internal static class HandAssemblyServer {
         world.BlockAccessor.GetBlock(cell).Code,
         cell
       );
-    RecorderAssembly.Gesture(world, player, "cap", cell, fit.CapCode, refusal);
+    RecorderAssembly.Gesture(
+      world,
+      player,
+      "cap",
+      cell,
+      fit.CapCode,
+      refusal?.Code
+    );
     return refusal;
   }
 
@@ -716,7 +723,7 @@ internal static class HandAssemblyServer {
       "key",
       pos,
       world.BlockAccessor.GetBlock(pos).Code?.ToString(),
-      refusal
+      refusal?.Code
     );
     return refusal;
   }
@@ -812,7 +819,14 @@ internal static class HandAssemblyServer {
         world.BlockAccessor.GetBlock(cell).Code,
         cell
       );
-    RecorderAssembly.Gesture(world, player, "fit", cell, fit.ItemCode, refusal);
+    RecorderAssembly.Gesture(
+      world,
+      player,
+      "fit",
+      cell,
+      fit.ItemCode,
+      refusal?.Code
+    );
     return refusal;
   }
 
@@ -1021,7 +1035,7 @@ internal static class HandAssemblyServer {
       "captakeoff",
       cell,
       world.BlockAccessor.GetBlock(cell).Code?.ToString(),
-      refusal
+      refusal?.Code
     );
     return refusal;
   }

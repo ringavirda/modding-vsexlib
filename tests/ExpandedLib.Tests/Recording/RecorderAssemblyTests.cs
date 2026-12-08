@@ -74,7 +74,7 @@ public sealed class RecorderAssemblyTests : IDisposable
       "fit",
       At,
       "iiex:pulley",
-      new AssemblyResult { Code = "iiex-refused" }
+      "iiex-refused"
     );
     RecorderAssembly.Gesture(_world.World, _player, "fix", At, null, null);
 
