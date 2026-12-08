@@ -480,6 +480,13 @@ internal sealed partial class MpShaftStore {
   /// <param name="torqueNm">N*m at the node's own speed, signed along the node's own sense of turning.</param>
   public void AddSlip(int node, float torqueNm) => _slip[node] += torqueNm;
 
+  /// <summary>Turns the group the other way: its reference speed and angle change sign, its nodes' ratios stay.</summary>
+  public void Reverse(int group) {
+    _speed[group] = -_speed[group];
+    _previous[group] = -_previous[group];
+    _turn[group] = -_turn[group];
+  }
+
   /// <summary>Reference speed of the group in rad/s, signed.</summary>
   public float Speed(int group) => _speed[group];
 

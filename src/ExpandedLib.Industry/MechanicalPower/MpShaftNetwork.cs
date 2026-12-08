@@ -55,6 +55,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private float[] _sentSpeed = [];
   private int _anchorTopology = -1;
   private float[] _drawn = [];
+  private Dictionary<NodeKey, float> _drawnByKey = [];
   private int _sendTicks;
 
   /// <summary>Overrides <c>MpShaftFailure</c> for this run when set.</summary>
@@ -237,6 +238,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         _anchors[g] = key;
     }
     _drawn = DrawnSenses(world);
+    KeepTurningDirection();
     foreach (var (key, node) in Store.Nodes)
       EntityOf(world, key.Pos)
         ?.GetBehavior<BEBehaviorTurningParts>()
@@ -247,6 +249,25 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         );
     _anchorTopology = Store.Topology;
     _sendTicks = AngleSendTicks;
+  }
+
+  // A run whose nodes were all re-signed by a new reference node (the least key changed) is turned back, so each part keeps its direction of turning; a run is read by its least node that was drawn before.
+  private void KeepTurningDirection() {
+    var seen = new bool[Store.GroupCount];
+    foreach (
+      var (key, node) in Store.Nodes.OrderBy(
+        n => n.Key,
+        Comparer<NodeKey>.Create(AnchorOrder)
+      )
+    ) {
+      int g = Store.GroupOf(node);
+      if (seen[g] || !_drawnByKey.TryGetValue(key, out float old))
+        continue;
+      seen[g] = true;
+      if (old * _drawn[node] < 0f)
+        Store.Reverse(g);
+    }
+    _drawnByKey = Store.Nodes.ToDictionary(n => n.Key, n => _drawn[n.Value]);
   }
 
   // The drawn sense of each node in the built layout, by a walk over every joint and every link in any state from the least key of each connected component; the first sense a node is reached with stands, and no run's split or a link's state changes it.
