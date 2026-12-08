@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Registries;
@@ -143,6 +144,18 @@ public class BlockFilledMegastructure
       return false;
     }
     return true;
+  }
+
+  public override bool DoPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    ItemStack byItemStack
+  ) {
+    bool placed = base.DoPlaceBlock(world, byPlayer, blockSel, byItemStack);
+    if (placed && HandAssemblySpec.Of(this) == null)
+      HandAssemblyMachineKeys.KeyAgainst(world, byPlayer, blockSel.Position);
+    return placed;
   }
 
   public override void OnBlockPlaced(
