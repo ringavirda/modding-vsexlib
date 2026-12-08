@@ -257,6 +257,11 @@ public static class BlockLaws {
           )
       ),
       (
+        NameLaw.Name,
+        () =>
+          OnStood(Stand(all, assemblies, prepare), w => NameLaw.Run(w, domain))
+      ),
+      (
         ReloadLaw.Name,
         () =>
           OnStood(
@@ -750,6 +755,26 @@ public static class BlockLaws {
     /// <summary>Runs <see cref="TestWorld.Reload"/> at <see cref="At"/>.</summary>
     internal bool Reload(bool judged) =>
       Step("reloaded", judged, () => _world.Reload(At));
+
+    /// <summary>Writes the entity's tree, sets <paramref name="key"/> to <paramref name="value"/>
+    /// and reads the tree back into the entity. False, with the entity untouched, when the tree
+    /// holds no such key, or when a step throws or logs.</summary>
+    internal bool SetPersistedInt(string key, int value, bool judged) {
+      if (Entity is not { } entity)
+        return false;
+      var tree = new TreeAttribute();
+      entity.ToTreeAttributes(tree);
+      if (!tree.HasAttribute(key))
+        return false;
+      return Step(
+        $"set {key}",
+        judged,
+        () => {
+          tree.SetInt(key, value);
+          entity.FromTreeAttributes(tree, _world.World);
+        }
+      );
+    }
 
     /// <summary>The text the entity's <see cref="BlockEntity.GetBlockInfo"/> writes for
     /// <paramref name="player"/>, or null when it throws or logs.</summary>
