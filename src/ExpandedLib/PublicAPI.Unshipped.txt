@@ -21,6 +21,24 @@ const ExpandedLib.ExlibLang.CommandMoltenSink = "exlib:command-molten-sink" -> s
 const ExpandedLib.ExlibLang.CommandMoltenTarget = "exlib:command-molten-target" -> string!
 const ExpandedLib.ExlibLang.CommandMoltenUnits = "exlib:command-molten-units" -> string!
 const ExpandedLib.ExlibLang.CommandMoltenUnknown = "exlib:command-molten-unknown" -> string!
+const ExpandedLib.ExlibLang.CommandRecordChoiceAll = "exlib:command-record-choice-all" -> string!
+const ExpandedLib.ExlibLang.CommandRecordChoiceTouched = "exlib:command-record-choice-touched" -> string!
+const ExpandedLib.ExlibLang.CommandRecordDesc = "exlib:command-record-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordFailed = "exlib:command-record-failed" -> string!
+const ExpandedLib.ExlibLang.CommandRecordMarkDesc = "exlib:command-record-mark-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordMarked = "exlib:command-record-marked" -> string!
+const ExpandedLib.ExlibLang.CommandRecordNone = "exlib:command-record-none" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOff = "exlib:command-record-off" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOtherClient = "exlib:command-record-other-client" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOtherServer = "exlib:command-record-other-server" -> string!
+const ExpandedLib.ExlibLang.CommandRecordPlayer = "exlib:command-record-player" -> string!
+const ExpandedLib.ExlibLang.CommandRecordPrompt = "exlib:command-record-prompt" -> string!
+const ExpandedLib.ExlibLang.CommandRecordRunning = "exlib:command-record-running" -> string!
+const ExpandedLib.ExlibLang.CommandRecordSaved = "exlib:command-record-saved" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartDesc = "exlib:command-record-start-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartedAll = "exlib:command-record-started-all" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartedTouched = "exlib:command-record-started-touched" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStopDesc = "exlib:command-record-stop-desc" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplace = "exlib:handbook-builtinplace" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceNone = "exlib:handbook-builtinplace-none" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceStage = "exlib:handbook-builtinplace-stage" -> string!
@@ -54,6 +72,28 @@ const ExpandedLib.Machines.RecipeDiagram.StationAttribute = "diagramStation" -> 
 const ExpandedLib.Networks.BlockNetworkModSystem.ListenerIntervalMs = 200 -> int
 const ExpandedLib.Networks.NodeKey.FaceVoxels = 16 -> int
 const ExpandedLib.Networks.NodeKey.PortBase = 128 -> byte
+ExpandedLib.DevTools.IRecordingEntryProvider
+ExpandedLib.DevTools.IRecordingEntryProvider.Begin(Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.DevTools.IRecordingSink! sink) -> ExpandedLib.DevTools.IRecordingSession?
+ExpandedLib.DevTools.IRecordingEntryProvider.TrackedDomains(Vintagestory.API.Common.ICoreAPI! api) -> System.Collections.Generic.IEnumerable<string!>!
+ExpandedLib.DevTools.IRecordingHeaderProvider
+ExpandedLib.DevTools.IRecordingHeaderProvider.Owners(Vintagestory.API.Common.ICoreAPI! api) -> System.Collections.Generic.IEnumerable<string!>!
+ExpandedLib.DevTools.IRecordingHeaderProvider.Sections(Vintagestory.API.Common.ICoreAPI! api) -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, System.Func<Newtonsoft.Json.Linq.JToken!>!>>!
+ExpandedLib.DevTools.IRecordingSession
+ExpandedLib.DevTools.IRecordingSession.AnimatedAt(Vintagestory.API.MathTools.BlockPos! looked) -> Vintagestory.API.MathTools.BlockPos?
+ExpandedLib.DevTools.IRecordingSession.NetworksAt(Vintagestory.API.MathTools.BlockPos! pos, Newtonsoft.Json.Linq.JArray! rows) -> void
+ExpandedLib.DevTools.IRecordingSession.PoseAt(Vintagestory.API.MathTools.BlockPos! pos, Newtonsoft.Json.Linq.JObject! into) -> void
+ExpandedLib.DevTools.IRecordingSession.RunsIn(System.Func<Vintagestory.API.MathTools.BlockPos!, bool>! inBox, System.Collections.Generic.ICollection<ExpandedLib.DevTools.RecordedRunReading>! into) -> void
+ExpandedLib.DevTools.IRecordingSession.Tick() -> void
+ExpandedLib.DevTools.IRecordingSink
+ExpandedLib.DevTools.IRecordingSink.Write(string! kind, Newtonsoft.Json.Linq.JObject! fields, long started = 0) -> void
+ExpandedLib.DevTools.RecordedRunReading
+ExpandedLib.DevTools.RecordedRunReading.Id.get -> string!
+ExpandedLib.DevTools.RecordedRunReading.RecordedRunReading() -> void
+ExpandedLib.DevTools.RecordedRunReading.RecordedRunReading(string! id, string! type, double speedRadS, double torqueNm) -> void
+ExpandedLib.DevTools.RecordedRunReading.SpeedRadS.get -> double
+ExpandedLib.DevTools.RecordedRunReading.TorqueNm.get -> double
+ExpandedLib.DevTools.RecordedRunReading.Type.get -> string!
+ExpandedLib.DevTools.RecordingProviders
 ExpandedLib.Blocks.AnimatorKeys
 ExpandedLib.Blocks.BEBehaviorClipActions
 ExpandedLib.Blocks.BEBehaviorClipActions.BEBehaviorClipActions(Vintagestory.API.Common.BlockEntity! blockentity) -> void
@@ -310,6 +350,8 @@ ExpandedLib.Definitions.ExItemDef.HiddenInHand() -> ExpandedLib.Definitions.ExIt
 ExpandedLib.Definitions.ExItemDef.Views(ExpandedLib.Helpers.ItemViewKind kind, string? tip = null, Vintagestory.API.MathTools.Vec3d? guiRotation = null, (Vintagestory.API.MathTools.Vec3d! Right, Vintagestory.API.MathTools.Vec3d! Left)? grips = null) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExItemDef.Views(ExpandedLib.Helpers.ItemViewKind kind, string? tip, Vintagestory.API.MathTools.Vec3d? guiRotation) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.GridRecipeBuilder.Diagram(string! code, bool consume = false) -> ExpandedLib.Definitions.GridRecipeBuilder!
+ExpandedLib.ExlibConfig.AllowPlayRecorder.get -> bool
+ExpandedLib.ExlibConfig.AllowPlayRecorder.set -> void
 ExpandedLib.ExlibConfig.FastForwardBudgetMs.get -> int
 ExpandedLib.ExlibConfig.FastForwardBudgetMs.set -> void
 ExpandedLib.ExlibConfig.FastForwardExactSeconds.get -> int
@@ -429,6 +471,8 @@ ExpandedLib.Helpers.ScrollingMeshRenderer.RenderRange.get -> int
 ExpandedLib.Helpers.ScrollingMeshRenderer.ScrollingMeshRenderer(Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Client.MeshData! mesh, Vintagestory.API.Common.AssetLocation! texture, ExpandedLib.Helpers.ScrollAxis axis) -> void
 ExpandedLib.Helpers.ScrollingMeshRenderer.Speed -> float
 ExpandedLib.Helpers.ScrollingMeshRenderer.Visible -> bool
+static ExpandedLib.DevTools.RecordingProviders.Add(Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.DevTools.IRecordingEntryProvider! provider) -> void
+static ExpandedLib.DevTools.RecordingProviders.Add(Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.DevTools.IRecordingHeaderProvider! provider) -> void
 static ExpandedLib.Helpers.ScrollingMeshRenderer.Advance(float phase, float speed, float deltaTime) -> float
 static ExpandedLib.Helpers.ScrollingMeshRenderer.Offset(float[]! baseUv, float[]! uv, int vertexCount, ExpandedLib.Helpers.ScrollAxis axis, float phase) -> void
 ExpandedLib.Helpers.StreamRenderer
@@ -616,6 +660,7 @@ static ExpandedLib.Checks.ExlibChecks.Gathered(string! domain, string! pattern, 
 static ExpandedLib.Checks.ExlibChecks.Produces(string! domain, string! code, string! source, string! at, params string![]! from) -> void
 static ExpandedLib.Checks.ExlibChecks.Runs(string! domain, string! machine, string! blockCode) -> void
 static ExpandedLib.Checks.GatheredSources.All.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Checks.GatheredSources.Source!>!
+static ExpandedLib.ExlibValues.AllowPlayRecorder.get -> bool
 static ExpandedLib.ExlibValues.FastForwardBudgetMs.get -> int
 static ExpandedLib.ExlibValues.FastForwardExactSeconds.get -> int
 static ExpandedLib.ExlibValues.MoltenBarCells.get -> int
