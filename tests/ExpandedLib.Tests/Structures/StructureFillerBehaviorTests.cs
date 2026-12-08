@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
@@ -535,6 +536,55 @@ public class StructureFillerBehaviorTests {
 
   #endregion
 
+  #region Cancel (a hold begun on a filler cell ends as one begun on the principal)
+
+  // Fails when the filler's cancel is not forwarded to the principal with the selection repointed.
+  [Theory]
+  [InlineData(EnumItemUseCancelReason.ReleasedMouse)]
+  [InlineData(EnumItemUseCancelReason.MovedAway)]
+  public void A_filler_cancel_ends_like_the_principals(
+    EnumItemUseCancelReason reason
+  ) {
+    var w = NewWorldWithMegastructure(
+      out BlockPos principal,
+      out BlockPos[] footprint,
+      cancelMega: true
+    );
+    var mega = (CancelMega)w.GetBlock(principal);
+    var player = w.Player();
+
+    bool direct = mega.OnBlockInteractCancel(
+      0.4f,
+      w.World,
+      player.Player,
+      Selection(principal),
+      reason
+    );
+    var onPrincipal = mega.Cancels.Single();
+    mega.Cancels.Clear();
+    BlockPos cell = footprint[0];
+    bool viaFiller = w.GetBlock(cell)
+      .OnBlockInteractCancel(
+        0.4f,
+        w.World,
+        player.Player,
+        Selection(cell),
+        reason
+      );
+
+    Assert.Equal(direct, viaFiller);
+    var onFiller = Assert.Single(mega.Cancels);
+    Assert.Equal(onPrincipal.Reason, onFiller.Reason);
+    Assert.Equal(onPrincipal.Pos, onFiller.Pos);
+    Assert.Equal(principal, onFiller.Pos);
+    Assert.Equal(reason, onFiller.Reason);
+  }
+
+  private static BlockSelection Selection(BlockPos pos) =>
+    new() { Position = pos.Copy(), Face = BlockFacing.UP };
+
+  #endregion
+
   #region Helpers
 
   private static (TestWorld world, BlockStructureFiller filler) NewWorld() {
@@ -552,7 +602,8 @@ public class StructureFillerBehaviorTests {
   /// BE already linked to the principal.</summary>
   private static TestWorld NewWorldWithMegastructure(
     out BlockPos principal,
-    out BlockPos[] footprint
+    out BlockPos[] footprint,
+    bool cancelMega = false
   ) {
     var world = new TestWorld();
     // RemoveFillers (and PlaceFillers) are server-only.
@@ -564,18 +615,16 @@ public class StructureFillerBehaviorTests {
     );
     world.Register(filler);
 
-    var mega = TestBlocks.Configure(
-      new FakeMega {
-        Attributes = new JsonObject(
-          JToken.Parse(
-            "{ \"fillerOffsets\": ["
-              + "{ \"x\": 1, \"y\": 0, \"z\": 0 }, { \"x\": -1, \"y\": 0, \"z\": 0 } ] }"
-          )
-        ),
-      },
-      "test:mega",
-      71
+    BlockFilledMegastructure instance = cancelMega
+      ? new CancelMega()
+      : new FakeMega();
+    instance.Attributes = new JsonObject(
+      JToken.Parse(
+        "{ \"fillerOffsets\": ["
+          + "{ \"x\": 1, \"y\": 0, \"z\": 0 }, { \"x\": -1, \"y\": 0, \"z\": 0 } ] }"
+      )
     );
+    var mega = TestBlocks.Configure(instance, "test:mega", 71);
     world.Register(mega);
 
     principal = new BlockPos(4, 4, 4);
@@ -697,6 +746,27 @@ public class StructureFillerBehaviorTests {
   /// and removal lifecycle without any of the game-content leaves' extra behaviour.</summary>
   private sealed class FakeMega : BlockFilledMegastructure {
     public override int StructureAngle => 0;
+  }
+
+  /// <summary>A megablock whose cancel is recorded and answers false, as a constructable principal's does not.</summary>
+  private sealed class CancelMega : BlockFilledMegastructure {
+    public readonly List<(
+      BlockPos Pos,
+      EnumItemUseCancelReason Reason
+    )> Cancels = [];
+
+    public override int StructureAngle => 0;
+
+    public override bool OnBlockInteractCancel(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel,
+      EnumItemUseCancelReason cancelReason
+    ) {
+      Cancels.Add((blockSel.Position.Copy(), cancelReason));
+      return false;
+    }
   }
 
   /// <summary>A non-MP hosted behaviour that records how the filler configured and initialised it.</summary>

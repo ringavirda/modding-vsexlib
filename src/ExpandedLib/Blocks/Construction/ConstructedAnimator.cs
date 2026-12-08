@@ -17,6 +17,7 @@ public sealed class ConstructedAnimator {
 
   // System.Func spelled out: Vintagestory.API.Common declares its own Func<,>, ambiguous otherwise.
   private readonly System.Func<string[]?, string[]?>? _composeElements;
+  private readonly System.Func<string[]?>? _hideElements;
 
   private BEBehaviorAnimatable? _animatable;
   private ExRightClickConstructable? _rcc;
@@ -31,18 +32,22 @@ public sealed class ConstructedAnimator {
   /// <param name="texSource">Optional texture source for the build, evaluated per build.</param>
   /// <param name="composeElements">Optional refinement of the element set, applied to every
   /// build.</param>
+  /// <param name="hideElements">Optional names of elements cut out of the shape, with their children, at
+  /// any depth, evaluated per build; null, or a function that returns null, hides nothing.</param>
   public ConstructedAnimator(
     BlockEntity be,
     Func<string>? cacheKey = null,
     Action<BlockEntityAnimationUtil, MeshData>? onAnimatorBuilt = null,
     Func<ITexPositionSource?>? texSource = null,
-    System.Func<string[]?, string[]?>? composeElements = null
+    System.Func<string[]?, string[]?>? composeElements = null,
+    System.Func<string[]?>? hideElements = null
   ) {
     _be = be;
     _cacheKey = cacheKey;
     _onAnimatorBuilt = onAnimatorBuilt;
     _texSource = texSource;
     _composeElements = composeElements;
+    _hideElements = hideElements;
   }
 
   /// <summary>Names of shape elements that get an animator joint although no clip keys them, so a pose
@@ -100,6 +105,22 @@ public sealed class ConstructedAnimator {
     _repose?.Invoke();
   }
 
+  private Shape? HiddenShape() {
+    string[]? hidden = _hideElements?.Invoke();
+    if (hidden == null || hidden.Length == 0)
+      return null;
+
+    Shape? shape = Shape.TryGet(
+      _be.Api,
+      _be.Block.Shape.Base.Clone()
+        .WithPathPrefixOnce("shapes/")
+        .WithPathAppendixOnce(".json")
+    );
+    foreach (string name in hidden)
+      shape?.RemoveElementByName(name);
+    return shape;
+  }
+
   /// <summary>(Re)builds the animator to render exactly the currently-built elements, narrowed by
   /// the constructor's element composer where one was supplied.</summary>
   public void Rebuild(string[]? selectiveElements) {
@@ -117,7 +138,7 @@ public sealed class ConstructedAnimator {
     if (JointElements.Count == 0) {
       meshData = util.CreateMesh(
         Key(),
-        null,
+        HiddenShape(),
         out resolvedShape,
         _texSource?.Invoke(),
         new TesselationMetaData { SelectiveElements = selectiveElements }
@@ -158,7 +179,7 @@ public sealed class ConstructedAnimator {
       .Shape.Base.Clone()
       .WithPathPrefixOnce("shapes/")
       .WithPathAppendixOnce(".json");
-    Shape? shape = Shape.TryGet(capi, shapePath);
+    Shape? shape = HiddenShape() ?? Shape.TryGet(capi, shapePath);
     if (shape == null) {
       capi.World.Logger.Error(
         "Shape for block {0} not found or errored, was supposed to be at {1}. Block animations not loaded!",
