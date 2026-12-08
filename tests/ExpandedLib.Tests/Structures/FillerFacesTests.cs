@@ -102,6 +102,42 @@ public class FillerFacesTests {
     Assert.True(full.CanAttachBlockAt(ba, full, Pos, BlockFacing.UP));
   }
 
+  // Fails when SideIsSolid returns the static SideSolid, which answers every face solid.
+  [Fact]
+  public void SideIsSolid_answers_from_the_collision_boxes_through_both_overloads() {
+    var filler = Filler(Box(0, 0, 0, 1, 0.5f, 1));
+    var ba = Substitute.For<IBlockAccessor>();
+    ba.GetBlock(Pos).Returns(filler);
+
+    Assert.True(filler.SideIsSolid(ba, Pos, BlockFacing.DOWN.Index));
+    Assert.False(filler.SideIsSolid(ba, Pos, BlockFacing.UP.Index));
+    Assert.False(filler.SideIsSolid(ba, Pos, BlockFacing.NORTH.Index));
+  }
+
+  // Fails when the particle boxes are the definition's, not the collision boxes of the cell.
+  [Fact]
+  public void A_filler_gives_particles_its_cells_collision_boxes_unless_it_declares_its_own() {
+    var filler = Filler(Box(0, 0, 0, 1, 0.5f, 1));
+    var ba = Substitute.For<IBlockAccessor>();
+    ba.GetBlockEntity(Pos)
+      .Returns(
+        new BlockEntityStructureFiller {
+          CollisionBoxes = [Box(0, 0, 0, 1, 0.25f, 1)],
+        }
+      );
+
+    Assert.Equal(
+      0.25f,
+      Assert.Single(filler.GetParticleCollisionBoxes(ba, Pos)).Y2
+    );
+
+    filler.ParticleCollisionBoxes = [Box(0, 0, 0, 1, 0.75f, 1)];
+    Assert.Equal(
+      0.75f,
+      Assert.Single(filler.GetParticleCollisionBoxes(ba, Pos)).Y2
+    );
+  }
+
   private static BlockStructureFiller Filler(Cuboidf box) {
     var filler = TestBlocks.Configure(
       new BlockStructureFiller(),

@@ -147,6 +147,18 @@ public partial class BlockStructureFiller
     return false;
   }
 
+  // A face is solid where the cell's collision boxes cover it whole; the static SideSolid stays true on every face.
+  public override bool SideIsSolid(BlockPos pos, int faceIndex) =>
+    api?.World.BlockAccessor is { } accessor
+      ? SideIsSolid(accessor, pos, faceIndex)
+      : base.SideIsSolid(pos, faceIndex);
+
+  public override bool SideIsSolid(
+    IBlockAccessor blockAccess,
+    BlockPos pos,
+    int faceIndex
+  ) => FillerFaces.Solid(blockAccess, pos, BlockFacing.ALLFACES[faceIndex]);
+
   // A cell answers from its row on the principal's definition; a row-less cell or an orphan falls back
   // to the boxes saved on the BE (selected as their bounds), then to the definition's box.
   public override Cuboidf[] GetCollisionBoxes(
