@@ -5,6 +5,7 @@
   "displayLangKey": "iiex:metal-castiron",
   "castDomain": "iiex",
   "liquidThreshold": 0.75,
+  "shakeoutAtGate": true,
   "generateItemFamily": true,
   "itemForms": ["ingot", "plate", "bits", "rod", "nails"],
   "texturePath": "iiex:block/metal/castiron",
