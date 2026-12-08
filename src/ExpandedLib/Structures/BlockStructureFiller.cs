@@ -143,7 +143,7 @@ public partial class BlockStructureFiller
   }
 
   // A cell answers from its row on the principal's definition; a row-less cell or an orphan falls back
-  // to the boxes saved on the BE, then to the definition's box.
+  // to the boxes saved on the BE (selected as their bounds), then to the definition's box.
   public override Cuboidf[] GetCollisionBoxes(
     IBlockAccessor blockAccessor,
     BlockPos pos
@@ -166,7 +166,7 @@ public partial class BlockStructureFiller
       return composed.Selection;
 #endif
     return be is { CollisionBoxes: { Length: > 0 } boxes }
-      ? boxes
+      ? ControlBoxes.BodyBox(boxes)
       : base.GetSelectionBoxes(blockAccessor, pos);
   }
 
