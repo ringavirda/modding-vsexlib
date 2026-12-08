@@ -241,6 +241,26 @@ public partial class BlockStructureFiller
     return base.GetLightHsv(blockAccessor, pos, stack);
   }
 
+  /// <summary>Whether <paramref name="block"/> may be placed in <paramref name="cell"/>: the block there is
+  /// replaceable by it, or is a filler whose principal takes it through <see cref="IFillerReplaceTarget"/>.</summary>
+  /// <param name="accessor">The accessor the cell and its principal are read through.</param>
+  /// <param name="cell">The cell the block would fill.</param>
+  /// <param name="block">The block that would stand there.</param>
+  public static bool ReplaceableBy(
+    IBlockAccessor accessor,
+    BlockPos cell,
+    Block block
+  ) {
+    Block existing = accessor.GetBlock(cell);
+    if (existing.IsReplacableBy(block))
+      return true;
+    return existing is BlockStructureFiller
+      && accessor.GetBlockEntity(cell)
+        is BlockEntityStructureFiller { Principal: { } owner }
+      && accessor.GetBlock(owner) is IFillerReplaceTarget target
+      && target.TakesReplacement(accessor, owner, cell, block);
+  }
+
   /// <summary>Resolves the principal position and block; false when orphaned.</summary>
   private bool TryGetPrincipal(
     IWorldAccessor world,

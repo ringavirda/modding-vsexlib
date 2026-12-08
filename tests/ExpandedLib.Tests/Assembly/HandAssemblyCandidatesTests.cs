@@ -3,6 +3,7 @@ using System.Linq;
 using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
@@ -255,6 +256,59 @@ public class HandAssemblyCandidatesTests {
     (string Filter, string Code)? reason = scene.Reason(Ground, BlockFacing.UP);
 
     Assert.Equal(("place", "notreplaceable"), reason);
+  }
+
+  // Fails when the arm reason of the first variant is given while a structure filler holds the cell for every variant, or when the filler is not named by its owner.
+  [Fact]
+  public void A_cell_held_by_a_structure_filler_names_its_owner_before_any_arm_reason() {
+    var scene = Scene.Standing(["we", "ns"]);
+    var owner = Cell.AddCopy(0, 3, 0);
+    scene.Pipe(Cell.AddCopy(BlockFacing.NORTH), "ns");
+    scene.Pipe(owner, "ns");
+    scene.World.PlaceFiller(Cell, principal: owner);
+
+    (string Filter, string Code)? reason = scene.Reason(
+      Cell.AddCopy(BlockFacing.NORTH),
+      BlockFacing.SOUTH
+    );
+
+    Assert.Equal("place", reason!.Value.Filter);
+    Assert.StartsWith("exlib-handassembly-cellheld|", reason.Value.Code);
+    Assert.Contains("neighbour-flanged-ns", reason.Value.Code);
+  }
+
+  // Fails when the arm reason of the first variant is kept over that of the variant that joins the aimed block.
+  [Fact]
+  public void The_arm_reason_of_the_variant_that_joins_the_aimed_block_comes_first() {
+    var scene = Scene.Standing(["we", "ns"]);
+    scene.Pipe(Cell.AddCopy(BlockFacing.NORTH), "ns");
+    scene.Pipe(Cell.AddCopy(BlockFacing.SOUTH), "ns", family: "welded");
+
+    (string Filter, string Code)? reason = scene.Reason(
+      Cell.AddCopy(BlockFacing.NORTH),
+      BlockFacing.SOUTH
+    );
+
+    Assert.Equal("arms", reason!.Value.Filter);
+    Assert.StartsWith("exlib-handassembly-crossrefused|", reason.Value.Code);
+    Assert.Contains("neighbour-welded-ns", reason.Value.Code);
+  }
+
+  // Fails when a filler cell is refused although its principal takes a variant of the part, or takes the variant it refuses (mutants: BlockStructureFiller.ReplaceableBy ignores IFillerReplaceTarget; HandAssemblyTarget.Replaces asks the held variant only).
+  [Fact]
+  public void A_filler_cell_whose_principal_takes_the_part_is_offered_the_part() {
+    var scene = Scene.Standing(["we", "ns"]);
+    var owner = Cell.AddCopy(0, 3, 0);
+    scene.World.Place(
+      owner,
+      TestBlocks.Configure(new TakingPrincipal(), "test:taking", 901)
+    );
+    scene.World.PlaceFiller(Cell, principal: owner);
+
+    var offered = scene.Offer(Cell, BlockFacing.UP);
+
+    Assert.Equal(Cell, scene.Target(Cell, BlockFacing.UP).Cell);
+    Assert.Equal(["ns"], Tokens(offered));
   }
 
   // Fails when a silent filter's reason is given in place of the reason the part itself gave.
@@ -580,6 +634,15 @@ public class HandAssemblyCandidatesTests {
         variants
       );
     }
+  }
+
+  private sealed class TakingPrincipal : Block, IFillerReplaceTarget {
+    public bool TakesReplacement(
+      IBlockAccessor accessor,
+      BlockPos principalPos,
+      BlockPos cell,
+      Block block
+    ) => block is BlockNetworkNode { Orientation: "ns" };
   }
 
   private sealed class LatchedNode : BlockNetworkNode {

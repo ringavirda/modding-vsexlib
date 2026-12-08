@@ -4,6 +4,7 @@ using System.Linq;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -38,7 +39,7 @@ public static class HandAssemblyCandidates {
   /// <param name="player">The placing player.</param>
   /// <param name="part">The held block.</param>
   /// <param name="selection">The block the player aims at.</param>
-  /// <returns>The failure code of the first placement <see cref="IHandAssemblyPart.Allows"/> refused; failing that the first code an arm filter (<c>exlib-handassembly-crossrefused</c> with the neighbour's name, <c>exlib-handassembly-noanchor</c> with the aimed block's) or <see cref="Block.CanPlaceBlock"/> gave, each packed with its arguments; null when a placement is offered, or when none reached a filter (no variant, a cap in the way).</returns>
+  /// <returns>The failure code of the first placement <see cref="IHandAssemblyPart.Allows"/> refused; failing that the code <see cref="Block.CanPlaceBlock"/> gave when it refused every variant (<c>exlib-handassembly-cellheld</c> with the owner's name when a structure filler holds the cell); failing that the first arm refusal (<c>exlib-handassembly-crossrefused</c> with the neighbour's name, <c>exlib-handassembly-noanchor</c> with the aimed block's), that of a variant with an arm on the aimed block before the others; each packed with its arguments; null when a placement is offered, or when none reached a filter (no variant, a cap in the way).</returns>
   internal static string? EmptyRefusal(
     IWorldAccessor world,
     IPlayer player,
@@ -93,6 +94,10 @@ public static class HandAssemblyCandidates {
 
     var offered = new List<(AssemblyCandidate Candidate, int Declared)>();
     int declared = 0;
+    int unplaceable = 0;
+    string? placeRefusal = null;
+    string? joinRefusal = null;
+    string? armsRefusalFirst = null;
     foreach (
       (Block block, string token, string? turn) in Variants(
         world,
@@ -106,18 +111,25 @@ public static class HandAssemblyCandidates {
       IReadOnlyList<BlockFacing> arms =
         (block as BlockNetworkNode)?.GetConnectorFaces() ?? [];
 
-      if (ArmsRefusal(world, target, block, arms) is { } armsRefusal) {
-        silentRefusal ??= ("arms", armsRefusal);
-        continue;
-      }
       string failure = "";
-      if (!block.CanPlaceBlock(world, player, placeSelection, ref failure)) {
-        silentRefusal ??= (
-          "place",
-          string.IsNullOrEmpty(failure) ? HandAssemblyServer.Refused : failure
-        );
-        continue;
+      bool placeable = block.CanPlaceBlock(
+        world,
+        player,
+        placeSelection,
+        ref failure
+      );
+      if (!placeable) {
+        unplaceable++;
+        placeRefusal ??= PlaceRefusal(world, target.Cell, failure);
       }
+      string? armsRefusal = ArmsRefusal(world, target, block, arms);
+      if (armsRefusal != null) {
+        if (target.Joinable && arms.Contains(target.Anchor))
+          joinRefusal ??= armsRefusal;
+        armsRefusalFirst ??= armsRefusal;
+      }
+      if (!placeable || armsRefusal != null)
+        continue;
       if (PartRefusal(part, world, target.Cell, block) is { } refusal) {
         partRefusal ??= refusal;
         continue;
@@ -143,7 +155,40 @@ public static class HandAssemblyCandidates {
       );
     }
 
+    if (offered.Count == 0)
+      silentRefusal = SilentReason(
+        declared,
+        unplaceable,
+        placeRefusal,
+        joinRefusal ?? armsRefusalFirst
+      );
     return Order(offered, target, player, world, selection, part);
+  }
+
+  private static (string Filter, string Code)? SilentReason(
+    int declared,
+    int unplaceable,
+    string? placeRefusal,
+    string? armsRefusal
+  ) {
+    if (placeRefusal != null && unplaceable == declared)
+      return ("place", placeRefusal);
+    return armsRefusal != null ? ("arms", armsRefusal) : null;
+  }
+
+  private static string PlaceRefusal(
+    IWorldAccessor world,
+    BlockPos cell,
+    string failure
+  ) {
+    IBlockAccessor accessor = world.BlockAccessor;
+    if (
+      accessor.GetBlock(cell) is BlockStructureFiller
+      && accessor.GetBlockEntity(cell)
+        is BlockEntityStructureFiller { Principal: { } owner }
+    )
+      return $"exlib-handassembly-cellheld|{accessor.GetBlock(owner).GetPlacedBlockName(world, owner)}";
+    return string.IsNullOrEmpty(failure) ? HandAssemblyServer.Refused : failure;
   }
 
   /// <summary>The number of joints a placement makes now: one per arm whose neighbour has a crossing back that couples and shares its joint family, or draws a port there that is not live yet. A block that is not a network node makes one.</summary>

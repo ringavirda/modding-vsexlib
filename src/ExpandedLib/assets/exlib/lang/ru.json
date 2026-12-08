@@ -160,6 +160,7 @@
   "game:placefailure-exlib-handassembly-nofit": "Здесь ничего не подходит.",
   "game:placefailure-exlib-handassembly-crossrefused": "Пересечение с {0} не допускается.",
   "game:placefailure-exlib-handassembly-noanchor": "Деталь пошла бы поперёк: {0}.",
+  "game:placefailure-exlib-handassembly-cellheld": "Эту ячейку занимает {0}.",
   "game:placefailure-exlib-handassembly-keyed": "Этот стык уже скреплён.",
   "game:placefailure-exlib-handassembly-nojoint": "Здесь нет стыка, чтобы скрепить.",
   "pipe-info-empty": "Пусто",

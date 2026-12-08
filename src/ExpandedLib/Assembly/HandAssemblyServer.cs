@@ -4,6 +4,7 @@ using ExpandedLib.Catalogues;
 using ExpandedLib.DevTools;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -133,7 +134,7 @@ internal static class HandAssemblyServer {
     Block? requested = world.GetBlock(new AssetLocation(fix.CandidateCode));
     if (requested == null)
       return Refusal(NotOffered);
-    if (!world.BlockAccessor.GetBlock(cell).IsReplacableBy(requested))
+    if (!BlockStructureFiller.ReplaceableBy(world.BlockAccessor, cell, requested))
       return Refusal(Occupied);
     if (HandAssemblyCaps.InTheWay(world.BlockAccessor, cell) != null)
       return Refusal(CapInWay);
