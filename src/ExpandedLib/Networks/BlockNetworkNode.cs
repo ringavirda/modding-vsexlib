@@ -610,9 +610,9 @@ public abstract class BlockNetworkNode
   private static bool IsFullCubeBox(Cuboidf b) =>
     b.X1 <= 0 && b.Y1 <= 0 && b.Z1 <= 0 && b.X2 >= 1 && b.Y2 >= 1 && b.Z2 >= 1;
 
-  /// <summary>Whether a wrench can rotate this block at <paramref name="pos"/>; false when only one orientation is valid.</summary>
+  /// <summary>Whether a wrench can rotate this block at <paramref name="pos"/>; false when only one orientation is valid, and always false for an <see cref="IFillerHost"/>, whose fillers a turn would leave behind.</summary>
   protected virtual bool CanWrenchRotate(IWorldAccessor world, BlockPos pos) =>
-    GetWrenchOrientations(world, pos).Length > 1;
+    this is not IFillerHost && GetWrenchOrientations(world, pos).Length > 1;
   #endregion
 
   #region Interaction help
@@ -1092,7 +1092,7 @@ public abstract class BlockNetworkNode
     Cuboidi attachmentArea
   ) => HasConnectorAt(blockFace);
 
-  /// <summary>Recomputes the valid orientations for the block at <paramref name="pos"/>, updates the block entity, and swaps it out when the current orientation has become invalid. A piece hand assembly fixed keeps its token and is left as it is.</summary>
+  /// <summary>Recomputes the valid orientations for the block at <paramref name="pos"/>, updates the block entity, and swaps it out when the current orientation has become invalid. A piece hand assembly fixed keeps its token and is left as it is, and so does an <see cref="IFillerHost"/>, which a neighbour scan would turn without moving its fillers.</summary>
   public virtual void RecalculateAndSyncOrientations(
     IWorldAccessor world,
     BlockPos pos
@@ -1108,6 +1108,8 @@ public abstract class BlockNetworkNode
     )
       return;
     if (BEBehaviorAssembled.At(world.BlockAccessor, pos)?.Fixed == true)
+      return;
+    if (netBlock is IFillerHost)
       return;
 
     string[] finalChoices = netBlock.ComputeValidOrientations(
