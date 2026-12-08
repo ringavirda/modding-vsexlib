@@ -690,11 +690,25 @@ public static class HarnessUse {
 
   private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 
-  // The text with every // and /* */ comment replaced by spaces, line breaks kept.
+  // The text with every // and /* */ comment replaced by spaces, line breaks kept; a comment mark inside a string or
+  // char literal opens none.
   private static string Uncommented(string text) {
     var sb = new StringBuilder(text);
     for (int i = 0; i + 1 < sb.Length; i++) {
-      if (sb[i] == '/' && sb[i + 1] == '/') {
+      if (sb[i] == '"' || sb[i] == '\'') {
+        bool verbatim = sb[i] == '"' && i > 0 && sb[i - 1] == '@';
+        char quote = sb[i];
+        for (i++; i < sb.Length && (verbatim || sb[i] != '\n'); i++) {
+          if (!verbatim && sb[i] == '\\')
+            i++;
+          else if (sb[i] == quote) {
+            if (verbatim && i + 1 < sb.Length && sb[i + 1] == quote)
+              i++;
+            else
+              break;
+          }
+        }
+      } else if (sb[i] == '/' && sb[i + 1] == '/') {
         for (; i < sb.Length && sb[i] != '\n'; i++)
           sb[i] = ' ';
       } else if (sb[i] == '/' && sb[i + 1] == '*') {
