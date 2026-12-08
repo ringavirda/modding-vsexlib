@@ -246,6 +246,38 @@ public class ConstructionInfoTests {
     Assert.Empty(world.Log.Warnings);
   }
 
+  // Fails when a wildcard ingredient that was never resolved is told apart from an exact one by its match type
+  // alone, so its stage shows the wildcard code instead of its declared name.
+  [Fact]
+  public void An_unresolved_wildcard_shows_its_declared_name_not_its_code() {
+    TestWorld world = MetalWorld();
+    ExRightClickConstruction rcc = Rcc(Construction(world));
+    rcc.Stages = new[]
+    {
+      new ExConstructionStage(),
+      new ExConstructionStage
+      {
+        RequireStacks = new[]
+        {
+          new ExConstructionIngredient
+          {
+            Code = new AssetLocation("game:plank-*"),
+            Name = "stub:rcc-ingredient-plank",
+            Quantity = 3,
+          },
+        },
+      },
+      new ExConstructionStage(),
+    };
+    Load(rcc, 0);
+
+    Info(rcc, world);
+
+    object[] line = Assert.Single(Calls(ExlibLang.ConstructionInfoStack));
+    Assert.Equal(3, line[0]);
+    Assert.Equal("stub:rcc-ingredient-plank", line[1]);
+  }
+
   // Fails when the creative-and-debug gate is restored on ExRightClickConstructable.GetBlockInfo.
   [Fact]
   public void A_survival_player_without_debug_mode_sees_the_lines() {
