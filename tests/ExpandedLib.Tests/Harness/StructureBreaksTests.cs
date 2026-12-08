@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Blocks;
@@ -1210,6 +1211,106 @@ public class StructureBreaksTests
     Assert.Empty(result.Failures);
     Assert.Equal(TwoCells.Length, RecordsBreakers.Checked);
     Assert.Equal(0, RecordsBreakers.Reachable);
+  }
+
+  private static readonly Cuboidf Slab = new(0f, 0f, 0f, 1f, 0.25f, 1f);
+
+  // A cell whose box stands at stage 0 and from stage 2, and at none between; with whole, it stands
+  // at every stage.
+  private static CellBoxes Gapped(bool whole) =>
+    whole
+      ? new CellBoxes([Slab])
+      : new CellBoxes([Slab, Slab.Clone()])
+      {
+        CollisionStages = [new StageSpan(0, 1), new StageSpan(2, int.MaxValue)],
+      };
+
+  private static ExBlockDef Gapped(
+    CellBoxes own,
+    CellBoxes first,
+    CellBoxes second,
+    string code = "gapped"
+  ) =>
+    ExBlockDef
+      .Create("test", code)
+      .Class("ExFilledMegastructure")
+      .FillerOffsets(
+        TwoCells.WithBoxes(
+          new Dictionary<(int X, int Y, int Z), CellBoxes>
+          {
+            [(-1, 0, 0)] = first,
+            [(1, 0, 0)] = second,
+          }
+        )
+      )
+      .PrincipalCell(own)
+      .EntityClass("test-plain")
+      .Construction(c =>
+        c.Stage(s => s.Require("game:stick", 1))
+          .Stage(s => s.RequireMetalPlate("test", 2))
+          .Stage(s => s.Require("game:plank-oak", 3))
+      );
+
+  // Fails when a stage at which no cell composes a selection box is broken anyway instead of
+  // failing, naming the stage.
+  [Fact]
+  public void A_stage_at_which_no_cell_has_a_selection_box_fails_naming_it()
+  {
+    StructureBreaks.Result result = Run(
+      Gapped(Gapped(false), Gapped(false), Gapped(false))
+    );
+
+    string[] failures =
+    [
+      .. result.Failures.Where(f => f.Contains("no cell with a selection box")),
+    ];
+    Assert.Equal(3, failures.Length);
+    Assert.All(failures, f => Assert.Contains("at stage 1", f));
+    Assert.Equal(failures.Length, result.Failures.Count);
+  }
+
+  // Fails when a cell with no selection box at the stage is broken from, which a player cannot do.
+  [Fact]
+  public void A_cell_with_no_selection_box_at_the_stage_is_not_broken_from()
+  {
+    StructureBreaks.Result result = Run(
+      Gapped(Gapped(true), Gapped(true), Gapped(false))
+    );
+
+    Assert.Empty(result.Failures);
+    int skipped = 3;
+    Assert.Equal(
+      ThreeStageBreaks * (1 + TwoCells.Length) - skipped,
+      result.Breaks
+    );
+  }
+
+  // Fails when a principal-only run skips a break because the principal has no selection box at the
+  // stage, instead of breaking from a cell that has one.
+  [Fact]
+  public void A_principal_only_run_breaks_from_a_filler_when_the_principal_does_not_select()
+  {
+    ExBlockDef late = Gapped(
+        new CellBoxes([Slab], [Slab.Clone()])
+        {
+          SelectionStages = [new StageSpan(1, int.MaxValue)],
+        },
+        Gapped(true),
+        Gapped(true)
+      )
+      .VariantGroup("side", "n", "e");
+
+    StructureBreaks.Result result = Sampled(BreakSample.Reduced, late);
+
+    Assert.Empty(result.Failures);
+    int?[] stages =
+    [
+      .. result
+        .Spawned.Where(s => s.Code.EndsWith("-e"))
+        .Select(s => s.Stage)
+        .Order(),
+    ];
+    Assert.Equal([0, 2], stages);
   }
 
   private sealed class GrowsFillers : BlockFilledMegastructure

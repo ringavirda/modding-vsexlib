@@ -133,6 +133,120 @@ public class FillerControlBoxesTests {
     ]
     """;
 
+  #region Stages
+
+  private const string StagedOffsets = """
+    [
+      {
+        "x": 1, "y": 0, "z": 0,
+        "collisionBoxes": [
+          { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.25, "z2": 1, "until": 4 },
+          { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 2 }
+        ],
+        "particleCollisionBoxes": [
+          { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.125, "z2": 1, "until": 2 }
+        ]
+      },
+      { "x": 2, "y": 0, "z": 0, "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 1 }] }
+    ]
+    """;
+
+  // Fails when the cell's answer is cached without the stage, so the second stage answers the first's boxes.
+  [Fact]
+  public void A_filler_answers_the_stage_built_at_the_time_of_asking() {
+    var scene = new Scene(offsets: StagedOffsets);
+    BlockPos pos = scene.Cell(1, 0, 0);
+    ExRightClickConstructable rcc = scene.AddConstruction(stage: 2);
+
+    Cuboidf[] two = scene.Filler.GetCollisionBoxes(scene.Accessor, pos);
+    scene.SetStage(rcc, 5);
+    Cuboidf[] five = scene.Filler.GetCollisionBoxes(scene.Accessor, pos);
+    scene.SetStage(rcc, 2);
+    Cuboidf[] again = scene.Filler.GetCollisionBoxes(scene.Accessor, pos);
+
+    Assert.Equal([0.25f, 0.5f], two.Select(b => b.Y2));
+    Assert.Equal([0.5f], five.Select(b => b.Y2));
+    Assert.Equal([0.25f, 0.5f], again.Select(b => b.Y2));
+  }
+
+  // Fails when a cell with nothing standing yet falls back to the full cube.
+  [Fact]
+  public void A_cell_not_yet_built_has_no_collision() {
+    var scene = new Scene(offsets: StagedOffsets);
+    BlockPos pos = scene.Cell(2, 0, 0);
+    ExRightClickConstructable rcc = scene.AddConstruction(stage: 0);
+
+    Assert.Empty(scene.Filler.GetCollisionBoxes(scene.Accessor, pos));
+#if GAME_GE_1_22
+    Assert.Empty(scene.Filler.GetSelectionBoxes(scene.Accessor, pos));
+#endif
+
+    scene.SetStage(rcc, 1);
+
+    Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos));
+  }
+
+  // Fails when particle boxes are read without the stage.
+  [Fact]
+  public void Particle_boxes_follow_the_stage() {
+    var scene = new Scene(offsets: StagedOffsets);
+    BlockPos pos = scene.Cell(1, 0, 0);
+    ExRightClickConstructable rcc = scene.AddConstruction(stage: 1);
+
+    Assert.True(
+      ControlBoxes.TryFillerParticles(
+        scene.Accessor,
+        pos,
+        scene.Accessor.GetBlockEntity(pos) as BlockEntityStructureFiller,
+        out Cuboidf[] early
+      )
+    );
+    scene.SetStage(rcc, 2);
+    ControlBoxes.TryFillerParticles(
+      scene.Accessor,
+      pos,
+      scene.Accessor.GetBlockEntity(pos) as BlockEntityStructureFiller,
+      out Cuboidf[] late
+    );
+
+    Assert.Equal(0.125f, Assert.Single(early).Y2, 4);
+    Assert.Empty(late);
+  }
+
+  // Fails when a cell with no staged box reads the principal's entity to answer.
+  [Fact]
+  public void A_cell_without_stages_never_reads_the_entity() {
+    var accessor = Substitute.For<IBlockAccessor>();
+    var plain = new ControlBoxes.PlacedCell(
+      CellBoxes.Read(
+        new JsonObject(
+          JToken.Parse(
+            """{ "collisionBox": { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1 } }"""
+          )
+        )
+      )!,
+      false
+    );
+    var staged = new ControlBoxes.PlacedCell(
+      CellBoxes.Read(
+        new JsonObject(
+          JToken.Parse(
+            """{ "collisionBox": { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 1 } }"""
+          )
+        )
+      )!,
+      false
+    );
+
+    plain.At(accessor, PrincipalPos);
+    accessor.DidNotReceiveWithAnyArgs().GetBlockEntity(default!);
+
+    staged.At(accessor, PrincipalPos);
+    accessor.Received(1).GetBlockEntity(PrincipalPos);
+  }
+
+  #endregion
+
   #region Selection and collision
 
 #if GAME_GE_1_22
@@ -693,11 +807,12 @@ public class FillerControlBoxesTests {
     public Scene(
       int angle = 0,
       bool principalGone = false,
-      string? controls = null
+      string? controls = null,
+      string? offsets = null
     ) {
       _angle = angle;
       var attributes = new JObject {
-        ["fillerOffsets"] = JArray.Parse(Offsets),
+        ["fillerOffsets"] = JArray.Parse(offsets ?? Offsets),
       };
       if (controls != null)
         attributes["controls"] = JArray.Parse(controls);
