@@ -237,6 +237,8 @@ ExpandedLib.Blocks.DoorLeaf.Opening.get -> Vintagestory.API.MathTools.Cuboidf![]
 ExpandedLib.Blocks.DoorLeaf.Opening.init -> void
 ExpandedLib.Blocks.DoorLeaf.Shut.get -> Vintagestory.API.MathTools.Cuboidf![]!
 ExpandedLib.Blocks.DoorLeaf.Shut.init -> void
+ExpandedLib.Blocks.DoorLeaf.Within.get -> string?
+ExpandedLib.Blocks.DoorLeaf.Within.init -> void
 ExpandedLib.Blocks.ExConstructionIngredient.StoreAs -> string?
 ExpandedLib.Blocks.ExConstructionStage.OffHandTool -> string?
 ExpandedLib.Blocks.ExConstructionStage.ReturnStacks -> ExpandedLib.Blocks.ExConstructionIngredient![]?
