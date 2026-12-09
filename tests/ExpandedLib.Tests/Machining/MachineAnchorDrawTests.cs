@@ -113,7 +113,6 @@ public sealed class MachineAnchorDrawTests : IDisposable
       "drawfix:lathe",
       10f,
       0f,
-      false,
       [Table, Side, End],
       [
         new MachineKindStep(
@@ -329,6 +328,42 @@ public sealed class MachineAnchorDrawTests : IDisposable
 
     Assert.Single(Pooled(DrawnCell.Of(_w, Here)));
     Assert.False(MachineToolRenderer.TakesRenderer(Kind));
+  }
+
+  // Fails when MountedDraw drops the carrier of the mount that matched the piece.
+  [Fact]
+  public void A_mount_that_names_a_carrier_returns_it_with_the_piece()
+  {
+    Kind = KindWith(
+      "table",
+      new MachineSpindle(EnumAxis.X, new Vector3(0f, 18.5f, 8f), 90f),
+      new MachineMount("drawfix:blank", "side", "drawfix:carrier")
+    );
+
+    var draw = Stand(_blank).MountedDraw();
+
+    Assert.Equal("drawfix:carrier", draw!.Value.Carrier);
+    Assert.Equal("side", draw.Value.Anchor.Name);
+  }
+
+  // Fails when MountedDraw returns a carrier for a piece whose mount names none, or for an anchor taken from a step.
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void A_piece_whose_mount_names_no_carrier_returns_none(bool mounted)
+  {
+    Kind = KindWith(
+      "table",
+      new MachineSpindle(EnumAxis.X, new Vector3(0f, 18.5f, 8f), 90f),
+      mounted
+        ? [new MachineMount("drawfix:blank", "side")]
+        : [new MachineMount("drawfix:turned", "end", "drawfix:carrier")]
+    );
+
+    var draw = Stand(_blank).MountedDraw();
+
+    Assert.NotNull(draw);
+    Assert.Null(draw.Value.Carrier);
   }
 }
 #endif
