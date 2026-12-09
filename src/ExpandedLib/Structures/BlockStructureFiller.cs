@@ -161,6 +161,19 @@ public partial class BlockStructureFiller
       : base.GetCollisionBoxes(blockAccessor, pos);
   }
 
+  public override Cuboidf[] GetParticleCollisionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) =>
+    ControlBoxes.TryFillerParticles(
+      blockAccessor,
+      pos,
+      blockAccessor.GetBlockEntity(pos) as BlockEntityStructureFiller,
+      out var boxes
+    )
+      ? boxes
+      : base.GetParticleCollisionBoxes(blockAccessor, pos);
+
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
     BlockPos pos
@@ -309,6 +322,34 @@ public partial class BlockStructureFiller
         ) || ConstructionTakesHeld(world, player, principalPos);
     return block is IFillerInteractionTarget own
       && own.TakesHeldBlock(world, player, cell);
+  }
+
+  /// <summary>The pose the host of the cell aimed at gives the held block through
+  /// <see cref="IFillerInteractionTarget.ParkedPose"/>.</summary>
+  /// <param name="world">World the cell is in.</param>
+  /// <param name="player">Player holding the stack.</param>
+  /// <param name="aimed">The selection the player looks at.</param>
+  /// <returns>The pose with its refusal. Null when the cell holds neither a filler with a resolvable principal nor a target block, or the
+  /// host gives no pose.</returns>
+  internal static (Block Placed, BlockPos Cell, string? Refusal)? ParkedPoseAt(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection aimed
+  ) {
+    Block block = world.BlockAccessor.GetBlock(aimed.Position);
+    if (
+      block is BlockStructureFiller filler
+      && filler.TryGetPrincipal(
+        world,
+        aimed.Position,
+        out _,
+        out Block principal
+      )
+    )
+      block = principal;
+    return block is IFillerInteractionTarget target
+      ? target.ParkedPose(world, player, aimed)
+      : null;
   }
 
   /// <summary>Whether the principal at <paramref name="principalPos"/> is a construction whose next stage
@@ -638,6 +679,12 @@ public partial class BlockStructureFiller
     if (!TryGetPrincipal(world, pos, out var pp, out var pb))
       return base.GetPlacedBlockInfo(world, pos, forPlayer);
     return pb.GetPlacedBlockInfo(world, pp, forPlayer);
+  }
+
+  public override string GetPlacedBlockName(IWorldAccessor world, BlockPos pos) {
+    if (!TryGetPrincipal(world, pos, out var pp, out var pb))
+      return base.GetPlacedBlockName(world, pos);
+    return pb.GetPlacedBlockName(world, pp);
   }
 
   public override WorldInteraction[] GetPlacedBlockInteractionHelp(
