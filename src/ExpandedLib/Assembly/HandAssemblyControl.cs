@@ -5,6 +5,7 @@ using ExpandedLib.Catalogues;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -18,6 +19,7 @@ internal sealed class HandAssemblyControl {
   private const string TakeOffKey = "takeoff";
   private const string CapKey = "cap";
   private const string FitKey = "fit";
+  private const string TakenKey = "taken";
 
   private readonly IClientNetworkChannel _channel;
   private readonly Action<string, string[]> _refuse;
@@ -161,6 +163,12 @@ internal sealed class HandAssemblyControl {
     _slot = player.InventoryManager.ActiveHotbarSlotNumber;
 
     if (
+      selection != null
+      && !player.Entity.Controls.Sneak
+      && BlockStructureFiller.TakesHeld(world, player, selection.Position)
+    )
+      _target = TakenKey;
+    else if (
       main.Itemstack?.Block is { } part
       && HandAssemblySpec.Of(part) is { } spec
     ) {
@@ -217,7 +225,7 @@ internal sealed class HandAssemblyControl {
       : Spec != null && Shown is { } shown && IsShort(player, shown);
   }
 
-  /// <summary>Takes a right-button press: the first of a press steps the shown placement, or with sneak sends the fix, take-off or cap; a repeat of the same press does nothing. A press without sneak on an aimed cap is not hand assembly's.</summary>
+  /// <summary>Takes a right-button press: the first of a press steps the shown placement, or with sneak sends the fix, take-off or cap; a repeat of the same press does nothing. A press without sneak on an aimed cap is not hand assembly's, nor is a press without sneak on a cell whose block or filler principal takes the held stack (<see cref="IFillerInteractionTarget.TakesHeldBlock"/>).</summary>
   /// <param name="world">The world read.</param>
   /// <param name="player">The local player.</param>
   /// <param name="selection">The block aimed at; null for none.</param>
