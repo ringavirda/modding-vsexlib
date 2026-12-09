@@ -58,6 +58,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private IMpEnergyProducer?[] _producers = [];
   private int[] _senses = [];
   private Dictionary<NodeKey, float> _drawnByKey = [];
+
+  // Each node's group momentum before BuildJoints last rebuilt the store, kg*m^2*rad/s, zero or more.
+  private Dictionary<NodeKey, float> _heldByKey = [];
   private int _sendTicks;
 
   /// <summary>Overrides <c>MpShaftFailure</c> for this run when set.</summary>
@@ -242,8 +245,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (_anchors[g] is not { } least || AnchorOrder(key, least) < 0)
         _anchors[g] = key;
     }
-    _drawn = DrawnSenses(world);
-    KeepTurningDirection();
+    (_drawn, int[] parts) = DrawnSenses(world);
+    KeepDrawnSenses(parts);
     foreach (var (key, node) in Store.Nodes)
       EntityOf(world, key.Pos)
         ?.GetBehavior<BEBehaviorTurningParts>()
@@ -256,27 +259,32 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     _sendTicks = AngleSendTicks;
   }
 
-  // A run whose nodes were all re-signed by a new reference node (the least key changed) is turned back, so each part keeps its direction of turning; a run is read by its least node that was drawn before.
-  private void KeepTurningDirection() {
-    var seen = new bool[Store.GroupCount];
-    foreach (
-      var (key, node) in Store.Nodes.OrderBy(
-        n => n.Key,
-        Comparer<NodeKey>.Create(AnchorOrder)
-      )
-    ) {
-      int g = Store.GroupOf(node);
-      if (seen[g] || !_drawnByKey.TryGetValue(key, out float old))
+  // Each connected part keeps the drawn senses it had whatever its least key: they are negated when its reference node, the node drawn before whose group held the most momentum (the least such key on a tie), had the other sense. The store is not touched.
+  private void KeepDrawnSenses(int[] parts) {
+    var reference = new Dictionary<int, (float Held, NodeKey Key, int Node)>();
+    foreach (var (key, node) in Store.Nodes) {
+      if (!_drawnByKey.ContainsKey(key))
         continue;
-      seen[g] = true;
-      if (old * _drawn[node] < 0f)
-        Store.Reverse(g);
+      float held = _heldByKey.GetValueOrDefault(key);
+      if (
+        !reference.TryGetValue(parts[node], out var best)
+        || held > best.Held
+        || (held == best.Held && AnchorOrder(key, best.Key) < 0)
+      )
+        reference[parts[node]] = (held, key, node);
     }
+    var flipped = reference
+      .Where(r => _drawnByKey[r.Value.Key] * _drawn[r.Value.Node] < 0f)
+      .Select(r => r.Key)
+      .ToHashSet();
+    for (int n = 0; n < _drawn.Length; n++)
+      if (flipped.Contains(parts[n]))
+        _drawn[n] = -_drawn[n];
     _drawnByKey = Store.Nodes.ToDictionary(n => n.Key, n => _drawn[n.Value]);
   }
 
-  // The drawn sense of each node in the built layout, by a walk over every joint and every link in any state from the least key of each connected component; the first sense a node is reached with stands, and no run's split or a link's state changes it.
-  private float[] DrawnSenses(IBlockAccessor world) {
+  // The drawn sense of each node in the built layout, by a walk over every joint and every link in any state from the least key of each connected component, and the component each node is in, named by its root's index; the first sense a node is reached with stands, and no run's split or a link's state changes it.
+  private (float[] Drawn, int[] Parts) DrawnSenses(IBlockAccessor world) {
     var keys = new NodeKey[Store.NodeCount];
     foreach (var (key, node) in Store.Nodes)
       keys[node] = key;
@@ -299,6 +307,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         around[to].Add((from, null, null));
       }
     var drawn = new float[keys.Length];
+    var parts = new int[keys.Length];
     var queue = new Queue<int>();
     var order = Comparer<NodeKey>.Create(AnchorOrder);
     foreach (
@@ -310,6 +319,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       queue.Enqueue(root);
       while (queue.Count > 0) {
         int node = queue.Dequeue();
+        parts[node] = root;
         foreach (
           var (far, own, theirs) in around[node]
             .OrderBy(j => keys[j.Far], order)
@@ -327,7 +337,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     for (int n = 0; n < drawn.Length; n++)
       if (drawn[n] == 0f)
         drawn[n] = 1f;
-    return drawn;
+    return (drawn, parts);
   }
 
   private static int SenseAcross(
@@ -949,6 +959,16 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         _catch.Remove(refused.Link);
       }
     rebuilt.Settle(apart);
+    float[] held =
+    [
+      .. Enumerable
+        .Range(0, Store.GroupCount)
+        .Select(g => MathF.Abs(Store.ReflectedInertia(g) * Store.Speed(g))),
+    ];
+    _heldByKey = Store.Nodes.ToDictionary(
+      n => n.Key,
+      n => held[Store.GroupOf(n.Value)]
+    );
     Store = rebuilt;
     _edgesSolved = 0;
     _links.Clear();
@@ -1084,6 +1104,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   public override void OnMerge(BlockNetwork other, IBlockAccessor world) {
     var run = (MpShaftNetwork)other;
     Store.Take(run.Store, run.Store.Nodes.Keys.ToHashSet());
+    foreach (var (key, drawn) in run._drawnByKey)
+      _drawnByKey[key] = drawn;
     RestoreState(new MpShaftRunState(run._pendingSpeed, run._pendingInertia));
     foreach (var (key, saved) in run._pending)
       RestoreState(key, saved);
@@ -1100,6 +1122,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   ) {
     var run = (MpShaftNetwork)original;
     Store.Take(run.Store, fragmentKeys);
+    foreach (var (key, drawn) in run._drawnByKey)
+      if (fragmentKeys.Contains(key))
+        _drawnByKey[key] = drawn;
     foreach (var (key, saved) in run._pending)
       if (fragmentKeys.Contains(key))
         _pending[key] = saved;
@@ -1115,6 +1140,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     if (source is not MpShaftNetwork run)
       return;
     Store = run.Store;
+    foreach (var (key, drawn) in run._drawnByKey)
+      _drawnByKey[key] = drawn;
     foreach (var (key, saved) in run._pending)
       RestoreState(key, saved);
     RestoreState(new MpShaftRunState(run._pendingSpeed, run._pendingInertia));
