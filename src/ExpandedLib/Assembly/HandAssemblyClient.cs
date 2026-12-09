@@ -3,15 +3,23 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+#endif
 
 namespace ExpandedLib.Assembling;
 
 /// <summary>The client's side of hand assembly: hands the right button and each frame to a <see cref="HandAssemblyControl"/>, and shows the ghost and the line of the placement or the cap it shows.</summary>
-internal sealed class HandAssemblyClient : IRenderer {
+internal sealed class HandAssemblyClient : IRenderer
+#if GAME_GE_1_22
+    , IPlacingProjection
+#endif
+{
   private const int RecomputeMs = 100;
 
   /// <summary>The stage the ghosts and rings draw at, on the composed scene.</summary>
@@ -29,6 +37,7 @@ internal sealed class HandAssemblyClient : IRenderer {
 
   private readonly Func<string?> _otherLine;
   private bool _hudShown;
+  private (BlockPos At, IReadOnlyList<HandFitMesh> Parts)? _drawnFit;
 
   public HandAssemblyClient(
     ICoreClientAPI capi,
@@ -44,7 +53,135 @@ internal sealed class HandAssemblyClient : IRenderer {
     capi.Event.RegisterGameTickListener(_ => Refresh(), RecomputeMs);
     capi.Event.RegisterRenderer(this, Stage, "handassembly");
     capi.Event.LeaveWorld += Clear;
+#if GAME_GE_1_22
+    PlacingProjections.Register(capi, this);
+#endif
   }
+
+#if GAME_GE_1_22
+  public JObject? Drawn()
+  {
+    BlockPos? capAt = _control.CapAt;
+    bool noCapMesh =
+      capAt != null
+      && _control.CapFace is { } face
+      && _capGhost.HasNone(_capi.World.BlockAccessor.GetBlock(capAt), face);
+    return Drawn(
+      _control,
+      _capi.World,
+      noCapMesh,
+      _drawnFit is { } fit && fit.At.Equals(_control.FitCell?.Principal)
+        ? fit.Parts
+        : null,
+      Player?.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible?.Code
+    );
+  }
+
+  /// <summary>The <c>projection</c> entry fields of what <paramref name="control"/> has the client show: the cap
+  /// ghost, the fit ghost or the ghost of the placement offered, or the refusal line shown in its place.</summary>
+  /// <param name="control">The control; read only.</param>
+  /// <param name="world">The world read.</param>
+  /// <param name="noCapMesh">Whether the aimed cap's end is known to draw no ghost.</param>
+  /// <param name="fitParts">The meshes last drawn for the aimed fit onto a cell; null when the block's default
+  /// mesh is drawn or none was drawn yet.</param>
+  /// <param name="held">The code of what the main hand holds; null when empty.</param>
+  /// <returns>Null when no placing projection shows.</returns>
+  internal static JObject? Drawn(
+    HandAssemblyControl control,
+    IWorldAccessor world,
+    bool noCapMesh,
+    IReadOnlyList<HandFitMesh>? fitParts,
+    AssetLocation? held
+  )
+  {
+    IBlockAccessor accessor = world.BlockAccessor;
+    if (control.CapAt is { } capAt && control.CapFace is { } capFace)
+    {
+      var cap = Fields(
+        "cap",
+        accessor.GetBlock(capAt),
+        capAt,
+        control.CapRefusal,
+        control.Short
+      );
+      cap["facing"] = capFace.Code;
+      if (!ShowsCapGhost(control.CapRefusal) || noCapMesh)
+        cap["ghost"] = false;
+      return cap;
+    }
+    if (control.FitAt is { } fitAt)
+    {
+      HandFitAim.Cell? onCell = control.FitCell;
+      if ((onCell?.PrincipalBlock ?? control.FitBlock) is not { } made)
+        return null;
+      var fit = Fields(
+        "fit",
+        made,
+        onCell?.Principal ?? fitAt,
+        control.FitRefusal,
+        control.Short
+      );
+      if (onCell != null)
+        fit["part"] = held?.ToString();
+      if (onCell != null && fitParts != null)
+        fit["parts"] = new JArray(fitParts.Select(PartFields));
+      return fit;
+    }
+    if (control.Part is not { } part || control.Aim is not { } aim)
+      return null;
+    BlockPos cell = HandAssemblyTarget.Resolve(accessor, aim, part).Cell;
+    if (control.Shown is not { } shown)
+    {
+      var none = Fields("assembly", part, cell, control.Refusal, false);
+      none["state"] = PlacingProjections.State(true);
+      if (control.Refusal == null)
+        none["line"] = Lang.Get(ExlibLang.HandassemblyHudNone);
+      none["ghost"] = false;
+      return none;
+    }
+    var offered = Fields("assembly", shown.Block, cell, null, control.Short);
+    offered["arms"] = new JArray(shown.Arms.Select(arm => arm.Code));
+    offered["open"] = new JArray(shown.OpenArms.Select(arm => arm.Code));
+    return offered;
+  }
+
+  private static JObject Fields(
+    string projection,
+    Block block,
+    BlockPos cell,
+    string? refusal,
+    bool isShort
+  )
+  {
+    var fields = new JObject
+    {
+      ["projection"] = projection,
+      ["code"] = block.Code?.ToString(),
+      ["abs"] = PlacingProjections.Cell(cell),
+      ["state"] = PlacingProjections.State(refusal != null, isShort),
+    };
+    if (refusal != null)
+      fields["line"] = HandAssemblyServer.Line(null, refusal);
+    return fields;
+  }
+
+  private static JObject PartFields(HandFitMesh part)
+  {
+    var fields = new JObject
+    {
+      ["place"] = new JArray(
+        Rounded(part.Place.X),
+        Rounded(part.Place.Y),
+        Rounded(part.Place.Z)
+      ),
+    };
+    if (part.Frame != null)
+      fields["frame"] = new JArray(part.Frame.Select(v => Rounded(v)));
+    return fields;
+  }
+
+  private static double Rounded(double value) => Math.Round(value, 3);
+#endif
 
   public double RenderOrder => Order;
 
@@ -299,6 +436,7 @@ internal sealed class HandAssemblyClient : IRenderer {
     IReadOnlyList<HandFitMesh>? meshes
   ) {
     BlockPos at = aim.Principal;
+    _drawnFit = meshes == null ? null : (at, meshes);
     int color = GhostColor(
       aim.PrincipalBlock.GetColor(_capi, at),
       _control.Short
