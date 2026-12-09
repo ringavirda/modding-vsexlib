@@ -91,4 +91,20 @@ public class ExlibLangCallSiteTests {
       LangCallSites.Keys("plantedcalls", files.Path("src"))
     );
   }
+
+  // Fails when the scan skips a key an ExNotice call names (ErrorCall without ExNotice).
+  [Theory]
+  [InlineData("ExNotice.Show(capi, \"complete\", \"plantedcalls:greeting\");")]
+  [InlineData(
+    "ExNotice.Send(player, \"made\", Lang.GetL(l, \"plantedcalls:greeting\"));"
+  )]
+  public void A_key_a_notice_names_is_scanned(string callSite) {
+    using var files = new PlantedFiles();
+    files.Write("src/Planted.cs", callSite);
+
+    Assert.Equal(
+      [("Planted.cs", "plantedcalls:greeting")],
+      LangCallSites.Keys("plantedcalls", files.Path("src"))
+    );
+  }
 }
