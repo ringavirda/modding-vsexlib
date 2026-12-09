@@ -70,10 +70,10 @@ public class BEBehaviorMPFillerPort(BlockEntity blockentity)
     base.Initialize(api, properties);
 
     // A through port also couples the opposite end of the axis.
-    if (api.Side == EnumAppSide.Server && OutFacingForNetworkDiscovery != null) {
-      tryConnect(OutFacingForNetworkDiscovery);
+    if (api.Side == EnumAppSide.Server) {
+      tryConnect(_face);
       if (_through)
-        tryConnect(OutFacingForNetworkDiscovery.Opposite);
+        tryConnect(_face.Opposite);
     }
   }
 
@@ -98,8 +98,10 @@ public class BEBehaviorMPFillerPort(BlockEntity blockentity)
 #endif
     _through ? base.GetMechPowerExits(entryDir) : [];
 
+  /// <summary>Sets the axle's sign only. The port is a consumer: it declares no discovery face and
+  /// joins the network a source spreads into it, so the axles beside it never take their direction
+  /// from the port.</summary>
   public override void SetOrientations() {
-    OutFacingForNetworkDiscovery = _face;
     // Vanilla's sign for the axis the coupled axle runs on.
     AxisSign = _face.Axis switch {
       EnumAxis.X => [-1, 0, 0],

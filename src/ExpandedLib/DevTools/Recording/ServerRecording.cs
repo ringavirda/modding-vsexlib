@@ -105,6 +105,7 @@ internal sealed class ServerRecording
   private RecorderEating? eatingHook;
   private RecorderInventory? inventoryState;
   private RecorderCells? cells;
+  private RecorderNearBlocks? nearby;
   private RecorderItems? items;
   private RecorderTreeDiff? trees;
   private RecorderNetworkSampler? networkSampler;
@@ -235,6 +236,7 @@ internal sealed class ServerRecording
       ownSincePass.Add(Absolute(pendingUse.Selection.Position));
     passes++;
     bool wrote = ReadBlocks();
+    wrote |= ReadNearby();
     wrote |= ReadItems();
     wrote |= ReadTrees();
     if (passes % 10 == 0)
@@ -281,6 +283,41 @@ internal sealed class ServerRecording
     return true;
   }
 
+  private bool ReadNearby()
+  {
+    var timer = Stopwatch.StartNew();
+    List<RecorderNearBlocks.Change> changes = nearby!.Read(
+      ownSincePass,
+      Choice == "touched" ? Touched.Contains : cells!.InBox
+    );
+    if (changes.Count == 0)
+      return false;
+    (int write, int left, bool reached) = caps.Nearby.Take(changes.Count);
+    if (write == 0)
+      return false;
+    var rows = new JArray();
+    foreach (RecorderNearBlocks.Change change in changes.GetRange(0, write))
+      rows.Add(
+        new JObject
+        {
+          ["at"] = new JArray(
+            change.At.X - Origin.X,
+            change.At.Y - Origin.Y,
+            change.At.Z - Origin.Z
+          ),
+          ["old"] = BlockCode(change.Old),
+          ["new"] = BlockCode(change.New),
+        }
+      );
+    var fields = new JObject { ["cells"] = rows };
+    if (left > 0)
+      fields["truncated"] = left;
+    if (reached)
+      fields["capped"] = "recording";
+    SendFields("nearby", fields, Now, timer);
+    return true;
+  }
+
   private bool ReadItems()
   {
     var timer = Stopwatch.StartNew();
@@ -318,9 +355,15 @@ internal sealed class ServerRecording
   public void ChunkChanged(Vec3i chunk, EnumChunkDirtyReason reason)
   {
     if (reason == EnumChunkDirtyReason.MarkedDirty)
+    {
       cells?.MarkDirty(chunk.X, chunk.Y, chunk.Z);
+      nearby?.MarkDirty(chunk.X, chunk.Y, chunk.Z);
+    }
     else if (reason == EnumChunkDirtyReason.NewlyLoaded)
+    {
       cells?.MarkLoaded(chunk.X, chunk.Y, chunk.Z);
+      nearby?.MarkLoaded(chunk.X, chunk.Y, chunk.Z);
+    }
   }
 
   /// <summary>Notes an entity the game spawned. Safe on any thread.</summary>
@@ -442,6 +485,10 @@ internal sealed class ServerRecording
       Origin,
       Choice == "touched",
       trees.Seen
+    );
+    nearby = new RecorderNearBlocks(
+      api.World.BlockAccessor,
+      () => Absolute(Player.Entity.Pos.AsBlockPos)
     );
     sessions = new RecordingSessions(api, providers, sink);
     networkSampler = new RecorderNetworkSampler(
@@ -628,11 +675,35 @@ internal sealed class ServerRecording
     Action(step, sel, pos, timer);
   }
 
+  /// <summary>Writes an action entry for a hand-assembly gesture at <paramref name="cell"/>.</summary>
+  /// <param name="gesture">The gesture: fix, takeoff, fit, cap, captakeoff or key.</param>
+  /// <param name="code">The code of the part the gesture was done with; null for none.</param>
+  /// <param name="result"><c>ok</c>, or the refusal code.</param>
+  public void Assembled(
+    string gesture,
+    BlockPos cell,
+    string? code,
+    string result
+  )
+  {
+    Close();
+    var timer = Stopwatch.StartNew();
+    JObject step = RecorderSteps.Assemble(
+      Absolute(cell),
+      Origin,
+      gesture,
+      code,
+      result
+    );
+    Action(step, new BlockSelection { Position = cell.Copy() }, cell, timer);
+  }
+
   public void BreakStart(BlockSelection sel)
   {
     Close();
     BlockPos pos = sel.Position;
     Block block = api.World.BlockAccessor.GetBlock(pos);
+    Touch(pos);
     pendingBreak = new PendingBreak(
       pos.Copy(),
       block.Code.ToString(),
@@ -662,7 +733,7 @@ internal sealed class ServerRecording
       taken.With,
       taken.Sneak
     );
-    Action(step, sel, pos, timer);
+    Action(step, sel, pos, timer, taken.Code);
   }
 
   public void BlockUseStart(BlockSelection sel)
@@ -780,6 +851,8 @@ internal sealed class ServerRecording
   private void Open(bool held, BlockSelection sel)
   {
     Touch(sel.Position);
+    if (held && sel.Face != null)
+      Touch(sel.Position.AddCopy(sel.Face));
     pendingUse = new PendingUse
     {
       Held = held,
@@ -794,7 +867,8 @@ internal sealed class ServerRecording
     JObject step,
     BlockSelection sel,
     BlockPos pos,
-    Stopwatch timer
+    Stopwatch timer,
+    string? broke = null
   )
   {
     using var scope = new WorkScope(this);
@@ -808,6 +882,8 @@ internal sealed class ServerRecording
     {
       ["block"] = api.World.BlockAccessor.GetBlock(pos).Code.ToString(),
     };
+    if (broke != null)
+      result["broke"] = broke;
     result.Merge(RecorderTrees.Read(api.World.BlockAccessor, pos));
     if (changes is { Count: > 0 })
       result["changes"] = new JArray(changes);

@@ -17,7 +17,8 @@ public sealed class MpMesh : IMpEnergyLink {
   private float _strain;
   private float _sentStrain;
   private bool _slipped;
-  private bool _fromDrives = true;
+  private bool _carried;
+  private bool _fromDrives;
 
   internal MpMesh(
     BEBehaviorMpMesh owner,
@@ -93,7 +94,7 @@ public sealed class MpMesh : IMpEnergyLink {
   /// <summary>Torque (N*m), at the input shaft, the mesh carries before it slips: its ultimate.</summary>
   public float CapNm => _ultimateNm;
 
-  /// <summary>True once <see cref="Strain"/> has reached 1 or the mesh has slipped.</summary>
+  /// <summary>True once <see cref="Strain"/> has reached 1 or the mesh has slipped. Catching up a standing run on the fit is not a slip: a mesh counts one only after it has carried.</summary>
   public bool WornOut => Holder._strain >= 1f || Holder._slipped;
 
   /// <inheritdoc/>
@@ -101,12 +102,13 @@ public sealed class MpMesh : IMpEnergyLink {
 
   /// <inheritdoc/>
   public void Advance(float dt, float hours, float slipPowerW) {
-    if (slipPowerW > 0f)
+    if (slipPowerW > 0f && _carried)
       _slipped = true;
   }
 
   /// <summary>Adds strain of <c>(torque / rating - 1)</c> per <c>MpStrainTauHours</c> while the carried torque is over the rating, and notes which end drives.</summary>
   public void Carried(float torqueNm, bool fromDrives, float hours) {
+    _carried = true;
     _fromDrives = fromDrives;
     if (torqueNm <= _ratingNm || hours <= 0f)
       return;
@@ -130,6 +132,6 @@ public sealed class MpMesh : IMpEnergyLink {
     }
   }
 
-  /// <summary>Raises <see cref="BEBehaviorMpMesh.Stripped"/> with the end that was driven in the last step that carried torque, then takes this mesh off.</summary>
+  /// <summary>Raises <see cref="BEBehaviorMpMesh.Stripped"/> with the end that was driven in the last step that carried torque, or <see cref="From"/> when it never carried, then takes this mesh off.</summary>
   public void Break() => _owner.Strip(this, _fromDrives ? To : From);
 }

@@ -201,6 +201,73 @@ public class SeamWorldGenTests
     Assert.NotEqual(first, other);
   }
 
+  // Fails when the fractional part of the tries is drawn in whole percents: 0.0025 a chunk draws 1%, 200 bodies in 20 000 chunks.
+  [Fact]
+  public void A_fractional_tries_value_draws_bodies_at_its_own_rate()
+  {
+    using var rig = new SeamRig();
+    DepositGeneratorRegistry.RegisterDepositGenerator<DrawCounter>(
+      DrawCounter.Code
+    );
+    DrawCounter.Count = 0;
+    var variant = Variant(SeamRig.Attributes(run: 120, strike: 120), 0.0025f);
+    variant.Generator = DrawCounter.Code;
+    var pass = Pass(rig, variant);
+    var chunks = rig.Chunks();
+
+    for (int i = 0; i < 20000; i++)
+    {
+      pass.GeneratePartial(chunks, 0, 0, 0, 0);
+    }
+
+    Assert.InRange(DrawCounter.Count, 30, 75);
+  }
+
+  private sealed class DrawCounter(
+    ICoreServerAPI api,
+    DepositVariant variant,
+    LCGRandom depositRand,
+    NormalizedSimplexNoise noiseGen
+  ) : DepositGeneratorBase(api, variant, depositRand, noiseGen)
+  {
+    public const string Code = "test-draw-counter";
+
+    public static int Count;
+
+    public override void GenDeposit(
+      IBlockAccessor blockAccessor,
+      IServerChunk[] chunks,
+      int originChunkX,
+      int originChunkZ,
+      BlockPos pos,
+      ref Dictionary<BlockPos, DepositVariant> subDepositsToPlace
+    ) => Count++;
+
+    public override float GetMaxRadius() => 0;
+
+    public override void GetPropickReading(
+      BlockPos pos,
+      int oreDist,
+      int[] blockColumn,
+      out double ppt,
+      out double totalFactor
+    )
+    {
+      ppt = 0;
+      totalFactor = 0;
+    }
+
+    public override void GetYMinMax(
+      BlockPos pos,
+      out double miny,
+      out double maxy
+    )
+    {
+      miny = 0;
+      maxy = 0;
+    }
+  }
+
   // Fails when the ore map layers are not built from the world seed: the region gets no map.
   [Fact]
   public void A_region_gets_the_seams_ore_map()

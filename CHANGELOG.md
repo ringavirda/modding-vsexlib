@@ -9,6 +9,7 @@ see the git history.
 
 ### Added
 
+- **Named legend cells** (ExpandedLib): the missing-blocks report names a pattern legend code by the lang key `{domain}:structure-legend-{code}` when the key exists, before it falls back to the first block the pattern matches; an exact code is still named by its block.
 - **Staged cell boxes** (ExpandedLib): a `fillerOffsets` row and a `principalCell` attribute read `stage` and `until` on a box object in `collisionBoxes`, `selectionBoxes`, `particleCollisionBoxes` or `controls`, the construction stage the box stands from and the one it is gone at; `StageSpan`, `CellBoxes.At(stage)` and `From(stage)`, `CellBoxes.CollisionStages`, `SelectionStages` and `ParticleStages`, `ControlBox.Span`, `FillerCellSpec.CollisionStages` and `SelectionStages`, `ControlBoxes.Compose(turned, state, builtStage)` and `ControlBoxes.BuiltStage` carry them. A block with no `stage` keys answers as before.
 - **Construction refused over an entity** (ExpandedLib): a construction stage whose new collision boxes would hold an interactable entity is refused, with vanilla's "entity in the way" message to a client player; dropped items do not refuse it.
 - **`NameLaw`** (ExpandedLib.Testing, `Laws/`), run by `BlockLaws.Run` as `name`: a placed cell's title starts with the name of its own block, and a structure filler's title is its principal's, which `BlockStructureFiller.GetPlacedBlockName` now answers.
@@ -51,6 +52,9 @@ see the git history.
 
 ### Fixed
 
+- **A filler port no longer seeds a mechanical network** (ExpandedLib.Industry): `BEBehaviorMPFillerPort` declares no discovery face and couples by `tryConnect` on its face, so axles laid after it take their direction from the source, as beside a vanilla consumer. `AxisSigns` reads a port's `PortFacing` for its face.
+- **A pipe's flow change no longer redraws its chunk** (ExpandedLib.Industry): `BlockEntityPipe.OnNetworkUpdate` syncs with `MarkDirty()`; the client still redraws on a cap change.
+- **`DrawnCell` fails on an undeclared texture key** (ExpandedLib.Testing): a draw asking a block or item that declares textures for a key it does not declare throws, as the game draws that face white.
 - **A machine tool's tool and chips slots sync** to the client when they change, as its work slot does.
 - **A machine tool piece no longer blanks its chunk** (ExpandedLib.Industry): the mounted piece's item mesh is built through `ExChunkMesh.OfItem`, on the block atlas.
 - **The test draw layer requeues a chunk like the engine** (ExpandedLib.Testing): `DrawnCell` and the client twin throw `RetryTesselationException` for a pooled mesh with a face off the block atlas, and an item's own textures answer on a stand-in item atlas.
@@ -87,7 +91,10 @@ see the git history.
   multiblock's tests pass.
 - A leaking pipe run loses gas and water per open end and per second of the tick, and gas in
   proportion to the run's pressure: one open end at 1 atm still loses `GasLeakRate`, two lose twice
-  that, and a run at half an atmosphere loses half.
+  that, and a run at two atmospheres loses twice that. A gas run no producer fed this tick empties
+  once it has leaked down to ambient, 1 atm absolute plus 0.005. A fractured run sizes each fragment
+  from the original's capacity, so no fragment holds more than the run did, and a pipe placed beside a
+  standing run reads its medium and capacity at once.
 
 ### Added
 

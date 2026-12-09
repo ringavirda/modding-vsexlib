@@ -23,6 +23,7 @@ internal sealed class ClientRecording : IDisposable
   private const int ListenerIntervalMs = 100;
   private const int ShotDelayMs = 250;
   private const int CrashGateMs = 1000;
+  private const int LoadWindowMs = 1000;
   private const string HudTypeName = "HudElementBlockAndEntityInfo";
 
   private sealed record HudFields(
@@ -148,6 +149,9 @@ internal sealed class ClientRecording : IDisposable
   private Burst? burst;
   private int bursts;
   private int burstShots;
+  private int chunkRedraws;
+  private long loadFrom;
+  private long lightsSeen;
   private bool shotsCapNoted;
   private int crashing;
   private bool unhooked;
@@ -202,6 +206,9 @@ internal sealed class ClientRecording : IDisposable
     );
     capi.Event.MouseUp += OnMouseUp;
     capi.Event.ChatMessage += OnChat;
+    capi.Event.InGameError += OnIngameError;
+    capi.Event.ChunkDirty += OnChunkDirty;
+    lightsSeen = RecorderLoad.LightChanges;
     capi.Logger.EntryAdded += OnLogged;
     capi.Logger.EntryAdded += OnCrash;
     if (recordingId == null)
@@ -480,6 +487,8 @@ internal sealed class ClientRecording : IDisposable
     unhooked = true;
     capi.Event.MouseUp -= OnMouseUp;
     capi.Event.ChatMessage -= OnChat;
+    capi.Event.InGameError -= OnIngameError;
+    capi.Event.ChunkDirty -= OnChunkDirty;
     capi.Logger.EntryAdded -= OnLogged;
     capi.Logger.EntryAdded -= OnCrash;
     sessions.Dispose();
@@ -502,6 +511,7 @@ internal sealed class ClientRecording : IDisposable
     try
     {
       using var scope = new WorkScope(this);
+      AddLoad();
       sessions.Tick();
       AdvanceBurst();
     }
@@ -672,6 +682,17 @@ internal sealed class ClientRecording : IDisposable
     Add(entry, timer);
   }
 
+  private void OnIngameError(object sender, string errorCode, string text)
+  {
+    if (!open || working)
+      return;
+    var timer = Stopwatch.StartNew();
+    var entry = Entry("error");
+    entry["code"] = errorCode;
+    entry["text"] = text;
+    Add(entry, timer);
+  }
+
   private void OnLogged(EnumLogType type, string message, params object[] args)
   {
     if (!open || working || type < EnumLogType.Debug)
@@ -785,6 +806,8 @@ internal sealed class ClientRecording : IDisposable
     BlockPos pos = sel.Position;
     IWorldAccessor world = capi.World;
     Block block = capi.World.BlockAccessor.GetBlock(pos);
+    if (block.Id == 0)
+      return;
     var entry = Entry("shown");
     entry["block"] = Safe(() => block.GetPlacedBlockName(world, pos));
     if (HudText(pos) is { } hud)
@@ -856,6 +879,36 @@ internal sealed class ClientRecording : IDisposable
         }
       );
     return help;
+  }
+
+  private void OnChunkDirty(
+    Vec3i chunk,
+    IWorldChunk _,
+    EnumChunkDirtyReason reason
+  )
+  {
+    if (reason == EnumChunkDirtyReason.MarkedDirty)
+      Interlocked.Increment(ref chunkRedraws);
+  }
+
+  // One entry per second with a count to show, so a quiet recording carries none.
+  private void AddLoad()
+  {
+    long now = Now;
+    if (now - loadFrom < LoadWindowMs)
+      return;
+    var timer = Stopwatch.StartNew();
+    long lights = RecorderLoad.LightChanges;
+    int redraws = Interlocked.Exchange(ref chunkRedraws, 0);
+    long changed = lights - lightsSeen;
+    lightsSeen = lights;
+    loadFrom = now;
+    if (changed == 0 && redraws == 0)
+      return;
+    var entry = Entry("load");
+    entry["lightChanges"] = changed;
+    entry["chunkRedraws"] = redraws;
+    Add(entry, timer);
   }
 
   private void AddClientCopy(BlockSelection sel)
