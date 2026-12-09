@@ -228,6 +228,24 @@ public sealed class RecorderServerTests : IDisposable
     Assert.Equal("game:air", (string?)action["result"]!["block"]);
   }
 
+  // Fails when the break entry does not carry the code the cell held before the break.
+  [Fact]
+  public void Break_names_the_block_that_was_broken()
+  {
+    Begin();
+    var at = new BlockPos(103, 64, 200);
+    Block block = Put(at, "game:ore-quartz-granite");
+
+    RaiseBreaking(Sel(at));
+    _world.Place(at, TestBlocks.Configure(new Block(), "game:air", 0));
+    RaiseBroken(block.BlockId, Sel(at));
+
+    Assert.Equal(
+      "game:ore-quartz-granite",
+      (string?)Last("action")["result"]!["broke"]
+    );
+  }
+
   [Fact]
   public void Slot_change_writes_a_select_step()
   {
