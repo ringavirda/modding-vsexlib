@@ -387,7 +387,7 @@ public abstract class BlockEntityMultiblockStructure
         );
         HighlightIncompleteSafe(byPlayer);
       } else {
-        clientApi.TriggerIngameError(this, "complete", GetCompleteMessage());
+        ExNotice.Show(clientApi, "complete", GetCompleteMessage());
         _highlightedStructure?.ClearHighlights(Api.World, byPlayer);
         _highlightedStructure = null;
       }

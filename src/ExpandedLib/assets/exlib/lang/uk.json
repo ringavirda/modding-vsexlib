@@ -188,7 +188,7 @@
   "machine-tool-info-notool": "Інструмент не встановлено",
   "machine-tool-info-wrongtool": "Потрібен інструмент виду {0}",
   "machine-tool-info-tier": "Потрібен інструмент гартування {0}",
-  "machine-tool-info-nofixture": "Потрібно {0} у слоті оснастки",
+  "machine-tool-info-nofixture": "Потрібно {0} у другій руці",
   "machine-tool-info-chips": "Слот стружки повний",
   "machine-tool-info-nodrive": "Немає приводу",
   "machine-tool-info-cutting": "Різання, {0}: {1}%",
