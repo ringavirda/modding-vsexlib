@@ -212,6 +212,30 @@ public partial class BlockStructureFiller
     return base.GetResistance(blockAccessor, pos);
   }
 
+  /// <summary>The light this cell emits: the answer of a principal that implements
+  /// <see cref="IFillerLightSource"/>, otherwise this block's own light.</summary>
+  /// <param name="blockAccessor">Accessor the cell and its principal are read through.</param>
+  /// <param name="pos">Position of the filler cell; null for an inventory or item render, which has no
+  /// principal and gets the base light.</param>
+  /// <param name="stack">The item stack being lit, or null.</param>
+  /// <returns>The principal's HSV for this cell, or the base HSV when there is no position, no
+  /// principal or a principal without the contract.</returns>
+  public override byte[] GetLightHsv(
+    IBlockAccessor blockAccessor,
+    BlockPos? pos,
+    ItemStack? stack = null
+  ) {
+    if (
+      pos != null
+      && blockAccessor.GetBlockEntity(pos)
+        is BlockEntityStructureFiller { Principal: { } pp }
+      && blockAccessor.GetBlock(pp) is { Id: not 0 } pb
+      && pb is IFillerLightSource source
+    )
+      return source.GetFillerLightHsv(blockAccessor, pp, pos, stack);
+    return base.GetLightHsv(blockAccessor, pos, stack);
+  }
+
   /// <summary>Resolves the principal position and block; false when orphaned.</summary>
   private bool TryGetPrincipal(
     IWorldAccessor world,
