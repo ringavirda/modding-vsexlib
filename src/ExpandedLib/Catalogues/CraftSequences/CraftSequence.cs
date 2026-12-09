@@ -79,6 +79,11 @@ public sealed record CraftToolDefault(
     new("game:hammer-*", "hammerhit", "sounds/effect/anvilhit");
 }
 
+/// <summary>The sound a construction stage plays for a paid material that has no place sound of its own.</summary>
+/// <param name="Material">Item or block code the paid stack must match, wildcards allowed.</param>
+/// <param name="Sound">Asset location of the sound; a bare path loads from the <c>game</c> domain.</param>
+public sealed record CraftPlaceDefault(string Material, string Sound);
+
 /// <summary>A stack a craft sheds beside its product.</summary>
 /// <param name="Type"><c>item</c> or <c>block</c>.</param>
 /// <param name="Code">Collectible code.</param>
@@ -130,11 +135,13 @@ public sealed record CraftSequence(
 /// <param name="Machine">The machine these sequences belong to, e.g. <c>workbench</c>.</param>
 /// <param name="Sequences">The sequences, in declaration order.</param>
 /// <param name="Tools">The per-tool stroke defaults the file declares; null for none.</param>
+/// <param name="Places">The per-material place sounds the file declares; null for none.</param>
 public sealed record CraftSequenceSet(
   int Schema,
   string Machine,
   CraftSequence[] Sequences,
-  CraftToolDefault[]? Tools = null
+  CraftToolDefault[]? Tools = null,
+  CraftPlaceDefault[]? Places = null
 ) {
   /// <summary>The schema this parser writes and reads up to.</summary>
   public const int CurrentSchema = SpecSchema.First;
@@ -318,7 +325,28 @@ public sealed record CraftSequenceSet(
       tools.Add(new CraftToolDefault(tool, animation, sound, stroke, strike));
     }
 
-    set = new CraftSequenceSet(schema, machine, [.. sequences], [.. tools]);
+    var places = new List<CraftPlaceDefault>();
+    foreach (JsonObject placeNode in node["places"].AsArray() ?? []) {
+      string? material = Blank(placeNode["material"].AsString(""));
+      if (material == null) {
+        error = $"{machine}: a place sound names no 'material'";
+        return false;
+      }
+      string? sound = Blank(placeNode["sound"].AsString(""));
+      if (sound == null) {
+        error = $"{machine}: the place sound of '{material}' names no 'sound'";
+        return false;
+      }
+      places.Add(new CraftPlaceDefault(material, sound));
+    }
+
+    set = new CraftSequenceSet(
+      schema,
+      machine,
+      [.. sequences],
+      [.. tools],
+      [.. places]
+    );
     return true;
   }
 
