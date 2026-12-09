@@ -851,6 +851,8 @@ internal sealed class ServerRecording
   private void Open(bool held, BlockSelection sel)
   {
     Touch(sel.Position);
+    if (held && sel.Face != null)
+      Touch(sel.Position.AddCopy(sel.Face));
     pendingUse = new PendingUse
     {
       Held = held,
