@@ -71,7 +71,9 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
     Sanitize(config, api.Logger);
     config.ConfigVersion = current;
 
+    var before = Snapshot();
     Config = config;
+    RaiseChanges(before, api.Side);
     // Server only: both sides load this register in singleplayer and would race writing the file.
     if (api.Side == EnumAppSide.Server)
       Save();
@@ -264,11 +266,22 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
 
     p.SetValue(Config, parsed);
     Save();
+    string newValue = Format(parsed);
+    if (newValue != oldValue)
+      ExConfigChanges.Raise(
+        new ExConfigChange(
+          _modId,
+          p.Name,
+          oldValue,
+          newValue,
+          EnumAppSide.Server
+        )
+      );
     return new ExConfigEditResult {
       Status = ExConfigEditStatus.Ok,
       Name = p.Name,
       OldValue = oldValue,
-      NewValue = Format(parsed),
+      NewValue = newValue,
     };
   }
 
@@ -293,7 +306,22 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
       return;
 
     Sanitize(imported, _api?.Logger ?? _noopLogger);
+    var before = Snapshot();
     Config = imported;
+    RaiseChanges(before, EnumAppSide.Client);
+  }
+
+  private Dictionary<string, string> Snapshot() =>
+    EditableProps.ToDictionary(p => p.Name, p => Format(p.GetValue(Config)));
+
+  private void RaiseChanges(Dictionary<string, string> before, EnumAppSide side) {
+    foreach (var p in EditableProps) {
+      string now = Format(p.GetValue(Config));
+      if (before[p.Name] != now)
+        ExConfigChanges.Raise(
+          new ExConfigChange(_modId, p.Name, before[p.Name], now, side)
+        );
+    }
   }
 
   // Discards log lines when Sanitize runs before Load has set _api.
