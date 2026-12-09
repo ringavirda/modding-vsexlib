@@ -54,21 +54,14 @@ public sealed partial class SetupScene
     Vec3d? aim = step.Body["hit"] is JArray point
       ? new Vec3d((double)point[0], (double)point[1], (double)point[2])
       : null;
+    Vec3d? eye = EyeOf(step);
     bool answer;
     try
     {
       answer =
         Model.Aim == "ray"
           ? Player.Click(
-            control == null
-              ? SetupRay.Body(World.World.BlockAccessor, at, face)
-              : SetupRay.Control(
-                World.World.BlockAccessor,
-                at,
-                control,
-                face,
-                aim
-              ),
+            Ray(at, control, face, aim, eye),
             keys.Contains("sneak"),
             keys.Contains("ctrl"),
             keys.Contains("sprint"),
@@ -114,6 +107,29 @@ public sealed partial class SetupScene
     if (!keep)
       Player.Hold(null);
     Player.HoldOffHand(null);
+  }
+
+  private static Vec3d? EyeOf(SetupStep step) =>
+    step.Body["eye"] is JArray point
+      ? new Vec3d((double)point[0], (double)point[1], (double)point[2])
+      : null;
+
+  private BlockSelection Ray(
+    BlockPos at,
+    string? control,
+    BlockFacing? face,
+    Vec3d? hit,
+    Vec3d? eye
+  )
+  {
+    IBlockAccessor accessor = World.World.BlockAccessor;
+    return eye != null
+      ? control == null
+        ? SetupRay.BodyFrom(accessor, at, eye)
+        : SetupRay.ControlFrom(accessor, at, control, eye, hit)
+      : control == null
+        ? SetupRay.Body(accessor, at, face)
+        : SetupRay.Control(accessor, at, control, face, hit);
   }
 
   private void PickUpStep(SetupStep step)
