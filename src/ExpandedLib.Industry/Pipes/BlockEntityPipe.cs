@@ -342,6 +342,9 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
   #region HUD
 
+  /// <summary>Appends the run's readout. The leaking line shows only while the run has open ends
+  /// and holds air to lose, the condition under which <see cref="PipeNetwork"/> sprays leak particles; an empty open
+  /// run shows none.</summary>
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
     foreach (var behavior in Behaviors) {
       try {
@@ -349,7 +352,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
       } catch { }
     }
 
-    if (_openingsCount > 0)
+    if (_openingsCount > 0 && _clientVolume > 0f)
       dsc.AppendLine(Lang.Get("exlib:pipe-info-leaking"));
 
     // Reports throughput (L/s), not fill level.
