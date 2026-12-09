@@ -199,6 +199,37 @@ public class MpShaftSenseTests {
     }
   }
 
+  // Fails when RefreshAnchors keeps the stored speed and angle of a run whose drawn senses all flipped because a lower key joined it.
+  [Fact]
+  public void A_run_that_gains_its_least_key_keeps_every_cells_turning_direction() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.SOUTH] = -1;
+    var producer = new Cell { Drive = 50f };
+    var a = new BlockPos(5, 0, 0);
+    var j = new BlockPos(5, 0, 1);
+    var b = new BlockPos(5, 0, 2);
+    using (w) {
+      Put(w, a, producer, "s");
+      Put(w, j, junction, "ns");
+      Put(w, b, new Cell(), "nw");
+      Tick(w, a, 5);
+      float turned = Run(w, a)
+        .Store.NodeSpeed(Run(w, a).Store.IndexOf(NodeKey.Centre(a)));
+      float drawnBefore = Drawn(w, a);
+      Assert.True(turned * drawnBefore > 0f);
+
+      Put(w, new BlockPos(4, 0, 2), new Cell(), "e");
+      Tick(w, a);
+
+      Assert.Equal(-drawnBefore, Drawn(w, a));
+      var store = Run(w, a).Store;
+      float after = store.NodeSpeed(store.IndexOf(NodeKey.Centre(a)));
+      Assert.True(after * Drawn(w, a) > 0f);
+      Assert.True(producer.LastSpeed > 0f);
+    }
+  }
+
   // Fails when a junction's sense is taken without the drawn sense that reached it.
   [Fact]
   public void Two_junctions_on_a_path_multiply() {
