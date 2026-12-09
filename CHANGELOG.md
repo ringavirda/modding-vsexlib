@@ -9,6 +9,7 @@ see the git history.
 
 ### Added
 
+- **`NameLaw`** (ExpandedLib.Testing, `Laws/`), run by `BlockLaws.Run` as `name`: a placed cell's title starts with the name of its own block, and a structure filler's title is its principal's, which `BlockStructureFiller.GetPlacedBlockName` now answers.
 - **`ExItemDef.HandGrip` and `attributes.itemViews.grip`** (ExpandedLib, ExpandedLib.Testing): a tipped lump, bar, plate or bulk item is held by a declared point of its shape, in voxels, with the handle side up out of the fist as the knife's back is; a tipped item is boxed along its shape's axes, so its slot and ground views follow that box; the view gate G14 `hand.tip` fails a hand that closes more than half a voxel from the declared grip.
 - **`IControlBoxSource`** (ExpandedLib): a principal's block entity or behaviour adds selection boxes to a control the block declares, such as a box over a part the entity holds; `ControlBoxes` clips them to each cell they cross and they never collide.
 - **`MachineKind.PieceControl` and `MachineMount.Box`** (ExpandedLib.Industry): a machine kind names the control the mounted piece's box joins, so the piece is taken out by clicking it; the box is the hull of the piece's shape under its mount's anchor, or the mount's own `box`. `BlockEntityMachineTool.ControlBoxesOf` answers it.
@@ -39,6 +40,12 @@ see the git history.
   unless a temperature is given, capped at what the target holds.
   The `/exmod` server root now requires only `chat`; `config`, `recipes`, `verify`, `heal` and `scenario` each require
   `controlserver` themselves, so a creative player who is not an op reaches `molten` and nothing else.
+
+### Changed
+
+- **`PlacedDescriptionPatch`** (ExpandedLib): the placed-block info of every block of exlib and of any mod whose modinfo lists exlib no longer carries the block's description; the item tooltip alone carries it.
+- **Sand station state lines** (ExpandedLib): the `sandstation-needssand` and `sandstation-needspattern` lines read "No sand rammed" and "Sand rammed, no impression" in en, ru and uk, as states rather than instructions.
+- **`StatusLaw`** (ExpandedLib.Testing): reads a sand station's rammed-sand level and bars the word "ram" from a state line.
 
 ### Fixed
 
