@@ -17,12 +17,13 @@ public sealed class EntityCraftEffects(Entity holder) : ICraftEffects {
 
   /// <inheritdoc />
   public void Strike(string sound) =>
-    holder.World.PlaySoundAt(
+    MachineSound.Play(
+      holder.World,
       new AssetLocation(sound),
-      holder,
-      null,
-      0.9f + ((float)holder.World.Rand.NextDouble() * 0.2f),
-      16,
-      0.35f
+      holder.Pos.X,
+      holder.Pos.Y,
+      holder.Pos.Z,
+      range: 16f,
+      volume: 0.35f
     );
 }

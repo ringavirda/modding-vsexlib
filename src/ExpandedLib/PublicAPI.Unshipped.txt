@@ -945,6 +945,11 @@ static ExpandedLib.Structures.CollectibleBehaviorMegablockPreview.Footprint(Vint
 ExpandedLib.Definitions.ExItemDef.MoveCreativeTab(string! from, string! to) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExBlockDef.MoveCreativeTab(string! from, string! to) -> ExpandedLib.Definitions.ExBlockDef!
 static ExpandedLib.Helpers.ScrollingMeshRenderer.UvOnly(Vintagestory.API.Client.MeshData! mesh) -> Vintagestory.API.Client.MeshData!
+ExpandedLib.Definitions.ExBlockDef.ParticleTexture(string! key) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExBlockDef.ParticleTexture(string! key, string! baseTexture) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial() -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial(string! material) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial(string! material, bool replaceOtherClasses) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExShipsAttribute
 ExpandedLib.Definitions.ExShipsAttribute.ExShipsAttribute(string! ships) -> void
 ExpandedLib.Definitions.ExShipsAttribute.Order.get -> string![]?
