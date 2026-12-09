@@ -573,6 +573,25 @@ public class ClipActionsBehaviorTests {
     Assert.False(Playing(twin, "closed"));
   }
 
+  // Fails when a rebuild for the same block snaps a play clip to its last frame: the swing jumps open.
+  [Fact]
+  public void A_refresh_mid_swing_goes_on_from_its_frame() {
+    using var world = NewWorld();
+    var (door, twin) = Stand(world, Swing().EntityClass("test-held"));
+    var held = (HeldDoor)twin.Twin;
+    twin.Frames(Dt, 1);
+    Open(door, twin, true);
+    twin.Frames(Dt, 20);
+    float mid = FrameOf(twin, "open");
+    Assert.InRange(mid, 5f, 25f);
+
+    held.Animator!.Refresh();
+
+    Assert.Equal(mid, FrameOf(twin, "open"), 0.01f);
+    twin.Frames(Dt, 1);
+    Assert.InRange(FrameOf(twin, "open"), mid + 0.1f, mid + 1f);
+  }
+
   private sealed class ClaimDoor : DoorEntity {
     public override void Initialize(ICoreAPI api) {
       base.Initialize(api);
