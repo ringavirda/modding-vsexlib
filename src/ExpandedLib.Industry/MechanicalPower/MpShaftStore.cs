@@ -35,6 +35,8 @@ internal sealed partial class MpShaftStore {
   private float[] _driveSlope = new float[16];
   private float[] _driveRest = new float[16];
   private float[] _load = new float[16];
+  private float[] _declared = new float[16];
+  private bool[] _declares = new bool[16];
   private float[] _loadSlope = new float[16];
   private float[] _meanLoad = new float[16];
   private float[] _efficiency = new float[16];
@@ -126,6 +128,8 @@ internal sealed partial class MpShaftStore {
       Array.Resize(ref _driveSlope, size);
       Array.Resize(ref _driveRest, size);
       Array.Resize(ref _load, size);
+      Array.Resize(ref _declared, size);
+      Array.Resize(ref _declares, size);
       Array.Resize(ref _loadSlope, size);
       Array.Resize(ref _meanLoad, size);
       Array.Resize(ref _efficiency, size);
@@ -436,6 +440,8 @@ internal sealed partial class MpShaftStore {
     _driveSlope[node] = source._driveSlope[i];
     _driveRest[node] = source._driveRest[i];
     _load[node] = source._load[i];
+    _declared[node] = source._declared[i];
+    _declares[node] = source._declares[i];
     _loadSlope[node] = source._loadSlope[i];
     _meanLoad[node] = source._meanLoad[i];
     _efficiency[node] = source._efficiency[i];
@@ -475,6 +481,19 @@ internal sealed partial class MpShaftStore {
     _load[node] = MathF.Max(0f, torqueNm);
     _loadSlope[node] = MathF.Max(0f, slope);
     _meanLoad[node] = _load[node];
+  }
+
+  /// <summary>Declares the torque the node's load demands of its shaft readings, in place of the load sampled with <see cref="SetLoad"/>; call after <see cref="SetLoad"/> and <see cref="SetStanding"/>.</summary>
+  /// <param name="torqueNm">Torque at the node's own speed, N*m, standing included; negative values count as 0.</param>
+  public void SetReadingLoad(int node, float torqueNm) {
+    _declares[node] = true;
+    _declared[node] = MathF.Max(0f, torqueNm);
+  }
+
+  /// <summary>Withdraws the node's <see cref="SetReadingLoad"/>.</summary>
+  public void ClearReadingLoad(int node) {
+    _declares[node] = false;
+    _declared[node] = 0f;
   }
 
   /// <summary>Declares the node's load averaged over a whole cycle, for the speed the run is settling to; call after <see cref="SetLoad"/>, which sets it to the same load.</summary>
