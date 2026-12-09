@@ -1,0 +1,12 @@
+{
+  "code": "deepblock",
+  "class": "Block",
+  "shape": {
+    "base": "viewsdepth:block/deepslab"
+  },
+  "attributes": {
+    "itemViews": {
+      "kind": "multicell"
+    }
+  }
+}
