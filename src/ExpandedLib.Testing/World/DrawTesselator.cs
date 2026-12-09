@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -68,11 +69,13 @@ internal sealed class DrawTextures : ITexPositionSource
 
 /// <summary>A collectible's texture source in the draw layer: answers like the <see cref="DrawTextures"/> it
 /// wraps, and records a key the collectible does not declare, which the game draws as a white face and logs as a
-/// missing mapping. A collectible declaring no textures at all is not checked, as a fixture that never loaded them.</summary>
+/// missing mapping. A collectible declares the keys of its own textures, of the textures of its own shape (the game
+/// adds those to the collectible when it loads) and <c>all</c>; one declaring no textures at all is not checked, as a
+/// fixture that never loaded them.</summary>
 internal sealed class DeclaredTextures(
   DrawTextures inner,
   AssetLocation owner,
-  IDictionary<string, CompositeTexture>? declared,
+  System.Func<string, bool>? declares,
   List<string> undeclared
 ) : ITexPositionSource
 {
@@ -82,11 +85,7 @@ internal sealed class DeclaredTextures(
   {
     get
     {
-      if (
-        declared is { Count: > 0 }
-        && !declared.ContainsKey(textureCode)
-        && !declared.ContainsKey("all")
-      )
+      if (declares != null && !declares(textureCode))
         undeclared.Add($"{owner} draws texture key '{textureCode}'");
       return inner[textureCode];
     }
@@ -294,23 +293,52 @@ internal sealed class DrawTesselator : ITesselatorAPI
     bool returnNullWhenMissing = false
   ) => Textures;
 
-  private ITexPositionSource Declared(CollectibleObject collectible) =>
-    collectible switch
+  private ITexPositionSource Declared(CollectibleObject collectible)
+  {
+    (IDictionary<string, CompositeTexture>? own, AssetLocation code) = collectible switch
     {
-      Item item => new DeclaredTextures(
-          ItemTextures,
-          item.Code,
-          item.Textures,
-          Undeclared
-        ),
-      Block block => new DeclaredTextures(
-          Textures,
-          block.Code,
-          block.Textures,
-          Undeclared
-        ),
-      _ => Textures,
+      Item item => (item.Textures, item.Code),
+      Block block => (block.Textures, block.Code),
+      _ => (null, collectible.Code),
     };
+    DrawTextures atlas = collectible is Item ? ItemTextures : Textures;
+    if (own is not { Count: > 0 })
+      return new DeclaredTextures(atlas, code, null, Undeclared);
+    var shapes = new List<AssetLocation>();
+    foreach (
+      CompositeShape? shape in new[]
+      {
+        (collectible as Block)?.Shape ?? (collectible as Item)?.Shape,
+        (collectible as Block)?.ShapeInventory,
+      }
+    )
+      if (shape?.Base != null)
+      {
+        shapes.Add(shape.Base);
+        shapes.AddRange(shape.Overlays?.Select(o => o.Base) ?? []);
+      }
+    return new DeclaredTextures(
+      atlas,
+      code,
+      key =>
+        key == "all"
+        || own.ContainsKey(key)
+        || shapes.Any(s => ShapeDeclares(s, key)),
+      Undeclared
+    );
+  }
+
+  private bool ShapeDeclares(AssetLocation shape, string key)
+  {
+    try
+    {
+      return _shapeOf(shape)?.Textures?.ContainsKey(key) == true;
+    }
+    catch (FileNotFoundException)
+    {
+      return false;
+    }
+  }
 
   private void Composite(
     string type,
