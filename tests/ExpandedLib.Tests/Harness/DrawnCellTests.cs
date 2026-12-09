@@ -108,6 +108,37 @@ public class DrawnCellTests
   }
 
   [Fact]
+  public void A_second_shape_asking_a_key_the_block_does_not_declare_fails_the_draw()
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, "second-shape");
+    entity.Block.Textures = new Dictionary<string, CompositeTexture>
+    {
+      ["granite1"] = new CompositeTexture(new AssetLocation("game:block/stone/granite")),
+    };
+
+    var thrown = Assert.Throws<InvalidOperationException>(() => Draw(world));
+
+    Assert.Contains("draws texture key 'all'", thrown.Message);
+  }
+
+  [Fact]
+  public void A_second_shape_asking_a_declared_key_draws()
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, "second-shape");
+    entity.Block.Textures = new Dictionary<string, CompositeTexture>
+    {
+      ["all"] = new CompositeTexture(new AssetLocation("game:block/stone/granite")),
+    };
+
+    DrawnCell cell = Draw(world);
+
+    Assert.Null(cell.Threw);
+    Assert.Contains("all", cell.TextureKeys);
+  }
+
+  [Fact]
   public void Faces_set_and_not_resolved_draw_nothing()
   {
     using var world = DrawWorld();
@@ -390,6 +421,14 @@ public class DrawnCellTests
             Tesselate(tessThreadTesselator, Slab(16, from: 8))
               .Rotate(new Vec3f(0, 0, 0), 0, GameMath.PIHALF, 0)
           );
+          return true;
+        case "second-shape":
+          tessThreadTesselator.TesselateShape(
+            Block,
+            Slab(16),
+            out MeshData second
+          );
+          mesher.AddMeshData(second);
           return true;
         case "item-atlas":
           tessThreadTesselator.TesselateItem(Piece(), out MeshData bare);

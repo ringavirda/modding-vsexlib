@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using ExpandedLib.Industry.MechanicalPower;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent.Mechanics;
 
@@ -33,7 +34,7 @@ public static class AxisSigns {
   /// <summary>Places every concrete <see cref="BEBehaviorMPBase"/> type of
   /// <paramref name="assembly"/> in the four horizontal facings, runs its
   /// <c>SetOrientations</c>, and reports the <c>AxisSign</c> it gives per world axis.</summary>
-  /// <remarks>A finding is a type with no placement, a placement with no discovery face, an
+  /// <remarks>A finding is a type with no placement, a placement with no discovery face (a filler port's coupling face stands for it), an
   /// <c>AxisSign</c> that is not a unit on its discovery face's axis, or two placements on one
   /// axis that disagree.</remarks>
   /// <param name="assembly">The assembly whose behaviour types must all be placed.</param>
@@ -57,7 +58,9 @@ public static class AxisSigns {
       foreach (BlockFacing facing in Facings) {
         BEBehaviorMPBase behavior = place(facing);
         behavior.SetOrientations();
-        BlockFacing? face = behavior.OutFacingForNetworkDiscovery;
+        BlockFacing? face =
+          behavior.OutFacingForNetworkDiscovery
+          ?? (behavior as BEBehaviorMPFillerPort)?.PortFacing;
         int[] sign = behavior.AxisSign ?? [];
         string where = $"{type.Name} placed {facing.Code}";
         lines.Add(
