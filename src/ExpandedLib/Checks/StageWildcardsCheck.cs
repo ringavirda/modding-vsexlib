@@ -22,7 +22,7 @@ namespace ExpandedLib.Checks;
 /// take it as <c>{key}</c>; one holding its own <c>{key}</c> stores what it was filled with. (b) and
 /// (c) decide block and item codes in covered domains only, items from the source's item types;
 /// other domains are left to the loaded game; (h) an any-of code, <c>@</c> then a regex, is no
-/// wildcard and carries <c>storeAs</c>.
+/// wildcard and carries <c>storeAs</c>. A <c>placedKeys</c> key is stored by the placement.
 /// </remarks>
 public static class StageWildcardsCheck {
   /// <summary>The stored keys the creative Ctrl build stores without
@@ -56,10 +56,12 @@ public static class StageWildcardsCheck {
   /// <param name="Code">The block type's code, domain-qualified.</param>
   /// <param name="Groups">The names of the block type's own variant groups.</param>
   /// <param name="Stages">The stage table, stage 0 first.</param>
+  /// <param name="Placed">The keys the placement stores, from <c>placedKeys</c>.</param>
   internal sealed record Construction(
     string Code,
     IReadOnlyList<string> Groups,
-    JArray Stages
+    JArray Stages,
+    IReadOnlyList<string> Placed
   );
 
   /// <summary>Every block type in <paramref name="domain"/> with an
@@ -74,7 +76,8 @@ public static class StageWildcardsCheck {
         yield return new Construction(
           $"{domain}:{(string?)type["code"]}",
           [.. GroupsOf(type).Select(g => g.Name)],
-          stages
+          stages,
+          PlacedOf(type)
         );
   }
 
@@ -92,6 +95,14 @@ public static class StageWildcardsCheck {
     foreach (var (_, json) in source.BlockTypes(domain))
       if (!defined.Contains((string?)json["code"] ?? ""))
         yield return json;
+  }
+
+  private static string[] PlacedOf(JObject type) {
+    if (type["entityBehaviors"] is JArray behaviors)
+      foreach (JToken b in behaviors)
+        if ((string?)b["name"] == "ExRightClickConstructable")
+          return Strings(b["properties"]?["placedKeys"]) ?? [];
+    return [];
   }
 
   private static JArray? StagesOf(JObject type) {
@@ -112,7 +123,7 @@ public static class StageWildcardsCheck {
     Dictionary<string, List<Collectible>> catalogue
   ) {
     HashSet<string> stage1Keys = [.. KeysOf(c.Stages, 1)];
-    var storedBefore = new HashSet<string>(StringComparer.Ordinal);
+    var storedBefore = new HashSet<string>(c.Placed, StringComparer.Ordinal);
     var firstStore = new Dictionary<string, (int Stage, string Code)>(
       StringComparer.Ordinal
     );
