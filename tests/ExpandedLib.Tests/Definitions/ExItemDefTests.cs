@@ -96,6 +96,34 @@ public class ExItemDefTests {
   }
 
   [Fact]
+  public void SpreadAllTexture_writes_the_all_texture_under_every_key_the_shape_declares() {
+    ExItemDef def = ExItemDef
+      .Create("iiex", "slag")
+      .Shape("game:item/ore")
+      .Texture("keep", "iiex:own")
+      .TextureAll("iiex:item/slag");
+
+    def.SpreadAllTexture(_ => ["ore", "keep"]);
+
+    JObject textures = (JObject)def.ToJson()["textures"]!;
+    Assert.Equal("iiex:item/slag", (string?)textures["ore"]!["base"]);
+    Assert.Equal("iiex:item/slag", (string?)textures["all"]!["base"]);
+    Assert.Equal("iiex:own", (string?)textures["keep"]!["base"]);
+  }
+
+  [Fact]
+  public void SpreadAllTexture_leaves_an_item_without_TextureAll_alone() {
+    ExItemDef def = ExItemDef
+      .Create("iiex", "slag")
+      .Shape("game:item/ore")
+      .Texture("all", "iiex:item/slag");
+
+    def.SpreadAllTexture(_ => ["ore"]);
+
+    Assert.Null(def.ToJson()["textures"]!["ore"]);
+  }
+
+  [Fact]
   public void VariantGroup_and_VariantStates_round_trip() {
     ExItemDef def = ExItemDef
       .Create("iiex", "gear")
