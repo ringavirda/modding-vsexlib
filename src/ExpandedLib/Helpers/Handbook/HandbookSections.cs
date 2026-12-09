@@ -115,17 +115,22 @@ internal static class HandbookSections
             Quantity = totals[at].Quantity + ing.Quantity,
           };
       }
-      foreach (ExConstructionToolStep step in stages[i].ToolSteps)
-        if (step.Tool != null)
-          items.Add(
-            new TextPart(
-              Lang.Get(
-                  ExlibLang.ConstructionInfoTool,
-                  ExRightClickConstruction.ToolKindName(world, step.Tool)
-                )
-                .Trim()
-            )
-          );
+      if (stages[i].Tool != null)
+        items.Add(
+          new TextPart(
+            Lang.Get(
+                ExlibLang.ConstructionInfoTool,
+                ExRightClickConstruction.ToolKindName(world, stages[i].Tool!)
+              )
+              .Trim()
+          )
+        );
+      if (ExRightClickConstruction.OffHandName(world, stages[i]) is { } offHand)
+        items.Add(
+          new TextPart(
+            Lang.Get(ExlibLang.ConstructionInfoOffhand, offHand).Trim()
+          )
+        );
       anyTakes |= items.Count > 0;
       parts.AddRange(Separated(items));
       if (items.Count == 0)
