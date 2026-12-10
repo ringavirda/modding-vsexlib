@@ -17,7 +17,10 @@ namespace ExpandedLib.Helpers;
 public static class ItemViews {
   /// <summary>Computes the views of <paramref name="collectible"/>. The kind is its declared
   /// <c>attributes.itemViews.kind</c> or the one its drawn box gives; <c>attributes.itemViews.tip</c> names
-  /// the working end of an item as a sign and an axis letter ("+y"); a tipped lump is held at true size, scale 1.0. The slot and ground views
+  /// the working end of an item as a sign and an axis letter ("+y"); a tipped lump is held at true size, scale 1.0, and a
+  /// tipped item is boxed along its shape's axes. <c>attributes.itemViews.grip</c> names the point of a tipped lump, bar,
+  /// plate or bulk item that the right hand closes on, in voxels; the axis across the working end along which it lies off
+  /// the box centre then points up out of the fist, as the knife's back does. The slot and ground views
   /// are computed from the box as well. A block takes the game's block rotations with its origins on the drawn box.
   /// A mod item or block with no <c>attributes.itemViews</c> key that draws a game item's or block's shape takes its shipped views.</summary>
   /// <param name="api">The api of the side whose world is loaded.</param>
@@ -28,7 +31,7 @@ public static class ItemViews {
   /// <exception cref="InvalidOperationException">The declared kind is not a kind name in lower case, the declared
   /// <c>held</c> is not <c>hidden</c>, or a workpiece is computed in a world with no vanilla work item.</exception>
   /// <exception cref="ArgumentException">The declared tip is not a sign and one of x, y, z, or the declared
-  /// <c>guiRotation</c> is not an array of three numbers.</exception>
+  /// <c>guiRotation</c> or <c>grip</c> is not an array of three numbers.</exception>
   public static ItemViewSet? Compute(
     ICoreAPI api,
     CollectibleObject collectible
@@ -103,18 +106,37 @@ public static class ItemViews {
     allowLong &= item.Code.Domain != "game";
     string? tip = item.Attributes?["itemViews"]?["tip"]?.AsString();
     Vec3d? guiRotation = GuiRotationOf(item);
+    Vec3d? handGrip = HandGripOf(item);
     if (kind == ItemViewKind.Tool) {
       Item? carrier = CarrierOf(api, item);
       HandReference? carried =
         carrier == null ? null : FromCarrier(api, carrier);
       if (carried != null)
-        return Held(api, kind.Value, box, tip, carried, guiRotation, allowLong);
+        return Held(
+          api,
+          kind.Value,
+          box,
+          tip,
+          carried,
+          guiRotation,
+          allowLong,
+          handGrip
+        );
       kind = ByBox(box.Extents(), false, false);
     }
     HandReference? reference = ReferenceOf(kind.Value);
     return reference == null
       ? null
-      : Held(api, kind.Value, box, tip, reference, guiRotation, allowLong);
+      : Held(
+        api,
+        kind.Value,
+        box,
+        tip,
+        reference,
+        guiRotation,
+        allowLong,
+        handGrip
+      );
   }
 
   /// <summary>Computes the views of an item drawn as <paramref name="shape"/> and laid out as
@@ -554,7 +576,8 @@ public static class ItemViews {
     string? tip,
     HandReference reference,
     Vec3d? guiRotation,
-    bool allowLong
+    bool allowLong,
+    Vec3d? handGrip = null
   ) {
     bool longHeld = kind is ItemViewKind.Longtool or ItemViewKind.Tool;
     bool isLong = allowLong && IsLong(kind, box.Extents());
@@ -579,7 +602,12 @@ public static class ItemViews {
           : hold with {
             Scale = kind == ItemViewKind.Lump ? ToolHeldScale : reference.Scale,
           };
-      double[,] turn = Turn(lay, grasp, out bool mirrored);
+      Vec3d? declared = hold == null ? null : handGrip;
+      double[,] turn = Turn(
+        declared == null ? lay : GripUp(lay, declared),
+        grasp,
+        out bool mirrored
+      );
       double[,] r = Mul(
         Rotation(
           new Vec3d(
@@ -592,9 +620,12 @@ public static class ItemViews {
       );
       Vec3d euler = Euler(r);
       grip =
-        kind == ItemViewKind.Bulk && tip == null
-          ? BulkGrip(lay, box)
-          : Grip(lay, box, grasp, mirrored);
+        declared
+        ?? (
+          kind == ItemViewKind.Bulk && tip == null
+            ? BulkGrip(lay, box)
+            : Grip(lay, box, grasp, mirrored)
+        );
       double s = grasp.Scale;
       hand = new ModelTransform {
         Translation = new FastVec3f(
@@ -1002,6 +1033,26 @@ public static class ItemViews {
     Vec3d grip = lay.Point(u);
     Vec3d near = box.Nearest(grip, out double distance);
     return distance > reference.OffDrawn + 1e-6 ? near : grip;
+  }
+
+  /// <summary>The lay with the one of its two shorter axes along which <paramref name="grip"/> lies farther off the box
+  /// centre second, pointing toward the grip, so that the turn onto the knife's hold stands the handle above the
+  /// working end; a tie keeps the middle axis.</summary>
+  /// <param name="lay">The lay oriented to the working end.</param>
+  /// <param name="grip">The declared grip, in voxels in the shape's frame.</param>
+  internal static Lay GripUp(Lay lay, Vec3d grip) {
+    double[] u = lay.Coords(grip);
+    double Off(int k) => u[k] - (lay.Lo[k] + lay.Hi[k]) / 2;
+    Lay up =
+      Math.Abs(Off(2)) > Math.Abs(Off(1)) + 1e-6
+        ? new Lay(
+          [lay.Axes[0], lay.Axes[2], lay.Axes[1]],
+          [lay.Lo[0], lay.Lo[2], lay.Lo[1]],
+          [lay.Hi[0], lay.Hi[2], lay.Hi[1]]
+        )
+        : lay;
+    double[] v = up.Coords(grip);
+    return v[1] < (up.Lo[1] + up.Hi[1]) / 2 ? up.Flip(1) : up;
   }
 
   /// <summary>The lay turned over, by the fewest axis flips, so that the shape's +Y points up in the slot and, where the
