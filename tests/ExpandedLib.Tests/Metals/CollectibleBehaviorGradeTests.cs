@@ -22,6 +22,7 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
   private static void Effects(bool on) =>
     ExlibValues.Edit(c => c.GradeEffects = on);
 
+#if GAME_GE_1_22
   private static GridRecipe Recipe(string copyFrom, Item output) {
     var ingredients = new[]
     {
@@ -63,6 +64,7 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
       );
     return output.Itemstack;
   }
+#endif
 
   #region Attachment
 
@@ -97,6 +99,7 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   #endregion
 
+#if GAME_GE_1_22
   #region Crafting
 
   // Fails when the output takes the highest grade of its inputs, not the lowest.
@@ -146,7 +149,9 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
   }
 
   #endregion
+#endif
 
+#if GAME_GE_1_22
   #region Stats
 
   // Fails when the factor is read from the grade below: No. 3 gives 1150.
@@ -273,6 +278,7 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
   }
 
   #endregion
+#endif
 
   #region Item info
 
