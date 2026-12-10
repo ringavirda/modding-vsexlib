@@ -49,6 +49,11 @@ public partial class BlockStructureFiller
 
   #endregion
 
+  // Players whose current hold began as a held-art click this filler swallowed; the principal never saw it.
+  private readonly HashSet<string> _swallowed = [];
+
+  public BlockStructureFiller() => PlacedPriorityInteract = true;
+
   // A plain filler is inert (type ""); a principal can turn one cell into a fixed port via its BE.
   public string NetworkType => "";
 
@@ -388,11 +393,22 @@ public partial class BlockStructureFiller
     return clone;
   }
 
+  private static bool HoldsArtPigment(IPlayer player) =>
+    player.Entity?.Controls.CtrlKey == true
+    && player.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible?.GetCollectibleBehavior<CollectibleBehaviorArtPigment>(
+      true
+    ) != null;
+
+  /// <summary>Hands a click to the principal first, sneak included. A click the principal does not take
+  /// goes on to the engine's placement or the held item, except Ctrl with an art-pigment item held
+  /// (charcoal, stone, ore, nugget, decal can) on a face that takes no attachment, which is swallowed so
+  /// the cell gets no decor.</summary>
   public override bool OnBlockInteractStart(
     IWorldAccessor world,
     IPlayer byPlayer,
     BlockSelection blockSel
   ) {
+    _swallowed.Remove(byPlayer.PlayerUID);
     // A held placeable block skips the forward, except a liquid container, a flame, a block the
     // principal takes here (TakesHeldBlock) and one its next construction stage takes.
     ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
@@ -432,9 +448,15 @@ public partial class BlockStructureFiller
     )
       return false;
 
-    // Unhandled, non-buildable cell: swallow the click.
+    // Unhandled, non-buildable cell: swallow the click. A sneak click is not swallowed: the engine
+    // places the held block next.
     if (placingBlock)
+      return !byPlayer.Entity.Controls.Sneak;
+
+    if (HoldsArtPigment(byPlayer)) {
+      _swallowed.Add(byPlayer.PlayerUID);
       return true;
+    }
 
     return base.OnBlockInteractStart(world, byPlayer, blockSel);
   }
@@ -445,6 +467,8 @@ public partial class BlockStructureFiller
     IPlayer byPlayer,
     BlockSelection blockSel
   ) {
+    if (_swallowed.Contains(byPlayer.PlayerUID))
+      return false;
     if (!TryGetPrincipal(world, blockSel.Position, out var pp, out var pb))
       return base.OnBlockInteractStep(secondsUsed, world, byPlayer, blockSel);
     BlockSelection psel = Repoint(blockSel, pp);
@@ -465,6 +489,8 @@ public partial class BlockStructureFiller
     IPlayer byPlayer,
     BlockSelection blockSel
   ) {
+    if (_swallowed.Remove(byPlayer.PlayerUID))
+      return;
     if (!TryGetPrincipal(world, blockSel.Position, out var pp, out var pb)) {
       base.OnBlockInteractStop(secondsUsed, world, byPlayer, blockSel);
       return;
@@ -492,6 +518,8 @@ public partial class BlockStructureFiller
     BlockSelection blockSel,
     EnumItemUseCancelReason cancelReason
   ) {
+    if (_swallowed.Remove(byPlayer.PlayerUID))
+      return true;
     if (!TryGetPrincipal(world, blockSel.Position, out var pp, out var pb))
       return base.OnBlockInteractCancel(
         secondsUsed,
