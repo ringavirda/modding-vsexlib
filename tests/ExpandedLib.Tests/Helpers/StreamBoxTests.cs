@@ -135,6 +135,36 @@ public class StreamBoxTests {
     Assert.Equal(1f, rings[^1].Z, 3);
   }
 
+  // Fails when the top face is dropped (mutant: no top quad in StreamMesh): at the lip height 17.83 an upward face
+  // must cover the 1.5 x 1 opening, x 7.25-8.75 and z 8-9.
+  [Fact]
+  public void Mesh_TopFaceCoversTheOpening() {
+    MeshData mesh = UploadedMesh(0f);
+
+    List<int> top = [];
+    for (int i = 0; i < mesh.VerticesCount; i++)
+      if (MathF.Abs(mesh.xyz[i * 3 + 1] * 16f - 17.83f) < 0.001f)
+        top.Add(i);
+    var up = new List<int[]>();
+    for (int t = 0; t + 2 < mesh.IndicesCount; t += 3) {
+      int[] tri = [mesh.Indices[t], mesh.Indices[t + 1], mesh.Indices[t + 2]];
+      if (tri.All(top.Contains) && Normal(mesh, tri) > 0.001f)
+        up.Add(tri);
+    }
+
+    float area = up.Sum(tri => Normal(mesh, tri)) / 2f * 256f;
+    Assert.Equal(1.5f, area, 3);
+  }
+
+  // Y component of the triangle's cross product, in block units squared.
+  private static float Normal(MeshData mesh, int[] tri) {
+    float ax = mesh.xyz[tri[1] * 3] - mesh.xyz[tri[0] * 3],
+      az = mesh.xyz[tri[1] * 3 + 2] - mesh.xyz[tri[0] * 3 + 2],
+      bx = mesh.xyz[tri[2] * 3] - mesh.xyz[tri[0] * 3],
+      bz = mesh.xyz[tri[2] * 3 + 2] - mesh.xyz[tri[0] * 3 + 2];
+    return az * bx - ax * bz;
+  }
+
   // Fails when the foot is drawn at the body's section (mutant: FootVoxels 1): the stream then lands as thin as it
   // falls.
   [Fact]
