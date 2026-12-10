@@ -35,9 +35,18 @@ public class FireParticlesTests {
       )
     );
 
-  private static SimpleParticleProperties Smoke(float air) =>
+  private static SimpleParticleProperties Smoke(
+    float air,
+    Vec3f? blow = null
+  ) =>
     Spawned(w =>
-      ExParticles.FireSmoke(w, new Vec3d(1, 2, 3), new Vec3d(2, 2.1, 4), air)
+      ExParticles.FireSmoke(
+        w,
+        new Vec3d(1, 2, 3),
+        new Vec3d(2, 2.1, 4),
+        air,
+        blow
+      )
     );
 
   // Fails when the air is ignored (mutant: the clamped air held at 1).
@@ -85,5 +94,23 @@ public class FireParticlesTests {
     Assert.Equal(0.5f, full.LifeLength, 3);
     Assert.Equal(0.25f, full.MinVelocity.Y, 3);
     Assert.Equal(ExParticles.CoalSmoke, full.Color);
+  }
+
+  // Fails when the blow direction is dropped (mutant: the blow's X and Z held at 0).
+  [Fact]
+  public void Blown_smoke_drifts_along_the_blow() {
+    SimpleParticleProperties blown = Smoke(1f, new Vec3f(1, 0, 0));
+
+    Assert.Equal(0.125f, blown.MinVelocity.X, 3);
+    Assert.Equal(0.75f, blown.AddVelocity.X, 3);
+    Assert.Equal(0.25f, blown.MinVelocity.Y, 3);
+  }
+
+  // Fails when a still fire takes the blow (mutant: the blow applied outside the blown branch).
+  [Fact]
+  public void Still_smoke_ignores_the_blow() {
+    SimpleParticleProperties still = Smoke(0f, new Vec3f(1, 0, 0));
+
+    Assert.Equal(-1 / 32f, still.MinVelocity.X, 3);
   }
 }
