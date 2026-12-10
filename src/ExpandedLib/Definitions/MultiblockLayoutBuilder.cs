@@ -25,9 +25,11 @@ public sealed class MultiblockLayoutBuilder {
     new();
   private readonly Dictionary<char, List<CellRole>> _roleOf = new();
   private readonly Dictionary<char, List<string>> _connectorOf = new();
+  private readonly Dictionary<char, char> _freeTurnAbout = new();
   private char? _core;
   private JObject? _roles;
   private JObject? _connectors;
+  private JArray? _freeTurns;
 
   /// <summary>Sets the top-left origin <paramref name="xLeft"/>/<paramref name="zTop"/> for a
   /// <see cref="Layer"/>, reinterpreted per grid kind; defaults to <c>(0, 0)</c>.</summary>
@@ -69,6 +71,19 @@ public sealed class MultiblockLayoutBuilder {
       if (!faces.Contains(letter))
         faces.Add(letter);
     }
+    return this;
+  }
+
+  /// <summary>Lets the part drawn with <paramref name="symbol"/> stand at any of four turns about the cell drawn
+  /// with <paramref name="about"/>: the structure is satisfied when the part's block, turned to match, holds the
+  /// cell the part's drawn cell reaches at some quarter turn. The other cells the part could stand on are not
+  /// checked once it is found.</summary>
+  /// <param name="symbol">A glyph with a <see cref="Legend"/> entry; the cells it is drawn on each turn.</param>
+  /// <param name="about">A glyph drawn exactly once, whose X and Z are the turning axis.</param>
+  /// <exception cref="InvalidOperationException">At build: <paramref name="symbol"/> is not drawn, or
+  /// <paramref name="about"/> is not drawn exactly once.</exception>
+  public MultiblockLayoutBuilder FreeTurn(char symbol, char about) {
+    _freeTurnAbout[symbol] = about;
     return this;
   }
 
@@ -175,6 +190,10 @@ public sealed class MultiblockLayoutBuilder {
   /// <see cref="Build"/>.</summary>
   internal JObject? BuildConnectors() => _connectors;
 
+  /// <summary>The free-turn table for <c>attributes.multiblockFreeTurns</c>, computed by
+  /// <see cref="Build"/>.</summary>
+  internal JArray? BuildFreeTurns() => _freeTurns;
+
   internal JObject Build() {
     var mb = new MultiblockBuilder();
     // Numbers are keyed by code, not by glyph, handed out in legend-declaration order.
@@ -197,6 +216,7 @@ public sealed class MultiblockLayoutBuilder {
     var roleCells = new Dictionary<CellRole, JArray>();
     var connectorCells = new Dictionary<string, JArray>();
     var drawn = new HashSet<char>();
+    var drawnAt = new Dictionary<char, List<(int X, int Y, int Z)>>();
     (int X, int Y, int Z)? anchor = DrawnCells(out List<LayoutCell> cells);
     foreach (LayoutCell cell in cells) {
       if (!wOf.TryGetValue(cell.Symbol, out int cellW))
@@ -205,6 +225,9 @@ public sealed class MultiblockLayoutBuilder {
         );
       mb.At(cell.X, cell.Y, cell.Z, cellW);
       drawn.Add(cell.Symbol);
+      if (!drawnAt.TryGetValue(cell.Symbol, out var at))
+        drawnAt[cell.Symbol] = at = [];
+      at.Add((cell.X, cell.Y, cell.Z));
 
       if (_core == cell.Symbol)
         anchor ??= (cell.X, cell.Y, cell.Z);
@@ -263,6 +286,7 @@ public sealed class MultiblockLayoutBuilder {
 
     ValidateRoleArity(roleCells);
 
+    _freeTurns = EmitFreeTurns(drawnAt);
     _roles = EmitRoles(roleCells);
     _connectors = EmitConnectors(connectorCells);
     return mb.Build();
@@ -293,6 +317,38 @@ public sealed class MultiblockLayoutBuilder {
           $"Multiblock layout draws {cells.Count} cells with the role {role}, which is a single-cell role; "
             + "exactly one cell may carry it."
         );
+  }
+
+  /// <summary>Serialises each free-turn glyph's cells with the X and Z of its turning cell.</summary>
+  private JArray? EmitFreeTurns(
+    Dictionary<char, List<(int X, int Y, int Z)>> drawnAt
+  ) {
+    if (_freeTurnAbout.Count == 0)
+      return null;
+
+    var turns = new JArray();
+    foreach ((char symbol, char about) in _freeTurnAbout) {
+      if (!drawnAt.TryGetValue(symbol, out var cells))
+        throw new InvalidOperationException(
+          $"Multiblock layout turns symbol '{symbol}' freely but never draws it in any Layer."
+        );
+      if (!drawnAt.TryGetValue(about, out var axis) || axis.Count != 1)
+        throw new InvalidOperationException(
+          $"Multiblock layout turns symbol '{symbol}' about '{about}', which must be drawn exactly once."
+        );
+
+      foreach ((int x, int y, int z) in cells)
+        turns.Add(
+          new JObject {
+            ["x"] = x,
+            ["y"] = y,
+            ["z"] = z,
+            ["aboutX"] = axis[0].X,
+            ["aboutZ"] = axis[0].Z,
+          }
+        );
+    }
+    return turns;
   }
 
   /// <summary>Validates that every role and connector glyph has a <see cref="Legend"/> entry.</summary>
