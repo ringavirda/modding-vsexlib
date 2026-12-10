@@ -10,8 +10,8 @@ namespace ExpandedLib.Blocks;
 /// key is paid in one variant of it, an any-of ingredient in one code.</summary>
 internal static class ConstructionPayment {
   /// <summary>The first stored key <paramref name="hotbar"/> would be paid in two variants, walking
-  /// the non-empty slots in order and taking from each slot an ingredient accepts until its
-  /// quantity is met, as the game's construction does.</summary>
+  /// the non-empty slots in order and allocating each slot to the ingredients in turn from what it
+  /// has left, as the construction's payment does.</summary>
   /// <param name="ingredients">The stage's ingredients, placeholders filled and their matching
   /// type resolved, each with the variant group it reads and the key it stores the variant under,
   /// or null for both when it stores none. An any-of ingredient has a null group and is paid in
@@ -28,23 +28,23 @@ internal static class ConstructionPayment {
     IEnumerable<ItemSlot> hotbar
   ) {
     List<ItemSlot> slots = [.. hotbar.Where(s => !s.Empty)];
+    var bills = ingredients.ToList();
+    int[] left = [.. bills.Select(b => b.Ingredient.Quantity)];
     var taken = new Dictionary<string, string>();
-    foreach (
-      (
-        ExConstructionIngredient ingredient,
-        string? group,
-        string? key
-      ) in ingredients
-    ) {
-      if (key == null || (group == null && !ingredient.IsAnyOf))
-        continue;
-      int left = ingredient.Quantity;
-      foreach (ItemSlot slot in slots) {
-        if (left <= 0)
-          break;
-        if (!ingredient.Accepts(slot.Itemstack, false))
+    foreach (ItemSlot slot in slots) {
+      int given = 0;
+      for (int k = 0; k < bills.Count; k++) {
+        (ExConstructionIngredient ingredient, string? group, string? key) =
+          bills[k];
+        if (left[k] <= 0 || !ingredient.Accepts(slot.Itemstack, false))
           continue;
-        left -= slot.Itemstack.StackSize;
+        int num = System.Math.Min(left[k], slot.Itemstack.StackSize - given);
+        if (num <= 0)
+          continue;
+        given += num;
+        left[k] -= num;
+        if (key == null || (group == null && !ingredient.IsAnyOf))
+          continue;
         string? variant = null;
         if (group == null)
           variant = slot.Itemstack.Collectible.Code.ToString();
