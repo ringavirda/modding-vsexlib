@@ -183,6 +183,73 @@ public class ControlLawTests
     AssertFindings(Sides("boxless", "lists controls with no box: ghost"), law);
   }
 
+  private static JArray TrackedTable(float restX2, params string[] plain)
+  {
+    JArray rows = Table(
+      plain.Select(id => (id, "hud", Array.Empty<string>())).ToArray()
+    );
+    rows.Add(
+      new JObject
+      {
+        ["id"] = "carriage",
+        ["kind"] = "hud",
+        ["alsoIds"] = new JArray(),
+        ["stage"] = 0,
+        ["track"] = new JObject
+        {
+          ["rest"] = new JObject
+          {
+            ["x1"] = 0f,
+            ["y1"] = 0f,
+            ["z1"] = 0f,
+            ["x2"] = restX2,
+            ["y2"] = 1f,
+            ["z2"] = 1f,
+          },
+        },
+      }
+    );
+    return rows;
+  }
+
+  // Fails when the law asks a tracked control for a cell box, or stops asking an untracked one.
+  [Fact]
+  [PlantedDefect(typeof(ControlLaw), nameof(ControlLaw.Run))]
+  public void A_tracked_control_needs_no_cell_box()
+  {
+    BlockLaws.Law tracked = Run(
+      Machine("tracked", DialCell(), TrackedTable(1f, "dial"))
+    );
+    BlockLaws.Law plain = Run(
+      Machine(
+        "untracked",
+        DialCell(),
+        Table(("dial", "hud", []), ("carriage", "hud", []))
+      )
+    );
+
+    Assert.Empty(tracked.Findings);
+    AssertFindings(
+      Sides("untracked", "lists controls with no box: carriage"),
+      plain
+    );
+  }
+
+  // Fails when the law stops checking a tracked control's rest box for volume.
+  [Fact]
+  [PlantedDefect(typeof(ControlLaw), nameof(ControlLaw.Run))]
+  public void A_tracked_control_with_an_empty_rest_box_is_named()
+  {
+    BlockLaws.Law law = Run(
+      Machine("hollow", DialCell(), TrackedTable(0f, "dial"))
+    );
+
+    AssertFindings(
+      Sides("hollow", "has a tracked control with an empty rest box: carriage"),
+      law
+    );
+  }
+
   // Fails when the law stops comparing alsoIds with the table's ids.
   [Fact]
   [PlantedDefect(typeof(ControlLaw), nameof(ControlLaw.Run))]
