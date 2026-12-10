@@ -54,6 +54,14 @@ public readonly record struct FillerCellSpec(
   /// wins over <see cref="AllowAttach"/> and <see cref="StructureFootprint.Validate"/> rejects the pair.</summary>
   public string? AttachFaces { get; init; }
 
+  /// <summary>The stages each <see cref="CollisionBoxes"/> box stands at, index for index; null is every
+  /// stage.</summary>
+  public IReadOnlyList<StageSpan>? CollisionStages { get; init; }
+
+  /// <summary>The stages each <see cref="SelectionBoxes"/> box stands at, index for index; null is every
+  /// stage.</summary>
+  public IReadOnlyList<StageSpan>? SelectionStages { get; init; }
+
   /// <summary>The cell without selection boxes, controls or doors, as built before they existed.</summary>
   public FillerCellSpec(
     int x,
@@ -189,6 +197,8 @@ public static class StructureFootprint {
             SelectionBoxes = boxes.Selection,
             Controls = boxes.Controls,
             Doors = boxes.Doors,
+            CollisionStages = boxes.CollisionStages,
+            SelectionStages = boxes.SelectionStages,
           }
           : cell
       );
