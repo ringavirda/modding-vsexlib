@@ -1120,27 +1120,19 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     failureCode = "";
     if (block is not INetworkMember member)
       return true;
-    var scratch = Store.Clone();
-    var keys = new HashSet<NodeKey>(NodeKeys);
-    foreach (byte slot in member.Slots(world, pos))
-      keys.Add(new NodeKey(pos, slot));
-    foreach (var key in keys)
-      if (!scratch.Nodes.ContainsKey(key))
-        scratch.AddNode(key, scratch.AddGroup(), 0f, 0f);
     var links = (block as IMpEnergyLinkSource)?.LinksAt(world, pos) ?? [];
-    var joints = MpShaftJoints.Gather(
-      world,
-      keys,
-      p =>
-        p.Equals(pos)
-          ? member
-          : NetworkMembership.Resolve(world, p, NetworkType),
-      p => p.Equals(pos) ? links : MpShaftJoints.LinksOf(world, p)
-    );
-    bool Touches(MpShaftJoint j) =>
-      j.Input.Pos.Equals(pos) || j.Output.Pos.Equals(pos);
-    MpShaftJoints.Apply(scratch, joints.Where(j => !Touches(j)));
-    if (MpShaftJoints.Apply(scratch, joints.Where(Touches)).Count == 0)
+    if (
+      !MpShaftJoints.Jams(
+        world,
+        Store.Clone(),
+        NodeKeys,
+        pos,
+        member,
+        links,
+        p => NetworkMembership.Resolve(world, p, NetworkType),
+        p => MpShaftJoints.LinksOf(world, p)
+      )
+    )
       return true;
     failureCode = "exlib-mpshaft-jam";
     return false;
