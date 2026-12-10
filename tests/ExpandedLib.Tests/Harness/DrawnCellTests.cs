@@ -148,7 +148,9 @@ public class DrawnCellTests
   private static Dictionary<string, CompositeTexture> Declaring(string key) =>
     new()
     {
-      [key] = new CompositeTexture(new AssetLocation("game:block/stone/granite")),
+      [key] = new CompositeTexture(
+        new AssetLocation("game:block/stone/granite")
+      ),
     };
 
   [Fact]
