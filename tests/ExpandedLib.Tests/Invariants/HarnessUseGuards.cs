@@ -544,6 +544,25 @@ public class HarnessUseGuards {
     );
   }
 
+  // Fails when Unpremised reads a comment mark inside a string literal as a comment, so a "/*" ahead of the Premise call
+  // hides it.
+  [Fact]
+  [PlantedDefect(typeof(HarnessUse), nameof(HarnessUse.Unpremised))]
+  public void A_comment_mark_in_a_string_hides_no_Premise_call() {
+    Assert.Empty(
+      Scan(
+        HarnessUse.Unpremised,
+        "var all = root + \"/*\";\nPremise.NotEmpty(files, \"x\");"
+      )
+    );
+    Assert.Empty(
+      Scan(
+        HarnessUse.Unpremised,
+        "var all = @\"a \"\"/*\n b\";\nvar c = '\\'';\nPremise.NotEmpty(files, \"x\");"
+      )
+    );
+  }
+
   // Fails when UncalledPlants passes a planted test that never reaches its member, directly or
   // through a helper of the file, or reads a comment or a string literal as naming it.
   [Fact]
