@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ExpandedLib.Helpers;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -75,8 +76,9 @@ public sealed class ConstructedAnimator {
   /// <remarks>When the entity has a <see cref="BEBehaviorClipActions"/>, this animator
   /// <see cref="BEBehaviorClipActions.Claim"/>s the build: the behaviour poses the animator built here and
   /// never builds its own.</remarks>
-  /// <param name="repose">Applies the pose after each build, which starts with no clip running; null
-  /// when the entity's clip actions pose it.</param>
+  /// <param name="repose">Applies the pose after each build, which starts with no clip running; a clip
+  /// it starts that ran before the build goes on where it was. Null when the entity's clip actions pose
+  /// it.</param>
   public void Initialize(Action? repose = null) {
     _repose = repose;
     _animatable = _be.GetBehavior<BEBehaviorAnimatable>();
@@ -90,22 +92,17 @@ public sealed class ConstructedAnimator {
     if (_rcc != null)
       _rcc.OnShapeChanged += OnShapeChanged;
 
-    Rebuild(_rcc?.shape?.SelectiveElements);
-    _repose?.Invoke();
+    Renew(_rcc?.shape?.SelectiveElements, _repose);
   }
 
-  private void OnShapeChanged(CompositeShape cs) {
-    Rebuild(cs?.SelectiveElements);
-    _repose?.Invoke();
-  }
+  private void OnShapeChanged(CompositeShape cs) =>
+    Renew(cs?.SelectiveElements, _repose);
 
-  /// <summary>Rebuilds the mesh at the current construction stage, which drops every running clip,
-  /// and re-applies the pose. On an entity whose <see cref="BEBehaviorClipActions"/> poses the
-  /// animator, the behaviour starts its clips again before the rebuild returns.</summary>
-  public void Refresh() {
-    Rebuild(_rcc?.shape?.SelectiveElements);
-    _repose?.Invoke();
-  }
+  /// <summary>Rebuilds the mesh at the current construction stage and re-applies the pose, with no
+  /// frame drawn at rest: a clip the pose starts again goes on from the frame, weight and iteration
+  /// it had, and the new animator is posed before this returns. A clip the pose does not start again
+  /// stops at once. Off-client only the pose runs.</summary>
+  public void Refresh() => Renew(_rcc?.shape?.SelectiveElements, _repose);
 
   private Shape? HiddenShape() {
     string[]? hidden = _hideElements?.Invoke();
@@ -123,25 +120,39 @@ public sealed class ConstructedAnimator {
     return shape;
   }
 
-  /// <summary>(Re)builds the animator to render exactly the currently-built elements, narrowed by
-  /// the constructor's element composer where one was supplied, and drops every clip the animation
-  /// utility lists as running. The entity's <see cref="BEBehaviorClipActions"/>, when it has one, then
-  /// poses the new animator before this returns: a framed clip reads its target and a play clip its
-  /// last frame.</summary>
-  /// <remarks>Without clip actions the caller, or <see cref="Refresh"/>, starts the clips the entity's
-  /// state wants. Clears <c>activeAnimationsByAnimCode</c> after the new renderer and the
-  /// <c>onAnimatorBuilt</c> hook have run, so the renderer keeps drawing; a clip the pose does not start
-  /// again stops at once, with no ease out. A no-op off-client or without a
+  /// <summary>(Re)builds the animator to render exactly the given elements, narrowed by the
+  /// constructor's element composer where one was supplied, without the repose. The entity's
+  /// <see cref="BEBehaviorClipActions"/>, when it has one, poses the new animator; a clip it starts
+  /// again goes on from the frame, weight and iteration it had, and the animator is posed before this
+  /// returns.</summary>
+  /// <remarks>Without clip actions the caller starts the clips the entity's state wants, from their
+  /// own start frames, after this returns; <see cref="Refresh"/> does both with no frame at rest. Every
+  /// clip nothing starts again stops at once, with no ease out. A no-op off-client or without a
   /// <see cref="BEBehaviorAnimatable"/>.</remarks>
   /// <param name="selectiveElements">Element names to draw; null draws the whole shape.</param>
-  public void Rebuild(string[]? selectiveElements) {
-    if (_be.Api is not ICoreClientAPI capi || _animatable == null)
-      return;
+  public void Rebuild(string[]? selectiveElements) =>
+    Renew(selectiveElements, null);
 
+  private void Renew(string[]? selectiveElements, Action? repose) {
+    if (_be.Api is not ICoreClientAPI capi || _animatable == null) {
+      repose?.Invoke();
+      return;
+    }
+    BlockEntityAnimationUtil util = _animatable.animUtil;
+    Dictionary<string, ClipCarry.Held> held = ClipCarry.Hold(util);
+    Build(capi, util, selectiveElements);
+    repose?.Invoke();
+    if (_ready && util.animator is { } animator)
+      ClipCarry.Resume(util, animator, held);
+  }
+
+  private void Build(
+    ICoreClientAPI capi,
+    BlockEntityAnimationUtil util,
+    string[]? selectiveElements
+  ) {
     if (_composeElements != null)
       selectiveElements = _composeElements(selectiveElements);
-
-    BlockEntityAnimationUtil util = _animatable.animUtil;
 
     // Rotation is applied by the renderer, not the mesh.
     MeshData meshData;
