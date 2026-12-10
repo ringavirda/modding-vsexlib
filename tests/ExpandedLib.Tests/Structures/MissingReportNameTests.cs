@@ -16,7 +16,18 @@ public class MissingReportNameTests {
   /// <summary>The report's missing line, as <c>{count} {name}</c>, for a structure of one cell under
   /// <paramref name="legend"/> that holds a block outside it, with <paramref name="registered"/>
   /// registered in that order.</summary>
-  private static string MissingLine(string legend, params string[] registered) {
+  private static string MissingLine(string legend, params string[] registered) =>
+    MissingLine(legend, false, registered);
+
+  private static string MissingLine(
+    string legend,
+    bool named,
+    params string[] registered
+  ) {
+    string key = MultiblockStructureKey(legend);
+    TestLang
+      .Service.HasTranslation(key, Arg.Any<bool>(), Arg.Any<bool>())
+      .Returns(named);
     var world = new TestWorld();
     var machine = new TestMegablock { Angle = 0 };
     var anchor = new BlockPos(9600, 10, 0);
@@ -54,6 +65,9 @@ public class MissingReportNameTests {
       TestLang
         .Service.Get(ExlibLang.StructureMissingLine, Arg.Any<object[]>())
         .Returns(ExlibLang.StructureMissingLine);
+      TestLang
+        .Service.HasTranslation(key, Arg.Any<bool>(), Arg.Any<bool>())
+        .Returns(true);
     }
 
     var report = (string)
@@ -63,6 +77,9 @@ public class MissingReportNameTests {
         .GetArguments()[0]!;
     return report.Split('\n')[1];
   }
+
+  private static string MultiblockStructureKey(string legend) =>
+    BlockEntityMultiblockStructure.LegendLangKey("exlib", new AssetLocation(legend));
 
   private const string Ring = "*:@(testring-n|testring-(thin|corner)-(n|e))";
 
@@ -90,10 +107,17 @@ public class MissingReportNameTests {
   ) => Assert.Equal(line, MissingLine(legend, registered.Split(',')));
 
   [Fact]
+  public void A_pattern_with_a_lang_key_is_named_by_it_though_blocks_match() =>
+    Assert.Equal(
+      "1 exlib:structure-legend-testring-n-testring-thin-n",
+      MissingLine("*:@(testring-n|testring-thin-n)", true, "game:testring-n")
+    );
+
+  [Fact]
   public void A_pattern_no_block_matches_is_named_by_its_legends_lang_key() =>
     Assert.Equal(
       "1 exlib:structure-legend-nothing-a-nothing-b",
-      MissingLine("*:@(nothing-a|nothing-b)")
+      MissingLine("*:@(nothing-a|nothing-b)", true)
     );
 
   [Fact]
