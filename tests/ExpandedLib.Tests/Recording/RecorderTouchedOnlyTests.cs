@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System.Linq;
+using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Common;
@@ -93,6 +94,25 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable
     var schematic = (JObject)StopAndRead()["schematic"]!;
 
     Assert.Equal(2, Blocks(schematic));
+    Assert.Contains(
+      "game:rock-far",
+      ((JObject)schematic["BlockCodes"]!).Values().Select(v => (string?)v)
+    );
+  }
+
+  // Fails when the cell is read after the break instead of at its start: the schematic then holds air.
+  [Fact]
+  public void A_broken_cell_is_in_the_schematic_as_it_stood_before_the_break()
+  {
+    Fill();
+    _rig.Begin("touched");
+    Block rock = _rig.World.GetBlock(Far);
+
+    _rig.RaiseBreaking(Far);
+    _rig.World.Place(Far, TestBlocks.Configure(new Block(), "game:air", 0));
+    _rig.RaiseBroken(rock.BlockId, Far);
+
+    var schematic = (JObject)StopAndRead()["schematic"]!;
     Assert.Contains(
       "game:rock-far",
       ((JObject)schematic["BlockCodes"]!).Values().Select(v => (string?)v)
