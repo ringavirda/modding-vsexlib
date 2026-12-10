@@ -541,6 +541,20 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Equal(0d, host.Progress);
   }
 
+  // Fails when a piece the machine made reads as one it will not take.
+  [Fact]
+  public void A_finished_piece_says_it_is_done_and_a_foreign_one_says_no_job() {
+    Host host = Machine(piece: "test:turned");
+
+    Assert.Contains("machine-tool-info-done", host.InfoLine());
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = new ItemStack(
+      _w.GetItem(new AssetLocation("test:other"))!
+    );
+
+    Assert.Contains("machine-tool-info-nojob", host.InfoLine());
+  }
+
   [Fact]
   public void A_piece_no_machine_works_says_so() {
     Host host = Machine(piece: "test:other");
