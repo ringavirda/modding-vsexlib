@@ -361,6 +361,7 @@ ExpandedLib.Definitions.ExBlockDef.HiddenInHand() -> ExpandedLib.Definitions.ExB
 ExpandedLib.Definitions.ExBlockDef.PrincipalCell(ExpandedLib.Blocks.CellBoxes! boxes) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.PrincipalCellByType(string! typeWildcard, ExpandedLib.Blocks.CellBoxes! boxes) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.Views(ExpandedLib.Helpers.ItemViewKind kind, Vintagestory.API.MathTools.Vec3d? guiRotation = null) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExItemDef.HandGrip(Vintagestory.API.MathTools.Vec3d! point) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExItemDef.HiddenInHand() -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExItemDef.Views(ExpandedLib.Helpers.ItemViewKind kind, string? tip = null, Vintagestory.API.MathTools.Vec3d? guiRotation = null, (Vintagestory.API.MathTools.Vec3d! Right, Vintagestory.API.MathTools.Vec3d! Left)? grips = null) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExItemDef.Views(ExpandedLib.Helpers.ItemViewKind kind, string? tip, Vintagestory.API.MathTools.Vec3d? guiRotation) -> ExpandedLib.Definitions.ExItemDef!
