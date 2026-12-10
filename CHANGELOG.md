@@ -91,7 +91,10 @@ see the git history.
   multiblock's tests pass.
 - A leaking pipe run loses gas and water per open end and per second of the tick, and gas in
   proportion to the run's pressure: one open end at 1 atm still loses `GasLeakRate`, two lose twice
-  that, and a run at half an atmosphere loses half.
+  that, and a run at two atmospheres loses twice that. A gas run no producer fed this tick empties
+  once it has leaked down to ambient, 1 atm absolute plus 0.005. A fractured run sizes each fragment
+  from the original's capacity, so no fragment holds more than the run did, and a pipe placed beside a
+  standing run reads its medium and capacity at once.
 
 ### Added
 
