@@ -206,6 +206,7 @@
   "machine-tool-info-stopped": "Зупинено, {0}: {1}%",
   "machine-tool-info-held": "Подачу відпущено, {0}: {1}%",
   "machine-tool-info-empty": "Привід обертається, бракує: {0}",
+  "machine-tool-needs-diagram": "Візьміть у ліву руку одну зі схем: {0}",
   "machine-tool-wait-piece": "заготовки",
   "machine-tool-wait-tool": "інструмента",
   "machine-tool-wait-hold": "утримання подачі",

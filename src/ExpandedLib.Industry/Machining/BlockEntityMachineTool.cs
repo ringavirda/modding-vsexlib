@@ -13,6 +13,7 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
 
 namespace ExpandedLib.Industry.Machining;
 
@@ -357,15 +358,21 @@ public abstract class BlockEntityMachineTool
 
   /// <summary>Begins or refreshes <paramref name="playerUid"/>'s hold on the feed control of a held kind and engages
   /// the machine. When the mounted input has several jobs and none is fixed yet, a diagram of one of them in the
-  /// player's off hand fixes it for this piece; the diagram stays with the player. The hold lapses on the cut tick once <see cref="HoldLapseMs"/> pass without a refresh. Holds are not
+  /// player's off hand fixes it for this piece; the diagram stays with the player. A press that begins a hold while the mounted input still needs a diagram sends the player an in-game error naming the diagrams. The hold lapses on the cut tick once <see cref="HoldLapseMs"/> pass without a refresh. Holds are not
   /// saved. Does nothing on a self-fed kind or a block that names no declared kind. Server side.</summary>
   /// <param name="playerUid">Unique id of the holding player.</param>
   public void Hold(string playerUid) {
     if (Kind is not { Feed: MachineFeed.Held } || Api is null)
       return;
+    bool pressed = !_holds.ContainsKey(playerUid);
     _holds[playerUid] = Api.World.ElapsedMilliseconds;
     bool changed = SyncPiece();
     changed |= FixDiagram(playerUid);
+    if (pressed && DiagramsNeeded() is { Count: > 0 } needed)
+      (Api.World.PlayerByUid(playerUid) as IServerPlayer)?.SendIngameError(
+        "machine-tool-needs-diagram",
+        Lang.Get("exlib:machine-tool-needs-diagram", string.Join(" / ", needed))
+      );
     if (!_running) {
       _running = true;
       changed = true;

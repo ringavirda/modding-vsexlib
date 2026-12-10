@@ -206,6 +206,7 @@
   "machine-tool-info-stopped": "Stopped, {0}: {1}%",
   "machine-tool-info-held": "Feed control released, {0}: {1}%",
   "machine-tool-info-empty": "Drive turning, waiting for: {0}",
+  "machine-tool-needs-diagram": "Hold one of these diagrams in your off hand: {0}",
   "machine-tool-wait-piece": "a piece",
   "machine-tool-wait-tool": "a tool",
   "machine-tool-wait-hold": "the feed control held",
