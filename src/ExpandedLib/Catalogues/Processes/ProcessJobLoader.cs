@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Definitions;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -7,7 +8,8 @@ using Vintagestory.API.Datastructures;
 namespace ExpandedLib.Catalogues;
 
 /// <summary>Reads the terminal-job catalogue, every domain's <c>config/processjobs/*.json</c>, and
-/// populates <see cref="ProcessJobRegistry"/> from it.</summary>
+/// populates <see cref="ProcessJobRegistry"/> from it. A job naming only withheld codes
+/// (<see cref="ExDefinitions.BuildRecipeAssets"/>) is left out.</summary>
 public sealed class ProcessJobLoader
   : ContributedCatalogueLoader<ProcessJobSet, ProcessJobRegistry> {
   /// <summary>The asset path every domain's jobs are read from.</summary>
@@ -59,6 +61,15 @@ public sealed class ProcessJobLoader
       out ProcessJobSet? parsed,
       out error
     );
+    if (ok)
+      parsed = parsed! with {
+        Jobs = [
+          .. parsed.Jobs.Where(job =>
+            !ExDefinitions.NamesOnlyWithheld(job.Input)
+            && !ExDefinitions.NamesOnlyWithheld(job.Output)
+          ),
+        ],
+      };
     set = parsed!;
     return ok;
   }
