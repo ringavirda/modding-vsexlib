@@ -2,6 +2,7 @@ using System.Reflection;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -33,5 +34,46 @@ public class StructureFillersTests {
       StructureFillers.FillerCode.ToString(),
       Assert.Single(world.Log.Errors)
     );
+  }
+
+  private static FillerCell Cell(BlockPos pos) => new(pos, false, null);
+
+  // Fails when RefusingCells stops testing existing.Id != 0: air that no block replaces is then returned as refusing.
+  [Fact]
+  public void A_stone_cell_among_air_is_the_one_refused() {
+    var world = new TestWorld();
+    world.Register(world.Filler);
+    world.Air.Replaceable = 0;
+    var air = new BlockPos(1, 1, 1, 0);
+    var stone = new BlockPos(2, 1, 1, 0);
+    world.Place(
+      stone,
+      TestBlocks.Configure(new Block(), "game:rock-granite", 5)
+    );
+
+    var refusing = StructureFillers.RefusingCells(
+      world.World,
+      [Cell(air), Cell(stone), Cell(new BlockPos(3, 1, 1, 0))]
+    );
+
+    Assert.Equal([stone], refusing);
+  }
+
+  // Fails when RefusingCells stops testing IsReplacableBy, so tallgrass is returned as refusing.
+  [Fact]
+  public void A_replaceable_cell_is_not_refused() {
+    var world = new TestWorld();
+    world.Register(world.Filler);
+    var grass = new BlockPos(2, 1, 1, 0);
+    world.Place(
+      grass,
+      TestBlocks.Configure(
+        new Block { Replaceable = 6000 },
+        "game:tallgrass",
+        92
+      )
+    );
+
+    Assert.Empty(StructureFillers.RefusingCells(world.World, [Cell(grass)]));
   }
 }

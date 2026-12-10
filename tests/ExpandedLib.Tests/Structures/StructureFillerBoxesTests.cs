@@ -195,6 +195,7 @@ public class StructureFillerBoxesTests {
       70
     );
     block.SideSolid = new SmallBoolArray(0x3F);
+    block.CollisionBoxes = [Cuboidf.Default()];
     var pos = new BlockPos(0, 0, 0);
     var ba = AccessorWith(
       pos,
@@ -259,6 +260,7 @@ public class StructureFillerBoxesTests {
       70
     );
     block.SideSolid = new SmallBoolArray(0x3F);
+    block.CollisionBoxes = [Cuboidf.Default()];
     var pos = new BlockPos(0, 0, 0);
     var ba = AccessorWith(
       pos,
