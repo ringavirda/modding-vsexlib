@@ -1,0 +1,36 @@
+{
+  "code": "paidstand",
+  "class": "Block",
+  "entityClass": "Generic",
+  "drawtype": "json",
+  "shape": { "base": "stand" },
+  "textures": {
+    "all": { "base": "game:block/stone/rock/granite1" },
+    "all-red": { "base": "game:block/clay/brick/four/running/red1" },
+    "all-brown": { "base": "game:block/clay/brick/four/running/brown1" }
+  },
+  "entityBehaviors": [
+    {
+      "name": "ExRightClickConstructable",
+      "properties": {
+        "paidTextures": { "all": "all-{brick}" },
+        "stages": [
+          { "addElements": ["foot"] },
+          {
+            "addElements": ["mid"],
+            "requireStacks": [
+              {
+                "type": "item",
+                "code": "game:burnedbrick-*",
+                "storeWildCard": "brick",
+                "allowedVariants": ["red", "brown", "gray"],
+                "quantity": 1
+              }
+            ]
+          },
+          { "addElements": ["top"] }
+        ]
+      }
+    }
+  ]
+}
