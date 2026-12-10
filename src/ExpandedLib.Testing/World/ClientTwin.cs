@@ -63,7 +63,8 @@ public sealed class ClientTwin {
 
   /// <summary>Advances the client frame clock <paramref name="n"/> frames of <paramref name="dt"/>
   /// seconds each: in every frame the captured client tick listeners whose interval has come due
-  /// fire, each with the seconds since it last fired, then the captured renderers fire in stage order.</summary>
+  /// fire, each with the seconds since it last fired, then the captured renderers fire in stage order, within a stage by
+  /// <see cref="IRenderer.RenderOrder"/> as the game orders them, and in registration order on a tie.</summary>
   /// <remarks>The clock belongs to the whole world, so the renderers and ticks of every twin stood in
   /// it advance together.</remarks>
   /// <param name="dt">Seconds per frame, above zero.</param>
@@ -252,6 +253,7 @@ public sealed partial class TestWorld {
               && (only == null || ReferenceEquals(r.Owner, only))
             )
             .OrderBy(r => r.Stage)
+            .ThenBy(r => r.Renderer.RenderOrder)
             .ToList()
         )
           renderer.OnRenderFrame(dt, stage);
