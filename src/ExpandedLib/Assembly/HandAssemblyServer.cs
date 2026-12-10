@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Catalogues;
+using ExpandedLib.DevTools;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -50,6 +52,22 @@ internal static class HandAssemblyServer {
     IPlayer player,
     AssemblyFix fix
   ) {
+    var at = new BlockPos(fix.X, fix.Y, fix.Z, player.Entity.Pos.Dimension);
+    BlockPos cell = player.InventoryManager.ActiveHotbarSlot.Itemstack?.Block
+      is { } held
+      ? HandAssemblyTarget
+        .Resolve(
+          world.BlockAccessor,
+          new BlockSelection {
+            Position = at,
+            Face = BlockFacing.ALLFACES[
+              GameMath.Clamp(fix.Face, 0, BlockFacing.ALLFACES.Length - 1)
+            ],
+          },
+          held
+        )
+        .Cell
+      : at;
     AssemblyResult? refusal = FixPart(world, player, fix);
     if (refusal != null)
       HandAssemblyLog.Refused(
@@ -57,8 +75,16 @@ internal static class HandAssemblyServer {
         player,
         refusal,
         player.InventoryManager.ActiveHotbarSlot.Itemstack?.Collectible.Code,
-        new BlockPos(fix.X, fix.Y, fix.Z, player.Entity.Pos.Dimension)
+        at
       );
+    RecorderAssembly.Gesture(
+      world,
+      player,
+      "fix",
+      cell,
+      fix.CandidateCode,
+      refusal?.Code
+    );
     return refusal;
   }
 
@@ -108,7 +134,9 @@ internal static class HandAssemblyServer {
     Block? requested = world.GetBlock(new AssetLocation(fix.CandidateCode));
     if (requested == null)
       return Refusal(NotOffered);
-    if (!world.BlockAccessor.GetBlock(cell).IsReplacableBy(requested))
+    if (
+      !BlockStructureFiller.ReplaceableBy(world.BlockAccessor, cell, requested)
+    )
       return Refusal(Occupied);
     if (HandAssemblyCaps.InTheWay(world.BlockAccessor, cell) != null)
       return Refusal(CapInWay);
@@ -204,22 +232,24 @@ internal static class HandAssemblyServer {
     IPlayer player,
     AssemblyTakeOff take
   ) {
+    var cell = new BlockPos(
+      take.X,
+      take.Y,
+      take.Z,
+      player.Entity.Pos.Dimension
+    );
+    AssetLocation? piece = world.BlockAccessor.GetBlock(cell).Code;
     AssemblyResult? refusal = TakeOffPiece(world, player, take);
-    if (refusal != null) {
-      var cell = new BlockPos(
-        take.X,
-        take.Y,
-        take.Z,
-        player.Entity.Pos.Dimension
-      );
-      HandAssemblyLog.Refused(
-        world,
-        player,
-        refusal,
-        world.BlockAccessor.GetBlock(cell).Code,
-        cell
-      );
-    }
+    if (refusal != null)
+      HandAssemblyLog.Refused(world, player, refusal, piece, cell);
+    RecorderAssembly.Gesture(
+      world,
+      player,
+      "takeoff",
+      cell,
+      piece?.ToString(),
+      refusal?.Code
+    );
     return refusal;
   }
 
@@ -563,8 +593,8 @@ internal static class HandAssemblyServer {
     AssemblyCap fit
   ) {
     AssemblyResult? refusal = FitCapOn(world, player, fit);
-    if (refusal != null) {
-      var cell = new BlockPos(fit.X, fit.Y, fit.Z, player.Entity.Pos.Dimension);
+    var cell = new BlockPos(fit.X, fit.Y, fit.Z, player.Entity.Pos.Dimension);
+    if (refusal != null)
       HandAssemblyLog.Refused(
         world,
         player,
@@ -572,7 +602,14 @@ internal static class HandAssemblyServer {
         world.BlockAccessor.GetBlock(cell).Code,
         cell
       );
-    }
+    RecorderAssembly.Gesture(
+      world,
+      player,
+      "cap",
+      cell,
+      fit.CapCode,
+      refusal?.Code
+    );
     return refusal;
   }
 
@@ -680,6 +717,14 @@ internal static class HandAssemblyServer {
         world.BlockAccessor.GetBlock(pos).Code,
         pos
       );
+    RecorderAssembly.Gesture(
+      world,
+      player,
+      "key",
+      pos,
+      world.BlockAccessor.GetBlock(pos).Code?.ToString(),
+      refusal?.Code
+    );
     return refusal;
   }
 
@@ -765,8 +810,8 @@ internal static class HandAssemblyServer {
     AssemblyFit fit
   ) {
     AssemblyResult? refusal = FitOn(world, player, fit);
-    if (refusal != null) {
-      var cell = new BlockPos(fit.X, fit.Y, fit.Z, player.Entity.Pos.Dimension);
+    var cell = new BlockPos(fit.X, fit.Y, fit.Z, player.Entity.Pos.Dimension);
+    if (refusal != null)
       HandAssemblyLog.Refused(
         world,
         player,
@@ -774,7 +819,14 @@ internal static class HandAssemblyServer {
         world.BlockAccessor.GetBlock(cell).Code,
         cell
       );
-    }
+    RecorderAssembly.Gesture(
+      world,
+      player,
+      "fit",
+      cell,
+      fit.ItemCode,
+      refusal?.Code
+    );
     return refusal;
   }
 
@@ -812,15 +864,15 @@ internal static class HandAssemblyServer {
     )
       return FitCell(world, player, heldSlot, cell, cellAim);
     if (cellWhy != null)
-      return Refusal(cellWhy);
+      return FitRefusal(cellWhy);
     if (
       HandFitAim.Of(accessor, cell, heldSlot.Itemstack, out string? why)
         is not { } aim
       || HandAssemblySpec.Of(accessor.GetBlock(cell)) is not { } spec
     )
-      return Refusal(why ?? NoFit);
+      return FitRefusal(why ?? NoFit);
     if (aim.Refusal != null)
-      return Refusal(aim.Refusal);
+      return FitRefusal(aim.Refusal);
 
     bool creative = HandAssemblyGate.IsCreative(player);
     ItemSlot toolSlot = player.Entity.LeftHandItemSlot;
@@ -841,7 +893,7 @@ internal static class HandAssemblyServer {
 
     string failure = "";
     if (!aim.Target.Fit(world, cell, player, heldSlot, ref failure))
-      return Refusal(string.IsNullOrEmpty(failure) ? NoFit : failure);
+      return FitRefusal(string.IsNullOrEmpty(failure) ? NoFit : failure);
 
     ItemStack? spent =
       cost > 0 ? ExCarried.Take(player, spec.Fastener, cost) : null;
@@ -875,7 +927,7 @@ internal static class HandAssemblyServer {
     HandFitAim.Cell aim
   ) {
     if (aim.Refusal != null)
-      return Refusal(aim.Refusal);
+      return FitRefusal(aim.Refusal);
     if (HandAssemblySpec.Of(aim.PrincipalBlock) is not { } spec)
       return Refusal(NoFit);
 
@@ -929,7 +981,7 @@ internal static class HandAssemblyServer {
         ref failure
       )
     )
-      return Refusal(string.IsNullOrEmpty(failure) ? NoFit : failure);
+      return FitRefusal(string.IsNullOrEmpty(failure) ? NoFit : failure);
 
     var spent = new List<ItemStack>();
     if (!creative) {
@@ -977,6 +1029,14 @@ internal static class HandAssemblyServer {
         world.BlockAccessor.GetBlock(cell).Code,
         cell
       );
+    RecorderAssembly.Gesture(
+      world,
+      player,
+      "captakeoff",
+      cell,
+      world.BlockAccessor.GetBlock(cell).Code?.ToString(),
+      refusal?.Code
+    );
     return refusal;
   }
 
@@ -1126,10 +1186,22 @@ internal static class HandAssemblyServer {
     string code,
     params string[] args
   ) {
+    (code, args) = SplitFailure(code, args);
     object[] formatArgs = [.. args];
     return langCode == null
       ? Lang.Get("game:placefailure-" + code, formatArgs)
       : Lang.GetL(langCode, "game:placefailure-" + code, formatArgs);
+  }
+
+  /// <summary>Separates a failure code that carries its arguments after <c>|</c> (<c>code|a|b</c>) into the code and those arguments followed by <paramref name="args"/>; a plain code comes back unchanged.</summary>
+  internal static (string Code, string[] Args) SplitFailure(
+    string code,
+    string[] args
+  ) {
+    if (!code.Contains('|'))
+      return (code, args);
+    string[] parts = code.Split('|');
+    return (parts[0], [.. parts[1..], .. args]);
   }
 
   /// <summary>The language of <paramref name="player"/>; null on the client, where the current one applies.</summary>
@@ -1171,9 +1243,24 @@ internal static class HandAssemblyServer {
     return true;
   }
 
+  /// <summary>Splits a fit failure into its code and the arguments of its line: a target may append them to the code, each after a <c>|</c>.</summary>
+  /// <param name="failure">The failure a fit target gave.</param>
+  internal static (string Code, string[] Args) SplitFailure(string failure) {
+    string[] parts = failure.Split('|');
+    return (parts[0], parts[1..]);
+  }
+
+  /// <summary>The refusal of a fit target's failure, with the arguments it appended to its code.</summary>
+  internal static AssemblyResult FitRefusal(string failure) {
+    (string code, string[] args) = SplitFailure(failure);
+    return Refusal(code, args);
+  }
+
   /// <summary>The line-and-arguments of a refusal; the client formats <c>game:placefailure-</c> and the code with the arguments.</summary>
-  internal static AssemblyResult Refusal(string code, params string[] args) =>
-    new() { Code = code, Args = args };
+  internal static AssemblyResult Refusal(string code, params string[] args) {
+    (code, args) = SplitFailure(code, args);
+    return new() { Code = code, Args = args };
+  }
 
   /// <summary>The name of the first item matching <paramref name="pattern"/> in the language <paramref name="langCode"/> (the current one when null), or the pattern itself when none is registered.</summary>
   internal static string ToolName(
