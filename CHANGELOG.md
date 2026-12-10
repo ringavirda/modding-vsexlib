@@ -9,6 +9,7 @@ see the git history.
 
 ### Added
 
+- **`SetupRunOptions.Status` and `StatusLaw.Read`** (ExpandedLib.Testing): a setup case judges the status law over every block entity after each step and each second of its run, so a state the setup reaches that prints past the line limit fails the case.
 - **Named legend cells** (ExpandedLib): the missing-blocks report names a pattern legend code by the lang key `{domain}:structure-legend-{code}` when the key exists, before it falls back to the first block the pattern matches; an exact code is still named by its block.
 - **Staged cell boxes** (ExpandedLib): a `fillerOffsets` row and a `principalCell` attribute read `stage` and `until` on a box object in `collisionBoxes`, `selectionBoxes`, `particleCollisionBoxes` or `controls`, the construction stage the box stands from and the one it is gone at; `StageSpan`, `CellBoxes.At(stage)` and `From(stage)`, `CellBoxes.CollisionStages`, `SelectionStages` and `ParticleStages`, `ControlBox.Span`, `FillerCellSpec.CollisionStages` and `SelectionStages`, `ControlBoxes.Compose(turned, state, builtStage)` and `ControlBoxes.BuiltStage` carry them. A block with no `stage` keys answers as before.
 - **Construction refused over an entity** (ExpandedLib): a construction stage whose new collision boxes would hold an interactable entity is refused, with vanilla's "entity in the way" message to a client player; dropped items do not refuse it.
