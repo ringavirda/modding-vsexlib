@@ -208,6 +208,25 @@ public class ControlOutlineTests
     Assert.Equal(1f, box.X2, 4);
   }
 
+#if GAME_GE_1_22
+  // Fails when a tracked control's boxes are not merged across the cells the box is clipped to.
+  [Fact]
+  public void A_tracked_control_is_outlined_as_one_box_at_its_pose()
+  {
+    using var scene = new TrackScene();
+    scene.Entity.Pose = ("feed", 10f);
+
+    Cuboidf box = Assert.Single(
+      ControlOutline.Boxes(scene.Accessor, scene.Cell(1), "turret")!
+    );
+
+    Assert.Equal(0.75f, box.X1, 4);
+    Assert.Equal(1.25f, box.X2, 4);
+    Assert.Equal(0.125f, box.Y1, 4);
+    Assert.Equal(0.625f, box.Y2, 4);
+  }
+#endif
+
   // Fails when a block without a table gets the whole-structure boxes, or the outline's width or colour leaves vanilla's.
   [Fact]
   public void No_table_draws_like_vanilla()
