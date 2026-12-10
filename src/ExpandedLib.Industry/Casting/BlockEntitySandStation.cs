@@ -56,8 +56,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private int _joinedFaces;
   private bool _cupHit;
   private MoldSpec? _spec;
-  private MoltenSurfaceRenderer? _renderer;
-  private MoltenSurfaceRenderer? _feedRenderer;
+  private readonly List<MoltenSurfaceRenderer> _pieceRenderers = [];
+  private readonly List<(
+    int Face,
+    MoltenSurfaceRenderer Surface
+  )> _feedRenderers = [];
 
   private BEBehaviorMoltenCell? Cell => GetBehavior<BEBehaviorMoltenCell>();
 
@@ -125,6 +128,13 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   private int PressedCapacity =>
     Spec is { } spec ? Pressed * spec.UnitsPerPiece + spec.Share : 0;
+
+  private void ApplyToCell() {
+    if (Cell is not { } cell)
+      return;
+    cell.SetCapacity(PressedCapacity);
+    cell.SetExposure(Spec?.Exposure ?? 0f, CoolingContact.Sand);
+  }
 
   private MoldSpec? ResolveSpec(string patternCode) {
     Item? pattern = Api?.World.GetItem(new AssetLocation(patternCode));
@@ -232,7 +242,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   public override void Initialize(ICoreAPI api) {
     base.Initialize(api);
     if (Spec != null)
-      Cell?.SetCapacity(PressedCapacity);
+      ApplyToCell();
 
     if (api is ICoreClientAPI capi) {
       RebuildRenderer(capi);
@@ -270,10 +280,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   }
 
   private void DisposeRenderers() {
-    _renderer?.Dispose();
-    _renderer = null;
-    _feedRenderer?.Dispose();
-    _feedRenderer = null;
+    DisposePieceRenderers();
+    DisposeFeedRenderers();
   }
 
   /// <inheritdoc/>
@@ -532,7 +540,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       _sand,
       HasImpression,
       hasMetal: cell.CellAmount > 0,
-      isHardened: cell.IsHardened,
+      isHardened: MoltenCooling.ShakeoutReady(
+        cell.CellMetalType,
+        cell.CellTemperature,
+        cell.IsHardened
+      ),
       closedImpression: ClosedImpression
     );
 
@@ -548,7 +560,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       case SandStationAction.Bedded:
         return Refuse(byPlayer, "exlib-sandstation-bedded");
       case SandStationAction.TooHot:
-        return Refuse(byPlayer, "exlib-sandstation-toohot");
+        return Refuse(
+          byPlayer,
+          "exlib-sandstation-toohot",
+          ExMeasure.Temperature(ExlibValues.SandShakeoutTemperature)
+        );
       default:
         return false;
     }
@@ -600,7 +616,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         _sand,
         spec.Mould == MouldKind.Closed
       );
-      Cell?.SetCapacity(PressedCapacity);
+      ApplyToCell();
       WearPattern(byPlayer, pattern);
       ExSounds.Play(Api, Pos, ExSounds.StoneCrush, 0.6f);
       MarkDirty(true);
@@ -630,7 +646,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       );
 
     _pressed++;
-    Cell?.SetCapacity(PressedCapacity);
+    ApplyToCell();
     WearPattern(byPlayer, pattern);
     ExSounds.Play(Api, Pos, ExSounds.StoneCrush, 0.6f);
     MarkDirty(true);
@@ -673,6 +689,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
     cell.ClearContents();
     cell.ClearCapacity();
+    cell.SetExposure(0f, CoolingContact.Sand);
     _patternCode = null;
     _spec = null;
     _pressed = 0;
@@ -749,8 +766,16 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     return [.. prefixes];
   }
 
-  /// <summary>The surfaces of the feed (cup, runner notch and launder inlet) in the shape's frame, in voxels, <c>Y1</c> the sand floor under the metal and <c>Y2</c> the top of its bed; empty where the station draws none.</summary>
+  /// <summary>The surfaces of the feed (launder inlet, cup and runner notch) in the shape's frame, in voxels, <c>Y1</c> the sand floor under the metal and <c>Y2</c> the top of its bed; empty where the station draws none.</summary>
   protected internal virtual IReadOnlyList<Cuboidf> FeedSurfaces => [];
+
+  /// <summary>The feed surfaces of the runner box the launder face at <paramref name="face"/> feeds, in the order the metal runs over them (launder inlet, cup, runner notch). Drawn only while that box is; <see cref="FeedSurfaces"/> as face 0 by default.</summary>
+  /// <param name="face">Index in <see cref="LaunderFaces"/>.</param>
+  protected internal virtual IReadOnlyList<Cuboidf> FeedSurfacesOf(int face) =>
+    face == 0 ? FeedSurfaces : [];
+
+  private bool RunnerBoxDrawn(int face) =>
+    RunnerBoxPrefix(face) is null || (_joinedFaces & (1 << face)) != 0;
 
   /// <summary>Adds the meshes a station draws over its filling; none by default.</summary>
   protected internal virtual void AddOverlay(
@@ -762,24 +787,26 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private float RotationY => (Block.Shape?.rotateY ?? 0f) * GameMath.DEG2RAD;
 
   private void RebuildRenderer(ICoreClientAPI capi) {
-    _renderer?.Dispose();
-    _renderer = null;
+    DisposePieceRenderers();
     if (Spec is not { } spec || spec.Cavity.Length == 0)
       return;
 
-    _renderer = BuildImpressionRenderer(
-      capi,
-      Pos,
-      RotationY,
-      spec.PressedBoxes(Math.Max(1, _pressed)),
-      spec.Cavity[0].Y1 / 16f,
-      spec.Cavity[0].Y2 - spec.Cavity[0].Y1
-    );
-    capi.Event.RegisterRenderer(_renderer, EnumRenderStage.Opaque);
+    foreach (Cuboidf[] boxes in spec.BoxesPerPiece.Take(Math.Max(1, _pressed))) {
+      MoltenSurfaceRenderer renderer = BuildImpressionRenderer(
+        capi,
+        Pos,
+        RotationY,
+        boxes,
+        spec.Cavity[0].Y1 / 16f,
+        spec.Cavity[0].Y2 - spec.Cavity[0].Y1
+      );
+      capi.Event.RegisterRenderer(renderer, EnumRenderStage.Opaque);
+      _pieceRenderers.Add(renderer);
+    }
     UpdateRenderer();
   }
 
-  /// <summary>Creates the renderer of an impression's metal: every box of every pressed piece is drawn at once, so the first piece's metal stays as the fill rises past it.</summary>
+  /// <summary>Creates the renderer of one pressed piece's metal: every box of the piece is drawn at once as one surface.</summary>
   internal static MoltenSurfaceRenderer BuildImpressionRenderer(
     ICoreClientAPI capi,
     BlockPos pos,
@@ -789,17 +816,35 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     float height
   ) => new(pos, capi, boxes, rotY, floorY, height, combine: true);
 
+  private void DisposePieceRenderers() {
+    foreach (MoltenSurfaceRenderer renderer in _pieceRenderers)
+      renderer.Dispose();
+    _pieceRenderers.Clear();
+  }
+
+  private void DisposeFeedRenderers() {
+    foreach ((_, MoltenSurfaceRenderer surface) in _feedRenderers)
+      surface.Dispose();
+    _feedRenderers.Clear();
+  }
+
   private void RebuildFeedRenderer(ICoreClientAPI capi) {
-    _feedRenderer?.Dispose();
-    _feedRenderer = null;
-    if (FeedSurfaces.Count == 0)
-      return;
-    _feedRenderer = BuildFeedRenderer(capi, Pos, RotationY, FeedSurfaces);
-    capi.Event.RegisterRenderer(_feedRenderer, EnumRenderStage.Opaque);
+    DisposeFeedRenderers();
+    for (int face = 0; face < Math.Max(1, LaunderFaces.Count); face++)
+      foreach (Cuboidf surface in FeedSurfacesOf(face)) {
+        MoltenSurfaceRenderer renderer = BuildFeedRenderer(
+          capi,
+          Pos,
+          RotationY,
+          [surface]
+        );
+        capi.Event.RegisterRenderer(renderer, EnumRenderStage.Opaque);
+        _feedRenderers.Add((face, renderer));
+      }
     UpdateFeedRenderer();
   }
 
-  /// <summary>Creates the renderer that draws <paramref name="surfaces"/> as one metal surface across the feed, all at the height of the first.</summary>
+  /// <summary>Creates the renderer that draws <paramref name="surfaces"/> as one metal surface, all at the height of the first.</summary>
   internal static MoltenSurfaceRenderer BuildFeedRenderer(
     ICoreClientAPI capi,
     BlockPos pos,
@@ -824,9 +869,12 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   private ItemStack? CellMetal() => MetalStack(Cell?.CellMetalType);
 
-  /// <summary>Whether the feed's metal surface is drawn; the head standing in the runner box by default.</summary>
+  /// <summary>Whether the feed's metal surface is drawn; while the pour fills the pressed pieces by default, and not once they are full.</summary>
   protected internal virtual bool FeedShown =>
-    SandStationLogic.HeadStands(Spec, Pressed, Cell?.CellAmount ?? 0);
+    SandStationLogic.FeedFilling(Spec, Pressed, Cell?.CellAmount ?? 0);
+
+  /// <summary>How far the metal has run along each runner box's feed surfaces, 0 to 1: the surfaces fill one after another in <see cref="FeedSurfacesOf"/> order. 1 while <see cref="FeedShown"/> and 0 otherwise by default.</summary>
+  protected internal virtual float FeedFill => FeedShown ? 1f : 0f;
 
   /// <summary>Item code of the metal the feed surface draws; the cell's metal by default, null or empty draws none.</summary>
   protected internal virtual string? FeedMetalCode => Cell?.CellMetalType;
@@ -836,14 +884,20 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     Cell?.CellTemperature ?? 0f;
 
   private void UpdateFeedRenderer() {
-    if (_feedRenderer == null)
-      return;
-    ShowFeed(
-      _feedRenderer,
-      FeedShown,
-      MetalStack(FeedMetalCode),
-      FeedTemperature
-    );
+    ItemStack? metal = MetalStack(FeedMetalCode);
+    float fill = FeedFill;
+    float temperature = FeedTemperature;
+    foreach (int face in _feedRenderers.Select(f => f.Face).Distinct()) {
+      var surfaces = _feedRenderers.Where(f => f.Face == face).ToList();
+      float faceFill = RunnerBoxDrawn(face) ? fill : 0f;
+      for (int k = 0; k < surfaces.Count; k++)
+        ShowFeed(
+          surfaces[k].Surface,
+          GameMath.Clamp(faceFill * surfaces.Count - k, 0f, 1f),
+          metal,
+          temperature
+        );
+    }
   }
 
   /// <summary>Draws the feed's metal surface while <paramref name="shown"/> and hides it otherwise.</summary>
@@ -852,23 +906,50 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     bool shown,
     ItemStack? metal,
     float temperature
+  ) => ShowFeed(feed, shown ? 1f : 0f, metal, temperature);
+
+  /// <summary>Draws the feed's metal surface filled to <paramref name="fill"/> (0 to 1); 0 or no metal hides it.</summary>
+  internal static void ShowFeed(
+    MoltenSurfaceRenderer feed,
+    float fill,
+    ItemStack? metal,
+    float temperature
   ) {
-    shown &= metal != null;
-    feed.FillRatio = shown ? 1f : 0f;
+    bool shown = fill > 0f && metal != null;
+    feed.FillRatio = shown ? fill : 0f;
     feed.MetalStack = shown ? metal : null;
     feed.Temperature = temperature;
   }
 
   private void UpdateRenderer() {
-    if (_renderer == null || Cell is not { } cell)
+    if (
+      _pieceRenderers.Count == 0
+      || Spec is not { } spec
+      || Cell is not { } cell
+    )
       return;
-    _renderer.FillRatio = GameMath.Clamp(
-      cell.CellAmount / (float)Math.Max(1, cell.MaxUnitCapacity),
-      0f,
-      1f
+    int[] fills = SandStationLogic.PieceFills(
+      cell.CellAmount,
+      spec.UnitsPerPiece,
+      SandStationLogic.FillBatches(
+        spec.Fill,
+        spec.Pieces,
+        Math.Max(1, _pressed)
+      )
     );
-    _renderer.Temperature = cell.CellTemperature;
-    _renderer.MetalStack = CellMetal();
+    ItemStack? metal = CellMetal();
+    for (int i = 0; i < _pieceRenderers.Count; i++) {
+      MoltenSurfaceRenderer renderer = _pieceRenderers[i];
+      renderer.FillRatio = GameMath.Clamp(
+        i < fills.Length
+          ? fills[i] / (float)Math.Max(1, spec.UnitsPerPiece)
+          : 0f,
+        0f,
+        1f
+      );
+      renderer.Temperature = cell.CellTemperature;
+      renderer.MetalStack = metal;
+    }
   }
 
   /// <inheritdoc/>
@@ -986,9 +1067,18 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         cell.CellAmount,
         cell.MaxUnitCapacity,
         Lang.Get(
-          cell.IsHardened
-            ? "exlib:metalstate-hardened"
-            : "exlib:metalstate-liquid"
+          SandStationLogic.MetalStateKey(
+            cell.CellTemperature,
+            MetalStack(cell.CellMetalType) is { } stack
+              ? MoltenMetal.MeltingPointOf(Api.World, stack)
+              : 0f,
+            cell.IsHardened,
+            MoltenCooling.ShakeoutReady(
+              cell.CellMetalType,
+              cell.CellTemperature,
+              cell.IsHardened
+            )
+          )
         ),
         ExMeasure.Temperature(cell.CellTemperature)
       )

@@ -59,8 +59,10 @@ public class BlockLawsTests {
     world.RegisterClass("test-tickbreaks", typeof(TickBreaks));
     world.RegisterClass("test-infologs", typeof(LogsItsInfo));
     world.RegisterClass("test-statuspos", typeof(PrintsItsPosition));
-    world.RegisterClass("test-statuslines12", typeof(PrintsLines12));
-    world.RegisterClass("test-statuslines13", typeof(PrintsLines13));
+    world.RegisterClass("test-statustext", typeof(PrintsItsText));
+    world.RegisterClass("test-statusrammed", typeof(PrintsWhenRammed));
+    world.RegisterClass("test-statuslines6", typeof(PrintsLines6));
+    world.RegisterClass("test-statuslines7", typeof(PrintsLines7));
     world.RegisterClass("test-forgets", typeof(ForgetsItsCount));
     world.RegisterClass("test-keeps", typeof(KeepsItsCount));
     world.RegisterClass("test-swaps", typeof(SwapsOnPlacement));
@@ -903,23 +905,23 @@ public class BlockLawsTests {
     Assert.Equal(["test:described fresh prints its description"], law.Findings);
   }
 
-  // Fails when the line limit is raised above 12.
+  // Fails when the line limit is raised above 6.
   [Fact]
   [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
-  public void An_entity_that_prints_thirteen_lines_is_named_and_twelve_pass() {
+  public void An_entity_that_prints_seven_lines_is_named_and_six_pass() {
     BlockLaws.Law law = StatusLaw.Run(
       Stand(
-        Entity("lines12", "test-statuslines12"),
-        Entity("lines13", "test-statuslines13")
+        Entity("lines6", "test-statuslines6"),
+        Entity("lines7", "test-statuslines7")
       ),
       "test"
     );
 
     Assert.Equal(
       [
-        "test:lines13 fresh prints 13 status lines, over 12",
-        "test:lines13 ticked prints 13 status lines, over 12",
-        "test:lines13 reloaded prints 13 status lines, over 12",
+        "test:lines7 fresh prints 7 status lines, over 6",
+        "test:lines7 ticked prints 7 status lines, over 6",
+        "test:lines7 reloaded prints 7 status lines, over 6",
       ],
       law.Findings
     );
@@ -931,7 +933,7 @@ public class BlockLawsTests {
   public void A_constructable_block_does_not_count_its_stage_lines() {
     BlockLaws.Law law = StatusLaw.Run(
       Stand(
-        Entity("building", "test-statuslines12")
+        Entity("building", "test-statuslines6")
           .Behavior("BlockEntityInteract")
           .Construction(c =>
             c.Stage(s => s.Require("game:stick", 1))
@@ -943,6 +945,147 @@ public class BlockLawsTests {
 
     Assert.Equal(1, law.Blocks);
     Assert.Empty(law.Findings);
+  }
+
+  private static BlockLaws.Law Reads(string text) =>
+    StatusLaw.Run(
+      Stand(Entity("reads", "test-statustext").Attribute("info", text)),
+      "test"
+    );
+
+  private static string[] Fresh(BlockLaws.Law law) =>
+    [.. law.Findings.Where(f => f.Contains(" fresh "))];
+
+  private static string Tagged(int visible) =>
+    "<font color=\"#ff8080\">" + new string('a', visible) + "</font>";
+
+  // Fails when the width check is removed.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_sixty_one_character_line_is_named_and_sixty_pass() {
+    Assert.Empty(Reads(new string('a', 60)).Findings);
+    Assert.Equal(
+      [
+        $"test:reads fresh prints a line over 60 characters: {new string('a', 61)}",
+      ],
+      Fresh(Reads(new string('a', 61)))
+    );
+  }
+
+  // Fails when tags are counted in the width.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_tagged_line_is_measured_without_its_tags() {
+    Assert.Empty(Reads(Tagged(55)).Findings);
+    Assert.Single(Fresh(Reads(Tagged(61))));
+  }
+
+  // Fails when a construction line is left out of the width check.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_construction_line_over_sixty_characters_is_named() {
+    BlockLaws.Law law = StatusLaw.Run(
+      Stand(
+        Entity("building", "test-plain")
+          .Behavior("BlockEntityInteract")
+          .Construction(c =>
+            c.Stage(s => s.Require("game:stick", 1))
+              .Stage(s => s.Require("game:stick", 2))
+          )
+      ),
+      "test"
+    );
+    TestLang.Init();
+    Assert.Empty(law.Findings);
+
+    TestLang
+      .Service.Get(Arg.Any<string>(), Arg.Any<object[]>())
+      .Returns(ci => new string('x', 61));
+    try {
+      law = StatusLaw.Run(
+        Stand(
+          Entity("building", "test-plain")
+            .Behavior("BlockEntityInteract")
+            .Construction(c =>
+              c.Stage(s => s.Require("game:stick", 1))
+                .Stage(s => s.Require("game:stick", 2))
+            )
+        ),
+        "test"
+      );
+    } finally {
+      TestLang
+        .Service.Get(Arg.Any<string>(), Arg.Any<object[]>())
+        .Returns(ci => ci.Arg<string>());
+    }
+
+    Assert.NotEmpty(law.Findings);
+    Assert.All(law.Findings, f => Assert.Contains("over 60 characters", f));
+  }
+
+  // Fails when "takes" and "accepts" are no longer found, or when the allowed keys are ignored.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_line_that_says_what_the_block_takes_is_named_unless_its_key_is_allowed() {
+    TestLang.Init();
+    TestLang
+      .Service.GetUnformatted("iiex:bench-takes")
+      .Returns("Takes {0} on the die");
+    try {
+      Assert.Equal(
+        ["test:reads fresh prints what it takes: Takes coke and ore"],
+        Fresh(Reads("Takes coke and ore"))
+      );
+      Assert.Equal(
+        ["test:reads fresh prints what it takes: Accepts coke"],
+        Fresh(Reads("Accepts coke"))
+      );
+      Assert.Empty(Reads("Takes 3 plates on the die").Findings);
+    } finally {
+      TestLang
+        .Service.GetUnformatted("iiex:bench-takes")
+        .Returns(ci => ci.Arg<string>());
+    }
+  }
+
+  // Fails when the first word of a line, or of its part after " - " or ": ", is no longer judged,
+  // or the key words are no longer found.
+  [Theory]
+  [InlineData("Too cold to shingle - reheat it", true)]
+  [InlineData("Charged: light it", true)]
+  [InlineData("- add more fuel", true)]
+  [InlineData("Use the tongs", true)]
+  [InlineData("Ram sand into the station", true)]
+  [InlineData("Sand rammed", false)]
+  [InlineData("Click the face", true)]
+  [InlineData("Press sneak to fit", true)]
+  [InlineData("Feed it (hold)", false)]
+  [InlineData("Keep holding it", false)]
+  [InlineData("Hold to feed", true)]
+  [InlineData("Too cold to shingle", false)]
+  [InlineData("Charge melts: settles at 1200 C", false)]
+  [InlineData("Door holds: 4/8 units", false)]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void An_instruction_line_is_named(string text, bool named) {
+    Assert.Equal(
+      named ? [$"test:reads fresh prints an instruction: {text}"] : [],
+      Fresh(Reads(text))
+    );
+  }
+
+  // Fails when the law never reads an entity with its sand rammed, or the rammed read is not judged.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_station_that_instructs_once_its_sand_is_rammed_is_named() {
+    BlockLaws.Law law = StatusLaw.Run(
+      Stand(Entity("rammed", "test-statusrammed")),
+      "test"
+    );
+
+    Assert.Equal(
+      ["test:rammed rammed prints an instruction: Press the pattern in"],
+      law.Findings
+    );
   }
 
   [Fact]
@@ -2397,6 +2540,7 @@ public class BlockLawsTests {
         "readings",
         "info",
         "status",
+        "name",
         "reload",
         "neighbour",
         "network",
@@ -2417,6 +2561,7 @@ public class BlockLawsTests {
         "megablock",
         "info",
         "status",
+        "name",
         "reload",
         "neighbour",
         "network",
@@ -2653,8 +2798,35 @@ public class BlockLawsTests {
       dsc.AppendLine($"at {Pos.X}, {Pos.Y}, {Pos.Z}");
   }
 
-  private class PrintsLines12 : BlockEntity {
-    protected virtual int Lines => 12;
+  private sealed class PrintsItsText : BlockEntity {
+    public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
+      foreach (string line in Block.Attributes["info"].AsString("").Split('\n'))
+        dsc.AppendLine(line);
+    }
+  }
+
+  private sealed class PrintsWhenRammed : BlockEntity {
+    private int _sand;
+
+    public override void ToTreeAttributes(ITreeAttribute tree) {
+      base.ToTreeAttributes(tree);
+      tree.SetInt("cc_sand", _sand);
+    }
+
+    public override void FromTreeAttributes(
+      ITreeAttribute tree,
+      IWorldAccessor worldAccessForResolve
+    ) {
+      base.FromTreeAttributes(tree, worldAccessForResolve);
+      _sand = tree.GetInt("cc_sand");
+    }
+
+    public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) =>
+      dsc.AppendLine(_sand == 2 ? "Press the pattern in" : "No sand rammed");
+  }
+
+  private class PrintsLines6 : BlockEntity {
+    protected virtual int Lines => 6;
 
     public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
       base.GetBlockInfo(forPlayer, dsc);
@@ -2663,8 +2835,8 @@ public class BlockLawsTests {
     }
   }
 
-  private sealed class PrintsLines13 : PrintsLines12 {
-    protected override int Lines => 13;
+  private sealed class PrintsLines7 : PrintsLines6 {
+    protected override int Lines => 7;
   }
 
   private class ForgetsItsCount : BlockEntity {
