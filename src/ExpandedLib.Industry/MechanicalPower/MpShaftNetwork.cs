@@ -701,9 +701,11 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
             float strain = meshes.MeshStrain(face);
             if (faceOver > 0f)
               strain = MathF.Min(1f, strain + faceOver * hours / tau);
+            float meshUltimate = meshes.MeshUltimateNm(face);
+            float faceLimit = meshUltimate > 0f ? meshUltimate : ultimate;
             if (
-              ultimate > 0f
-              && (faceTorque?.GetValueOrDefault(face) ?? 0f) >= ultimate
+              faceLimit > 0f
+              && (faceTorque?.GetValueOrDefault(face) ?? 0f) >= faceLimit
             )
               strain = 1f;
             if (strain != meshes.MeshStrain(face))
