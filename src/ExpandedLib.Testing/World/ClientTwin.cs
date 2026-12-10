@@ -445,6 +445,15 @@ public sealed partial class TestWorld {
       );
 #endif
     events
+      .RegisterGameTickListener(
+        Arg.Any<Action<float>>(),
+        Arg.Any<int>(),
+        Arg.Any<int>()
+      )
+      .Returns(ci =>
+        AddClientTick(ci.Arg<Action<float>>(), ci.ArgAt<int>(1), null)
+      );
+    events
       .When(x => x.UnregisterGameTickListener(Arg.Any<long>()))
       .Do(ci => _clientTicks.Remove(ci.Arg<long>()));
   }
