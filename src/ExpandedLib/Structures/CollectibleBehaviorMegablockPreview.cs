@@ -72,7 +72,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       return (clear, refuse, null);
 
     List<FillerCell> cells = mega.ReservedCellsAt(world, placing.Position);
-    List<BlockPos> refusing = StructureFillers.Refusing(world, cells);
+    List<BlockPos> refusing = StructureFillers.RefusingCells(world, cells);
     Block principal = world.BlockAccessor.GetBlock(placing.Position);
     bool principalClear = principal.Id == 0 || principal.IsReplacableBy(placed);
 
@@ -86,6 +86,11 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       (refusing.Contains(cell.Pos) ? refuse : clear).Add(cell.Pos.Copy());
     }
 
+    if (StandingOf(world, held, selection)) {
+      refuse.AddRange(clear);
+      clear.Clear();
+      return (clear, refuse, ExlibLang.MegablockRefusedTaken);
+    }
     if (refuse.Count == 0 && !mega.HasRoomAt(world, placing.Position)) {
       refuse.AddRange(clear);
       clear.Clear();
@@ -152,7 +157,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     return new ShapeAim(
       placed,
       placing.Position,
-      refuse.Count > 0,
+      reason != null,
       reason,
       Ports(world.BlockAccessor, placed, placing.Position)
     );
@@ -195,6 +200,26 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     return ports;
   }
 
+  /// <summary>Whether the aimed cell is the principal or a filler of a standing structure of the held block.
+  /// Such an aim is refused whichever own cell or face is aimed.</summary>
+  private static bool StandingOf(
+    IWorldAccessor world,
+    Block held,
+    BlockSelection selection
+  ) {
+    IBlockAccessor accessor = world.BlockAccessor;
+    Block aimed = accessor.GetBlock(selection.Position);
+    if (
+      aimed is BlockStructureFiller
+      && accessor.GetBlockEntity(selection.Position)
+        is BlockEntityStructureFiller { Principal: { } principalPos }
+    )
+      aimed = accessor.GetBlock(principalPos);
+    return aimed is IMegablockFootprint
+      && aimed.Code.Domain == held.Code.Domain
+      && aimed.FirstCodePart() == held.FirstCodePart();
+  }
+
   /// <summary>The selection a placement of <paramref name="held"/> is made with: the aimed cell when its block
   /// is replaceable by <paramref name="held"/>, else the cell across the face, with <c>DidOffset</c> set.</summary>
   private static BlockSelection PlacingSelection(
@@ -203,7 +228,10 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     BlockSelection selection
   ) {
     BlockSelection placing = selection.Clone();
-    if (!world.BlockAccessor.GetBlock(placing.Position).IsReplacableBy(held)) {
+    if (
+      StandingOf(world, held, selection)
+      || !world.BlockAccessor.GetBlock(placing.Position).IsReplacableBy(held)
+    ) {
       placing.Position = placing.Position.AddCopy(placing.Face);
       placing.DidOffset = true;
     }
@@ -227,8 +255,13 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       collObj,
       selection,
       sel => {
-        (IReadOnlyList<BlockPos> clear, IReadOnlyList<BlockPos> refuse) =
-          Footprint(capi.World, (Block)collObj, player, sel);
+        var (clear, refuse, reason) = Evaluate(
+          capi.World,
+          (Block)collObj,
+          player,
+          sel
+        );
+        _preview.Reason = reason;
         return (clear, refuse);
       }
     );
