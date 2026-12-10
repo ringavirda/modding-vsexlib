@@ -49,6 +49,11 @@ public readonly record struct FillerCellSpec(
   IReadOnlyList<ControlBox>? Controls = null,
   IReadOnlyList<DoorLeaf>? Doors = null
 ) {
+  /// <summary>Face letters from "neswud", in the north frame, naming the faces other blocks may attach to,
+  /// or null to let <see cref="AllowAttach"/> decide all six. Empty means no face attaches; a set value
+  /// wins over <see cref="AllowAttach"/> and <see cref="StructureFootprint.Validate"/> rejects the pair.</summary>
+  public string? AttachFaces { get; init; }
+
   /// <summary>The cell without selection boxes, controls or doors, as built before they existed.</summary>
   public FillerCellSpec(
     int x,
@@ -190,6 +195,38 @@ public static class StructureFootprint {
     return result;
   }
 
+  /// <summary>
+  /// The cells with <see cref="FillerCellSpec.AttachFaces"/> set from <paramref name="attaches"/> and
+  /// <see cref="FillerCellSpec.AllowAttach"/> cleared; no true face gives "", not null. The predicate runs
+  /// per cell and face in <see cref="BlockFacing.ALLFACES"/> order; the letters are stored in "neswud" order.
+  /// </summary>
+  /// <param name="cells">The result of <see cref="Layout"/>.</param>
+  /// <param name="attaches">Whether a block may attach to the cell on the face, both in the north frame.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="cells"/> or <paramref name="attaches"/> is null.</exception>
+  public static IReadOnlyList<FillerCellSpec> WithAttachFaces(
+    this IReadOnlyList<FillerCellSpec> cells,
+    Func<FillerCellSpec, BlockFacing, bool> attaches
+  ) {
+    ArgumentNullException.ThrowIfNull(cells);
+    ArgumentNullException.ThrowIfNull(attaches);
+    var result = new List<FillerCellSpec>(cells.Count);
+    foreach (FillerCellSpec cell in cells) {
+      var yes = new HashSet<char>();
+      foreach (BlockFacing face in BlockFacing.ALLFACES)
+        if (attaches(cell, face))
+          yes.Add(face.Code[0]);
+      result.Add(
+        cell with {
+          AllowAttach = false,
+          AttachFaces = string.Concat(AttachLetters.Where(yes.Contains)),
+        }
+      );
+    }
+    return result;
+  }
+
+  private const string AttachLetters = "neswud";
+
   /// <summary>Column offsets from the centre out: <c>0, +1, -1, +2, -2, ...</c> up to <paramref name="halfWidth"/>.</summary>
   private static IEnumerable<int> ColumnsCentreOut(int halfWidth) {
     yield return 0;
@@ -200,9 +237,9 @@ public static class StructureFootprint {
   }
 
   /// <summary>
-  /// Validates a footprint: no cell may sit at the principal origin, and no two cells may share a
-  /// position, and no control or door may have an empty id. Throws <see cref="ArgumentException"/> on a
-  /// violation.
+  /// Validates a footprint: no cell at the principal origin, no two cells at one position, no control or
+  /// door with an empty id, and <see cref="FillerCellSpec.AttachFaces"/> distinct letters of "neswud" never
+  /// set with <see cref="FillerCellSpec.AllowAttach"/>. Throws <see cref="ArgumentException"/> on a violation.
   /// </summary>
   public static void Validate(IReadOnlyList<FillerCellSpec> cells) {
     var seen = new HashSet<(int, int, int)>();
@@ -219,6 +256,20 @@ public static class StructureFootprint {
         throw new ArgumentException(
           $"Filler cell ({cell.X},{cell.Y},{cell.Z}) has a door with an empty control id."
         );
+      if (cell.AttachFaces != null) {
+        if (cell.AttachFaces.Any(c => !AttachLetters.Contains(c)))
+          throw new ArgumentException(
+            $"Filler cell ({cell.X},{cell.Y},{cell.Z}) has attach faces '{cell.AttachFaces}' outside \"neswud\"."
+          );
+        if (cell.AttachFaces.Distinct().Count() != cell.AttachFaces.Length)
+          throw new ArgumentException(
+            $"Filler cell ({cell.X},{cell.Y},{cell.Z}) repeats a letter in its attach faces '{cell.AttachFaces}'."
+          );
+        if (cell.AllowAttach)
+          throw new ArgumentException(
+            $"Filler cell ({cell.X},{cell.Y},{cell.Z}) sets both AllowAttach and AttachFaces; AttachFaces carries the all-faces case as well."
+          );
+      }
       if (!seen.Add((cell.X, cell.Y, cell.Z)))
         throw new ArgumentException(
           $"Filler footprint has a duplicate cell at ({cell.X},{cell.Y},{cell.Z})."
