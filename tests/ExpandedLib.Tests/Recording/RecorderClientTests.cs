@@ -7,6 +7,7 @@ using ExpandedLib.DevTools;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -440,6 +441,48 @@ public sealed class RecorderClientTests : IDisposable
 
     Assert.False(_rig.System.ClientRecordingActive);
     Assert.True(_rig.Shots.Disposed);
+  }
+
+  // Fails when a chunk load counts as a redraw (mutant: OnChunkDirty takes every reason), light changes are not read
+  // (mutant: AddLoad reports 0), or an empty window writes an entry (mutant: the empty-window return out).
+  [Fact]
+  public void A_second_with_light_changes_and_chunk_redraws_writes_one_load_entry()
+  {
+    _rig.StartClient();
+    _rig.System.Start("all", false);
+    var events = _rig.World.ClientApi.Event;
+    var chunk = Substitute.For<IWorldChunk>();
+    foreach (
+      var reason in new[]
+      {
+        EnumChunkDirtyReason.MarkedDirty,
+        EnumChunkDirtyReason.MarkedDirty,
+        EnumChunkDirtyReason.MarkedDirty,
+        EnumChunkDirtyReason.NewlyLoaded,
+      }
+    )
+      events.ChunkDirty += Raise.Event<ChunkDirtyDelegate>(
+        new Vec3i(3, 2, 6),
+        chunk,
+        reason
+      );
+    RecorderLoad.CountLightChange();
+    RecorderLoad.CountLightChange();
+
+    for (int second = 0; second < 3; second++)
+    {
+      _rig.Pass(12);
+      _rig.World.StepClientFrames(0.1f, 1);
+    }
+    _rig.System.Stop();
+
+    var (doc, _) = ReadOnly();
+    JObject load = Assert.Single(
+      doc.Entries,
+      e => (string)e["kind"]! == "load"
+    );
+    Assert.Equal(2, (int)load["lightChanges"]!);
+    Assert.Equal(3, (int)load["chunkRedraws"]!);
   }
 }
 #endif
