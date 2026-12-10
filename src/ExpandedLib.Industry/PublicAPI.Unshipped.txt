@@ -17,6 +17,7 @@ const ExpandedLib.Industry.Machining.MachiningJob.DefaultWear = 1 -> int
 const ExpandedLib.Industry.Machining.MachiningJob.MaterialAttribute = "cuttingMaterial" -> string!
 const ExpandedLib.Industry.Machining.MachiningJob.UnitsAttribute = "materialUnits" -> string!
 const ExpandedLib.Industry.Machining.MachiningJobSet.CurrentSchema = 1 -> int
+const ExpandedLib.Industry.Machining.MachiningJobTextSource.SourceId = "exlib:machiningjobs" -> string!
 const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.DefaultRatedNm = 3280f -> float
 const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.DefaultRatio = 3f -> float
 const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.NmPerVanillaUnit = 7000f -> float
@@ -177,6 +178,10 @@ ExpandedLib.Industry.Casting.SandStationLevel.Half = 1 -> ExpandedLib.Industry.C
 ExpandedLib.Industry.Casting.SandStationLogic
 const ExpandedLib.Industry.Casting.SandStationLogic.AfterShakeOut = ExpandedLib.Industry.Casting.SandStationLevel.Full -> ExpandedLib.Industry.Casting.SandStationLevel
 const ExpandedLib.Industry.Casting.SandStationLogic.ColdShutSeconds = 6 -> float
+ExpandedLib.Industry.Machining.MachiningJobTextSource
+ExpandedLib.Industry.Machining.MachiningJobTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Industry.Machining.MachiningJobTextSource.Id.get -> string!
+ExpandedLib.Industry.Machining.MachiningJobTextSource.MachiningJobTextSource(ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.MachineKindRegistry? kinds = null, ExpandedLib.Catalogues.CraftSequenceRegistry? sequences = null) -> void
 static ExpandedLib.Industry.Casting.SandStationLogic.BatchFilling(int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches) -> int
 static ExpandedLib.Industry.Casting.SandStationLogic.CanIntake(bool hasImpression, bool cavityFull, bool solidified) -> bool
 static ExpandedLib.Industry.Casting.SandStationLogic.ColdShut(int coldShutBatches, float stoppedSeconds, int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches) -> int
