@@ -318,6 +318,30 @@ public class ControlLawTests
     );
   }
 
+  // Fails when the law names two boxes of one control that overlap, a control drawn in several parts.
+  [Fact]
+  [PlantedDefect(typeof(ControlLaw), nameof(ControlLaw.Run))]
+  public void Overlapping_boxes_of_one_control_are_left_alone()
+  {
+    Cuboidf near = new(
+      Dial.X1 + 0.01f,
+      Dial.Y1,
+      Dial.Z1,
+      Dial.X2,
+      Dial.Y2,
+      Dial.Z2
+    );
+    var cell = new CellBoxes(
+      [Slab],
+      [Slab, Dial, near],
+      [new ControlBox("dial", Dial), new ControlBox("dial", near)]
+    );
+
+    BlockLaws.Law law = Run(Machine("parts", cell, Table(("dial", "hud", []))));
+
+    Assert.Empty(law.Findings);
+  }
+
   // Fails when the law judges a control box against the collision boxes of a cell that declares its
   // selection, so a control inside the drawing's collision is named.
   [Fact]
