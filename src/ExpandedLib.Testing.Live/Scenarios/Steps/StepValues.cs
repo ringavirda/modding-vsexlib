@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Scenarios;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -31,9 +32,10 @@ internal static class StepValues {
   /// <summary>A stack of <paramref name="count"/> of the item or block with
   /// <paramref name="code"/>, holding <paramref name="litres"/> of the liquid item
   /// <paramref name="content"/> when one is named and <paramref name="durability"/> points of
-  /// durability left when given.</summary>
-  /// <exception cref="StepFailure">The code names neither an item nor a block, or a content is
-  /// named for a stack that is no liquid container or takes fewer litres than asked.</exception>
+  /// durability left and <paramref name="grade"/> as its grade when given.</summary>
+  /// <exception cref="StepFailure">The code names neither an item nor a block, a content is
+  /// named for a stack that is no liquid container or takes fewer litres than asked, or the grade is
+  /// not on the item's ladder.</exception>
   public static ItemStack Stack(
     ScenarioContext ctx,
     string code,
@@ -41,7 +43,8 @@ internal static class StepValues {
     float? temperature = null,
     string? content = null,
     float? litres = null,
-    int? durability = null
+    int? durability = null,
+    int? grade = null
   ) {
     var location = new AssetLocation(code);
     CollectibleObject? collectible =
@@ -57,6 +60,14 @@ internal static class StepValues {
       collectible.SetTemperature(ctx.World, stack, t);
     if (durability is { } d)
       stack.Attributes.SetInt("durability", d);
+    if (grade is { } g) {
+      Grades.Set(stack, g);
+      if (Grades.Of(stack) != g)
+        throw new StepFailure(
+          $"\"{code}\" has no grade {g} on its ladder.",
+          Suspect.Scenario
+        );
+    }
     if (content != null)
       if (HeldContent.Fill(ctx.World, stack, content, litres) is { } refusal)
         throw new StepFailure(refusal, Suspect.Scenario);
@@ -64,7 +75,7 @@ internal static class StepValues {
   }
 
   /// <summary>The stack a step object describes with its <c>stack</c>, <c>count</c>,
-  /// <c>temperature</c>, <c>durability</c>, <c>content</c> and <c>litres</c> keys.</summary>
+  /// <c>temperature</c>, <c>durability</c>, <c>grade</c>, <c>content</c> and <c>litres</c> keys.</summary>
   /// <exception cref="StepFailure">As <see cref="Stack"/>.</exception>
   public static ItemStack Held(ScenarioContext ctx, JObject o) =>
     Stack(
@@ -74,7 +85,8 @@ internal static class StepValues {
       (float?)o["temperature"],
       (string?)o["content"],
       (float?)o["litres"],
-      (int?)o["durability"]
+      (int?)o["durability"],
+      (int?)o["grade"]
     );
 
   /// <summary>The value of <paramref name="token"/> as <paramref name="type"/>: null, numbers,
@@ -113,7 +125,8 @@ internal static class StepValues {
         (float?)o["temperature"],
         (string?)o["content"],
         (float?)o["litres"],
-        (int?)o["durability"]
+        (int?)o["durability"],
+        (int?)o["grade"]
       );
       return type == typeof(ItemStack) ? stack : new DummySlot(stack);
     }
