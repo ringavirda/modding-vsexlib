@@ -59,6 +59,29 @@ public class ControlRoutingTests
     Assert.Equal("botdie", scene.Principal.StopSelection?.SelectionBoxId);
   }
 
+  // Fails when BlockStructureFiller.OnBlockInteractCancel is not overridden to forward.
+  [Fact]
+  public void Cancel_on_a_filler_reaches_the_principal()
+  {
+    using var scene = new Scene();
+
+    bool result = scene.Filler.OnBlockInteractCancel(
+      0.3f,
+      scene.World,
+      scene.Who,
+      scene.Selection("anvil"),
+      EnumItemUseCancelReason.MovedAway
+    );
+
+    Assert.False(result);
+    Assert.Equal(PrincipalPos, scene.Principal.CancelSelection?.Position);
+    Assert.Equal("anvil", scene.Principal.CancelSelection?.SelectionBoxId);
+    Assert.Equal(
+      EnumItemUseCancelReason.MovedAway,
+      scene.Principal.CancelReason
+    );
+  }
+
   // Fails when the help path clears the id.
   [Fact]
   public void Help_sees_the_id()
@@ -349,6 +372,19 @@ public class ControlRoutingTests
       BlockPos clickedCell
     ) => Target!.StopSelection = principalSel;
 
+    public override bool OnBlockInteractCancel(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel,
+      EnumItemUseCancelReason cancelReason
+    )
+    {
+      Target!.CancelSelection = blockSel;
+      Target.CancelReason = cancelReason;
+      return false;
+    }
+
     public WorldInteraction[] GetFillerInteractionHelp(
       IWorldAccessor world,
       BlockSelection principalSel,
@@ -369,6 +405,8 @@ public class ControlRoutingTests
     public BlockSelection? StepSelection;
     public BlockSelection? StopSelection;
     public BlockSelection? HelpSelection;
+    public BlockSelection? CancelSelection;
+    public EnumItemUseCancelReason? CancelReason;
     public string? Ran;
 
     public ControlState? StateOf(string controlId) =>
