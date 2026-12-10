@@ -113,6 +113,7 @@ internal sealed class SetupFileModel {
     "ground",
     "climate",
     "timeout",
+    "aim",
     "settle",
     "allowErrors",
   ];
@@ -187,6 +188,10 @@ internal sealed class SetupFileModel {
 
   /// <summary>The live timeout in seconds of server clock, the build and the run.</summary>
   public double Timeout { get; private set; }
+
+  /// <summary>How a click with a control aims: <c>"direct"</c>, the default, at the box by index, or
+  /// <c>"ray"</c>, by a ray from outside the cell.</summary>
+  public string Aim { get; private set; } = "direct";
 
   /// <summary>Whether the file holds a <c>climate</c>.</summary>
   public bool HasClimate { get; private set; }
@@ -292,6 +297,12 @@ internal sealed class SetupFileModel {
         _ => throw top.In("clock")
           .Fail($"\"{clock}\" is not \"stepped\" or \"real\"."),
       };
+    }
+    string aim = "direct";
+    if (root["aim"] != null) {
+      aim = SetupJson.String(root["aim"], top.In("aim"));
+      if (aim is not ("direct" or "ray"))
+        throw top.In("aim").Fail($"\"{aim}\" is not \"direct\" or \"ray\".");
     }
     double timeout = seconds * 1.05 + 120;
     if (root["timeout"] != null) {
@@ -565,6 +576,7 @@ internal sealed class SetupFileModel {
       Steady = steady,
       SteppedClock = stepped,
       Timeout = timeout,
+      Aim = aim,
       HasClimate = root["climate"] != null,
       Plot = plot,
       Ground = ground,
