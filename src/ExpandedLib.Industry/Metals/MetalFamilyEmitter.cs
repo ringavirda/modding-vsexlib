@@ -355,7 +355,7 @@ public static class MetalFamilyEmitter {
     string texture = TextureOf(m);
     return WithAnvilTier(
       Begin(m, domain, "metalplate")
-        .Class("ItemMetalPlate")
+        .Class("exlib.ItemDomainMetalPlate")
         .MaxStackSize(8)
         .Shape("game:item/plate")
         .Texture("metal", texture)
