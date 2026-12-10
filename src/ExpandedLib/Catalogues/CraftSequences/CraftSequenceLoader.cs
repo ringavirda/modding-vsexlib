@@ -54,6 +54,7 @@ public sealed class CraftSequenceLoader
     "uses",
     "draws",
     "cuts",
+    "shape",
   ];
   private static readonly HashSet<string> ByproductKeys =
   [

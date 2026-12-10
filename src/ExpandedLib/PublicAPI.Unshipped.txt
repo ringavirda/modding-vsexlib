@@ -300,7 +300,7 @@ ExpandedLib.Catalogues.CraftStep.Animation.get -> string?
 ExpandedLib.Catalogues.CraftStep.Animation.init -> void
 ExpandedLib.Catalogues.CraftStep.At.get -> string?
 ExpandedLib.Catalogues.CraftStep.At.init -> void
-ExpandedLib.Catalogues.CraftStep.CraftStep(string? Tool, string? Offhand, float Seconds, string? Animation, string? Help, string? At, string? Sound = null, int Hits = 0, string![]? Uses = null, string? Draws = null, bool Cuts = false) -> void
+ExpandedLib.Catalogues.CraftStep.CraftStep(string? Tool, string? Offhand, float Seconds, string? Animation, string? Help, string? At, string? Sound = null, int Hits = 0, string![]? Uses = null, string? Draws = null, bool Cuts = false, string? Shape = null) -> void
 ExpandedLib.Catalogues.CraftStep.Duration(float stroke) -> float
 ExpandedLib.Catalogues.CraftStep.Help.get -> string?
 ExpandedLib.Catalogues.CraftStep.Help.init -> void
@@ -1101,11 +1101,14 @@ ExpandedLib.Catalogues.CraftSequence.Chips.init -> void
 ExpandedLib.Catalogues.CraftSequence.ChipsCode.get -> string?
 ExpandedLib.Catalogues.CraftSequence.CutsBefore(int reached) -> int
 ExpandedLib.Catalogues.CraftSequence.DrawnBefore(int reached) -> string?
+ExpandedLib.Catalogues.CraftSequence.ShapeBefore(int reached) -> string?
 ExpandedLib.Catalogues.CraftSequence.UsedBefore(int reached) -> System.Collections.Generic.IEnumerable<string!>!
 ExpandedLib.Catalogues.CraftStep.Cuts.get -> bool
 ExpandedLib.Catalogues.CraftStep.Cuts.init -> void
 ExpandedLib.Catalogues.CraftStep.Draws.get -> string?
 ExpandedLib.Catalogues.CraftStep.Draws.init -> void
+ExpandedLib.Catalogues.CraftStep.Shape.get -> string?
+ExpandedLib.Catalogues.CraftStep.Shape.init -> void
 ExpandedLib.Catalogues.CraftStep.Uses.get -> string![]!
 ExpandedLib.Catalogues.CraftStep.Uses.init -> void
 static ExpandedLib.Helpers.ExMeasure.GaugeAtm(float absoluteAtm) -> float
