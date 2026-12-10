@@ -206,6 +206,7 @@ internal sealed class ClientRecording : IDisposable
     );
     capi.Event.MouseUp += OnMouseUp;
     capi.Event.ChatMessage += OnChat;
+    capi.Event.InGameError += OnIngameError;
     capi.Event.ChunkDirty += OnChunkDirty;
     lightsSeen = RecorderLoad.LightChanges;
     capi.Logger.EntryAdded += OnLogged;
@@ -486,6 +487,7 @@ internal sealed class ClientRecording : IDisposable
     unhooked = true;
     capi.Event.MouseUp -= OnMouseUp;
     capi.Event.ChatMessage -= OnChat;
+    capi.Event.InGameError -= OnIngameError;
     capi.Event.ChunkDirty -= OnChunkDirty;
     capi.Logger.EntryAdded -= OnLogged;
     capi.Logger.EntryAdded -= OnCrash;
@@ -677,6 +679,17 @@ internal sealed class ClientRecording : IDisposable
     var entry = Entry("chat");
     entry["group"] = groupId;
     entry["text"] = message;
+    Add(entry, timer);
+  }
+
+  private void OnIngameError(object sender, string errorCode, string text)
+  {
+    if (!open || working)
+      return;
+    var timer = Stopwatch.StartNew();
+    var entry = Entry("error");
+    entry["code"] = errorCode;
+    entry["text"] = text;
     Add(entry, timer);
   }
 
