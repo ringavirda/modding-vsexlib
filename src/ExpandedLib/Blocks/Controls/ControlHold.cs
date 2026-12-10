@@ -22,16 +22,22 @@ public static class ControlHold {
   /// <param name="player">The holding player.</param>
   /// <param name="sel">The selection of the call being answered, its box id the answer when no latch is
   /// stored.</param>
-  /// <returns>The box id stored in the player's <c>Controls.HandUsingBlockSel</c>; else <paramref name="sel"/>'s
-  /// box id; null when neither carries one, and always null before 1.22.</returns>
+  /// <returns>While the player's <c>Controls.HandUse</c> is a block interaction, the box id stored in
+  /// <c>Controls.HandUsingBlockSel</c>; else <paramref name="sel"/>'s box id, which a held-item use reads as
+  /// the live aim because the game never clears the stored selection. Null when neither carries one, and
+  /// always null before 1.22.</returns>
   public static string? Latched(
     IWorldAccessor world,
     IPlayer player,
     BlockSelection sel
   ) {
 #if GAME_GE_1_22
-    return player.Entity?.Controls?.HandUsingBlockSel?.SelectionBoxId
-      ?? sel.SelectionBoxId;
+    EntityControls? controls = player.Entity?.Controls;
+    string? stored =
+      controls?.HandUse == EnumHandInteract.BlockInteract
+        ? controls.HandUsingBlockSel?.SelectionBoxId
+        : null;
+    return stored ?? sel.SelectionBoxId;
 #else
     return null;
 #endif
