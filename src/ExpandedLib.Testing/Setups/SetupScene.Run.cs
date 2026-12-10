@@ -35,6 +35,7 @@ public sealed partial class SetupScene
       run.Before(second);
       FinishSecond();
       GiveSpawns();
+      Observer?.Invoke(this);
       run.Sample(second);
     }
     run.Recording.Pack = CheckPack();
