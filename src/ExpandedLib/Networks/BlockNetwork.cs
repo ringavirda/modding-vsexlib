@@ -51,7 +51,9 @@ public abstract class BlockNetwork(BlockNetworkModSystem system) {
     OnBeforeBroadcast(blockAccessor);
     object? payload = GetStatePayload();
     foreach (var pos in Nodes) {
-      if (blockAccessor.GetBlockEntity(pos) is INetworkNode receiver)
+      if (
+        NetworkMembership.EntityAt(blockAccessor, pos) is INetworkNode receiver
+      )
         receiver.OnNetworkUpdate(payload);
     }
   }
