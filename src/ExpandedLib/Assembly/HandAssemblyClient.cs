@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
 using Newtonsoft.Json.Linq;
@@ -532,8 +533,32 @@ internal sealed class HandAssemblyClient : IRenderer
     return model;
   }
 
-  /// <summary>The mesh of <paramref name="block"/> as the world draws it: <c>block.Shape</c> with the variant's rotation, never <c>ShapeInventory</c>.</summary>
+  /// <summary>The mesh of <paramref name="block"/> as the world draws it: <c>block.Shape</c> with the variant's rotation, never <c>ShapeInventory</c>. A block with construction stages draws the elements of every stage, the finished look.</summary>
   internal static MeshData GhostMesh(ITesselatorAPI tesselator, Block block) {
+    if (
+      block
+        .BlockEntityBehaviors?.FirstOrDefault(b =>
+          b.Name == nameof(ExRightClickConstructable)
+        )
+        ?.properties?["stages"].AsObject<ExConstructionStage[]>(null)
+        is { Length: > 0 } stages
+      && block.Shape?.Base != null
+    ) {
+      tesselator.TesselateShape(
+        "block",
+        block.Code,
+        block.Shape,
+        out MeshData finished,
+        tesselator.GetTextureSource(block),
+        block.VertexFlags?.GlowLevel ?? 0,
+        quantityElements: block.Shape.QuantityElements,
+        selectiveElements: ExRightClickConstruction.ShapeElementsThrough(
+          stages,
+          stages.Length - 1
+        )
+      );
+      return finished;
+    }
     tesselator.TesselateBlock(block, out MeshData mesh);
     return mesh;
   }
