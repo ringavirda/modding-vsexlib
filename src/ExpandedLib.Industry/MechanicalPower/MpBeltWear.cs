@@ -33,12 +33,16 @@ public sealed class MpBeltWear {
   /// <summary>True once <see cref="Wear"/> has reached 1.</summary>
   public bool WornOut => Wear >= 1f;
 
-  /// <summary>Torque (N*m), at the driving pulley's shaft, the belt carries while slipping: <c>MpBeltSlipFraction</c> of its cap.</summary>
+  /// <summary>Torque (N*m), at the driving pulley's shaft, the belt carries while slipping: <c>MpBeltSlipFraction</c> of <see cref="CapNm"/> for the driving shaft.</summary>
   public float SlipTorque =>
     ExlibValues.MpBeltSlipFraction * CapNm(FromSize, ToSize);
 
-  /// <summary>Energy (J) the belt can slip before it wears out: its slip torque at <c>MpBeltRatedRadS</c> over one in-game day.</summary>
-  public float LifeJ => SlipTorque * ExlibValues.MpBeltRatedRadS * DaySeconds;
+  /// <summary>Energy (J) the belt can slip before it wears out, the same whichever pulley was strung first: <c>MpBeltSlipFraction</c> of the grip at the shaft of the end that slips first, at <c>MpBeltRatedRadS</c> over one in-game day.</summary>
+  public float LifeJ =>
+    ExlibValues.MpBeltSlipFraction
+    * GripNm(SlippingEnd())
+    * ExlibValues.MpBeltRatedRadS
+    * DaySeconds;
 
   /// <summary>Sets the pulley sizes the belt runs between; wear and the broken flag are kept.</summary>
   /// <param name="fromSize">Size of the driving pulley, 1 or 2.</param>
@@ -72,6 +76,12 @@ public sealed class MpBeltWear {
     float dTo = PulleyDiameter(toSize);
     return MathF.Min(GripNm(fromSize), GripNm(toSize) * dFrom / dTo);
   }
+
+  private int SlippingEnd() =>
+    GripNm(FromSize) / PulleyDiameter(FromSize)
+    <= GripNm(ToSize) / PulleyDiameter(ToSize)
+      ? FromSize
+      : ToSize;
 
   private static float GripNm(int size) =>
     size == 2 ? ExlibValues.MpBeltCapSize2Nm : ExlibValues.MpBeltCapSize1Nm;
