@@ -95,6 +95,14 @@ public sealed class ConstructionStage {
     return this;
   }
 
+  /// <summary>Makes this stage a fitting the construction can do without; see
+  /// <see cref="ExConstructionStage.Optional"/>. A block whose optional stage is not its last, or is
+  /// stage 0, is refused when it loads. Sets <c>optional</c>.</summary>
+  public ConstructionStage Optional() {
+    _stage["optional"] = true;
+    return this;
+  }
+
   /// <summary>Gives the player <paramref name="quantity"/> of an item when this stage is built, after
   /// its requirements are taken. Sets <c>returnStacks</c>; accumulates across calls.</summary>
   /// <remarks>A stack the player's inventory cannot take falls at the block. A <c>{key}</c>
