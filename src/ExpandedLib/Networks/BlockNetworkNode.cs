@@ -248,6 +248,18 @@ public abstract class BlockNetworkNode
     return false;
   }
 
+  public override bool DoPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    ItemStack byItemStack
+  ) {
+    bool placed = base.DoPlaceBlock(world, byPlayer, blockSel, byItemStack);
+    if (placed && this is IFillerHost && HandAssemblySpec.Of(this) == null)
+      HandAssemblyMachineKeys.KeyAgainst(world, byPlayer, blockSel.Position);
+    return placed;
+  }
+
   /// <summary>Stores the computed orientation choices on the block entity for wrench cycling, or falls back to a full recalculation.</summary>
   public override void OnBlockPlaced(
     IWorldAccessor world,
@@ -673,6 +685,20 @@ public abstract class BlockNetworkNode
             Itemstacks = ExItems.WrenchStacks(world),
           }
         );
+      if (
+        HandAssemblyServer.HoldsTool(
+          forPlayer.InventoryManager.ActiveHotbarSlot,
+          spec.Fastener
+        )
+      )
+        fixedHelp.Add(
+          new WorldInteraction {
+            ActionLangCode = ExlibLang.BlockhelpHandassemblyKey,
+            MouseButton = EnumMouseButton.Right,
+            HotKeyCode = "shift",
+            Itemstacks = HandAssemblySpec.ToolStacks(world, spec.Tool),
+          }
+        );
       return [.. fixedHelp];
     }
 
@@ -1078,6 +1104,17 @@ public abstract class BlockNetworkNode
     || (
       HasConnectorAt(face)
       && BEBehaviorAssembled.At(world, pos)?.CapAt(face) != null
+    );
+
+  bool INetworkMember.DrawnConnectorAt(
+    IBlockAccessor world,
+    BlockPos pos,
+    BlockFacing face
+  ) =>
+    ShapeConnectorAt(world, pos, face)
+    && !(
+      world.GetBlockEntity(pos) is INetworkNode node
+      && node.IsConnectionBroken()
     );
 
   /// <summary>Position-aware connector test, answering <see cref="INetworkMember.HasConnectorAt"/>. Defaults to the position-less answer, <c>false</c> on a face a cap is fitted to (<see cref="BEBehaviorAssembled.CapAt"/>).</summary>

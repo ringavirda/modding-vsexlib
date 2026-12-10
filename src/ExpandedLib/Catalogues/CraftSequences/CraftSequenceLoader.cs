@@ -16,13 +16,14 @@ public sealed class CraftSequenceLoader
 
   private static readonly CraftSequenceLoader _instance = new();
 
-  // The root keys CraftSequenceSet.TryParse reads, and the keys each tool default, sequence, step and byproduct reads.
+  // The root keys CraftSequenceSet.TryParse reads, and the keys each tool default, place sound, sequence, step and byproduct reads.
   private static readonly HashSet<string> RootKeys =
   [
     "schema",
     "machine",
     "sequences",
     "tools",
+    "places",
   ];
   private static readonly HashSet<string> ToolKeys =
   [
@@ -32,6 +33,7 @@ public sealed class CraftSequenceLoader
     "stroke",
     "strike",
   ];
+  private static readonly HashSet<string> PlaceKeys = ["material", "sound"];
   private static readonly HashSet<string> SequenceKeys =
   [
     "recipe",
@@ -73,6 +75,9 @@ public sealed class CraftSequenceLoader
       .. (root["sequences"].AsArray() ?? []).SelectMany(SequenceUnknownKeys),
       .. (root["tools"].AsArray() ?? []).SelectMany(tool =>
         JsonKeyAudit.UnknownKeys(tool, ToolKeys)
+      ),
+      .. (root["places"].AsArray() ?? []).SelectMany(place =>
+        JsonKeyAudit.UnknownKeys(place, PlaceKeys)
       ),
     ];
 
