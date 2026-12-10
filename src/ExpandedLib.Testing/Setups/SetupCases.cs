@@ -131,6 +131,18 @@ public sealed class SetupRunOptions
   /// and each second of its run, and fails on a finding. Default false.</summary>
   public bool Status { get; init; }
 
+  /// <summary>Findings of the status law that a case does not fail on, each
+  /// <c>&lt;setup&gt;: &lt;finding&gt;</c> (the setup id without variant) to the lane that empties it. Read
+  /// only with <see cref="Status"/>. Default none.</summary>
+  public IReadOnlyDictionary<string, string>? StatusKnown { get; init; }
+
+  /// <summary>The folder of info-key goldens, <c>tests/goldens/&lt;mod&gt;/infokeys</c>: with
+  /// <see cref="Status"/> on, a case writes the sorted lang keys each block code printed to
+  /// <c>&lt;setup&gt;[.&lt;variant&gt;].json</c> there when <c>EXLIB_WRITE_GOLDENS</c> is <c>1</c>, and
+  /// otherwise fails when they differ from that file; a case with no file there checks nothing. A case
+  /// in a tick order is not written or compared. Default null, no goldens.</summary>
+  public string? InfoKeys { get; init; }
+
   /// <summary>Receives each <c>stand-in</c> line the case's placers print, or null to drop them.</summary>
   public Action<string>? Output { get; init; }
 }
@@ -203,7 +215,9 @@ public static class SetupCases
   /// write). A case with no tick order also writes its built scene to <c>&lt;setup&gt;[@&lt;variant&gt;].scene.json</c> in the
   /// folder named by the environment variable <see cref="SetupRunOptions.ScenesVariable"/>, when that is set. It also appends its openings census to the file named by <see cref="SetupRunOptions.OpeningsCensusVariable"/>, when that is set. A tick-order case judges
   /// only the checks that hold in every order and records nothing. With <see cref="SetupRunOptions.Status"/> a
-  /// <see cref="StatusLaw"/> finding fails the case.</summary>
+  /// <see cref="StatusLaw"/> finding that <see cref="SetupRunOptions.StatusKnown"/> does not name fails the case,
+  /// and with <see cref="SetupRunOptions.InfoKeys"/> the keys the blocks printed are written to or compared with
+  /// their golden.</summary>
   /// <param name="row">A row from <see cref="In"/>.</param>
   /// <param name="options">The mod folders, recordings folder and hooks the case runs with.</param>
   /// <exception cref="InvalidOperationException">A check fails, the message naming the case (so an
@@ -226,6 +240,9 @@ public static class SetupCases
       options.ExlibVersion
     );
     var status = new SortedSet<string>(StringComparer.Ordinal);
+    var printed = new SortedDictionary<string, SortedSet<string>>(
+      StringComparer.Ordinal
+    );
     using SetupScene scene = SetupScene.Build(
       row.Variant == null ? file : file.ForVariant(row.Variant),
       [.. file.Mods.Select(options.ModFolder)],
@@ -234,7 +251,9 @@ public static class SetupCases
       id => StageOf(id, row.File, options),
       options.Status
         ? built =>
-          status.UnionWith(StatusLaw.Read(built.World, built.Player.Player))
+          status.UnionWith(
+            StatusLaw.Read(built.World, built.Player.Player, printed)
+          )
         : null
     );
     foreach (string line in scene.StandIns)
@@ -254,9 +273,21 @@ public static class SetupCases
     if (row.Order != null)
       scene.Order(row.Order.Split(','));
     SetupRecording recording = scene.Run(mods, Series());
-    if (status.Count > 0)
+    IReadOnlyList<string> unknown = SetupInfoKeys.Unknown(
+      status,
+      row.Setup,
+      options.StatusKnown
+    );
+    if (unknown.Count > 0)
       throw new InvalidOperationException(
-        $"{row}: status law: {string.Join("; ", status)}"
+        $"{row}: status law: {string.Join("; ", unknown)}"
+      );
+    if (options.Status && options.InfoKeys != null && row.Order == null)
+      SetupInfoKeys.Settle(
+        options.InfoKeys,
+        row,
+        printed,
+        SetupInfoKeys.Writing
       );
     if (scene.Judge(recording, row.Order != null) is { } verdict)
       throw new InvalidOperationException($"{row}: {verdict}");
