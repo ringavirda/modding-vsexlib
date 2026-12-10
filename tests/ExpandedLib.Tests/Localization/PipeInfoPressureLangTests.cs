@@ -5,14 +5,17 @@ using Xunit;
 
 namespace ExpandedLib.Tests;
 
-/// <summary>The live pressure readout is absolute (1 atm = ambient), so its line carries no gauge mark.</summary>
+/// <summary>The live pressure readout is gauge (0 = ambient), so its line carries the gauge mark.</summary>
 public class PipeInfoPressureLangTests {
-  // Fails when a language re-adds a gauge mark such as "(g)" after the figure.
+  // Fails when a language drops the gauge mark after the figure.
   [Theory]
-  [InlineData("en")]
-  [InlineData("ru")]
-  [InlineData("uk")]
-  public void The_pressure_line_carries_no_gauge_mark(string language) {
+  [InlineData("en", "(g)")]
+  [InlineData("ru", "(изб)")]
+  [InlineData("uk", "(н)")]
+  public void The_pressure_line_carries_the_gauge_mark(
+    string language,
+    string mark
+  ) {
     string path = Path.Combine(
       RepoPaths.Assets("exlib"),
       "lang",
@@ -23,6 +26,6 @@ public class PipeInfoPressureLangTests {
       .RootElement.GetProperty("pipe-info-pressure")
       .GetString()!;
 
-    Assert.EndsWith("{0}", line);
+    Assert.EndsWith("{0}" + mark, line);
   }
 }
