@@ -26,6 +26,11 @@ public class SandStationDrawTests : IDisposable {
       [new Cuboidf(6f, 2f, 0f, 10f, 4f, 3f)];
   }
 
+  private sealed class TwinRunnerStation : BlockEntitySandStation {
+    protected internal override string? RunnerBoxPrefix(int face) =>
+      face == 1 ? "Box2" : null;
+  }
+
   private sealed class ForcedFeedStation : BlockEntitySandStation {
     protected internal override IReadOnlyList<Cuboidf> FeedSurfaces =>
       [new Cuboidf(6f, 2f, 0f, 10f, 4f, 3f)];
@@ -60,9 +65,14 @@ public class SandStationDrawTests : IDisposable {
       scene.Entity.Api = Api;
     }
 
-    public MeshData Seed(BlockEntitySandStation be, string shape, int pressed) {
+    public MeshData Seed(
+      BlockEntitySandStation be,
+      string shape,
+      int pressed,
+      string unjoined = ""
+    ) {
       var mesh = new MeshData(4, 6);
-      Cache[$"exlib:mesh:{be.Block.Code}|{shape}|{pressed}"] = mesh;
+      Cache[$"exlib:mesh:{be.Block.Code}|{shape}|{pressed}|{unjoined}"] = mesh;
       return mesh;
     }
   }
@@ -129,6 +139,30 @@ public class SandStationDrawTests : IDisposable {
 
     Assert.Same(two, Assert.Single(added.Distinct()));
     Assert.NotSame(one, two);
+  }
+
+  // Fails when the second runner box is drawn with no molten cell across its launder face, or left out with one.
+  [Fact]
+  public void The_second_runner_box_is_drawn_only_across_a_molten_cell() {
+    var scene = SandStationScene.Build(
+      make: () => new TwinRunnerStation(),
+      launderFaces: """[{ "z": -4, "turns": 2 }]"""
+    );
+    Assert.True(scene.Interact(scene.PatternStack("plate", 100)));
+    var client = new Client(scene);
+    MeshData alone = client.Seed(scene.Entity, "test:casting/plate", 1, "Box2");
+    MeshData joined = client.Seed(scene.Entity, "test:casting/plate", 1);
+    var added = new List<MeshData>();
+
+    scene.Tick();
+    scene.Entity.OnTesselation(Pool(added), Substitute.For<ITesselatorAPI>());
+    Assert.Same(alone, Assert.Single(added.Distinct()));
+
+    added.Clear();
+    scene.Launder(60, 1300f, BlockFacing.NORTH, new Vec3i(0, 0, -4));
+    scene.Tick();
+    scene.Entity.OnTesselation(Pool(added), Substitute.For<ITesselatorAPI>());
+    Assert.Same(joined, Assert.Single(added.Distinct()));
   }
 
   private static MoltenSurfaceRenderer Surface(Client client) =>
