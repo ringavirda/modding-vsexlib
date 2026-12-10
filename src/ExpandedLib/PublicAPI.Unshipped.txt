@@ -104,7 +104,35 @@ ExpandedLib.Blocks.BEBehaviorClipActions.SetTarget(string! clip, float fraction)
 ExpandedLib.Blocks.BlockControl
 ExpandedLib.Blocks.BlockControl.AlsoIds.get -> string![]!
 ExpandedLib.Blocks.BlockControl.AlsoIds.init -> void
-ExpandedLib.Blocks.BlockControl.BlockControl(string! Id, string! Kind, string![]! AlsoIds, int Stage = 0) -> void
+ExpandedLib.Blocks.BlockControl.BlockControl(string! Id, string! Kind, string![]! AlsoIds, int Stage = 0, ExpandedLib.Blocks.ControlTrack? Track = null) -> void
+ExpandedLib.Blocks.BlockControl.Track.get -> ExpandedLib.Blocks.ControlTrack?
+ExpandedLib.Blocks.BlockControl.Track.init -> void
+ExpandedLib.Blocks.IControlBoxSource
+ExpandedLib.Blocks.IControlBoxSource.ControlBoxesOf(string! controlId) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+ExpandedLib.Blocks.IControlPose
+ExpandedLib.Blocks.IControlPose.ControlPose.get -> (string! Clip, float Frame)?
+ExpandedLib.Blocks.IControlPose.PreviousControlPose.get -> (string! Clip, float Frame)?
+ExpandedLib.Blocks.ControlTrack
+ExpandedLib.Blocks.ControlTrack.BoxAt(string? clip, float frame) -> Vintagestory.API.MathTools.Cuboidf!
+ExpandedLib.Blocks.ControlTrack.Clips.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Blocks.ControlTrackKey[]!>!
+ExpandedLib.Blocks.ControlTrack.Clips.init -> void
+ExpandedLib.Blocks.ControlTrack.ControlTrack(Vintagestory.API.MathTools.Cuboidf! Rest, System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Blocks.ControlTrackKey[]!>! Clips) -> void
+ExpandedLib.Blocks.ControlTrack.Rest.get -> Vintagestory.API.MathTools.Cuboidf!
+ExpandedLib.Blocks.ControlTrack.Rest.init -> void
+ExpandedLib.Blocks.ControlTrackKey
+ExpandedLib.Blocks.ControlTrackKey.Box.get -> Vintagestory.API.MathTools.Cuboidf!
+ExpandedLib.Blocks.ControlTrackKey.Box.init -> void
+ExpandedLib.Blocks.ControlTrackKey.ControlTrackKey() -> void
+ExpandedLib.Blocks.ControlTrackKey.ControlTrackKey(float Frame, Vintagestory.API.MathTools.Cuboidf! Box) -> void
+ExpandedLib.Blocks.ControlTrackKey.Frame.get -> float
+ExpandedLib.Blocks.ControlTrackKey.Frame.init -> void
+ExpandedLib.Blocks.ControlHold
+const ExpandedLib.Blocks.ControlHold.AimGraceVoxels = 1 -> float
+const ExpandedLib.Blocks.ControlHold.ClickToleranceVoxels = 1.5 -> float
+static ExpandedLib.Blocks.ControlHold.Keeps(Vintagestory.API.Common.Block! principal, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! principalPos, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! sel) -> bool
+static ExpandedLib.Blocks.ControlHold.Latched(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! sel) -> string?
+static ExpandedLib.Blocks.ControlHold.Relatch(Vintagestory.API.Common.Block! principal, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.MathTools.BlockPos! principalPos, Vintagestory.API.Common.BlockSelection! cellSel, Vintagestory.API.Common.EnumItemUseCancelReason reason) -> bool
+override ExpandedLib.Structures.BlockStructureFiller.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
 ExpandedLib.Blocks.BlockControl.Id.get -> string!
 ExpandedLib.Blocks.BlockControl.Id.init -> void
 ExpandedLib.Blocks.BlockControl.Kind.get -> string!
@@ -151,7 +179,7 @@ ExpandedLib.Blocks.ClipPose.Frame = 0 -> ExpandedLib.Blocks.ClipPose
 ExpandedLib.Blocks.ClipPose.Lock = 3 -> ExpandedLib.Blocks.ClipPose
 ExpandedLib.Blocks.ClipPose.Play = 1 -> ExpandedLib.Blocks.ClipPose
 ExpandedLib.Blocks.ClipPose.Run = 2 -> ExpandedLib.Blocks.ClipPose
-ExpandedLib.Blocks.ConstructedAnimator.ConstructedAnimator(Vintagestory.API.Common.BlockEntity! be, System.Func<string!>? cacheKey = null, System.Action<Vintagestory.GameContent.BlockEntityAnimationUtil!, Vintagestory.API.Client.MeshData!>? onAnimatorBuilt = null, System.Func<Vintagestory.API.Client.ITexPositionSource?>? texSource = null, System.Func<string![]?, string![]?>? composeElements = null) -> void
+ExpandedLib.Blocks.ConstructedAnimator.ConstructedAnimator(Vintagestory.API.Common.BlockEntity! be, System.Func<string!>? cacheKey = null, System.Action<Vintagestory.GameContent.BlockEntityAnimationUtil!, Vintagestory.API.Client.MeshData!>? onAnimatorBuilt = null, System.Func<Vintagestory.API.Client.ITexPositionSource?>? texSource = null, System.Func<string![]?, string![]?>? composeElements = null, System.Func<string![]?>? hideElements = null) -> void
 ExpandedLib.Blocks.ConstructedAnimator.Initialize(System.Action? repose = null) -> void
 ExpandedLib.Blocks.ConstructedAnimator.JointElements.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Blocks.ConstructedAnimator.JointElements.init -> void
@@ -253,7 +281,7 @@ ExpandedLib.Catalogues.CraftByproduct.Type.init -> void
 ExpandedLib.Catalogues.CraftSequence
 ExpandedLib.Catalogues.CraftSequence.Byproducts.get -> ExpandedLib.Catalogues.CraftByproduct![]!
 ExpandedLib.Catalogues.CraftSequence.Byproducts.init -> void
-ExpandedLib.Catalogues.CraftSequence.CraftSequence(string! Recipe, ExpandedLib.Catalogues.CraftStep![]! Steps, ExpandedLib.Catalogues.CraftByproduct![]! Byproducts) -> void
+ExpandedLib.Catalogues.CraftSequence.CraftSequence(string! Recipe, ExpandedLib.Catalogues.CraftStep![]! Steps, ExpandedLib.Catalogues.CraftByproduct![]! Byproducts, string? Chips = null) -> void
 ExpandedLib.Catalogues.CraftSequence.Recipe.get -> string!
 ExpandedLib.Catalogues.CraftSequence.Recipe.init -> void
 ExpandedLib.Catalogues.CraftSequence.Steps.get -> ExpandedLib.Catalogues.CraftStep![]!
@@ -285,7 +313,7 @@ ExpandedLib.Catalogues.CraftStep.Animation.get -> string?
 ExpandedLib.Catalogues.CraftStep.Animation.init -> void
 ExpandedLib.Catalogues.CraftStep.At.get -> string?
 ExpandedLib.Catalogues.CraftStep.At.init -> void
-ExpandedLib.Catalogues.CraftStep.CraftStep(string? Tool, string? Offhand, float Seconds, string? Animation, string? Help, string? At, string? Sound = null, int Hits = 0) -> void
+ExpandedLib.Catalogues.CraftStep.CraftStep(string? Tool, string? Offhand, float Seconds, string? Animation, string? Help, string? At, string? Sound = null, int Hits = 0, string![]? Uses = null, string? Draws = null, bool Cuts = false) -> void
 ExpandedLib.Catalogues.CraftStep.Duration(float stroke) -> float
 ExpandedLib.Catalogues.CraftStep.Help.get -> string?
 ExpandedLib.Catalogues.CraftStep.Help.init -> void
@@ -1035,3 +1063,20 @@ ExpandedLib.Assembling.HandFitMesh.Frame.get -> float[]?
 ExpandedLib.Assembling.HandFitMesh.Frame.init -> void
 ExpandedLib.Helpers.ExCellFrames
 static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFacing! from, Vintagestory.API.MathTools.BlockFacing! to) -> float[]!
+ExpandedLib.Blocks.ExConstructionStage.Optional -> bool
+ExpandedLib.Definitions.ConstructionStage.Optional() -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Helpers.ExNotice
+static ExpandedLib.Helpers.ExNotice.Send(Vintagestory.API.Server.IServerPlayer! player, string! code, string! text) -> void
+static ExpandedLib.Helpers.ExNotice.Show(Vintagestory.API.Client.ICoreClientAPI! capi, string! code, string! text) -> void
+ExpandedLib.Catalogues.CraftSequence.Chips.get -> string?
+ExpandedLib.Catalogues.CraftSequence.Chips.init -> void
+ExpandedLib.Catalogues.CraftSequence.ChipsCode.get -> string?
+ExpandedLib.Catalogues.CraftSequence.CutsBefore(int reached) -> int
+ExpandedLib.Catalogues.CraftSequence.DrawnBefore(int reached) -> string?
+ExpandedLib.Catalogues.CraftSequence.UsedBefore(int reached) -> System.Collections.Generic.IEnumerable<string!>!
+ExpandedLib.Catalogues.CraftStep.Cuts.get -> bool
+ExpandedLib.Catalogues.CraftStep.Cuts.init -> void
+ExpandedLib.Catalogues.CraftStep.Draws.get -> string?
+ExpandedLib.Catalogues.CraftStep.Draws.init -> void
+ExpandedLib.Catalogues.CraftStep.Uses.get -> string![]!
+ExpandedLib.Catalogues.CraftStep.Uses.init -> void

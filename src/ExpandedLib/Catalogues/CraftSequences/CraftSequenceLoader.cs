@@ -37,6 +37,7 @@ public sealed class CraftSequenceLoader
     "recipe",
     "steps",
     "byproducts",
+    "chips",
   ];
   private static readonly HashSet<string> StepKeys =
   [
@@ -48,6 +49,9 @@ public sealed class CraftSequenceLoader
     "help",
     "at",
     "sound",
+    "uses",
+    "draws",
+    "cuts",
   ];
   private static readonly HashSet<string> ByproductKeys =
   [
