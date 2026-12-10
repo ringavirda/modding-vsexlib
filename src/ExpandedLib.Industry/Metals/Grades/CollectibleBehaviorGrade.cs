@@ -11,10 +11,8 @@ using Vintagestory.GameContent;
 namespace ExpandedLib.Industry.Metals;
 
 /// <summary>
-/// Carries a stack's <see cref="Grades"/> grade onto what is crafted from it and applies it to the
-/// item: durability, mining speed and attack power by the ladder's factors (on an item whose durability is above vanilla's default of 1), and one info line naming the
-/// grade. Attached to every member of a ladder by <see cref="Attach"/>, ahead of the item's other
-/// behaviours.
+/// Carries a stack's <see cref="Grades"/> grade onto what is crafted from it, scales durability, mining
+/// speed and attack power by the ladder's factors where durability is above 1, and adds the info line.
 /// </summary>
 [CollectibleBehaviorRegister("graded")]
 public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
