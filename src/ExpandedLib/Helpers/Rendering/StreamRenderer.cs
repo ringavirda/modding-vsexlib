@@ -6,18 +6,22 @@ using Vintagestory.API.Util;
 
 namespace ExpandedLib.Helpers;
 
-/// <summary>Base for renderers that draw a falling column of liquid (a pour from a spout) inside or beside a block.</summary>
+/// <summary>Base for renderers that draw a falling stream of liquid (a pour from a spout) inside or beside a block: a
+/// still, thin column that necks from the spout's opening at the lip and spreads where it lands.</summary>
 public abstract class StreamRenderer : IRenderer {
   private const float Voxel = 16f;
-  private const float ScrollSecondsPerHeight = 1f;
+
+  // Voxels: the column's width and depth between the neck and the foot, the foot's width and depth at the landing,
+  // and the most height the neck and the spread to the foot each take of the fall, never over a third of it.
+  private const float CoreVoxels = 1f;
+  private const float FootVoxels = 2f;
+  private const float NeckVoxels = 2f;
+  private const float SpreadVoxels = 1f;
 
   protected readonly ICoreClientAPI Api;
   protected readonly BlockPos Pos;
 
-  private readonly MeshData _mesh;
   private readonly MeshRef _meshRef;
-  private readonly float _top;
-  private readonly float _bottom;
 
   /// <summary>The model matrix of the last frame drawn.</summary>
   public Matrixf ModelMat = new();
@@ -31,10 +35,11 @@ public abstract class StreamRenderer : IRenderer {
   /// <summary>Distance in blocks within which the stream is drawn.</summary>
   public virtual int RenderRange => 24;
 
-  /// <param name="lip">Centre of the column's top face in 0-16 voxel space of the block's north frame.</param>
+  /// <param name="lip">Centre of the spout's opening, where the column starts, in 0-16 voxel space of the block's north
+  /// frame.</param>
   /// <param name="landingY">Voxel height of the column's bottom face.</param>
-  /// <param name="width">Voxels along x in the north frame.</param>
-  /// <param name="depth">Voxels along z in the north frame.</param>
+  /// <param name="width">Voxels of the spout's opening along x in the north frame.</param>
+  /// <param name="depth">Voxels of the spout's opening along z in the north frame.</param>
   /// <param name="rotationY">The block's Y rotation in radians, as <see cref="SurfaceRenderer"/> takes it.</param>
   /// <param name="pos">The block position the renderer draws at and lights from.</param>
   /// <param name="api">The client API.</param>
@@ -49,19 +54,17 @@ public abstract class StreamRenderer : IRenderer {
   ) {
     Pos = pos;
     Api = api;
-
-    Cuboidf box = StreamBox(lip, landingY, width, depth, rotationY);
-    _top = box.Y2 / Voxel;
-    _bottom = box.Y1 / Voxel;
-    _mesh = BuildMesh(box);
-    _meshRef = api.Render.UploadMesh(_mesh);
+    _meshRef = api.Render.UploadMesh(
+      StreamMesh(lip, landingY, width, depth, rotationY)
+    );
   }
 
-  /// <summary>The box a stream draws, in 0-16 voxel space of the block, turned about the block's centre.</summary>
-  /// <param name="lip">Centre of the column's top face in voxels of the north frame.</param>
-  /// <param name="landingY">Voxel height of the column's bottom face.</param>
-  /// <param name="width">Voxels along x in the north frame.</param>
-  /// <param name="depth">Voxels along z in the north frame.</param>
+  /// <summary>The spout's opening carried from the lip down to the landing, in 0-16 voxel space of the block, turned
+  /// about the block's centre: its centre line is the stream's axis and its floor the landing.</summary>
+  /// <param name="lip">Centre of the opening in voxels of the north frame.</param>
+  /// <param name="landingY">Voxel height of the landing.</param>
+  /// <param name="width">Voxels of the opening along x in the north frame.</param>
+  /// <param name="depth">Voxels of the opening along z in the north frame.</param>
   /// <param name="rotationY">The block's Y rotation in radians; quarter turns keep the result exact to float precision.</param>
   /// <returns>The axis-aligned box after the rotation.</returns>
   public static Cuboidf StreamBox(
@@ -84,51 +87,94 @@ public abstract class StreamRenderer : IRenderer {
     ).RotatedCopy(0f, rotationY * GameMath.RAD2DEG, 0f, new Vec3d(8, 8, 8));
 #endif
 
-  // Four side faces; the top and bottom are never seen (the lip and the receiver's metal hide them).
-  private static MeshData BuildMesh(Cuboidf box) {
-    MeshData mesh = new(16, 24);
-    float x1 = box.X1 / Voxel,
-      x2 = box.X2 / Voxel,
-      z1 = box.Z1 / Voxel,
-      z2 = box.Z2 / Voxel,
-      y1 = box.Y1 / Voxel,
-      y2 = box.Y2 / Voxel;
-    (float, float, float, float)[] sides =
+  /// <summary>The still mesh a stream draws, in block units (0-1), turned about the block's centre: four side faces
+  /// through four rings, the spout's opening at the lip, a 1 x 1 voxel neck 2 voxels below it, the same section 1 voxel
+  /// over the landing, and a 2 x 2 voxel foot at the landing; neither the neck nor the spread to the foot takes more than
+  /// a third of the fall. Texture u runs along each face and v down the fall, one texture height a block; no term moves
+  /// them.</summary>
+  /// <param name="lip">Centre of the spout's opening in voxels of the north frame.</param>
+  /// <param name="landingY">Voxel height of the landing; at or above the lip the rings stand at one height.</param>
+  /// <param name="width">Voxels of the opening along x in the north frame.</param>
+  /// <param name="depth">Voxels of the opening along z in the north frame.</param>
+  /// <param name="rotationY">The block's Y rotation in radians, a quarter turn.</param>
+  /// <returns>48 vertices, white and opaque, and 72 indices; no top or bottom face, as the lip and the receiver's metal
+  /// hide them.</returns>
+  public static MeshData StreamMesh(
+    Vec3f lip,
+    float landingY,
+    float width,
+    float depth,
+    float rotationY
+  ) {
+    float fall = Math.Max(0f, lip.Y - landingY);
+    float neck = Math.Min(NeckVoxels, fall / 3f);
+    float spread = Math.Min(SpreadVoxels, fall / 3f);
+    (float Y, float Width, float Depth)[] rings =
     [
-      (x1, z1, x2, z1),
-      (x2, z1, x2, z2),
-      (x2, z2, x1, z2),
-      (x1, z2, x1, z1),
+      (lip.Y, width, depth),
+      (lip.Y - neck, CoreVoxels, CoreVoxels),
+      (lip.Y - fall + spread, CoreVoxels, CoreVoxels),
+      (lip.Y - fall, FootVoxels, FootVoxels),
     ];
-    foreach (var (ax, az, bx, bz) in sides) {
-      int start = mesh.VerticesCount;
-      mesh.AddVertex(ax, y2, az, 0f, 0f);
-      mesh.AddVertex(bx, y2, bz, 1f, 0f);
-      mesh.AddVertex(bx, y1, bz, 1f, 1f);
-      mesh.AddVertex(ax, y1, az, 0f, 1f);
-      mesh.AddIndex(start);
-      mesh.AddIndex(start + 1);
-      mesh.AddIndex(start + 2);
-      mesh.AddIndex(start);
-      mesh.AddIndex(start + 2);
-      mesh.AddIndex(start + 3);
+
+    MeshData mesh = new(48, 72);
+    for (int r = 0; r < rings.Length - 1; r++) {
+      Cuboidf upper = Ring(lip, rings[r], rotationY),
+        lower = Ring(lip, rings[r + 1], rotationY);
+      float vUpper = (lip.Y - rings[r].Y) / Voxel,
+        vLower = (lip.Y - rings[r + 1].Y) / Voxel;
+      for (int side = 0; side < 4; side++) {
+        var (ax, az, bx, bz) = Side(upper, side);
+        var (cx, cz, dx, dz) = Side(lower, side);
+        int start = mesh.VerticesCount;
+        mesh.AddVertex(ax, upper.Y2 / Voxel, az, 0f, vUpper);
+        mesh.AddVertex(bx, upper.Y2 / Voxel, bz, Span(ax, az, bx, bz), vUpper);
+        mesh.AddVertex(dx, lower.Y2 / Voxel, dz, Span(cx, cz, dx, dz), vLower);
+        mesh.AddVertex(cx, lower.Y2 / Voxel, cz, 0f, vLower);
+        mesh.AddIndex(start);
+        mesh.AddIndex(start + 1);
+        mesh.AddIndex(start + 2);
+        mesh.AddIndex(start);
+        mesh.AddIndex(start + 2);
+        mesh.AddIndex(start + 3);
+      }
     }
     mesh.Rgba.Fill(byte.MaxValue);
     return mesh;
   }
 
-  // Texture v runs one texture height per block of fall; the phase moves it downward.
-  private void ScrollUv() {
-    float phase = Api.ElapsedMilliseconds / 1000f / ScrollSecondsPerHeight % 1f;
-    float height = _top - _bottom;
-    for (int i = 0; i < _mesh.VerticesCount; i++) {
-      bool atTop = i % 4 < 2;
-      _mesh.Uv[i * 2 + 1] = (atTop ? 0f : height) - phase;
-    }
-    Api.Render.UpdateMesh(_meshRef, _mesh);
+  // A ring's section as a flat box at its height, its X and Z in voxels and Y2 the height.
+  private static Cuboidf Ring(
+    Vec3f lip,
+    (float Y, float Width, float Depth) ring,
+    float rotationY
+  ) =>
+    StreamBox(
+      new Vec3f(lip.X, ring.Y, lip.Z),
+      ring.Y,
+      ring.Width,
+      ring.Depth,
+      rotationY
+    );
+
+  // The side's edge in block units, wound the same way round on every ring.
+  private static (float, float, float, float) Side(Cuboidf ring, int side) {
+    float x1 = ring.X1 / Voxel,
+      x2 = ring.X2 / Voxel,
+      z1 = ring.Z1 / Voxel,
+      z2 = ring.Z2 / Voxel;
+    return side switch {
+      0 => (x1, z1, x2, z1),
+      1 => (x2, z1, x2, z2),
+      2 => (x2, z2, x1, z2),
+      _ => (x1, z2, x1, z1),
+    };
   }
 
-  /// <summary>Scrolls the texture and draws the column while <see cref="Visible"/>.</summary>
+  private static float Span(float ax, float az, float bx, float bz) =>
+    MathF.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+
+  /// <summary>Draws the column while <see cref="Visible"/>.</summary>
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
     if (!Visible)
       return;
@@ -163,8 +209,6 @@ public abstract class StreamRenderer : IRenderer {
       render.GlEnableCullFace();
       return;
     }
-
-    ScrollUv();
 
     shader.ModelMatrix = ModelMat
       .Identity()
