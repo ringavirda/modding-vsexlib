@@ -11,9 +11,9 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>
-/// <see cref="StreamRenderer.StreamBox"/>: the box a pour draws, from the slope foot's stream
-/// (x 7.25-8.75, z 8-9, lip 17.83 down to the basin metal at 14.4 in the north frame), and the
-/// mesh a renderer uploads for it.
+/// <see cref="StreamRenderer.StreamBox"/> and <see cref="StreamRenderer.StreamMesh"/>: the spout's opening
+/// carried down a pour, from the slope foot's stream (x 7.25-8.75, z 8-9, lip 17.83 down to the basin metal
+/// at 14.4 in the north frame), and the still, necked column a renderer uploads for it.
 /// </summary>
 public class StreamBoxTests {
   private static readonly Vec3f Lip = new(8f, 17.83f, 8.5f);
@@ -59,7 +59,8 @@ public class StreamBoxTests {
   private sealed class TestStream(
     BlockPos pos,
     ICoreClientAPI api,
-    float rotationY
+    float rotationY,
+    bool bind = false
   ) : StreamRenderer(pos, api, Lip, 14.4f, 1.5f, 1f, rotationY) {
     public override double RenderOrder => 0.5;
 
@@ -68,7 +69,7 @@ public class StreamBoxTests {
       IRenderAPI render
     ) { }
 
-    protected override bool BindStreamTexture(IRenderAPI render) => false;
+    protected override bool BindStreamTexture(IRenderAPI render) => bind;
   }
 
   private static MeshData UploadedMesh(float rotationY) {
@@ -88,26 +89,117 @@ public class StreamBoxTests {
     Assert.All(mesh.Rgba, b => Assert.Equal(byte.MaxValue, b));
   }
 
-  // Fails when the constructor passes 0 for the rotation to StreamBox.
-  [Fact]
-  public void Mesh_BoundsFollowRotation() {
-    MeshData mesh = UploadedMesh(MathF.PI / 2f);
-    Cuboidf box = StreamRenderer.StreamBox(Lip, 14.4f, 1.5f, 1f, MathF.PI / 2f);
-
-    List<float> xs = [],
-      ys = [],
-      zs = [];
+  // The x and z spans, in voxels, of the mesh's vertices at each height, from the landing up.
+  private static List<(float Y, float X, float Z)> Rings(MeshData mesh) {
+    var byHeight = new SortedDictionary<float, List<(float X, float Z)>>();
     for (int i = 0; i < mesh.VerticesCount; i++) {
-      xs.Add(mesh.xyz[i * 3]);
-      ys.Add(mesh.xyz[i * 3 + 1]);
-      zs.Add(mesh.xyz[i * 3 + 2]);
+      float y = MathF.Round(mesh.xyz[i * 3 + 1] * 16f, 3);
+      if (!byHeight.TryGetValue(y, out var points))
+        byHeight[y] = points = [];
+      points.Add((mesh.xyz[i * 3] * 16f, mesh.xyz[i * 3 + 2] * 16f));
     }
+    return byHeight
+      .Select(kv =>
+        (
+          kv.Key,
+          kv.Value.Max(p => p.X) - kv.Value.Min(p => p.X),
+          kv.Value.Max(p => p.Z) - kv.Value.Min(p => p.Z)
+        )
+      )
+      .ToList();
+  }
 
-    Assert.Equal(box.X1 / 16f, xs.Min(), 3);
-    Assert.Equal(box.X2 / 16f, xs.Max(), 3);
-    Assert.Equal(box.Y1 / 16f, ys.Min(), 3);
-    Assert.Equal(box.Y2 / 16f, ys.Max(), 3);
-    Assert.Equal(box.Z1 / 16f, zs.Min(), 3);
-    Assert.Equal(box.Z2 / 16f, zs.Max(), 3);
+  // Fails when the body is drawn at the spout's width (mutant: CoreVoxels 1.5) or the neck takes its full 2 voxels of
+  // a 3.43 voxel fall (mutant: no third cap): the body is 1 x 1 voxel from 15.4 up to 16.687.
+  [Fact]
+  public void Mesh_BodyIsOneVoxelSquare() {
+    List<(float Y, float X, float Z)> rings = Rings(UploadedMesh(0f));
+
+    Assert.Equal(4, rings.Count);
+    Assert.Equal(15.4f, rings[1].Y, 3);
+    Assert.Equal(1f, rings[1].X, 3);
+    Assert.Equal(1f, rings[1].Z, 3);
+    Assert.Equal(16.687f, rings[2].Y, 3);
+    Assert.Equal(1f, rings[2].X, 3);
+    Assert.Equal(1f, rings[2].Z, 3);
+  }
+
+  // Fails when the lip ring is drawn at the body's section (mutant: rings[0] at CoreVoxels): the stream then leaves a
+  // 1.5 x 1 spout as a 1 x 1 bar with no taper.
+  [Fact]
+  public void Mesh_TapersFromTheSpoutAtTheLip() {
+    List<(float Y, float X, float Z)> rings = Rings(UploadedMesh(0f));
+
+    Assert.Equal(17.83f, rings[^1].Y, 3);
+    Assert.Equal(1.5f, rings[^1].X, 3);
+    Assert.Equal(1f, rings[^1].Z, 3);
+  }
+
+  // Fails when the foot is drawn at the body's section (mutant: FootVoxels 1): the stream then lands as thin as it
+  // falls.
+  [Fact]
+  public void Mesh_ThickensWhereItLands() {
+    List<(float Y, float X, float Z)> rings = Rings(UploadedMesh(0f));
+
+    Assert.Equal(14.4f, rings[0].Y, 3);
+    Assert.Equal(2f, rings[0].X, 3);
+    Assert.Equal(2f, rings[0].Z, 3);
+  }
+
+  // Fails when a short fall keeps the full neck and spread (mutant: no third-of-the-fall cap): on a 1.5 voxel drop the
+  // neck ring would stand under the foot's top.
+  [Fact]
+  public void Mesh_ShortFallSplitsInThirds() {
+    MeshData mesh = StreamRenderer.StreamMesh(
+      new Vec3f(8f, 3f, 8f),
+      1.5f,
+      1.5f,
+      1f,
+      0f
+    );
+
+    List<float> heights = Rings(mesh).Select(r => r.Y).ToList();
+
+    Assert.Equal([1.5f, 2f, 2.5f, 3f], heights);
+  }
+
+  // Fails when the lip ring ignores the turn (mutant: Ring passes 0 for the rotation): at a quarter turn the 1.5 x 1
+  // opening spans x 8-9 and z 7.25-8.75, as StreamBox turns it.
+  [Fact]
+  public void Mesh_LipRingFollowsRotation() {
+    MeshData mesh = UploadedMesh(MathF.PI / 2f);
+
+    List<(float X, float Z)> lip = [];
+    for (int i = 0; i < mesh.VerticesCount; i++)
+      if (MathF.Abs(mesh.xyz[i * 3 + 1] * 16f - 17.83f) < 0.001f)
+        lip.Add((mesh.xyz[i * 3] * 16f, mesh.xyz[i * 3 + 2] * 16f));
+
+    Assert.Equal(8f, lip.Min(p => p.X), 3);
+    Assert.Equal(9f, lip.Max(p => p.X), 3);
+    Assert.Equal(7.25f, lip.Min(p => p.Z), 3);
+    Assert.Equal(8.75f, lip.Max(p => p.Z), 3);
+  }
+
+  // Fails when the texture scroll returns (mutant: OnRenderFrame writes the UVs from ElapsedMilliseconds and calls
+  // UpdateMesh): a drawn frame 0.4 s later must leave the uploaded mesh alone.
+  [Fact]
+  public void Frame_HasNoTimeTerm() {
+    ICoreClientAPI api = Substitute.For<ICoreClientAPI>();
+    MeshData? uploaded = null;
+    api.Render.UploadMesh(Arg.Do<MeshData>(m => uploaded = m));
+    api.World.Player.Entity.Returns(Substitute.For<EntityPlayer>());
+    var stream = new TestStream(new BlockPos(0, 0, 0), api, 0f, bind: true) {
+      Visible = true,
+    };
+    float[] before = uploaded!.Uv.ToArray();
+
+    api.ElapsedMilliseconds.Returns(400L);
+    stream.OnRenderFrame(0.016f, EnumRenderStage.Opaque);
+    api.ElapsedMilliseconds.Returns(800L);
+    stream.OnRenderFrame(0.016f, EnumRenderStage.Opaque);
+
+    api.Render.Received(2).RenderMesh(Arg.Any<MeshRef>());
+    api.Render.DidNotReceiveWithAnyArgs().UpdateMesh(default!, default!);
+    Assert.Equal(before, uploaded.Uv);
   }
 }
