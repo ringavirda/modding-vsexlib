@@ -152,6 +152,35 @@ internal static class PackLedger {
     return tool;
   }
 
+  /// <summary>The stack the off hand holds for <paramref name="stage"/>, drawn from the pack as
+  /// <see cref="Tool"/> draws one; null when the stage wants none.</summary>
+  /// <param name="mainHand">The stack the main hand holds for the stage.</param>
+  /// <exception cref="StepFailure">The stage's off-hand tool, or a hammer for a chisel, is not in the
+  /// pack and not loaded.</exception>
+  public static ItemStack? OffHand(
+    ScenarioContext ctx,
+    string label,
+    ExConstructionStage stage,
+    ItemStack? mainHand
+  ) {
+    ItemStack? held;
+    string? drawn;
+    try {
+      held = SetupTools.OffHand(
+        ctx.World,
+        stage,
+        mainHand,
+        ctx.Pack,
+        out drawn
+      );
+    } catch (InvalidOperationException e) {
+      throw new StepFailure($"{label}: {e.Message}", Suspect.Scenario, e);
+    }
+    if (drawn != null)
+      Draw(ctx, drawn, 1);
+    return held;
+  }
+
   /// <summary>The hand and off-hand stacks a sequence step holds, each drawn from the pack as
   /// <see cref="Tool"/> draws one.</summary>
   /// <param name="label">What a failure names: the step and its recipe.</param>
