@@ -1100,8 +1100,12 @@ public class BlockLawsTests {
     int x = 64;
     foreach (string code in new[] { "lines6", "lines7" }) {
       Block block = world.World.GetBlock(new AssetLocation("test", code));
-      new BlockLaws.EntityCase(world, block, new BlockPos(x++, 64, 64), findings)
-        .Place(judged: false);
+      new BlockLaws.EntityCase(
+        world,
+        block,
+        new BlockPos(x++, 64, 64),
+        findings
+      ).Place(judged: false);
     }
 
     Assert.Equal(

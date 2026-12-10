@@ -118,7 +118,15 @@ public static partial class StatusLaw {
           continue;
         if (step.Placed(player, "fresh") is not { } fresh)
           continue;
-        Judge(world, block, step.Entity, "fresh", fresh, findings, describes: true);
+        Judge(
+          world,
+          block,
+          step.Entity,
+          "fresh",
+          fresh,
+          findings,
+          describes: true
+        );
         if (block.EntityClass == null)
           continue;
         if (!step.Tick(judged: false))
@@ -128,7 +136,15 @@ public static partial class StatusLaw {
         if (!step.Reload(judged: false) || step.Entity == null)
           continue;
         if (step.Placed(player, "reloaded") is { } reloaded)
-          Judge(world, block, step.Entity, "reloaded", reloaded, findings, false);
+          Judge(
+            world,
+            block,
+            step.Entity,
+            "reloaded",
+            reloaded,
+            findings,
+            false
+          );
         if (
           !step.SetPersistedInt(RammedSandKey, RammedSandLevel, judged: false)
         )
@@ -242,7 +258,8 @@ public static partial class StatusLaw {
     BlockEntity? entity
   ) {
     var text = new System.Text.StringBuilder();
-    entity?.GetBehavior<ExRightClickConstructable>()
+    entity
+      ?.GetBehavior<ExRightClickConstructable>()
       ?.Construction.AppendStageInfo(world.World, text);
     return Lines(text.ToString());
   }

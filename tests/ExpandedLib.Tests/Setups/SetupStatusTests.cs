@@ -65,7 +65,8 @@ public class SetupStatusTests : IDisposable
   public void A_block_entity_over_six_lines_fails_the_case_naming_it()
   {
     InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-      () => Run(status: true, lines: 7)
+      () =>
+        Run(status: true, lines: 7)
     );
 
     Assert.Contains(
@@ -80,7 +81,8 @@ public class SetupStatusTests : IDisposable
     Run(status: false, lines: 7);
 
   [Fact]
-  public void A_block_entity_of_six_lines_passes() => Run(status: true, lines: 6);
+  public void A_block_entity_of_six_lines_passes() =>
+    Run(status: true, lines: 6);
 
   private sealed class PrintsLines : BlockEntity
   {
