@@ -665,6 +665,7 @@ static ExpandedLib.Blocks.ControlHit.Body.get -> ExpandedLib.Blocks.ControlHit
 static ExpandedLib.Blocks.ControlHit.LookedAt(Vintagestory.API.Common.Block! principal, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! principalPos, Vintagestory.API.Common.IPlayer? player) -> ExpandedLib.Blocks.ControlHit
 static ExpandedLib.Blocks.ControlHit.Of(Vintagestory.API.Common.Block! principal, Vintagestory.API.Common.BlockEntity? entity, Vintagestory.API.Common.BlockSelection! sel) -> ExpandedLib.Blocks.ControlHit
 static ExpandedLib.Blocks.ControlOutline.Boxes(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! hitPos, string? hitId) -> Vintagestory.API.MathTools.Cuboidf![]?
+static ExpandedLib.Blocks.ControlOutline.Boxes(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! hitPos, string? hitId, int hitIndex) -> Vintagestory.API.MathTools.Cuboidf![]?
 static ExpandedLib.Blocks.ControlOutline.Render(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.ICoreAPI! api, Vintagestory.API.Common.BlockSelection! sel, Vintagestory.GameContent.RenderBoxDelegate! render) -> void
 static ExpandedLib.Catalogues.CraftSequenceLoader.Load(System.Collections.Generic.IEnumerable<(string! Source, string! Json)>! files, ExpandedLib.Catalogues.CraftSequenceRegistry? registry = null) -> System.Collections.Generic.List<string!>!
 static ExpandedLib.Catalogues.CraftSequenceLoader.Load(Vintagestory.API.Common.ICoreAPI! api) -> ExpandedLib.Catalogues.CatalogueLoadReport!
