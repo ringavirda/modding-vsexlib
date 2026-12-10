@@ -51,6 +51,9 @@ internal sealed class RecorderCaps
   /// <summary>Cell rows of the <c>blocks</c> entries.</summary>
   public Budget Blocks { get; } = new(256, 20000);
 
+  /// <summary>Cell rows of the <c>nearby</c> entries.</summary>
+  public Budget Nearby { get; } = new(64, 5000);
+
   /// <summary>Path changes of the <c>tree</c> entries.</summary>
   public Budget Trees { get; } = new(64, 10000);
 
@@ -69,6 +72,7 @@ internal sealed class RecorderCaps
   {
     if (
       Blocks.Dropped
+        + Nearby.Dropped
         + Trees.Dropped
         + Items.Dropped
         + Networks.Dropped
@@ -79,6 +83,7 @@ internal sealed class RecorderCaps
     return new JObject
     {
       ["blocks"] = Blocks.Dropped,
+      ["nearby"] = Nearby.Dropped,
       ["tree"] = Trees.Dropped,
       ["items"] = Items.Dropped,
       ["networks"] = Networks.Dropped,
