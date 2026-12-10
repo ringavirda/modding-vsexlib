@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Networks;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using NSubstitute.Core;
@@ -469,6 +470,7 @@ public sealed partial class TestWorld {
       );
     var power = new MechanicalPowerMod();
     loader.Register(power);
+    loader.Register(new BlockNetworkModSystem());
     foreach (
       RecipeRegistrySystem recipes in Mods.Systems.OfType<RecipeRegistrySystem>()
     )
