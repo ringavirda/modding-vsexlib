@@ -4,6 +4,7 @@ using ExpandedLib.Helpers;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
+using Vintagestory.API.Util;
 
 namespace ExpandedLib.Structures;
 
@@ -66,6 +67,48 @@ public sealed class MultiblockFacings {
 
     string? rotated = RotateSegments(code.Path, segments, angle);
     return rotated == null ? code : new AssetLocation(code.Domain, rotated);
+  }
+
+  /// <summary>
+  /// The side letter (<c>n</c>, <c>e</c>, <c>s</c> or <c>w</c>) the oriented part <paramref name="code"/> faces once
+  /// the structure is turned to <paramref name="angle"/>: its first orientation segment, rotated. Null when the code
+  /// is not oriented or that segment is not a horizontal side.
+  /// </summary>
+  internal string? SideOf(AssetLocation code, int angle) {
+    if (!_segmentOf.TryGetValue(code.ToString(), out int[]? segments))
+      return null;
+
+    var segmented = new ExOrientation.SegmentedCode(code.Path);
+    if (!segmented.InRange(segments[0]))
+      return null;
+    string side = ExOrientation.RotateOrientationToken(
+      segmented[segments[0]],
+      angle
+    );
+    return ExOrientation.IsHorizontalSideWord(side)
+      ? ExOrientation.SideFromAngle(
+        ExOrientation.AngleFromSide(side),
+        asLetter: true
+      )
+      : null;
+  }
+
+  /// <summary>
+  /// Whether <paramref name="actual"/> is the oriented part <paramref name="code"/> at a structure angle other than
+  /// <paramref name="angle"/>: it matches the code turned a quarter, half or three quarters further, and not the code
+  /// as <paramref name="angle"/> wants it.
+  /// </summary>
+  internal bool IsTurned(AssetLocation code, int angle, AssetLocation actual) {
+    if (_segmentOf.Count == 0)
+      return false;
+
+    AssetLocation wanted = Rotate(code, angle);
+    for (int turn = 90; turn < 360; turn += 90) {
+      AssetLocation other = Rotate(code, angle + turn);
+      if (!other.Equals(wanted) && WildcardUtil.Match(other, actual))
+        return true;
+    }
+    return false;
   }
 
   /// <summary>
