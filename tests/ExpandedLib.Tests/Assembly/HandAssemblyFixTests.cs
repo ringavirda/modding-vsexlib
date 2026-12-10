@@ -50,16 +50,17 @@ public class HandAssemblyFixTests {
     scene.AssertNothingTaken(10);
   }
 
-  // Fails when the part's reason is given for a placement that arms had already ruled out.
+  // Fails when a placement the arms ruled out gives the part's reason, or none.
   [Fact]
-  public void A_part_that_would_refuse_a_placement_the_arms_ruled_out_gives_not_offered() {
+  public void A_part_that_would_refuse_a_placement_the_arms_ruled_out_gives_the_arms_reason() {
     var scene = Scene.Standing(["we"], refusing: "we", refusalCode: "wall");
     scene.Pipe(North, "ns");
     scene.Bolts(10);
 
     AssemblyResult? result = scene.Fix("we", North, BlockFacing.SOUTH);
 
-    Assert.Equal(HandAssemblyServer.NotOffered, result!.Code);
+    Assert.Equal("exlib-handassembly-noanchor", result!.Code);
+    Assert.Single(result.Args);
     scene.AssertNothingTaken(10);
   }
 
@@ -748,6 +749,25 @@ public class HandAssemblyFixTests {
       var record = new BEBehaviorAssembled(entity) { Fixed = true };
       entity.Behaviors.Add(record);
       record.SetCap(capFace, new ItemStack(CapItem), null);
+      _world.Place(pos, block, entity);
+      return record;
+    }
+
+    public BEBehaviorAssembled FixedPipe(
+      BlockPos pos,
+      string token,
+      string spec = SpecJson
+    ) {
+      Block block = TestBlocks.Configure(
+        new AsmPipe(token, [token], null, null),
+        $"test:fixed-{token}",
+        _nextId++,
+        ("orientation", token)
+      );
+      block.Attributes = new JsonObject(JToken.Parse(spec));
+      var entity = new BlockEntityAssembled();
+      var record = new BEBehaviorAssembled(entity) { Fixed = true };
+      entity.Behaviors.Add(record);
       _world.Place(pos, block, entity);
       return record;
     }

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Blocks;
+using ExpandedLib.Helpers;
+using ExpandedLib.Networks;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
@@ -145,6 +147,47 @@ public sealed class ExOrientableRig {
     );
     return rig;
   }
+
+  /// <summary>A <see cref="PortedBlock"/> in the four sides with no footprint, opted in to the shape preview.</summary>
+  public static ExOrientableRig PortedMegablock() {
+    var attributes = new JsonObject(
+      Newtonsoft.Json.Linq.JToken.Parse("""{"fillerOffsets":[]}""")
+    );
+    ExOrientableRig rig = WithVariants(
+      "exlib:ported",
+      "side",
+      ["n", "e", "s", "w"],
+      newBlock: () => new PortedBlock { Attributes = attributes }
+    );
+    rig.World.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    return rig;
+  }
+
+  /// <summary>An opted-in megablock that is a "test" network member with a connector on the face its side names
+  /// and the face opposite.</summary>
+  private sealed class PortedBlock : BlockFilledMegastructure, INetworkMember {
+    public override bool PreviewsPlacedShape => true;
+
+    public string NetworkType => "test";
+
+    public bool HasConnectorAt(
+      IBlockAccessor world,
+      BlockPos pos,
+      BlockFacing face
+    ) {
+      BlockFacing? port = ExOrientation.FacingFromSide(Variant["side"]);
+      return face == port || face == port?.Opposite;
+    }
+  }
+
+  /// <summary>The held block of the rig.</summary>
+  public Block Held => _placer;
 
   /// <summary>A <see cref="TurningMegablock"/> in the four sides declaring <c>ExOrientable</c> in network mode,
   /// whose own placement turns it; <see cref="PlaceLooking"/> places through the block's
@@ -324,6 +367,32 @@ public sealed class ExOrientableRig {
     );
   }
 
+  /// <summary>What the held block's shape preview draws with the player looking <paramref name="lookDirection"/>
+  /// at <paramref name="at"/> (<see cref="Pos"/> when null) on <paramref name="selectedFace"/>, as
+  /// <see cref="PlaceLooking"/> aims.</summary>
+  internal ShapeAim? ShapeAimLooking(
+    string lookDirection,
+    string selectedFace = "up",
+    BlockPos? at = null
+  ) {
+    BlockFacing look = BlockFacing.FromCode(lookDirection)!;
+    IPlayer player = PlayerAt(
+      Pos.X + 0.5 - (look.Normali.X * 5),
+      Pos.Y + 0.5 - (look.Normali.Y * 5),
+      Pos.Z + 0.5 - (look.Normali.Z * 5)
+    );
+    return CollectibleBehaviorMegablockPreview.Aim(
+      World.World,
+      _placer,
+      player,
+      new BlockSelection {
+        Position = (at ?? Pos).Copy(),
+        Face = BlockFacing.FromCode(selectedFace)!,
+        HitPosition = new Vec3d(0.5, 0.5, 0.5),
+      }
+    );
+  }
+
   /// <summary>What the held block's preview depends on beyond the aimed cell, with the player looking
   /// <paramref name="lookDirection"/> at <see cref="Pos"/>'s <paramref name="selectedFace"/>.</summary>
   public string AimKeyLooking(string lookDirection, string selectedFace = "up") {
@@ -389,11 +458,15 @@ public sealed class ExOrientableRig {
 
   #region Wiring
 
+  /// <summary>Whether the aiming player holds Shift in the aims the rig makes.</summary>
+  public bool Sneaking { get; set; }
+
   private IPlayer PlayerAt(double x, double y, double z) {
     TestPlayer player = World.Player();
     player.Entity.Pos.SetPos(x, y, z);
     // Zeroed, not the real ~1.7 m: eye height tilts only the vertical component.
     player.Entity.LocalEyePos = new Vec3d(0, 0, 0);
+    player.Entity.Controls.ShiftKey = Sneaking;
     return player.Player;
   }
 

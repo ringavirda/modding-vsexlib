@@ -1,7 +1,13 @@
 using System;
+using System.Linq;
 using ExpandedLib.Assembling;
+using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
+using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -60,6 +66,18 @@ public class HandAssemblyClientTests {
   }
 
   #endregion
+
+  // Fails when a packed code is looked up whole, so the line is keyed on the code with its arguments in it.
+  [Fact]
+  public void A_packed_failure_code_is_split_into_its_key_and_arguments() {
+    (string key, object[] args) = HandAssemblyClient.Failure(
+      "iiex-shaft-supports|1|2",
+      ["x"]
+    );
+
+    Assert.Equal("iiex-shaft-supports", key);
+    Assert.Equal(["1", "2", "x"], args);
+  }
 
   #region Stepping
 
@@ -122,6 +140,139 @@ public class HandAssemblyClientTests {
     Assert.Null(stepper.Step());
     Assert.Null(stepper.Shown);
   }
+
+  #endregion
+
+  #region The ghost's mesh and stage
+
+  // Fails when the ghost is drawn at an earlier stage or order than vanilla's after-OIT renderers.
+  [Fact]
+  public void Ghost_DrawsAfterOitAndAfterVanillasUsers() {
+    Assert.Equal(EnumRenderStage.AfterOIT, HandAssemblyClient.Stage);
+    Assert.True(HandAssemblyClient.Order > 0.7);
+  }
+
+#if GAME_GE_1_22
+  private const string BarJson =
+    "{\"textures\":{\"all\":\"t:block/x\"},\"elements\":[{\"name\":\"bar\",\"from\":[7,0,0],\"to\":[9,2,16],"
+    + "\"faces\":{\"north\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]},"
+    + "\"south\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]},"
+    + "\"east\":{\"texture\":\"#all\",\"uv\":[0,0,16,2]},"
+    + "\"west\":{\"texture\":\"#all\",\"uv\":[0,0,16,2]},"
+    + "\"up\":{\"texture\":\"#all\",\"uv\":[0,0,2,16]},"
+    + "\"down\":{\"texture\":\"#all\",\"uv\":[0,0,2,16]}}}]}";
+
+  private static (ITesselatorAPI, Block) Bar(bool withInventoryShape)
+  {
+    ITesselatorAPI tesselator = DrawTesselator.OfShapeJson(BarJson);
+    var block = new Block
+    {
+      Code = new AssetLocation("t:bar-east"),
+      Shape = new CompositeShape
+      {
+        Base = new AssetLocation("t:block/bar"),
+        rotateY = 90,
+      },
+    };
+    if (withInventoryShape)
+      block.ShapeInventory = new CompositeShape
+      {
+        Base = new AssetLocation("t:block/bar"),
+      };
+    return (tesselator, block);
+  }
+
+  private static (float X, float Z) Extent(MeshData mesh)
+  {
+    float[] xyz = mesh.xyz.Take(mesh.VerticesCount * 3).ToArray();
+    float[] xs = xyz.Where((_, i) => i % 3 == 0).ToArray();
+    float[] zs = xyz.Where((_, i) => i % 3 == 2).ToArray();
+    return (xs.Max() - xs.Min(), zs.Max() - zs.Min());
+  }
+
+  // Fails when the ghost tessellates the inventory shape, which no variant rotates, instead of the world's shape.
+  [Fact]
+  public void GhostMesh_FollowsTheVariantRotationDespiteAnInventoryShape()
+  {
+    (ITesselatorAPI tesselator, Block block) = Bar(true);
+
+    (float x, float z) = Extent(
+      HandAssemblyClient.GhostMesh(tesselator, block)
+    );
+
+    Assert.True(x > z, $"x extent {x}, z extent {z}");
+  }
+
+  // Fails when the ghost loses the variant rotation on a block with no inventory shape.
+  [Fact]
+  public void GhostMesh_FollowsTheVariantRotationWithNoInventoryShape()
+  {
+    (ITesselatorAPI tesselator, Block block) = Bar(false);
+
+    (float x, float z) = Extent(
+      HandAssemblyClient.GhostMesh(tesselator, block)
+    );
+
+    Assert.True(x > z, $"x extent {x}, z extent {z}");
+  }
+
+  private static string Cube(string name, int x) =>
+    "{\"name\":\""
+    + name
+    + "\",\"from\":["
+    + x
+    + ",0,0],\"to\":["
+    + (x + 2)
+    + ",2,2],"
+    + "\"faces\":{\"north\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]},"
+    + "\"up\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]}}}";
+
+  private static (ITesselatorAPI, Block) Staged()
+  {
+    ITesselatorAPI tesselator = DrawTesselator.OfShapeJson(
+      "{\"textures\":{\"all\":\"t:block/x\"},\"elements\":["
+        + Cube("frame", 0)
+        + ","
+        + Cube("hat", 8)
+        + "]}"
+    );
+    var block = new Block
+    {
+      Code = new AssetLocation("t:staged-north"),
+      Shape = new CompositeShape
+      {
+        Base = new AssetLocation("t:block/staged"),
+        SelectiveElements = ["frame/*"],
+      },
+      BlockEntityBehaviors =
+      [
+        new BlockEntityBehaviorType
+        {
+          Name = nameof(ExRightClickConstructable),
+          properties = new JsonObject(
+            JToken.Parse(
+              "{\"stages\":[{\"addElements\":[\"frame\"]},{\"addElements\":[\"hat\"]}]}"
+            )
+          ),
+        },
+      ],
+    };
+    return (tesselator, block);
+  }
+
+  // Fails when the ghost of a staged block tessellates the block's own shape, the first stage's elements.
+  [Fact]
+  public void GhostMesh_OfAStagedBlockDrawsEveryStage()
+  {
+    (ITesselatorAPI tesselator, Block block) = Staged();
+
+    MeshData ghost = HandAssemblyClient.GhostMesh(tesselator, block);
+    tesselator.TesselateBlock(block, out MeshData first);
+
+    Assert.Equal(8, first.VerticesCount);
+    Assert.Equal(16, ghost.VerticesCount);
+  }
+#endif
 
   #endregion
 
@@ -288,6 +439,59 @@ public class HandAssemblyClientTests {
         > helpTop
     );
     Assert.True(-HandAssemblyHudDialog.BottomOffset(helpLines) > helpTop);
+  }
+
+  #endregion
+
+  // Fails when GhostModel ignores the frame.
+  [Fact]
+  public void The_ghost_stands_on_the_face_its_frame_names() {
+    float[] m = HandAssemblyClient.GhostModel(
+      3,
+      -2,
+      5,
+      ExCellFrames.Turn(BlockFacing.SOUTH, BlockFacing.EAST)
+    );
+
+    Assert.Equal(1 + 3, m[0] * 0.5 + m[4] * 0.5 + m[8] * 1 + m[12], 4);
+    Assert.Equal(0.5 - 2, m[1] * 0.5 + m[5] * 0.5 + m[9] * 1 + m[13], 4);
+    Assert.Equal(0.5 + 5, m[2] * 0.5 + m[6] * 0.5 + m[10] * 1 + m[14], 4);
+  }
+
+  // Fails when a ghost given no frame is still turned by a default one.
+  [Fact]
+  public void A_ghost_with_no_frame_is_the_plain_translation() {
+    float[] m = HandAssemblyClient.GhostModel(3, -2, 5, null);
+
+    Assert.Equal(3.5, m[0] * 0.5 + m[4] * 0.5 + m[8] * 1 + m[12], 4);
+    Assert.Equal(-1.5, m[1] * 0.5 + m[5] * 0.5 + m[9] * 1 + m[13], 4);
+    Assert.Equal(6, m[2] * 0.5 + m[6] * 0.5 + m[10] * 1 + m[14], 4);
+  }
+
+  #region The other lines
+
+  // Fails when OtherLine returns the first source's value unskipped, so a source without a line hides the next.
+  [Fact]
+  public void Hud_OtherLineIsTheFirstSourceWithALine() {
+    var system = new HandAssemblyModSystem();
+    Assert.Null(system.OtherLine());
+
+    system.AddLine(() => null);
+    system.AddLine(() => "a");
+    system.AddLine(() => "b");
+
+    Assert.Equal("a", system.OtherLine());
+  }
+
+  // Fails when RemoveLine does nothing, so a removed source still shows its line.
+  [Fact]
+  public void Hud_RemovedSourceShowsNoLine() {
+    var system = new HandAssemblyModSystem();
+    Func<string?> source = () => "a";
+    system.AddLine(source);
+    system.RemoveLine(source);
+
+    Assert.Null(system.OtherLine());
   }
 
   #endregion

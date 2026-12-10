@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Blocks;
@@ -254,16 +255,62 @@ public class StructureBreaksTests
       {
         world.RegisterItem("game:stick");
         world.RegisterItem("test:chisel");
-        world.RegisterItem("test:file");
       },
       Mega("tooled")
         .EntityClass("test-plain")
         .Construction(c =>
           c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.Tool("test:chisel").Require("game:stick", 2))
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.Equal(4 * (1 + TwoCells.Length), result.Breaks);
+  }
+
+  // Fails when a chisel stage is paid with no hammer in the off hand, which the stage refuses.
+  [Fact]
+  public void A_chisel_stage_is_paid_with_a_hammer_in_the_off_hand()
+  {
+    StructureBreaks.Result result = Run(
+      world =>
+      {
+        world.RegisterItem("game:stick");
+        world.RegisterItem("test:chisel").Tool = EnumTool.Chisel;
+        Item hammer = world.RegisterItem("test:hammer");
+        hammer.Tool = EnumTool.Hammer;
+        hammer.StorageFlags |= EnumItemStorageFlags.Offhand;
+      },
+      Mega("chiseled")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.Tool("test:chisel").Require("game:stick", 2))
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.Equal(4 * (1 + TwoCells.Length), result.Breaks);
+  }
+
+  // Fails when a stage's declared off-hand tool is not held, which the stage refuses.
+  [Fact]
+  public void A_stage_with_an_off_hand_tool_is_paid_holding_it()
+  {
+    StructureBreaks.Result result = Run(
+      world =>
+      {
+        world.RegisterItem("game:stick");
+        world.RegisterItem("test:saw");
+        world.RegisterItem("test:vise").StorageFlags |=
+          EnumItemStorageFlags.Offhand;
+      },
+      Mega("offhanded")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
             .Stage(s =>
-              s.Tool("test:chisel", 2)
-                .Tool("test:file", 3)
-                .Require("game:stick", 2)
+              s.Tool("test:saw", "test:vise").Require("game:stick", 2)
             )
         )
     );
@@ -426,6 +473,109 @@ public class StructureBreaksTests
     Assert.Equal((1 + 3) * (1 + TwoCells.Length), result.Breaks);
     Assert.Equal(
       "game:plank-oak x2, game:stick x1",
+      string.Join(
+        ", ",
+        result
+          .Spawned.Single(s =>
+            s.Stage == 1
+            && s.Cell == -1
+            && s.Paid == StructureBreaks.Payment.Survival
+          )
+          .Stacks.Select(s => $"{s.Collectible.Code} x{s.StackSize}")
+          .Where(s => !s.StartsWith("test:", StringComparison.Ordinal))
+          .Order(StringComparer.Ordinal)
+      )
+    );
+  }
+
+  // Fails when Offers sends an any-of code to Held, pays one alternative at every stage, or the
+  // refund expects other than the code the construction stored.
+  [Fact]
+  public void An_any_of_ingredient_is_paid_in_the_next_code_the_world_holds_and_refunded_as_stored()
+  {
+    StructureBreaks.Result result = Run(
+      world =>
+      {
+        world.RegisterItem("game:flint");
+        world.RegisterItem("game:stick");
+      },
+      Mega("anyof")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s =>
+              s.RequireAnyOf(["game:flint", "game:stick"], 2, storeAs: "first")
+            )
+            .Stage(s =>
+              s.RequireAnyOf(["game:flint", "game:stick"], 3, storeAs: "second")
+            )
+        )
+    );
+
+    Assert.True(result.Failures.Count == 0, string.Join("\n", result.Failures));
+    Assert.Equal(
+      "game:flint x2, game:stick x1, game:stick x3",
+      string.Join(
+        ", ",
+        result
+          .Spawned.Single(s =>
+            s.Stage == 2
+            && s.Cell == -1
+            && s.Paid == StructureBreaks.Payment.Survival
+          )
+          .Stacks.Select(s => $"{s.Collectible.Code} x{s.StackSize}")
+          .Where(s => !s.StartsWith("test:", StringComparison.Ordinal))
+          .Order(StringComparer.Ordinal)
+      )
+    );
+  }
+
+  // Fails when Offers stands in an alternative that is no whole code, or offers an any-of code
+  // nothing the world holds matches, instead of failing the stage as one that cannot be stood up.
+  [Fact]
+  public void An_any_of_ingredient_naming_no_whole_code_the_world_holds_cannot_be_stood_up()
+  {
+    StructureBreaks.Result result = Run(
+      Mega("anyofnone")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.RequireAnyOf(["game:nothingheld-*"], 1))
+        )
+    );
+
+    Assert.Contains(
+      result.Failures,
+      f =>
+        f.Contains("could not be stood up")
+        && f.Contains("and the world holds none of it")
+    );
+  }
+
+  // Fails when Offers reads an any-of code only against what the world already holds, so a
+  // stage naming a whole code nothing has registered cannot be stood up.
+  [Fact]
+  public void An_any_of_ingredient_the_world_lacks_is_paid_in_its_whole_alternative()
+  {
+    StructureBreaks.Result result = Run(
+      Mega("anyofwhole")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s =>
+              s.RequireAnyOf(
+                ["game:firebrick", "game:refractory-tier*"],
+                2,
+                storeAs: "brick"
+              )
+            )
+        )
+    );
+
+    Assert.True(result.Failures.Count == 0, string.Join("\n", result.Failures));
+    Assert.Equal((1 + 3) * (1 + TwoCells.Length), result.Breaks);
+    Assert.Equal(
+      "game:firebrick x2, game:stick x1",
       string.Join(
         ", ",
         result
@@ -647,6 +797,34 @@ public class StructureBreaksTests
     );
 
     Assert.Empty(result.Failures);
+  }
+
+  // Fails when the offer stores the paid variant under storeWildCard instead of storeAs: the next
+  // stage's {brick} is never filled.
+  [Fact]
+  [PlantedDefect(typeof(StructureBreaks), nameof(StructureBreaks.Run))]
+  public void A_storeAs_stage_is_paid_under_its_stored_key_and_refuses_two_variants()
+  {
+    StructureBreaks.Result result = Run(
+      Mega("bricks")
+        .EntityClass("test-plain")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s =>
+              s.Require(
+                "game:burnedbrick-*",
+                2,
+                storeWildCard: "type",
+                allowedVariants: ["fire", "red"],
+                storeAs: "brick"
+              )
+            )
+            .Stage(s => s.Require("game:burnedbrick-{brick}", 2))
+        )
+    );
+
+    Assert.Empty(result.Failures);
+    Assert.True(result.Breaks > 0);
   }
 
   // Fails when a keyed stage with no allowedVariants stops being reported as not stood up.
@@ -1033,6 +1211,106 @@ public class StructureBreaksTests
     Assert.Empty(result.Failures);
     Assert.Equal(TwoCells.Length, RecordsBreakers.Checked);
     Assert.Equal(0, RecordsBreakers.Reachable);
+  }
+
+  private static readonly Cuboidf Slab = new(0f, 0f, 0f, 1f, 0.25f, 1f);
+
+  // A cell whose box stands at stage 0 and from stage 2, and at none between; with whole, it stands
+  // at every stage.
+  private static CellBoxes Gapped(bool whole) =>
+    whole
+      ? new CellBoxes([Slab])
+      : new CellBoxes([Slab, Slab.Clone()])
+      {
+        CollisionStages = [new StageSpan(0, 1), new StageSpan(2, int.MaxValue)],
+      };
+
+  private static ExBlockDef Gapped(
+    CellBoxes own,
+    CellBoxes first,
+    CellBoxes second,
+    string code = "gapped"
+  ) =>
+    ExBlockDef
+      .Create("test", code)
+      .Class("ExFilledMegastructure")
+      .FillerOffsets(
+        TwoCells.WithBoxes(
+          new Dictionary<(int X, int Y, int Z), CellBoxes>
+          {
+            [(-1, 0, 0)] = first,
+            [(1, 0, 0)] = second,
+          }
+        )
+      )
+      .PrincipalCell(own)
+      .EntityClass("test-plain")
+      .Construction(c =>
+        c.Stage(s => s.Require("game:stick", 1))
+          .Stage(s => s.RequireMetalPlate("test", 2))
+          .Stage(s => s.Require("game:plank-oak", 3))
+      );
+
+  // Fails when a stage at which no cell composes a selection box is broken anyway instead of
+  // failing, naming the stage.
+  [Fact]
+  public void A_stage_at_which_no_cell_has_a_selection_box_fails_naming_it()
+  {
+    StructureBreaks.Result result = Run(
+      Gapped(Gapped(false), Gapped(false), Gapped(false))
+    );
+
+    string[] failures =
+    [
+      .. result.Failures.Where(f => f.Contains("no cell with a selection box")),
+    ];
+    Assert.Equal(3, failures.Length);
+    Assert.All(failures, f => Assert.Contains("at stage 1", f));
+    Assert.Equal(failures.Length, result.Failures.Count);
+  }
+
+  // Fails when a cell with no selection box at the stage is broken from, which a player cannot do.
+  [Fact]
+  public void A_cell_with_no_selection_box_at_the_stage_is_not_broken_from()
+  {
+    StructureBreaks.Result result = Run(
+      Gapped(Gapped(true), Gapped(true), Gapped(false))
+    );
+
+    Assert.Empty(result.Failures);
+    int skipped = 3;
+    Assert.Equal(
+      ThreeStageBreaks * (1 + TwoCells.Length) - skipped,
+      result.Breaks
+    );
+  }
+
+  // Fails when a principal-only run skips a break because the principal has no selection box at the
+  // stage, instead of breaking from a cell that has one.
+  [Fact]
+  public void A_principal_only_run_breaks_from_a_filler_when_the_principal_does_not_select()
+  {
+    ExBlockDef late = Gapped(
+        new CellBoxes([Slab], [Slab.Clone()])
+        {
+          SelectionStages = [new StageSpan(1, int.MaxValue)],
+        },
+        Gapped(true),
+        Gapped(true)
+      )
+      .VariantGroup("side", "n", "e");
+
+    StructureBreaks.Result result = Sampled(BreakSample.Reduced, late);
+
+    Assert.Empty(result.Failures);
+    int?[] stages =
+    [
+      .. result
+        .Spawned.Where(s => s.Code.EndsWith("-e"))
+        .Select(s => s.Stage)
+        .Order(),
+    ];
+    Assert.Equal([0, 2], stages);
   }
 
   private sealed class GrowsFillers : BlockFilledMegastructure

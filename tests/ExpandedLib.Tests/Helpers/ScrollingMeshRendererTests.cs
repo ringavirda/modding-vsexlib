@@ -63,6 +63,22 @@ public class ScrollingMeshRendererTests {
     Assert.Equal([0f, -0.25f, 2f, 0f], uv);
   }
 
+  // Fails when the UV-only mesh carries another array, which UpdateMesh would upload as well each frame.
+  [Fact]
+  public void UvOnly_CarriesTheUvArrayAlone() {
+    MeshData mesh = Strip();
+
+    MeshData uvOnly = ScrollingMeshRenderer.UvOnly(mesh);
+
+    Assert.Same(mesh.Uv, uvOnly.Uv);
+    Assert.Equal(4, uvOnly.VerticesCount);
+    Assert.Null(uvOnly.xyz);
+    Assert.Null(uvOnly.Rgba);
+    Assert.Null(uvOnly.Indices);
+    Assert.Null(uvOnly.Normals);
+    Assert.Null(uvOnly.Flags);
+  }
+
   private static MeshData Strip() {
     MeshData mesh = new(4, 6);
     mesh.AddVertex(0f, 0f, 0f, 0f, 0f);
@@ -118,5 +134,47 @@ public class ScrollingMeshRendererTests {
         )
       );
     Assert.Equal(0f, renderer.Phase);
+  }
+
+  // A client whose shader was left glowing by the last drawer, with a texture, a camera and an uploaded mesh.
+  private static (
+    ICoreClientAPI Api,
+    IStandardShaderProgram Shader
+  ) GlowLeftOn() {
+    ICoreClientAPI api = Substitute.For<ICoreClientAPI>();
+    api.Render.GetOrLoadTexture(Arg.Any<AssetLocation>()).Returns(7);
+    api.Render.UploadMesh(Arg.Any<MeshData>())
+      .Returns(Substitute.For<MeshRef>());
+    api.World.Player.Entity.Returns(new EntityPlayer());
+    IStandardShaderProgram shader = api.Render.StandardShader;
+    shader.TempGlowMode = 1;
+    shader.ExtraGlow = 255;
+    shader.ClearReceivedCalls();
+    return (api, shader);
+  }
+
+  private static void AssertUnlit(IStandardShaderProgram shader) {
+    shader.Received().RgbaTint = ColorUtil.WhiteArgbVec;
+    shader.Received().TempGlowMode = 0;
+    shader.Received().ExtraGlow = 0;
+    shader.Received().RgbaGlowIn = Arg.Is<Vec4f>(v => v.W == 0f);
+  }
+
+  // Fails when a scrolling mesh draws with the glow a molten surface left on the shared shader (mutant: the four
+  // resets before RgbaLightIn removed).
+  [Fact]
+  public void OnRenderFrame_DrawsUnlitAfterAGlowingDrawer() {
+    var (api, shader) = GlowLeftOn();
+    var renderer = new ScrollingMeshRenderer(
+      api,
+      new BlockPos(0, 0, 0),
+      Strip(),
+      new AssetLocation("game:block/leather/plain"),
+      ScrollAxis.U
+    );
+
+    renderer.OnRenderFrame(0.25f, EnumRenderStage.Opaque);
+
+    AssertUnlit(shader);
   }
 }

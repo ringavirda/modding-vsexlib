@@ -5,6 +5,7 @@ using ExpandedLib.Catalogues;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -17,7 +18,9 @@ namespace ExpandedLib.Assembling;
 internal sealed class HandAssemblyControl {
   private const string TakeOffKey = "takeoff";
   private const string CapKey = "cap";
+  private const string KeyKey = "key";
   private const string FitKey = "fit";
+  private const string TakenKey = "taken";
 
   private readonly IClientNetworkChannel _channel;
   private readonly Action<string, string[]> _refuse;
@@ -34,7 +37,7 @@ internal sealed class HandAssemblyControl {
   private int _slot;
   private bool _pressed;
 
-  /// <param name="channel">Receives the <see cref="AssemblyFix"/>, <see cref="AssemblyTakeOff"/>, <see cref="AssemblyCap"/> or <see cref="AssemblyFit"/> a click sends.</param>
+  /// <param name="channel">Receives the <see cref="AssemblyFix"/>, <see cref="AssemblyTakeOff"/>, <see cref="AssemblyCap"/>, <see cref="AssemblyKey"/> or <see cref="AssemblyFit"/> a click sends.</param>
   /// <param name="refuse">Shows a refusal: the placement failure code and the arguments its line formats.</param>
   public HandAssemblyControl(
     IClientNetworkChannel channel,
@@ -53,36 +56,22 @@ internal sealed class HandAssemblyControl {
   /// <summary>The held part's assembly spec; null when no part is held.</summary>
   public HandAssemblySpec? Spec { get; private set; }
 
-  /// <summary>The HUD line of the fixed piece the wrench in the main hand is aimed at and would take off: what a survival take-off gives besides the piece, read from the records the block entities hold.</summary>
+  /// <summary>The fitted part the aim would take off; null when the aim is not on one.</summary>
+  internal HandFitRemoval? FitRemoval => _fitRemoval;
+
+  /// <summary>The HUD line of the fixed piece the wrench in the main hand is aimed at when its take-off keeps the fasteners back, read from the records the block entities hold.</summary>
   /// <param name="world">The world read.</param>
-  /// <param name="player">The local player; creative says nothing comes back.</param>
+  /// <param name="player">The local player.</param>
   /// <param name="get">Translates a lang key with its arguments; <c>Lang.Get</c> in the game.</param>
-  /// <returns>The line; null when no fixed piece is aimed with the wrench.</returns>
+  /// <returns>The line; null when no fixed piece is aimed with the wrench, when the aim is on a fitted part, or when the take-off keeps nothing back.</returns>
   public string? TakeOffLine(
     IWorldAccessor world,
     IPlayer? player,
     System.Func<string, object[], string> get
   ) {
-    if (_takeOff == null || player == null)
+    if (_takeOff == null || player == null || _fitRemoval != null)
       return null;
     IBlockAccessor accessor = world.BlockAccessor;
-    if (_fitRemoval is { Parts.Count: > 0 } removal) {
-      var returns = HandAssemblyServer.Grouped(removal.Parts.Skip(1)).ToList();
-      if (removal.Fasteners > 0 && _takeOffSpec != null)
-        returns.Add(
-          (
-            HandAssemblyServer.FastenerName(world, _takeOffSpec.Fastener),
-            removal.Fasteners
-          )
-        );
-      return HandAssemblyHud.TakeOffLine(
-        get,
-        removal.Parts[0].GetName(),
-        returns,
-        false,
-        HandAssemblyGate.IsCreative(player)
-      );
-    }
     (IReadOnlyList<ItemStack> stacks, bool anyFree) =
       HandAssemblyServer.TakeOffReturns(accessor, _takeOff);
     return HandAssemblyHud.TakeOffLine(
@@ -103,6 +92,15 @@ internal sealed class HandAssemblyControl {
   /// <summary>The aimed piece's assembly spec while a cap is aimed; null otherwise.</summary>
   public HandAssemblySpec? CapSpec { get; private set; }
 
+  /// <summary>The fixed piece a fastener held in the main hand is aimed at to key an open joint of; null otherwise.</summary>
+  public BlockPos? KeyAt { get; private set; }
+
+  /// <summary>The end of <see cref="KeyAt"/> the held fastener keys: the arm nearest the hit; null when no key is aimed.</summary>
+  public BlockFacing? KeyFace { get; private set; }
+
+  /// <summary>The aimed piece's assembly spec while a key is aimed; null otherwise.</summary>
+  public HandAssemblySpec? KeySpec { get; private set; }
+
   /// <summary>The placed block the item in the main hand is aimed at and fits onto; null otherwise.</summary>
   public BlockPos? FitAt { get; private set; }
 
@@ -115,13 +113,19 @@ internal sealed class HandAssemblyControl {
   /// <summary>The aimed block's assembly spec while a fit is aimed; null otherwise.</summary>
   public HandAssemblySpec? FitSpec { get; private set; }
 
+  /// <summary>The code the target refused the aimed fit with; null when no fit is aimed or the target accepts it. A refused fit sends nothing.</summary>
+  public string? FitRefusal { get; private set; }
+
   /// <summary>The refusal code of <see cref="CapFace"/> when the end takes no cap (capped, joined or closed); null when it does.</summary>
   public string? CapRefusal { get; private set; }
 
-  /// <summary>The refusal code of the aimed cell while a part is held: a cap standing in it, or the part's own reason when its refinement filtered every placement; null otherwise.</summary>
+  /// <summary>The refusal code of the aimed cell while a part is held: a cap standing in it, or the reason the filters gave when they dropped every placement (<see cref="HandAssemblyCandidates.EmptyRefusal"/>); null otherwise.</summary>
   public string? Refusal { get; private set; }
 
-  /// <summary>Whether the tool or the fasteners for the shown placement, the aimed cap or the aimed fit are missing, or the aimed end takes no cap.</summary>
+  /// <summary>The filter that gave <see cref="Refusal"/>: <c>cap</c>, <c>part</c>, <c>arms</c> or <c>place</c>; null when there is no refusal.</summary>
+  public string? RefusalFilter { get; private set; }
+
+  /// <summary>Whether the tool or the fasteners for the shown placement, the aimed cap or the aimed fit are missing, the aimed end takes no cap, the aimed fit is refused, or the main hand lacks the tool the aimed fitted part comes off with.</summary>
   public bool Short { get; private set; }
 
   /// <summary>The shown placement's position in the offer, from 0.</summary>
@@ -154,13 +158,18 @@ internal sealed class HandAssemblyControl {
     CapFace = null;
     CapSpec = null;
     CapRefusal = null;
+    KeyAt = null;
+    KeyFace = null;
+    KeySpec = null;
     FitAt = null;
     FitBlock = null;
     FitSpec = null;
     FitCell = null;
+    FitRefusal = null;
     _fitRemoval = null;
     _takeOffSpec = null;
     Refusal = null;
+    RefusalFilter = null;
     _candidates = [];
     if (player?.Entity == null)
       return;
@@ -171,6 +180,12 @@ internal sealed class HandAssemblyControl {
     _slot = player.InventoryManager.ActiveHotbarSlotNumber;
 
     if (
+      selection != null
+      && !player.Entity.Controls.Sneak
+      && BlockStructureFiller.TakesHeld(world, player, selection.Position)
+    )
+      _target = TakenKey;
+    else if (
       main.Itemstack?.Block is { } part
       && HandAssemblySpec.Of(part) is { } spec
     ) {
@@ -185,18 +200,24 @@ internal sealed class HandAssemblyControl {
           part
         );
         _target = $"{target.Cell}|{target.Anchor.Code}";
-        if (HandAssemblyCaps.InTheWay(accessor, target.Cell) != null)
+        if (HandAssemblyCaps.InTheWay(accessor, target.Cell) != null) {
           Refusal = HandAssemblyServer.CapInWay;
-        else if (_candidates.Count == 0)
-          Refusal = HandAssemblyCandidates.EmptyRefusal(
+          RefusalFilter = "cap";
+        } else if (_candidates.Count == 0) {
+          var reason = HandAssemblyCandidates.EmptyReason(
             world,
             player,
             part,
             selection
           );
+          Refusal = reason?.Code;
+          RefusalFilter = reason?.Filter;
+        }
       }
     } else if (selection != null && AimCap(world, main, selection)) {
       _target = $"{CapKey}|{CapAt}|{CapFace!.Code}";
+    } else if (selection != null && AimKey(world, main, selection)) {
+      _target = $"{KeyKey}|{KeyAt}|{KeyFace!.Code}";
     } else if (selection != null && AimFit(world, main, selection)) {
       _target = $"{FitKey}|{FitAt}|{_hit.X:0.0}|{_hit.Y:0.0}|{_hit.Z:0.0}";
     } else if (selection != null && AimFitTakeOff(world, main, selection)) {
@@ -205,7 +226,7 @@ internal sealed class HandAssemblyControl {
     } else if (
         selection != null
         && HandAssemblySpec.Of(accessor.GetBlock(selection.Position)) is { } aimed
-        && HandAssemblyServer.HoldsTool(main, aimed.Tool)
+        && HandAssemblyServer.HoldsTool(main, aimed.TakeOffTool)
         && IsFixed(accessor, selection.Position)
       ) {
       _takeOff = selection.Position.Copy();
@@ -218,11 +239,17 @@ internal sealed class HandAssemblyControl {
     );
     Short =
       CapFace != null ? IsCapShort(player)
-      : FitAt != null ? IsFitShort(world, player)
+      : KeyAt != null ? IsKeyShort(player)
+      : FitAt != null ? FitRefusal != null || IsFitShort(world, player)
+      : _fitRemoval != null && _takeOffSpec != null
+        ? !HandAssemblyServer.HoldsTool(
+          main,
+          _fitRemoval.Tool ?? _takeOffSpec.TakeOffTool
+        )
       : Spec != null && Shown is { } shown && IsShort(player, shown);
   }
 
-  /// <summary>Takes a right-button press: the first of a press steps the shown placement, or with sneak sends the fix, take-off or cap; a repeat of the same press does nothing. A press without sneak on an aimed cap is not hand assembly's.</summary>
+  /// <summary>Takes a right-button press: the first of a press steps the shown placement, or with sneak sends the fix, take-off, cap or key; a repeat of the same press does nothing. A press without sneak on an aimed cap is not hand assembly's, nor is a press without sneak on a cell whose block or filler principal takes the held stack (<see cref="IFillerInteractionTarget.TakesHeldBlock"/>).</summary>
   /// <param name="world">The world read.</param>
   /// <param name="player">The local player.</param>
   /// <param name="selection">The block aimed at; null for none.</param>
@@ -244,7 +271,12 @@ internal sealed class HandAssemblyControl {
       else
         SendFix(world, player);
     } else if (FitAt != null) {
-      if (!sneak && !HandAssemblyGate.IsCreative(player)) {
+      if (FitRefusal != null) {
+        (string code, string[] args) = HandAssemblyServer.SplitFailure(
+          FitRefusal
+        );
+        _refuse(code, args);
+      } else if (!sneak && !HandAssemblyGate.IsCreative(player)) {
         if (
           !HandAssemblyServer.HoldsTool(
             player.Entity.LeftHandItemSlot,
@@ -256,10 +288,14 @@ internal sealed class HandAssemblyControl {
           return false;
       } else
         SendFit(world, player);
-    } else if (sneak && _takeOff != null)
+    } else if (sneak && _takeOff != null) {
+      if (_fitRemoval != null && Short)
+        return false;
       Send();
-    else if (sneak && CapFace != null)
+    } else if (sneak && CapFace != null)
       SendCap(world, player);
+    else if (sneak && KeyFace != null)
+      SendKey(world, player);
     else
       return false;
     _pressed = true;
@@ -305,6 +341,7 @@ internal sealed class HandAssemblyControl {
     ) {
       FitAt = pos.Copy();
       FitCell = cell;
+      FitRefusal = cell.Refusal;
       FitSpec = cellSpec;
       _fitCode = main.Itemstack.Collectible.Code.ToString();
       return true;
@@ -317,6 +354,7 @@ internal sealed class HandAssemblyControl {
       return false;
     FitAt = pos.Copy();
     FitBlock = aim.Result;
+    FitRefusal = aim.Refusal;
     FitSpec = spec;
     _fitCode = main.Itemstack.Collectible.Code.ToString();
     return true;
@@ -331,11 +369,10 @@ internal sealed class HandAssemblyControl {
     BlockPos pos = selection.Position;
     BlockPos principal = HandFitAim.PrincipalOf(accessor, pos);
     if (
-      accessor.GetBlock(principal) is not IHandFitCellTarget target
+      accessor.GetBlock(principal) is not IHandFitTakeOff target
       || HandAssemblySpec.Of(accessor.GetBlock(principal)) is not { } spec
       || target.FittedAt(accessor, principal, new HandFitPoint(pos, _hit))
         is not { } removal
-      || !HandAssemblyServer.HoldsTool(main, removal.Tool ?? spec.Tool)
     )
       return false;
     _takeOff = pos.Copy();
@@ -435,6 +472,71 @@ internal sealed class HandAssemblyControl {
     CapRefusal = HandAssemblyCaps.FitRefusal(world, node, pos, record, face);
     _capCode = main.Itemstack.Collectible.Code.ToString();
     return true;
+  }
+
+  private bool AimKey(
+    IWorldAccessor world,
+    ItemSlot main,
+    BlockSelection selection
+  ) {
+    IBlockAccessor accessor = world.BlockAccessor;
+    BlockPos pos = selection.Position;
+    if (
+      main.Itemstack?.Item == null
+      || accessor.GetBlock(pos) is not BlockNetworkNode node
+      || HandAssemblySpec.Of(node) is not { } spec
+      || !HandAssemblyServer.HoldsTool(main, spec.Fastener)
+      || BEBehaviorAssembled.At(accessor, pos) is not { Fixed: true }
+    )
+      return false;
+    Vec3d hit = selection.HitPosition ?? new Vec3d(0.5, 0.5, 0.5);
+    BlockFacing? face = HandAssemblyCaps.NearestArm(accessor, node, pos, hit);
+    if (
+      face == null
+      || HandAssemblyServer.JointFaces(accessor, pos).Contains(face)
+      || HandAssemblyCandidates.CrossingAt(accessor, pos, face, node)
+        != HandAssemblyCandidates.Crossing.Mates
+    )
+      return false;
+    KeyAt = pos.Copy();
+    KeyFace = face;
+    KeySpec = spec;
+    return true;
+  }
+
+  private bool IsKeyShort(IPlayer player) {
+    if (HandAssemblyGate.IsCreative(player))
+      return false;
+    HandAssemblySpec spec = KeySpec!;
+    return !HandAssemblyServer.HoldsTool(
+        player.Entity.LeftHandItemSlot,
+        spec.Tool
+      )
+      || ExCarried.Count(player, spec.Fastener) < spec.PerJoint;
+  }
+
+  private void SendKey(IWorldAccessor world, IPlayer player) {
+    if (Short) {
+      HandAssemblySpec spec = KeySpec!;
+      if (
+        !HandAssemblyServer.HoldsTool(player.Entity.LeftHandItemSlot, spec.Tool)
+      )
+        _refuse(
+          HandAssemblyServer.NeedsTool,
+          [HandAssemblyServer.ToolNoun(world, spec.Tool)]
+        );
+      else
+        _refuse(
+          HandAssemblyServer.NeedsFasteners,
+          [
+            spec.PerJoint.ToString(),
+            HandAssemblyServer.FastenerName(world, spec.Fastener),
+            ExCarried.Count(player, spec.Fastener).ToString(),
+          ]
+        );
+      return;
+    }
+    Send();
   }
 
   private void SendCap(IWorldAccessor world, IPlayer player) {
@@ -546,6 +648,18 @@ internal sealed class HandAssemblyControl {
           HitX = _hit.X,
           HitY = _hit.Y,
           HitZ = _hit.Z,
+        }
+      );
+      return;
+    }
+    if (KeyAt != null && KeyFace != null) {
+      _channel.SendPacket(
+        new AssemblyKey {
+          X = KeyAt.X,
+          Y = KeyAt.Y,
+          Z = KeyAt.Z,
+          Dimension = KeyAt.dimension,
+          Face = KeyFace.Index,
         }
       );
       return;

@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using ExpandedLib.Helpers;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Vintagestory.API.Client;
@@ -105,6 +106,52 @@ public class DrawnCellTests
     Assert.True(Assert.Single(cell.Meshes).FromBlock);
     Assert.Contains("all", cell.TextureKeys);
   }
+
+  [Fact]
+  public void A_second_shape_asking_a_key_the_block_does_not_declare_fails_the_draw()
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, "second-shape:plate");
+    entity.Block.Textures = Declaring("granite1");
+
+    var thrown = Assert.Throws<InvalidOperationException>(() => Draw(world));
+
+    Assert.Contains("draws texture key 'plate'", thrown.Message);
+  }
+
+  [Fact]
+  public void A_second_shape_asking_a_declared_key_draws()
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, "second-shape:plate");
+    entity.Block.Textures = Declaring("plate");
+
+    DrawnCell cell = Draw(world);
+
+    Assert.Null(cell.Threw);
+    Assert.Contains("plate", cell.TextureKeys);
+  }
+
+  [Fact]
+  public void A_key_only_the_blocks_own_shape_declares_is_declared()
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, "second-shape:stone", "keyed");
+    entity.Block.Textures = Declaring("granite1");
+
+    DrawnCell cell = Draw(world);
+
+    Assert.Null(cell.Threw);
+    Assert.Contains("stone", cell.TextureKeys);
+  }
+
+  private static Dictionary<string, CompositeTexture> Declaring(string key) =>
+    new()
+    {
+      [key] = new CompositeTexture(
+        new AssetLocation("game:block/stone/granite")
+      ),
+    };
 
   [Fact]
   public void Faces_set_and_not_resolved_draw_nothing()
@@ -314,6 +361,41 @@ public class DrawnCellTests
     Assert.Equal(0, cell.Indices);
   }
 
+  private static void PieceItem(TestWorld world)
+  {
+    Item item = world.RegisterItem("drawfix:piece");
+    item.Shape = new CompositeShape
+    {
+      Base = new AssetLocation("drawfix:oneface"),
+    };
+  }
+
+  // Fails when the pool takes a face on the item atlas, or the bare item tesselation answers on the block atlas.
+  [Fact]
+  public void An_item_mesh_on_the_item_atlas_requeues_the_chunk()
+  {
+    using var world = DrawWorld();
+    PieceItem(world);
+    Place(world, "item-atlas");
+
+    Assert.Throws<RetryTesselationException>(() => Draw(world));
+  }
+
+  // Fails when ExChunkMesh.OfItem tesselates the item with its own texture source.
+  [Fact]
+  public void An_item_mesh_from_ExChunkMesh_is_drawn()
+  {
+    using var world = DrawWorld();
+    PieceItem(world);
+    Place(world, "item-chunk");
+
+    DrawnCell cell = Draw(world);
+
+    Assert.True(cell.SkipsBlockMesh);
+    Assert.Equal(4, cell.Vertices);
+    Assert.Contains("all", cell.TextureKeys);
+  }
+
   [Fact]
   public void Drawing_with_the_switch_off_is_refused()
   {
@@ -355,6 +437,27 @@ public class DrawnCellTests
               .Rotate(new Vec3f(0, 0, 0), 0, GameMath.PIHALF, 0)
           );
           return true;
+        case var second when second.StartsWith("second-shape:"):
+          tessThreadTesselator.TesselateShape(
+            Block,
+            Slab(16, key: second["second-shape:".Length..]),
+            out MeshData drawn
+          );
+          mesher.AddMeshData(drawn);
+          return true;
+        case "item-atlas":
+          tessThreadTesselator.TesselateItem(Piece(), out MeshData bare);
+          mesher.AddMeshData(bare);
+          return true;
+        case "item-chunk":
+          mesher.AddMeshData(
+            ExChunkMesh.OfItem(
+              (ICoreClientAPI)Api,
+              tessThreadTesselator,
+              Piece()
+            )
+          );
+          return true;
         case "moved":
           float[] matrix = Mat4f.Create();
           Mat4f.Translate(matrix, matrix, 2, 0, 0);
@@ -364,6 +467,9 @@ public class DrawnCellTests
           return base.OnTesselation(mesher, tessThreadTesselator);
       }
     }
+
+    private Item Piece() =>
+      Api.World.GetItem(new AssetLocation("drawfix:piece"));
 
     private static MeshData Tesselate(ITesselatorAPI tess, Shape shape)
     {
@@ -376,7 +482,12 @@ public class DrawnCellTests
       return mesh;
     }
 
-    private static Shape Slab(double to, double from = 0, bool resolve = true)
+    private static Shape Slab(
+      double to,
+      double from = 0,
+      bool resolve = true,
+      string key = "all"
+    )
     {
       var element = new ShapeElement
       {
@@ -387,7 +498,7 @@ public class DrawnCellTests
         {
           ["up"] = new ShapeElementFace
           {
-            Texture = "#all",
+            Texture = "#" + key,
             Uv = [0, 0, 16, 16],
             Enabled = true,
           },

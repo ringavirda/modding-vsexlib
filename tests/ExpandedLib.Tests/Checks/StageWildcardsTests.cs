@@ -124,6 +124,28 @@ public class StageWildcardsTests {
 
   [Fact]
   [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_h_an_any_of_code_without_storeAs_is_reported() =>
+    Assert.Equal(
+      [
+        "plantedstages:rig stage 1 @(game:a-.*|game:b): (h) an any-of code without storeAs",
+      ],
+      Findings(
+        "[]",
+        """[{ "type": "item", "code": "@(game:a-.*|game:b)", "quantity": 1 }]"""
+      )
+    );
+
+  [Fact]
+  public void An_any_of_code_with_storeAs_is_no_wildcard_and_needs_no_seed() =>
+    Assert.Empty(
+      Findings(
+        "[]",
+        """[{ "type": "item", "code": "@(game:a-.*|game:b)", "quantity": 1, "storeAs": "pick" }]"""
+      )
+    );
+
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
   public void Rule_b_a_star_over_orientation_and_metal_is_reported() =>
     Assert.Equal(
       [
@@ -238,6 +260,101 @@ public class StageWildcardsTests {
       Findings(
         "[]",
         """[{ "type": "item", "code": "game:metalplate-*", "storeWildCard": "metal", "quantity": 2 }, { "type": "item", "code": "game:rod-{metal}", "quantity": 1 }]"""
+      )
+    );
+
+  // Fails when the stored key is read from storeWildCard: {plate} is then stored by no earlier stage.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_e_a_key_stored_through_storeAs_is_not_reported() =>
+    Assert.DoesNotContain(
+      Findings(
+        "[]",
+        """[{ "type": "item", "code": "game:metalplate-*", "storeWildCard": "metal", "storeAs": "plate", "allowedVariants": ["iron"], "quantity": 2 }]""",
+        """[{ "type": "item", "code": "game:nails-{plate}", "quantity": 1 }]"""
+      ),
+      f => f.Contains("(e)")
+    );
+
+  // Fails when the check ignores placedKeys: {metal} is then stored by no earlier paid stage.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_e_a_key_the_placement_stores_is_not_reported() {
+    ExBlockDef placed = ExBlockDef
+      .Create(Domain, "placedrig")
+      .EntityBehavior(
+        "ExRightClickConstructable",
+        new JObject {
+          ["placedKeys"] = new JArray("metal"),
+          ["stages"] = new JArray(
+            new JObject(),
+            new JObject {
+              ["requireStacks"] = JArray.Parse(
+                """[{ "type": "item", "code": "game:metalplate-{metal}", "quantity": 1 }]"""
+              ),
+            }
+          ),
+        }
+      );
+
+    Assert.Empty(
+      StageWildcardsCheck.Run(new StubSource([placed]), Domain).Errors
+    );
+  }
+
+  private static IReadOnlyList<string> PlacedFindings(string stage0) =>
+    StageWildcardsCheck
+      .Run(
+        new StubSource([
+          ExBlockDef
+            .Create(Domain, "placedbed")
+            .EntityBehavior(
+              "ExRightClickConstructable",
+              new JObject
+              {
+                ["placedKeys"] = new JArray("rock"),
+                ["stages"] = new JArray(
+                  new JObject { ["requireStacks"] = JArray.Parse(stage0) }
+                ),
+              }
+            ),
+        ]),
+        Domain
+      )
+      .Errors;
+
+  // Fails when rule (e) for stage 0 reads only stage 1's keys: {rock} is then stored by no earlier stage.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_e_a_stage_0_placeholder_the_placement_stores_is_not_reported() =>
+    Assert.Empty(
+      PlacedFindings(
+        """[{ "type": "block", "code": "game:sand-{rock}", "quantity": 1 }]"""
+      )
+    );
+
+  // Fails when rule (f) reads only stage 1's keys: stage 0 key rock is then reported.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_f_a_stage_0_key_the_placement_stores_is_not_reported() =>
+    Assert.Empty(
+      PlacedFindings(
+        """[{ "type": "block", "code": "game:sand-*", "storeWildCard": "rock", "allowedVariants": ["granite"], "quantity": 1 }]"""
+      )
+    );
+
+  // Fails when rule (b) reads storeAs: wood is no group of the pipe, so the report names no span.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_b_the_star_span_is_read_against_storeWildCard_not_storeAs() =>
+    Assert.Equal(
+      [
+        "plantedstages:rig stage 1 plantedstages:pipe-*: (b) * spans "
+          + "[metal, orientation], stores metal",
+      ],
+      Findings(
+        "[]",
+        """[{ "type": "block", "code": "plantedstages:pipe-*", "storeWildCard": "metal", "storeAs": "wood", "quantity": 2 }]"""
       )
     );
 

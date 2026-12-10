@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -10,11 +11,30 @@ using Vintagestory.Client.NoObf;
 
 namespace ExpandedLib.Testing;
 
-/// <summary>The texture source every draw-layer tesselation reads: it answers each key with the
-/// same rectangle and records the keys asked.</summary>
+/// <summary>The texture source every draw-layer tesselation reads: it answers each key with a
+/// rectangle of its own on its atlas, in the order the keys are first asked, and records the keys asked.</summary>
 internal sealed class DrawTextures : ITexPositionSource
 {
-  private readonly List<string> _keys = [];
+  /// <summary>The texture id of the stand-in block atlas, the only atlas a chunk's pools take.</summary>
+  internal const int BlockAtlasId = 1;
+
+  /// <summary>The texture id of the stand-in item atlas.</summary>
+  internal const int ItemAtlasId = 2;
+
+  private readonly List<string> _keys;
+  private readonly Dictionary<string, int> _slots;
+  private readonly int _atlasId;
+
+  internal DrawTextures(
+    int atlasId = BlockAtlasId,
+    List<string>? keys = null,
+    Dictionary<string, int>? slots = null
+  )
+  {
+    _atlasId = atlasId;
+    _keys = keys ?? [];
+    _slots = slots ?? [];
+  }
 
   public Size2i AtlasSize { get; } = new(256, 256);
 
@@ -22,20 +42,52 @@ internal sealed class DrawTextures : ITexPositionSource
 
   internal void Clear() => _keys.Clear();
 
+  internal void Record(string key) => _keys.Add(key);
+
+  /// <summary>An item-atlas source recording into this source's keys.</summary>
+  internal DrawTextures OnItemAtlas() => new(ItemAtlasId, _keys, _slots);
+
   public TextureAtlasPosition this[string textureCode]
   {
     get
     {
-      _keys.Add(textureCode);
+      Record(textureCode);
+      if (!_slots.TryGetValue(textureCode, out int slot))
+        _slots[textureCode] = slot = _slots.Count;
       return new TextureAtlasPosition
       {
-        x1 = 0,
+        x1 = slot / 256f,
         y1 = 0,
-        x2 = 1f / 16,
+        x2 = slot / 256f + 1f / 16,
         y2 = 1f / 16,
         atlasNumber = 0,
-        atlasTextureId = 1,
+        atlasTextureId = _atlasId,
       };
+    }
+  }
+}
+
+/// <summary>A collectible's texture source in the draw layer: answers like the <see cref="DrawTextures"/> it
+/// wraps, and records a key the collectible does not declare, which the game draws as a white face and logs as a
+/// missing mapping. A collectible declares the keys of its own textures, of the textures of its own shape (the game
+/// adds those to the collectible when it loads) and <c>all</c>; one declaring no textures at all is not checked, as a
+/// fixture that never loaded them.</summary>
+internal sealed class DeclaredTextures(
+  DrawTextures inner,
+  AssetLocation owner,
+  System.Func<string, bool>? declares,
+  List<string> undeclared
+) : ITexPositionSource
+{
+  public Size2i AtlasSize => inner.AtlasSize;
+
+  public TextureAtlasPosition this[string textureCode]
+  {
+    get
+    {
+      if (declares != null && !declares(textureCode))
+        undeclared.Add($"{owner} draws texture key '{textureCode}'");
+      return inner[textureCode];
     }
   }
 }
@@ -43,7 +95,8 @@ internal sealed class DrawTextures : ITexPositionSource
 /// <summary>The game's own <see cref="ShapeTesselator"/>, built with no client, behind the
 /// <see cref="ITesselatorAPI"/> a block entity's <c>OnTesselation</c> receives. A call that would
 /// build the game's texture source or voxelize a texture is answered with the draw layer's texture
-/// source or refused with <see cref="NotSupportedException"/>.</summary>
+/// source or refused with <see cref="NotSupportedException"/>. An item's own textures answer on the
+/// item atlas, as the game's item texture source does.</summary>
 internal sealed class DrawTesselator : ITesselatorAPI
 {
   private readonly ShapeTesselator _inner = new(null!, new(), new(), new());
@@ -53,19 +106,39 @@ internal sealed class DrawTesselator : ITesselatorAPI
     System.Func<AssetLocation, UnloadableShape?> shapeOf
   ) => _shapeOf = shapeOf;
 
+  /// <summary>A tesselator that answers every shape the blocks name with the one shape in
+  /// <paramref name="shapeJson"/>, read from the text.</summary>
+  internal static ITesselatorAPI OfShapeJson(string shapeJson)
+  {
+    var shape = Newtonsoft.Json.JsonConvert.DeserializeObject<UnloadableShape>(
+      shapeJson
+    )!;
+    shape.ResolveReferences(new RecordingLogger(), "draw tesselator shape");
+    shape.Loaded = true;
+    return new DrawTesselator(_ => shape);
+  }
+
   internal DrawTextures Textures { get; } = new();
 
+  /// <summary>One line per texture key a draw asked of a collectible that does not declare it.</summary>
+  internal List<string> Undeclared { get; } = [];
+
+  internal DrawTextures ItemTextures =>
+    _itemTextures ??= Textures.OnItemAtlas();
+
+  private DrawTextures? _itemTextures;
+
   public void TesselateBlock(Block block, out MeshData modeldata) =>
-    Composite("block", block.Code, block.Shape, out modeldata, Textures);
+    Composite("block", block.Code, block.Shape, out modeldata, Declared(block));
 
   public void TesselateItem(Item item, out MeshData modeldata) =>
-    Composite("item", item.Code, item.Shape, out modeldata, Textures);
+    Composite("item", item.Code, item.Shape, out modeldata, Declared(item));
 
   public void TesselateItem(
     Item item,
     CompositeShape forShape,
     out MeshData modeldata
-  ) => Composite("item", item.Code, forShape, out modeldata, Textures);
+  ) => Composite("item", item.Code, forShape, out modeldata, Declared(item));
 
   public void TesselateItem(
     Item item,
@@ -116,7 +189,7 @@ internal sealed class DrawTesselator : ITesselatorAPI
       "collectible shape",
       shape,
       out modeldata,
-      Textures,
+      Declared(textureSourceCollectible),
       meshRotationDeg,
       0,
       0,
@@ -193,19 +266,19 @@ internal sealed class DrawTesselator : ITesselatorAPI
     Block block,
     int altTextureNumber = 0,
     bool returnNullWhenMissing = false
-  ) => Textures;
+  ) => Declared(block);
 
   [Obsolete("Use GetTextureSource instead")]
   public ITexPositionSource GetTexSource(
     Block block,
     int altTextureNumber = 0,
     bool returnNullWhenMissing = false
-  ) => Textures;
+  ) => Declared(block);
 
   public ITexPositionSource GetTextureSource(
     Item item,
     bool returnNullWhenMissing = false
-  ) => Textures;
+  ) => Declared(item);
 
   public ITexPositionSource GetTextureSource(
     Entity entity,
@@ -213,6 +286,54 @@ internal sealed class DrawTesselator : ITesselatorAPI
     int altTextureNumber = 0,
     bool returnNullWhenMissing = false
   ) => Textures;
+
+  private ITexPositionSource Declared(CollectibleObject collectible)
+  {
+    (IDictionary<string, CompositeTexture>? own, AssetLocation code) =
+      collectible switch
+      {
+        Item item => (item.Textures, item.Code),
+        Block block => (block.Textures, block.Code),
+        _ => (null, collectible.Code),
+      };
+    DrawTextures atlas = collectible is Item ? ItemTextures : Textures;
+    if (own is not { Count: > 0 })
+      return new DeclaredTextures(atlas, code, null, Undeclared);
+    var shapes = new List<AssetLocation>();
+    foreach (
+      CompositeShape? shape in new[]
+      {
+        (collectible as Block)?.Shape ?? (collectible as Item)?.Shape,
+        (collectible as Block)?.ShapeInventory,
+      }
+    )
+      if (shape?.Base != null)
+      {
+        shapes.Add(shape.Base);
+        shapes.AddRange(shape.Overlays?.Select(o => o.Base) ?? []);
+      }
+    return new DeclaredTextures(
+      atlas,
+      code,
+      key =>
+        key == "all"
+        || own.ContainsKey(key)
+        || shapes.Any(s => ShapeDeclares(s, key)),
+      Undeclared
+    );
+  }
+
+  private bool ShapeDeclares(AssetLocation shape, string key)
+  {
+    try
+    {
+      return _shapeOf(shape)?.Textures?.ContainsKey(key) == true;
+    }
+    catch (FileNotFoundException)
+    {
+      return false;
+    }
+  }
 
   private void Composite(
     string type,

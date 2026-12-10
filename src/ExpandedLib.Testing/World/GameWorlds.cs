@@ -60,4 +60,16 @@ internal static class GameWorlds {
       return _world = world;
     }
   }
+
+  /// <summary>Disposes the held world and forgets its key and load generation, so the next
+  /// <see cref="Get"/> loads a new one. Does nothing when none is held. Takes the lock
+  /// <see cref="Get"/> takes.</summary>
+  internal static void Release() {
+    lock (Gate) {
+      _world?.Dispose();
+      _world = null;
+      _key = null;
+      _generation = 0;
+    }
+  }
 }

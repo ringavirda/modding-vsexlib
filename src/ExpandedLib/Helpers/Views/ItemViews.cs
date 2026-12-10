@@ -15,20 +15,22 @@ namespace ExpandedLib.Helpers;
 /// <summary>Computes the views of an item from its shape: the slot, third-person hand and ground transforms and
 /// the held clips of the kind its drawn box gives it, copied from the vanilla item that kind follows.</summary>
 public static class ItemViews {
-  /// <summary>Computes the views of <paramref name="collectible"/>. The kind is its declared
-  /// <c>attributes.itemViews.kind</c> or the one its drawn box gives; <c>attributes.itemViews.tip</c> names
-  /// the working end of an item as a sign and an axis letter ("+y"); a tipped lump is held at true size, scale 1.0. The slot and ground views
-  /// are computed from the box as well. A block takes the game's block rotations with its origins on the drawn box.
-  /// A mod item or block with no <c>attributes.itemViews</c> key that draws a game item's or block's shape takes its shipped views.</summary>
+  /// <summary>Computes the views of <paramref name="collectible"/>: the kind is its declared
+  /// <c>attributes.itemViews.kind</c> or the one its drawn box gives. A block takes the game's block rotations.</summary>
+  /// <remarks><c>attributes.itemViews.tip</c> names the working end of an item as a sign and an axis letter ("+y"); a
+  /// tipped lump is held at true size, scale 1.0, and a tipped item is boxed along its shape's axes.
+  /// <c>attributes.itemViews.grip</c> names the point of a tipped lump, bar, plate or bulk item that the right hand
+  /// closes on, in voxels; the axis across the working end along which it lies off the box centre then points up out
+  /// of the fist, as the knife's back does. A mod item or block with no <c>attributes.itemViews</c> key that draws a
+  /// game item's or block's shape takes its shipped views.</remarks>
   /// <param name="api">The api of the side whose world is loaded.</param>
   /// <param name="collectible">The collectible to compute.</param>
-  /// <returns>The views; null for a collectible that declares kind <c>none</c>, one with no drawn box, an item
-  /// that declares a block kind and a block that declares an item kind. One that declares <c>attributes.itemViews.held</c>
-  /// as <c>hidden</c> gets its kind's slot and ground views, a hand transform of scale 0 and no clips.</returns>
+  /// <returns>The views; null for kind <c>none</c>, no drawn box, or a kind of the other of item and block. A
+  /// <c>held</c> of <c>hidden</c> gives the slot and ground views, a hand scale of 0 and no clips.</returns>
   /// <exception cref="InvalidOperationException">The declared kind is not a kind name in lower case, the declared
   /// <c>held</c> is not <c>hidden</c>, or a workpiece is computed in a world with no vanilla work item.</exception>
   /// <exception cref="ArgumentException">The declared tip is not a sign and one of x, y, z, or the declared
-  /// <c>guiRotation</c> is not an array of three numbers.</exception>
+  /// <c>guiRotation</c> or <c>grip</c> is not an array of three numbers.</exception>
   public static ItemViewSet? Compute(
     ICoreAPI api,
     CollectibleObject collectible
@@ -103,18 +105,37 @@ public static class ItemViews {
     allowLong &= item.Code.Domain != "game";
     string? tip = item.Attributes?["itemViews"]?["tip"]?.AsString();
     Vec3d? guiRotation = GuiRotationOf(item);
+    Vec3d? handGrip = HandGripOf(item);
     if (kind == ItemViewKind.Tool) {
       Item? carrier = CarrierOf(api, item);
       HandReference? carried =
         carrier == null ? null : FromCarrier(api, carrier);
       if (carried != null)
-        return Held(api, kind.Value, box, tip, carried, guiRotation, allowLong);
+        return Held(
+          api,
+          kind.Value,
+          box,
+          tip,
+          carried,
+          guiRotation,
+          allowLong,
+          handGrip
+        );
       kind = ByBox(box.Extents(), false, false);
     }
     HandReference? reference = ReferenceOf(kind.Value);
     return reference == null
       ? null
-      : Held(api, kind.Value, box, tip, reference, guiRotation, allowLong);
+      : Held(
+        api,
+        kind.Value,
+        box,
+        tip,
+        reference,
+        guiRotation,
+        allowLong,
+        handGrip
+      );
   }
 
   /// <summary>Computes the views of an item drawn as <paramref name="shape"/> and laid out as
@@ -554,11 +575,14 @@ public static class ItemViews {
     string? tip,
     HandReference reference,
     Vec3d? guiRotation,
-    bool allowLong
+    bool allowLong,
+    Vec3d? handGrip = null
   ) {
     bool longHeld = kind is ItemViewKind.Longtool or ItemViewKind.Tool;
     bool isLong = allowLong && IsLong(kind, box.Extents());
     Lay slotLay = Lay.Of(box, longHeld, tip);
+    if (kind is ItemViewKind.Bulk or ItemViewKind.Lump && tip == null)
+      slotLay = Upright(slotLay, reference, guiRotation);
     Lay lay = LongLay(kind, box, tip);
     double[,] slotTurn = Turn(slotLay, reference, out _);
     ModelTransform hand;
@@ -577,7 +601,12 @@ public static class ItemViews {
           : hold with {
             Scale = kind == ItemViewKind.Lump ? ToolHeldScale : reference.Scale,
           };
-      double[,] turn = Turn(lay, grasp, out bool mirrored);
+      Vec3d? declared = hold == null ? null : handGrip;
+      double[,] turn = Turn(
+        declared == null ? lay : GripUp(lay, declared),
+        grasp,
+        out bool mirrored
+      );
       double[,] r = Mul(
         Rotation(
           new Vec3d(
@@ -590,9 +619,12 @@ public static class ItemViews {
       );
       Vec3d euler = Euler(r);
       grip =
-        kind == ItemViewKind.Bulk && tip == null
-          ? BulkGrip(lay, box)
-          : Grip(lay, box, grasp, mirrored);
+        declared
+        ?? (
+          kind == ItemViewKind.Bulk && tip == null
+            ? BulkGrip(lay, box)
+            : Grip(lay, box, grasp, mirrored)
+        );
       double s = grasp.Scale;
       hand = new ModelTransform {
         Translation = new FastVec3f(
@@ -862,7 +894,8 @@ public static class ItemViews {
     if (longtool)
       mid[0] = lay.Lo[0] + SpearSlotOrigin * lay.Extent(0);
     Vec3d o = lay.Point(mid);
-    double reach = 0;
+    double reach = 0,
+      deepest = 0;
     for (int c = 0; c < 8; c++) {
       Vec3d corner = lay.Point([
         (c & 1) == 0 ? lay.Lo[0] : lay.Hi[0],
@@ -874,17 +907,28 @@ public static class ItemViews {
         new Vec3d(corner.X - o.X, corner.Y - o.Y, corner.Z - o.Z)
       );
       reach = Math.Max(reach, Math.Max(Math.Abs(v.X), Math.Abs(v.Y)));
+      deepest = Math.Min(deepest, v.Z);
     }
     double span = 2 * reach / 16;
     double s = longtool
       ? SpearSlotScale * SpearLength / lay.Extent(0)
       : SlotSpan * SlotPixels / (SlotItemPixels * span);
     Vec3d euler = Euler(r);
+    Vec3d centre = lay.Point([
+      .. lay.Lo.Select((lo, k) => (lo + lay.Hi[k]) / 2),
+    ]);
+    double centreDepth =
+      s
+      * Mul(r, new Vec3d(centre.X - o.X, centre.Y - o.Y, centre.Z - o.Z)).Z
+      / 16;
     return new ModelTransform {
       Translation = new FastVec3f(
         (float)(SlotShiftX - o.X / 16),
         (float)(SlotShiftY - o.Y / 16),
-        0
+        (float)SlotDepthShift(
+          o.Z / 16 + centreDepth,
+          centreDepth - s * deepest / 16
+        )
       ),
       Rotation = new FastVec3f(
         (float)Wrap(euler.X),
@@ -900,6 +944,18 @@ public static class ItemViews {
       Rotate = true,
     };
   }
+
+  /// <summary>The slot translation along z, in pixels at GUI scale 1, that brings a box centre at
+  /// <paramref name="depth"/> to the depth the game draws its own block's centre at, or nearer when the box reaches
+  /// farther behind its centre than that depth lies in front of the stack.</summary>
+  /// <param name="depth">The depth of the box centre in blocks, as the origin's z and the turned offset of the centre
+  /// from the origin give it at slot scale.</param>
+  /// <param name="behind">How far the deepest corner of the box lies behind its centre, in blocks at slot scale; 0
+  /// leaves the centre at the block's depth.</param>
+  /// <remarks>The game moves the origin by its z times the item size, so a box reaching behind the depth the stack
+  /// draws at can sink behind the slot's background, which covers it.</remarks>
+  internal static double SlotDepthShift(double depth, double behind = 0) =>
+    SlotItemPixels * (Math.Max(SlotCentreDepth, behind) - depth);
 
   // The short axis vertical and the long axis along x, the origin on the box centre, resting on y 0.
   private static ModelTransform Ground(Lay lay, HandReference reference) {
@@ -977,6 +1033,74 @@ public static class ItemViews {
     Vec3d near = box.Nearest(grip, out double distance);
     return distance > reference.OffDrawn + 1e-6 ? near : grip;
   }
+
+  /// <summary>The lay with the one of its two shorter axes along which <paramref name="grip"/> lies farther off the box
+  /// centre second, pointing toward the grip, so that the turn onto the knife's hold stands the handle above the
+  /// working end; a tie keeps the middle axis.</summary>
+  /// <param name="lay">The lay oriented to the working end.</param>
+  /// <param name="grip">The declared grip, in voxels in the shape's frame.</param>
+  internal static Lay GripUp(Lay lay, Vec3d grip) {
+    double[] u = lay.Coords(grip);
+    double Off(int k) => u[k] - (lay.Lo[k] + lay.Hi[k]) / 2;
+    Lay up =
+      Math.Abs(Off(2)) > Math.Abs(Off(1)) + 1e-6
+        ? new Lay(
+          [lay.Axes[0], lay.Axes[2], lay.Axes[1]],
+          [lay.Lo[0], lay.Lo[2], lay.Lo[1]],
+          [lay.Hi[0], lay.Hi[2], lay.Hi[1]]
+        )
+        : lay;
+    double[] v = up.Coords(grip);
+    return v[1] < (up.Lo[1] + up.Hi[1]) / 2 ? up.Flip(1) : up;
+  }
+
+  /// <summary>The lay turned over, by the fewest axis flips, so that the shape's +Y points up in the slot and, where the
+  /// ground view stands the shape on its Y axis, on the ground.</summary>
+  /// <param name="lay">The unoriented lay of a bulk or lump box.</param>
+  /// <param name="reference">The reference the slot view follows.</param>
+  /// <param name="guiRotation">The declared slot rotation, or null.</param>
+  /// <returns>The lay itself when no flip puts +Y up in both views.</returns>
+  internal static Lay Upright(
+    Lay lay,
+    HandReference reference,
+    Vec3d? guiRotation
+  ) {
+    int[][] flips =
+    [
+      [],
+      [1],
+      [0],
+      [2],
+      [0, 1],
+      [1, 2],
+      [0, 2],
+      [0, 1, 2],
+    ];
+    foreach (int[] flip in flips) {
+      Lay candidate = lay;
+      foreach (int k in flip)
+        candidate = candidate.Flip(k);
+      if (GuiUp(candidate, reference, guiRotation) && GroundUp(candidate))
+        return candidate;
+    }
+    return lay;
+  }
+
+  // Whether the shape's +Y points up on screen in the slot view, whose pixel rows grow downward.
+  private static bool GuiUp(
+    Lay lay,
+    HandReference reference,
+    Vec3d? guiRotation
+  ) =>
+    (
+      guiRotation != null
+        ? Rotation(guiRotation)
+        : Mul(Rotation(reference.GuiRotation), Turn(lay, reference, out _))
+    )[1, 1] < 0;
+
+  // Whether the ground view, which stands the lay's shortest axis up, leaves +Y up; true when that axis is not Y.
+  private static bool GroundUp(Lay lay) =>
+    Math.Abs(lay.Axes[2].Y) < 0.5 || lay.Axes[2].Y > 0;
 
   private static Vec3d BulkGrip(Lay lay, ViewBox box) =>
     box.Nearest(

@@ -144,4 +144,17 @@ public sealed class GoldenWriteTests : IDisposable {
 
     Assert.Equal(written, File.ReadAllText(file));
   }
+
+  // Fails when Widen leaves a single-precision number as the float, whose shortest text parses back
+  // to a different double than the one a def's parity check reads.
+  [Fact]
+  public void A_single_precision_number_is_written_as_the_double_it_is_compared_as() {
+    JObject Def() =>
+      new() { ["y2"] = new JValue(0.15f), ["n"] = new JValue(3) };
+    JObject def = Def();
+
+    DefinitionGoldens.Widen(def);
+
+    Assert.True(DefinitionParity.Equal(JObject.Parse(def.ToString()), Def()));
+  }
 }

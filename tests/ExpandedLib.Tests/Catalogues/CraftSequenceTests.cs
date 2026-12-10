@@ -146,6 +146,77 @@ public sealed class CraftSequenceTests
     );
   }
 
+  // Fails when the loader drops a file's place sounds or the registry does not take them in.
+  [Fact]
+  public void A_files_place_sounds_load_into_the_registry()
+  {
+    var registry = new CraftSequenceRegistry();
+
+    List<string> errors = CraftSequenceLoader.Load(
+      [
+        (
+          "iiex:config/craftsequences/workbench.json",
+          """
+          {
+            "machine": "workbench",
+            "places": [ { "material": "game:rod-*", "sound": "game:sounds/block/anvil" } ],
+            "sequences": []
+          }
+          """
+        ),
+      ],
+      registry
+    );
+
+    Assert.Empty(errors);
+    Assert.Equal(
+      new CraftPlaceDefault("game:rod-*", "game:sounds/block/anvil"),
+      registry.PlaceDefault("game:rod-iron")
+    );
+  }
+
+  // Fails when the loader accepts a place sound that names no material or no sound, or an unknown key.
+  [Theory]
+  [InlineData("""{ "sound": "s" }""", "no 'material'")]
+  [InlineData("""{ "material": "m" }""", "no 'sound'")]
+  [InlineData("""{ "material": "m", "sound": "s", "volume": 1 }""", "volume")]
+  public void A_malformed_place_sound_is_reported_and_skipped(
+    string place,
+    string message
+  )
+  {
+    List<CraftSequenceSet> sets = Parse(
+      out List<string> errors,
+      $$"""{ "machine": "workbench", "places": [ {{place}} ], "sequences": [] }"""
+    );
+
+    Assert.Empty(sets);
+    Assert.Contains(message, Assert.Single(errors));
+  }
+
+  // Fails when the registry starts with a place sound, the latest matching pattern does not win, a
+  // pattern declared again is kept twice, or Clear keeps a place sound.
+  [Fact]
+  public void The_registry_starts_with_no_place_sound_and_the_latest_pattern_wins()
+  {
+    var registry = new CraftSequenceRegistry();
+    Assert.Null(registry.PlaceDefault("game:rod-iron"));
+    Assert.Null(registry.PlaceDefault(null));
+
+    registry.DefinePlace(new CraftPlaceDefault("game:*", "sounds/a"));
+    registry.DefinePlace(new CraftPlaceDefault("game:rod-*", "sounds/b"));
+    Assert.Equal("sounds/b", registry.PlaceDefault("game:rod-iron")?.Sound);
+    Assert.Equal("sounds/a", registry.PlaceDefault("game:plate-iron")?.Sound);
+    Assert.Null(registry.PlaceDefault("iiex:pinion"));
+
+    registry.DefinePlace(new CraftPlaceDefault("game:*", "sounds/c"));
+    Assert.Equal(2, registry.Places.Count);
+    Assert.Equal("sounds/c", registry.PlaceDefault("game:plate-iron")?.Sound);
+
+    registry.Clear();
+    Assert.Empty(registry.Places);
+  }
+
   // Fails when a tool default of stroke 0 or less is accepted, which hangs the run at its first hold.
   [Theory]
   [InlineData(0f)]
@@ -284,6 +355,292 @@ public sealed class CraftSequenceTests
     Assert.Empty(errors);
     Assert.NotNull(registry.Sequence("lathe", "iiex:shaft hand"));
     Assert.Equal(2, registry.Machines.Count);
+  }
+
+  private const string Marked = """
+    {
+      "machine": "workbench",
+      "sequences": [
+        {
+          "recipe": "iiex:r",
+          "chips": "iiex:metalbit-iron",
+          "steps": [
+            { "tool": "x", "uses": ["iiex:plate-*", "iiex:rod"] },
+            { "tool": "x", "cuts": true, "draws": "iiex:blank-turned" },
+            { "tool": "x", "cuts": true },
+            { "tool": "x", "uses": ["iiex:bolt"], "draws": "iiex:blank-bevel" }
+          ]
+        }
+      ]
+    }
+    """;
+
+  private static CraftSequence MarkedSequence()
+  {
+    List<CraftSequenceSet> sets = Parse(out List<string> errors, Marked);
+    Assert.Empty(errors);
+    return Assert.Single(Assert.Single(sets).Sequences);
+  }
+
+  // Fails when a step's uses, draws or cuts, or a sequence's chips, is not read.
+  [Fact]
+  public void A_step_reads_its_uses_draws_and_cuts_and_a_sequence_its_chips()
+  {
+    CraftSequence sequence = MarkedSequence();
+
+    Assert.Equal(["iiex:plate-*", "iiex:rod"], sequence.Steps[0].Uses);
+    Assert.Equal("iiex:blank-turned", sequence.Steps[1].Draws);
+    Assert.Equal(
+      [false, true, true, false],
+      sequence.Steps.Select(s => s.Cuts)
+    );
+    Assert.Equal("iiex:metalbit-iron", sequence.Chips);
+  }
+
+  // Fails when an absent field is read as anything but empty, null, false and null.
+  [Fact]
+  public void Absent_fields_give_empty_null_false_and_null()
+  {
+    CraftSequenceSet set = Assert.Single(Parse(out _, ShaftHand));
+    CraftSequence sequence = set.Sequences[0];
+
+    Assert.All(sequence.Steps, s => Assert.Empty(s.Uses));
+    Assert.All(sequence.Steps, s => Assert.Null(s.Draws));
+    Assert.All(sequence.Steps, s => Assert.False(s.Cuts));
+    Assert.Null(sequence.Chips);
+  }
+
+  // Fails when ChipsCode ignores the first byproduct, prefers it to a named chips code, or invents a code.
+  [Fact]
+  public void The_chips_code_falls_back_to_the_first_byproduct()
+  {
+    CraftSequence shed = Assert.Single(
+      Assert.Single(Parse(out _, ShaftHand)).Sequences
+    );
+    Assert.Equal("iiex:metalbit-castiron", shed.ChipsCode);
+    Assert.Equal("iiex:own", (shed with { Chips = "iiex:own" }).ChipsCode);
+    Assert.Null((shed with { Byproducts = [] }).ChipsCode);
+  }
+
+  // Fails when a malformed field is accepted. Each input trips only its own check.
+  [Theory]
+  [InlineData(
+    """{ "tool": "x", "uses": "iiex:plate" }""",
+    "",
+    "names a 'uses' that is not a list"
+  )]
+  [InlineData(
+    """{ "tool": "x", "uses": ["iiex:plate", " "] }""",
+    "",
+    "names a blank 'uses' entry"
+  )]
+  [InlineData(
+    """{ "tool": "x", "uses": ["iiex:plate", 3] }""",
+    "",
+    "names a 'uses' entry that is not a string"
+  )]
+  [InlineData(
+    """{ "tool": "x", "cuts": "yes" }""",
+    "",
+    "names a 'cuts' that is not true or false"
+  )]
+  [InlineData("""{ "tool": "x", "draws": " " }""", "", "names a blank 'draws'")]
+  [InlineData("""{ "tool": "x", "shape": " " }""", "", "names a blank 'shape'")]
+  [InlineData(
+    """{ "tool": "x" }""",
+    """, "chips": " " """,
+    "names a blank 'chips'"
+  )]
+  [InlineData(
+    """{ "tool": "x", "cuts": true }""",
+    "",
+    "cuts, but the sequence names no 'chips' and sheds no byproduct"
+  )]
+  public void A_malformed_step_field_is_reported_and_skipped(
+    string step,
+    string sequence,
+    string message
+  )
+  {
+    List<CraftSequenceSet> sets = Parse(
+      out List<string> errors,
+      $$"""{ "machine": "workbench", "sequences": [ { "recipe": "iiex:r", "steps": [ {{step}} ]{{sequence}} } ] }"""
+    );
+
+    Assert.Empty(sets);
+    string error = Assert.Single(errors);
+    Assert.Contains("workbench: ", error);
+    Assert.Contains(message, error);
+  }
+
+  // Fails when a cutting step is refused although the sequence sheds a byproduct or names chips.
+  [Fact]
+  public void A_cutting_step_is_accepted_with_a_byproduct_or_chips()
+  {
+    CraftSequence shed = Assert.Single(
+      Assert
+        .Single(
+          Parse(
+            out List<string> errors,
+            ShaftHand.Replace(
+              "\"seconds\": 2,",
+              "\"seconds\": 2, \"cuts\": true,"
+            )
+          )
+        )
+        .Sequences
+    );
+
+    Assert.Empty(errors);
+    Assert.Contains(shed.Steps, s => s.Cuts);
+    Assert.Equal("iiex:metalbit-castiron", shed.ChipsCode);
+    Assert.Equal("iiex:metalbit-iron", MarkedSequence().ChipsCode);
+  }
+
+  // Fails when the loader reports an unknown key for a file that uses uses, draws, cuts and chips.
+  [Fact]
+  public void A_file_using_every_field_reports_no_unknown_key()
+  {
+    List<string> errors = CraftSequenceLoader.Load(
+      [("iiex:config/craftsequences/w.json", Marked)],
+      new CraftSequenceRegistry()
+    );
+
+    Assert.Empty(errors);
+  }
+
+  // Fails when a helper counts the wrong steps, does not clamp, or lets a drawing step add a cut.
+  [Fact]
+  public void The_helpers_answer_at_the_start_mid_route_and_past_the_end()
+  {
+    CraftSequence sequence = MarkedSequence();
+
+    Assert.Empty(sequence.UsedBefore(0));
+    Assert.Null(sequence.DrawnBefore(0));
+    Assert.Equal(0, sequence.CutsBefore(0));
+
+    Assert.Equal(["iiex:plate-*", "iiex:rod"], sequence.UsedBefore(2));
+    Assert.Equal("iiex:blank-turned", sequence.DrawnBefore(2));
+    Assert.Equal(0, sequence.CutsBefore(2));
+    Assert.Equal(1, sequence.CutsBefore(3));
+
+    Assert.Equal(
+      ["iiex:plate-*", "iiex:rod", "iiex:bolt"],
+      sequence.UsedBefore(99)
+    );
+    Assert.Equal("iiex:blank-bevel", sequence.DrawnBefore(99));
+    Assert.Equal(1, sequence.CutsBefore(99));
+    Assert.Empty(sequence.UsedBefore(-3));
+    Assert.Null(sequence.DrawnBefore(-3));
+    Assert.Equal(0, sequence.CutsBefore(-3));
+  }
+
+  // Fails when a step that draws is counted as a cut.
+  [Fact]
+  public void A_step_that_draws_adds_no_cut()
+  {
+    CraftSequence sequence = MarkedSequence();
+
+    Assert.Equal(0, sequence.CutsBefore(2));
+  }
+
+  private static CraftSequence Shaped(params string?[] shapes) =>
+    new(
+      "iiex:r",
+      [
+        .. shapes.Select(shape => new CraftStep(
+          "x",
+          null,
+          1f,
+          null,
+          null,
+          null,
+          Shape: shape
+        )),
+      ],
+      []
+    );
+
+  // Fails when the shape shows before its step ends (mutant: Take(reached - 1)).
+  [Fact]
+  public void Shape_shows_from_its_step_on()
+  {
+    CraftSequence sequence = Shaped(null, "iiex:item/a-1", null);
+
+    Assert.Null(sequence.ShapeBefore(0));
+    Assert.Null(sequence.ShapeBefore(1));
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(2));
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(3));
+  }
+
+  // Fails when the earliest shape wins over a later one (mutant: FirstOrDefault).
+  [Fact]
+  public void A_later_shape_replaces_an_earlier()
+  {
+    CraftSequence sequence = Shaped("iiex:item/a-1", "iiex:item/a-2");
+
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(1));
+    Assert.Equal("iiex:item/a-2", sequence.ShapeBefore(2));
+  }
+
+  // Fails when only the last completed step is read, not the last one with a shape (mutant: last step only).
+  [Fact]
+  public void Calipers_after_a_shape_keep_it()
+  {
+    CraftSequence sequence = Shaped("iiex:item/a-1", null, null);
+
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(3));
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(99));
+    Assert.Null(sequence.ShapeBefore(-3));
+  }
+
+  // Fails when a sequence naming both draws and shape loads (mutant: the refusal dropped).
+  [Fact]
+  public void Draws_and_shape_in_one_sequence_are_refused()
+  {
+    List<CraftSequenceSet> sets = Parse(
+      out List<string> errors,
+      """
+      {
+        "machine": "workbench",
+        "sequences": [
+          {
+            "recipe": "iiex:r",
+            "steps": [
+              { "tool": "x", "draws": "iiex:blank-turned" },
+              { "tool": "x", "shape": "iiex:item/a-1" }
+            ]
+          }
+        ]
+      }
+      """
+    );
+
+    Assert.Contains("names both 'draws' and 'shape'", Assert.Single(errors));
+    Assert.Empty(sets);
+  }
+
+  // Fails when a shape is not read from its step (mutant: the field read from 'draws').
+  [Fact]
+  public void A_step_reads_its_shape()
+  {
+    List<CraftSequenceSet> sets = Parse(
+      out List<string> errors,
+      """
+      {
+        "machine": "workbench",
+        "sequences": [
+          { "recipe": "iiex:r", "steps": [ { "tool": "x", "shape": "iiex:item/a-1" } ] }
+        ]
+      }
+      """
+    );
+
+    Assert.Empty(errors);
+    Assert.Equal(
+      "iiex:item/a-1",
+      Assert.Single(Assert.Single(sets).Sequences).Steps[0].Shape
+    );
   }
 
   private static GridRecipe Recipe(string name) =>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Definitions;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 
@@ -73,9 +74,9 @@ public static class GridRecipeShapeCheck {
   }
 
   /// <summary>One grid recipe as the game resolves it.</summary>
-  /// <param name="Where">The recipe's file, its position among the file's recipes from 0, and its
+  /// <param name="Where">The recipe's file, its position among the file's recipes from 0, counted before the shipped release's drops, and its
   /// name, or its output code when it has none: <c>mod:recipes/grid/a.json#1 (Crate)</c>.</param>
-  /// <param name="At">The recipe's file and position alone:
+  /// <param name="At">The recipe's file and position alone, counted as in <paramref name="Where"/>:
   /// <c>mod:recipes/grid/a.json#1</c>.</param>
   /// <param name="Json">The recipe object.</param>
   /// <param name="RawPattern">The pattern as written, or an empty string.</param>
@@ -103,9 +104,13 @@ public static class GridRecipeShapeCheck {
     var positions = new Dictionary<string, int>(StringComparer.Ordinal);
     foreach ((AssetLocation file, JObject json) in source.Recipes(domain)) {
       string at = file.ToShortString();
-      // A recipe keeps its place in its file's array when the source leaves others out.
+      // The position is the entry's place in its file before withheld entries were dropped.
       int position = json.Parent is JArray siblings
-        ? siblings.Take(siblings.IndexOf(json)).Count(t => t is JObject)
+        ? ExDefinitions.PositionBeforeDrops(
+          at,
+          siblings.Take(siblings.IndexOf(json)).Count(t => t is JObject),
+          siblings.Count(t => t is JObject)
+        )
         : positions[at] = positions.GetValueOrDefault(at, -1) + 1;
       if (!file.Path.StartsWith("recipes/grid/", StringComparison.Ordinal))
         continue;

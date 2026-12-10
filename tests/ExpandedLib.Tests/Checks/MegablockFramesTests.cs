@@ -353,14 +353,20 @@ public class MegablockFramesTests {
   private static ExBlockDef Long(
     string code,
     int spinOffset,
-    string @class = "ExFilledMegastructure"
+    string @class = "ExFilledMegastructure",
+    string? shape = null,
+    int length = 3
   ) =>
     ExBlockDef
       .Create("test", code)
       .Class(@class)
       .SideVariant()
-      .FillerOffsets([new(1, 0, 0), new(2, 0, 0)])
-      .ShapeSpunPerOrientation("test:" + code, spinOffset);
+      .FillerOffsets([
+        .. Enumerable
+          .Range(1, length - 1)
+          .Select(x => new FillerCellSpec(x, 0, 0)),
+      ])
+      .ShapeSpunPerOrientation("test:" + (shape ?? code), spinOffset);
 
   private static BlockLaws.Law Run(
     PlantedFiles files,
@@ -396,6 +402,38 @@ public class MegablockFramesTests {
         .Distinct()
         .Order(System.StringComparer.Ordinal)
     );
+  }
+
+  // Fails when variants of one shape share a measure across a different spin, angle or footprint.
+  [Fact]
+  [PlantedDefect(typeof(MegablockFrames), nameof(MegablockFrames.Run))]
+  public void Variants_of_one_shape_are_measured_apart_by_spin_angle_and_footprint() {
+    using var files = new PlantedFiles();
+    files.Write("shapes/shared.json", Shape);
+
+    BlockLaws.Law law = Run(
+      files,
+      null,
+      Long("fits", 0, shape: "shared"),
+      Long("skews", 90, shape: "shared"),
+      Long("short", 0, shape: "shared", length: 2)
+    );
+
+    Assert.Equal(12, law.Cases);
+    Assert.DoesNotContain(
+      law.Findings,
+      f => f.StartsWith("test:fits-", System.StringComparison.Ordinal)
+    );
+    foreach (string code in new[] { "skews", "short" })
+      Assert.Equal(
+        ["e", "n", "s", "w"],
+        law.Findings.Where(f =>
+            f.StartsWith($"test:{code}-", System.StringComparison.Ordinal)
+          )
+          .Select(f => f.Split(' ')[0][^1..])
+          .Distinct()
+          .Order(System.StringComparer.Ordinal)
+      );
   }
 
   // Fails when a host that is not a BlockFilledMegastructure is measured at angle 0, not its own StructureAngle.

@@ -25,7 +25,6 @@ public sealed class MachiningJobTextSourceTests {
               code,
               1f,
               0f,
-              false,
               [],
               [new MachineKindStep("bore", CutMotion.Rotary, 100f, "bit", null, null)]
             )

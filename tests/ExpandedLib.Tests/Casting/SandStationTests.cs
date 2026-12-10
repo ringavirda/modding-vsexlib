@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Industry.Casting;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
+using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -131,6 +133,19 @@ public class SandStationTests : IDisposable {
     scene.Interact(pattern);
     Assert.Equal("exlib-sandstation-pressfull", scene.LastError);
     Assert.Equal(3, scene.Entity.Pressed);
+  }
+
+  // Fails when the refusal names no pattern, or the one being pressed instead of the one in the sand.
+  [Fact]
+  public void Pressing_another_pattern_is_refused_naming_the_pressed_one() {
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", pieces: 3));
+
+    scene.Interact(scene.PatternStack("column", pieces: 3));
+
+    Assert.Equal("exlib-sandstation-pressotherpattern", scene.LastError);
+    Assert.Equal(["test:pattern-row"], scene.LastErrorArgs);
+    Assert.Equal(1, scene.Entity.Pressed);
   }
 
   // Fails when the cup is not turned to the block's facing: e, s and w keep the north cup.
@@ -357,6 +372,63 @@ public class SandStationTests : IDisposable {
     Assert.Empty(scene.Harvested);
   }
 
+  // Fails when the gate is not enforced for a gated metal, or an ungated metal shakes out above its hardened threshold.
+  [Theory]
+  [InlineData(true, 750f, false)]
+  [InlineData(true, 701f, false)]
+  [InlineData(true, 650f, true)]
+  [InlineData(false, 650f, false)]
+  [InlineData(false, 250f, true)]
+  public void A_casting_is_shaken_out_at_the_gate_of_a_gated_metal_and_at_hardened_otherwise(
+    bool gated,
+    float temperature,
+    bool shakenOut
+  ) {
+    MetalRegistry.Register(
+      new MetalDef {
+        Code = "bronze",
+        MoltenItem = SandStationScene.Metal,
+        ShakeoutAtGate = gated,
+      }
+    );
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", units: 40));
+    scene.Pour(40, temperature);
+
+    scene.Interact(null);
+
+    if (shakenOut) {
+      Assert.Null(scene.LastError);
+      Assert.Contains(
+        scene.Harvested,
+        s => s.Collectible.Code.ToString() == SandStationScene.PartCode
+      );
+    } else {
+      Assert.Equal("exlib-sandstation-toohot", scene.LastError);
+      Assert.Empty(scene.Harvested);
+    }
+  }
+
+  // Fails when the station does not hand the pattern's exposure to its cell as sand contact, or keeps it after the
+  // shake-out.
+  [Fact]
+  public void The_cell_cools_at_the_rate_of_the_pressed_pattern_in_sand() {
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", units: 40, exposure: 2f));
+
+    float rate = ExpandedLib.Industry.Molten.MoltenCooling.Rate(
+      2f,
+      ExpandedLib.Industry.Molten.CoolingContact.Sand
+    );
+    Assert.Equal(rate, scene.Molten.CooldownSpeed, 3);
+    Assert.Equal(2f * 6.67f * 9f, scene.Molten.CooldownSpeed, 1);
+
+    scene.Pour(40, 250f);
+    scene.Interact(null);
+
+    Assert.Equal(ExlibValues.MoltenCooldownDefault, scene.Molten.CooldownSpeed);
+  }
+
   // Fails when AfterShakeOut returns Empty, or the pieces yield is not the batch count.
   [Fact]
   public void After_cooling_an_empty_hand_gives_the_parts_and_the_station_stays_rammed() {
@@ -516,5 +588,67 @@ public class SandStationTests : IDisposable {
       s => s.Collectible.Code.ToString() == SandStationScene.PartCode
     );
     Assert.Equal(1, station.Shaken);
+  }
+
+  // Fails when the casting line reads the cooling band as liquid (mutant: the key back to IsHardened alone), or reads
+  // the melting point of another metal (mutant: the melting point passed as 0).
+  [Theory]
+  [InlineData(1300f, "exlib:metalstate-liquid")]
+  [InlineData(500f, "exlib:metalstate-set")]
+  public void The_casting_line_reads_the_state_by_the_melting_point(
+    float temperature,
+    string key
+  ) {
+    TestLang.Init();
+    var scene = SandStationScene.Build();
+    Assert.True(scene.Interact(scene.PatternStack("plate", 100)));
+    scene.Pour(50, temperature);
+    TestLang.Service.ClearReceivedCalls();
+
+    scene.Entity.GetBlockInfo(scene.Player, new System.Text.StringBuilder());
+
+    TestLang.Service.Received().Get(key, Arg.Any<object[]>());
+  }
+
+  // Fails when the ready line names no fill or counts every piece (mutant: PressedCapacity as spec.Capacity), or the
+  // core lines go (mutant: AppendCoreInfo's call removed).
+  [Fact]
+  public void The_ready_line_names_its_fill_and_the_core_its_uncored_pieces_want() {
+    TestLang.Init();
+    var scene = SandStationScene.Build();
+    Item core = scene.World.RegisterItem("test:drycore");
+    ItemStack pattern = scene.PatternStack(
+      "column",
+      units: 25,
+      pieces: 4,
+      core: "test:drycore"
+    );
+    for (int i = 0; i < 3; i++)
+      scene.Interact(pattern);
+    Assert.True((bool)ReflectionHelpers.Invoke(scene.Entity, "SeatCore")!);
+    TestLang.Service.ClearReceivedCalls();
+
+    scene.Entity.GetBlockInfo(scene.Player, new System.Text.StringBuilder());
+
+    TestLang
+      .Service.Received()
+      .Get(
+        "exlib:sandstation-readypieces",
+        Arg.Is<object[]>(a =>
+          a.Length == 4 && (int)a[1] == 3 && (int)a[3] == 75
+        )
+      );
+    TestLang
+      .Service.Received()
+      .Get(
+        "exlib:sandstation-core",
+        Arg.Is<object[]>(a => (string)a[0] == new ItemStack(core).GetName())
+      );
+    TestLang
+      .Service.Received()
+      .Get(
+        "exlib:sandstation-uncored",
+        Arg.Is<object[]>(a => (string)a[0] == "2, 3")
+      );
   }
 }

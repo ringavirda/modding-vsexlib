@@ -1,3 +1,4 @@
+using System;
 using ExpandedLib.FastForwarding;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -33,6 +34,15 @@ public static class ExParticles {
 
   /// <summary>Faint, semi-transparent pale wisp - ambient air drawn into the air blower's cylinder.</summary>
   public static readonly int AirTint = ColorUtil.ToRgba(70, 225, 225, 230);
+
+  /// <summary>Yellow-orange ember spark off a burning fuel bed, the game's <c>smallMetalSparks</c>.</summary>
+  public static readonly int Ember = ColorUtil.ToRgba(255, 255, 150, 0);
+
+  /// <summary>Dark smoke off a burning fuel bed, the game's coal-pile smoke.</summary>
+  public static readonly int CoalSmoke = ColorUtil.ToRgba(150, 40, 40, 40);
+
+  // The air above which the forge throws its blown sparks and smoke; at or below it a fire shows the coal pile's.
+  private const float BlownAir = 0.15f;
 
   /// <summary>Builds a <see cref="SimpleParticleProperties"/> from the given bounds, velocity and
   /// timing and spawns it.</summary>
@@ -178,9 +188,14 @@ public static class ExParticles {
     : gasType == "Air" && !ventAir ? null
     : Vapor;
 
+  /// <summary>Largest initial size of a smoke or plume quad; a bigger request is spawned as
+  /// this size and proportionally more particles.</summary>
+  public const float MaxPlumeQuadSize = 0.5f;
+
   /// <summary>
   /// Box-bounded rising plume (furnace/refining smoke and glow) - an alias over <see cref="Spawn"/>
-  /// with the model fixed to Quad.
+  /// with the model fixed to Quad. Sizes above <see cref="MaxPlumeQuadSize"/> are capped to it and
+  /// the quantities scale by the cap ratio (at most 6x), so a plume reads as many small quads.
   /// </summary>
   public static void RisingPlume(
     IWorldAccessor world,
@@ -197,7 +212,11 @@ public static class ExParticles {
     float maxSize,
     EvolvingNatFloat? opacityEvolve = null,
     EvolvingNatFloat? sizeEvolve = null
-  ) =>
+  ) {
+    float scale =
+      maxSize > MaxPlumeQuadSize
+        ? Math.Min(maxSize / MaxPlumeQuadSize, 6f)
+        : 1f;
     Spawn(
       world,
       color,
@@ -205,20 +224,21 @@ public static class ExParticles {
       maxPos,
       minVelocity,
       maxVelocity,
-      minQuantity,
-      maxQuantity,
+      minQuantity * scale,
+      maxQuantity * scale,
       lifeLength,
       gravityEffect,
-      minSize,
-      maxSize,
+      Math.Min(minSize, MaxPlumeQuadSize),
+      Math.Min(maxSize, MaxPlumeQuadSize),
       EnumParticleModel.Quad,
       opacityEvolve,
       sizeEvolve
     );
+  }
 
   /// <summary>
   /// Rising smoke plume out of the top of a chimney that is drawing gas from a network -
-  /// dark for exhaust, white for air / steam vapour.
+  /// dark for exhaust, white for air / steam vapour. Many small quads centred on the chimney bore.
   /// </summary>
   public static void ChimneySmoke(
     IWorldAccessor world,
@@ -228,19 +248,19 @@ public static class ExParticles {
     Spawn(
       world,
       gasType == "Exhaust" ? Exhaust : Vapor,
-      new Vec3d(chimneyPos.X + 0.35, chimneyPos.Y + 0.85, chimneyPos.Z + 0.35),
-      new Vec3d(chimneyPos.X + 0.65, chimneyPos.Y + 1.0, chimneyPos.Z + 0.65),
-      new Vec3f(-0.05f, 0.2f, -0.05f),
-      new Vec3f(0.05f, 0.5f, 0.05f),
-      2,
-      3,
+      new Vec3d(chimneyPos.X + 0.4, chimneyPos.Y + 0.85, chimneyPos.Z + 0.4),
+      new Vec3d(chimneyPos.X + 0.6, chimneyPos.Y + 1.0, chimneyPos.Z + 0.6),
+      new Vec3f(-0.03f, 0.2f, -0.03f),
+      new Vec3f(0.03f, 0.5f, 0.03f),
+      8,
+      12,
       2.5f,
       -0.05f,
-      0.5f,
-      1.5f,
+      0.2f,
+      MaxPlumeQuadSize,
       EnumParticleModel.Quad,
       new EvolvingNatFloat(EnumTransformFunction.LINEAR, -80f),
-      new EvolvingNatFloat(EnumTransformFunction.LINEAR, 1.5f)
+      new EvolvingNatFloat(EnumTransformFunction.LINEAR, 0.5f)
     );
 
   /// <summary>
@@ -482,4 +502,110 @@ public static class ExParticles {
       0f,
       EnumParticleModel.Quad
     );
+
+  /// <summary>Ember sparks off a burning fuel bed in the box from <paramref name="minPos"/> to
+  /// <paramref name="maxPos"/>, after the game's forge: a still fire throws the burning coal pile's few
+  /// sparks every way; blown above 0.15, the forge's <c>250 x air^3</c> sparks rise at 1 to 4 m/s,
+  /// thrown along <paramref name="blow"/>. Quantities are one 50 ms forge tick's; nothing while replaying.</summary>
+  /// <param name="world">The world the particles spawn in.</param>
+  /// <param name="minPos">Low corner of the spawn box, world coordinates.</param>
+  /// <param name="maxPos">High corner of the spawn box, world coordinates.</param>
+  /// <param name="air">Air through the fire, a share from 0 (still) to 1 (full blast, the forge's
+  /// <c>extraOxygenRateRender</c> at its cap); clamped to that range.</param>
+  /// <param name="blow">Horizontal unit direction the air blows; null blows straight up.</param>
+  public static void FireSparks(
+    IWorldAccessor world,
+    Vec3d minPos,
+    Vec3d maxPos,
+    float air,
+    Vec3f? blow = null
+  ) {
+    float a = GameMath.Clamp(air, 0f, 1f);
+    bool blown = a > BlownAir;
+    float bx = blow?.X ?? 0f;
+    float bz = blow?.Z ?? 0f;
+    SpawnFire(
+      world,
+      new SimpleParticleProperties(
+        blown ? a * a * a * 250f : 0.2f,
+        blown ? a * a * a * 250f : 1f,
+        Ember,
+        minPos,
+        maxPos,
+        blown ? new Vec3f(bx * 0.5f, 1f, bz * 0.5f) : new Vec3f(-3f, 0.5f, -3f),
+        blown ? new Vec3f(bx, 4f, bz) : new Vec3f(3f, 3f, 3f),
+        0.1f,
+        1f,
+        0.2f,
+        0.25f,
+        EnumParticleModel.Cube
+      ) {
+        WithTerrainCollision = false,
+        VertexFlags = 150,
+        SizeEvolve = new EvolvingNatFloat(EnumTransformFunction.LINEAR, -0.2f),
+      }
+    );
+  }
+
+  /// <summary>Smoke off a burning fuel bed in the box from <paramref name="minPos"/> to
+  /// <paramref name="maxPos"/>, after the game's forge: a still fire smokes as the burning coal pile,
+  /// a quarter quad a call drifting up for 2 s; blown above 0.15, the forge's quick puffs, one quad a
+  /// call at full blast, rising 0.25 to 0.75 m/s for 0.5 s and drifting along <paramref name="blow"/>.
+  /// Nothing while replaying.</summary>
+  /// <param name="world">The world the particles spawn in.</param>
+  /// <param name="minPos">Low corner of the spawn box, world coordinates.</param>
+  /// <param name="maxPos">High corner of the spawn box, world coordinates.</param>
+  /// <param name="air">Air through the fire, a share from 0 (still) to 1 (full blast); clamped to that range.</param>
+  /// <param name="blow">Horizontal direction the air blows, drifting a blown smoke along it; null blows straight up.
+  /// A still fire ignores it.</param>
+  public static void FireSmoke(
+    IWorldAccessor world,
+    Vec3d minPos,
+    Vec3d maxPos,
+    float air,
+    Vec3f? blow = null
+  ) {
+    float a = GameMath.Clamp(air, 0f, 1f);
+    bool blown = a > BlownAir;
+    float bx = blow?.X ?? 0f;
+    float bz = blow?.Z ?? 0f;
+    float quantity = Math.Max(0.25f, a);
+    SpawnFire(
+      world,
+      new SimpleParticleProperties(
+        quantity,
+        quantity,
+        CoalSmoke,
+        minPos,
+        maxPos,
+        blown
+          ? new Vec3f(-0.125f + (bx * 0.25f), 0.25f, -0.125f + (bz * 0.25f))
+          : new Vec3f(-1 / 32f, 0.1f, -1 / 32f),
+        blown
+          ? new Vec3f(0.125f + (bx * 0.75f), 0.75f, 0.125f + (bz * 0.75f))
+          : new Vec3f(1 / 32f, 0.1f, 1 / 32f),
+        blown ? 0.5f : 2f,
+        -0.025f / 4,
+        0.2f,
+        1f,
+        EnumParticleModel.Quad
+      ) {
+        SizeEvolve = new EvolvingNatFloat(EnumTransformFunction.LINEAR, -0.25f),
+        OpacityEvolve = EvolvingNatFloat.create(
+          EnumTransformFunction.QUADRATIC,
+          blown ? -16f : -15f
+        ),
+      }
+    );
+  }
+
+  private static void SpawnFire(
+    IWorldAccessor world,
+    SimpleParticleProperties particles
+  ) {
+    if (FastForward.Replaying)
+      return;
+    particles.SelfPropelled = true;
+    world.SpawnParticles(particles);
+  }
 }
