@@ -313,19 +313,96 @@ public class SourceLawsTests(ITestOutputHelper output) {
       Scan(
         SourceLaws.UndrivenRotor,
         Flywheel
-          + "  void Pin() => st.CurrentFrame = MPAnim.FrameFromAngle(port.DrivenAngleRad, 30);\n}"
+          + "  void Pin() => MPAnim.LockFrameToAngle(util, \"cycle\", port.DrivenAngleRad);\n}"
       )
     );
 
-  // Fails when UndrivenRotor names a literal speed or a type that never names the network.
+  // Fails when UndrivenRotor skips a literal speed, so a clip left to its own clock passes.
   [Fact]
-  public void A_literal_speed_or_a_type_off_the_network_passes() =>
+  public void A_literal_speed_on_a_clip_no_framing_names_is_named() =>
+    Assert.Equal(
+      "Planted0.cs:4: DoorEntity; animation speed 1.5f runs on its own clock beside a mechanical "
+        + "network; take the frame from MPAnim.FrameFromAngle",
+      Assert.Single(
+        Scan(
+          SourceLaws.UndrivenRotor,
+          "using ExpandedLib.Industry.MechanicalPower;\n"
+            + "class DoorEntity : BlockEntity {\n"
+            + "  void Open() => Start(new AnimationMetaData { Code = \"open\",\n"
+            + "    AnimationSpeed = 1.5f });\n}"
+        )
+      )
+    );
+
+  // Fails when UndrivenRotor judges a type as a whole: one framed clip clears a literal clip beside it.
+  [Fact]
+  public void A_literal_clip_beside_a_framed_clip_is_named() =>
+    Assert.Equal(
+      "Planted0.cs:5: PumpEntity; animation speed 1f runs on its own clock beside a mechanical "
+        + "network; take the frame from MPAnim.FrameFromAngle",
+      Assert.Single(
+        Scan(
+          SourceLaws.UndrivenRotor,
+          "using ExpandedLib.Industry.MechanicalPower;\n"
+            + "class PumpEntity : BlockEntity {\n"
+            + "  void Start0() => Start(new AnimationMetaData { Code = \"cycle\", AnimationSpeed = 0f });\n"
+            + "  void Start1() => Start(new AnimationMetaData { Code = \"idle\",\n"
+            + "    AnimationSpeed = 1f });\n"
+            + "  void Pin() => MPAnim.LockFrameToAngle(util, \"cycle\", port.DrivenAngleRad);\n}"
+        )
+      )
+    );
+
+  // Fails when UndrivenRotor passes a speed written outside an AnimationMetaData initialiser because some clip is framed.
+  [Fact]
+  public void A_speed_written_for_no_named_clip_is_named() =>
+    Assert.Equal(
+      "Planted0.cs:4: PumpEntity; animation speed 2f runs on its own clock beside a mechanical "
+        + "network; take the frame from MPAnim.FrameFromAngle",
+      Assert.Single(
+        Scan(
+          SourceLaws.UndrivenRotor,
+          "using ExpandedLib.Industry.MechanicalPower;\n"
+            + "class PumpEntity : BlockEntity {\n"
+            + "  void Pin() => MPAnim.LockFrameToAngle(util, \"cycle\", port.DrivenAngleRad);\n"
+            + "  void Fast(AnimationMetaData meta) => meta.AnimationSpeed = 2f;\n}"
+        )
+      )
+    );
+
+  // Fails when UndrivenRotor names a clip held at speed 0 that no framing call pins.
+  [Fact]
+  public void A_clip_held_at_speed_zero_passes() =>
     Assert.Empty(
       Scan(
         SourceLaws.UndrivenRotor,
         "using ExpandedLib.Industry.MechanicalPower;\n"
-          + "class DoorEntity : BlockEntity {\n"
-          + "  void Open() => Start(new AnimationMetaData { AnimationSpeed = 1.5f });\n}",
+          + "class PoseEntity : BlockEntity {\n"
+          + "  void Hold() => Start(new AnimationMetaData { Code = \"turn\", AnimationSpeed = 0f });\n}"
+      )
+    );
+
+  // Fails when UndrivenRotor stops taking a frozen literal clip whose frame a framing call pins.
+  [Fact]
+  public void A_frozen_clip_a_framing_call_pins_passes() =>
+    Assert.Empty(
+      Scan(
+        SourceLaws.UndrivenRotor,
+        "using ExpandedLib.Industry.MechanicalPower;\n"
+          + "class PumpEntity : BlockEntity {\n"
+          + "  void Start0() => Start(new AnimationMetaData { Code = \"cycle\", AnimationSpeed = 0f });\n"
+          + "  void Pin() {\n"
+          + "    var st = animator.GetAnimationState(\"cycle\");\n"
+          + "    st.CurrentFrame = MPAnim.FrameFromAngle(port.DrivenAngleRad, 30);\n  }\n}"
+      )
+    );
+
+  // Fails when UndrivenRotor names a type that never names the network.
+  [Fact]
+  public void A_type_off_the_network_passes() =>
+    Assert.Empty(
+      Scan(
+        SourceLaws.UndrivenRotor,
         "class FanEntity : BlockEntity {\n"
           + "  void Run(float speed) => Start(new AnimationMetaData { AnimationSpeed = speed });\n}"
       )
