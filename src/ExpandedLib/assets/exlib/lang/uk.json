@@ -262,5 +262,6 @@
   "blockhelp-handassembly-key": "Скріпити стик",
   "blockhelp-handassembly-fit": "Посадити деталь",
   "blockhelp-handassembly-takeoff": "Зняти деталь",
-  "blockhelp-handassembly-capoff": "Зняти ковпак"
+  "blockhelp-handassembly-capoff": "Зняти ковпак",
+  "config-gradeeffects": "Ефекти сортів: сорт предмета змінює його міцність, швидкість добування та силу атаки"
 }

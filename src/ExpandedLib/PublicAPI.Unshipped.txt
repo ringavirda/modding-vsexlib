@@ -1195,3 +1195,6 @@ virtual ExpandedLib.Structures.BlockFilledMegastructure.ClaimsAim(Vintagestory.A
 ExpandedLib.Definitions.MultiblockLayoutBuilder.FreeTurn(char symbol, char about) -> ExpandedLib.Definitions.MultiblockLayoutBuilder!
 ExpandedLib.Structures.BlockEntityMultiblockStructure.MissingCell.TurnedTo.get -> string?
 ExpandedLib.Structures.BlockEntityMultiblockStructure.MissingCell.TurnedTo.init -> void
+ExpandedLib.ExlibConfig.GradeEffects.get -> bool
+ExpandedLib.ExlibConfig.GradeEffects.set -> void
+static ExpandedLib.ExlibValues.GradeEffects.get -> bool
