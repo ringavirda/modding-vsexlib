@@ -80,6 +80,19 @@ public class ConstructionTests {
     Assert.False(behavior.StopsProductionWhenNotReady);
   }
 
+  // Fails when Build no longer emits paidTextures.
+  [Fact]
+  public void PaidTexture_writes_the_binding() {
+    JObject properties = new Definitions.ConstructionStages()
+      .PaidTexture("common", "common-{brick}")
+      .Build();
+
+    Assert.Equal(
+      "common-{brick}",
+      (string?)properties["paidTextures"]!["common"]
+    );
+  }
+
   #endregion
 
   #region ExRccSettings
@@ -864,6 +877,87 @@ public class ConstructionTests {
 
     Assert.Equal(4, Planks(site, "game:plank-pine"));
     Assert.Equal(0, Planks(site, "game:plank-oak"));
+  }
+
+  // Stage 1 takes four fire or red bricks, read from the type group and stored as brick; stage 2
+  // returns four bricks of the stored colour.
+  private static Site Brickwork(
+    EnumGameMode mode = EnumGameMode.Survival,
+    bool ctrl = false
+  ) {
+    var world = new TestWorld();
+    foreach (string brick in new[] { "fire", "red" })
+      world.RegisterItem($"game:burnedbrick-{brick}").VariantStrict["type"] =
+        brick;
+    var be = new StubBlockEntity {
+      Block = TestBlocks.Configure(new Block(), "stub:storeas", 5003),
+      Pos = new BlockPos(0, 0, 0, 0),
+    };
+    be.Initialize(world.Api);
+    var behavior = new ExRightClickConstructable(be);
+    JObject properties = new Definitions.ConstructionStages()
+      .Stage(_ => { })
+      .Stage(s =>
+        s.Require(
+          "game:burnedbrick-*",
+          4,
+          storeWildCard: "type",
+          allowedVariants: ["red", "fire"],
+          storeAs: "brick"
+        )
+      )
+      .Stage(s => s.Returns("game:burnedbrick-{brick}", 4))
+      .Build();
+    behavior.Initialize(world.Api, new JsonObject(properties));
+    TestPlayer payer = world.Player();
+    payer.GameMode = mode;
+    payer.CtrlHeld = ctrl;
+    return new Site(world, behavior, payer);
+  }
+
+  private static Dictionary<string, string> Stored(
+    ExRightClickConstructable behavior
+  ) =>
+    (Dictionary<string, string>)
+      ReflectionHelpers.GetField(Rcc(behavior), "StoredWildCards")!;
+
+  // Fails when the paid variant is stored under storeWildCard instead of storeAs: "brick" is never
+  // stored, so the returned {brick} is not filled and no fire brick comes back.
+  [Fact]
+  public void StoreAs_StoresTheVariantUnderItsOwnKey() {
+    Site site = Brickwork();
+    Offer(site, "game:burnedbrick-fire 4");
+    Interact(site);
+
+    Assert.Equal(2, Interact(site));
+
+    Assert.Equal(4, Planks(site, "game:burnedbrick-fire"));
+    Assert.Equal(0, Planks(site, "game:burnedbrick-red"));
+  }
+
+  // Fails when the one-material rule reads the stack's variant under the stored key: "brick" is no
+  // variant group of a brick, so two colours are taken.
+  [Fact]
+  public void StoreAs_RefusesTwoVariantsOfTheGroupItReads() {
+    Site site = Brickwork();
+    Offer(site, "game:burnedbrick-fire 2", "game:burnedbrick-red 2");
+
+    Assert.Equal(0, Interact(site));
+    Assert.Equal(4, Held(site));
+    Assert.Empty(Stored(site.Behavior));
+  }
+
+  // Fails when a creative Ctrl build seeds the first allowed variant under storeWildCard instead of
+  // storeAs: "type" is stored and "brick" is not.
+  [Fact]
+  public void StoreAs_SeedsTheCreativeBuildUnderItsOwnKey() {
+    Site site = Brickwork(EnumGameMode.Creative, ctrl: true);
+    Offer(site, "game:burnedbrick-fire 1");
+
+    Assert.Equal(1, Interact(site));
+
+    Assert.Equal("red", Stored(site.Behavior)["brick"]);
+    Assert.False(Stored(site.Behavior).ContainsKey("type"));
   }
 
   #endregion
