@@ -263,6 +263,7 @@
   "blockhelp-handassembly-fit": "Посадити деталь",
   "blockhelp-handassembly-takeoff": "Зняти деталь",
   "blockhelp-handassembly-capoff": "Зняти ковпак",
+  "config-gradeeffects": "Ефекти марок: марка предмета змінює його міцність, швидкість добування та силу атаки",
   "processtext-madefrom": "Виготовляється з: {0}",
   "processtext-usedfor": "Йде на: {0}",
   "processtext-in": "{0}, {1}",

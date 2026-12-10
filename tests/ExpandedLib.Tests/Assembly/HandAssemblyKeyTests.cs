@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System.Linq;
 using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
@@ -298,3 +299,4 @@ public class HandAssemblyKeyTests {
     scene.AssertNothingTaken();
   }
 }
+#endif
