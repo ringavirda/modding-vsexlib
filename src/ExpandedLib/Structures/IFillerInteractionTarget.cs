@@ -50,4 +50,19 @@ public interface IFillerInteractionTarget {
     IPlayer byPlayer,
     BlockPos clickedCell
   ) => false;
+
+  /// <summary>Where and as what the held block stands once this principal takes it at <paramref name="aimed"/>;
+  /// the placement preview draws that block there instead of across the aimed face. Asked on the client only
+  /// when <see cref="TakesHeldBlock"/> answers true for the aimed cell.</summary>
+  /// <param name="world">World the aim is in; read only.</param>
+  /// <param name="byPlayer">Player holding the block.</param>
+  /// <param name="aimed">The selection the player looks at, on a footprint cell of this principal.</param>
+  /// <returns>The variant the held block parks as, the cell it stands in (world coordinates) and the lang key
+  /// of why the click will refuse to park it there, null when it will not refuse; null (the default) when the
+  /// preview draws nothing for the held block.</returns>
+  (Block Placed, BlockPos Cell, string? Refusal)? ParkedPose(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection aimed
+  ) => null;
 }

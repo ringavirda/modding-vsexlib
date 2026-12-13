@@ -43,6 +43,7 @@ public sealed record DoorLeaf(
 /// are neither; an empty array leaves the cell unselectable.</param>
 /// <param name="Controls">Null is none.</param>
 /// <param name="Doors">Null is none.</param>
+/// <remarks><see cref="ParticleCollision"/> is not a constructor parameter; set it with an initializer.</remarks>
 public sealed record CellBoxes(
   Cuboidf[]? Collision = null,
   Cuboidf[]? Selection = null,
@@ -51,10 +52,14 @@ public sealed record CellBoxes(
 ) {
   private const float Tolerance = 1e-4f;
 
+  /// <summary>The boxes particles collide with, cell units 0..1, north frame. Null gives particles the
+  /// cell's collision; an empty array lets them pass.</summary>
+  public Cuboidf[]? ParticleCollision { get; init; }
+
   /// <summary>
   /// Reads a row's <c>collisionBoxes</c> (or <c>collisionBox</c>), <c>selectionBoxes</c>, <c>controls</c>
-  /// and <c>doors</c>. A control box equal within 1e-4 to a selection entry names it; any other is
-  /// appended, or dropped when the row has no <c>selectionBoxes</c>.
+  /// <c>doors</c> and <c>particleCollisionBoxes</c>. A control box equal within 1e-4 to a selection entry
+  /// names it; any other is appended, or dropped when the row has no <c>selectionBoxes</c>.
   /// </summary>
   /// <returns>Null when the row has none of the box keys.</returns>
   public static CellBoxes? Read(JsonObject row) {
@@ -64,6 +69,7 @@ public sealed record CellBoxes(
       && !row["selectionBoxes"].Exists
       && !row["controls"].Exists
       && !row["doors"].Exists
+      && !row["particleCollisionBoxes"].Exists
     )
       return null;
 
@@ -105,12 +111,16 @@ public sealed record CellBoxes(
         )
       );
 
-    return new CellBoxes(collision, selection?.ToArray(), controls, doors);
+    return new CellBoxes(collision, selection?.ToArray(), controls, doors) {
+      ParticleCollision = row["particleCollisionBoxes"].Exists
+        ? ReadArray(row["particleCollisionBoxes"])
+        : null,
+    };
   }
 
   /// <summary>Writes the box keys into <paramref name="row"/> in the keys <see cref="Read"/> takes: a
   /// single collision box as <c>collisionBox</c>, several or none as <c>collisionBoxes</c>; no key for a
-  /// null collision, selection, or an empty controls or doors list.</summary>
+  /// null collision, selection or particle collision, or an empty controls or doors list.</summary>
   public void WriteTo(JObject row) {
     if (Collision is { Length: 1 })
       row["collisionBox"] = ExBlockDef.Corners(Collision[0]);
@@ -118,6 +128,8 @@ public sealed record CellBoxes(
       row["collisionBoxes"] = Corners(Collision);
     if (Selection != null)
       row["selectionBoxes"] = Corners(Selection);
+    if (ParticleCollision != null)
+      row["particleCollisionBoxes"] = Corners(ParticleCollision);
     if (Controls is { Count: > 0 })
       row["controls"] = new JArray(
         Controls.Select(c => new JObject {
@@ -169,7 +181,9 @@ public sealed record CellBoxes(
           }
         )
         .ToArray()
-    );
+    ) {
+      ParticleCollision = ParticleCollision?.Select(turn).ToArray(),
+    };
   }
 
   private static int IndexOfSame(Cuboidf[] boxes, Cuboidf box) {
