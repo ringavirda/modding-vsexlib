@@ -1,3 +1,4 @@
+using System;
 using ExpandedLib.Helpers;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -61,7 +62,16 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
   protected override bool BindSurfaceTexture(IRenderAPI render) =>
     BindMetalTexture(render, MetalStack!, ref TextureName);
 
-  /// <summary>Sets the shader to draw <paramref name="metal"/> at <paramref name="temperature"/> in C: untinted, glowing from 550 C up.</summary>
+  /// <summary>Hottest temperature in C the incandescence colour follows; above it the colour stays at its 1200 C value.</summary>
+  public const float GlowCapTemperature = 1200f;
+
+  /// <summary>The incandescence colour (RGBA, 0-1) of <paramref name="temperature"/> in C, held at its <see cref="GlowCapTemperature"/> value above that.</summary>
+  public static float[] IncandescenceColor(float temperature) =>
+    ColorUtil.GetIncandescenceColorAsColor4f(
+      (int)Math.Min(temperature, GlowCapTemperature)
+    );
+
+  /// <summary>Sets the shader to draw <paramref name="metal"/> at <paramref name="temperature"/> in C: untinted, glowing from 550 C up, its colour capped at 1200 C.</summary>
   public static void ApplyGlow(
     ICoreClientAPI api,
     IStandardShaderProgram shader,
@@ -78,9 +88,7 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
     );
     shader.TempGlowMode = 1;
 
-    float[] incandesence = ColorUtil.GetIncandescenceColorAsColor4f(
-      (int)temperature
-    );
+    float[] incandesence = IncandescenceColor(temperature);
     int glowLevel = (int)GameMath.Clamp((temperature - 550f) / 2f, 0f, 255f);
     shader.RgbaGlowIn = new Vec4f(
       incandesence[0],
