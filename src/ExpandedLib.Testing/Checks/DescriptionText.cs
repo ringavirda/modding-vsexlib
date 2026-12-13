@@ -9,9 +9,8 @@ namespace ExpandedLib.Testing;
 
 /// <summary>
 /// Guards the form of an item or block description: at most <see cref="MaxSentences"/> sentences of
-/// at most <see cref="MaxLength"/> visible characters in all, no <c>you</c>, and none of the words
-/// the generated item lines own (a gauge, a pass or feed, a count of steps, strokes or passes, a
-/// station the caller names). The rule is exdocs/exlib/design/mechanics/player-text.md, Description.
+/// <see cref="MaxLength"/> visible characters in all, no <c>you</c>, none of the generated lines' words.
+/// The rule is exdocs/exlib/design/mechanics/player-text.md, Description.
 /// </summary>
 public static class DescriptionText {
   /// <summary>The most sentences a description may hold.</summary>
