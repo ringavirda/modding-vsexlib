@@ -27,6 +27,7 @@ public sealed class MountedPieceRendererTests {
     Assert.Equal(1.0f, MountedPieceRenderer.Next(1.0f, 0f, 180f, 1f, true));
   }
 
+#if GAME_GE_1_22
   private sealed class SourceItem : Item, IContainedMeshSource {
     public int Generated;
 
@@ -63,4 +64,5 @@ public sealed class MountedPieceRendererTests {
     Assert.Same(one, oneAgain);
     Assert.Equal(2, item.Generated);
   }
+#endif
 }

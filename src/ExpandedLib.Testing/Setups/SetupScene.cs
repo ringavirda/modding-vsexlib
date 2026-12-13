@@ -366,6 +366,12 @@ public sealed partial class SetupScene : IDisposable
       constructionCodes: true
     );
     MetalCatalogueLoader.Load(World.Api);
+    GradeLadderLoader.Load(World.Api);
+    foreach (
+      string error in GradeLadders.Shared.Resolve(World.World.Collectibles)
+    )
+      throw new InvalidOperationException($"invalid grade ladder - {error}");
+    CollectibleBehaviorGrade.Attach(World.Api);
     if (World.Mods.GetModSystem<SurvivalCoreSystem>() == null)
     {
       var core = new SurvivalCoreSystem();
