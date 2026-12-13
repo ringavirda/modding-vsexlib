@@ -254,6 +254,35 @@ public class ControlRoutingTests
     Assert.Null(scene.Principal.StartSelection);
   }
 
+  // Fails when the attach check reads be.AllowAttach.
+  [Fact]
+  public void A_held_block_on_an_attach_face_is_left_to_the_engine()
+  {
+    using var scene = new Scene();
+    scene.FillerEntity.AttachFaces = "e";
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null, BlockFacing.EAST);
+
+    Assert.False(handled);
+    Assert.Null(scene.Principal.StartSelection);
+  }
+
+  // Fails when the attach check reads be.AllowAttach.
+  [Fact]
+  public void A_held_block_on_a_refusing_face_is_swallowed()
+  {
+    using var scene = new Scene();
+    scene.FillerEntity.AttachFaces = "e";
+    scene.FillerEntity.AllowAttach = true;
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null, BlockFacing.UP);
+
+    Assert.True(handled);
+    Assert.Null(scene.Principal.StartSelection);
+  }
+
   // Fails when the TakesHeldBlock ask is skipped.
   [Fact]
   public void Filler_ForwardsTakenBlock()
@@ -340,16 +369,16 @@ public class ControlRoutingTests
     public IPlayer Who => Player.Player;
     public BlockStructureFiller Filler => TestWorld.Filler;
 
-    public BlockSelection Selection(string? id) =>
+    public BlockSelection Selection(string? id, BlockFacing? face = null) =>
       new()
       {
         Position = CellPos.Copy(),
-        Face = BlockFacing.UP,
+        Face = face ?? BlockFacing.UP,
         SelectionBoxId = id,
       };
 
-    public bool Start(string? id) =>
-      Filler.OnBlockInteractStart(World, Who, Selection(id));
+    public bool Start(string? id, BlockFacing? face = null) =>
+      Filler.OnBlockInteractStart(World, Who, Selection(id, face));
 
     public ControlHit Looked() =>
       ControlHit.LookedAt(PrincipalBlock, World, PrincipalPos, Who);
