@@ -46,6 +46,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private readonly HashSet<IMpEnergyLink> _catching = [];
   private readonly Dictionary<IMpEnergyLink, float> _catch = [];
 
+  // The torque, N*m at the input's own speed, each link released over its cap would have carried locked; held while it slips.
+  private readonly Dictionary<IMpEnergyLink, float> _demand = [];
+
   // The share of its catch torque each catch cut down by MeetCatches carries in the store this step.
   private readonly Dictionary<IMpEnergyLink, float> _met = [];
   private int _edgesSolved;
@@ -134,6 +137,17 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
         return MathF.Max(0f, SlipNm(link, SlipEnds(link).Delta));
     return 0f;
+  }
+
+  /// <summary>The torque a link with a port in the cell at <paramref name="pos"/> was asked to carry locked when it last started to slip over its <see cref="IMpEnergyLink.CapNm"/>; held until it stops slipping.</summary>
+  /// <param name="pos">The cell of a port of the link; of several such links slipping over their caps, the largest demand counts.</param>
+  /// <returns>N*m at the link's input node's own speed, above its cap; 0 when the run holds no such link, while it holds or is open, and while it slips for another reason than its cap: freewheeling, engaged with its sides apart, or refused by the run.</returns>
+  public float DemandNm(BlockPos pos) {
+    float demand = 0f;
+    foreach (var (link, nm) in _demand)
+      if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
+        demand = MathF.Max(demand, nm);
+    return demand;
   }
 
   private (float Inertia, float Momentum) PendingTotals() {
@@ -526,12 +540,15 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         MathF.Sign(carried)
         * MathF.Sign(ratio)
         * (int)DrawnOf(trial.IndexOf(link.From));
-      if (
-        !link.Freewheels(heading)
-        && MathF.Abs(carried / ratio) <= link.CapNm * 1.0001f
-      )
+      float demand = MathF.Abs(carried / ratio);
+      bool freewheels = link.Freewheels(heading);
+      if (!freewheels && demand <= link.CapNm * 1.0001f)
         continue;
       _slipping[link] = heading;
+      if (freewheels)
+        _demand.Remove(link);
+      else
+        _demand[link] = demand;
       released = true;
     }
     return released;
@@ -558,6 +575,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       _edgesSolved = Store.EdgeCount;
       AdvanceLinks(part, hours * part / dt, before);
       _slipping.Remove(link);
+      _demand.Remove(link);
       _catching.Add(link);
       _jointsStale = true;
       left -= part;
@@ -627,6 +645,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           )
         ) {
           _slipping.Remove(link);
+          _demand.Remove(link);
           _catch.Remove(link);
           _catching.Add(link);
           _jointsStale = true;
@@ -710,6 +729,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (fresh)
         coupling.Carried = true;
       _slipping.Remove(link);
+      _demand.Remove(link);
       _catch.Remove(link);
       _jointsStale = true;
     }
@@ -923,8 +943,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           apart.Add(link.To);
         }
     foreach (var link in _slipping.Keys.ToList())
-      if (!_built.TryGetValue(link, out bool engaged) || !engaged)
+      if (!_built.TryGetValue(link, out bool engaged) || !engaged) {
         _slipping.Remove(link);
+        _demand.Remove(link);
+      }
     foreach (var link in _catch.Keys.ToList())
       if (!_built.ContainsKey(link))
         _catch.Remove(link);
