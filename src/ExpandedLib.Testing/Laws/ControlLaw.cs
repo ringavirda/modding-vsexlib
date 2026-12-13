@@ -125,6 +125,23 @@ public static class ControlLaw
     if (notDoors.Length > 0)
       yield return $"{code} has a door on a control whose kind is not door: {string.Join(", ", notDoors)}";
 
+    string[] badWithin =
+    [
+      .. cells
+        .SelectMany(c => c.Boxes.Doors ?? [])
+        .Where(d =>
+          d.Within != null
+          && (
+            d.Within == d.Control
+            || BlockControls.Find(block, d.Within) is not { Kind: "door" }
+          )
+        )
+        .Select(d => $"{d.Control} within {d.Within}")
+        .Distinct(),
+    ];
+    if (badWithin.Length > 0)
+      yield return $"{code} has a door within a control that is not another door: {string.Join(", ", badWithin)}";
+
     string[] unboxed =
     [
       .. table
