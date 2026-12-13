@@ -18,12 +18,15 @@ internal static class SetupSlotExpect {
   /// <summary>Whether the <c>expect</c> body is a slot reading or a hotbar-wide one.</summary>
   public static bool Is(JObject body) => IsSlot(body) || IsHotbar(body);
 
-  /// <summary>Whether the <c>expect</c> body names one slot.</summary>
-  public static bool IsSlot(JObject body) => body["slot"] != null;
+  /// <summary>Whether the <c>expect</c> body names one slot and is no item info reading.</summary>
+  public static bool IsSlot(JObject body) =>
+    body["slot"] != null && body["iteminfo"] == null;
 
   /// <summary>Whether the <c>expect</c> body has a string <c>code</c> and no <c>slot</c>.</summary>
   public static bool IsHotbar(JObject body) =>
-    body["slot"] == null && body["code"] is { Type: JTokenType.String };
+    body["slot"] == null
+    && body["iteminfo"] == null
+    && body["code"] is { Type: JTokenType.String };
 
   /// <summary>Checks the keys of a slot reading or a hotbar-wide one.</summary>
   /// <exception cref="SetupFileException">The body has a key besides those or none of <c>code</c>,
