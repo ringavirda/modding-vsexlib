@@ -158,7 +158,7 @@ public sealed class RecorderWorldChangeTests : System.IDisposable
       BlockPos at in new BlockPos[]
       {
         new(83, 64, 200),
-        new(100, 55, 200),
+        new(100, 47, 200),
         new(100, 64, 183),
       }
     )
