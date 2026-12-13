@@ -28,6 +28,27 @@ public static class MachiningChecks
     "handdrill",
   ];
 
+  /// <summary>Every item a kind mounts at an anchor on a parent element is drawn by a block-entity renderer that
+  /// follows the element, not left in the chunk mesh at the anchor's rest place.</summary>
+  /// <param name="kinds">The kinds read; <see cref="MachineKindRegistry.Shared"/> when null.</param>
+  /// <returns>One finding per mount whose anchor names a parent while its kind adds the piece to the chunk mesh.</returns>
+  public static IReadOnlyList<string> Riding(MachineKindRegistry? kinds = null)
+  {
+    kinds ??= MachineKindRegistry.Shared;
+    var findings = new List<string>();
+    foreach (MachineKind kind in kinds.All)
+    foreach (MachineMount mount in kind.Mounts)
+      if (
+        kind.Anchors.FirstOrDefault(a => a.Name == mount.Anchor)
+          is { Parent: { } parent }
+        && MachineToolRenderer.DrawsInChunk(kind)
+      )
+        findings.Add(
+          $"{kind.Code}: {mount.Item} rides '{parent}' at anchor '{mount.Anchor}' but is drawn in the chunk mesh"
+        );
+    return findings;
+  }
+
   /// <summary>Every job's step is offered by a machine kind, or the job names a hand route.</summary>
   /// <param name="jobs">The jobs read; <see cref="MachiningJobRegistry.Shared"/> when null.</param>
   /// <param name="kinds">The kinds read; <see cref="MachineKindRegistry.Shared"/> when null.</param>

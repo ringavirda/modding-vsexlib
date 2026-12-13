@@ -17,7 +17,11 @@ public sealed record MachineAnchor(
   Vector3 Origin,
   Vector3 Rotation,
   float Scale
-);
+) {
+  /// <summary>Name of the machine shape's element whose animated pose the mounted piece follows, as the job's clip
+  /// poses it; the piece is drawn by a block-entity renderer, not the chunk mesh. Null leaves the piece at rest.</summary>
+  public string? Parent { get; init; }
+}
 
 /// <summary>Where one item is drawn when it is mounted, whichever step it is mounted for.</summary>
 /// <param name="Item">Domain-qualified item code of the mounted piece.</param>
@@ -34,12 +38,17 @@ public sealed record MachineMount(
   /// hull. Read only for the kind's <see cref="MachineKind.PieceControl"/>.</summary>
   public Cuboidf? Box { get; init; }
 
-  /// <summary>Whether <paramref name="other"/> is the same mount, its box compared by its corners.</summary>
+  /// <summary>Rotation about X, Y and Z, degrees, applied to this item after its anchor's own rotation, so that items
+  /// whose shapes stand in different frames are drawn upright at one anchor. Zero adds none.</summary>
+  public Vector3 Rotation { get; init; }
+
+  /// <summary>Whether <paramref name="other"/> is the same mount, its box and rotation compared by value.</summary>
   public bool Equals(MachineMount? other) =>
     other is not null
     && Item == other.Item
     && Anchor == other.Anchor
     && Carrier == other.Carrier
+    && Rotation == other.Rotation
     && (
       Box is null
         ? other.Box is null
@@ -102,7 +111,7 @@ public enum MachineFeed {
 /// <param name="Steps">The steps it does, in declaration order.</param>
 /// <param name="Feed">Whether a player must hold the feed control for the cut to run. Defaults to <see cref="MachineFeed.Held"/>.</param>
 /// <param name="Mounts">The anchor each named item is drawn at, read before its step's anchor. Null reads as none.</param>
-/// <param name="Spindle">The line the mounted piece turns about while the machine cuts, or null when it stands still. A kind with a spindle draws its piece through a block-entity renderer, not the chunk mesh.</param>
+/// <param name="Spindle">The line the mounted piece turns about while the machine cuts, or null when it stands still. A kind with a spindle, or with an anchor that names a <see cref="MachineAnchor.Parent"/>, draws its piece through a block-entity renderer, not the chunk mesh; with a parent the line is in the parent's posed frame.</param>
 public sealed record MachineKind(
   string Code,
   float RatedSpeed,

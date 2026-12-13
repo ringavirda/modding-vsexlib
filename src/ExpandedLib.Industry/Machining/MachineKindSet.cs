@@ -73,7 +73,12 @@ public sealed record MachineKindSet(
             $"machine kind '{code}': anchor '{name}' has a 'scale' of {scale}";
           return false;
         }
-        anchors.Add(new MachineAnchor(name, origin, rotation, scale));
+        string parent = anchorNode["parent"].AsString("");
+        anchors.Add(
+          new MachineAnchor(name, origin, rotation, scale) {
+            Parent = string.IsNullOrWhiteSpace(parent) ? null : parent,
+          }
+        );
       }
 
       var steps = new List<MachineKindStep>();
@@ -145,7 +150,13 @@ public sealed record MachineKindSet(
         string mountAnchor;
         string? carrier = null;
         Cuboidf? box = null;
+        Vector3 turn = Vector3.Zero;
         if (mountNode.Token is JObject) {
+          if (!TryVector(mountNode["rotation"], 0f, out turn)) {
+            error =
+              $"machine kind '{code}': mount of '{item}' needs 'rotation' as [x, y, z]";
+            return false;
+          }
           mountAnchor = mountNode["anchor"].AsString("");
           string named = mountNode["carrier"].AsString("");
           carrier = string.IsNullOrWhiteSpace(named) ? null : named;
@@ -173,7 +184,10 @@ public sealed record MachineKindSet(
           );
         else
           mounts.Add(
-            new MachineMount(item, mountAnchor, carrier) { Box = box }
+            new MachineMount(item, mountAnchor, carrier) {
+              Box = box,
+              Rotation = turn,
+            }
           );
       }
 

@@ -271,6 +271,30 @@ public sealed class MachiningChecksTests : IDisposable
     Assert.Contains("gives 2 x test:other", finding);
   }
 
+  // Fails when a kind with a parented anchor adds its piece to the chunk mesh (TakesRenderer ignoring the parent).
+  [Fact]
+  public void A_mount_on_a_parented_anchor_rides_its_carrier()
+  {
+    var kinds = new MachineKindRegistry();
+    MachineKindLoader.Load(
+      [
+        (
+          "test:config/machinekinds/f.json",
+          """
+          { "schema": 1, "kinds": [ { "code": "test:bed", "ratedSpeed": 4,
+            "anchors": { "bed": { "origin": [1, 2, 3], "parent": "MovableBed" } },
+            "mounts": { "test:blank": "bed" },
+            "steps": { "drill": { "motion": "rotary", "power": 1, "tooling": "bit" } } } ] }
+          """
+        ),
+      ],
+      kinds
+    );
+
+    Assert.Single(kinds.All);
+    Assert.Empty(MachiningChecks.Riding(kinds));
+  }
+
   // Fails when the 10 % band is dropped or widened past 4.2 s: 4.2 s held against the energy figure's 2 s.
   [Fact]
   public void A_hand_route_held_far_off_the_energy_figure_is_found()

@@ -1,6 +1,8 @@
+using System.Linq;
 using ExpandedLib.Helpers;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
 
 namespace ExpandedLib.Industry.Machining;
@@ -33,9 +35,27 @@ internal static class MachineToolRenderer {
   }
 
   /// <summary>Whether a machine of <paramref name="kind"/> draws its mounted piece through a
-  /// <see cref="MountedPieceRenderer"/>: its kind declares a spindle.</summary>
+  /// <see cref="MountedPieceRenderer"/>: its kind declares a spindle or an anchor on a parent element.</summary>
   internal static bool TakesRenderer(MachineKind? kind) =>
-    kind?.Spindle is not null;
+    kind is not null
+    && (
+      kind.Spindle is not null || kind.Anchors.Any(a => a.Parent is not null)
+    );
+
+  /// <summary>The matrix a clip gives <paramref name="element"/> over its rest pose: the joint matrix of the element's
+  /// animator joint, identity for an element that has none.</summary>
+  /// <param name="animator">The machine's animator.</param>
+  /// <param name="element">Shape element name.</param>
+  /// <returns>A column-major 4x4 matrix in blocks; null when the animator has no such element or no matrix for its joint.</returns>
+  internal static float[]? ElementDelta(IAnimator animator, string element) {
+    if (animator.GetPosebyName(element)?.ForElement is not { } shape)
+      return null;
+    if (shape.JointId <= 0)
+      return Mat4f.Create();
+    float[] all = animator.Matrices;
+    int at = shape.JointId * 16;
+    return at + 16 > all.Length ? null : all[at..(at + 16)];
+  }
 
   /// <summary>Whether a machine of <paramref name="kind"/> adds its mounted piece to the chunk mesh.</summary>
   internal static bool DrawsInChunk(MachineKind? kind) => !TakesRenderer(kind);

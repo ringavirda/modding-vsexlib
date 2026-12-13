@@ -7,9 +7,9 @@ using Vintagestory.API.MathTools;
 namespace ExpandedLib.Industry.Machining;
 
 /// <summary>
-/// Draws a machine tool's mounted piece turning about its kind's <see cref="MachineSpindle"/>: at the machine tool's
-/// <see cref="BlockEntityMachineTool.SpindleAngleRad"/> when it supplies one, else advancing while the machine cuts and
-/// holding otherwise. Registered and disposed by the machine tool, on the client main thread.
+/// Draws a machine tool's mounted piece turning about its kind's <see cref="MachineSpindle"/>, if any, and carried by
+/// the element its anchor names as <see cref="MachineAnchor.Parent"/> as the clip poses it. Registered and disposed by
+/// the machine tool, on the client main thread.
 /// </summary>
 internal sealed class MountedPieceRenderer : IRenderer {
   private const string RefGroup = "machinepiece";
@@ -64,17 +64,43 @@ internal sealed class MountedPieceRenderer : IRenderer {
     bool cutting
   ) => driven ?? Step(angleRad, degreesPerSecond, deltaTime, cutting);
 
+  /// <summary>The matrix that places the piece at its anchor now: carried by the anchor's parent element as
+  /// <paramref name="owner"/>'s clip poses it, turned about the spindle, rotated by its mount.</summary>
+  /// <param name="owner">The machine tool whose <see cref="BlockEntityMachineTool.ParentPose"/> poses the parent.</param>
+  /// <param name="anchor">Where the piece sits.</param>
+  /// <param name="rotation">The block's shape rotation, degrees.</param>
+  /// <param name="spindle">The line the piece turns about, or null.</param>
+  /// <param name="angleRad">The turn about the spindle line, radians.</param>
+  /// <param name="turn">The mount's rotation, degrees.</param>
+  /// <returns>A column-major 4x4 matrix in blocks, as <see cref="MachineAnchors.Compose(MachineAnchor, Vec3f, MachineSpindle, float, float[], System.Numerics.Vector3)"/> gives.</returns>
+  internal static float[] Placement(
+    BlockEntityMachineTool owner,
+    MachineAnchor anchor,
+    Vec3f rotation,
+    MachineSpindle? spindle,
+    float angleRad,
+    System.Numerics.Vector3 turn
+  ) =>
+    MachineAnchors.Compose(
+      anchor,
+      rotation,
+      spindle,
+      angleRad,
+      anchor.Parent is { } parent ? owner.ParentPose(parent) : null,
+      turn
+    );
+
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
     if (
       _owner.MountedDraw()
-        is not var (piece, anchor, spindle, rotation, carrier)
+        is not var (piece, anchor, spindle, rotation, carrier, turn)
       || _capi.World.Player?.Entity?.CameraPos is not { } camera
     )
       return;
     _angleRad = Next(
       _owner.SpindleAngleRad,
       _angleRad,
-      spindle.DegreesPerSecond,
+      spindle?.DegreesPerSecond ?? 0f,
       deltaTime,
       _owner.IsCutting
     );
@@ -97,7 +123,7 @@ internal sealed class MountedPieceRenderer : IRenderer {
     shader.ModelMatrix = _modelMat
       .Identity()
       .Translate(pos.X - camera.X, pos.Y - camera.Y, pos.Z - camera.Z)
-      .Mul(MachineAnchors.Compose(anchor, rotation, spindle, _angleRad))
+      .Mul(Placement(_owner, anchor, rotation, spindle, _angleRad, turn))
       .Values;
     shader.ViewMatrix = render.CameraMatrixOriginf;
     shader.ProjectionMatrix = render.CurrentProjectionMatrix;

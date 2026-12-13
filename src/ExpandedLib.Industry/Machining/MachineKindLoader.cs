@@ -33,6 +33,7 @@ internal sealed class MachineKindLoader
     "origin",
     "rotation",
     "scale",
+    "parent",
   ];
   private static readonly HashSet<string> StepKeys =
   [
