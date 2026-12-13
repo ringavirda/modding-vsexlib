@@ -75,6 +75,7 @@ public class ExlibParitySetupTests : IDisposable
         "parity-text-iteminfo",
         "parity-text-refusal",
         "parity-wait-slice",
+        "parity-with-grade",
       ],
       Rows().Select(r => ((SetupCaseRow)r[0]).Setup).Distinct().Order()
     );
