@@ -785,6 +785,8 @@ internal sealed class ClientRecording : IDisposable
     BlockPos pos = sel.Position;
     IWorldAccessor world = capi.World;
     Block block = capi.World.BlockAccessor.GetBlock(pos);
+    if (block.Id == 0)
+      return;
     var entry = Entry("shown");
     entry["block"] = Safe(() => block.GetPlacedBlockName(world, pos));
     if (HudText(pos) is { } hud)
