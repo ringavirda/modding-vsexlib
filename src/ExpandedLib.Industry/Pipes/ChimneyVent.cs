@@ -15,9 +15,6 @@ namespace ExpandedLib.Industry.Pipes;
 /// rate (L/s) is supplied by the mod that registers the "pipe" network.
 /// </summary>
 public sealed class ChimneyVent : IPipeVentStrategy {
-  // Last loop start (world ms) per drawing chimney.
-  private readonly Dictionary<BlockPos, long> _chimneyFireMs = new();
-
   private readonly Func<float> _drawRatePerChimney;
 
   /// <param name="drawRatePerChimney">Gas (L/s) one chimney draws from the network, read live from
@@ -65,35 +62,9 @@ public sealed class ChimneyVent : IPipeVentStrategy {
       vented = Math.Min(state.Volume, vents.Count * _drawRatePerChimney());
       state.Volume -= vented;
 
-      foreach (BlockPos chimneyPos in vents) {
+      foreach (BlockPos chimneyPos in vents)
         if (manager.ServerWorld is { } smokeWorld)
           ExParticles.ChimneySmoke(smokeWorld, chimneyPos, state.MediumType);
-        // Continuous fire loop while the chimney pulls the network's draught.
-        if (manager.ServerWorld is { } w) {
-          long last = _chimneyFireMs.GetValueOrDefault(chimneyPos);
-          ExSounds.PlayLoop(
-            w,
-            chimneyPos,
-            ExSounds.Fire,
-            ref last,
-            ExSounds.ClipLengthMs(ExSounds.Fire),
-            volume: 0.3f,
-            range: 20f
-          );
-          _chimneyFireMs[chimneyPos] = last;
-        }
-      }
-    }
-
-    // Drops sound-throttle stamps for chimneys no longer venting this network.
-    if (_chimneyFireMs.Count > vents.Count) {
-      List<BlockPos>? stale = null;
-      foreach (var key in _chimneyFireMs.Keys)
-        if (!vents.Contains(key))
-          (stale ??= []).Add(key);
-      if (stale != null)
-        foreach (var key in stale)
-          _chimneyFireMs.Remove(key);
     }
 
     return vented;
