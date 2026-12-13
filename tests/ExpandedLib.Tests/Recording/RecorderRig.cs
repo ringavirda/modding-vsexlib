@@ -225,6 +225,21 @@ internal sealed class RecorderRig : IDisposable
       null
     );
 
+  public void RaiseBreaking(BlockPos pos) =>
+    World.Api.Event.BreakBlock += Raise.Event<BlockBreakDelegate>(
+      Player,
+      Sel(pos),
+      1f,
+      EnumHandling.PassThrough
+    );
+
+  public void RaiseBroken(int oldId, BlockPos pos) =>
+    World.Api.Event.DidBreakBlock += Raise.Event<BlockBrokenDelegate>(
+      Player,
+      oldId,
+      Sel(pos)
+    );
+
   /// <summary>The folder the client half writes into; removed with the rig.</summary>
   public string Folder { get; } =
     Path.Combine(
