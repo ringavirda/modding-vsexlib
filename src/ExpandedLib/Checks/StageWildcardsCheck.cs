@@ -13,16 +13,18 @@ namespace ExpandedLib.Checks;
 /// against vanilla's refund, which fills a paid <c>*</c> from <c>Variant[storeWildCard]</c>.
 /// </summary>
 /// <remarks>
-/// Rules, each finding prefixed with its letter: (a) a <c>*</c> carries <c>storeWildCard</c>;
-/// (b) the <c>*</c> spans only that variant group; (c) it is a group of every match; (d) the stored
-/// key is <c>wood</c> or <c>metal</c>, or its ingredient lists <c>allowedVariants</c>, the keys a
+/// Rules, each finding prefixed with its letter: (a) a <c>*</c> carries <c>storeWildCard</c>; (b)
+/// the <c>*</c> spans only that variant group; (c) it is a group of every match; (d) the stored key
+/// is <c>wood</c> or <c>metal</c>, or its ingredient lists <c>allowedVariants</c>, the keys a
 /// creative Ctrl build stores; (e) a <c>{key}</c> names a block variant group or a key an earlier
-/// paid stage stores; (f) a stage 0 key is stored by stage 1; (g) a key is stored by one paid
-/// stage, as the refund fills every storing ingredient with the last state stored, and later stages
-/// take it as <c>{key}</c>; one holding its own <c>{key}</c> stores what it was filled with. (b) and
-/// (c) decide block and item codes in covered domains only, items from the source's item types;
-/// other domains are left to the loaded game; (h) an any-of code, <c>@</c> then a regex, is no
-/// wildcard and carries <c>storeAs</c>. A <c>placedKeys</c> key is stored by the placement.
+/// paid stage stores; (f) a stage 0 key is stored by stage 1 or by the placement; (g) a key is
+/// stored by one paid stage, as the refund fills every storing ingredient with the last state
+/// stored, and later stages take it as <c>{key}</c>; one holding its own <c>{key}</c> stores what
+/// it was filled with. (b) and (c) decide block and item codes in covered domains only, items from
+/// the source's item types; other domains are left to the loaded game; (h) an any-of code, <c>@</c>
+/// then a regex, is no wildcard and carries <c>storeAs</c>. A <c>placedKeys</c> key is stored by
+/// the placement, before any stage: later stages take it as <c>{key}</c>, and stage 0, whose paid
+/// <c>*</c> the refund fills from the stored key, may take it as <c>{key}</c> or store it.
 /// </remarks>
 public static class StageWildcardsCheck {
   /// <summary>The stored keys the creative Ctrl build stores without
@@ -123,6 +125,7 @@ public static class StageWildcardsCheck {
     Dictionary<string, List<Collectible>> catalogue
   ) {
     HashSet<string> stage1Keys = [.. KeysOf(c.Stages, 1)];
+    HashSet<string> stage0Keys = [.. stage1Keys, .. c.Placed];
     var storedBefore = new HashSet<string>(c.Placed, StringComparer.Ordinal);
     var firstStore = new Dictionary<string, (int Stage, string Code)>(
       StringComparer.Ordinal
@@ -134,8 +137,9 @@ public static class StageWildcardsCheck {
         string? key = (string?)ing["storeAs"] ?? group;
         string where = $"{c.Code} stage {i} {code}";
 
-        // Stage 0 is refunded but never paid; its placeholders are filled from stage 1's keys.
-        IReadOnlySet<string> filled = i == 0 ? stage1Keys : storedBefore;
+        // Stage 0 is refunded but never paid; its placeholders are filled from stage 1's keys and
+        // the placed keys.
+        IReadOnlySet<string> filled = i == 0 ? stage0Keys : storedBefore;
         foreach (Match m in Placeholder.Matches(code)) {
           string name = m.Groups[1].Value;
           if (!c.Groups.Contains(name) && !filled.Contains(name))
@@ -162,7 +166,7 @@ public static class StageWildcardsCheck {
           && Strings(ing["allowedVariants"]) is not { Length: > 0 }
         )
           yield return $"{where}: (d) key {key} is not seeded by the creative build";
-        if (i == 0 && !stage1Keys.Contains(key))
+        if (i == 0 && !stage0Keys.Contains(key))
           yield return $"{where}: (f) stage 0 key {key} is not stored by stage 1";
         if (i == 0 || code.Contains("{" + key + "}", StringComparison.Ordinal))
           continue;
