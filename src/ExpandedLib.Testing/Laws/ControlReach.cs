@@ -11,13 +11,21 @@ namespace ExpandedLib.Testing;
 
 /// <summary>Every control box and door leaf box of a block can be clicked: in each control state, a ray
 /// cast from outside at the centre of one of its six faces, along the face's outward normal, meets that
-/// box before any other control's or the body's.</summary>
+/// box before any other control's or the body's. The ray walks the cells along its axis as the game's
+/// selection walk does: in each cell only the boxes that cell carries are tried, a reach box in the cell
+/// it reaches into, and the walk stops at the first cell with a hit.</summary>
 internal static class ControlReach
 {
   private const double Distance = 3.0;
   private const double Tolerance = 1e-5;
 
-  private sealed record Placed(string Cell, string? Id, Cuboidf Box);
+  private sealed record Placed(
+    string Cell,
+    string? Id,
+    Cuboidf Box,
+    Vec3i Walk,
+    bool Reaching
+  );
 
   private static readonly Vec3i[] Normals =
   [
@@ -33,7 +41,7 @@ internal static class ControlReach
   /// principal, in the states <c>placed</c> (controls with a stage above 0 hidden, the structure unbuilt),
   /// <c>all open</c> and each door open alone (every control composed, staged ones included), and tests every id-carrying box that is not a tracked control's.</summary>
   /// <returns>One finding per unreachable box and state, naming the cell, the state, the control id and the
-  /// boxes its face centres hit first.</returns>
+  /// boxes its face centres hit first (none when the rays pass it by).</returns>
   internal static IEnumerable<string> Findings(Block block)
   {
     IReadOnlyList<BlockControl> table = BlockControls.Of(block);
@@ -83,12 +91,12 @@ internal static class ControlReach
         foreach (Vec3i normal in Normals)
         {
           Placed? first = FirstHit(boxes, target, normal);
-          if (first == null || first.Id == target.Id)
+          if (first != null && first.Id == target.Id)
           {
             reached = true;
             break;
           }
-          if (!blockers.Contains(first))
+          if (first != null && !blockers.Contains(first))
             blockers.Add(first);
         }
         if (!reached)
@@ -150,13 +158,20 @@ internal static class ControlReach
           ? ControlBoxes.Compose(boxes.Turned(0), state).Selection
           : ControlBoxes.BodyBox(body ?? [new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)]);
       foreach (Cuboidf box in selection)
+      {
+        var reach = (box as ReachBox)?.Reach;
         all.Add(
           new Placed(
             label,
             (box as CuboidfWithId)?.Id,
-            box.Clone().Translate(at.X, at.Y, at.Z)
+            box.Clone().Translate(at.X, at.Y, at.Z),
+            reach == null
+              ? at
+              : new Vec3i(at.X + reach.X, at.Y + reach.Y, at.Z + reach.Z),
+            reach != null
           )
         );
+      }
     }
     return all;
   }
@@ -177,11 +192,17 @@ internal static class ControlReach
     double face = sign > 0 ? Max(t, axis) : Min(t, axis);
     double origin = face + sign * Distance;
 
+    int step = -sign;
     Placed? best = null;
-    double bestAt = Distance - Tolerance;
+    double bestAt = 0;
+    int bestCell = 0;
     foreach (Placed other in boxes)
     {
-      if (ReferenceEquals(other, target))
+      if (
+        other.Walk.X != CellOf(centre[0], axis, 0, other.Walk.X)
+        || other.Walk.Y != CellOf(centre[1], axis, 1, other.Walk.Y)
+        || other.Walk.Z != CellOf(centre[2], axis, 2, other.Walk.Z)
+      )
         continue;
       bool aligned = true;
       for (int a = 0; a < 3 && aligned; a++)
@@ -202,14 +223,26 @@ internal static class ControlReach
       if (far <= 0)
         continue;
       near = Math.Max(near, 0);
-      if (near < bestAt)
+      if (near >= Distance - Tolerance && !ReferenceEquals(other, target))
+        continue;
+      int cell =
+        axis == 0 ? other.Walk.X
+        : axis == 1 ? other.Walk.Y
+        : other.Walk.Z;
+      int order = (cell - bestCell) * step;
+      bool nearer = best == null || order < 0 || (order == 0 && near < bestAt);
+      if (nearer)
       {
-        bestAt = near;
         best = other;
+        bestAt = near;
+        bestCell = cell;
       }
     }
     return best;
   }
+
+  private static int CellOf(double centre, int axis, int a, int own) =>
+    a == axis ? own : (int)Math.Floor(centre);
 
   private static double Min(Cuboidf b, int axis) =>
     axis == 0 ? b.X1
