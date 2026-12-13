@@ -1,0 +1,21 @@
+{
+  "code": "stand",
+  "class": "Block",
+  "entityClass": "test-stagewarm",
+  "drawtype": "json",
+  "shape": { "base": "stand" },
+  "textures": { "all": { "base": "game:block/stone/rock/granite1" } },
+  "entityBehaviors": [
+    { "name": "Animatable" },
+    {
+      "name": "ExRightClickConstructable",
+      "properties": {
+        "stages": [
+          { "addElements": ["foot"] },
+          { "addElements": ["mid"] },
+          { "addElements": ["top"] }
+        ]
+      }
+    }
+  ]
+}
