@@ -75,6 +75,40 @@ public class MachiningJobLoaderTests {
     );
   }
 
+  // Fails when "strokes" is not read from the job.
+  [Fact]
+  public void A_job_reads_its_strokes() {
+    MachiningJob job = Assert.IsType<MachiningJob>(
+      MachiningTestData
+        .JobRegistry(
+          """{ "schema": 1, "jobs": [ { "step": "turn", "input": "test:a", "output": "test:b", "strokes": 12 } ] }"""
+        )
+        .Job("turn", "test:a")
+    );
+
+    Assert.Equal(12, job.Strokes);
+  }
+
+  // Fails when "strokes" accepts a fraction (2.5 alone) or a count below 1 (0 and -1 alone).
+  [Theory]
+  [InlineData("0")]
+  [InlineData("-1")]
+  [InlineData("2.5")]
+  [InlineData("\"x\"")]
+  public void Strokes_must_be_a_whole_number_above_0(string value) {
+    var errors = MachiningJobLoader.Load(
+      [
+        (
+          "test:config/machiningjobs/badstrokes.json",
+          $$"""{ "schema": 1, "jobs": [ { "step": "turn", "input": "a", "output": "b", "strokes": {{value}} } ] }"""
+        ),
+      ],
+      new MachiningJobRegistry()
+    );
+
+    Assert.Contains("strokes", Assert.Single(errors));
+  }
+
   [Fact]
   public void A_cut_with_no_radius_rejects_the_file() {
     var errors = MachiningJobLoader.Load(
@@ -108,6 +142,7 @@ public class MachiningJobLoaderTests {
     Assert.Null(job.Clip);
     Assert.Null(job.Length);
     Assert.Null(job.Across);
+    Assert.Null(job.Strokes);
     Assert.Empty(job.Cuts);
     Assert.Empty(job.Machines);
   }
