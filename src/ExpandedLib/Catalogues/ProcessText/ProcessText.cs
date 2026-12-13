@@ -67,16 +67,14 @@ public sealed class ProcessText {
   /// <summary>The edges that take <paramref name="code"/> in or make it, in <see cref="Edges"/> order.</summary>
   /// <param name="code">Full collectible code, compared ignoring case.</param>
   public IReadOnlyList<ProcessEdge> EdgesFor(string code) =>
-    [
-      .. Edges.Where(e =>
-        Same(e.Input, code) || Same(e.Output, code)
-      ),
-    ];
+    [.. Edges.Where(e => Same(e.Input, code) || Same(e.Output, code))];
 
   /// <summary>Whether a data edge or a progress reader names <paramref name="collectible"/>.</summary>
   public bool Names(CollectibleObject collectible) =>
-    (collectible.Code != null && EdgesFor(collectible.Code.ToString()).Count > 0)
-    || _readers.Any(r => r.Claims(collectible));
+    (
+      collectible.Code != null
+      && EdgesFor(collectible.Code.ToString()).Count > 0
+    ) || _readers.Any(r => r.Claims(collectible));
 
   /// <summary>The progress of <paramref name="stack"/>, or null when no reader knows it as part worked.</summary>
   public ProgressState? ProgressOf(ItemStack stack) {
@@ -108,12 +106,8 @@ public sealed class ProcessText {
     Line(
       words,
       ExlibLang.ProcesstextMadefrom,
-      Routes(EdgesFor(code).Where(e => Same(e.Output, code) && e.Into == null)),
-      (edge, phrase) =>
-        words.Say(
-          ExlibLang.ProcesstextIn,
-          [Counted(words, edge.InputCount, edge.Input), phrase]
-        )
+      MadeRoutes(code),
+      MadeBody(words)
     );
 
   /// <summary>The <c>Used for</c> line of <paramref name="code"/>.</summary>
@@ -122,15 +116,78 @@ public sealed class ProcessText {
     Line(
       words,
       ExlibLang.ProcesstextUsedfor,
-      Routes(EdgesFor(code).Where(e => Same(e.Input, code))),
-      (edge, phrase) =>
-        edge.Into != null
-          ? words.Say(edge.Into, [Lower(words.ItemName(edge.Output))])
-          : words.Say(
-            ExlibLang.ProcesstextOut,
-            [phrase, Counted(words, edge.OutputCount, edge.Output)]
-          )
+      UsedRoutes(code),
+      UsedBody(words)
     );
+
+  /// <summary>Every route that makes <paramref name="code"/>, one entry each: the head the <c>Made from</c>
+  /// line names it by, then each detail on its own line. A hand route beside a machine route folds into
+  /// the machine route's head and adds its details after the machine's.</summary>
+  /// <param name="code">Full collectible code, compared ignoring case.</param>
+  /// <param name="words">The lookups the text is printed with.</param>
+  /// <returns>The entries in <see cref="Edges"/> order; empty when no edge makes the collectible.</returns>
+  public IReadOnlyList<ProcessListEntry> CreatedBy(
+    string code,
+    ProcessWords words
+  ) => Entries(words, MadeRoutes(code), MadeBody(words), r => [r.Edge.Input]);
+
+  /// <summary>Every route that takes <paramref name="code"/> in, one entry each, in the form of
+  /// <see cref="CreatedBy"/>.</summary>
+  /// <param name="code">Full collectible code, compared ignoring case.</param>
+  /// <param name="words">The lookups the text is printed with.</param>
+  /// <returns>The entries in <see cref="Edges"/> order; empty when no edge takes the collectible in.</returns>
+  public IReadOnlyList<ProcessListEntry> IngredientFor(
+    string code,
+    ProcessWords words
+  ) => Entries(words, UsedRoutes(code), UsedBody(words), r => [r.Edge.Output]);
+
+  private List<(ProcessEdge Edge, List<ProcessEdge> Hand)> MadeRoutes(
+    string code
+  ) =>
+    Routes(EdgesFor(code).Where(e => Same(e.Output, code) && e.Into == null));
+
+  private List<(ProcessEdge Edge, List<ProcessEdge> Hand)> UsedRoutes(
+    string code
+  ) => Routes(EdgesFor(code).Where(e => Same(e.Input, code)));
+
+  private System.Func<ProcessEdge, string, string> MadeBody(
+    ProcessWords words
+  ) =>
+    (edge, phrase) =>
+      words.Say(
+        ExlibLang.ProcesstextIn,
+        [Counted(words, edge.InputCount, edge.Input), phrase]
+      );
+
+  private System.Func<ProcessEdge, string, string> UsedBody(
+    ProcessWords words
+  ) =>
+    (edge, phrase) =>
+      edge.Into != null
+        ? words.Say(edge.Into, [Lower(words.ItemName(edge.Output))])
+        : words.Say(
+          ExlibLang.ProcesstextOut,
+          [phrase, Counted(words, edge.OutputCount, edge.Output)]
+        );
+
+  private List<ProcessListEntry> Entries(
+    ProcessWords words,
+    List<(ProcessEdge Edge, List<ProcessEdge> Hand)> routes,
+    System.Func<ProcessEdge, string, string> body,
+    System.Func<(ProcessEdge Edge, List<ProcessEdge> Hand), string[]> codes
+  ) =>
+    [
+      .. routes.Select(r => new ProcessListEntry(
+        RouteText(words, r, body, false),
+        [
+          .. new[] { r.Edge }
+            .Concat(r.Hand)
+            .SelectMany(e => e.Details)
+            .Select(d => DetailText(words, d).TrimStart(' ', ',', ';')),
+        ],
+        codes(r)
+      )),
+    ];
 
   private static List<(ProcessEdge Edge, List<ProcessEdge> Hand)> Routes(
     IEnumerable<ProcessEdge> edges
@@ -159,15 +216,7 @@ public sealed class ProcessText {
       return null;
     List<string> parts =
     [
-      .. routes.Select(r => {
-        string phrase = Phrase(words, r.Edge);
-        foreach (ProcessEdge hand in r.Hand)
-          phrase = words.Say(
-            ExlibLang.ProcesstextHandor,
-            [phrase, Phrase(words, hand)]
-          );
-        return body(r.Edge, phrase);
-      }),
+      .. routes.Select(r => RouteText(words, r, body, true)),
     ];
     string joined = parts[0];
     for (int i = 1; i < Math.Min(parts.Count, NamedRoutes); i++)
@@ -180,7 +229,22 @@ public sealed class ProcessText {
     return words.Say(headKey, [joined]);
   }
 
-  private string Phrase(ProcessWords words, ProcessEdge edge) {
+  private string RouteText(
+    ProcessWords words,
+    (ProcessEdge Edge, List<ProcessEdge> Hand) route,
+    System.Func<ProcessEdge, string, string> body,
+    bool details
+  ) {
+    string phrase = Phrase(words, route.Edge, details);
+    foreach (ProcessEdge hand in route.Hand)
+      phrase = words.Say(
+        ExlibLang.ProcesstextHandor,
+        [phrase, Phrase(words, hand, details)]
+      );
+    return body(route.Edge, phrase);
+  }
+
+  private string Phrase(ProcessWords words, ProcessEdge edge, bool details) {
     string phrase = words.Say(
       edge.Process,
       [Lower(words.ItemName(edge.Input)), Lower(words.ItemName(edge.Output))]
@@ -190,19 +254,23 @@ public sealed class ProcessText {
         ExlibLang.ProcesstextAt,
         [phrase, words.Say(edge.Station, [])]
       );
-    foreach (ProcessDetail detail in edge.Details)
-      phrase += words.Say(
-        detail.Key,
-        [
-          .. detail.Args.Select(a =>
-            a.StartsWith("item:", StringComparison.Ordinal)
-              ? Lower(words.ItemName(a["item:".Length..]))
-              : a
-          ),
-        ]
-      );
+    if (details)
+      foreach (ProcessDetail detail in edge.Details)
+        phrase += DetailText(words, detail);
     return phrase;
   }
+
+  private string DetailText(ProcessWords words, ProcessDetail detail) =>
+    words.Say(
+      detail.Key,
+      [
+        .. detail.Args.Select(a =>
+          a.StartsWith("item:", StringComparison.Ordinal)
+            ? Lower(words.ItemName(a["item:".Length..]))
+            : a
+        ),
+      ]
+    );
 
   private string Counted(ProcessWords words, int count, string code) {
     string name = Lower(words.ItemName(code));
@@ -231,12 +299,7 @@ public sealed class ProcessText {
     [
       words.Say(
         ExlibLang.ProgressUnfinished,
-        [
-          Lower(output),
-          state.Done,
-          state.Total,
-          words.Say(state.UnitKey, []),
-        ]
+        [Lower(output), state.Done, state.Total, words.Say(state.UnitKey, [])]
       ),
       next,
     ];
@@ -259,7 +322,9 @@ public sealed class ProcessText {
     if (name.Length == 0 || ProperNouns.Contains(name))
       return name;
     string first = name.Split(' ')[0];
-    return ProperNouns.Contains(first) ? name : char.ToLowerInvariant(name[0]) + name[1..];
+    return ProperNouns.Contains(first)
+      ? name
+      : char.ToLowerInvariant(name[0]) + name[1..];
   }
 
   private static bool Same(string a, string b) =>
