@@ -31,6 +31,9 @@ internal sealed class MachiningJobLoader
     "byproducts",
     "hand",
     "clip",
+    "length",
+    "across",
+    "cuts",
   ];
   private static readonly HashSet<string> ByproductKeys = ["code", "count"];
   private static readonly HashSet<string> HandKeys = ["machine", "recipe"];
