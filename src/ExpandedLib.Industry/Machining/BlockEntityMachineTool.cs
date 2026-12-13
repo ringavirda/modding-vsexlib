@@ -798,53 +798,58 @@ public abstract class BlockEntityMachineTool
   /// <summary>The block-info line for the mounted piece: the step and its percent, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
   /// when none is fitted, and the feed control held on a held kind.</summary>
-  /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands.</returns>
-  public string? InfoLine() {
+  /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands, or the
+  /// block's <c>infoLines</c> do not declare the line's key.</returns>
+  public string? InfoLine() =>
+    InfoEntry() is { } entry && InfoLines.Writes(this, entry.Key)
+      ? Lang.Get(entry.Key, entry.Args)
+      : null;
+
+  private (string Key, object[] Args)? InfoEntry() {
     if (Kind is not { } kind)
       return null;
     ItemStack? held = Inventory[WorkSlot].Itemstack;
     if (held is null)
       return WaitsFor() is { } wants
-        ? Lang.Get(
+        ? (
           "exlib:machine-tool-info-empty",
-          string.Join(", ", wants.Select(want => Lang.Get(want)))
+          [string.Join(", ", wants.Select(want => Lang.Get(want)))]
         )
         : null;
 
     (MachiningJob? job, MachineKindStep? step) = CurrentJob();
     if (job is null || step is null)
-      return Lang.Get(
+      return (
         MadeHere(kind, held)
           ? "exlib:machine-tool-info-done"
           : "exlib:machine-tool-info-nojob",
-        held.GetName()
+        [held.GetName()]
       );
 
     MachineCutVerdict verdict = _running
       ? _verdict
       : Evaluate(job, kind, step, 1f);
     return verdict switch {
-      MachineCutVerdict.NoTool => Lang.Get("exlib:machine-tool-info-notool"),
-      MachineCutVerdict.WrongTool => Lang.Get(
+      MachineCutVerdict.NoTool => ("exlib:machine-tool-info-notool", []),
+      MachineCutVerdict.WrongTool => (
         "exlib:machine-tool-info-wrongtool",
-        step.Tooling
+        [step.Tooling]
       ),
-      MachineCutVerdict.TierShort => Lang.Get(
+      MachineCutVerdict.TierShort => (
         "exlib:machine-tool-info-tier",
-        job.MinTier
+        [job.MinTier]
       ),
-      MachineCutVerdict.NoFixture => Lang.Get(
+      MachineCutVerdict.NoFixture => (
         "exlib:machine-tool-info-nofixture",
-        string.Join(" / ", DiagramsNeeded())
+        [string.Join(" / ", DiagramsNeeded())]
       ),
-      MachineCutVerdict.ChipsFull => Lang.Get("exlib:machine-tool-info-chips"),
-      MachineCutVerdict.NoDrive => Lang.Get("exlib:machine-tool-info-nodrive"),
-      _ => Lang.Get(
+      MachineCutVerdict.ChipsFull => ("exlib:machine-tool-info-chips", []),
+      MachineCutVerdict.NoDrive => ("exlib:machine-tool-info-nodrive", []),
+      _ => (
         _running ? "exlib:machine-tool-info-cutting"
-          : kind.Feed == MachineFeed.Held ? "exlib:machine-tool-info-held"
-          : "exlib:machine-tool-info-stopped",
-        NameOf("exlib:machine-step-", step.Step),
-        (int)(Progress * 100d)
+        : kind.Feed == MachineFeed.Held ? "exlib:machine-tool-info-held"
+        : "exlib:machine-tool-info-stopped",
+        [NameOf("exlib:machine-step-", step.Step), (int)(Progress * 100d)]
       ),
     };
   }
