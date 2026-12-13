@@ -93,6 +93,16 @@ public class ConstructionTests {
     );
   }
 
+  // Fails when Build no longer emits placedKeys.
+  [Fact]
+  public void PlacedKey_writes_the_key() {
+    JObject properties = new Definitions.ConstructionStages()
+      .PlacedKey("brick")
+      .Build();
+
+    Assert.Equal(["brick"], properties["placedKeys"]!.Select(k => (string?)k));
+  }
+
   #endregion
 
   #region ExRccSettings
