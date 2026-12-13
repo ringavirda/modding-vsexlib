@@ -235,7 +235,7 @@ public static class DrawLaw
         or EnumDrawType.JSONAndWater
         or EnumDrawType.JSONAndSnowLayer;
 
-  private static string? Overrider(BlockEntity entity)
+  internal static string? Overrider(BlockEntity entity)
   {
     if (Declares(entity.GetType(), typeof(BlockEntity)))
       return entity.GetType().Name;

@@ -77,6 +77,10 @@ public class BEBehaviorTurningParts(BlockEntity blockentity)
     return state.Angle * run.Ratio;
   }
 
+  /// <summary>The anchor of each run named to this cell, one per slot, in no order; empty before the network names one.</summary>
+  internal IEnumerable<NodeKey> RunAnchors =>
+    _runs.Values.Select(r => r.Anchor);
+
   internal static double Wrap(double rad) =>
     rad - Math.Floor(rad / (2 * Math.PI)) * 2 * Math.PI;
 
