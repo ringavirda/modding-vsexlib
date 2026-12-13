@@ -23,18 +23,21 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
     ExlibValues.Edit(c => c.GradeEffects = on);
 
 #if GAME_GE_1_22
-  private static GridRecipe Recipe(string copyFrom, Item output) {
+  private static GridRecipe Recipe(string copyFrom, Item output)
+  {
     var ingredients = new[]
     {
       Ingredient("A", "test:*-iron"),
       Ingredient("B", "test:*"),
     };
-    return new GridRecipe {
+    return new GridRecipe
+    {
       Width = 2,
       Height = 1,
       Ingredients = ingredients.ToDictionary(i => i.Id),
       ResolvedIngredients = ingredients,
-      Output = new CraftingRecipeIngredient {
+      Output = new CraftingRecipeIngredient
+      {
         Type = EnumItemClass.Item,
         Code = output.Code,
         ResolvedItemStack = new ItemStack(output),
@@ -44,7 +47,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
   }
 
   private static CraftingRecipeIngredient Ingredient(string id, string code) =>
-    new() {
+    new()
+    {
       Id = id,
       Type = EnumItemClass.Item,
       Code = new AssetLocation(code),
@@ -55,7 +59,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
     ItemStack first,
     ItemStack second,
     string? copyFrom = null
-  ) {
+  )
+  {
     var output = new DummySlot();
     Recipe(copyFrom!, _f.Pickaxe)
       .GenerateOutputStack(
@@ -104,7 +109,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the output takes the highest grade of its inputs, not the lowest.
   [Fact]
-  public void Craft_takes_the_lowest_member() {
+  public void Craft_takes_the_lowest_member()
+  {
     ItemStack output = Craft(
       GradeFixture.Stack(_f.Head, 3),
       GradeFixture.Stack(_f.Head)
@@ -116,7 +122,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when a non-member input is read as a plain 1: the stick drags a No. 2 head to No. 1.
   [Fact]
-  public void Stick_is_not_counted() {
+  public void Stick_is_not_counted()
+  {
     ItemStack output = Craft(
       GradeFixture.Stack(_f.Head, 2),
       GradeFixture.Stack(_f.Stick)
@@ -127,7 +134,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the carry is skipped for an output that already holds a grade copied from an input.
   [Fact]
-  public void Copied_grade_is_overridden() {
+  public void Copied_grade_is_overridden()
+  {
     ItemStack output = Craft(
       GradeFixture.Stack(_f.Head, 3),
       GradeFixture.Stack(_f.Ingot, 2),
@@ -139,7 +147,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the carry is skipped altogether.
   [Fact]
-  public void Craft_carries_the_head_grade_to_the_tool() {
+  public void Craft_carries_the_head_grade_to_the_tool()
+  {
     ItemStack output = Craft(
       GradeFixture.Stack(_f.Head, 3),
       GradeFixture.Stack(_f.Stick)
@@ -156,7 +165,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the factor is read from the grade below: No. 3 gives 1150.
   [Fact]
-  public void No3_durability_is_x130() {
+  public void No3_durability_is_x130()
+  {
     Assert.Equal(
       1300,
       _f.Pickaxe.GetMaxDurability(GradeFixture.Stack(_f.Pickaxe, 3))
@@ -173,7 +183,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when only GetMiningSpeedModifier is overridden: the game's mining path reads GetMiningSpeed.
   [Fact]
-  public void Mining_speed_scales_through_GetMiningSpeed() {
+  public void Mining_speed_scales_through_GetMiningSpeed()
+  {
     var handling = EnumHandling.PassThrough;
 
     float speed = _f.Behaviour(_f.Pickaxe)
@@ -199,7 +210,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when attack power is not scaled.
   [Fact]
-  public void Attack_power_scales() {
+  public void Attack_power_scales()
+  {
     Assert.Equal(
       2.2f,
       _f.Pickaxe.GetAttackPower(GradeFixture.Stack(_f.Pickaxe, 3)),
@@ -214,7 +226,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the wearable check is removed: armour gains attack power and mining speed.
   [Fact]
-  public void Armour_scales_durability_only() {
+  public void Armour_scales_durability_only()
+  {
     ItemStack graded = GradeFixture.Stack(_f.Armour, 3);
     ItemStack plain = GradeFixture.Stack(_f.Armour);
 
@@ -229,7 +242,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the clamp is removed: a No. 3 pick worn to 1300 stays at 1300 once the option is off.
   [Fact]
-  public void Remaining_durability_never_exceeds_max() {
+  public void Remaining_durability_never_exceeds_max()
+  {
     ItemStack stack = GradeFixture.Stack(_f.Pickaxe, 3);
     stack.Attributes.SetInt("durability", 1300);
     Assert.Equal(1300, _f.Pickaxe.GetRemainingDurability(stack));
@@ -241,7 +255,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the clamp touches remaining durability below the maximum.
   [Fact]
-  public void Remaining_durability_below_max_is_kept() {
+  public void Remaining_durability_below_max_is_kept()
+  {
     ItemStack stack = GradeFixture.Stack(_f.Pickaxe, 3);
     stack.Attributes.SetInt("durability", 400);
 
@@ -250,7 +265,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the durability check is removed: a head or plate at vanilla's default durability of 1 gains attack and mining speed.
   [Fact]
-  public void Item_without_durability_is_not_scaled() {
+  public void Item_without_durability_is_not_scaled()
+  {
     ItemStack graded = GradeFixture.Stack(_f.Head, 3);
 
     Assert.Equal(1, _f.Head.GetMaxDurability(graded));
@@ -264,7 +280,8 @@ public sealed class CollectibleBehaviorGradeTests : IDisposable {
 
   // Fails when the option is not read: durability, attack and mining speed stay scaled with it off.
   [Fact]
-  public void Option_off_scales_nothing() {
+  public void Option_off_scales_nothing()
+  {
     ItemStack graded = GradeFixture.Stack(_f.Pickaxe, 3);
     float plainSpeed = _f.Pickaxe.GetMiningSpeedModifier(
       GradeFixture.Stack(_f.Pickaxe)
