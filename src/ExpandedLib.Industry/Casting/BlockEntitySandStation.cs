@@ -390,6 +390,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       || src.Solidified
       || src.Sealed
       || src.CellAmount <= 0
+      || src.IsPlatedAt(face.Facing.Opposite)
     )
       return;
 
@@ -565,6 +566,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
           "exlib-sandstation-toohot",
           ExMeasure.Temperature(ExlibValues.SandShakeoutTemperature)
         );
+      case SandStationAction.HandFull:
+        return Refuse(byPlayer, "exlib-sandstation-handfull");
       default:
         return false;
     }
@@ -869,7 +872,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   private ItemStack? CellMetal() => MetalStack(Cell?.CellMetalType);
 
-  /// <summary>Whether the feed's metal surface is drawn; while the pour fills the pressed pieces by default, and not once they are full.</summary>
+  /// <summary>Whether the pour's metal surface is drawn; while the pour fills the pressed pieces by default, and not once they are full. When it is not, a runner box draws the metal standing in the molten cell across its launder face, at that cell's temperature.</summary>
   protected internal virtual bool FeedShown =>
     SandStationLogic.FeedFilling(Spec, Pressed, Cell?.CellAmount ?? 0);
 
@@ -884,12 +887,20 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     Cell?.CellTemperature ?? 0f;
 
   private void UpdateFeedRenderer() {
-    ItemStack? metal = MetalStack(FeedMetalCode);
-    float fill = FeedFill;
-    float temperature = FeedTemperature;
+    bool pouring = FeedShown;
+    ItemStack? poured = MetalStack(FeedMetalCode);
+    float pouredFill = FeedFill;
+    float pouredTemperature = FeedTemperature;
     foreach (int face in _feedRenderers.Select(f => f.Face).Distinct()) {
       var surfaces = _feedRenderers.Where(f => f.Face == face).ToList();
-      float faceFill = RunnerBoxDrawn(face) ? fill : 0f;
+      IMoltenCell? standing = pouring ? null : StandingAcross(face);
+      float faceFill =
+        !RunnerBoxDrawn(face) ? 0f
+        : standing != null ? 1f
+        : pouredFill;
+      ItemStack? metal =
+        standing != null ? MetalStack(standing.CellMetalType) : poured;
+      float temperature = standing?.CellTemperature ?? pouredTemperature;
       for (int k = 0; k < surfaces.Count; k++)
         ShowFeed(
           surfaces[k].Surface,
@@ -899,6 +910,21 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         );
     }
   }
+
+  private IMoltenCell? StandingAcross(int face) =>
+    face < LaunderFaces.Count
+    && this.BlockEntityAt<BlockEntity>(
+      Pos.AddCopy(
+          LaunderFaces[face].Offset.X,
+          LaunderFaces[face].Offset.Y,
+          LaunderFaces[face].Offset.Z
+        )
+        .Add(LaunderFaces[face].Facing)
+    )
+      is IMoltenCell { CellAmount: > 0 } across
+    && !across.IsPlatedAt(LaunderFaces[face].Facing.Opposite)
+      ? across
+      : null;
 
   /// <summary>Draws the feed's metal surface while <paramref name="shown"/> and hides it otherwise.</summary>
   internal static void ShowFeed(
