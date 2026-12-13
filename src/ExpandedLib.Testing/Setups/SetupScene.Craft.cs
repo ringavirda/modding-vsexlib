@@ -395,7 +395,8 @@ public sealed partial class SetupScene
       if (
         SetupCraftWith.Grade(
           CraftBills.Pick(with, input, CraftBills.Ordinal(order, input))
-        ) is { } grade
+        ) is
+        { } grade
       )
       {
         Grades.Set(laid, grade);
