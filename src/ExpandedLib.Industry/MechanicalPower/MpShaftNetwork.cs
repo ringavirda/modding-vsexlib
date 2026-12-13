@@ -122,6 +122,16 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     return torque;
   }
 
+  /// <summary>The speed of the cell at <paramref name="pos"/> after the last tick.</summary>
+  /// <param name="pos">The cell; its first node in the run counts.</param>
+  /// <returns>rad/s, signed, at the node's own speed (its run's reference speed times its gear ratio); 0 when the run holds no node of the cell.</returns>
+  public float NodeSpeedRadS(BlockPos pos) {
+    foreach (var (key, node) in Store.Nodes)
+      if (key.Pos.Equals(pos))
+        return Store.NodeSpeed(node);
+    return 0f;
+  }
+
   /// <summary>The torque the link block at <paramref name="pos"/> carried from its input to its output after the last tick; while the link slips, the torque it slips at.</summary>
   /// <param name="pos">The cell of the link's entity; the first link of the run with a port in it counts.</param>
   /// <returns>N*m at the output port's own speed, zero or more; 0 when the run holds no link at the cell.</returns>
@@ -194,15 +204,17 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     foreach (var (key, node) in Store.Nodes) {
       if (EntityOf(world, key.Pos) is not IMpEnergySegment segment)
         continue;
+      float torque =
+        Store.NodeResidualTorque(node) + Store.NodeDeclaredTorque(node);
       var reading = new MpSegmentReading(
-        Store.NodeTorque(node),
+        torque,
         segment.RatingNm,
         segment.Strain,
         Store.NodeSpeed(node),
         segment.Size
       );
-      if (_gate.TryAdmit(key, reading, _clockS))
-        segment.StoreReading(reading);
+      if (_gate.TryAdmit(key, reading, _clockS, out var admitted))
+        segment.StoreReading(admitted);
     }
     State = new MpShaftRunState(
       Store.GroupCount > 0 ? Store.Speed(0) : 0f,
@@ -445,6 +457,13 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       );
       if (consumer is IMpEnergyMeanLoad mean)
         Store.SetMeanLoad(node, mean.MeanLoadTorque(w));
+      var declared =
+        consumer as IMpEnergyReadingLoad
+        ?? be?.Behaviors?.OfType<IMpEnergyReadingLoad>().FirstOrDefault();
+      if (declared != null)
+        Store.SetReadingLoad(node, declared.ReadingTorqueNm);
+      else
+        Store.ClearReadingLoad(node);
       Store.SetSlip(node, 0f);
     }
     _met.Clear();
@@ -660,7 +679,25 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         freewheeling,
         Store.Nodes.TryGetValue(link.From, out int from) ? OwnSpeed(from) : 0f
       );
+      if (
+        _demand.TryGetValue(link, out float over)
+        && _slipping.TryGetValue(link, out int sense)
+      )
+        link.Carried(over, sense >= 0, hours);
       link.Advance(dt, hours, power);
+      if (!_slipping.ContainsKey(link) && _built[link])
+        foreach (var (edge, edgeLink) in _links)
+          if (edgeLink == link && edge < _edgesSolved) {
+            int input = Store.IndexOf(link.From);
+            float ratio = Store.RatioOf(Store.IndexOf(link.To));
+            float inputRatio = Store.RatioOf(input);
+            if (ratio != 0f && inputRatio != 0f) {
+              float carried = Store.EdgeTorque(edge);
+              float flow = carried * Store.NodeSpeed(input) / inputRatio;
+              link.Carried(MathF.Abs(carried / ratio), flow >= 0f, hours);
+            }
+            break;
+          }
       if (failure && link.WornOut) {
         link.Break();
         _jointsStale = true;
