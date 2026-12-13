@@ -125,6 +125,34 @@ public class ConstructedAnimatorRebuildTests {
     Assert.InRange(now.CurrentFrame, frame + 0.1f, frame + 1f);
   }
 
+  // Fails when a rebuild tesselates the shape again for a drawn set it has already built: the count grows per Refresh.
+  [Fact]
+  public void A_rebuild_of_a_drawn_set_already_built_reuses_its_mesh() {
+    using var world = NewWorld();
+    var (_, twin) = Stand(world, "test-reposed", "fan");
+    var entity = (ReposedEntity)twin.Twin;
+    Assert.Equal(1, ConstructedAnimator.CachedMeshes(twin.Twin.Api));
+
+    entity.Redraw();
+    entity.Redraw();
+    Assert.Equal(1, ConstructedAnimator.CachedMeshes(twin.Twin.Api));
+    Assert.NotNull(twin.Animator);
+  }
+
+  // Fails when the cache ignores the drawn elements: the narrowed set would draw the whole shape's mesh.
+  [Fact]
+  public void A_different_drawn_set_builds_its_own_mesh() {
+    using var world = NewWorld();
+    var (_, twin) = Stand(world, "test-reposed", "fan");
+    var entity = (ReposedEntity)twin.Twin;
+
+    entity.Narrow(["rotor"]);
+    Assert.Equal(2, ConstructedAnimator.CachedMeshes(twin.Twin.Api));
+    entity.Narrow(["rotor"]);
+    entity.Redraw();
+    Assert.Equal(2, ConstructedAnimator.CachedMeshes(twin.Twin.Api));
+  }
+
   private abstract class ClipEntity : BlockEntity {
     public string Clip { get; set; } = "";
 
@@ -170,6 +198,8 @@ public class ConstructedAnimatorRebuildTests {
     private void Repose() => _animator?.Pose(Start);
 
     public override void Redraw() => _animator?.Refresh();
+
+    public void Narrow(string[] elements) => _animator?.Rebuild(elements);
   }
 
   private sealed class ToggledEntity : ClipEntity {
