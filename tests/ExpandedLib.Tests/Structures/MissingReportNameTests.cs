@@ -16,8 +16,10 @@ public class MissingReportNameTests {
   /// <summary>The report's missing line, as <c>{count} {name}</c>, for a structure of one cell under
   /// <paramref name="legend"/> that holds a block outside it, with <paramref name="registered"/>
   /// registered in that order.</summary>
-  private static string MissingLine(string legend, params string[] registered) =>
-    MissingLine(legend, false, registered);
+  private static string MissingLine(
+    string legend,
+    params string[] registered
+  ) => MissingLine(legend, false, registered);
 
   private static string MissingLine(
     string legend,
@@ -79,7 +81,10 @@ public class MissingReportNameTests {
   }
 
   private static string MultiblockStructureKey(string legend) =>
-    BlockEntityMultiblockStructure.LegendLangKey("exlib", new AssetLocation(legend));
+    BlockEntityMultiblockStructure.LegendLangKey(
+      "exlib",
+      new AssetLocation(legend)
+    );
 
   private const string Ring = "*:@(testring-n|testring-(thin|corner)-(n|e))";
 
