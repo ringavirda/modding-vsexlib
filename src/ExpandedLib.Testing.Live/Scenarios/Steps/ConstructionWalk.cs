@@ -119,8 +119,8 @@ internal static class ConstructionWalk {
 
   /// <summary>Builds the construction of the block at plot-local <paramref name="cell"/> up to the stage
   /// <paramref name="to"/> names, one right-click per stage, yielding once after each.</summary>
-  /// <exception cref="StepFailure">There is no scenario player, a stage cannot be supplied, or a click
-  /// does not build its stage.</exception>
+  /// <exception cref="StepFailure">There is no scenario player, the cell has no selection box at the
+  /// stage it stands at, a stage cannot be supplied, or a click does not build its stage.</exception>
   public static IEnumerable<bool> Walk(
     ScenarioContext ctx,
     BlockPos cell,
@@ -143,6 +143,16 @@ internal static class ConstructionWalk {
     var built = new List<string>();
     while (rcc.CurrentCompletedStage < target) {
       int stage = rcc.CurrentCompletedStage + 1;
+      if (
+        ctx
+          .World.BlockAccessor.GetBlock(at)
+          .GetSelectionBoxes(ctx.World.BlockAccessor, at)
+        is not { Length: > 0 }
+      )
+        throw new StepFailure(
+          $"stage {stage} of {FailureDetail.Cell(cell)} cannot be paid: the cell has no selection box at stage {rcc.CurrentCompletedStage}.",
+          Suspect.Scenario
+        );
       List<ItemStack> supply = Supply(ctx.World, rcc, stage, wanted);
       string given = string.Join(
         ", ",
