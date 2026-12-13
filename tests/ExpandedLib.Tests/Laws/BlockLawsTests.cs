@@ -2287,10 +2287,13 @@ public class BlockLawsTests {
       [
         "placement",
         "break",
+        "occupied",
         "multiblock",
         "megablock",
         "draw",
         "control",
+        "help",
+        "readings",
         "info",
         "reload",
         "neighbour",
@@ -2307,6 +2310,7 @@ public class BlockLawsTests {
     Assert.Equal(
       [
         "placement",
+        "occupied",
         "multiblock",
         "megablock",
         "info",
