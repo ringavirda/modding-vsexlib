@@ -17,7 +17,8 @@ internal static class RecorderLoad
   /// re-light of a block by its own id. Read by difference.</summary>
   internal static long LightChanges => Interlocked.Read(ref lightChanges);
 
-  internal static void CountLightChange() => Interlocked.Increment(ref lightChanges);
+  internal static void CountLightChange() =>
+    Interlocked.Increment(ref lightChanges);
 
   [HarmonyPatch]
   internal static class ClientLight
