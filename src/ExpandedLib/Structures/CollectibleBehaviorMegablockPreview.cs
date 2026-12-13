@@ -16,7 +16,7 @@ using ExpandedLib.Recording;
 namespace ExpandedLib.Structures;
 
 /// <summary>
-/// Client-side aiming preview of a <see cref="BlockFilledMegastructure"/> block item: tints the footprint the
+/// Client-side aiming preview of an <see cref="IMegablockFootprint"/> block item: tints the footprint the
 /// placement would reserve green where clear and red where the room check refuses, in the colours of
 /// <see cref="ExCoursePreview"/>. The block attaches it to itself on the client.
 /// </summary>
@@ -29,8 +29,8 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   /// <summary>The cells a placement of <paramref name="held"/> aimed at <paramref name="selection"/> would
   /// reserve, split by what the room check decides.</summary>
   /// <param name="world">The world the placement is in; read only.</param>
-  /// <param name="held">The block item held; a block that is not a <see cref="BlockFilledMegastructure"/> gives
-  /// two empty lists. It is turned to the variant its <see cref="BlockFilledMegastructure.PlacedBlock"/>
+  /// <param name="held">The block item held; a block that is not an <see cref="IMegablockFootprint"/> gives
+  /// two empty lists. It is turned to the variant its <see cref="IMegablockFootprint.PlacedBlock"/>
   /// returns, as its placement turns.</param>
   /// <param name="player">The player aiming; the placed variant is chosen for it.</param>
   /// <param name="selection">The block looked at and the face aimed at; the placement is on the aimed cell
@@ -49,12 +49,12 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   ) {
     List<BlockPos> clear = [];
     List<BlockPos> refuse = [];
-    if (held is not BlockFilledMegastructure start)
+    if (held is not IMegablockFootprint start)
       return (clear, refuse);
 
     BlockSelection placing = PlacingSelection(world, held, selection);
     Block? placed = start.PlacedBlock(world, player, placing);
-    if (placed is not BlockFilledMegastructure mega)
+    if (placed is not IMegablockFootprint mega)
       return (clear, refuse);
 
     List<FillerCell> cells = mega.ReservedCellsAt(world, placing.Position);
@@ -80,7 +80,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   }
 
   /// <summary>What the footprint of <paramref name="held"/> aimed at <paramref name="selection"/> depends on
-  /// besides the aimed cell: the aimed face and the variant its <see cref="BlockFilledMegastructure.PlacedBlock"/>
+  /// besides the aimed cell: the aimed face and the variant its <see cref="IMegablockFootprint.PlacedBlock"/>
   /// returns.</summary>
   /// <param name="world">The world the placement is in; read only.</param>
   /// <param name="held">The block item held.</param>
@@ -95,7 +95,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   ) {
     if (selection == null)
       return "";
-    Block? placed = held is BlockFilledMegastructure mega
+    Block? placed = held is IMegablockFootprint mega
       ? mega.PlacedBlock(
         world,
         player,
@@ -111,7 +111,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   /// <param name="player">The player aiming; the placed variant is chosen for it.</param>
   /// <param name="selection">The block looked at; null when none.</param>
   /// <returns>The variant placed, the cell it stands in, whether a footprint cell refuses it and its ports; null
-  /// when nothing is selected, <paramref name="held"/> is not a <see cref="BlockFilledMegastructure"/> or it
+  /// when nothing is selected, <paramref name="held"/> is not an <see cref="IMegablockFootprint"/> or it
   /// places no block.</returns>
   internal static ShapeAim? Aim(
     IWorldAccessor world,
@@ -119,7 +119,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     IPlayer player,
     BlockSelection? selection
   ) {
-    if (selection == null || held is not BlockFilledMegastructure start)
+    if (selection == null || held is not IMegablockFootprint start)
       return null;
     BlockSelection placing = PlacingSelection(world, held, selection);
     if (start.PlacedBlock(world, player, placing) is not { } placed)
@@ -212,9 +212,14 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   /// <summary>Readies the held-block preview of <paramref name="block"/>: none for a block with a hand-assembly
   /// spec, which previews through hand assembly. Otherwise gives the block the behaviour when it has none and
   /// registers its held tick, which drives the footprint tint; a block with
-  /// <see cref="BlockFilledMegastructure.PreviewsPlacedShape"/> gets a <see cref="MegablockShapePreview"/>
-  /// renderer that the tick drives instead. Client side only; run from the block's <c>OnLoaded</c>.</summary>
-  internal static void Attach(Block block, ICoreClientAPI capi) {
+  /// <see cref="IMegablockFootprint.PreviewsPlacedShape"/> gets a <see cref="MegablockShapePreview"/>
+  /// renderer that the tick drives instead. Client side only.</summary>
+  /// <param name="block">The block to preview; expected to implement <see cref="IMegablockFootprint"/>, else
+  /// its held tick previews nothing.</param>
+  /// <param name="capi">The client API the tick and the renderer register on.</param>
+  /// <remarks>Run once per block from its <c>OnLoaded</c>; <see cref="BlockFilledMegastructure"/> and
+  /// <see cref="Networks.BlockNetworkNode"/> do so themselves.</remarks>
+  public static void Attach(Block block, ICoreClientAPI capi) {
     if (HandAssemblySpec.Of(block) != null)
       return;
     var behavior =
@@ -225,7 +230,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       block.CollectibleBehaviors = [.. block.CollectibleBehaviors, behavior];
     }
     MegablockShapePreview? shape = null;
-    if (block is BlockFilledMegastructure { PreviewsPlacedShape: true }) {
+    if (block is IMegablockFootprint { PreviewsPlacedShape: true }) {
       shape = new MegablockShapePreview(capi, block);
 #if GAME_GE_1_22
       PlacingProjections.Register(capi, shape);
