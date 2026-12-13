@@ -327,6 +327,35 @@ public partial class BlockStructureFiller
       pb.OnBlockInteractStop(secondsUsed, world, byPlayer, psel);
   }
 
+  /// <summary>Ends or relatches a hold begun on this cell. A hold on a tracked control that
+  /// <see cref="ControlHold.Relatch"/> keeps is refused (false); any other cancel goes to the principal's
+  /// <c>OnBlockInteractCancel</c> with the selection repointed at it, and to the base for an orphaned cell.</summary>
+  public override bool OnBlockInteractCancel(
+    float secondsUsed,
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    EnumItemUseCancelReason cancelReason
+  ) {
+    if (!TryGetPrincipal(world, blockSel.Position, out var pp, out var pb))
+      return base.OnBlockInteractCancel(
+        secondsUsed,
+        world,
+        byPlayer,
+        blockSel,
+        cancelReason
+      );
+    if (ControlHold.Relatch(pb, world, byPlayer, pp, blockSel, cancelReason))
+      return false;
+    return pb.OnBlockInteractCancel(
+      secondsUsed,
+      world,
+      byPlayer,
+      Repoint(blockSel, pp),
+      cancelReason
+    );
+  }
+
   /// <summary>Answers a wrench (<see cref="IWrenchOrientable"/>), a flame (<see cref="IIgnitable"/>) and,
   /// on 1.22, a bellows (<see cref="IBellowsAirReceiver"/>) with the principal's, null for an orphaned
   /// cell or a principal without it. Wrench and flame run at the principal's cell; the bellows
