@@ -1,10 +1,13 @@
 using System;
 using System.Linq;
 using ExpandedLib.Assembling;
+using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -211,6 +214,63 @@ public class HandAssemblyClientTests {
     );
 
     Assert.True(x > z, $"x extent {x}, z extent {z}");
+  }
+
+  private static string Cube(string name, int x) =>
+    "{\"name\":\""
+    + name
+    + "\",\"from\":["
+    + x
+    + ",0,0],\"to\":["
+    + (x + 2)
+    + ",2,2],"
+    + "\"faces\":{\"north\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]},"
+    + "\"up\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]}}}";
+
+  private static (ITesselatorAPI, Block) Staged()
+  {
+    ITesselatorAPI tesselator = DrawTesselator.OfShapeJson(
+      "{\"textures\":{\"all\":\"t:block/x\"},\"elements\":["
+        + Cube("frame", 0)
+        + ","
+        + Cube("hat", 8)
+        + "]}"
+    );
+    var block = new Block
+    {
+      Code = new AssetLocation("t:staged-north"),
+      Shape = new CompositeShape
+      {
+        Base = new AssetLocation("t:block/staged"),
+        SelectiveElements = ["frame/*"],
+      },
+      BlockEntityBehaviors =
+      [
+        new BlockEntityBehaviorType
+        {
+          Name = nameof(ExRightClickConstructable),
+          properties = new JsonObject(
+            JToken.Parse(
+              "{\"stages\":[{\"addElements\":[\"frame\"]},{\"addElements\":[\"hat\"]}]}"
+            )
+          ),
+        },
+      ],
+    };
+    return (tesselator, block);
+  }
+
+  // Fails when the ghost of a staged block tessellates the block's own shape, the first stage's elements.
+  [Fact]
+  public void GhostMesh_OfAStagedBlockDrawsEveryStage()
+  {
+    (ITesselatorAPI tesselator, Block block) = Staged();
+
+    MeshData ghost = HandAssemblyClient.GhostMesh(tesselator, block);
+    tesselator.TesselateBlock(block, out MeshData first);
+
+    Assert.Equal(8, first.VerticesCount);
+    Assert.Equal(16, ghost.VerticesCount);
   }
 #endif
 

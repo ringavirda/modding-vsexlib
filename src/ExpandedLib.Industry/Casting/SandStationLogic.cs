@@ -308,6 +308,31 @@ public static class SandStationLogic {
   public static bool HeadStands(MoldSpec? spec, int pressed, float amount) =>
     spec is { Share: > 0 } && amount > pressed * spec.UnitsPerPiece;
 
+  /// <summary>Whether the pour is still filling the pressed pieces, so the feed's metal surface is drawn: metal in the cavity, but not yet a full piece for every bedded one. False once the pieces are full, the head standing in the runner box included.</summary>
+  /// <param name="spec">The impressed pattern's spec; null when none.</param>
+  /// <param name="pressed">Pieces bedded.</param>
+  /// <param name="amount">Units of metal in the cavity.</param>
+  public static bool FeedFilling(MoldSpec? spec, int pressed, float amount) =>
+    spec is { Share: > 0 }
+    && amount > 0
+    && amount < pressed * spec.UnitsPerPiece;
+
+  /// <summary>The lang key of the word a casting's state reads as: liquid at or over the melting point, set between the melting point and the shake-out gate (too hot to shake out), ready to shake out once the gate is reached, hardened once under the hardened threshold.</summary>
+  /// <param name="temperature">The cast metal's temperature in degrees Celsius.</param>
+  /// <param name="meltingPoint">The metal's melting point in degrees Celsius.</param>
+  /// <param name="hardened">Whether the metal is under the hardened threshold.</param>
+  /// <param name="shakeoutReady">Whether the metal has reached its shake-out gate.</param>
+  public static string MetalStateKey(
+    float temperature,
+    float meltingPoint,
+    bool hardened,
+    bool shakeoutReady = false
+  ) =>
+    hardened ? "exlib:metalstate-hardened"
+    : temperature >= meltingPoint ? "exlib:metalstate-liquid"
+    : shakeoutReady ? "exlib:metalstate-shakeout"
+    : "exlib:metalstate-set";
+
   /// <summary>The rammed-sand filling shape for the station's current state, or <c>null</c> for no sand.</summary>
   /// <param name="kind">The station kind whose sand meshes are drawn.</param>
   /// <param name="sand">The station's sand level.</param>
