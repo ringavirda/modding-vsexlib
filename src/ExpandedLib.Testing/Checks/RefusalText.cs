@@ -8,10 +8,8 @@ using Newtonsoft.Json.Linq;
 namespace ExpandedLib.Testing;
 
 /// <summary>
-/// Guards the form of a refusal: the value of every <c>ingameerror-*</c> and <c>placefailure-*</c>
-/// lang key is one reason in one sentence of at most <see cref="MaxLength"/> visible characters in
-/// English, with no terminal period, at most one colon, no hyphen chain, no person word, no key
-/// word outside <c>&lt;hk&gt;</c> and no exclamation mark. The rule is
+/// Guards the form of a refusal: the value of every <c>ingameerror-*</c> and <c>placefailure-*</c> lang
+/// key is one reason in one sentence of at most <see cref="MaxLength"/> visible characters. The rule is
 /// exdocs/exlib/design/mechanics/player-text.md, Refusals.
 /// </summary>
 public static class RefusalText {
