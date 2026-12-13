@@ -127,6 +127,10 @@ public sealed class SetupRunOptions
   /// the file that runs.</summary>
   public Func<string, string?>? StageFile { get; init; }
 
+  /// <summary>Whether each case judges <see cref="StatusLaw"/> over every block entity after each step
+  /// and each second of its run, and fails on a finding. Default false.</summary>
+  public bool Status { get; init; }
+
   /// <summary>Receives each <c>stand-in</c> line the case's placers print, or null to drop them.</summary>
   public Action<string>? Output { get; init; }
 }
@@ -198,7 +202,8 @@ public static class SetupCases
   /// case that records writes or compares its recording (<c>EX_WRITE_SETUPS</c> names the setups to
   /// write). A case with no tick order also writes its built scene to <c>&lt;setup&gt;[@&lt;variant&gt;].scene.json</c> in the
   /// folder named by the environment variable <see cref="SetupRunOptions.ScenesVariable"/>, when that is set. It also appends its openings census to the file named by <see cref="SetupRunOptions.OpeningsCensusVariable"/>, when that is set. A tick-order case judges
-  /// only the checks that hold in every order and records nothing.</summary>
+  /// only the checks that hold in every order and records nothing. With <see cref="SetupRunOptions.Status"/> a
+  /// <see cref="StatusLaw"/> finding fails the case.</summary>
   /// <param name="row">A row from <see cref="In"/>.</param>
   /// <param name="options">The mod folders, recordings folder and hooks the case runs with.</param>
   /// <exception cref="InvalidOperationException">A check fails, the message naming the case (so an
@@ -220,12 +225,17 @@ public static class SetupCases
         ),
       options.ExlibVersion
     );
+    var status = new SortedSet<string>(StringComparer.Ordinal);
     using SetupScene scene = SetupScene.Build(
       row.Variant == null ? file : file.ForVariant(row.Variant),
       [.. file.Mods.Select(options.ModFolder)],
       options.AfterLoad,
       options.BeforeLoad,
-      id => StageOf(id, row.File, options)
+      id => StageOf(id, row.File, options),
+      options.Status
+        ? built =>
+          status.UnionWith(StatusLaw.Read(built.World, built.Player.Player))
+        : null
     );
     foreach (string line in scene.StandIns)
       options.Output?.Invoke(line);
@@ -244,6 +254,10 @@ public static class SetupCases
     if (row.Order != null)
       scene.Order(row.Order.Split(','));
     SetupRecording recording = scene.Run(mods, Series());
+    if (status.Count > 0)
+      throw new InvalidOperationException(
+        $"{row}: status law: {string.Join("; ", status)}"
+      );
     if (scene.Judge(recording, row.Order != null) is { } verdict)
       throw new InvalidOperationException($"{row}: {verdict}");
     if (
