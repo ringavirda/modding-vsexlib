@@ -540,19 +540,25 @@ public static class ExParticles {
   /// <summary>Smoke off a burning fuel bed in the box from <paramref name="minPos"/> to
   /// <paramref name="maxPos"/>, after the game's forge: a still fire smokes as the burning coal pile,
   /// a quarter quad a call drifting up for 2 s; blown above 0.15, the forge's quick puffs, one quad a
-  /// call at full blast, rising 0.25 to 0.75 m/s for 0.5 s. Nothing while replaying.</summary>
+  /// call at full blast, rising 0.25 to 0.75 m/s for 0.5 s and drifting along <paramref name="blow"/>.
+  /// Nothing while replaying.</summary>
   /// <param name="world">The world the particles spawn in.</param>
   /// <param name="minPos">Low corner of the spawn box, world coordinates.</param>
   /// <param name="maxPos">High corner of the spawn box, world coordinates.</param>
   /// <param name="air">Air through the fire, a share from 0 (still) to 1 (full blast); clamped to that range.</param>
+  /// <param name="blow">Horizontal direction the air blows, drifting a blown smoke along it; null blows straight up.
+  /// A still fire ignores it.</param>
   public static void FireSmoke(
     IWorldAccessor world,
     Vec3d minPos,
     Vec3d maxPos,
-    float air
+    float air,
+    Vec3f? blow = null
   ) {
     float a = GameMath.Clamp(air, 0f, 1f);
     bool blown = a > BlownAir;
+    float bx = blow?.X ?? 0f;
+    float bz = blow?.Z ?? 0f;
     float quantity = Math.Max(0.25f, a);
     SpawnFire(
       world,
@@ -563,10 +569,10 @@ public static class ExParticles {
         minPos,
         maxPos,
         blown
-          ? new Vec3f(-0.125f, 0.25f, -0.125f)
+          ? new Vec3f(-0.125f + (bx * 0.25f), 0.25f, -0.125f + (bz * 0.25f))
           : new Vec3f(-1 / 32f, 0.1f, -1 / 32f),
         blown
-          ? new Vec3f(0.125f, 0.75f, 0.125f)
+          ? new Vec3f(0.125f + (bx * 0.75f), 0.75f, 0.125f + (bz * 0.75f))
           : new Vec3f(1 / 32f, 0.1f, 1 / 32f),
         blown ? 0.5f : 2f,
         -0.025f / 4,
