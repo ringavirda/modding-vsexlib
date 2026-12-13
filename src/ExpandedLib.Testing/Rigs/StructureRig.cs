@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
@@ -332,13 +333,17 @@ public sealed class StructureRig {
 
   /// <summary>
   /// Turns a wanted code into a concrete one that satisfies it: an alternation <c>@(air|coalpile)</c>
-  /// collapses to its first branch, and <c>*</c> becomes a literal segment.
+  /// collapses to its first branch, and <c>*</c> or a character class such as <c>[a-z0-9]+</c> becomes a literal segment.
   /// </summary>
   private static AssetLocation Concretize(AssetLocation wanted) =>
     new(
       wanted.Domain,
-      ExWildcards.FirstAlternative(wanted.Path).Replace("*", "x")
+      CharacterClass
+        .Replace(ExWildcards.FirstAlternative(wanted.Path), "x")
+        .Replace("*", "x")
     );
+
+  private static readonly Regex CharacterClass = new(@"\[[^\]]*\]\+?");
 }
 
 /// <summary>Test-only hook for a fixture that needs a structure's rotation recomputed without going
