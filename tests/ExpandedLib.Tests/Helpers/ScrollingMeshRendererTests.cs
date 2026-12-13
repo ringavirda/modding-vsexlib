@@ -63,6 +63,22 @@ public class ScrollingMeshRendererTests {
     Assert.Equal([0f, -0.25f, 2f, 0f], uv);
   }
 
+  // Fails when the UV-only mesh carries another array, which UpdateMesh would upload as well each frame.
+  [Fact]
+  public void UvOnly_CarriesTheUvArrayAlone() {
+    MeshData mesh = Strip();
+
+    MeshData uvOnly = ScrollingMeshRenderer.UvOnly(mesh);
+
+    Assert.Same(mesh.Uv, uvOnly.Uv);
+    Assert.Equal(4, uvOnly.VerticesCount);
+    Assert.Null(uvOnly.xyz);
+    Assert.Null(uvOnly.Rgba);
+    Assert.Null(uvOnly.Indices);
+    Assert.Null(uvOnly.Normals);
+    Assert.Null(uvOnly.Flags);
+  }
+
   private static MeshData Strip() {
     MeshData mesh = new(4, 6);
     mesh.AddVertex(0f, 0f, 0f, 0f, 0f);
