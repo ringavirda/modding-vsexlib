@@ -264,7 +264,7 @@ public sealed class SeamWorldGen : GenPartial
         * _chanceMultiplier
         * (variant.ScaleWithWorldheight ? heightScale : 1);
       int quantity = (int)tries;
-      quantity += chunkRand.NextInt(100) < 100 * (tries - quantity) ? 1 : 0;
+      quantity += chunkRand.NextFloat() < tries - quantity ? 1 : 0;
       while (quantity-- > 0)
       {
         _tmpPos.Set(
