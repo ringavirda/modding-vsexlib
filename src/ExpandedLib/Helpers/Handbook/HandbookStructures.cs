@@ -41,7 +41,7 @@ internal static class HandbookStructures
         continue;
       foreach (ItemStack stack in owner.GetHandBookStacks(capi) ?? [])
       {
-        if (!pages.Add(HandbookMadeAtPatch.PageCode(capi, stack)))
+        if (!pages.Add(HandbookSectionsPatch.PageCode(capi, stack)))
           continue;
         string text = Lang.Get(
           standsIn
