@@ -72,6 +72,36 @@ public class PrincipalControlBoxesTests {
 #endif
   }
 
+  // Fails when BlockFilledMegastructure does not override GetParticleCollisionBoxes, or the cell
+  // without particle boxes answers anything but its collision.
+  [Fact]
+  public void A_megastructure_principal_answers_its_particle_boxes_else_its_collision() {
+    var withKey = new MegaScene(
+      """
+      {
+        "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 0.5, "y2": 0.25, "z2": 0.75 }],
+        "particleCollisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 0.25, "y2": 0.5, "z2": 0.25 }]
+      }
+      """
+    );
+    Cuboidf key = Assert.Single(
+      withKey.Block.GetParticleCollisionBoxes(withKey.Accessor, Pos)
+    );
+    Assert.Equal(0.5f, key.Y2, 4);
+
+    var without = new MegaScene(Cell);
+    Cuboidf plain = Assert.Single(
+      without.Block.GetParticleCollisionBoxes(without.Accessor, Pos)
+    );
+    Assert.Equal(0.25f, plain.Y2, 4);
+
+    var noRow = new MegaScene(null);
+    Assert.Same(
+      noRow.Block.CollisionBoxes,
+      noRow.Block.GetParticleCollisionBoxes(noRow.Accessor, Pos)
+    );
+  }
+
   // Fails when a block without a principalCell answers an empty array.
   [Fact]
   public void No_row_keeps_the_block_boxes() {
