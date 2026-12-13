@@ -39,14 +39,6 @@ public sealed class MountedCarrierTests : IDisposable
 
   private static readonly BlockPos Here = new(0, 64, 0);
 
-  private static readonly float[][] Frames =
-  [
-    Delta(0f, 0f, 0f),
-    Delta(0.25f, 0f, 0f),
-    Delta(0.5f, 0.125f, -0.375f),
-  ];
-
-  private static float[]? Pose;
   private static MachineKind Kind = null!;
   private static MachiningJobRegistry Registry = null!;
 
@@ -55,9 +47,6 @@ public sealed class MountedCarrierTests : IDisposable
     protected override MachineKind? Kind => MountedCarrierTests.Kind;
 
     protected override MachiningJobRegistry Jobs => Registry;
-
-    protected internal override float[]? ParentPose(string element) =>
-      element == "MovableBed" ? Pose : null;
   }
 
   private sealed class AnimatedHost : BlockEntityMachineTool
@@ -105,7 +94,6 @@ public sealed class MountedCarrierTests : IDisposable
     {
       Base = new AssetLocation("drawfix:oneface"),
     };
-    Pose = null;
     Kind = KindWith(Bed(), new MachineMount("drawfix:blank", "bed"));
     Registry = new MachiningJobRegistry();
     Registry.Contribute(
@@ -121,13 +109,6 @@ public sealed class MountedCarrierTests : IDisposable
   }
 
   public void Dispose() => _w.Dispose();
-
-  private static float[] Delta(float x, float y, float z)
-  {
-    float[] m = Mat4f.Create();
-    Mat4f.Translate(m, m, x, y, z);
-    return m;
-  }
 
   private static MachineAnchor Bed() =>
     new("bed", new Vector3(6f, 10f, 12f), Vector3.Zero, 1f)
@@ -176,7 +157,7 @@ public sealed class MountedCarrierTests : IDisposable
     return host;
   }
 
-  private static float[] Placed(RideHost host)
+  private static float[] Placed(BlockEntityMachineTool host)
   {
     var draw = host.MountedDraw()!.Value;
     return MountedPieceRenderer.Placement(
@@ -189,22 +170,49 @@ public sealed class MountedCarrierTests : IDisposable
     );
   }
 
+  private ClientTwin StandClipped()
+  {
+    Kind = KindWith(
+      Bed() with
+      {
+        Parent = "leaf",
+      },
+      new MachineMount("drawfix:blank", "bed")
+    );
+    var block = TestBlocks.Configure(new Block(), "drawfix:shaper", 9302);
+    block.Shape = new CompositeShape
+    {
+      Base = new AssetLocation("cliptrace:door"),
+    };
+    var server = new AnimatedHost();
+    _w.Place(Here, block, server);
+    _w.Initialize(server);
+    ClientTwin twin = ClientTwin.Stand(_w, server)[0];
+    ((AnimatedHost)twin.Twin)
+      .Inventory[BlockEntityMachineTool.WorkSlot]
+      .Itemstack = new ItemStack(_blank);
+    return twin;
+  }
+
   // Fails when Placement drops the parent's pose, so the piece stays at the anchor's rest place at every clip frame.
   [Fact]
   public void The_piece_follows_its_carrier_at_three_clip_frames()
   {
-    RideHost host = Stand();
-    Pose = Frames[0];
-    float[] rest = Placed(host);
+    ClientTwin twin = StandClipped();
+    var host = (AnimatedHost)twin.Twin;
+    var centre = new Vector3(0.5f, 0.5f, 0.5f);
+    Vector3 rest = host.MountedDraw()!.Value.Anchor.Origin / 16f;
 
-    foreach (float[] frame in Frames.Skip(1))
+    foreach (float degrees in new[] { 15f, 30f, 45f })
     {
-      Pose = frame;
-      float[] placed = Placed(host);
+      twin.Frames(1f / 30f, 5);
 
-      Assert.Equal(rest[12] + frame[12], placed[12], 4);
-      Assert.Equal(rest[13] + frame[13], placed[13], 4);
-      Assert.Equal(rest[14] + frame[14], placed[14], 4);
+      float[] moved = Apply(Placed(host), centre);
+
+      Vector3 turned = Turn(rest, Vector3.UnitY, degrees);
+      Assert.Equal(turned.X, moved[0], 2);
+      Assert.Equal(rest.Y, moved[1], 3);
+      Assert.Equal(turned.Z, moved[2], 2);
     }
   }
 
@@ -287,26 +295,8 @@ public sealed class MountedCarrierTests : IDisposable
   [Fact]
   public void The_base_parent_pose_carries_the_piece_with_a_clip_posed_element()
   {
-    Kind = KindWith(
-      Bed() with
-      {
-        Parent = "leaf",
-      },
-      new MachineMount("drawfix:blank", "bed")
-    );
-    var block = TestBlocks.Configure(new Block(), "drawfix:shaper", 9302);
-    block.Shape = new CompositeShape
-    {
-      Base = new AssetLocation("cliptrace:door"),
-    };
-    var server = new AnimatedHost();
-    _w.Place(Here, block, server);
-    _w.Initialize(server);
-    ClientTwin twin = ClientTwin.Stand(_w, server)[0];
+    ClientTwin twin = StandClipped();
     var host = (AnimatedHost)twin.Twin;
-    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = new ItemStack(
-      _blank
-    );
     var centre = new Vector3(0.5f, 0.5f, 0.5f);
     var draw = host.MountedDraw()!.Value;
     float[] at = Apply(
