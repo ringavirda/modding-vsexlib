@@ -808,6 +808,8 @@ public sealed partial class SetupScene : IDisposable
       .Parse(step.Body[key], new SetupJson.Where(_file.Name, step.Path).In(key))
       .Resolve(View);
 
+  private int _refusalMark;
+
   private void RunSteps() => RunSteps(Model.Steps);
 
   private void JoinLines()
@@ -826,6 +828,8 @@ public sealed partial class SetupScene : IDisposable
         _joined = false;
       else
         JoinLines();
+      if (step.Kind != "expect")
+        _refusalMark = Refused().Count();
       foreach (var (code, count) in step.Draws)
         Draw(step.Path, code, count);
       switch (step.Kind)

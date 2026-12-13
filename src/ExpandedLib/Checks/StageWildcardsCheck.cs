@@ -13,18 +13,9 @@ namespace ExpandedLib.Checks;
 /// against vanilla's refund, which fills a paid <c>*</c> from <c>Variant[storeWildCard]</c>.
 /// </summary>
 /// <remarks>
-/// Rules, each finding prefixed with its letter: (a) a <c>*</c> carries <c>storeWildCard</c>; (b)
-/// the <c>*</c> spans only that variant group; (c) it is a group of every match; (d) the stored key
-/// is <c>wood</c> or <c>metal</c>, or its ingredient lists <c>allowedVariants</c>, the keys a
-/// creative Ctrl build stores; (e) a <c>{key}</c> names a block variant group or a key an earlier
-/// paid stage stores; (f) a stage 0 key is stored by stage 1 or by the placement; (g) a key is
-/// stored by one paid stage, as the refund fills every storing ingredient with the last state
-/// stored, and later stages take it as <c>{key}</c>; one holding its own <c>{key}</c> stores what
-/// it was filled with. (b) and (c) decide block and item codes in covered domains only, items from
-/// the source's item types; other domains are left to the loaded game; (h) an any-of code, <c>@</c>
-/// then a regex, is no wildcard and carries <c>storeAs</c>. A <c>placedKeys</c> key is stored by
-/// the placement, before any stage: later stages take it as <c>{key}</c>, and stage 0, whose paid
-/// <c>*</c> the refund fills from the stored key, may take it as <c>{key}</c> or store it.
+/// Each finding is prefixed with its rule letter, (a) to (h). Rules (b) and (c) decide block and item
+/// codes in covered domains only, items from the source's item types; other domains are left to the
+/// loaded game. The rules are exdocs/exlib/design/mechanics/multiblock.md, Stage wildcard rules.
 /// </remarks>
 public static class StageWildcardsCheck {
   /// <summary>The stored keys the creative Ctrl build stores without

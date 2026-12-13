@@ -1,0 +1,54 @@
+{
+  "setup": "parity-text-iteminfo",
+  "description": "A copper pickaxe with 5 points left is held in the active hotbar slot, and its info lines are read by key in order: the same lines in the harness and the live runner.",
+  "mods": [
+    "smokestack"
+  ],
+  "steps": [
+    {
+      "fill": {
+        "code": "game:rock-granite",
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "interact": {
+        "at": [
+          0,
+          0,
+          0
+        ],
+        "with": {
+          "stack": "game:pickaxe-copper",
+          "durability": 5
+        },
+        "keep": true,
+        "returns": false
+      }
+    },
+    {
+      "expect": {
+        "slot": 0,
+        "iteminfo": [
+          {
+            "lang": "Durability: {0} / {1}"
+          },
+          {
+            "lang": "Attack tier: {0}"
+          }
+        ]
+      }
+    }
+  ],
+  "seconds": 6,
+  "record": {}
+}
