@@ -261,6 +261,34 @@ public class HandFitCellTests
     );
   }
 
+  // Fails when the fit ghost is not read, its refusal reads as short, or the drawn parts are left out.
+  [Fact]
+  public void Drawn_ReadsTheRefusedCellFitWithItsPartAndMeshes()
+  {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+    HandAssemblyControl control = scene.Control(out _, out _);
+    control.Refresh(scene.World.World, scene.Player.Player, scene.Aim);
+
+    JObject drawn = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      scene.Post.Meshes,
+      scene.Shaft.Code
+    )!;
+
+    Assert.Equal("fit", (string?)drawn["projection"]);
+    Assert.Equal("refused", (string?)drawn["state"]);
+    Assert.NotNull(drawn["line"]);
+    Assert.Equal("test:post", (string?)drawn["code"]);
+    Assert.Equal("test:shaft", (string?)drawn["part"]);
+    Assert.Equal(
+      [1.0, 0, 0],
+      drawn["parts"]![0]!["place"]!.Select(v => (double)v)
+    );
+  }
+
   // Fails when Press sends the cell fit while FitRefusal is set.
   [Fact]
   public void A_press_on_a_refused_cell_fit_shows_the_code_and_sends_nothing()
