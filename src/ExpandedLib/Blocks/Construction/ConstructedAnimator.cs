@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Helpers;
@@ -16,6 +17,8 @@ public sealed class ConstructedAnimator {
     BlockEntityAnimationUtil,
     string[]
   > Drawn = [];
+
+  private const string MeshCacheName = "exlib-constructed-meshes";
 
   private readonly BlockEntity _be;
   private readonly Func<string>? _cacheKey;
@@ -110,8 +113,34 @@ public sealed class ConstructedAnimator {
   /// stops at once. Off-client only the pose runs.</summary>
   public void Refresh() => Renew(_rcc?.shape?.SelectiveElements, _repose);
 
-  private Shape? HiddenShape() {
-    string[]? hidden = _hideElements?.Invoke();
+  private static ConcurrentDictionary<
+    string,
+    (MeshData Mesh, Shape Shape)
+  > MeshCache(ICoreAPI api) {
+    if (
+      api.ObjectCache.TryGetValue(MeshCacheName, out object? cache)
+      && cache is ConcurrentDictionary<string, (MeshData, Shape)> typed
+    )
+      return typed;
+    var fresh = new ConcurrentDictionary<string, (MeshData, Shape)>();
+    api.ObjectCache[MeshCacheName] = fresh;
+    return fresh;
+  }
+
+  /// <summary>How many meshes the constructed animators of <paramref name="api"/> hold for reuse.</summary>
+  internal static int CachedMeshes(ICoreAPI api) => MeshCache(api).Count;
+
+  private string MeshKey(string[]? selectiveElements, string[]? hidden) =>
+    string.Join(
+      '|',
+      Key(),
+      _be.Block.Id,
+      selectiveElements == null ? "*" : string.Join(',', selectiveElements),
+      hidden == null ? "" : string.Join(',', hidden),
+      string.Join(',', JointElements)
+    );
+
+  private Shape? HiddenShape(string[]? hidden) {
     if (hidden == null || hidden.Length == 0)
       return null;
 
@@ -169,22 +198,38 @@ public sealed class ConstructedAnimator {
       Drawn.AddOrUpdate(util, drawn);
 
     // Rotation is applied by the renderer, not the mesh.
+    string[]? hidden = _hideElements?.Invoke();
+    bool reusable =
+      _texSource == null
+      && _onAnimatorBuilt == null
+      && util.OnAfterTesselate == null;
+    var cache = MeshCache(capi);
+    string meshKey = MeshKey(selectiveElements, hidden);
+
     MeshData meshData;
     Shape? resolvedShape;
-    if (JointElements.Count == 0) {
-      meshData = util.CreateMesh(
-        Key(),
-        HiddenShape(),
-        out resolvedShape,
-        _texSource?.Invoke(),
-        new TesselationMetaData { SelectiveElements = selectiveElements }
-      );
+    if (reusable && cache.TryGetValue(meshKey, out var hit)) {
+      meshData = hit.Mesh;
+      resolvedShape = hit.Shape;
     } else {
-      meshData = CreateMeshWithJoints(
-        util,
-        selectiveElements,
-        out resolvedShape
-      );
+      if (JointElements.Count == 0) {
+        meshData = util.CreateMesh(
+          Key(),
+          HiddenShape(hidden),
+          out resolvedShape,
+          _texSource?.Invoke(),
+          new TesselationMetaData { SelectiveElements = selectiveElements }
+        );
+      } else {
+        meshData = CreateMeshWithJoints(
+          util,
+          selectiveElements,
+          hidden,
+          out resolvedShape
+        );
+      }
+      if (reusable && resolvedShape != null)
+        cache[meshKey] = (meshData, resolvedShape);
     }
 
     util.InitializeAnimator(
@@ -209,6 +254,7 @@ public sealed class ConstructedAnimator {
   private MeshData CreateMeshWithJoints(
     BlockEntityAnimationUtil util,
     string[]? selectiveElements,
+    string[]? hidden,
     out Shape? resolvedShape
   ) {
     var capi = (ICoreClientAPI)_be.Api;
@@ -220,7 +266,7 @@ public sealed class ConstructedAnimator {
       .Shape.Base.Clone()
       .WithPathPrefixOnce("shapes/")
       .WithPathAppendixOnce(".json");
-    Shape? shape = HiddenShape() ?? Shape.TryGet(capi, shapePath);
+    Shape? shape = HiddenShape(hidden) ?? Shape.TryGet(capi, shapePath);
     if (shape == null) {
       capi.World.Logger.Error(
         "Shape for block {0} not found or errored, was supposed to be at {1}. Block animations not loaded!",
