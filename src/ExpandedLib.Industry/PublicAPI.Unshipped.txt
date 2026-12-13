@@ -317,9 +317,7 @@ ExpandedLib.Industry.Machining.MachineKind.Anchors.get -> System.Collections.Gen
 ExpandedLib.Industry.Machining.MachineKind.Anchors.init -> void
 ExpandedLib.Industry.Machining.MachineKind.Code.get -> string!
 ExpandedLib.Industry.Machining.MachineKind.Code.init -> void
-ExpandedLib.Industry.Machining.MachineKind.Fixture.get -> bool
-ExpandedLib.Industry.Machining.MachineKind.Fixture.init -> void
-ExpandedLib.Industry.Machining.MachineKind.MachineKind(string! Code, float RatedSpeed, float StandingNm, bool Fixture, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineAnchor!>! Anchors, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineKindStep!>! Steps, ExpandedLib.Industry.Machining.MachineFeed Feed = ExpandedLib.Industry.Machining.MachineFeed.Held, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineMount!>? Mounts = null, ExpandedLib.Industry.Machining.MachineSpindle? Spindle = null) -> void
+ExpandedLib.Industry.Machining.MachineKind.MachineKind(string! Code, float RatedSpeed, float StandingNm, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineAnchor!>! Anchors, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineKindStep!>! Steps, ExpandedLib.Industry.Machining.MachineFeed Feed = ExpandedLib.Industry.Machining.MachineFeed.Held, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineMount!>? Mounts = null, ExpandedLib.Industry.Machining.MachineSpindle? Spindle = null) -> void
 ExpandedLib.Industry.Machining.MachineKind.RatedSpeed.get -> float
 ExpandedLib.Industry.Machining.MachineKind.RatedSpeed.init -> void
 ExpandedLib.Industry.Machining.MachineKind.SameAs(ExpandedLib.Industry.Machining.MachineKind! other) -> bool
@@ -898,7 +896,6 @@ static ExpandedLib.Industry.Machining.MachineCut.Verdict(ExpandedLib.Industry.Ma
 ExpandedLib.Industry.Machining.BlockEntityMachineTool
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.BlockEntityMachineTool() -> void
 const ExpandedLib.Industry.Machining.BlockEntityMachineTool.ChipsSlot = 2 -> int
-const ExpandedLib.Industry.Machining.BlockEntityMachineTool.FixtureSlot = 3 -> int
 const ExpandedLib.Industry.Machining.BlockEntityMachineTool.ToolSlot = 1 -> int
 const ExpandedLib.Industry.Machining.BlockEntityMachineTool.WorkSlot = 0 -> int
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsRunning.get -> bool
@@ -906,6 +903,14 @@ ExpandedLib.Industry.Machining.BlockEntityMachineTool.LoadTorque(float speed) ->
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.get -> ExpandedLib.Networks.BlockNetworkModSystem?
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.set -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Progress.get -> double
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.ProgressRate.get -> float
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.ControlBoxesOf(string! controlId) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+ExpandedLib.Industry.Machining.MachineKind.PieceControl.get -> string?
+ExpandedLib.Industry.Machining.MachineKind.PieceControl.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Box.get -> Vintagestory.API.MathTools.Cuboidf?
+ExpandedLib.Industry.Machining.MachineMount.Box.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Equals(ExpandedLib.Industry.Machining.MachineMount? other) -> bool
+override ExpandedLib.Industry.Machining.MachineMount.GetHashCode() -> int
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.StandingNm.get -> float
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Stop() -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.TryStart() -> bool
@@ -917,6 +922,8 @@ override ExpandedLib.Industry.Machining.BlockEntityMachineTool.GetBlockInfo(Vint
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.Initialize(Vintagestory.API.Common.ICoreAPI! api) -> void
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.InventoryClassName.get -> string!
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.SlotSpecs.get -> ExpandedLib.Machines.MachineSlotSpec[]!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.BeforeCut(float dt) -> bool
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnJobDone(ExpandedLib.Industry.Machining.MachiningJob! job) -> void
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.DriveCell.get -> Vintagestory.API.MathTools.BlockPos!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Jobs.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kind.get -> ExpandedLib.Industry.Machining.MachineKind?
@@ -975,6 +982,7 @@ const ExpandedLib.Industry.Machining.BlockEntityMachineTool.HoldLapseMs = 1000 -
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Hold(string! playerUid) -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Release(string! playerUid) -> void
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsCutting.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.DiagramsNeeded() -> System.Collections.Generic.IReadOnlyList<string!>!
 override ExpandedLib.Industry.Machining.BlockEntityMachineTool.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldForResolving) -> void
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.SpindleAngleRad.get -> float?
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnCuttingChanged(bool cutting) -> void
@@ -984,9 +992,11 @@ ExpandedLib.Industry.Machining.MachineKind.Mounts.init -> void
 ExpandedLib.Industry.Machining.MachineMount
 ExpandedLib.Industry.Machining.MachineMount.Anchor.get -> string!
 ExpandedLib.Industry.Machining.MachineMount.Anchor.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Carrier.get -> string?
+ExpandedLib.Industry.Machining.MachineMount.Carrier.init -> void
 ExpandedLib.Industry.Machining.MachineMount.Item.get -> string!
 ExpandedLib.Industry.Machining.MachineMount.Item.init -> void
-ExpandedLib.Industry.Machining.MachineMount.MachineMount(string! Item, string! Anchor) -> void
+ExpandedLib.Industry.Machining.MachineMount.MachineMount(string! Item, string! Anchor, string? Carrier = null) -> void
 ExpandedLib.Industry.Machining.MachiningJob.Clip.get -> string?
 ExpandedLib.Industry.Machining.MachiningJob.Clip.init -> void
 ExpandedLib.Industry.Machining.MachineKind.Spindle.get -> ExpandedLib.Industry.Machining.MachineSpindle?
@@ -1058,3 +1068,18 @@ ExpandedLib.Industry.MechanicalPower.BeltProjection.Dispose() -> void
 ExpandedLib.Industry.MechanicalPower.BeltProjection.OnRenderFrame(float deltaTime, Vintagestory.API.Client.EnumRenderStage stage) -> void
 ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderOrder.get -> double
 ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderRange.get -> int
+
+ExpandedLib.Industry.Machining.MachiningJob.Across.get -> float?
+ExpandedLib.Industry.Machining.MachiningJob.Across.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Cuts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningCut!>!
+ExpandedLib.Industry.Machining.MachiningJob.Cuts.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Length.get -> float?
+ExpandedLib.Industry.Machining.MachiningJob.Length.init -> void
+ExpandedLib.Industry.Machining.MachiningCut
+ExpandedLib.Industry.Machining.MachiningCut.From.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.From.init -> void
+ExpandedLib.Industry.Machining.MachiningCut.MachiningCut(float From, float To, float Radius) -> void
+ExpandedLib.Industry.Machining.MachiningCut.Radius.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.Radius.init -> void
+ExpandedLib.Industry.Machining.MachiningCut.To.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.To.init -> void
