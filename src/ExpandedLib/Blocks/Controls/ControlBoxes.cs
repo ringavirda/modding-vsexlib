@@ -20,10 +20,12 @@ public static class ControlBoxes {
 
   /// <summary>
   /// The collision and selection boxes of one cell for the given control states: door leaves, control boxes,
-  /// then the body: with no <see cref="CellBoxes.Selection"/> one box over the collision when the cell has no
-  /// leaves or controls, else one per collision box. A Hidden control drops its box. On 1.22 they carry their id.
+  /// then the body. A Hidden control drops its box. On 1.22 they carry their id, and each
+  /// <see cref="CellBoxes.Reaches"/> entry follows as <see cref="ReachBox"/>es moved by its offset.
   /// </summary>
-  /// <remarks>A door whose <see cref="DoorLeaf.Within"/> is not Shown drops its leaves.</remarks>
+  /// <remarks>A door whose <see cref="DoorLeaf.Within"/> is not Shown drops its leaves. With no
+  /// <see cref="CellBoxes.Selection"/> the body is one box over the collision when the cell has no leaves or
+  /// controls, else one per collision box.</remarks>
   /// <param name="turned">The cell's boxes already turned into the placed orientation. When the cell has a
   /// <see cref="CellBoxes.Selection"/>, each <see cref="ControlBox.Box"/> must be the same instance as the
   /// entry it names: Compose drops that entry by reference and substitutes the id-carrying copy.</param>
@@ -97,8 +99,38 @@ public static class ControlBoxes {
 
     if (selection.Count == 0 && hidden && !keepEmpty)
       selection.AddRange(BodyBoxes(turned, body));
+#if GAME_GE_1_22
+    foreach (CellReach reach in turned.Reaches ?? [])
+    {
+      (Cuboidf[] reachCollision, Cuboidf[] reachSelection) = Compose(
+        CellBoxes.Reached(reach),
+        state,
+        keepEmpty
+      );
+      foreach (Cuboidf box in reachCollision)
+        collision.Add(Reaching(box, reach.Offset));
+      foreach (Cuboidf box in reachSelection)
+        selection.Add(Reaching(box, reach.Offset));
+    }
+#endif
     return ([.. collision], [.. selection]);
   }
+
+#if GAME_GE_1_22
+  private static ReachBox Reaching(Cuboidf box, Vec3i offset) =>
+    new(
+      new Cuboidf(
+        box.X1 + offset.X,
+        box.Y1 + offset.Y,
+        box.Z1 + offset.Z,
+        box.X2 + offset.X,
+        box.Y2 + offset.Y,
+        box.Z2 + offset.Z
+      ),
+      offset,
+      (box as CuboidfWithId)?.Id
+    );
+#endif
 
   /// <summary>The body selection of a cell with no selection list: each box of <paramref name="body"/> when
   /// the cell has door leaves or control boxes, so a proud frame covers only its own stiles; else the one
@@ -448,6 +480,7 @@ public static class ControlBoxes {
   ) {
     public readonly Dictionary<(int, int, int), CellBoxes> North = north;
     public readonly bool KeepEmpty = keepEmpty;
+    public readonly bool Reaching = north.Values.Any(r => r.Reaches != null);
     public readonly ConcurrentDictionary<
       (int, int, int, int),
       PlacedCell
@@ -458,9 +491,13 @@ public static class ControlBoxes {
     private sealed class View(CellBoxes boxes, bool keepEmpty) {
       public readonly CellBoxes Boxes = boxes;
       public readonly (Cuboidf[] Collision, Cuboidf[] Selection)? Static =
-        boxes.Controls is { Count: > 0 } || boxes.Doors is { Count: > 0 }
+        HasStates(boxes)
+        || (boxes.Reaches?.Any(r => HasStates(r.Boxes)) ?? false)
           ? null
           : Compose(boxes, _ => ControlState.Shown, keepEmpty);
+
+      private static bool HasStates(CellBoxes boxes) =>
+        boxes.Controls is { Count: > 0 } || boxes.Doors is { Count: > 0 };
 
       public (Cuboidf[] Collision, Cuboidf[] Selection) At(
         BlockEntity? principal
@@ -717,6 +754,51 @@ public static class ControlBoxes {
     return arriving;
   }
 
+  /// <summary>Whether any cell of <paramref name="block"/>, its own or a <c>fillerOffsets</c> row, carries a
+  /// <see cref="CellBoxes.Reaches"/> entry.</summary>
+  internal static bool HasReaches(Block block) =>
+    PrincipalOf(block).Reaching
+    || (block is IFillerHost host && TableOf(block, host).Reaching);
+
+  /// <summary>
+  /// Every cell a structure's cells reach into, for <paramref name="principal"/> placed at
+  /// <paramref name="pos"/>: its own cell's and each filler row's <see cref="CellBoxes.Reaches"/> at every
+  /// stage, turned to the placed orientation.
+  /// </summary>
+  /// <returns>One pair per reach, the carrying cell and the reached cell, both world positions in
+  /// <paramref name="pos"/>'s dimension; new positions. Empty when <see cref="HasReaches"/> is false.</returns>
+  internal static List<(BlockPos Owner, BlockPos Reached)> ReachesOf(
+    Block principal,
+    BlockPos pos
+  ) {
+    var pairs = new List<(BlockPos, BlockPos)>();
+    void Add(BlockPos owner, CellBoxes turned) {
+      foreach (CellReach reach in turned.Reaches ?? [])
+        pairs.Add(
+          (owner, owner.AddCopy(reach.Offset.X, reach.Offset.Y, reach.Offset.Z))
+        );
+    }
+    if (PlacedFor(principal, out _) is { Boxes.Reaches: not null } own)
+      Add(pos.Copy(), own.Boxes);
+    if (principal is IFillerHost host) {
+      int angle = ((host.StructureAngle % 360) + 360) % 360;
+      RowTable table = TableOf(principal, host);
+      foreach (((int X, int Y, int Z) north, CellBoxes row) in table.North) {
+        if (row.Reaches == null)
+          continue;
+        Vec3i turned = ExOrientation.RotateOffset(
+          new Vec3i(north.X, north.Y, north.Z),
+          angle
+        );
+        Add(
+          pos.AddCopy(turned.X, turned.Y, turned.Z),
+          PlacedOf(table, north, row, angle).Boxes
+        );
+      }
+    }
+    return pairs;
+  }
+
   #endregion
 
   #region Principal cell
@@ -724,6 +806,7 @@ public static class ControlBoxes {
   private sealed class PrincipalTable(CellBoxes? row, bool keepEmpty) {
     public readonly CellBoxes? Row = row;
     public readonly bool KeepEmpty = keepEmpty;
+    public readonly bool Reaching = row?.Reaches != null;
     public readonly ConcurrentDictionary<int, PlacedCell> Turned = new();
   }
 
