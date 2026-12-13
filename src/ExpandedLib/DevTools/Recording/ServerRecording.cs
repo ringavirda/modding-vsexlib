@@ -628,6 +628,29 @@ internal sealed class ServerRecording
     Action(step, sel, pos, timer);
   }
 
+  /// <summary>Writes an action entry for a hand-assembly gesture at <paramref name="cell"/>.</summary>
+  /// <param name="gesture">The gesture: fix, takeoff, fit, cap, captakeoff or key.</param>
+  /// <param name="code">The code of the part the gesture was done with; null for none.</param>
+  /// <param name="result"><c>ok</c>, or the refusal code.</param>
+  public void Assembled(
+    string gesture,
+    BlockPos cell,
+    string? code,
+    string result
+  )
+  {
+    Close();
+    var timer = Stopwatch.StartNew();
+    JObject step = RecorderSteps.Assemble(
+      Absolute(cell),
+      Origin,
+      gesture,
+      code,
+      result
+    );
+    Action(step, new BlockSelection { Position = cell.Copy() }, cell, timer);
+  }
+
   public void BreakStart(BlockSelection sel)
   {
     Close();
