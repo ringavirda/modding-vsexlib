@@ -1,0 +1,20 @@
+{
+  "name": "Smoke Stack Ingot Pair",
+  "ingredientPattern": "AB",
+  "width": 2,
+  "height": 1,
+  "output": {
+    "type": "item",
+    "code": "game:rod-iron"
+  },
+  "ingredients": {
+    "A": {
+      "type": "item",
+      "code": "game:ingot-iron"
+    },
+    "B": {
+      "type": "item",
+      "code": "game:ingot-iron"
+    }
+  }
+}
