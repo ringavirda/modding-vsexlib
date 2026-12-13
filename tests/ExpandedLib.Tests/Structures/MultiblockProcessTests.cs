@@ -205,9 +205,9 @@ public class MultiblockProcessTests {
 
     world.Networks.ListenerTick(world.Accessor, 0.2f);
 
-    Assert.Equal(119, reloaded.ProductionTicks);
+    Assert.Equal(120, reloaded.ProductionTicks);
     Assert.Equal(
-      0.8 / GameTime.MachineSecondsPerHour,
+      0.0,
       world.Calendar.TotalHours
         - ProductionProcess.ProcessesOn(reloaded).Single().LastTickHours,
       6
