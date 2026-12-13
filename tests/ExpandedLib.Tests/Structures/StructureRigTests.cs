@@ -19,6 +19,13 @@ internal sealed class TestMegablock : BlockEntityMultiblockMachine {
   public int CompletedCount;
   public int LostCount;
 
+  /// <summary>The reason <see cref="UnfinishedReason"/> answers for <see cref="ReasonAt"/>; null for a finished part.</summary>
+  public string? Reason;
+  public BlockPos? ReasonAt;
+
+  protected override string? UnfinishedReason(BlockPos at) =>
+    at.Equals(ReasonAt) ? Reason : null;
+
   protected override FastForwardMode FastForwardMode => Mode;
 
   protected override void UpdateStructureRotation() => SetStructureAngle(Angle);
