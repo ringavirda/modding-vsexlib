@@ -381,8 +381,21 @@ public sealed class TestPlayer {
     BlockSelection selection = FaceSelection(pos, face ?? BlockFacing.UP);
     if (hit != null)
       selection.HitPosition = hit;
-    EnumHandInteract handUse = Entity.Controls.HandUse;
     Action release = PressKeys(sneak, ctrl, sprint);
+    try {
+      return HoldItem(slot, selection, seconds, eachSecond);
+    } finally {
+      release();
+    }
+  }
+
+  private EnumHandHandling HoldItem(
+    ItemSlot slot,
+    BlockSelection selection,
+    float seconds,
+    Action? eachSecond
+  ) {
+    EnumHandInteract handUse = Entity.Controls.HandUse;
     Entity.Controls.HandUse = EnumHandInteract.HeldItemInteract;
     try {
       CollectibleObject item = slot.Itemstack.Collectible;
@@ -416,7 +429,6 @@ public sealed class TestPlayer {
       return handling;
     } finally {
       Entity.Controls.HandUse = handUse;
-      release();
     }
   }
 
@@ -512,17 +524,69 @@ public sealed class TestPlayer {
     bool sprint,
     float seconds,
     Action? eachSecond
-  ) =>
-    Use(
-      selection.Position,
-      null,
-      sneak,
-      ctrl,
-      sprint,
+  )
+  {
+    if (!(seconds >= 0f))
+      throw new ArgumentOutOfRangeException(
+        nameof(seconds),
+        seconds,
+        "a hold lasts 0 seconds or more"
+      );
+    BlockPos pos = selection.Position;
+    if (GameMode == EnumGameMode.Spectator)
+      return false;
+    if (!_world.World.Claims.TryAccess(Player, pos, EnumBlockAccessFlags.Use))
+      return false;
+
+    Player.CurrentBlockSelection.Returns(selection);
+    Action release = PressKeys(sneak, ctrl, sprint);
+    try
+    {
+      Block block = _world.Accessor.GetBlock(pos);
+      ItemSlot slot = ActiveSlot;
+      bool holding = !slot.Empty;
+      bool heldFirst =
+        holding && (!sneak || slot.Itemstack.Collectible.HeldPriorityInteract);
+      bool BlockUse() => BeginBlockUse(block, selection, seconds, eachSecond);
+      bool ItemUse() =>
+        HoldItem(slot, selection, seconds, eachSecond)
+        != EnumHandHandling.NotHandled;
+
+      if (!sneak && BlockUse())
+        return true;
+      if (heldFirst && ItemUse())
+        return true;
+      if (sneak && block.PlacedPriorityInteract && BlockUse())
+        return true;
+      if (ClientClick.PlacesFirst(_world.World, Player, selection, out _))
+        return false;
+      if (sneak && holding && !heldFirst && ItemUse())
+        return true;
+      return sneak && !block.PlacedPriorityInteract && BlockUse();
+    }
+    finally
+    {
+      release();
+    }
+  }
+
+  private bool BeginBlockUse(
+    Block block,
+    BlockSelection selection,
+    float seconds,
+    Action? eachSecond
+  )
+  {
+    if (!block.OnBlockInteractStart(_world.World, Player, selection))
+      return false;
+    float used = HoldSteps(
       seconds,
-      selection,
+      s => block.OnBlockInteractStep(s, _world.World, Player, selection),
       eachSecond
     );
+    block.OnBlockInteractStop(used, _world.World, Player, selection);
+    return true;
+  }
 
   internal void LookAway() =>
     Player.CurrentBlockSelection.Returns((BlockSelection)null!);
