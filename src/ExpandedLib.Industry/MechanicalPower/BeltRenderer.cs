@@ -6,8 +6,9 @@ using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Industry.MechanicalPower;
 
-/// <summary>Draws a strung belt's <see cref="BeltMesh"/> in the driving pulley's cell, its texture travelling along
-/// the belt as the angle given to <see cref="Drive"/> turns; registered and disposed by its owner.</summary>
+/// <summary>Draws a strung belt's <see cref="BeltMesh"/> in the driving pulley's cell, or a belt between two pulleys
+/// inside a megablock's shape at the block's cell, its texture travelling along the belt as the angle given to
+/// <see cref="Drive"/> turns; registered and disposed by its owner.</summary>
 public class BeltRenderer : IRenderer {
   private readonly ICoreClientAPI _api;
   private readonly BlockPos _pos;
@@ -23,6 +24,9 @@ public class BeltRenderer : IRenderer {
 
   /// <summary>The texture's travel along the belt, in texture lengths, 0 inclusive to 1 exclusive.</summary>
   public float Phase { get; private set; }
+
+  /// <summary>The rotateX, rotateY and rotateZ in degrees of the block whose shape the mesh lies in, turning the mesh about the cell's centre as the shape turns; null for a mesh in world axes. Set it for a mesh from <see cref="BeltMesh.Build(EnumAxis, BeltAnchor, BeltAnchor, bool)"/>.</summary>
+  public Vec3f? BlockRotationDeg { get; set; }
 
   /// <summary>Render order within the stage.</summary>
   public double RenderOrder => 0.5;
@@ -136,10 +140,17 @@ public class BeltRenderer : IRenderer {
     );
     render.BindTexture2d(texId);
 
-    shader.ModelMatrix = _modelMat
+    _modelMat
       .Identity()
-      .Translate(_pos.X - camPos.X, _pos.Y - camPos.Y, _pos.Z - camPos.Z)
-      .Values;
+      .Translate(_pos.X - camPos.X, _pos.Y - camPos.Y, _pos.Z - camPos.Z);
+    if (BlockRotationDeg is { } rot)
+      _modelMat
+        .Translate(0.5f, 0.5f, 0.5f)
+        .RotateX(rot.X * GameMath.DEG2RAD)
+        .RotateY(rot.Y * GameMath.DEG2RAD)
+        .RotateZ(rot.Z * GameMath.DEG2RAD)
+        .Translate(-0.5f, -0.5f, -0.5f);
+    shader.ModelMatrix = _modelMat.Values;
     shader.ViewMatrix = render.CameraMatrixOriginf;
     shader.ProjectionMatrix = render.CurrentProjectionMatrix;
 

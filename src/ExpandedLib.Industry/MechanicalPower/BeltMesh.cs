@@ -6,6 +6,11 @@ using Vintagestory.API.Util;
 
 namespace ExpandedLib.Industry.MechanicalPower;
 
+/// <summary>A pulley of a belt drawn inside a block's shape: where its axis passes and how far its rim stands from it.</summary>
+/// <param name="Pivot">A point on the pulley's axis in shape-space voxels (16 to the block), as <see cref="TurningPart.Pivot"/> reads it; its component along the belt's axis places the strap along the shafts.</param>
+/// <param name="Rim">The drawn rim radius in voxels; over zero.</param>
+public sealed record BeltAnchor(Vec3f Pivot, float Rim);
+
 /// <summary>The mesh of an open or crossed belt strung between two pulleys on parallel shafts, built without a client.</summary>
 public static class BeltMesh {
   private const float Voxel = 1f / 16f;
@@ -105,9 +110,64 @@ public static class BeltMesh {
     float drivenRim,
     bool crossed = false
   ) {
-    (List<Sample> path, float[] along, float scale) = Loop(
+    (float du, float dv) = InPlane(axis, offset.X, offset.Y, offset.Z);
+    return BuildAt(
       axis,
-      offset,
+      new Vec3f(0.5f, 0.5f, 0.5f),
+      du,
+      dv,
+      driverRim,
+      drivenRim,
+      crossed
+    );
+  }
+
+  /// <summary>Builds the belt between two pulleys drawn inside one block's shape, for a strap that travels with the shaft its owner names: the same strap as <see cref="Build(EnumAxis, Vec3i, float, float, bool)"/>, laid on the anchors' own axes instead of on cell centres.</summary>
+  /// <param name="axis">The shafts' axis.</param>
+  /// <param name="driver">The driving pulley; the strap's V runs from it, as <see cref="TravelPerRad(EnumAxis, BeltAnchor, BeltAnchor, bool)"/> reads.</param>
+  /// <param name="driven">The driven pulley; its pivot's component along <paramref name="axis"/> is ignored. The in-plane distance between the pivots must exceed the sum of the rims.</param>
+  /// <param name="crossed">Whether the belt runs on the inner tangents, crossing between the pulleys.</param>
+  /// <exception cref="ArgumentException">A rim is not over zero, or the pulleys' in-plane distance is at or under the sum of their rims.</exception>
+  /// <returns>Vertices in blocks, the block's corner the origin, so the mesh is drawn at the block's position with the block's rotation; white vertex colours, V and U as <see cref="Build(EnumAxis, Vec3i, float, float, bool)"/> lays them.</returns>
+  public static MeshData Build(
+    EnumAxis axis,
+    BeltAnchor driver,
+    BeltAnchor driven,
+    bool crossed = false
+  ) {
+    (float du, float dv) = Between(axis, driver, driven);
+    return BuildAt(
+      axis,
+      driver.Pivot / 16f,
+      du,
+      dv,
+      driver.Rim / 16f,
+      driven.Rim / 16f,
+      crossed
+    );
+  }
+
+  private static (float Du, float Dv) Between(
+    EnumAxis axis,
+    BeltAnchor driver,
+    BeltAnchor driven
+  ) {
+    Vec3f d = (driven.Pivot - driver.Pivot) / 16f;
+    return InPlane(axis, d.X, d.Y, d.Z);
+  }
+
+  private static MeshData BuildAt(
+    EnumAxis axis,
+    Vec3f origin,
+    float du,
+    float dv,
+    float driverRim,
+    float drivenRim,
+    bool crossed
+  ) {
+    (List<Sample> path, float[] along, float scale) = Loop(
+      du,
+      dv,
       driverRim,
       drivenRim,
       crossed
@@ -118,6 +178,7 @@ public static class BeltMesh {
       AddSegment(
         mesh,
         axis,
+        origin,
         path[i],
         path[(i + 1) % path.Count],
         along[i] * scale,
@@ -148,20 +209,48 @@ public static class BeltMesh {
     float drivenRim,
     bool crossed = false
   ) {
-    float scale = Loop(axis, offset, driverRim, drivenRim, crossed).Scale;
+    (float du, float dv) = InPlane(axis, offset.X, offset.Y, offset.Z);
+    return Travel(axis, du, dv, driverRim, drivenRim, crossed);
+  }
+
+  /// <summary>How far the strap's texture runs as the driving pulley turns, for a belt built between two anchors.</summary>
+  /// <param name="axis">The shafts' axis.</param>
+  /// <param name="driver">The driving pulley, as <see cref="Build(EnumAxis, BeltAnchor, BeltAnchor, bool)"/> takes it.</param>
+  /// <param name="driven">The driven pulley.</param>
+  /// <param name="crossed">Whether the belt runs on the inner tangents.</param>
+  /// <returns>As <see cref="TravelPerRad(EnumAxis, Vec3i, float, float, bool)"/>, with the rim in blocks.</returns>
+  /// <exception cref="ArgumentException">A rim is not over zero, or the pulleys' in-plane distance is at or under the sum of their rims.</exception>
+  public static float TravelPerRad(
+    EnumAxis axis,
+    BeltAnchor driver,
+    BeltAnchor driven,
+    bool crossed = false
+  ) {
+    (float du, float dv) = Between(axis, driver, driven);
+    return Travel(axis, du, dv, driver.Rim / 16f, driven.Rim / 16f, crossed);
+  }
+
+  private static float Travel(
+    EnumAxis axis,
+    float du,
+    float dv,
+    float driverRim,
+    float drivenRim,
+    bool crossed
+  ) {
+    float scale = Loop(du, dv, driverRim, drivenRim, crossed).Scale;
     // V runs counter-clockwise in the (u, v) plane InPlane gives, which is a left-hand turn about +Y.
     float sense = axis == EnumAxis.Y ? -1f : 1f;
     return sense * driverRim * scale;
   }
 
   private static (List<Sample> Path, float[] Along, float Scale) Loop(
-    EnumAxis axis,
-    Vec3i offset,
+    float du,
+    float dv,
     float driverRim,
     float drivenRim,
     bool crossed
   ) {
-    (float du, float dv) = InPlane(axis, offset.X, offset.Y, offset.Z);
     float distance = MathF.Sqrt(du * du + dv * dv);
     float heading = MathF.Atan2(dv, du);
     float phi = TangentAngle(driverRim, drivenRim, distance, crossed);
@@ -231,7 +320,18 @@ public static class BeltMesh {
 
   // The four corners of the strap's cross-section at one path sample, in blocks, `half` the width over two. The first two
   // lie on the left of travel round a counter-clockwise arc and on the right round a clockwise one.
-  private static Vec3f[] Section(EnumAxis axis, Sample sample, float half) {
+  private static Vec3f[] Section(
+    EnumAxis axis,
+    Vec3f origin,
+    Sample sample,
+    float half
+  ) {
+    (float ou, float ov) = InPlane(axis, origin.X, origin.Y, origin.Z);
+    float oa = axis switch {
+      EnumAxis.X => origin.X,
+      EnumAxis.Y => origin.Y,
+      _ => origin.Z,
+    };
     float inner = sample.Inner;
     float outer = inner + StrapThickness;
     float cos = MathF.Cos(sample.Angle),
@@ -242,9 +342,9 @@ public static class BeltMesh {
         : [(outer, -half), (outer, half), (inner, half), (inner, -half)];
     Vec3f[] section = new Vec3f[4];
     for (int i = 0; i < 4; i++) {
-      float u = 0.5f + sample.Cu + corners[i].R * cos;
-      float v = 0.5f + sample.Cv + corners[i].R * sin;
-      float a = 0.5f + corners[i].A;
+      float u = ou + sample.Cu + corners[i].R * cos;
+      float v = ov + sample.Cv + corners[i].R * sin;
+      float a = oa + corners[i].A;
       section[i] = axis switch {
         EnumAxis.X => new Vec3f(a, u, v),
         EnumAxis.Y => new Vec3f(u, a, v),
@@ -257,14 +357,15 @@ public static class BeltMesh {
   private static void AddSegment(
     MeshData mesh,
     EnumAxis axis,
+    Vec3f origin,
     Sample from,
     Sample to,
     float v0,
     float v1,
     float half
   ) {
-    Vec3f[] a = Section(axis, from, half),
-      b = Section(axis, to, half);
+    Vec3f[] a = Section(axis, origin, from, half),
+      b = Section(axis, origin, to, half);
     float edge = StrapThickness / StrapWidth;
     // Per face: U at the quad's first and second corner. Inner and outer run 0 to 1 across the width; the edges 0 at the inner side.
     (float, float)[] us = [(0f, 1f), (0f, edge), (1f, 0f), (edge, 0f)];

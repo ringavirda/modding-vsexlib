@@ -695,4 +695,43 @@ public class BeltMeshTests {
     float along = Dot(v, n);
     return new Vec3f(v.X - along * n.X, v.Y - along * n.Y, v.Z - along * n.Z);
   }
+
+  // Fails when the anchors' pivots are dropped for the cell centre: the strap lies on the pulleys' own axes, shape voxels / 16.
+  [Fact]
+  public void Anchored_belt_lies_on_the_anchors_axes() {
+    // Axes along X through (y, z) = (3, 12) and (9, 12) voxels, rims 2 and 1 voxels, in a shape's voxels.
+    var driver = new BeltAnchor(new Vec3f(4f, 3f, 12f), 2f);
+    var driven = new BeltAnchor(new Vec3f(4f, 9f, 12f), 1f);
+
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, driver, driven);
+
+    float[] radial = Vertices(mesh)
+      .Select(v => Radial(v, 3f * Voxel, 12f * Voxel))
+      .ToArray();
+    Assert.Equal(2f * Voxel, radial.Min(), Tolerance);
+    Assert.All(
+      Vertices(mesh),
+      v => Assert.InRange(v.X, 4f * Voxel - 0.126f, 4f * Voxel + 0.126f)
+    );
+  }
+
+  // Fails when the anchor form lays V another way than the offset form: both belts hold the same loop.
+  [Fact]
+  public void Anchored_belt_travels_as_the_offset_belt_does() {
+    var driver = new BeltAnchor(new Vec3f(8f, 8f, 8f), 7.7f);
+    var driven = new BeltAnchor(
+      new Vec3f(8f, 8f + 3f * 16f, 8f + 4f * 16f),
+      15.6f
+    );
+
+    Assert.Equal(
+      BeltMesh.TravelPerRad(EnumAxis.X, new Vec3i(0, 3, 4), Small, Large),
+      BeltMesh.TravelPerRad(EnumAxis.X, driver, driven),
+      Tolerance
+    );
+    Assert.Equal(
+      Uvs(BeltMesh.Build(EnumAxis.X, new Vec3i(0, 3, 4), Small, Large)),
+      Uvs(BeltMesh.Build(EnumAxis.X, driver, driven))
+    );
+  }
 }
