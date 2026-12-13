@@ -36,8 +36,23 @@ public static partial class HelpLaw
     "hold",
   ];
 
+  private static readonly string[] RequirementWords =
+  [
+    "need",
+    "needs",
+    "needed",
+    "require",
+    "requires",
+    "required",
+    "must",
+    "off hand",
+  ];
+
   [GeneratedRegex(@"<[^>]*>")]
   private static partial Regex Tags();
+
+  [GeneratedRegex(@"\([^()]*\)")]
+  private static partial Regex Brackets();
 
   [GeneratedRegex(@"\{[^}]*\}")]
   private static partial Regex Placeholders();
@@ -327,7 +342,7 @@ public static partial class HelpLaw
   /// <summary>The text rows a help line's visible text breaks.</summary>
   /// <param name="visible">The line's en text with VTML tags removed.</param>
   /// <param name="tools">The lowercased tool words; an off-hand parenthesis names one.</param>
-  /// <returns>The ids HT1 to HT7 of the rows broken, none for a clean line.</returns>
+  /// <returns>The ids HT1 to HT8 of the rows broken, none for a clean line.</returns>
   internal static List<string> TextRows(string visible, HashSet<string> tools)
   {
     string body = Body(visible, tools, out _);
@@ -346,6 +361,9 @@ public static partial class HelpLaw
       rows.Add("HT6");
     if (new[] { "when", "while", "if" }.Any(w => HasWord(body, w)))
       rows.Add("HT7");
+    string unbracketed = Brackets().Replace(body, " ");
+    if (RequirementWords.Any(w => HasWord(unbracketed, w)))
+      rows.Add("HT8");
     return rows;
   }
 
