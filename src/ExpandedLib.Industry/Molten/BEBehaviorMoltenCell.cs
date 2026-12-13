@@ -289,12 +289,14 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     );
   }
 
-  /// <summary>Returns the metal-bit recovery for <see cref="ExlibValues.MoltenSpillYield"/> of this
-  /// cell's contents, or null when the cell is empty or the share is under one bit.</summary>
-  public ItemStack? GetSpillRecoveryDrop(IWorldAccessor world) {
+  /// <summary>Returns the metal-bit recovery for <paramref name="share"/> of this cell's contents, or null
+  /// when the cell is empty or the share is under one bit.</summary>
+  /// <param name="world">The world that resolves the bit item.</param>
+  /// <param name="share">Fraction of the contents recovered, 0 to 1.</param>
+  public ItemStack? GetSpillRecoveryDrop(IWorldAccessor world, float share) {
     if (CellAmount <= 0 || CellMetalType.Length == 0)
       return null;
-    int units = (int)(CellAmount * ExlibValues.MoltenSpillYield);
+    int units = (int)(CellAmount * share);
     if (units < 5)
       return null;
     return MoltenChisel.BuildRecovery(
