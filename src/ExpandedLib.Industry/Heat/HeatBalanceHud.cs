@@ -12,7 +12,8 @@ namespace ExpandedLib.Industry.Heat;
 /// <param name="HeatLoss">Heat-loss line (total, charge-mass, ambient temperatures).</param>
 /// <param name="BlastNone">No-blast line (one temperature arg: the blast temperature).</param>
 /// <param name="BlastHot">Preheated-blast line (one temperature arg: the blast temperature).</param>
-/// <param name="BlastCold">Cold-blast line (one temperature arg: the blast temperature).</param>
+/// <param name="BlastCold">Cold-blast line (one temperature arg: the blast temperature); empty for a machine that
+/// prints no line for a cold blast.</param>
 public readonly record struct HeatBalanceLedgerKeys(
   string Temp,
   string HeatOk,
@@ -26,7 +27,8 @@ public readonly record struct HeatBalanceLedgerKeys(
 
 /// <summary>Formats the shared part of a furnace or converter heat-balance readout.</summary>
 public static class HeatBalanceHud {
-  /// <summary>Appends the five shared ledger lines to <paramref name="sb"/>.</summary>
+  /// <summary>Appends the shared ledger lines to <paramref name="sb"/>: five, or four when the blast is cold and the keys
+  /// name no cold-blast line.</summary>
   /// <param name="temp">Formats a temperature for display.</param>
   /// <param name="thresholdTemp">Temperature the machine must hold to keep working.</param>
   public static void AppendLedger(
@@ -64,13 +66,10 @@ public static class HeatBalanceHud {
       )
     );
 
-    sb.AppendLine(
-      Lang.Get(
-        !hb.BlastSupplied ? keys.BlastNone
-          : hb.IsHotBlast ? keys.BlastHot
-          : keys.BlastCold,
-        temp(hb.BlastTemp)
-      )
-    );
+    string blastKey = !hb.BlastSupplied ? keys.BlastNone
+      : hb.IsHotBlast ? keys.BlastHot
+      : keys.BlastCold;
+    if (blastKey.Length > 0)
+      sb.AppendLine(Lang.Get(blastKey, temp(hb.BlastTemp)));
   }
 }
