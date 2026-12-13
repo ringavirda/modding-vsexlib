@@ -3,6 +3,7 @@ using System.Linq;
 using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
@@ -217,6 +218,121 @@ public class HandAssemblyCandidatesTests {
     Assert.Equal(2, offered.Count);
   }
 
+  // Fails when an anchor that no placement has an arm on is dropped without a reason.
+  [Fact]
+  public void A_placement_with_no_arm_on_the_anchor_gives_the_aimed_block_in_its_reason() {
+    var scene = Scene.Standing(["we"]);
+    scene.Pipe(Cell.AddCopy(BlockFacing.NORTH), "ns");
+
+    (string Filter, string Code)? reason = scene.Reason(
+      Cell.AddCopy(BlockFacing.NORTH),
+      BlockFacing.SOUTH
+    );
+
+    Assert.Equal("arms", reason!.Value.Filter);
+    Assert.StartsWith("exlib-handassembly-noanchor|", reason.Value.Code);
+    Assert.Contains("neighbour-flanged-ns", reason.Value.Code);
+  }
+
+  // Fails when an arm crossing a neighbour that refuses it is dropped without a reason, or without naming the neighbour.
+  [Fact]
+  public void An_arm_crossing_a_refusing_neighbour_names_it() {
+    var scene = Scene.Standing(["ns"]);
+    scene.Pipe(Cell.AddCopy(BlockFacing.NORTH), "ns", family: "welded");
+
+    (string Filter, string Code)? reason = scene.Reason(Ground, BlockFacing.UP);
+
+    Assert.Equal("arms", reason!.Value.Filter);
+    Assert.StartsWith("exlib-handassembly-crossrefused|", reason.Value.Code);
+    Assert.Contains("neighbour-welded-ns", reason.Value.Code);
+  }
+
+  // Fails when the failure code Block.CanPlaceBlock gave is dropped.
+  [Fact]
+  public void A_cell_the_block_cannot_be_placed_in_gives_its_failure_code() {
+    var scene = Scene.Standing(["ns"]);
+    scene.World.Place(Cell, TestBlocks.Configure(new Block(), "game:rock", 6));
+
+    (string Filter, string Code)? reason = scene.Reason(Ground, BlockFacing.UP);
+
+    Assert.Equal(("place", "notreplaceable"), reason);
+  }
+
+  // Fails when the arm reason of the first variant is given while a structure filler holds the cell for every variant, or when the filler is not named by its owner.
+  [Fact]
+  public void A_cell_held_by_a_structure_filler_names_its_owner_before_any_arm_reason() {
+    var scene = Scene.Standing(["we", "ns"]);
+    var owner = Cell.AddCopy(0, 3, 0);
+    scene.Pipe(Cell.AddCopy(BlockFacing.NORTH), "ns");
+    scene.Pipe(owner, "ns");
+    scene.World.PlaceFiller(Cell, principal: owner);
+
+    (string Filter, string Code)? reason = scene.Reason(
+      Cell.AddCopy(BlockFacing.NORTH),
+      BlockFacing.SOUTH
+    );
+
+    Assert.Equal("place", reason!.Value.Filter);
+    Assert.StartsWith("exlib-handassembly-cellheld|", reason.Value.Code);
+    Assert.Contains("neighbour-flanged-ns", reason.Value.Code);
+  }
+
+  // Fails when the arm reason of the first variant is kept over that of the variant that joins the aimed block.
+  [Fact]
+  public void The_arm_reason_of_the_variant_that_joins_the_aimed_block_comes_first() {
+    var scene = Scene.Standing(["we", "ns"]);
+    scene.Pipe(Cell.AddCopy(BlockFacing.NORTH), "ns");
+    scene.Pipe(Cell.AddCopy(BlockFacing.SOUTH), "ns", family: "welded");
+
+    (string Filter, string Code)? reason = scene.Reason(
+      Cell.AddCopy(BlockFacing.NORTH),
+      BlockFacing.SOUTH
+    );
+
+    Assert.Equal("arms", reason!.Value.Filter);
+    Assert.StartsWith("exlib-handassembly-crossrefused|", reason.Value.Code);
+    Assert.Contains("neighbour-welded-ns", reason.Value.Code);
+  }
+
+  // Fails when a filler cell is refused although its principal takes a variant of the part, or takes the variant it refuses (mutants: BlockStructureFiller.ReplaceableBy ignores IFillerReplaceTarget; HandAssemblyTarget.Replaces asks the held variant only).
+  [Fact]
+  public void A_filler_cell_whose_principal_takes_the_part_is_offered_the_part() {
+    var scene = Scene.Standing(["we", "ns"]);
+    var owner = Cell.AddCopy(0, 3, 0);
+    scene.World.Place(
+      owner,
+      TestBlocks.Configure(new TakingPrincipal(), "test:taking", 901)
+    );
+    scene.World.PlaceFiller(Cell, principal: owner);
+
+    var offered = scene.Offer(Cell, BlockFacing.UP);
+
+    Assert.Equal(Cell, scene.Target(Cell, BlockFacing.UP).Cell);
+    Assert.Equal(["ns"], Tokens(offered));
+  }
+
+  // Fails when a silent filter's reason is given in place of the reason the part itself gave.
+  [Fact]
+  public void The_parts_own_reason_comes_before_the_reason_of_a_silent_filter() {
+    var scene = Scene.Standing(["we", "ns"], refusing: "ns");
+    scene.Pipe(Cell.AddCopy(BlockFacing.NORTH), "ns");
+
+    (string Filter, string Code)? reason = scene.Reason(
+      Cell.AddCopy(BlockFacing.NORTH),
+      BlockFacing.SOUTH
+    );
+
+    Assert.Equal(("part", "refused"), reason);
+  }
+
+  // Fails when an offered placement still gives a reason.
+  [Fact]
+  public void A_placement_that_is_offered_gives_no_reason() {
+    var scene = Scene.Standing(["ns"]);
+
+    Assert.Null(scene.Reason(Ground, BlockFacing.UP));
+  }
+
   [Fact]
   public void A_replaceable_aimed_cell_is_the_target_cell_and_a_solid_one_offsets_by_the_face() {
     var scene = Scene.Standing(["ns"]);
@@ -407,6 +523,17 @@ public class HandAssemblyCandidatesTests {
         Select(aimed, face)
       );
 
+    public (string Filter, string Code)? Reason(
+      BlockPos aimed,
+      BlockFacing face
+    ) =>
+      HandAssemblyCandidates.EmptyReason(
+        World.World,
+        Player.Player,
+        _pipes.Held,
+        Select(aimed, face)
+      );
+
     private static BlockSelection Select(BlockPos aimed, BlockFacing face) =>
       new() {
         Position = aimed.Copy(),
@@ -507,6 +634,15 @@ public class HandAssemblyCandidatesTests {
         variants
       );
     }
+  }
+
+  private sealed class TakingPrincipal : Block, IFillerReplaceTarget {
+    public bool TakesReplacement(
+      IBlockAccessor accessor,
+      BlockPos principalPos,
+      BlockPos cell,
+      Block block
+    ) => block is BlockNetworkNode { Orientation: "ns" };
   }
 
   private sealed class LatchedNode : BlockNetworkNode {

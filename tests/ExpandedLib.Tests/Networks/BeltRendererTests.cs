@@ -39,10 +39,14 @@ public class BeltRendererTests {
   }
 
   // A client whose shader was left glowing by the last drawer, with a texture, a camera and an uploaded mesh.
-  private static (ICoreClientAPI Api, IStandardShaderProgram Shader) GlowLeftOn() {
+  private static (
+    ICoreClientAPI Api,
+    IStandardShaderProgram Shader
+  ) GlowLeftOn() {
     ICoreClientAPI api = Substitute.For<ICoreClientAPI>();
     api.Render.GetOrLoadTexture(Arg.Any<AssetLocation>()).Returns(7);
-    api.Render.UploadMesh(Arg.Any<MeshData>()).Returns(Substitute.For<MeshRef>());
+    api.Render.UploadMesh(Arg.Any<MeshData>())
+      .Returns(Substitute.For<MeshRef>());
     api.World.Player.Entity.Returns(new EntityPlayer());
     IStandardShaderProgram shader = api.Render.StandardShader;
     shader.TempGlowMode = 1;
