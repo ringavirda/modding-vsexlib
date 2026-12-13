@@ -4,6 +4,7 @@ using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -180,6 +181,48 @@ public class MpShaftTurningTests {
     twin.Frames(0.1f, 5);
 
     Assert.Equal(2.0f, TurningFixtures.Behavior(twin).AngleRad(0), 3);
+  }
+
+  private sealed class PosedReader : IRenderer {
+    public Func<float>? Read;
+    public readonly List<float> Seen = [];
+
+    public double RenderOrder => 0.0;
+
+    public int RenderRange => 0;
+
+    public void OnRenderFrame(float deltaTime, EnumRenderStage stage) =>
+      Seen.Add(Read!());
+
+    public void Dispose() { }
+  }
+
+  // Fails when the run angles advance after a part posed in the Before stage at order 0 reads them: the
+  // part then draws the last frame's angle. The reader registers first, so only the order runs it after.
+  [Fact]
+  public void A_part_posed_in_the_Before_stage_reads_the_angle_of_its_own_frame() {
+    using var world = TurningFixtures.NewWorld();
+    var reader = new PosedReader();
+    world.ClientApi.Event.RegisterRenderer(
+      reader,
+      EnumRenderStage.Before,
+      "posed"
+    );
+    Block block = TurningFixtures.Define(
+      world,
+      "shaft",
+      TurningFixtures.ShaftPart
+    );
+    var twin = TurningFixtures.Stand(world, block, new BlockPos(0, 64, 0));
+    TurningFixtures.NameRun(twin, Anchor);
+    TurningFixtures
+      .Angles(world)
+      .Receive(TurningFixtures.Packet(Anchor, 1.0, 2f), 0);
+    reader.Read = () => TurningFixtures.Behavior(twin).AngleRad(0);
+
+    twin.Frames(0.1f, 2);
+
+    Assert.Equal([1.2f, 1.4f], reader.Seen.Select(a => MathF.Round(a, 3)));
   }
 
   // Fails when a run with no packet for ten seconds keeps turning.

@@ -207,8 +207,6 @@ public class ExRightClickConstructable
       return true;
     var ingredients = new List<(ExConstructionIngredient, string?, string?)>();
     foreach (ExConstructionIngredient ingredient in required) {
-      if (ingredient.StoreWildCard == null && !ingredient.IsAnyOf)
-        continue;
       ExConstructionIngredient filled = ingredient.Clone();
       foreach ((string key, string value) in rcc.StoredWildCards)
         filled.FillPlaceHolder(key, value);
