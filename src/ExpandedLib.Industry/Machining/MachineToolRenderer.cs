@@ -56,11 +56,15 @@ internal static class MachineToolRenderer {
         "machinepiece|" + piece.Collectible.Code,
         () => Build(capi, tesselator, piece)
       );
-    var slot = new DummySlot(piece);
+#if GAME_GE_1_22
+    var held = new DummySlot(piece);
+#else
+    var held = piece;
+#endif
     return ExMeshCache.GetOrCreate(
       capi,
-      "machinepiece|" + source.GetMeshCacheKey(slot),
-      () => source.GenMesh(slot, capi.BlockTextureAtlas, null!)
+      "machinepiece|" + source.GetMeshCacheKey(held),
+      () => source.GenMesh(held, capi.BlockTextureAtlas, null!)
     );
   }
 
