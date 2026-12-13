@@ -124,6 +124,28 @@ public class StageWildcardsTests {
 
   [Fact]
   [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_h_an_any_of_code_without_storeAs_is_reported() =>
+    Assert.Equal(
+      [
+        "plantedstages:rig stage 1 @(game:a-.*|game:b): (h) an any-of code without storeAs",
+      ],
+      Findings(
+        "[]",
+        """[{ "type": "item", "code": "@(game:a-.*|game:b)", "quantity": 1 }]"""
+      )
+    );
+
+  [Fact]
+  public void An_any_of_code_with_storeAs_is_no_wildcard_and_needs_no_seed() =>
+    Assert.Empty(
+      Findings(
+        "[]",
+        """[{ "type": "item", "code": "@(game:a-.*|game:b)", "quantity": 1, "storeAs": "pick" }]"""
+      )
+    );
+
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
   public void Rule_b_a_star_over_orientation_and_metal_is_reported() =>
     Assert.Equal(
       [
