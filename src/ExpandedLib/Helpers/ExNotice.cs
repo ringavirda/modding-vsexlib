@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Vintagestory.API.Client;
 using Vintagestory.API.Server;
 
@@ -7,6 +8,7 @@ namespace ExpandedLib.Helpers;
 /// of its discovery text: for what a player was told rather than refused ("Made 2x ...", "Next: ...").
 /// A new line replaces the one showing at once, with no shake and no queue, and stays about five seconds.
 /// It blanks the game's error line while it shows, and the game's next error line clears it.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class ExNotice {
   /// <summary>Shows <paramref name="text"/> to <paramref name="player"/> as a notice line. Runs on the
   /// server; does nothing when the player has no entity in a world, or exlib's notice system is not loaded.</summary>

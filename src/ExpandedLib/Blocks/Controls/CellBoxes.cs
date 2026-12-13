@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +15,7 @@ namespace ExpandedLib.Blocks;
 /// <see cref="Until"/>. A stage is a construction's <c>CurrentCompletedStage</c>, 0 once placed.</summary>
 /// <param name="From">The first stage the box stands at, 0 or more.</param>
 /// <param name="Until">The first stage the box is gone at; <see cref="int.MaxValue"/> is never.</param>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public readonly record struct StageSpan(int From, int Until) {
   /// <summary>The span of a box that stands at every stage.</summary>
   public static readonly StageSpan Always = new(0, int.MaxValue);
