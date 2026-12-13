@@ -16,14 +16,16 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>The keying click: a fixed shaft end that meets a port or an unkeyed shaft, keyed from the main hand with the tool in the off hand, what it checks, takes and records.</summary>
-public class HandAssemblyKeyTests {
+public class HandAssemblyKeyTests
+{
   private static readonly string[] Axis = ["ns", "we", "ud"];
   private static readonly BlockPos Cell = new(64, 16, 64, 0);
 
   private const string SpecJson =
     """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}""";
 
-  private sealed class WearCounter : Item {
+  private sealed class WearCounter : Item
+  {
     public int Uses;
 
     public override void DamageItem(
@@ -35,7 +37,8 @@ public class HandAssemblyKeyTests {
     ) => Uses += amount;
   }
 
-  private sealed class KeyScene {
+  private sealed class KeyScene
+  {
     private KeyScene() { }
 
     public TestWorld World { get; private set; } = null!;
@@ -54,7 +57,8 @@ public class HandAssemblyKeyTests {
       int bolts = 10,
       bool across = true,
       bool creative = false
-    ) {
+    )
+    {
       var scene = new KeyScene { World = new TestWorld() };
       TestWorld world = scene.World;
       world.RegisterNetwork("test", sys => new StubNetwork(sys));
@@ -67,7 +71,8 @@ public class HandAssemblyKeyTests {
       scene.Player.GameMode = creative
         ? EnumGameMode.Creative
         : EnumGameMode.Survival;
-      scene.Wrench = new WearCounter {
+      scene.Wrench = new WearCounter
+      {
         Code = new AssetLocation("test:wrench-iron"),
         ItemId = 900,
         Durability = 100,
@@ -86,11 +91,13 @@ public class HandAssemblyKeyTests {
         "Axis",
         Axis
       );
-      foreach (TestNetworkBlock block in family) {
+      foreach (TestNetworkBlock block in family)
+      {
         block.Attributes = new JsonObject(JToken.Parse(SpecJson));
         world.Register(block);
       }
-      var entity = new OrientableNode {
+      var entity = new OrientableNode
+      {
         Orientation = "we",
         PossibleOrientations = Axis,
       };
@@ -109,7 +116,8 @@ public class HandAssemblyKeyTests {
     public AssemblyResult? Key(BlockFacing face) =>
       HandAssemblyServer.Key(World.World, Player.Player, Cell, face);
 
-    public void AssertNothingTaken() {
+    public void AssertNothingTaken()
+    {
       Assert.Equal(10, Carried);
       Assert.Null(Record.FastenerAt(BlockFacing.EAST));
       Assert.False(Record.FreeAt(BlockFacing.EAST));
@@ -119,7 +127,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when Key does not record the spent fasteners on the shaft's end, or takes none for them.
   [Fact]
-  public void An_open_joint_is_keyed_and_the_fasteners_are_taken() {
+  public void An_open_joint_is_keyed_and_the_fasteners_are_taken()
+  {
     KeyScene scene = KeyScene.Standing();
 
     Assert.Null(scene.Key(BlockFacing.EAST));
@@ -131,7 +140,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when the click does not wear the tool in the off hand once.
   [Fact]
-  public void A_keying_wears_the_tool_once() {
+  public void A_keying_wears_the_tool_once()
+  {
     KeyScene scene = KeyScene.Standing();
 
     Assert.Null(scene.Key(BlockFacing.EAST));
@@ -141,7 +151,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when a joint that already holds a record is keyed a second time.
   [Fact]
-  public void A_keyed_joint_is_refused_with_keyed() {
+  public void A_keyed_joint_is_refused_with_keyed()
+  {
     KeyScene scene = KeyScene.Standing();
     scene.Record.SetFastener(BlockFacing.EAST, new ItemStack(scene.Bolt, 2));
 
@@ -153,7 +164,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when the off-hand tool is not required in survival.
   [Fact]
-  public void No_tool_in_the_off_hand_is_refused_and_nothing_is_taken() {
+  public void No_tool_in_the_off_hand_is_refused_and_nothing_is_taken()
+  {
     KeyScene scene = KeyScene.Standing();
     scene.Player.HoldOffHand(null);
 
@@ -167,7 +179,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when the fasteners carried are not counted against the joint's cost.
   [Fact]
-  public void Too_few_fasteners_are_refused_and_nothing_is_taken() {
+  public void Too_few_fasteners_are_refused_and_nothing_is_taken()
+  {
     KeyScene scene = KeyScene.Standing(bolts: 1);
 
     AssemblyResult? result = scene.Key(BlockFacing.EAST);
@@ -181,7 +194,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when creative spends the fasteners, asks the tool or leaves the joint owed fasteners.
   [Fact]
-  public void Creative_records_the_joint_free_and_takes_nothing() {
+  public void Creative_records_the_joint_free_and_takes_nothing()
+  {
     KeyScene scene = KeyScene.Standing(creative: true);
     scene.Player.HoldOffHand(null);
 
@@ -194,7 +208,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when an end whose neighbour does not mate is keyed anyway.
   [Fact]
-  public void A_face_whose_neighbour_does_not_mate_is_refused_with_nojoint() {
+  public void A_face_whose_neighbour_does_not_mate_is_refused_with_nojoint()
+  {
     KeyScene scene = KeyScene.Standing(across: false);
 
     Assert.Equal(HandAssemblyServer.NoJoint, scene.Key(BlockFacing.EAST)!.Code);
@@ -204,7 +219,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when a capped end is keyed.
   [Fact]
-  public void A_capped_end_is_refused_with_nojoint() {
+  public void A_capped_end_is_refused_with_nojoint()
+  {
     KeyScene scene = KeyScene.Standing();
     scene.Record.SetCap(BlockFacing.EAST, new ItemStack(scene.Cap), null);
 
@@ -215,7 +231,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when an end the shaft has no arm on is keyed.
   [Fact]
-  public void A_face_with_no_arm_is_refused_with_notoffered() {
+  public void A_face_with_no_arm_is_refused_with_notoffered()
+  {
     KeyScene scene = KeyScene.Standing();
 
     Assert.Equal(
@@ -228,7 +245,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when the main hand is not required to hold the spec's fastener.
   [Fact]
-  public void Another_item_in_the_main_hand_is_refused_with_notoffered() {
+  public void Another_item_in_the_main_hand_is_refused_with_notoffered()
+  {
     KeyScene scene = KeyScene.Standing();
     scene.Player.Hold(new ItemStack(scene.Wrench));
 
@@ -242,7 +260,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when a piece that was never fixed is keyed.
   [Fact]
-  public void A_piece_that_is_not_fixed_is_refused_with_notoffered() {
+  public void A_piece_that_is_not_fixed_is_refused_with_notoffered()
+  {
     KeyScene scene = KeyScene.Standing();
     scene.Record.Fixed = false;
 
@@ -256,7 +275,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when the player's distance to the piece is not checked.
   [Fact]
-  public void A_piece_beyond_the_picking_range_is_refused() {
+  public void A_piece_beyond_the_picking_range_is_refused()
+  {
     KeyScene scene = KeyScene.Standing();
     scene.Player.Entity.Pos.SetPos(Cell.X + 40, Cell.Y, Cell.Z);
 
@@ -270,7 +290,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when the land claim is not asked.
   [Fact]
-  public void A_claimed_cell_is_refused() {
+  public void A_claimed_cell_is_refused()
+  {
     KeyScene scene = KeyScene.Standing();
     scene
       .World.World.Claims.TryAccess(
@@ -287,7 +308,8 @@ public class HandAssemblyKeyTests {
 
   // Fails when the six neighbours of the piece are not required to be loaded.
   [Fact]
-  public void A_piece_beside_an_unloaded_chunk_is_refused() {
+  public void A_piece_beside_an_unloaded_chunk_is_refused()
+  {
     KeyScene scene = KeyScene.Standing();
     scene.World.UnloadChunkAt(Cell.AddCopy(BlockFacing.WEST));
 
