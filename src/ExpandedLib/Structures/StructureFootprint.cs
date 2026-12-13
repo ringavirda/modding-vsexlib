@@ -34,7 +34,7 @@ public readonly record struct FillerBehaviorSpec(
 /// <summary>
 /// One north-orientation footprint cell for a mega-block: offset, attach flag, behaviours, optional port
 /// and boxes in cell units 0..1. <see cref="CollisionBoxes"/> null is the full cube, empty none;
-/// <see cref="SelectionBoxes"/> null follows collision and leaves, empty is unselectable.
+/// <see cref="SelectionBoxes"/> null is one box over collision and shut leaves, empty is unselectable.
 /// </summary>
 public readonly record struct FillerCellSpec(
   int X,
