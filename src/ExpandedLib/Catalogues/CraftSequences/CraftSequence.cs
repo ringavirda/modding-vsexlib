@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Catalogues;
@@ -8,17 +10,18 @@ namespace ExpandedLib.Catalogues;
 /// animation plays.</summary>
 /// <param name="Tool">Item code the active-hand stack must match, wildcards allowed; null for bare hands.</param>
 /// <param name="Offhand">Item code the off-hand stack must match; null when the off hand is not checked.</param>
-/// <param name="Seconds">How long the step is held. Above 0 for a timed step; 0 for a step counted in
-/// <paramref name="Hits"/>.</param>
-/// <param name="Animation">Entity animation code played on the holder at each stroke; null for the held
-/// tool's <see cref="CraftToolDefault"/>, and none when it has none.</param>
+/// <param name="Seconds">How long the step is held; above 0 for a timed step, 0 for one counted in Hits.</param>
+/// <param name="Animation">Entity animation code played on the holder at each stroke; null for the held tool's
+/// <see cref="CraftToolDefault"/>, and none when it has none.</param>
 /// <param name="Help">Lang key of the interaction-help line shown beside the step's tool; null for none.</param>
-/// <param name="At">Where the step is worked: <see cref="CraftStep.Vice"/>, which waits while the vice is
-/// open, or null for the top.</param>
+/// <param name="At"><see cref="CraftStep.Vice"/>, which waits while the vice is open; null for the top.</param>
 /// <param name="Sound">Asset path of the sound played at each stroke; null for the held tool's
 /// <see cref="CraftToolDefault"/>, and none when it has none.</param>
 /// <param name="Hits">Finished tool swings the step takes; 0 for a timed step. A hit counts at the end of
 /// a swing, and the hits counted survive the player letting go.</param>
+/// <param name="Uses">Patterns of the laid stacks the step works in, hidden once it is done; null for none.</param>
+/// <param name="Draws">Code the work is drawn as from this step's end until a later step names another. Drawing only.</param>
+/// <param name="Cuts">True when the step removes metal, so a station may draw chips.</param>
 public sealed record CraftStep(
   string? Tool,
   string? Offhand,
@@ -27,8 +30,14 @@ public sealed record CraftStep(
   string? Help,
   string? At,
   string? Sound = null,
-  int Hits = 0
+  int Hits = 0,
+  string[]? Uses = null,
+  string? Draws = null,
+  bool Cuts = false
 ) {
+  /// <summary>The patterns of <see cref="CraftStep"/> parameter <c>Uses</c>; empty for none.</summary>
+  public string[] Uses { get; init; } = Uses ?? [];
+
   /// <summary>What a step takes when it declares no time of its own.</summary>
   public const float DefaultSeconds = 1f;
 
@@ -76,15 +85,44 @@ public sealed record CraftToolDefault(
 /// <param name="Quantity">How many. At least one.</param>
 public sealed record CraftByproduct(string Type, string Code, int Quantity);
 
-/// <summary>The labour for one grid recipe: an ordered list of steps.</summary>
+/// <summary>The labour for one grid recipe: an ordered list of steps and the byproducts the craft sheds.</summary>
 /// <param name="Recipe">The grid recipe's asset name, the key the sequence is filed under.</param>
 /// <param name="Steps">The gestures, in order. At least one.</param>
 /// <param name="Byproducts">Stacks shed beside the product; empty for none.</param>
+/// <param name="Chips">Code of the collectible a chip pile is drawn as; null to use the first byproduct.</param>
 public sealed record CraftSequence(
   string Recipe,
   CraftStep[] Steps,
-  CraftByproduct[] Byproducts
-);
+  CraftByproduct[] Byproducts,
+  string? Chips = null
+) {
+  /// <summary>The collectible code a chip pile is drawn as.</summary>
+  /// <returns><see cref="Chips"/> when set, else the code of the first byproduct, else null.</returns>
+  public string? ChipsCode => Chips ?? Byproducts.FirstOrDefault()?.Code;
+
+  /// <summary>The patterns of the steps already done.</summary>
+  /// <param name="reached">Steps completed; clamped to 0 up to the step count.</param>
+  /// <returns>Each completed step's <see cref="CraftStep.Uses"/> in step order; empty when none is
+  /// completed or none names a pattern.</returns>
+  public IEnumerable<string> UsedBefore(int reached) =>
+    Steps.Take(Clamp(reached)).SelectMany(s => s.Uses);
+
+  /// <summary>The collectible the work is drawn as after the steps already done.</summary>
+  /// <param name="reached">Steps completed; clamped to 0 up to the step count.</param>
+  /// <returns><see cref="CraftStep.Draws"/> of the latest completed step that has one; null when no
+  /// completed step does.</returns>
+  public string? DrawnBefore(int reached) =>
+    Steps.Take(Clamp(reached)).LastOrDefault(s => s.Draws != null)?.Draws;
+
+  /// <summary>How many steps already done removed metal without drawing a shape of their own.</summary>
+  /// <param name="reached">Steps completed; clamped to 0 up to the step count.</param>
+  /// <returns>The completed steps with <see cref="CraftStep.Cuts"/> set and no
+  /// <see cref="CraftStep.Draws"/>; 0 when none.</returns>
+  public int CutsBefore(int reached) =>
+    Steps.Take(Clamp(reached)).Count(s => s.Cuts && s.Draws == null);
+
+  private int Clamp(int reached) => Math.Clamp(reached, 0, Steps.Length);
+}
 
 /// <summary>Every sequence one machine works, as a mod declares them. Merged into
 /// <see cref="CraftSequenceRegistry"/>.</summary>
@@ -162,6 +200,42 @@ public sealed record CraftSequenceSet(
             $"{machine}: a step of '{recipe}' works at '{at}', not '{CraftStep.Vice}'";
           return false;
         }
+        string[] uses = [];
+        if (stepNode["uses"].Exists) {
+          if (!stepNode["uses"].IsArray()) {
+            error =
+              $"{machine}: a step of '{recipe}' names a 'uses' that is not a list";
+            return false;
+          }
+          if (
+            stepNode["uses"]
+              .AsArray()
+              .Any(u => u.Token?.Type != JTokenType.String)
+          ) {
+            error =
+              $"{machine}: a step of '{recipe}' names a 'uses' entry that is not a string";
+            return false;
+          }
+          uses = [.. stepNode["uses"].AsArray().Select(u => u.AsString(""))];
+          if (uses.Any(string.IsNullOrWhiteSpace)) {
+            error =
+              $"{machine}: a step of '{recipe}' names a blank 'uses' entry";
+            return false;
+          }
+        }
+        string? draws = Blank(stepNode["draws"].AsString(""));
+        if (stepNode["draws"].Exists && draws == null) {
+          error = $"{machine}: a step of '{recipe}' names a blank 'draws'";
+          return false;
+        }
+        if (
+          stepNode["cuts"].Exists
+          && stepNode["cuts"].Token?.Type != JTokenType.Boolean
+        ) {
+          error =
+            $"{machine}: a step of '{recipe}' names a 'cuts' that is not true or false";
+          return false;
+        }
         steps.Add(
           new CraftStep(
             Blank(stepNode["tool"].AsString("")),
@@ -171,7 +245,10 @@ public sealed record CraftSequenceSet(
             Blank(stepNode["help"].AsString("")),
             at,
             Blank(stepNode["sound"].AsString("")),
-            hits
+            hits,
+            uses,
+            draws,
+            stepNode["cuts"].AsBool(false)
           )
         );
       }
@@ -198,7 +275,23 @@ public sealed record CraftSequenceSet(
         );
       }
 
-      sequences.Add(new CraftSequence(recipe, [.. steps], [.. byproducts]));
+      string? chips = Blank(sequenceNode["chips"].AsString(""));
+      if (sequenceNode["chips"].Exists && chips == null) {
+        error = $"{machine}: the sequence of '{recipe}' names a blank 'chips'";
+        return false;
+      }
+      var sequence = new CraftSequence(
+        recipe,
+        [.. steps],
+        [.. byproducts],
+        chips
+      );
+      if (sequence.Steps.Any(s => s.Cuts) && sequence.ChipsCode == null) {
+        error =
+          $"{machine}: a step of '{recipe}' cuts, but the sequence names no 'chips' and sheds no byproduct";
+        return false;
+      }
+      sequences.Add(sequence);
     }
 
     var tools = new List<CraftToolDefault>();

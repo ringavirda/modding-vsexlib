@@ -421,6 +421,47 @@ public class CellBoxesTests {
     Assert.Same(table, BlockControls.Of(block));
   }
 
+  // Fails when a tracked control's track is not written to the row or not read back: rest, clip names, key order, frames, boxes.
+  [Fact]
+  public void A_tracked_control_keeps_its_track_through_the_attributes() {
+    var track = new ControlTrack(
+      new Cuboidf(4f, 2f, 4f, 12f, 10f, 12f),
+      new Dictionary<string, ControlTrackKey[]> {
+        ["feed"] =
+        [
+          new(0f, new Cuboidf(4f, 2f, 4f, 12f, 10f, 12f)),
+          new(10f, new Cuboidf(28f, 2f, 4f, 36f, 10f, 12f)),
+          new(12.5f, new Cuboidf(30f, 3f, 5f, 38f, 11f, 13f)),
+        ],
+        ["back"] = [new(2f, new Cuboidf(1f, 1f, 1f, 2f, 2f, 2f))],
+      }
+    );
+    ExBlockDef def = ExBlockDef
+      .Create("d", "c")
+      .Controls(
+        new BlockControl("turret", "handle", [], 0, track),
+        new BlockControl("bed", "part", [])
+      );
+    JToken rows = def.ToJson()["attributes"]!["controls"]!;
+    Block block = TestBlocks.Configure(new Block(), "exlib:t", 3);
+    block.Attributes = new JsonObject(new JObject { ["controls"] = rows });
+
+    var table = BlockControls.Of(block);
+
+    ControlTrack read = table[0].Track!;
+    Assert.Equal(track.Rest, read.Rest);
+    Assert.Equal(["feed", "back"], read.Clips.Keys);
+    foreach ((string clip, ControlTrackKey[] keys) in track.Clips) {
+      Assert.Equal(keys.Length, read.Clips[clip].Length);
+      for (int i = 0; i < keys.Length; i++) {
+        Assert.Equal(keys[i].Frame, read.Clips[clip][i].Frame);
+        Assert.Equal(keys[i].Box, read.Clips[clip][i].Box);
+      }
+    }
+    Assert.Null(table[1].Track);
+    Assert.Null(rows[1]!["track"]);
+  }
+
   // Fails when BlockControls.Of returns a row for a block without a `controls` table.
   [Fact]
   public void A_block_without_the_table_has_no_controls() {
