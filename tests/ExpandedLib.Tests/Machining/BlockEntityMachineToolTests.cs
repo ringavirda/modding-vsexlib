@@ -555,6 +555,22 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Contains("machine-tool-info-nojob", host.InfoLine());
   }
 
+  // Fails when the machine writes an info line its block's infoLines do not declare.
+  [Fact]
+  public void A_machine_prints_only_the_info_line_its_block_declares() {
+    Block block = TestBlocks.Configure(new Block(), "test:lathedeclared", 9500);
+    Host host = Machine(piece: "test:turned", block: block);
+    Assert.Contains("machine-tool-info-done", host.InfoLine());
+
+    block.Attributes = new JsonObject(
+      new JObject {
+        ["infoLines"] = new JArray("exlib:machine-tool-info-cutting"),
+      }
+    );
+
+    Assert.Null(host.InfoLine());
+  }
+
   [Fact]
   public void A_piece_no_machine_works_says_so() {
     Host host = Machine(piece: "test:other");
