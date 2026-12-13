@@ -86,7 +86,16 @@ public class SetupPackCompleteTests : IDisposable
       w =>
       {
         w.RegisterItem("game:stick").Durability = 0;
-        w.RegisterItem("game:flint").Durability = 0;
+        Item flint = w.RegisterItem("game:flint");
+        flint.Durability = 0;
+        flint.StorageFlags |= EnumItemStorageFlags.Offhand;
+        Item chisel = w.RegisterItem("game:chisel-iron");
+        chisel.Durability = 0;
+        chisel.Tool = EnumTool.Chisel;
+        Item hammer = w.RegisterItem("game:hammer-iron");
+        hammer.Durability = 0;
+        hammer.Tool = EnumTool.Hammer;
+        hammer.StorageFlags |= EnumItemStorageFlags.Offhand;
       },
       w =>
         w.RegisterClass(
@@ -295,9 +304,9 @@ public class SetupPackCompleteTests : IDisposable
     );
   }
 
-  // Fails when complete checks only the first tool of a two-step stage against the pack.
+  // Fails when complete checks only the main-hand tool of a stage against the pack.
   [Fact]
-  public void A_two_step_stage_without_its_second_tool_in_the_pack_fails_at_complete()
+  public void A_stage_without_its_off_hand_tool_in_the_pack_fails_at_complete()
   {
     string message = Refused(
       "setupbuild",
@@ -314,9 +323,9 @@ public class SetupPackCompleteTests : IDisposable
     );
   }
 
-  // Fails when a step's tool is drawn from the pack as a material is, so a complete spends it.
+  // Fails when the off-hand tool is not drawn from the pack and given back, so a complete spends it.
   [Fact]
-  public void A_two_step_stage_completes_with_both_tools_in_the_pack()
+  public void A_stage_completes_with_its_off_hand_tool_drawn_and_given_back()
   {
     using SetupScene scene = Build(
       "setupbuild",
@@ -337,6 +346,26 @@ public class SetupPackCompleteTests : IDisposable
       },
       pack.End
     );
+  }
+
+  // Fails when a chisel stage with no declared off-hand tool draws no hammer, or gives none back.
+  [Fact]
+  public void A_chisel_stage_draws_a_hammer_for_the_off_hand_and_gives_it_back()
+  {
+    using SetupScene scene = Build(
+      "setupbuild",
+      Gathered(
+        "all",
+        "{\"setupbuild:chiselframe\": 1, \"game:plank-oak\": 1, \"game:chisel-iron\": 1, \"game:hammer-iron\": 1}"
+      ),
+      ToolFrame.Replace("toolframe", "chiselframe")
+    );
+
+    SetupPackRecord pack = scene.Run(Mods).Pack!;
+
+    Assert.Contains(("steps[0]", "game:hammer-iron", 1), pack.Draws);
+    Assert.Equal(1, pack.End["game:hammer-iron"]);
+    Assert.Equal(1, pack.End["game:chisel-iron"]);
   }
 
   // Fails when a stage's requirement is drawn once however many the stage needs.
