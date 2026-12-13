@@ -22,10 +22,6 @@ internal static class ProcessTextWords {
       )
       .Properties()
       .ToDictionary(p => "exlib:" + p.Name, p => (string)p.Value!);
-    lang["exlib:processtext-machine-lathe"] = "lathe";
-    lang["exlib:processtext-machine-shear"] = "shear";
-    lang["exlib:processtext-machine-workbench-vice"] = "vice bench";
-    lang["exlib:processtext-job-shear"] = "cut";
     return lang;
   }
 
@@ -33,7 +29,8 @@ internal static class ProcessTextWords {
     new(
       (key, args) => string.Format(Lang[key], args),
       code => (names ?? []).GetValueOrDefault(code, code),
-      stack => (names ?? []).GetValueOrDefault(stack.Collectible.Code.ToString(), "")
+      stack =>
+        (names ?? []).GetValueOrDefault(stack.Collectible.Code.ToString(), "")
     );
 }
 
@@ -44,7 +41,9 @@ internal sealed class FakeTextSource(string id, params ProcessEdge[] edges)
 
   public string Id => id;
 
-  public IEnumerable<ProcessEdge> Edges(Vintagestory.API.Common.IWorldAccessor world) {
+  public IEnumerable<ProcessEdge> Edges(
+    Vintagestory.API.Common.IWorldAccessor world
+  ) {
     Reads++;
     return edges;
   }
@@ -56,6 +55,5 @@ internal sealed class FakeTextSource(string id, params ProcessEdge[] edges)
     string? station = null,
     bool hand = false,
     int outputCount = 1
-  ) =>
-    new(input, 1, output, outputCount, "fake", process, station, hand, []);
+  ) => new(input, 1, output, outputCount, "fake", process, station, hand, []);
 }

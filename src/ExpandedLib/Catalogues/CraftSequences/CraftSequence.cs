@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,20 +12,16 @@ namespace ExpandedLib.Catalogues;
 /// <param name="Tool">Item code the active-hand stack must match, wildcards allowed; null for bare hands.</param>
 /// <param name="Offhand">Item code the off-hand stack must match; null when the off hand is not checked.</param>
 /// <param name="Seconds">How long the step is held; above 0 for a timed step, 0 for one counted in Hits.</param>
-/// <param name="Animation">Entity animation code played on the holder at each stroke; null for the held tool's
-/// <see cref="CraftToolDefault"/>, and none when it has none.</param>
-/// <param name="Help">Lang key of the interaction-help line shown beside the step's tool; null for none.</param>
+/// <param name="Animation">Entity animation code played at each stroke; null for the held tool's <see cref="CraftToolDefault"/>.</param>
+/// <param name="Help">Lang key of the interaction-help line beside the step's tool; null for none.</param>
 /// <param name="At"><see cref="CraftStep.Vice"/>, which waits while the vice is open; null for the top.</param>
-/// <param name="Sound">Asset path of the sound played at each stroke; null for the held tool's
-/// <see cref="CraftToolDefault"/>, and none when it has none.</param>
-/// <param name="Hits">Finished tool swings the step takes; 0 for a timed step. A hit counts at the end of
-/// a swing, and the hits counted survive the player letting go.</param>
+/// <param name="Sound">Asset path of the sound played at each stroke; null for the held tool's <see cref="CraftToolDefault"/>.</param>
+/// <param name="Hits">Finished swings the step takes, kept when the player lets go; 0 for a timed step.</param>
 /// <param name="Uses">Patterns of the laid stacks the step works in, hidden once it is done; null for none.</param>
-/// <param name="Draws">Code the work is drawn as from this step's end until a later step names another. Drawing only.</param>
+/// <param name="Draws">Code the work is drawn as from this step's end until a later step names another.</param>
 /// <param name="Cuts">True when the step removes metal, so a station may draw chips.</param>
-/// <param name="Shape">Asset location of the shape the work shows from this step's end until a later step names
-/// another, as <c>iiex:item/worked/lathe-crossslide-1</c>; null for none. A sequence that names it cannot also name
-/// <see cref="Draws"/>. Drawing only.</param>
+/// <param name="Shape">Asset location of the shape the work shows from this step's end until a later step names another;
+/// null for none. A sequence that names it cannot also name <see cref="Draws"/>.</param>
 public sealed record CraftStep(
   string? Tool,
   string? Offhand,
@@ -86,6 +83,7 @@ public sealed record CraftToolDefault(
 /// <summary>The sound a construction stage plays for a paid material that has no place sound of its own.</summary>
 /// <param name="Material">Item or block code the paid stack must match, wildcards allowed.</param>
 /// <param name="Sound">Asset location of the sound; a bare path loads from the <c>game</c> domain.</param>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public sealed record CraftPlaceDefault(string Material, string Sound);
 
 /// <summary>A stack a craft sheds beside its product.</summary>

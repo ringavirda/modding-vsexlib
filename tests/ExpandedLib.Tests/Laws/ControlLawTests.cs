@@ -177,9 +177,18 @@ public class ControlLawTests
       [Slab, Dial],
       [new ControlBox("dial", Dial)],
       [
-        Hatch("hatch") with { Within = "dial" },
-        Hatch("flap") with { Within = "flap" },
-        Hatch("wicket") with { Within = "hatch" },
+        Hatch("hatch") with
+        {
+          Within = "dial",
+        },
+        Hatch("flap") with
+        {
+          Within = "flap",
+        },
+        Hatch("wicket") with
+        {
+          Within = "hatch",
+        },
       ]
     );
 

@@ -17,18 +17,32 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
   }
 
   private sealed class Kept : CollectibleBehavior {
-    public Kept(CollectibleObject collObj) : base(collObj) { }
+    public Kept(CollectibleObject collObj)
+      : base(collObj) { }
 
-    public override void GetHeldItemInfo(ItemSlot inSlot, StringBuilder dsc, IWorldAccessor world, bool withDebugInfo) =>
-      dsc.AppendLine("KEPT-LINE");
+    public override void GetHeldItemInfo(
+      ItemSlot inSlot,
+      StringBuilder dsc,
+      IWorldAccessor world,
+      bool withDebugInfo
+    ) => dsc.AppendLine("KEPT-LINE");
   }
 
   private sealed class Half(string code) : IProgressReader {
     public bool Claims(CollectibleObject collectible) =>
       collectible.Code.ToString() == code;
 
-    public bool TryRead(ItemStack stack, [NotNullWhen(true)] out ProgressState? state) {
-      state = new ProgressState("t:plate", 2, 4, "exlib:progress-unit-steps", "File it");
+    public bool TryRead(
+      ItemStack stack,
+      [NotNullWhen(true)] out ProgressState? state
+    ) {
+      state = new ProgressState(
+        "t:plate",
+        2,
+        4,
+        "exlib:progress-unit-steps",
+        "File it"
+      );
       return true;
     }
   }
@@ -48,7 +62,12 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
 
   private static string Tooltip(Item item, TestWorld world) {
     var text = new StringBuilder();
-    item.GetHeldItemInfo(new DummySlot(new ItemStack(item)), text, world.World, false);
+    item.GetHeldItemInfo(
+      new DummySlot(new ItemStack(item)),
+      text,
+      world.World,
+      false
+    );
     return text.ToString();
   }
 
@@ -58,7 +77,13 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
     using var world = new TestWorld();
     Item part = Add(world, "t:part", 9101);
     Item plain = Add(world, "t:plain", 9102);
-    ProcessText.Shared.Register(new FakeTextSource("a", Edge("t:blank", "t:part"), Edge("t:blank", "t:plain")));
+    ProcessText.Shared.Register(
+      new FakeTextSource(
+        "a",
+        Edge("t:blank", "t:part"),
+        Edge("t:blank", "t:plain")
+      )
+    );
     ProcessText.Shared.RegisterReader(new Half("t:part"));
     ProcessText.Shared.Build(world.World);
     ProcessTextInfo.Attach(world.Api, ProcessText.Shared);
@@ -79,16 +104,25 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
     using var world = new TestWorld();
     Item item = Add(world, "t:part", 9101);
     item.CollectibleBehaviors = [new Kept(item)];
-    ProcessText.Shared.Register(new FakeTextSource("a", Edge("t:blank", "t:part")));
+    ProcessText.Shared.Register(
+      new FakeTextSource("a", Edge("t:blank", "t:part"))
+    );
     ProcessText.Shared.Build(world.World);
     ProcessTextInfo.Attach(world.Api, ProcessText.Shared);
 
     string tooltip = Tooltip(item, world);
 
-    int lines = tooltip.IndexOf("exlib:processtext-madefrom", System.StringComparison.Ordinal);
+    int lines = tooltip.IndexOf(
+      "exlib:processtext-madefrom",
+      System.StringComparison.Ordinal
+    );
     Assert.True(lines >= 0);
-    Assert.True(lines < tooltip.IndexOf("KEPT-LINE", System.StringComparison.Ordinal));
-    Assert.True(lines < tooltip.IndexOf("DESCRIPTION", System.StringComparison.Ordinal));
+    Assert.True(
+      lines < tooltip.IndexOf("KEPT-LINE", System.StringComparison.Ordinal)
+    );
+    Assert.True(
+      lines < tooltip.IndexOf("DESCRIPTION", System.StringComparison.Ordinal)
+    );
   }
 
   // Fails when the behaviour goes on every collectible: the one no edge or reader names gains it.
@@ -99,7 +133,9 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
     Item taken = Add(world, "t:taken", 9102);
     Item worked = Add(world, "t:worked", 9103);
     Item other = Add(world, "t:other", 9104);
-    ProcessText.Shared.Register(new FakeTextSource("a", Edge("t:taken", "t:made")));
+    ProcessText.Shared.Register(
+      new FakeTextSource("a", Edge("t:taken", "t:made"))
+    );
     ProcessText.Shared.RegisterReader(new Half("t:worked"));
     ProcessText.Shared.Build(world.World);
 

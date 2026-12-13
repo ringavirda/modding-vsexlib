@@ -17,9 +17,8 @@ namespace ExpandedLib.Industry.Metals;
 
 /// <summary>
 /// Carries a stack's <see cref="Grades"/> grade onto what is crafted from it, scales durability, mining
-/// speed and attack power by the ladder's factors where durability is above 1, and adds the info line.
-/// Before 1.22 the behaviour hooks for durability, mining speed and attack power do not exist, so
-/// there only the grade carry and the info line apply.
+/// speed and attack power by the ladder's factors, and adds the info line. Before 1.22 only the carry and
+/// the info line apply.
 /// </summary>
 [CollectibleBehaviorRegister("graded")]
 public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
@@ -73,7 +72,8 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     ItemStack itemstack,
     int durability,
     ref EnumHandling bhHandling
-  ) {
+  )
+  {
     if (Scaling(itemstack) is not { } step)
       return durability;
     bhHandling = EnumHandling.Handled;
@@ -85,7 +85,8 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     ItemStack itemstack,
     int remainingDurability,
     ref EnumHandling bhHandling
-  ) {
+  )
+  {
     if (!Wears || Grades.StepOf(itemstack) == null)
       return remainingDurability;
     int max = collObj.GetMaxDurability(itemstack);
@@ -108,7 +109,8 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
   public override float GetMiningSpeedModifier(
     ItemStack itemstack,
     ref EnumHandling bhHandling
-  ) {
+  )
+  {
     if (collObj is ItemWearable || Scaling(itemstack) is not { } step)
       return 1f;
     bhHandling = EnumHandling.Handled;
@@ -120,7 +122,8 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     ItemStack itemstack,
     float attackPower,
     ref EnumHandling bhHandling
-  ) {
+  )
+  {
     if (collObj is ItemWearable || Scaling(itemstack) is not { } step)
       return attackPower;
     bhHandling = EnumHandling.Handled;

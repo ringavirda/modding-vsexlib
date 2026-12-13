@@ -216,7 +216,7 @@ internal static class ViewBands {
         "clayshinglelabs-black-north-free",
         "tileslab-2x2-plain-blue-north-free",
         "woodenaxle-ud",
-        "transmission-ns",
+        "woodentoggle-ns",
         "chute-cross-ns",
         "chute-straight-ns",
         "chute-t-ns",
