@@ -81,10 +81,35 @@ public class ExlibConfig : IExVersionedConfig {
   /// none.</summary>
   public float MoltenCooldownDefault { get; set; } = 24f;
 
-  /// <summary>Fraction (0..1) of a spilled charge that a chiselled puddle returns as metal bits; set
-  /// below a mould's full return so a spill never beats a mould.</summary>
+  /// <summary>Fraction (0..1) of a spilled charge returned as metal bits when it is broken out of a puddle
+  /// or heap on stone or brick.</summary>
   [ExConfigRange(0, 1)]
   public float MoltenSpillYield { get; set; } = 0.75f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned as metal bits when it is broken out of a
+  /// puddle or heap on a cast-iron floor.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldCast { get; set; } = 1f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned when it is broken out of a puddle or heap on
+  /// sand.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldSand { get; set; } = 1f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned when it is broken out of a puddle or heap on
+  /// gravel.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldGravel { get; set; } = 0.25f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned when it is broken out of a puddle or heap on
+  /// soil or any other solid floor not named by another yield.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldSoil { get; set; } = 0.25f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned when it is broken out of a puddle or heap on a
+  /// floor that burns.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldBurnt { get; set; } = 0.25f;
 
   /// <summary>Temperature (C), at or over which, of the hottest metal in a molten holder burns an entity
   /// standing on its top face.</summary>
