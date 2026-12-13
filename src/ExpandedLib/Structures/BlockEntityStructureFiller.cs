@@ -58,6 +58,8 @@ public class BlockEntityStructureFiller : BlockEntity {
   public override void Initialize(ICoreAPI api) {
     base.Initialize(api);
     ApplyHostedBehaviors();
+    if (Principal != null)
+      FreeCellReach.Track(api.World.BlockAccessor, Principal);
   }
 
   /// <summary>
@@ -199,6 +201,8 @@ public class BlockEntityStructureFiller : BlockEntity {
     // unchanged declaration keeps the existing instances.
     if (Api != null && !SameSpecs(HostedBehaviors, _appliedSpecs))
       ApplyHostedBehaviors();
+    if (Api != null && Principal != null)
+      FreeCellReach.Track(Api.World.BlockAccessor, Principal);
   }
 
   /// <summary>Whether two declaration sets match on every field the save tree carries.</summary>
