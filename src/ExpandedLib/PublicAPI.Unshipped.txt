@@ -1147,6 +1147,33 @@ ExpandedLib.Structures.IFillerReplaceTarget.TakesReplacement(Vintagestory.API.Co
 static ExpandedLib.Structures.BlockStructureFiller.ReplaceableBy(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! cell, Vintagestory.API.Common.Block! block) -> bool
 override ExpandedLib.Networks.BlockNetworkNode.CanPlaceBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref string! failureCode) -> bool
 ExpandedLib.Structures.IFillerInteractionTarget.ParkedPose(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! aimed) -> (Vintagestory.API.Common.Block! Placed, Vintagestory.API.MathTools.BlockPos! Cell, string? Refusal)?
+ExpandedLib.Blocks.StageSpan
+ExpandedLib.Blocks.StageSpan.From.get -> int
+ExpandedLib.Blocks.StageSpan.From.init -> void
+ExpandedLib.Blocks.StageSpan.Holds(int stage) -> bool
+ExpandedLib.Blocks.StageSpan.StageSpan() -> void
+ExpandedLib.Blocks.StageSpan.StageSpan(int From, int Until) -> void
+ExpandedLib.Blocks.StageSpan.Until.get -> int
+ExpandedLib.Blocks.StageSpan.Until.init -> void
+static readonly ExpandedLib.Blocks.StageSpan.Always -> ExpandedLib.Blocks.StageSpan
+ExpandedLib.Blocks.ControlBox.Span.get -> ExpandedLib.Blocks.StageSpan
+ExpandedLib.Blocks.ControlBox.Span.init -> void
+ExpandedLib.Blocks.CellBoxes.At(int stage) -> ExpandedLib.Blocks.CellBoxes!
+ExpandedLib.Blocks.CellBoxes.CollisionStages.get -> ExpandedLib.Blocks.StageSpan[]?
+ExpandedLib.Blocks.CellBoxes.CollisionStages.init -> void
+ExpandedLib.Blocks.CellBoxes.From(int stage) -> ExpandedLib.Blocks.CellBoxes!
+ExpandedLib.Blocks.CellBoxes.IsStaged.get -> bool
+ExpandedLib.Blocks.CellBoxes.LastChange.get -> int
+ExpandedLib.Blocks.CellBoxes.ParticleStages.get -> ExpandedLib.Blocks.StageSpan[]?
+ExpandedLib.Blocks.CellBoxes.ParticleStages.init -> void
+ExpandedLib.Blocks.CellBoxes.SelectionStages.get -> ExpandedLib.Blocks.StageSpan[]?
+ExpandedLib.Blocks.CellBoxes.SelectionStages.init -> void
+static ExpandedLib.Blocks.ControlBoxes.BuiltStage(Vintagestory.API.Common.BlockEntity? principal) -> int
+static ExpandedLib.Blocks.ControlBoxes.Compose(ExpandedLib.Blocks.CellBoxes! turned, System.Func<string!, ExpandedLib.Blocks.ControlState>! state, int builtStage) -> (Vintagestory.API.MathTools.Cuboidf![]! Collision, Vintagestory.API.MathTools.Cuboidf![]! Selection)
+ExpandedLib.Structures.FillerCellSpec.CollisionStages.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.StageSpan>?
+ExpandedLib.Structures.FillerCellSpec.CollisionStages.init -> void
+ExpandedLib.Structures.FillerCellSpec.SelectionStages.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.StageSpan>?
+ExpandedLib.Structures.FillerCellSpec.SelectionStages.init -> void
 ExpandedLib.ExlibConfig.MoltenCoolingConstant.get -> float
 ExpandedLib.ExlibConfig.MoltenCoolingConstant.set -> void
 ExpandedLib.ExlibConfig.MoltenSandContact.get -> float
