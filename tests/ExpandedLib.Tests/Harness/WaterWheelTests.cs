@@ -94,12 +94,34 @@ public class WaterWheelTests
     );
   }
 
+  // Fails when the port declares a discovery face again: it, placed before the wheel, seeds the network and the
+  // axle propagates from the port's side, against the wheel.
+  [Fact]
+  public void A_port_placed_before_the_wheel_leaves_the_axle_propagating_from_the_wheel()
+  {
+    using TestWorld world = Wheel("rapidwater-e-7", throughGear: true);
+
+    Run(world, 20);
+
+    var port = (BEBehaviorMPFillerPort)Mp(world, PortPos);
+    Assert.Null(port.OutFacingForNetworkDiscovery);
+    Assert.Same(Mp(world, Hub).Network, port.Network);
+    Assert.Equal(
+      BlockFacing.SOUTH,
+      ReflectionHelpers.GetField(Mp(world, AxlePos), "propagationDir")
+    );
+  }
+
   // Fails when the Postfix that restores the ratio is dropped, or when the industry module's
   // PatchHarmony is off: the first water check after the reload writes ratio 1 over the wheel's 5.5.
   [Fact]
   public void Coupling_WheelRatioSurvivesReload()
   {
-    using TestWorld world = Wheel("rapidwater-e-7", throughGear: true);
+    using TestWorld world = Wheel(
+      "rapidwater-e-7",
+      throughGear: true,
+      seedingPort: true
+    );
     ExModuleInfo industry = ExModules.All.Single(m =>
       m.Host == "exlib" && m.Id == "industry"
     );
@@ -130,7 +152,17 @@ public class WaterWheelTests
     }
   }
 
-  /// <summary>Models a load that initialises the port before the wheel: the networks are gone, and
+  /// <summary>A port that seeds its own network, as any other node declaring a discovery face does.</summary>
+  private sealed class SeedingPort(BlockEntity be) : BEBehaviorMPFillerPort(be)
+  {
+    public override void SetOrientations()
+    {
+      base.SetOrientations();
+      OutFacingForNetworkDiscovery = PortFacing;
+    }
+  }
+
+  /// <summary>Models a load that initialises the seeding port before the wheel: the networks are gone, and
   /// the port, reloaded alone, seeds a network the placed wheel is spread into.</summary>
   private static void SeedFromPort(TestWorld world)
   {
@@ -145,8 +177,12 @@ public class WaterWheelTests
   /// <summary>A built north-side wheel at <see cref="Hub"/> on an axle south of it, over a channel
   /// of <paramref name="water"/> along X under the wheel and two cells past it each way. With
   /// <paramref name="throughGear"/>, the axle runs on into a cage gear on a large gear, and a filler
-  /// port above the large gear is placed first, so the port seeds the network.</summary>
-  private static TestWorld Wheel(string water, bool throughGear = false)
+  /// port above the large gear is placed first; with <paramref name="seedingPort"/> it seeds the network.</summary>
+  private static TestWorld Wheel(
+    string water,
+    bool throughGear = false,
+    bool seedingPort = false
+  )
   {
     var world = new TestWorld();
     world.RegisterVanillaClasses();
@@ -175,7 +211,7 @@ public class WaterWheelTests
     {
       world.RegisterBlockEntityBehaviorFactory(
         "exlib.BEBehaviorMPFillerPort",
-        be => new BEBehaviorMPFillerPort(be)
+        be => seedingPort ? new SeedingPort(be) : new BEBehaviorMPFillerPort(be)
       );
       world.PlaceFiller(
         PortPos,
