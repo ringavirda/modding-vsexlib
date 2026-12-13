@@ -1298,3 +1298,6 @@ static ExpandedLib.Blocks.InfoLines.Of(Vintagestory.API.Common.BlockEntity! enti
 static ExpandedLib.Blocks.InfoLines.Writes(Vintagestory.API.Common.Block! block, string! key) -> bool
 static ExpandedLib.Blocks.InfoLines.Writes(Vintagestory.API.Common.BlockEntity! entity, string! key) -> bool
 ExpandedLib.Blocks.InfoLines
+ExpandedLib.ExlibConfig.GradeEffects.get -> bool
+ExpandedLib.ExlibConfig.GradeEffects.set -> void
+static ExpandedLib.ExlibValues.GradeEffects.get -> bool
