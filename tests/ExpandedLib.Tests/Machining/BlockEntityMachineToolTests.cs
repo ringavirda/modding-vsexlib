@@ -7,6 +7,7 @@ using ExpandedLib.Definitions;
 using ExpandedLib.Industry.Machining;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -86,6 +87,10 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     public float DriveTorque(float speed) => 1000f * (1f - speed / 20f);
 
     public float DriveSlope(float speed) => -50f;
+  }
+
+  private sealed class OffCellHost(BlockPos drive) : Host {
+    protected override BlockPos DriveCell => drive;
   }
 
   private readonly TestWorld _w = new();
@@ -1106,6 +1111,64 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     };
     Turn(run, 300);
     Assert.Equal(0f, MpRun.Read(_w.Networks, NodeKey.Centre(at)).SpeedRadS, 3);
+  }
+
+  private (BlockEntity Host, BEBehaviorTurningParts Turning) PlaceTurning(
+    Host host,
+    BlockPos at
+  ) {
+    var turning = new BEBehaviorTurningParts(host);
+    host.Behaviors.Add(turning);
+    _w.Place(at, TestNetworkBlock.Create("mpshaft", "we", 810), host);
+    _w.Initialize(host);
+    host.Join(_w.Networks);
+    return (host, turning);
+  }
+
+  private void RefreshEach(params BlockPos[] order) {
+    foreach (BlockPos pos in order)
+      foreach (
+        var net in _w.Networks.AllNetworks.OfType<MpShaftNetwork>()
+          .Where(n => n.NodeKeys.Any(k => k.Pos.Equals(pos)))
+          .ToList()
+      ) {
+        ReflectionHelpers.SetField(net, "_anchorTopology", -1);
+        _w.Networks.ListenerTick(_w.Accessor, 0.2f);
+      }
+  }
+
+  // Fails when the host registers a node of its own at the principal whatever its drive cell: the principal's
+  // network refreshed last names a run that never turns.
+  [Fact]
+  public void A_tool_driven_off_its_own_cell_keeps_the_drive_nodes_run() {
+    var principal = new BlockPos(0, 0, 0);
+    var hub = new BlockPos(0, 4, 0);
+    var host = new OffCellHost(hub);
+    host.JobSet.Contribute(MachiningTestData.Set(Job()));
+    var (_, turning) = PlaceTurning(host, principal);
+    _w.Place(
+      hub,
+      TestNetworkBlock.Create("mpshaft", "we", 811),
+      new BlockEntityStructureFiller { Principal = principal }
+    );
+    _w.Networks.AddNode(_w.Accessor, hub, "mpshaft");
+
+    RefreshEach(hub, principal);
+
+    Assert.Equal([NodeKey.Centre(hub)], turning.RunAnchors.ToArray());
+  }
+
+  // Fails when the node is dropped for every tool: a tool driven on its own cell has no run.
+  [Fact]
+  public void A_tool_driven_on_its_own_cell_keeps_its_node() {
+    var principal = new BlockPos(0, 0, 0);
+    var host = new Host();
+    host.JobSet.Contribute(MachiningTestData.Set(Job()));
+    var (_, turning) = PlaceTurning(host, principal);
+
+    RefreshEach(principal);
+
+    Assert.Equal([NodeKey.Centre(principal)], turning.RunAnchors.ToArray());
   }
 
   // Fails when toolRate is left out of the declared state: the twin reads a standing machine.

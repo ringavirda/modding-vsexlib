@@ -65,12 +65,27 @@ public abstract class BlockEntityMachineTool
   private MountedPieceRenderer? _pieceRenderer;
   private MachineCutVerdict _verdict;
 
-  /// <summary>The machine tool's place on the mpshaft run; carries no state, reads the live network each tick.</summary>
+  /// <summary>The machine tool's place on the mpshaft run; carries no state, reads the live network each tick. A machine whose drive cell is not its own cell joins no node: the node on that cell is the drive.</summary>
   private sealed class HostMembership(BlockEntityMachineTool owner)
     : BEBehaviorNetworkMember(owner) {
     public override string NetworkType {
       get => "mpshaft";
       protected set { }
+    }
+
+    private bool OwnsNode => owner.DriveCell.Equals(owner.Pos);
+
+    public override void Initialize(ICoreAPI api, JsonObject properties) {
+      if (OwnsNode) {
+        base.Initialize(api, properties);
+        return;
+      }
+      NetworkSystem = api.ModLoader.GetModSystem<BlockNetworkModSystem>();
+    }
+
+    public override void OnBlockRemoved() {
+      if (OwnsNode)
+        base.OnBlockRemoved();
     }
   }
 
