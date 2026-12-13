@@ -84,8 +84,12 @@ public class SetupGradeStepTests
     Assert.Contains("has no grade 2 on its ladder", message);
   }
 
-  private static string Craft(string with) =>
-    "{\"craft\": {\"output\": \"setupgrade:plug\", \"with\": " + with + "}},";
+  private static string Craft(string with, string recipe = "pair") =>
+    "{\"craft\": {\"output\": \"setupgrade:plug\", \"recipe\": \"setupgrade:"
+    + recipe
+    + "\", \"with\": "
+    + with
+    + "}},";
 
   private static int PlugGrade(SetupScene scene) =>
     Grades.Of(
@@ -152,6 +156,59 @@ public class SetupGradeStepTests
     );
 
     Assert.Contains("at least 1", e.Message);
+  }
+
+  // Fails when every input of a name takes the first pick: both ingots lay at No. 3 and the plug reads 3.
+  [Fact]
+  public void An_array_pick_grades_each_input_of_its_name()
+  {
+    using SetupScene scene = Build(
+      Craft(
+        "{\"P\": [{\"code\": \"game:ingot-iron\", \"grade\": 3}, {\"code\": \"game:ingot-iron\", \"grade\": 2}]}",
+        "twin"
+      )
+    );
+
+    Assert.Equal(2, PlugGrade(scene));
+  }
+
+  // Fails when the second input of the name lays at the first pick's grade: the plain second ingot reads 3.
+  [Fact]
+  public void A_plain_entry_in_an_array_lowers_the_craft_to_grade_one()
+  {
+    using SetupScene scene = Build(
+      Craft(
+        "{\"P\": [{\"code\": \"game:ingot-iron\", \"grade\": 3}, \"game:ingot-iron\"]}",
+        "twin"
+      )
+    );
+
+    Assert.Equal(1, PlugGrade(scene));
+  }
+
+  // Fails when an array with fewer picks than inputs falls back to a plain stack for the rest.
+  [Fact]
+  public void An_array_shorter_than_its_inputs_fails_the_step()
+  {
+    string message = Refused(
+      Craft(
+        "{\"P\": [{\"code\": \"game:ingot-iron\", \"grade\": 3}]}",
+        "twin"
+      )
+    );
+
+    Assert.Contains("lists 1 picks", message);
+  }
+
+  // Fails when an empty array is taken as a pick: the file loads and lays plain stacks.
+  [Fact]
+  public void An_empty_pick_array_is_refused()
+  {
+    Exception e = Assert.ThrowsAny<Exception>(() =>
+      Build(Craft("{\"P\": []}", "twin"))
+    );
+
+    Assert.Contains("takes at least one pick", e.Message);
   }
 }
 #endif

@@ -385,9 +385,18 @@ public sealed partial class SetupScene
         && with?[input.Name] == null
         && _pack.Laid(World.World, input) is { } held
           ? held
-          : CraftBills.Laid(World.World, input, with)
+          : CraftBills.Laid(
+            World.World,
+            input,
+            with,
+            CraftBills.Ordinal(order, input)
+          )
       );
-      if (SetupCraftWith.Grade(with, input.Name) is { } grade)
+      if (
+        SetupCraftWith.Grade(
+          CraftBills.Pick(with, input, CraftBills.Ordinal(order, input))
+        ) is { } grade
+      )
       {
         Grades.Set(laid, grade);
         if (Grades.Of(laid) != grade)
