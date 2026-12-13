@@ -7,6 +7,7 @@ using ExpandedLib.Industry.Machining;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
+using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -220,6 +221,49 @@ public sealed class MountedCarrierTests : IDisposable
       m[1] + m[5] * 0.5f + m[9] * 0.5f + m[13],
       m[2] + m[6] * 0.5f + m[10] * 0.5f + m[14],
     ];
+
+  private static IAnimator Animator(string element, int joint, float[] matrices)
+  {
+    var animator = Substitute.For<IAnimator>();
+    animator.Matrices.Returns(matrices);
+    animator
+      .GetPosebyName(element)
+      .Returns(
+        new ElementPose
+        {
+          ForElement = new ShapeElement { Name = element, JointId = joint },
+        }
+      );
+    return animator;
+  }
+
+  // Fails when the slice is taken from the wrong joint, or an element with no joint is not identity, or an unknown element is not null.
+  [Fact]
+  public void An_elements_delta_is_its_joints_slice_of_the_animators_matrices()
+  {
+    float[] all = [.. Enumerable.Range(0, 48).Select(i => (float)i)];
+
+    float[]? joint = MachineToolRenderer.ElementDelta(
+      Animator("MovableBed", 2, all),
+      "MovableBed"
+    );
+    float[]? none = MachineToolRenderer.ElementDelta(
+      Animator("MovableBed", 0, all),
+      "MovableBed"
+    );
+
+    Assert.Equal(all[32..48], joint);
+    Assert.Equal(Mat4f.Create(), none);
+    Assert.Null(
+      MachineToolRenderer.ElementDelta(Animator("MovableBed", 2, all), "Other")
+    );
+    Assert.Null(
+      MachineToolRenderer.ElementDelta(
+        Animator("MovableBed", 3, all),
+        "MovableBed"
+      )
+    );
+  }
 
   private const string Loaded = """
     { "schema": 1, "kinds": [ { "code": "test:m", "ratedSpeed": 4,
