@@ -146,6 +146,19 @@ public static class ExOrientation {
     return BlockFacing.FromNormal(r) ?? baseFace;
   }
 
+  /// <summary>Rotates each horizontal face letter of <paramref name="letters"/> by <paramref name="angle"/>;
+  /// u and d pass through, and the order of the letters is kept.</summary>
+  internal static string RotateFaceLetters(string letters, int angle) {
+    var sb = new System.Text.StringBuilder(letters.Length);
+    foreach (char c in letters)
+      sb.Append(
+        BlockFacing.FromFirstLetter(c) is { IsHorizontal: true } face
+          ? RotateFacing(face, angle).Code[0]
+          : c
+      );
+    return sb.ToString();
+  }
+
   /// <summary>Inverse of <see cref="AngleFromSide"/>: the side word for a rotation angle.</summary>
   public static string SideFromAngle(int angle, bool asLetter = false) {
     angle = ((angle % 360) + 360) % 360;

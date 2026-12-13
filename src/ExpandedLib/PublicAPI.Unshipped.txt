@@ -1074,6 +1074,7 @@ ExpandedLib.Assembling.HandFitMesh.Frame.get -> float[]?
 ExpandedLib.Assembling.HandFitMesh.Frame.init -> void
 ExpandedLib.Helpers.ExCellFrames
 static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFacing! from, Vintagestory.API.MathTools.BlockFacing! to) -> float[]!
+*REMOVED*const ExpandedLib.ExlibLang.PipeInfoFlow = "exlib:pipe-info-flow" -> string!
 ExpandedLib.Structures.IFillerInteractionTarget.TakesHeldBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.MathTools.BlockPos! clickedCell) -> bool
 ExpandedLib.Blocks.ExConstructionStage.Optional -> bool
 ExpandedLib.Definitions.ConstructionStage.Optional() -> ExpandedLib.Definitions.ConstructionStage!
@@ -1094,3 +1095,16 @@ ExpandedLib.Catalogues.CraftStep.Uses.get -> string![]!
 ExpandedLib.Catalogues.CraftStep.Uses.init -> void
 static ExpandedLib.Helpers.ExMeasure.GaugeAtm(float absoluteAtm) -> float
 ExpandedLib.Blocks.ExRightClickConstructable.NextStageTakesBlock(Vintagestory.API.Common.ItemStack! held) -> bool
+ExpandedLib.Definitions.ConstructionStage.RequireAnyOf(string![]! codes, int quantity, string? name = null, string! type = "item", string? storeAs = null) -> ExpandedLib.Definitions.ConstructionStage!
+static ExpandedLib.Definitions.ConstructionStage.AnyOfCode(params string![]! codes) -> string!
+ExpandedLib.Structures.FillerCellSpec.AttachFaces.get -> string?
+ExpandedLib.Structures.FillerCellSpec.AttachFaces.init -> void
+ExpandedLib.Structures.FillerOffset.AttachFaces.get -> string?
+ExpandedLib.Structures.FillerOffset.AttachFaces.init -> void
+ExpandedLib.Structures.FillerCell.AttachFaces.get -> string?
+ExpandedLib.Structures.FillerCell.AttachFaces.init -> void
+ExpandedLib.Structures.BlockEntityStructureFiller.AttachFaces.get -> string?
+ExpandedLib.Structures.BlockEntityStructureFiller.AttachFaces.set -> void
+ExpandedLib.Structures.BlockEntityStructureFiller.AttachesAt(Vintagestory.API.MathTools.BlockFacing! face) -> bool
+ExpandedLib.Structures.FillerLayoutBuilder.AttachOn(char symbol, params Vintagestory.API.MathTools.BlockFacing![]! faces) -> ExpandedLib.Structures.FillerLayoutBuilder!
+static ExpandedLib.Structures.StructureFootprint.WithAttachFaces(this System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.FillerCellSpec>! cells, System.Func<ExpandedLib.Structures.FillerCellSpec, Vintagestory.API.MathTools.BlockFacing!, bool>! attaches) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.FillerCellSpec>!
