@@ -61,6 +61,9 @@ public abstract class BlockEntityMachineTool
   private string? _step;
   private string? _diagram;
   private double _joules;
+  private double _turns;
+  private double _lastAngle = double.NaN;
+  private long _lastStep;
   private float _rate;
   private MountedPieceRenderer? _pieceRenderer;
   private MachineCutVerdict _verdict;
@@ -130,16 +133,24 @@ public abstract class BlockEntityMachineTool
   /// <summary>Whether the last cut tick credited the cut. Set on the server and synced; false while stopped, undriven, starved or unable to cut.</summary>
   public bool IsCutting => _cutting;
 
-  /// <summary>Fraction of the current job's energy delivered, 0 to 1; 0 when nothing is mounted or no job applies.</summary>
+  /// <summary>Fraction of the current job done, 0 to 1: drive turns over its strokes on a stroke job, energy delivered on
+  /// any other; 0 when nothing is mounted or no job applies.</summary>
   public double Progress {
     get {
       (MachiningJob? job, MachineKindStep? step) = CurrentJob();
       if (job is null || step is null)
         return 0d;
+      if (job.Strokes is int strokes)
+        return Math.Clamp(_turns / strokes, 0d, 1d);
       float energy = MachineCut.GameEnergy(job, step, Materials);
       return energy <= 0f ? 0d : Math.Clamp(_joules / energy, 0d, 1d);
     }
   }
+
+  /// <summary>Whole drive turns counted on the current stroke job; 0 when nothing is mounted or the job is counted by
+  /// energy. Set on the server and synced.</summary>
+  public int StrokesDone =>
+    CurrentJob().Job?.Strokes is > 0 ? (int)Math.Floor(_turns) : 0;
 
   /// <summary>The job's progress fraction gained per real second over the last cut tick: above 1 for a job shorter than
   /// a second, 0 while not cutting. Set on the server and synced, so a client can carry <see cref="Progress"/> between
@@ -170,6 +181,7 @@ public abstract class BlockEntityMachineTool
       .String("toolStep", () => _step, v => _step = v)
       .String("toolDiagram", () => _diagram, v => _diagram = v)
       .Double("toolJoules", () => _joules, v => _joules = v)
+      .Double("toolTurns", () => _turns, v => _turns = v)
       .Float("toolRate", () => _rate, v => _rate = v)
       .Enum("toolVerdict", () => _verdict, v => _verdict = v);
 
@@ -385,6 +397,7 @@ public abstract class BlockEntityMachineTool
   /// <summary>Disengages the machine and, on a held kind, drops every hold; the joules already delivered stay with the piece.</summary>
   public void Stop() {
     _holds.Clear();
+    ForgetAngle();
     if (!_running)
       return;
     _running = false;
@@ -424,6 +437,7 @@ public abstract class BlockEntityMachineTool
   public void Release(string playerUid) {
     if (!_holds.Remove(playerUid) || _holds.Count > 0)
       return;
+    ForgetAngle();
     _running = false;
     _cutting = false;
     _rate = 0f;
@@ -435,7 +449,11 @@ public abstract class BlockEntityMachineTool
     foreach (string uid in _holds.Keys.ToList())
       if (now - _holds[uid] >= HoldLapseMs)
         _holds.Remove(uid);
+    if (_holds.Count == 0)
+      ForgetAngle();
   }
+
+  private void ForgetAngle() => _lastAngle = double.NaN;
 
   private bool SetCutting(bool cutting) {
     if (_cutting == cutting)
@@ -527,6 +545,7 @@ public abstract class BlockEntityMachineTool
       ) {
         _diagram = pick.Fixture;
         _joules = 0d;
+        _turns = 0d;
         return true;
       }
       return false;
@@ -599,6 +618,8 @@ public abstract class BlockEntityMachineTool
     _step = step;
     _diagram = null;
     _joules = 0d;
+    _turns = 0d;
+    ForgetAngle();
     return true;
   }
 
@@ -625,6 +646,7 @@ public abstract class BlockEntityMachineTool
       }
     }
     if (!BeforeCut(dt)) {
+      ForgetAngle();
       if (SetCutting(false))
         MarkDirty();
       return;
@@ -632,6 +654,7 @@ public abstract class BlockEntityMachineTool
     if (kind.Feed == MachineFeed.Held) {
       DropLapsedHolds();
       if (_holds.Count == 0) {
+        ForgetAngle();
         if (_running || _cutting) {
           _running = false;
           _cutting = false;
@@ -648,6 +671,7 @@ public abstract class BlockEntityMachineTool
 
     MpRunReading reading = ReadDrive();
     if (reading == MpRunReading.None) {
+      ForgetAngle();
       changed |= SetCutting(false);
       if (changed)
         MarkDirty(redraw);
@@ -673,21 +697,41 @@ public abstract class BlockEntityMachineTool
           MarkDirty(redraw);
         return;
       }
-      double remaining = energy - _joules;
-      double credit = MachineCut.Credit(
-        MachineCut.LoadTorque(kind, step, true),
-        speed,
-        gameSeconds,
-        remaining
-      );
-      _joules += credit;
-      cutting = credit > 0d;
-      _rate = cutting ? (float)(credit / energy / dt) : 0f;
-      changed |= cutting;
-      if (credit >= remaining) {
-        Complete(job!);
-        changed = true;
+      if (job!.Strokes is int strokes) {
+        bool first = double.IsNaN(_lastAngle) || reading.Step < _lastStep;
+        double turned = first
+          ? 0d
+          : Math.Abs(reading.AngleRad - _lastAngle) / (2d * Math.PI);
+        _lastAngle = reading.AngleRad;
+        _lastStep = reading.Step;
+        int before = (int)Math.Floor(_turns);
+        _turns += turned;
+        cutting = turned > 0d;
+        _rate = cutting ? (float)(turned / strokes / dt) : 0f;
+        changed |= cutting && (int)Math.Floor(_turns) != before;
+        if (_turns >= strokes) {
+          Complete(job!);
+          changed = true;
+        }
+      } else {
+        double remaining = energy - _joules;
+        double credit = MachineCut.Credit(
+          MachineCut.LoadTorque(kind, step, true),
+          speed,
+          gameSeconds,
+          remaining
+        );
+        _joules += credit;
+        cutting = credit > 0d;
+        _rate = cutting ? (float)(credit / energy / dt) : 0f;
+        changed |= cutting;
+        if (credit >= remaining) {
+          Complete(job!);
+          changed = true;
+        }
       }
+    } else {
+      ForgetAngle();
     }
     changed |= SetCutting(cutting);
     if (changed)
@@ -703,6 +747,8 @@ public abstract class BlockEntityMachineTool
         job.Output
       );
       _joules = 0d;
+      _turns = 0d;
+      ForgetAngle();
       return;
     }
     Inventory[WorkSlot].Itemstack = result;
@@ -716,6 +762,8 @@ public abstract class BlockEntityMachineTool
     _step = CurrentJob().Step?.Step;
     _diagram = null;
     _joules = 0d;
+    _turns = 0d;
+    ForgetAngle();
     OnJobDone(job);
   }
 
@@ -832,7 +880,7 @@ public abstract class BlockEntityMachineTool
     return false;
   }
 
-  /// <summary>The block-info line for the mounted piece: the step and its percent, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
+  /// <summary>The block-info line for the mounted piece: the step and its percent, or its stroke count on a stroke job, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
   /// when none is fitted, and the feed control held on a held kind.</summary>
   /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands, or the
@@ -883,10 +931,14 @@ public abstract class BlockEntityMachineTool
       MachineCutVerdict.ChipsFull => ("exlib:machine-tool-info-chips", []),
       MachineCutVerdict.NoDrive => ("exlib:machine-tool-info-nodrive", []),
       _ => (
-        _running ? "exlib:machine-tool-info-cutting"
-        : kind.Feed == MachineFeed.Held ? "exlib:machine-tool-info-held"
-        : "exlib:machine-tool-info-stopped",
-        [NameOf("exlib:machine-step-", step.Step), (int)(Progress * 100d)]
+        (
+          _running ? "exlib:machine-tool-info-cutting"
+          : kind.Feed == MachineFeed.Held ? "exlib:machine-tool-info-held"
+          : "exlib:machine-tool-info-stopped"
+        ) + (job.Strokes is null ? "" : "-strokes"),
+        job.Strokes is int strokes
+          ? [NameOf("exlib:machine-step-", step.Step), StrokesDone, strokes]
+          : [NameOf("exlib:machine-step-", step.Step), (int)(Progress * 100d)]
       ),
     };
   }

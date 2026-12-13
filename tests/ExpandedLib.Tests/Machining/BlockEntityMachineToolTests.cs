@@ -1412,6 +1412,139 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Empty(host.ControlBoxesOf("chuck"));
   }
 
+  private void Turned(Host host, double turns, long step) =>
+    host.Drive = host.Drive with { AngleRad = turns * 2d * System.Math.PI, Step = step };
+
+  // Fails when the stroke branch is removed and the job is counted by energy: it would finish on the eighth second.
+  [Fact]
+  public void A_stroke_job_ends_on_its_last_drive_turn_at_a_fixed_speed() {
+    Host host = Machine(jobs: Job() with { Strokes = 3 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 1);
+    Second();
+
+    for (int i = 1; i <= 5; i++) {
+      Turned(host, i * 0.5d, 1 + i);
+      Second();
+    }
+    Assert.Equal("test:blank", Piece(host));
+    Assert.Equal(2.5d / 3d, host.Progress, 6);
+
+    Turned(host, 3d, 7);
+    Second();
+    Assert.Equal("test:turned", Piece(host));
+    Assert.Single(host.Done);
+  }
+
+  // Fails when the angle delta is signed instead of absolute.
+  [Fact]
+  public void A_reversed_drive_counts_its_turns() {
+    Host host = Machine(jobs: Job() with { Strokes = 3 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 1);
+    Second();
+
+    for (int i = 1; i <= 5; i++) {
+      Turned(host, -i * 0.5d, 1 + i);
+      Second();
+    }
+    Assert.Equal("test:blank", Piece(host));
+    Assert.Equal(2.5d / 3d, host.Progress, 6);
+
+    Turned(host, -3d, 7);
+    Second();
+    Assert.Equal("test:turned", Piece(host));
+  }
+
+  // Fails when Release zeroes the turns, or when Release leaves the angle baseline so the turns moved meanwhile count.
+  [Fact]
+  public void A_released_hold_keeps_its_strokes_and_counts_no_angle_turned_meanwhile() {
+    Host host = Machine(HeldLathe, jobs: Job() with { Strokes = 4 });
+    host.Hold("a");
+    Turned(host, 0d, 1);
+    Second();
+    host.Hold("a");
+    Turned(host, 1d, 2);
+    Second();
+    Assert.Equal(1, host.StrokesDone);
+
+    host.Release("a");
+    Turned(host, 6d, 3);
+
+    host.Hold("a");
+    Turned(host, 6d, 4);
+    Second();
+    host.Hold("a");
+    Turned(host, 7d, 5);
+    Second();
+    Assert.Equal(2, host.StrokesDone);
+    Assert.Equal("test:blank", Piece(host));
+  }
+
+  // Fails when the first reading of a re-formed run (a lower step) credits the angle it jumped.
+  [Fact]
+  public void A_reformed_run_credits_no_turn_on_its_first_reading() {
+    Host host = Machine(jobs: Job() with { Strokes = 3 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 100);
+    Second();
+
+    Turned(host, 20d, 0);
+    Second();
+
+    Assert.Equal(0, host.StrokesDone);
+    Assert.Equal("test:blank", Piece(host));
+  }
+
+  // Fails when toolTurns is not saved, or the angle baseline is saved and so credits the angle moved while unloaded.
+  [Fact]
+  public void A_loaded_stroke_job_keeps_its_strokes_and_credits_nothing_for_the_angle_moved_while_unloaded() {
+    Host host = Machine(jobs: Job() with { Strokes = 4 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 1);
+    Second();
+    Turned(host, 2d, 2);
+    Second();
+    Assert.Equal(2, host.StrokesDone);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+
+    Host reloaded = Machine(jobs: Job() with { Strokes = 4 });
+    reloaded.FromTreeAttributes(tree, _w.World);
+    Turned(reloaded, 12d, 3);
+    Second();
+
+    Assert.Equal(2, reloaded.StrokesDone);
+    Assert.Equal("test:blank", Piece(reloaded));
+  }
+
+  // Fails when the default info arm ignores the job's strokes and shows its percent.
+  [Fact]
+  public void A_stroke_job_shows_its_strokes_in_the_info_line() {
+    Host host = Machine(jobs: Job() with { Strokes = 3 });
+    Assert.True(host.TryStart());
+
+    Assert.Contains("machine-tool-info-cutting-strokes", host.InfoLine());
+  }
+
+  // Fails when the stroke branch is taken for a job that declares no strokes.
+  [Fact]
+  public void An_energy_job_ignores_the_drive_angle() {
+    Host host = Machine();
+    Assert.True(host.TryStart());
+
+    for (int i = 0; i < 7; i++) {
+      Turned(host, i * 50d, 1 + i);
+      Second();
+    }
+    Assert.Equal("test:blank", Piece(host));
+
+    Turned(host, 400d, 9);
+    Second();
+    Assert.Equal("test:turned", Piece(host));
+    Assert.Equal(0, host.StrokesDone);
+  }
+
   private static MachineKindSet MachineKindSet(MachineKind kind) =>
     new(1, [kind]);
 }
