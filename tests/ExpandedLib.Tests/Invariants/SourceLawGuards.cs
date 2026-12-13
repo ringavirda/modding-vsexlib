@@ -84,9 +84,7 @@ public class SourceLawGuards(ITestOutputHelper output) {
     ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldBurnt"] =
       ConsumerValue
       + "; iiex MoltenSpill.YieldOf give back this share of a charge on burnt floors",
-    ["ExlibConfig.cs: ExlibValues.MpGearMeshLoss"] =
-      ConsumerValue
-      + "; iiex BlockEntityTransmission pays it per geared station",
+    ["ExlibConfig.cs: ExlibValues.MpGearMeshLoss"] = ConsumerValue,
   };
 
   [Fact]

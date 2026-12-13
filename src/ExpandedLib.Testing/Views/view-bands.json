@@ -344,7 +344,7 @@
       "G13": {
         "min": 0.0,
         "max": 0.3369,
-        "minCode": "chute-cross-ns",
+        "minCode": "chute-straight-we",
         "maxCode": "brickslabs-fire-north-free",
         "low": 0.0,
         "high": 0.3706
@@ -352,25 +352,25 @@
       "G2": {
         "min": 0.7071,
         "max": 5.4049,
-        "minCode": "chute-straight-ns",
+        "minCode": "chute-straight-we",
         "maxCode": "brickslabs-fire-north-free",
         "low": 0.0,
         "high": 6.4049
       },
       "G3": {
-        "min": 0.9014,
+        "min": 0.933,
         "max": 1.3602,
-        "minCode": "transmission-ns",
-        "maxCode": "chute-straight-ns",
-        "low": 0.8112,
+        "minCode": "chute-cross-ns",
+        "maxCode": "chute-straight-we",
+        "low": 0.8397,
         "high": 1.4962
       },
       "G5": {
-        "min": -0.1261,
+        "min": -0.0027,
         "max": 0.075,
-        "minCode": "transmission-ns",
-        "maxCode": "chute-straight-ns",
-        "low": -0.1461,
+        "minCode": "woodenaxle-ud",
+        "maxCode": "chute-straight-we",
+        "low": -0.0227,
         "high": 0.095
       },
       "G6": {
