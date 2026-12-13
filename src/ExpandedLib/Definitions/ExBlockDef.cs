@@ -1366,6 +1366,8 @@ public sealed class ExBlockDef : IExDef {
       Nested("attributes")["multiblockRoles"] = roles;
     if (layout.BuildConnectors() is JObject connectors)
       Nested("attributes")["multiblockConnectors"] = connectors;
+    if (layout.BuildFreeTurns() is JArray freeTurns)
+      Nested("attributes")["multiblockFreeTurns"] = freeTurns;
     return this;
   }
 
