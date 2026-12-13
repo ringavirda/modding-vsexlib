@@ -148,6 +148,11 @@ public class ScrollingMeshRenderer : IRenderer {
     shader.AddRenderFlags = 0;
     shader.ExtraGodray = 0f;
     shader.NormalShaded = 0;
+    // The shared shader keeps the last drawer's tint and glow.
+    shader.RgbaTint = ColorUtil.WhiteArgbVec;
+    shader.TempGlowMode = 0;
+    shader.ExtraGlow = 0;
+    shader.RgbaGlowIn = new Vec4f(0f, 0f, 0f, 0f);
     shader.RgbaLightIn = _api.World.BlockAccessor.GetLightRGBs(
       _pos.X,
       _pos.Y,
