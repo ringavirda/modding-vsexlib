@@ -252,6 +252,21 @@ public static class CraftWalk
               $"{sequence.Recipe} | the sequence of {machine} draws {draws}, which no loaded item or block is"
             )
           );
+      foreach (CraftStep step in sequence.Steps)
+        if (
+          step.Shape is { } shape
+          && world.Api.Assets.TryGet(
+            new AssetLocation(shape)
+              .WithPathPrefixOnce("shapes/")
+              .WithPathAppendixOnce(".json")
+          ) == null
+        )
+          found.Add(
+            (
+              sequence.Recipe,
+              $"{sequence.Recipe} | the sequence of {machine} shapes {shape}, which no loaded asset is"
+            )
+          );
       CraftingRecipeIngredient[] ingredients =
       [
         .. world
