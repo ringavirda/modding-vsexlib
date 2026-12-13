@@ -117,10 +117,22 @@ internal static class ConstructionWalk {
     );
   }
 
+  /// <summary>Clicks <paramref name="at"/> with the stage's supply, tool and off-hand tool laid out, as
+  /// <see cref="ScenarioPlayer.Construct(BlockPos, BlockFacing, IReadOnlyList{ItemStack}, ItemStack?, ItemStack?, out string, out ItemStack?)"/>.</summary>
+  internal delegate bool ConstructAt(
+    BlockPos at,
+    IReadOnlyList<ItemStack> supply,
+    ItemStack? tool,
+    ItemStack? offHand,
+    out string left,
+    out ItemStack? toolLeft
+  );
+
   /// <summary>Builds the construction of the block at plot-local <paramref name="cell"/> up to the stage
-  /// <paramref name="to"/> names, one right-click per stage, yielding once after each.</summary>
-  /// <exception cref="StepFailure">There is no scenario player, the cell has no selection box at the
-  /// stage it stands at, a stage cannot be supplied, or a click does not build its stage.</exception>
+  /// <paramref name="to"/> names, one right-click per stage, yielding once after each. A stage is clicked on
+  /// the principal when it has a selection box, else on the first footprint cell that has one.</summary>
+  /// <exception cref="StepFailure">There is no scenario player, no cell of the structure has a selection
+  /// box at the stage it stands at, a stage cannot be supplied, or a click does not build its stage.</exception>
   public static IEnumerable<bool> Walk(
     ScenarioContext ctx,
     BlockPos cell,
@@ -135,6 +147,42 @@ internal static class ConstructionWalk {
         "\"complete\" of a construction needs the scenario player.",
         Suspect.Scenario
       );
+    return Walk(
+      ctx,
+      cell,
+      behavior,
+      to,
+      materials,
+      report,
+      (
+        BlockPos at,
+        IReadOnlyList<ItemStack> supply,
+        ItemStack? tool,
+        ItemStack? offHand,
+        out string left,
+        out ItemStack? toolLeft
+      ) =>
+        player.Construct(
+          at,
+          BlockFacing.SOUTH,
+          supply,
+          tool,
+          offHand,
+          out left,
+          out toolLeft
+        )
+    );
+  }
+
+  internal static IEnumerable<bool> Walk(
+    ScenarioContext ctx,
+    BlockPos cell,
+    ExRightClickConstructable behavior,
+    JToken? to,
+    JToken? materials,
+    StepReport report,
+    ConstructAt construct
+  ) {
     ExRightClickConstruction rcc = behavior.Construction;
     int target = Target(to, rcc.Stages.Length);
     Dictionary<string, string> wanted = Materials(materials);
@@ -143,14 +191,10 @@ internal static class ConstructionWalk {
     var built = new List<string>();
     while (rcc.CurrentCompletedStage < target) {
       int stage = rcc.CurrentCompletedStage + 1;
-      if (
-        ctx
-          .World.BlockAccessor.GetBlock(at)
-          .GetSelectionBoxes(ctx.World.BlockAccessor, at)
-        is not { Length: > 0 }
-      )
-        throw new StepFailure(
-          $"stage {stage} of {FailureDetail.Cell(cell)} cannot be paid: the cell has no selection box at stage {rcc.CurrentCompletedStage}.",
+      BlockPos click =
+        SetupConstruction.ClickCell(ctx.World.BlockAccessor, at)
+        ?? throw new StepFailure(
+          $"stage {stage} of {FailureDetail.Cell(cell)} cannot be paid: no cell of it has a selection box at stage {rcc.CurrentCompletedStage}.",
           Suspect.Scenario
         );
       List<ItemStack> supply = Supply(ctx.World, rcc, stage, wanted);
@@ -165,9 +209,8 @@ internal static class ConstructionWalk {
         $"stage {stage} of {FailureDetail.Cell(cell)}",
         supply,
         (stacks, tool, offHand) => {
-          bool answered = player.Construct(
-            at,
-            BlockFacing.SOUTH,
+          bool answered = construct(
+            click,
             stacks,
             tool,
             offHand,
