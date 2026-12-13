@@ -1,0 +1,21 @@
+{
+  "code": "chiselframe",
+  "entityClass": "SetupFrame",
+  "behaviors": [ { "name": "BlockEntityInteract" } ],
+  "entityBehaviors": [
+    {
+      "name": "ExRightClickConstructable",
+      "properties": {
+        "stages": [
+          {},
+          {
+            "tool": "game:chisel-*",
+            "requireStacks": [
+              { "type": "item", "code": "game:plank-*", "quantity": 1, "storeWildCard": "wood" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
