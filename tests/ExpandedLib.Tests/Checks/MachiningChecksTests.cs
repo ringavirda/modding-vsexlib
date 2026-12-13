@@ -9,6 +9,7 @@ using ExpandedLib.Tests.Machining;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -269,6 +270,95 @@ public sealed class MachiningChecksTests : IDisposable
     );
 
     Assert.Contains("gives 2 x test:other", finding);
+  }
+
+  private const string BedShape = """
+    { "elements": [
+      { "name": "Bed", "from": [0, 0, 0], "to": [4, 4, 4],
+        "children": [ { "name": "Tool", "from": [0, 0, 0], "to": [1, 1, 1] } ] },
+      { "name": "Frame", "from": [0, 0, 0], "to": [4, 4, 4] } ],
+      "animations": [ { "name": "cut", "keyframes": [
+        { "frame": 0, "elements": { "Bed": { "offsetX": 0 } } },
+        { "frame": 10, "elements": { "Bed": { "offsetX": 4 } } } ] } ] }
+    """;
+
+  private System.Collections.Generic.IReadOnlyList<string> RidingOf(
+    string parent,
+    bool blockNamesKind = true
+  )
+  {
+    Directory.CreateDirectory(_shapes);
+    File.WriteAllText(Path.Combine(_shapes, "bed.json"), BedShape);
+    var world = new TestWorld();
+    if (blockNamesKind)
+    {
+      Block block = TestBlocks.Configure(new Block(), "test:benchblock", 7001);
+      block.Shape = new CompositeShape { Base = new AssetLocation("test:bed") };
+      block.Attributes = new JsonObject(
+        new JObject { [MachineKind.AttributeKey] = "test:bed" }
+      );
+      world.Place(new BlockPos(0, 64, 0), block);
+    }
+    var kinds = new MachineKindRegistry();
+    MachineKindLoader.Load(
+      [
+        (
+          "test:config/machinekinds/f.json",
+          $$"""
+          { "schema": 1, "kinds": [ { "code": "test:bed", "ratedSpeed": 4,
+            "anchors": { "bed": { "origin": [1, 2, 3], "parent": "{{parent}}" } },
+            "mounts": { "test:blank": "bed" },
+            "steps": { "drill": { "motion": "rotary", "power": 1, "tooling": "bit" } } } ] }
+          """
+        ),
+      ],
+      kinds
+    );
+    Assert.Single(kinds.All);
+    return MachiningChecks.Riding(
+      world,
+      kinds,
+      _ => Path.Combine(_shapes, "bed.json")
+    );
+  }
+
+  // Fails when Riding stops accepting an element, or a child of one, that a keyframe moves.
+  [Theory]
+  [InlineData("Bed")]
+  [InlineData("Tool")]
+  public void A_mount_on_an_animated_element_or_its_child_rides(
+    string parent
+  ) => Assert.Empty(RidingOf(parent));
+
+  // Fails when a parent that names no element of the shape passes.
+  [Fact]
+  [PlantedDefect(typeof(MachiningChecks), nameof(MachiningChecks.Riding))]
+  public void A_mount_whose_parent_names_no_element_is_found()
+  {
+    string finding = Assert.Single(RidingOf("MovableBed"));
+
+    Assert.Contains("test:bed: test:blank rides 'MovableBed'", finding);
+    Assert.Contains("has no element of", finding);
+  }
+
+  // Fails when an element that no keyframe moves, itself or through an ancestor, passes.
+  [Fact]
+  [PlantedDefect(typeof(MachiningChecks), nameof(MachiningChecks.Riding))]
+  public void A_mount_whose_parent_no_clip_moves_is_found()
+  {
+    string finding = Assert.Single(RidingOf("Frame"));
+
+    Assert.Contains("rides 'Frame'", finding);
+    Assert.Contains("no clip", finding);
+  }
+
+  // Fails when a kind with a parented mount that no loaded block names passes unread.
+  [Fact]
+  public void A_parented_kind_no_block_names_is_found()
+  {
+    string finding = Assert.Single(RidingOf("Bed", blockNamesKind: false));
+
+    Assert.Contains("no loaded block", finding);
   }
 
   // Fails when the 10 % band is dropped or widened past 4.2 s: 4.2 s held against the energy figure's 2 s.
