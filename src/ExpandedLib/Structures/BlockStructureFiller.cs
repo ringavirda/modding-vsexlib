@@ -120,7 +120,8 @@ public partial class BlockStructureFiller
   public MechanicalNetwork? GetNetwork(IWorldAccessor world, BlockPos pos) =>
     MpBehaviorAt(world.BlockAccessor, pos)?.Network;
 
-  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag or "attachFaces" letters.
+  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag or "attachFaces" letters,
+  // and then only on a face its collision boxes cover whole.
   public override bool CanAttachBlockAt(
     IBlockAccessor blockAccessor,
     Block block,
@@ -132,13 +133,17 @@ public partial class BlockStructureFiller
       blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller be
       && be.AttachesAt(blockFace)
     )
-      return base.CanAttachBlockAt(
-        blockAccessor,
-        block,
-        pos,
-        blockFace,
-        attachmentArea
-      );
+      return FillerFaces.Covers(
+          GetCollisionBoxes(blockAccessor, pos),
+          blockFace
+        )
+        && base.CanAttachBlockAt(
+          blockAccessor,
+          block,
+          pos,
+          blockFace,
+          attachmentArea
+        );
     return false;
   }
 
@@ -234,6 +239,26 @@ public partial class BlockStructureFiller
     )
       return source.GetFillerLightHsv(blockAccessor, pp, pos, stack);
     return base.GetLightHsv(blockAccessor, pos, stack);
+  }
+
+  /// <summary>Whether <paramref name="block"/> may be placed in <paramref name="cell"/>: the block there is
+  /// replaceable by it, or is a filler whose principal takes it through <see cref="IFillerReplaceTarget"/>.</summary>
+  /// <param name="accessor">The accessor the cell and its principal are read through.</param>
+  /// <param name="cell">The cell the block would fill.</param>
+  /// <param name="block">The block that would stand there.</param>
+  public static bool ReplaceableBy(
+    IBlockAccessor accessor,
+    BlockPos cell,
+    Block block
+  ) {
+    Block existing = accessor.GetBlock(cell);
+    if (existing.IsReplacableBy(block))
+      return true;
+    return existing is BlockStructureFiller
+      && accessor.GetBlockEntity(cell)
+        is BlockEntityStructureFiller { Principal: { } owner }
+      && accessor.GetBlock(owner) is IFillerReplaceTarget target
+      && target.TakesReplacement(accessor, owner, cell, block);
   }
 
   /// <summary>Resolves the principal position and block; false when orphaned.</summary>
