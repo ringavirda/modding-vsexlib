@@ -149,6 +149,8 @@ ExpandedLib.Blocks.CellBoxes.Controls.get -> System.Collections.Generic.IReadOnl
 ExpandedLib.Blocks.CellBoxes.Controls.init -> void
 ExpandedLib.Blocks.CellBoxes.Doors.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.DoorLeaf!>?
 ExpandedLib.Blocks.CellBoxes.Doors.init -> void
+ExpandedLib.Blocks.CellBoxes.ParticleCollision.get -> Vintagestory.API.MathTools.Cuboidf![]?
+ExpandedLib.Blocks.CellBoxes.ParticleCollision.init -> void
 ExpandedLib.Blocks.CellBoxes.Selection.get -> Vintagestory.API.MathTools.Cuboidf![]?
 ExpandedLib.Blocks.CellBoxes.Selection.init -> void
 ExpandedLib.Blocks.CellBoxes.Turned(int angle) -> ExpandedLib.Blocks.CellBoxes!
@@ -660,6 +662,7 @@ static ExpandedLib.Blocks.ClipActions.None.get -> ExpandedLib.Blocks.ClipActions
 static ExpandedLib.Blocks.ClipActions.Of(Vintagestory.API.Common.Block! block) -> ExpandedLib.Blocks.ClipActions!
 static ExpandedLib.Blocks.ControlBoxes.Collision(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! pos) -> Vintagestory.API.MathTools.Cuboidf![]?
 static ExpandedLib.Blocks.ControlBoxes.Compose(ExpandedLib.Blocks.CellBoxes! turned, System.Func<string!, ExpandedLib.Blocks.ControlState>! state) -> (Vintagestory.API.MathTools.Cuboidf![]! Collision, Vintagestory.API.MathTools.Cuboidf![]! Selection)
+static ExpandedLib.Blocks.ControlBoxes.ParticleCollision(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! pos) -> Vintagestory.API.MathTools.Cuboidf![]?
 static ExpandedLib.Blocks.ControlBoxes.Selection(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! pos) -> Vintagestory.API.MathTools.Cuboidf![]?
 static ExpandedLib.Blocks.ControlBoxes.StateOf(Vintagestory.API.Common.BlockEntity? principal, string! controlId) -> ExpandedLib.Blocks.ControlState
 static ExpandedLib.Blocks.ControlHit.Body.get -> ExpandedLib.Blocks.ControlHit
@@ -1143,3 +1146,16 @@ ExpandedLib.Structures.IFillerReplaceTarget
 ExpandedLib.Structures.IFillerReplaceTarget.TakesReplacement(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! principalPos, Vintagestory.API.MathTools.BlockPos! cell, Vintagestory.API.Common.Block! block) -> bool
 static ExpandedLib.Structures.BlockStructureFiller.ReplaceableBy(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! cell, Vintagestory.API.Common.Block! block) -> bool
 override ExpandedLib.Networks.BlockNetworkNode.CanPlaceBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref string! failureCode) -> bool
+ExpandedLib.Structures.IFillerInteractionTarget.ParkedPose(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! aimed) -> (Vintagestory.API.Common.Block! Placed, Vintagestory.API.MathTools.BlockPos! Cell, string? Refusal)?
+ExpandedLib.ExlibConfig.MoltenCoolingConstant.get -> float
+ExpandedLib.ExlibConfig.MoltenCoolingConstant.set -> void
+ExpandedLib.ExlibConfig.MoltenSandContact.get -> float
+ExpandedLib.ExlibConfig.MoltenSandContact.set -> void
+ExpandedLib.ExlibConfig.SandShakeoutTemperature.get -> float
+ExpandedLib.ExlibConfig.SandShakeoutTemperature.set -> void
+static ExpandedLib.ExlibValues.MoltenCoolingConstant.get -> float
+static ExpandedLib.ExlibValues.MoltenSandContact.get -> float
+static ExpandedLib.ExlibValues.SandShakeoutTemperature.get -> float
+override ExpandedLib.Structures.BlockStructureFiller.GetPlacedBlockName(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> string!
+ExpandedLib.Structures.IMegablockFootprint.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
+virtual ExpandedLib.Structures.BlockFilledMegastructure.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool

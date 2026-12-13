@@ -146,6 +146,11 @@ public static class MetalRegistry {
     (TryGet(moltenItem, out var def) ? def.HardenedThreshold : null)
     ?? ExlibValues.MetalHardenedThreshold;
 
+  /// <summary>True when a sand station gives this metal up at <see cref="ExlibValues.SandShakeoutTemperature"/>
+  /// rather than at its hardened threshold (convention: false).</summary>
+  public static bool ShakeoutAtGateOf(AssetLocation moltenItem) =>
+    TryGet(moltenItem, out var def) && def.ShakeoutAtGate == true;
+
   /// <summary>Temperature ( deg C) below which this metal emits no glow (convention: the global default).</summary>
   public static float GlowMinTempOf(AssetLocation moltenItem) =>
     (TryGet(moltenItem, out var def) ? def.GlowMinTemp : null)
