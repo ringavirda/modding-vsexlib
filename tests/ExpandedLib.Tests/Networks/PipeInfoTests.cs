@@ -1,6 +1,10 @@
 using System.Text;
+using ExpandedLib.Blocks;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -15,6 +19,8 @@ public class PipeInfoTests {
       _clientMaxVolume = 1f;
       _clientFlowRate = 4f;
     }
+
+    public void Fill() => _clientVolume = 1f;
 
     public string Info() {
       var sb = new StringBuilder();
@@ -32,5 +38,24 @@ public class PipeInfoTests {
 
     Assert.Contains("exlib:pipe-info-medium", info);
     Assert.DoesNotContain("exlib:pipe-info-flow", info);
+  }
+
+  // Fails when the pipe writes a line its block's infoLines do not declare.
+  [Fact]
+  public void A_pipe_prints_only_the_lines_its_block_declares() {
+    TestLang.Init();
+    Block block = TestBlocks.Configure(new Block(), "test:pipe", 910);
+    block.Attributes = new JsonObject(
+      new JObject {
+        [InfoLines.AttributeKey] = new JArray("exlib:pipe-info-medium"),
+      }
+    );
+    var pipe = new Pipe { Block = block };
+    pipe.Fill();
+
+    string info = pipe.Info();
+
+    Assert.Contains("exlib:pipe-info-medium", info);
+    Assert.DoesNotContain("exlib:pipe-info-pressure", info);
   }
 }
