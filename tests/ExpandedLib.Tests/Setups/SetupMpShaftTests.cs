@@ -64,6 +64,25 @@ internal sealed class SetupMpNode
 
 internal sealed class SetupMpLink : BlockEntity;
 
+internal sealed class SetupMpGear(BlockEntity blockentity)
+  : BlockEntityBehavior(blockentity),
+    IMpEnergyLink
+{
+  public NodeKey From => NodeKey.Port(Blockentity.Pos, 0);
+
+  public NodeKey To => NodeKey.Port(Blockentity.Pos, 1);
+
+  public float Ratio => 2f;
+
+  public int Sign => 1;
+
+  public float CapNm => 100000f;
+
+  public float Efficiency => 1f;
+
+  public bool Engaged => true;
+}
+
 internal sealed class SetupMpMark : Block
 {
   public override void OnBlockBroken(
@@ -115,12 +134,23 @@ public class SetupMpShaftTests : IDisposable
           .RegisterClass("SetupMpMark", typeof(SetupMpMark))
           .RegisterClass("SetupMpNode", typeof(BlockEntity))
           .RegisterClass("SetupMpLink", typeof(BlockEntity))
+          .RegisterClass("SetupMpGear", typeof(BlockEntity))
           .RegisterBlockEntityFactory(
             "SetupMpNode",
             () =>
             {
               var be = new SetupMpNode();
               be.Behaviors.Add(new SetupMpMember(be, "nesw"));
+              return be;
+            }
+          )
+          .RegisterBlockEntityFactory(
+            "SetupMpGear",
+            () =>
+            {
+              var be = new SetupMpLink();
+              be.Behaviors.Add(new SetupMpLinkMember(be));
+              be.Behaviors.Add(new SetupMpGear(be));
               return be;
             }
           )
@@ -176,6 +206,28 @@ public class SetupMpShaftTests : IDisposable
         + ", "
         + Read(1, 0, "Speed", "\"min\": 5.9, \"max\": 6.1")
         + "]"
+    );
+
+    Assert.NotNull(scene);
+  }
+
+  // Fails when the node speed reading answers nothing for a cell of the run (mutant: NodeSpeedRadS returns 0).
+  [Fact]
+  public void A_node_speed_reading_is_the_speed_of_its_own_cell()
+  {
+    string line =
+      "["
+      + Node(0)
+      + ", "
+      + Node(1)
+      + ", "
+      + Load(1, 0, 40)
+      + ", "
+      + Source
+      + ", {\"wait\": 40}, ";
+
+    using SetupScene scene = Build(
+      line + Read(1, 0, "NodeSpeedRadS()", "\"min\": 5.9, \"max\": 6.1") + "]"
     );
 
     Assert.NotNull(scene);
@@ -251,6 +303,32 @@ public class SetupMpShaftTests : IDisposable
 
     using SetupScene scene = Build(
       line + Read(1, 0, "CarriedNm()", "\"min\": 29, \"max\": 31") + "]"
+    );
+
+    Assert.NotNull(scene);
+  }
+
+  // Fails when a cell past a geared link reads the run's reference speed (mutant: NodeSpeedRadS returns the network speed).
+  [Fact]
+  public void A_node_speed_reading_follows_the_gear_ratio_of_its_own_cell()
+  {
+    string line =
+      "["
+      + Node(0)
+      + ", {\"place\": {\"code\": \"setupmp:gear\", \"at\": [1, 0, 0]}}, "
+      + Node(1, 1)
+      + ", "
+      + Load(1, 1, 20)
+      + ", "
+      + Source
+      + ", {\"wait\": 60}, ";
+
+    using SetupScene scene = Build(
+      line
+        + Read(0, 0, "NodeSpeedRadS()", "\"min\": 8.9, \"max\": 9.1")
+        + ", "
+        + Read(1, 1, "NodeSpeedRadS()", "\"min\": 4.4, \"max\": 4.6")
+        + "]"
     );
 
     Assert.NotNull(scene);

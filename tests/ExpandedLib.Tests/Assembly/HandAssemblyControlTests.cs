@@ -204,7 +204,7 @@ public class HandAssemblyControlTests {
 
   // Fails when the part's reason is read for a placement that arms or crossings had already ruled out.
   [Fact]
-  public void Refresh_KeepsNoReasonWhenArmsRuledEveryPlacementOut() {
+  public void Refresh_GivesTheArmsReasonWhenArmsRuledEveryPlacementOut() {
     var scene = Scene.Standing(["we"], refusing: "we", refusalCode: "wall");
     scene.Pipe(North, "ns");
 
@@ -214,7 +214,7 @@ public class HandAssemblyControlTests {
     ).Start();
 
     Assert.Null(driver.Control.Shown);
-    Assert.Null(driver.Control.Refusal);
+    Assert.StartsWith("exlib-handassembly-noanchor|", driver.Control.Refusal);
   }
 
 #if GAME_GE_1_22
@@ -262,7 +262,9 @@ public class HandAssemblyControlTests {
       null
     )!;
 
-    Assert.Null(control.Refusal);
+    Assert.StartsWith("exlib-handassembly-noanchor|", control.Refusal);
+    Assert.Equal("arms", control.RefusalFilter);
+    Assert.Equal("arms", (string?)none["filter"]);
     Assert.Equal("refused", (string?)none["state"]);
     Assert.False((bool?)none["ghost"]);
     Assert.NotNull(none["line"]);
