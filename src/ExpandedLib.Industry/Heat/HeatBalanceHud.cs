@@ -66,7 +66,8 @@ public static class HeatBalanceHud {
       )
     );
 
-    string blastKey = !hb.BlastSupplied ? keys.BlastNone
+    string blastKey =
+      !hb.BlastSupplied ? keys.BlastNone
       : hb.IsHotBlast ? keys.BlastHot
       : keys.BlastCold;
     if (blastKey.Length > 0)
