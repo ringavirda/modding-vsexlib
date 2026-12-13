@@ -26,13 +26,23 @@ public sealed class ProcessTextTests {
   }
 
   private static ProcessEdge Rolled(string output) =>
-    FakeTextSource.Edge("t:blank", output, "exlib:processtext-craft", "exlib:processtext-machine-lathe");
+    FakeTextSource.Edge(
+      "t:blank",
+      output,
+      "exlib:processtext-craft",
+      "exlib:processtext-machine-lathe"
+    );
 
   // Fails when the line names every route instead of two and a count of the rest.
   [Fact]
   public void Two_routes_then_n_more() {
     ProcessText text = Built(
-      new FakeTextSource("a", Rolled("t:plate"), Rolled("t:bar"), Rolled("t:rod"))
+      new FakeTextSource(
+        "a",
+        Rolled("t:plate"),
+        Rolled("t:bar"),
+        Rolled("t:rod")
+      )
     );
 
     string line = text.UsedFor("t:blank", ProcessTextWords.Of(Names))!;
@@ -51,7 +61,12 @@ public sealed class ProcessTextTests {
       new FakeTextSource(
         "a",
         Rolled("t:plate"),
-        FakeTextSource.Edge("t:blank", "t:plate", station: "exlib:processtext-machine-workbench-vice", hand: true),
+        FakeTextSource.Edge(
+          "t:blank",
+          "t:plate",
+          station: "exlib:processtext-machine-workbench-vice",
+          hand: true
+        ),
         Rolled("t:bar")
       )
     );
@@ -70,7 +85,12 @@ public sealed class ProcessTextTests {
     ProcessText text = Built(
       new FakeTextSource(
         "a",
-        FakeTextSource.Edge("t:blank", "t:plate", station: "exlib:processtext-machine-workbench-vice", hand: true)
+        FakeTextSource.Edge(
+          "t:blank",
+          "t:plate",
+          station: "exlib:processtext-machine-workbench-vice",
+          hand: true
+        )
       )
     );
 
@@ -129,7 +149,13 @@ public sealed class ProcessTextTests {
     ProcessText text = Built(
       new FakeTextSource(
         "a",
-        FakeTextSource.Edge("t:plate", "t:nail", "exlib:processtext-job-shear", "exlib:processtext-machine-shear", outputCount: 2)
+        FakeTextSource.Edge(
+          "t:plate",
+          "t:nail",
+          "exlib:processtext-job-shear",
+          "exlib:processtext-machine-shear",
+          outputCount: 2
+        )
       )
     );
 

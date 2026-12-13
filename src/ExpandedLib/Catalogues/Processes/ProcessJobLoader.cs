@@ -63,7 +63,8 @@ public sealed class ProcessJobLoader
     );
     if (ok)
       parsed = parsed! with {
-        Jobs = [
+        Jobs =
+        [
           .. parsed.Jobs.Where(job =>
             !ExDefinitions.NamesOnlyWithheld(job.Input)
             && !ExDefinitions.NamesOnlyWithheld(job.Output)

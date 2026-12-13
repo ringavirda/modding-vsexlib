@@ -6,16 +6,19 @@ using Vintagestory.API.Common;
 namespace ExpandedLib.Catalogues;
 
 /// <summary>What a grid recipe consumes and makes, read for <see cref="ProcessEdge"/>s.</summary>
-internal static class RecipeInputs {
+internal static class RecipeInputs
+{
   /// <summary>The consumed ingredients, each code once with its summed quantity, in grid order; tools and
   /// wildcard ingredients left out.</summary>
-  public static List<(string Code, int Count)> Consumed(GridRecipe recipe) {
+  public static List<(string Code, int Count)> Consumed(GridRecipe recipe)
+  {
     IEnumerable<CraftingRecipeIngredient?> cells =
       recipe.ResolvedIngredients
       ?? (IEnumerable<CraftingRecipeIngredient?>?)recipe.Ingredients?.Values
       ?? [];
     var consumed = new List<(string Code, int Count)>();
-    foreach (CraftingRecipeIngredient? cell in cells) {
+    foreach (CraftingRecipeIngredient? cell in cells)
+    {
       if (cell is not { IsTool: false })
         continue;
       string? code =
@@ -33,7 +36,8 @@ internal static class RecipeInputs {
   }
 
   /// <summary>The product's full code and count, or null when the recipe makes nothing named.</summary>
-  public static (string Code, int Count)? Product(GridRecipe recipe) {
+  public static (string Code, int Count)? Product(GridRecipe recipe)
+  {
     CraftingRecipeIngredient? output = recipe.Output;
     string? code =
       output?.ResolvedItemStack?.Collectible.Code.ToString()

@@ -358,19 +358,19 @@
         "high": 6.4049
       },
       "G3": {
-        "min": 0.9014,
+        "min": 0.933,
         "max": 1.3602,
-        "minCode": "transmission-ns",
+        "minCode": "chute-cross-ns",
         "maxCode": "chute-straight-ns",
-        "low": 0.8112,
+        "low": 0.8397,
         "high": 1.4962
       },
       "G5": {
-        "min": -0.1261,
+        "min": -0.2052,
         "max": 0.075,
-        "minCode": "transmission-ns",
+        "minCode": "woodentoggle-ns",
         "maxCode": "chute-straight-ns",
-        "low": -0.1461,
+        "low": -0.2257,
         "high": 0.095
       },
       "G6": {
