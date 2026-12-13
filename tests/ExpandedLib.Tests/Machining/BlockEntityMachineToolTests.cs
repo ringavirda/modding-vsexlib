@@ -1413,7 +1413,10 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
   }
 
   private void Turned(Host host, double turns, long step) =>
-    host.Drive = host.Drive with { AngleRad = turns * 2d * System.Math.PI, Step = step };
+    host.Drive = host.Drive with {
+      AngleRad = turns * 2d * System.Math.PI,
+      Step = step,
+    };
 
   // Fails when the stroke branch is removed and the job is counted by energy: it would finish on the eighth second.
   [Fact]

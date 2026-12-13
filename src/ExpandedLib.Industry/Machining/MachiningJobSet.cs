@@ -104,7 +104,13 @@ public sealed record MachiningJobSet(
       if (error != null)
         return false;
 
-      int? strokes = WholeCount(jobNode["strokes"], "strokes", step, input, out error);
+      int? strokes = WholeCount(
+        jobNode["strokes"],
+        "strokes",
+        step,
+        input,
+        out error
+      );
       if (error != null)
         return false;
 
