@@ -38,6 +38,12 @@ internal sealed partial class MpShaftStore {
   private float[] _edgeTorque = [];
   private float[] _nodeTorque = new float[16];
   private float[] _nodeLoad = new float[16];
+  private float[] _nodeResidual = new float[16];
+  private float[] _nodeDeclared = new float[16];
+  private double[] _sampledInjection = [];
+  private double[] _declaredInjection = [];
+  private float[] _edgeSampled = [];
+  private float[] _edgeDeclared = [];
 
   /// <summary>How many times the ring solver's elimination order has been computed; it changes only with the joints.</summary>
   public int PathOrderBuilds => _solver.OrderBuilds;
@@ -68,6 +74,12 @@ internal sealed partial class MpShaftStore {
 
   /// <summary>The largest torque any joint of the node carried, N*m at the node's own speed.</summary>
   public float NodeTorque(int node) => _nodeTorque[node];
+
+  /// <summary>The torque the node's joints carry beyond the sampled share of the loads that declare their reading (<see cref="SetReadingLoad"/>) and sit past them, N*m at the node's own speed, on the joint that carries most with the declared torque added. Equals <see cref="NodeTorque"/> when no such load is carried, and for a joint of a ring.</summary>
+  public float NodeResidualTorque(int node) => _nodeResidual[node];
+
+  /// <summary>The declared torque of the loads that declare their reading and sit past the joint chosen for <see cref="NodeResidualTorque"/>, N*m at the node's own speed. Zero when none is carried.</summary>
+  public float NodeDeclaredTorque(int node) => _nodeDeclared[node];
 
   /// <summary>How far the node's joints load it after the last <see cref="SolveTorquePath"/>: the highest torque over rating among them, each joint's torque taken at the node's own speed. Zero for an unrated node.</summary>
   public float NodeLoad(int node) => _nodeLoad[node];
@@ -113,7 +125,15 @@ internal sealed partial class MpShaftStore {
       Array.Resize(ref _net, _nodes);
       Array.Resize(ref _nodeTorque, _nodes);
       Array.Resize(ref _nodeLoad, _nodes);
+      Array.Resize(ref _nodeResidual, _nodes);
+      Array.Resize(ref _nodeDeclared, _nodes);
     }
+    if (_edgeSampled.Length < _edges.Count) {
+      _edgeSampled = new float[_edges.Count];
+      _edgeDeclared = new float[_edges.Count];
+    }
+    Array.Clear(_edgeSampled, 0, _edgeSampled.Length);
+    Array.Clear(_edgeDeclared, 0, _edgeDeclared.Length);
     for (int i = 0; i < _nodes; i++)
       _injection[i] = 0d;
     NetTorques();
@@ -135,9 +155,39 @@ internal sealed partial class MpShaftStore {
     for (int i = 0; i < _nodes; i++)
       _nodeTorque[i] =
         _ratio[i] == 0f ? 0f : _nodeTorque[i] / MathF.Abs(_ratio[i]);
+    CarryReadings();
+  }
+
+  // Per node, the joint whose residual plus declared torque is largest; a ring joint carries no declared share.
+  private void CarryReadings() {
+    Array.Clear(_nodeResidual, 0, _nodes);
+    Array.Clear(_nodeDeclared, 0, _nodes);
+    for (int e = 0; e < _edges.Count; e++) {
+      float residual = MathF.Abs(_edgeTorque[e] - _edgeSampled[e]);
+      float declared = MathF.Abs(_edgeDeclared[e]);
+      Offer(_edges[e].A, residual, declared);
+      Offer(_edges[e].B, residual, declared);
+    }
+  }
+
+  private void Offer(int node, float residual, float declared) {
+    float scale = MathF.Abs(_ratio[node]);
+    if (scale == 0f)
+      return;
+    if (
+      (residual + declared) / scale
+      > _nodeResidual[node] + _nodeDeclared[node]
+    ) {
+      _nodeResidual[node] = residual / scale;
+      _nodeDeclared[node] = declared / scale;
+    }
   }
 
   private void NetTorques() {
+    for (int i = 0; i < _nodes; i++) {
+      _sampledInjection[i] = 0d;
+      _declaredInjection[i] = 0d;
+    }
     if (_stepDt <= 0f) {
       Array.Clear(_net, 0, _nodes);
       return;
@@ -167,6 +217,10 @@ internal sealed partial class MpShaftStore {
         : MathF.Sign(n * heading);
       _net[i] = Effective(i, g) - sign * Opposing(i);
       _injection[i] = n * _net[i];
+      if (_declares[i]) {
+        _sampledInjection[i] = -n * sign * (_load[i] + _standing[i]);
+        _declaredInjection[i] = -n * sign * _declared[i];
+      }
     }
   }
 
@@ -221,6 +275,12 @@ internal sealed partial class MpShaftStore {
       double sub = _injection[v];
       _injection[_parentNode[v]] += sub;
       _edgeTorque[e] = (float)(_edges[e].B == v ? -sub : sub);
+      double sampled = _sampledInjection[v];
+      _sampledInjection[_parentNode[v]] += sampled;
+      _edgeSampled[e] = (float)(_edges[e].B == v ? -sampled : sampled);
+      double declared = _declaredInjection[v];
+      _declaredInjection[_parentNode[v]] += declared;
+      _edgeDeclared[e] = (float)(_edges[e].B == v ? -declared : declared);
     }
   }
 
@@ -363,6 +423,8 @@ internal sealed partial class MpShaftStore {
     _parentNode = new int[n];
     _orderLength = -1;
     _injection = new double[n];
+    _sampledInjection = new double[n];
+    _declaredInjection = new double[n];
     _angle = new double[n];
     _edgeTorque = new float[m];
   }
