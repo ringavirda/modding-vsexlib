@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Testing;
@@ -9,7 +10,21 @@ namespace ExpandedLib.Tests;
 
 /// <summary>What a pipe piece sends its client when its run empties, and which runs bubble.</summary>
 public class PipeSyncTests {
-  private static (TestWorld world, BlockEntityPipe be) Placed() {
+  private sealed class RecordingPipe : BlockEntityPipe {
+    public List<bool> Redraws { get; } = [];
+
+    public override void MarkDirty(
+      bool redrawOnClient = false,
+      IPlayer? skipPlayer = null
+    ) {
+      Redraws.Add(redrawOnClient);
+      base.MarkDirty(redrawOnClient, skipPlayer);
+    }
+  }
+
+  private static (TestWorld world, BlockEntityPipe be) Placed(
+    BlockEntityPipe? pipe = null
+  ) {
     var w = new TestWorld();
     TestLang.Init();
     var block = TestBlocks.Configure(
@@ -22,7 +37,7 @@ public class PipeSyncTests {
     );
     block.SetNetworkTypeForTest("straight");
     block.ApplyOrientationForTest("we");
-    var be = new BlockEntityPipe();
+    var be = pipe ?? new BlockEntityPipe();
     w.Place(new BlockPos(5, 0, 5), block, be);
     w.Attach(be);
     return (w, be);
@@ -53,6 +68,29 @@ public class PipeSyncTests {
     var after = new StringBuilder();
     twin.Twin.GetBlockInfo(w.Player().Player, after);
     Assert.DoesNotContain("pipe-info-leaking", after.ToString());
+  }
+
+  // Fails when a flow or pressure change marks the pipe for a client redraw: the chunk then retessellates every
+  // network update and every machine drawn in it re-samples its light.
+  [Fact]
+  public void A_flow_change_syncs_without_a_redraw() {
+    var recording = new RecordingPipe();
+    var (_, be) = Placed(recording);
+    be.OnNetworkUpdate(Run(5f));
+    recording.Redraws.Clear();
+
+    be.OnNetworkUpdate(
+      new PipeNetworkState {
+        Volume = 5f,
+        MaxVolume = 30f,
+        MediumType = "Air",
+        OpeningsCount = 1,
+        FlowRate = 400f,
+        Pressure = 1.05f,
+      }
+    );
+
+    Assert.Equal(false, Assert.Single(recording.Redraws));
   }
 
   // Fails when air bubbles like steam.
