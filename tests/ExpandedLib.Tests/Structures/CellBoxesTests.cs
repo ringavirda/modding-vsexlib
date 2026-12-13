@@ -414,6 +414,45 @@ public class CellBoxesTests {
     Assert.Equal(cells[1], withBoxes[1]);
   }
 
+  // Fails when WithBoxes or the ExBlockDef writer drops SelectionStages from the cell.
+  [Fact]
+  public void Selection_stages_survive_WithBoxes_into_the_written_row() {
+    var box = new Cuboidf(0f, 0f, 0f, 1f, 0.5f, 1f);
+    IReadOnlyList<FillerCellSpec> cells = StructureFootprint.Layout(f =>
+      f.Slice(0, "0##")
+    );
+    var withBoxes = cells.WithBoxes(
+      new Dictionary<(int, int, int), CellBoxes> {
+        [(0, 0, 1)] = new CellBoxes([box.Clone()], [box.Clone(), box.Clone()]) {
+          SelectionStages =
+          [
+            new StageSpan(0, 2),
+            new StageSpan(3, int.MaxValue),
+          ],
+        },
+      }
+    );
+
+    Assert.Equal(
+      [new StageSpan(0, 2), new StageSpan(3, int.MaxValue)],
+      withBoxes[0].SelectionStages
+    );
+
+    JObject json = ExBlockDef
+      .Create("test", "staged")
+      .Class("ExFilledMegastructure")
+      .FillerOffsets(withBoxes)
+      .ToJson();
+    CellBoxes read = ReadRow(
+      json["attributes"]!["fillerOffsets"]!.Children().First().ToString()
+    )!;
+
+    Assert.Equal(
+      [new StageSpan(0, 2), new StageSpan(3, int.MaxValue)],
+      read.SelectionStages
+    );
+  }
+
   // Fails when WithBoxes skips an offset no cell has.
   [Fact]
   public void WithBoxes_refuses_an_offset_with_no_cell() {
@@ -542,6 +581,168 @@ public class CellBoxesTests {
   public void A_block_without_the_table_has_no_controls() {
     Block block = TestBlocks.Configure(new Block(), "exlib:t", 2);
     Assert.Empty(BlockControls.Of(block));
+  }
+
+  #endregion
+
+  #region Stages
+
+  private const string StagedRow = """
+    {
+      "collisionBoxes": [
+        { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.25, "z2": 1, "until": 3 },
+        { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 3 },
+        { "x1": 0, "y1": 0.5, "z1": 0, "x2": 0.5, "y2": 1, "z2": 0.5, "stage": 1, "until": 2 }
+      ],
+      "selectionBoxes": [
+        { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 1 },
+        { "x1": 0.1, "y1": 0.5, "z1": 0.1, "x2": 0.4, "y2": 0.9, "z2": 0.4, "stage": 2 }
+      ],
+      "controls": [
+        { "id": "dial", "box": { "x1": 0.1, "y1": 0.5, "z1": 0.1, "x2": 0.4, "y2": 0.9, "z2": 0.4, "stage": 2 } }
+      ]
+    }
+    """;
+
+  // Fails when Read ignores `stage` or `until`, or WriteTo does not write them back.
+  [Fact]
+  public void Stage_and_until_round_trip() {
+    CellBoxes read = ReadRow(StagedRow)!;
+
+    Assert.Equal(
+      [
+        new StageSpan(0, 3),
+        new StageSpan(3, int.MaxValue),
+        new StageSpan(1, 2),
+      ],
+      read.CollisionStages
+    );
+    Assert.Equal(
+      [new StageSpan(1, int.MaxValue), new StageSpan(2, int.MaxValue)],
+      read.SelectionStages
+    );
+    Assert.Equal(new StageSpan(2, int.MaxValue), read.Controls![0].Span);
+    Assert.Same(read.Selection![1], read.Controls[0].Box);
+
+    var row = new JObject();
+    read.WriteTo(row);
+    CellBoxes again = ReadRow(row.ToString())!;
+
+    Assert.Equal(read.CollisionStages, again.CollisionStages);
+    Assert.Equal(read.SelectionStages, again.SelectionStages);
+    Assert.Equal(read.Controls[0].Span, again.Controls![0].Span);
+    Assert.Equal(
+      1,
+      row["collisionBoxes"]![0]!
+        .Children()
+        .Count(c => ((JProperty)c).Name == "until")
+    );
+    Assert.Null(row["selectionBoxes"]![0]!["until"]);
+  }
+
+  // Fails when a row with no stage keys is given stage arrays or writes a stage key.
+  [Fact]
+  public void A_row_without_stages_is_unstaged_and_writes_none() {
+    CellBoxes read = ReadRow(TwinTubCell)!;
+
+    Assert.False(read.IsStaged);
+    Assert.Null(read.CollisionStages);
+    Assert.Null(read.SelectionStages);
+    Assert.Same(read, read.At(4));
+    var row = new JObject();
+    read.WriteTo(row);
+    Assert.DoesNotContain("\"stage\"", row.ToString());
+    Assert.DoesNotContain("\"until\"", row.ToString());
+  }
+
+  // Fails when Turned drops the spans or leaves them misaligned with the boxes.
+  [Fact]
+  public void Turned_keeps_the_spans_with_their_boxes() {
+    CellBoxes read = ReadRow(StagedRow)!;
+
+    CellBoxes turned = read.Turned(90);
+
+    Assert.Equal(read.CollisionStages, turned.CollisionStages);
+    Assert.Equal(read.SelectionStages, turned.SelectionStages);
+    Assert.Equal(new StageSpan(2, int.MaxValue), turned.Controls![0].Span);
+    Assert.Same(turned.Selection![1], turned.Controls[0].Box);
+    AssertBoxes(
+      [ExOrientation.RotateBoxes([read.Collision![2]], 90)[0]],
+      [turned.Collision![2]]
+    );
+  }
+
+  // Fails when a box is kept at its `until` stage (until read as inclusive).
+  [Theory]
+  [InlineData(0, 1)]
+  [InlineData(1, 2)]
+  [InlineData(2, 1)]
+  [InlineData(3, 1)]
+  [InlineData(9, 1)]
+  public void At_keeps_the_boxes_whose_span_holds_the_stage(
+    int stage,
+    int collision
+  ) {
+    CellBoxes at = ReadRow(StagedRow)!.At(stage);
+
+    Assert.Equal(collision, at.Collision!.Length);
+    Assert.Null(at.CollisionStages);
+  }
+
+  // Fails when At(2) keeps the box that stands until 2, or drops the one that stands from 1.
+  [Fact]
+  public void At_picks_each_box_by_its_own_span() {
+    CellBoxes read = ReadRow(StagedRow)!;
+
+    Assert.Equal(0.25f, Assert.Single(read.At(2).Collision!).Y2, 4);
+    Assert.Equal(0.5f, Assert.Single(read.At(3).Collision!).Y2, 4);
+    Assert.Equal(2, read.At(2).Selection!.Length);
+    Assert.Single(read.At(1).Selection!);
+    Assert.Empty(read.At(0).Selection!);
+    Assert.Empty(read.At(1).Controls!);
+    Assert.Single(read.At(2).Controls!);
+    Assert.Same(read.At(2).Selection![1], read.At(2).Controls![0].Box);
+  }
+
+  // Fails when At leaves a null Collision for an emptied cell, which reads as the full cube.
+  [Fact]
+  public void An_emptied_cell_composes_nothing() {
+    CellBoxes row = ReadRow(
+      $$"""{ "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 2 }] }"""
+    )!;
+
+    (Cuboidf[] collision, Cuboidf[] selection) = ControlBoxes.Compose(
+      row,
+      _ => ControlState.Shown,
+      1
+    );
+    Assert.Empty(collision);
+    Assert.Empty(selection);
+
+    (collision, selection) = ControlBoxes.Compose(
+      row,
+      _ => ControlState.Shown,
+      2
+    );
+    Assert.Single(collision);
+    Assert.Single(selection);
+  }
+
+  // Fails when From leaves a null collision unstaged or does not move the controls.
+  [Fact]
+  public void From_stands_every_box_from_the_stage() {
+    CellBoxes row = ReadRow(
+      $$"""{ "selectionBoxes": [{{Box}}], "controls": [{ "id": "a", "box": {{Box}} }] }"""
+    )!;
+
+    CellBoxes late = row.From(3);
+
+    Assert.Empty(late.At(2).Collision!);
+    Assert.Single(late.At(3).Collision!);
+    Assert.Equal(1f, late.At(3).Collision![0].X2);
+    Assert.Empty(late.At(2).Controls!);
+    Assert.Single(late.At(3).Controls!);
+    Assert.Same(row, row.From(0));
   }
 
   #endregion
