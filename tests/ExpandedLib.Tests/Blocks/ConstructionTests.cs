@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ExpandedLib.Blocks;
+using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
@@ -1064,6 +1067,192 @@ public class ConstructionTests {
     ReflectionHelpers.SetField(animator, "_rcc", CompletedRcc(be));
 
     Assert.True(animator.IsConstructed);
+  }
+
+  #endregion
+
+  #region Entity in the way
+
+  private sealed class StagedHost : Block, IFillerHost {
+    public JsonObject? FillerOffsets => Attributes?["fillerOffsets"];
+  }
+
+  private const string Slab =
+    """{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.25, "z2": 1 }""";
+
+  private static readonly BlockPos Principal = new(6, 4, 5, 0);
+
+  // Stage 1 takes a stick. The principal's own cell holds a slab from stage 0 and the filler cell east
+  // of it holds a slab from stage ownFrom and fillerFrom.
+  private static (
+    TestWorld World,
+    ExRightClickConstructable Behavior,
+    TestPlayer Payer
+  ) Staged(int ownFrom, int fillerFrom, bool client = false) {
+    var world = new TestWorld();
+    ItemStack stick = new(world.RegisterItem("game:stick"), 1);
+    StagedHost block = TestBlocks.Configure(
+      new StagedHost(),
+      "stub:staged",
+      6101
+    );
+    block.Attributes = new JsonObject(
+      JObject.Parse(
+        $$"""
+        {
+          "principalCell": { "collisionBox": {{Slab[
+          ..^2
+        ]}}, "stage": {{ownFrom}} } },
+          "fillerOffsets": [
+            { "x": 1, "y": 0, "z": 0, "collisionBox": {{Slab[
+          ..^2
+        ]}}, "stage": {{fillerFrom}} } }
+          ]
+        }
+        """
+      )
+    );
+    var be = new StubBlockEntity { Block = block, Pos = Principal };
+    ICoreAPI api = client ? world.ClientApi : world.Api;
+    be.Initialize(api);
+    var behavior = new ExRightClickConstructable(be);
+    behavior.Initialize(
+      api,
+      new JsonObject(
+        new Definitions.ConstructionStages()
+          .Stage(_ => { })
+          .Stage(s => s.Require("game:stick", 1))
+          .Build()
+      )
+    );
+    TestPlayer payer = world.Player();
+    payer.GameMode = EnumGameMode.Survival;
+    payer.Hotbar[0].Itemstack = stick;
+    return (world, behavior, payer);
+  }
+
+  private static void Stand(TestWorld world, int x, bool client = false) =>
+    (client ? (IWorldAccessor)world.ClientApi.World : world.World)
+      .GetIntersectingEntities(
+        Arg.Any<BlockPos>(),
+        Arg.Any<Cuboidf[]>(),
+        Arg.Any<ActionConsumable<Entity>>()
+      )
+      .Returns(call => call.ArgAt<BlockPos>(0).X == x ? new Entity[1] : []);
+
+  private static bool Click(
+    TestWorld world,
+    ExRightClickConstructable behavior,
+    TestPlayer payer
+  ) {
+    EnumHandling handling = EnumHandling.PassThrough;
+    return behavior.OnBlockInteractStart(
+      world.World,
+      payer.Player,
+      new BlockSelection { Position = Principal },
+      ref handling
+    );
+  }
+
+  // Fails when the intersection test is skipped, so a stage whose new filler box holds an entity is
+  // paid.
+  [Fact]
+  public void A_stage_is_refused_when_an_entity_stands_in_a_new_filler_box() {
+    (TestWorld world, ExRightClickConstructable behavior, TestPlayer payer) =
+      Staged(0, 1);
+    Stand(world, Principal.X + 1);
+
+    bool answered = Click(world, behavior, payer);
+
+    Assert.False(answered);
+    Assert.Equal(0, behavior.CurrentCompletedStage);
+    Assert.Equal(1, payer.Hotbar[0].StackSize);
+  }
+
+  // Fails when the principal's own cell is left out of the test.
+  [Fact]
+  public void A_stage_is_refused_when_an_entity_stands_in_a_new_principal_box() {
+    (TestWorld world, ExRightClickConstructable behavior, TestPlayer payer) =
+      Staged(1, 0);
+    Stand(world, Principal.X);
+
+    Assert.False(Click(world, behavior, payer));
+    Assert.Equal(0, behavior.CurrentCompletedStage);
+  }
+
+  // Fails when a box that already stood counts as new, so an entity beside a standing box blocks the
+  // stage.
+  [Fact]
+  public void A_stage_is_paid_when_the_entity_stands_in_a_box_that_stood_before() {
+    (TestWorld world, ExRightClickConstructable behavior, TestPlayer payer) =
+      Staged(0, 0);
+    Stand(world, Principal.X + 1);
+
+    Click(world, behavior, payer);
+
+    Assert.Equal(1, behavior.CurrentCompletedStage);
+  }
+
+  // Fails when a cell with no entity in it refuses, or the stage asks the world about another cell.
+  [Fact]
+  public void A_stage_is_paid_when_the_new_box_holds_no_entity() {
+    (TestWorld world, ExRightClickConstructable behavior, TestPlayer payer) =
+      Staged(0, 1);
+    Stand(world, Principal.X + 5);
+
+    Click(world, behavior, payer);
+
+    Assert.Equal(1, behavior.CurrentCompletedStage);
+    world
+      .World.Received()
+      .GetIntersectingEntities(
+        Arg.Is<BlockPos>(p => p.X == Principal.X + 1 && p.Y == Principal.Y),
+        Arg.Is<Cuboidf[]>(b => b.Length == 1 && b[0].Y2 == 0.25f),
+        Arg.Any<ActionConsumable<Entity>>()
+      );
+  }
+
+  // Fails when the refusal is not shown to a client player, or shows another message than vanilla's.
+  [Fact]
+  public void A_client_refused_over_an_entity_is_told_it_is_in_the_way() {
+    (TestWorld world, ExRightClickConstructable behavior, TestPlayer payer) =
+      Staged(0, 1, client: true);
+    var clientPlayer = Substitute.For<IClientPlayer>();
+    clientPlayer.PlayerUID.Returns("test");
+    world.AddPlayer("test", clientPlayer);
+    Stand(world, Principal.X + 1, client: true);
+
+    Assert.False(Click(world, behavior, payer));
+
+    world
+      .ClientApi.Received(1)
+      .TriggerIngameError(
+        Arg.Any<object>(),
+        "entityintersecting",
+        Arg.Any<string>()
+      );
+  }
+
+  // Fails when the filter handed to the world admits an entity that cannot be interacted with, such as a
+  // dropped item, which vanilla lets a block be placed over.
+  [Fact]
+  public void A_stage_is_paid_when_only_a_dropped_item_lies_in_the_new_box() {
+    (TestWorld world, ExRightClickConstructable behavior, TestPlayer payer) =
+      Staged(0, 1);
+    world
+      .World.GetIntersectingEntities(
+        Arg.Any<BlockPos>(),
+        Arg.Any<Cuboidf[]>(),
+        Arg.Any<ActionConsumable<Entity>>()
+      )
+      .Returns(call => {
+        Entity item = new EntityItem();
+        return call.ArgAt<ActionConsumable<Entity>>(2)(item) ? [item] : [];
+      });
+
+    Click(world, behavior, payer);
+
+    Assert.Equal(1, behavior.CurrentCompletedStage);
   }
 
   #endregion
