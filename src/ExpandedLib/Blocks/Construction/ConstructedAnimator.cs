@@ -19,6 +19,7 @@ public sealed class ConstructedAnimator {
   > Drawn = [];
 
   private const string MeshCacheName = "exlib-constructed-meshes";
+  private const int WarmIntervalMs = 40;
 
   private readonly BlockEntity _be;
   private readonly Func<string>? _cacheKey;
@@ -33,6 +34,7 @@ public sealed class ConstructedAnimator {
   private ExRightClickConstructable? _rcc;
   private bool _ready;
   private Action? _repose;
+  private long _warmListener;
 
   /// <param name="be">The owning block entity.</param>
   /// <param name="cacheKey">Per-block animator/shape cache key, evaluated lazily; null is
@@ -140,18 +142,21 @@ public sealed class ConstructedAnimator {
       string.Join(',', JointElements)
     );
 
-  private Shape? HiddenShape(string[]? hidden) {
-    if (hidden == null || hidden.Length == 0)
+  private AssetLocation ShapePath() =>
+    _be
+      .Block.Shape.Base.Clone()
+      .WithPathPrefixOnce("shapes/")
+      .WithPathAppendixOnce(".json");
+
+  // With parsed set, a copy of it with hidden cut out; else a fresh parse, null when nothing is hidden.
+  private Shape? HiddenShape(string[]? hidden, Shape? parsed = null) {
+    if (parsed == null && (hidden == null || hidden.Length == 0))
       return null;
 
-    Shape? shape = Shape.TryGet(
-      _be.Api,
-      _be.Block.Shape.Base.Clone()
-        .WithPathPrefixOnce("shapes/")
-        .WithPathAppendixOnce(".json")
-    );
-    foreach (string name in hidden)
-      shape?.RemoveElementByName(name);
+    Shape? shape = parsed?.Clone() ?? Shape.TryGet(_be.Api, ShapePath());
+    if (hidden != null)
+      foreach (string name in hidden)
+        shape?.RemoveElementByName(name);
     return shape;
   }
 
@@ -212,22 +217,13 @@ public sealed class ConstructedAnimator {
       meshData = hit.Mesh;
       resolvedShape = hit.Shape;
     } else {
-      if (JointElements.Count == 0) {
-        meshData = util.CreateMesh(
-          Key(),
-          HiddenShape(hidden),
-          out resolvedShape,
-          _texSource?.Invoke(),
-          new TesselationMetaData { SelectiveElements = selectiveElements }
-        );
-      } else {
-        meshData = CreateMeshWithJoints(
-          util,
-          selectiveElements,
-          hidden,
-          out resolvedShape
-        );
-      }
+      meshData = Tesselate(
+        util,
+        selectiveElements,
+        hidden,
+        null,
+        out resolvedShape
+      );
       if (reusable && resolvedShape != null)
         cache[meshKey] = (meshData, resolvedShape);
     }
@@ -250,11 +246,35 @@ public sealed class ConstructedAnimator {
       _be.GetBehavior<BEBehaviorClipActions>()?.PoseNow(capi);
   }
 
+  private MeshData Tesselate(
+    BlockEntityAnimationUtil util,
+    string[]? selectiveElements,
+    string[]? hidden,
+    Shape? parsed,
+    out Shape? resolvedShape
+  ) =>
+    JointElements.Count == 0
+      ? util.CreateMesh(
+        Key(),
+        HiddenShape(hidden, parsed),
+        out resolvedShape,
+        _texSource?.Invoke(),
+        new TesselationMetaData { SelectiveElements = selectiveElements }
+      )
+      : CreateMeshWithJoints(
+        util,
+        selectiveElements,
+        hidden,
+        parsed,
+        out resolvedShape
+      );
+
   // CreateMesh resolves joints from the clips alone, so the same steps run here with the joint names.
   private MeshData CreateMeshWithJoints(
     BlockEntityAnimationUtil util,
     string[]? selectiveElements,
     string[]? hidden,
+    Shape? parsed,
     out Shape? resolvedShape
   ) {
     var capi = (ICoreClientAPI)_be.Api;
@@ -262,11 +282,8 @@ public sealed class ConstructedAnimator {
     ITexPositionSource texSource =
       _texSource?.Invoke() ?? capi.Tesselator.GetTextureSource(block);
 
-    AssetLocation shapePath = block
-      .Shape.Base.Clone()
-      .WithPathPrefixOnce("shapes/")
-      .WithPathAppendixOnce(".json");
-    Shape? shape = HiddenShape(hidden) ?? Shape.TryGet(capi, shapePath);
+    AssetLocation shapePath = ShapePath();
+    Shape? shape = HiddenShape(hidden, parsed) ?? Shape.TryGet(capi, shapePath);
     if (shape == null) {
       capi.World.Logger.Error(
         "Shape for block {0} not found or errored, was supposed to be at {1}. Block animations not loaded!",
@@ -306,6 +323,83 @@ public sealed class ConstructedAnimator {
     return meshData;
   }
 
+  /// <summary>Tesselates, ahead of its first visit, the mesh of every construction stage so that a
+  /// stage click finds it in the cache the animator reads and builds none on the main thread. Call
+  /// once after <see cref="Initialize"/>, from a client block entity's <c>Initialize</c>.</summary>
+  /// <remarks>The shape is parsed once and copied per stage; the live animator, its clips and its pose
+  /// are not touched. Stages whose drawn elements, after the constructor's element composer, are
+  /// already cached or equal to an earlier stage's cost nothing. The hidden elements are read once, at
+  /// the call. Nothing is warmed on a server, without a <see cref="BEBehaviorAnimatable"/> or a
+  /// construction behavior, when the animator takes a texture source, a build hook or an after-tesselate
+  /// hook (its meshes are never cached), or when the block's shape is absent. A second call restarts
+  /// the first; <see cref="Dispose"/> stops it, and stages not yet tesselated stay so.</remarks>
+  /// <param name="stagesPerTick">Stages tesselated at each tick, 40 ms apart; 1 or more, less is
+  /// read as 1.</param>
+  public void WarmStages(int stagesPerTick = 1) {
+    StopWarm();
+    if (
+      _be.Api is not ICoreClientAPI capi
+      || _animatable == null
+      || _rcc == null
+      || _texSource != null
+      || _onAnimatorBuilt != null
+      || _animatable.animUtil.OnAfterTesselate != null
+    )
+      return;
+    Shape? parsed = Shape.TryGet(capi, ShapePath());
+    if (parsed == null)
+      return;
+
+    var cache = MeshCache(capi);
+    string[]? hidden = _hideElements?.Invoke();
+    var queue = new Queue<(string Key, string[]? Elements)>();
+    var queued = new HashSet<string>();
+    ExConstructionStage[] stages = _rcc.Construction.Stages;
+    for (int stage = 0; stage < stages.Length; stage++) {
+      string[]? elements = ExRightClickConstruction.ShapeElementsThrough(
+        stages,
+        stage
+      );
+      if (_composeElements != null)
+        elements = _composeElements(elements);
+      string key = MeshKey(elements, hidden);
+      if (!cache.ContainsKey(key) && queued.Add(key))
+        queue.Enqueue((key, elements));
+    }
+    if (queue.Count == 0)
+      return;
+
+    int perTick = Math.Max(1, stagesPerTick);
+    _warmListener = capi.Event.RegisterGameTickListener(
+      _ => {
+        for (int i = 0; i < perTick && queue.Count > 0; i++) {
+          var (key, elements) = queue.Dequeue();
+          MeshData mesh = Tesselate(
+            _animatable.animUtil,
+            elements,
+            hidden,
+            parsed,
+            out Shape? resolved
+          );
+          if (resolved != null)
+            cache[key] = (mesh, resolved);
+        }
+        if (queue.Count == 0)
+          StopWarm();
+      },
+      WarmIntervalMs
+    );
+  }
+
+  private void StopWarm() {
+    if (_warmListener == 0)
+      return;
+    (_be.Api as ICoreClientAPI)?.Event.UnregisterGameTickListener(
+      _warmListener
+    );
+    _warmListener = 0;
+  }
+
   /// <summary>The element paths the mesh of <paramref name="util"/>'s animator was last tesselated with, as
   /// <c>selectiveElements</c> reads them; null when it holds the whole shape or no constructed animator built
   /// it.</summary>
@@ -322,9 +416,10 @@ public sealed class ConstructedAnimator {
     pose(_animatable.animUtil);
   }
 
-  /// <summary>Unsubscribes from construction-stage events. Call from both <c>OnBlockRemoved</c> and
+  /// <summary>Unsubscribes from construction-stage events and stops a running <see cref="WarmStages"/>. Call from both <c>OnBlockRemoved</c> and
   /// <c>OnBlockUnloaded</c>.</summary>
   public void Dispose() {
+    StopWarm();
     if (_rcc != null)
       _rcc.OnShapeChanged -= OnShapeChanged;
   }
