@@ -1,0 +1,36 @@
+{
+  "setup": "parity-grade-stack",
+  "description": "A No. 2 iron ingot given by the file's grade key is held in the active hotbar slot, and the slot's grade is read by expect: the same number in the harness and the live runner.",
+  "mods": [
+    "smokestack"
+  ],
+  "steps": [
+    {
+      "fill": {
+        "code": "game:rock-granite",
+        "from": [0, 0, 0],
+        "to": [0, 0, 0]
+      }
+    },
+    {
+      "interact": {
+        "at": [0, 0, 0],
+        "with": {
+          "stack": "game:ingot-iron",
+          "grade": 2
+        },
+        "keep": true,
+        "returns": false
+      }
+    },
+    {
+      "expect": {
+        "slot": 0,
+        "code": "game:ingot-iron",
+        "grade": 2
+      }
+    }
+  ],
+  "seconds": 6,
+  "record": {}
+}
