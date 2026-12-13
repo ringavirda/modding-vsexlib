@@ -464,6 +464,7 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> boo
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.BEBehaviorMpOverrun(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.CapNm.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Carried.get -> bool
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.CatchTorque(float relativeSpeed, float boundNm) -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Connect(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int sense = 1) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Engaged.get -> bool
@@ -533,6 +534,7 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyLink
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Advance(float dt, float hours, float slipPowerW) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Break() -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CatchTorque(float relativeSpeed, float boundNm) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Engaged.get -> bool
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Freewheels(int heading) -> bool
