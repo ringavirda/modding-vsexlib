@@ -1,0 +1,60 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ExpandedLib.Blocks;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+
+namespace ExpandedLib.Catalogues;
+
+/// <summary>
+/// The stage bills of every block with <c>ExRightClickConstructable</c>: one edge per named material, summed
+/// over the stages, to the block, printed as <c>building the &lt;structure&gt;</c> on the material's side.
+/// A wildcard or stored-placeholder requirement is left out.
+/// </summary>
+public sealed class ConstructionTextSource : IProcessTextSource {
+  /// <summary>The source's <see cref="Id"/>.</summary>
+  public const string SourceId = "exlib:construction";
+
+  private const string BehaviorName = "ExRightClickConstructable";
+
+  /// <inheritdoc />
+  public string Id => SourceId;
+
+  /// <inheritdoc />
+  public IEnumerable<ProcessEdge> Edges(IWorldAccessor world) =>
+    world.Blocks.Where(b => b?.Code != null).SelectMany(Edges);
+
+  internal static IEnumerable<ProcessEdge> Edges(Block block) {
+    ExConstructionStage[]? stages = block
+      .BlockEntityBehaviors?.FirstOrDefault(b => b.Name == BehaviorName)
+      ?.properties?["stages"].AsObject<ExConstructionStage[]>(null);
+    if (stages == null)
+      yield break;
+    var bill = new List<(string Code, int Count)>();
+    foreach (ExConstructionStage stage in stages)
+      foreach (ExConstructionIngredient need in stage.RequireStacks ?? []) {
+        string? code = need.Code?.ToString();
+        if (code == null || code.Contains('*') || code.Contains('{'))
+          continue;
+        int at = bill.FindIndex(b => b.Code == code);
+        if (at < 0)
+          bill.Add((code, need.Quantity));
+        else
+          bill[at] = (code, bill[at].Count + need.Quantity);
+      }
+    foreach ((string code, int count) in bill)
+      yield return new ProcessEdge(
+        code,
+        count,
+        block.Code.ToString(),
+        1,
+        SourceId,
+        ExlibLang.ProcesstextBuilding,
+        null,
+        false,
+        [],
+        ExlibLang.ProcesstextBuilding
+      );
+  }
+}
