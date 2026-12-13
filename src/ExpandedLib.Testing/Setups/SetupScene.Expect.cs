@@ -4,11 +4,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using ExpandedLib.Blocks;
 using ExpandedLib.Industry.Metals;
 using ExpandedLib.Scenarios;
 using ExpandedLib.Structures;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using NSubstitute;
+using NSubstitute.Core;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -24,6 +27,12 @@ public sealed partial class SetupScene
       FootprintExpect(step);
     else if (step.Body["info"] != null)
       InfoExpect(step);
+    else if (SetupTextExpect.IsHelp((JObject)step.Body))
+      HelpExpect(step);
+    else if (SetupTextExpect.IsRefusal((JObject)step.Body))
+      RefusalExpect(step);
+    else if (SetupTextExpect.IsItemInfo((JObject)step.Body))
+      ItemInfoExpect(step);
     else if (step.Body["same"] != null)
       SameExpect(step);
     else if (SetupSlotExpect.Is((JObject)step.Body))
@@ -105,6 +114,75 @@ public sealed partial class SetupScene
         step.Path,
         $"no info line of {be.GetType().Name} at {Describe(at)} matches {SetupInfoExpect.Describe(info)}; it reads: {string.Join(" | ", lines)}."
       );
+  }
+
+  private void HelpExpect(SetupStep step)
+  {
+    var body = (JObject)step.Body;
+    BlockPos at = At(step, "at");
+    string? control = (string?)body["control"];
+    BlockSelection selection;
+    try
+    {
+      selection =
+        Model.Aim == "ray" ? Ray(at, control, null, null, null)
+        : control == null
+          ? new BlockSelection
+          {
+            Position = at,
+            Face = BlockFacing.UP,
+            HitPosition = new Vec3d(0.5, 0.5, 0.5),
+          }
+        : ControlAim.Selection(World.World.BlockAccessor, at, control, null);
+    }
+    catch (ArgumentException e)
+    {
+      throw Fail(step.Path, e.Message);
+    }
+    IReadOnlyList<string> offered = SetupTextExpect.Offered(
+      World
+        .GetBlock(at)
+        .GetPlacedBlockInteractionHelp(World.World, selection, Player.Player),
+      selection
+    );
+    if (SetupTextExpect.HelpMismatch(body, offered) is { } mismatch)
+      throw Fail(step.Path, $"the block at {Describe(at)} {mismatch}.");
+  }
+
+  private IEnumerable<(string Code, string? Message)> Refused() =>
+    Player
+      .ServerPlayer!.ReceivedCalls()
+      .Where(c => c.GetMethodInfo().Name == "SendIngameError")
+      .Select(c => c.GetArguments())
+      .Select(a => ((string)a[0]!, (string?)a[1]));
+
+  private void RefusalExpect(SetupStep step)
+  {
+    var refused = Refused().Skip(_refusalMark).ToList();
+    if (
+      SetupTextExpect.RefusalMismatch((JObject)step.Body, refused) is
+      { } mismatch
+    )
+      throw Fail(step.Path, $"the player {mismatch}.");
+  }
+
+  private void ItemInfoExpect(SetupStep step)
+  {
+    var body = (JObject)step.Body;
+    int slot = body["slot"] is { } named ? (int)named : Player.ActiveNumber;
+    ItemSlot held = Player.Hotbar[slot];
+    if (held.Empty)
+      throw Fail(step.Path, $"hotbar slot {slot} is empty.");
+    var text = new StringBuilder();
+    held.Itemstack.Collectible.GetHeldItemInfo(held, text, World.World, false);
+    if (
+      SetupTextExpect.ItemInfoMismatch(
+        body,
+        SetupInfoExpect.Lines(text.ToString())
+      ) is
+      { } mismatch
+    )
+      throw Fail(step.Path, $"hotbar slot {slot} {mismatch}.");
   }
 
   private void SlotExpect(SetupStep step)
