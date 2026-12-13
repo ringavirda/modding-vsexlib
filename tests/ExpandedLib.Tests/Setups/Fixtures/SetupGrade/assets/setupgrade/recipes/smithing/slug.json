@@ -1,0 +1,6 @@
+{
+  "ingredient": { "type": "item", "code": "game:ingot-iron" },
+  "name": "slug",
+  "pattern": [["##"]],
+  "output": { "type": "item", "code": "setupgrade:slug", "stacksize": 3 }
+}
