@@ -8,7 +8,7 @@ using Vintagestory.API.Common;
 
 namespace ExpandedLib.Scenarios;
 
-/// <summary>The <c>expect</c> forms that read the hotbar: <c>{ slot, code?, count?, attribute?: { key,
+/// <summary>The <c>expect</c> forms that read the hotbar: <c>{ slot, code?, count?, grade?, attribute?: { key,
 /// equals } }</c> for one slot, and <c>{ code, count? }</c> with no <c>slot</c> for an item anywhere in the
 /// hotbar. Both layers read the stacks and test them here.</summary>
 internal static class SetupSlotExpect {
@@ -27,8 +27,8 @@ internal static class SetupSlotExpect {
 
   /// <summary>Checks the keys of a slot reading or a hotbar-wide one.</summary>
   /// <exception cref="SetupFileException">The body has a key besides those or none of <c>code</c>,
-  /// <c>count</c> and <c>attribute</c>, the slot is no hotbar index, <c>code</c> is neither a string nor
-  /// null, <c>count</c> is no whole number, <c>attribute</c> lacks a <c>key</c> or an <c>equals</c>, or a
+  /// <c>count</c>, <c>grade</c> and <c>attribute</c>, the slot is no hotbar index, <c>code</c> is neither a
+  /// string nor null, <c>count</c> or <c>grade</c> is no whole number, <c>attribute</c> lacks a <c>key</c> or an <c>equals</c>, or a
   /// hotbar-wide reading has an <c>attribute</c>.</exception>
   public static void Validate(JObject body, SetupJson.Where at) {
     if (IsHotbar(body)) {
@@ -37,13 +37,22 @@ internal static class SetupSlotExpect {
         SetupJson.Integer(body["count"], at.In("count"));
       return;
     }
-    SetupJson.RefuseUnknown(body, at, "slot", "code", "count", "attribute");
+    SetupJson.RefuseUnknown(
+      body,
+      at,
+      "slot",
+      "code",
+      "count",
+      "grade",
+      "attribute"
+    );
     if (
       !body.ContainsKey("code")
       && !body.ContainsKey("count")
+      && !body.ContainsKey("grade")
       && !body.ContainsKey("attribute")
     )
-      throw at.Fail("a slot reading needs code, count or attribute.");
+      throw at.Fail("a slot reading needs code, count, grade or attribute.");
     int slot = SetupJson.Integer(body["slot"], at.In("slot"));
     if (slot < 0 || slot >= Slots)
       throw at.In("slot").Fail($"takes a hotbar index from 0 to {Slots - 1}.");
@@ -51,6 +60,8 @@ internal static class SetupSlotExpect {
       SetupJson.String(code, at.In("code"));
     if (body["count"] != null)
       SetupJson.Integer(body["count"], at.In("count"));
+    if (body["grade"] != null)
+      SetupJson.Integer(body["grade"], at.In("grade"));
     if (body["attribute"] != null) {
       SetupJson.Where where = at.In("attribute");
       JObject attribute = SetupJson.Object(body["attribute"], where);
@@ -157,6 +168,15 @@ internal static class SetupSlotExpect {
     }
     return null;
   }
+
+  /// <summary>Tests a slot reading's <c>grade</c> against the grade the runner read off the stack.</summary>
+  /// <param name="body">The <c>expect</c> body.</param>
+  /// <param name="grade">The stack's grade, 1 for an empty slot or a plain stack.</param>
+  /// <returns>What differs, or null when the body has no <c>grade</c> or it matches.</returns>
+  public static string? GradeMismatch(JObject body, int grade) =>
+    body["grade"] is { } expected && (int)expected != grade
+      ? $"reads grade {grade}, expected {(int)expected}"
+      : null;
 
   internal static bool Same(object? actual, object? expected) {
     if (actual == null || expected == null)
