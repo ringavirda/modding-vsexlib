@@ -62,6 +62,10 @@ public readonly record struct FillerCellSpec(
   /// stage.</summary>
   public IReadOnlyList<StageSpan>? SelectionStages { get; init; }
 
+  /// <summary>The pieces the cell carries over free cells, see <see cref="CellBoxes.Reaches"/>; null is
+  /// none.</summary>
+  public IReadOnlyList<CellReach>? Reaches { get; init; }
+
   /// <summary>The cell without selection boxes, controls or doors, as built before they existed.</summary>
   public FillerCellSpec(
     int x,
@@ -171,7 +175,7 @@ public static class StructureFootprint {
 
   /// <summary>
   /// The cells with the box members of <paramref name="table"/> set by offset: collision, selection,
-  /// controls and doors are replaced by the table's, so a null collision is the full cube. Cells the table
+  /// controls, doors and reaches are replaced by the table's, so a null collision is the full cube. Cells the table
   /// does not name are unchanged.
   /// </summary>
   /// <param name="cells">The result of <see cref="Layout"/>.</param>
@@ -199,6 +203,7 @@ public static class StructureFootprint {
             Doors = boxes.Doors,
             CollisionStages = boxes.CollisionStages,
             SelectionStages = boxes.SelectionStages,
+            Reaches = boxes.Reaches,
           }
           : cell
       );
