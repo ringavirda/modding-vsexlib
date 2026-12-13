@@ -54,15 +54,16 @@ public class FastForwardClockTests {
     var w = new TestWorld();
     w.Calendar.SpeedOfTime.Returns(speed);
     w.AdvanceHours(10);
-    FastForwardGroup group = OneGroup(w, 1.0);
+    FastForwardGroup group = OneGroup(w, null);
     double start = group.CursorHours;
+    w.AdvanceHours(OneMachineSecond / 2);
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
     Assert.Equal(start + 0.2 / 120.0, group.CursorHours, 6);
   }
 
-  // Fails when each call sets the cursor to the present, so a calendar jump never shows as a gap.
+  // Fails when each call sets the cursor to the present, or credits a share for the held interval, so a calendar jump never shows as the whole gap.
   [Fact]
   public void A_calendar_jump_becomes_the_gap() {
     var w = new TestWorld();
@@ -71,20 +72,22 @@ public class FastForwardClockTests {
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
-    Assert.Equal(1.0 - 0.2 / 120.0, group.Gap(Now(w)), 6);
+    Assert.Equal(1.0, group.Gap(Now(w)), 6);
   }
 
   // Fails when the 2 s clamp on one call's share is removed, so a stall's cut-off time is lost instead of left as gap.
   [Fact]
   public void A_stall_keeps_what_the_clamp_cut_as_gap() {
     var w = new TestWorld();
-    FastForwardGroup group = OneGroup(w, null);
-    w.AdvanceHours(5 * OneMachineSecond);
+    w.AdvanceHours(1);
+    double start = Now(w) - OneMachineSecond / 2;
+    FastForwardGroup group = OneGroup(w, start);
+    w.AdvanceHours(2 * OneMachineSecond);
 
     w.Networks.ListenerTick(w.Accessor, 5f);
 
-    Assert.Equal(2 * OneMachineSecond, group.CursorHours, 6);
-    Assert.Equal(3 * OneMachineSecond, group.Gap(Now(w)), 6);
+    Assert.Equal(start + 2 * OneMachineSecond, group.CursorHours, 6);
+    Assert.Equal(OneMachineSecond / 2, group.Gap(Now(w)), 6);
   }
 
   // Fails when the cursor is not held at the present, so a calendar slower than the machines' clock lets it run ahead.
