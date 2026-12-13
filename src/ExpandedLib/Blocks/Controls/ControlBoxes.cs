@@ -122,6 +122,272 @@ public static class ControlBoxes {
 #endif
   }
 
+  #region Tracked controls
+
+  private const float VoxelsPerBlock = 16f;
+
+  private static (string Clip, float Frame)? PoseOf(BlockEntity? principal) {
+    if (principal is IControlPose self && self.ControlPose is { } pose)
+      return pose;
+    foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
+      if (behavior is IControlPose answers && answers.ControlPose is { } posed)
+        return posed;
+    return null;
+  }
+
+  private static (string Clip, float Frame)? PreviousPoseOf(
+    BlockEntity? principal
+  ) {
+    if (principal is IControlPose self && self.PreviousControlPose is { } pose)
+      return pose;
+    foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
+      if (
+        behavior is IControlPose answers
+        && answers.PreviousControlPose is { } posed
+      )
+        return posed;
+    return null;
+  }
+
+  private static bool HasExtras(BlockEntity? principal) {
+    if (principal is IControlBoxSource)
+      return true;
+    foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
+      if (behavior is IControlBoxSource)
+        return true;
+    return false;
+  }
+
+  /// <summary>The extra boxes of control <paramref name="id"/> from the entity and its behaviours, in blocks of the
+  /// north frame from the principal cell's min corner.</summary>
+  private static List<Cuboidf> ExtrasOf(BlockEntity? principal, string id) {
+    var extras = new List<Cuboidf>();
+    if (principal is IControlBoxSource self)
+      AddExtras(extras, self.ControlBoxesOf(id));
+    foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
+      if (behavior is IControlBoxSource answers)
+        AddExtras(extras, answers.ControlBoxesOf(id));
+    return extras;
+  }
+
+  private static void AddExtras(
+    List<Cuboidf> into,
+    IReadOnlyList<Cuboidf> voxels
+  ) {
+    foreach (Cuboidf box in voxels)
+      into.Add(
+        new Cuboidf(
+          box.X1 / VoxelsPerBlock,
+          box.Y1 / VoxelsPerBlock,
+          box.Z1 / VoxelsPerBlock,
+          box.X2 / VoxelsPerBlock,
+          box.Y2 / VoxelsPerBlock,
+          box.Z2 / VoxelsPerBlock
+        )
+      );
+  }
+
+  private static bool HasTracked(Block principal) {
+    foreach (BlockControl control in BlockControls.Of(principal))
+      if (control.Track != null)
+        return true;
+    return false;
+  }
+
+  /// <summary>The box of tracked control <paramref name="control"/> at the entity's pose, in blocks of the
+  /// north frame from the principal cell's min corner.</summary>
+  private static Cuboidf TrackedAt(BlockControl control, BlockEntity? principal) {
+    (string Clip, float Frame)? pose = PoseOf(principal);
+    Cuboidf voxels = control.Track!.BoxAt(pose?.Clip, pose?.Frame ?? 0f);
+    return new Cuboidf(
+      voxels.X1 / VoxelsPerBlock,
+      voxels.Y1 / VoxelsPerBlock,
+      voxels.Z1 / VoxelsPerBlock,
+      voxels.X2 / VoxelsPerBlock,
+      voxels.Y2 / VoxelsPerBlock,
+      voxels.Z2 / VoxelsPerBlock
+    );
+  }
+
+  /// <summary>The hull, in blocks of the north frame, of the box of tracked control <paramref name="control"/> at
+  /// every pose the entity passed between its previous and current <see cref="IControlPose"/>: both end boxes
+  /// and, within one clip, the box at each key frame strictly between them.</summary>
+  private static Cuboidf SweptAt(BlockControl control, BlockEntity? principal) {
+    ControlTrack track = control.Track!;
+    (string Clip, float Frame)? now = PoseOf(principal);
+    (string Clip, float Frame)? before = PreviousPoseOf(principal);
+    var voxels = new List<Cuboidf>
+    {
+      track.BoxAt(before?.Clip, before?.Frame ?? 0f),
+      track.BoxAt(now?.Clip, now?.Frame ?? 0f),
+    };
+    if (
+      before is { } from
+      && now is { } to
+      && from.Clip == to.Clip
+      && track.Clips.TryGetValue(from.Clip, out ControlTrackKey[]? keys)
+    ) {
+      float low = System.Math.Min(from.Frame, to.Frame);
+      float high = System.Math.Max(from.Frame, to.Frame);
+      foreach (ControlTrackKey key in keys)
+        if (key.Frame > low && key.Frame < high)
+          voxels.Add(key.Box);
+    }
+    var hull = new Cuboidf(
+      float.MaxValue,
+      float.MaxValue,
+      float.MaxValue,
+      float.MinValue,
+      float.MinValue,
+      float.MinValue
+    );
+    foreach (Cuboidf box in voxels) {
+      hull.X1 = System.Math.Min(hull.X1, box.X1);
+      hull.Y1 = System.Math.Min(hull.Y1, box.Y1);
+      hull.Z1 = System.Math.Min(hull.Z1, box.Z1);
+      hull.X2 = System.Math.Max(hull.X2, box.X2);
+      hull.Y2 = System.Math.Max(hull.Y2, box.Y2);
+      hull.Z2 = System.Math.Max(hull.Z2, box.Z2);
+    }
+    return new Cuboidf(
+      hull.X1 / VoxelsPerBlock,
+      hull.Y1 / VoxelsPerBlock,
+      hull.Z1 / VoxelsPerBlock,
+      hull.X2 / VoxelsPerBlock,
+      hull.Y2 / VoxelsPerBlock,
+      hull.Z2 / VoxelsPerBlock
+    );
+  }
+
+  private static Cuboidf? ClipToCell(Cuboidf box, Vec3i north, int angle) {
+    float x1 = System.Math.Max(box.X1 - north.X, 0f);
+    float y1 = System.Math.Max(box.Y1 - north.Y, 0f);
+    float z1 = System.Math.Max(box.Z1 - north.Z, 0f);
+    float x2 = System.Math.Min(box.X2 - north.X, 1f);
+    float y2 = System.Math.Min(box.Y2 - north.Y, 1f);
+    float z2 = System.Math.Min(box.Z2 - north.Z, 1f);
+    if (x1 >= x2 || y1 >= y2 || z1 >= z2)
+      return null;
+    return ExOrientation.RotateBoxes(
+      [new Cuboidf(x1, y1, z1, x2, y2, z2)],
+      angle
+    )[0];
+  }
+
+  private static Cuboidf[] WithTracked(
+    Cuboidf[] selection,
+    Block principal,
+    BlockEntity? entity,
+    Vec3i north,
+    int angle
+  ) {
+    bool extras = HasExtras(entity);
+    if (!extras && !HasTracked(principal))
+      return selection;
+    var all = new List<Cuboidf>(selection);
+    foreach (BlockControl control in BlockControls.Of(principal)) {
+      if (
+        (control.Track == null && !extras)
+        || StateOf(entity, control.Id) == ControlState.Hidden
+      )
+        continue;
+      if (
+        control.Track != null
+        && ClipToCell(TrackedAt(control, entity), north, angle) is { } clipped
+      )
+        all.Add(WithId(clipped, control.Id));
+      if (extras)
+        foreach (Cuboidf extra in ExtrasOf(entity, control.Id))
+          if (ClipToCell(extra, north, angle) is { } part)
+            all.Add(WithId(part, control.Id));
+    }
+    return [.. all];
+  }
+
+  /// <summary>
+  /// Every piece of control <paramref name="id"/>, whole: a tracked control as one box at the entity's
+  /// <see cref="IControlPose"/>, a fixed one as its rows' boxes of every cell, then the entity's
+  /// <see cref="IControlBoxSource"/> boxes.
+  /// </summary>
+  /// <returns>Boxes in blocks relative to the principal's position, turned by the structure angle; empty when
+  /// the control is unknown or Hidden. The tracked and extra boxes are not clipped to the footprint.</returns>
+  internal static Cuboidf[] BoxesOf(
+    Block principal,
+    BlockEntity? entity,
+    string id
+  ) {
+    if (
+      BlockControls.Find(principal, id) is not { } control
+      || StateOf(entity, id) == ControlState.Hidden
+    )
+      return [];
+    PlacedCell? own = PlacedFor(principal, out int angle);
+    if (control.Track != null)
+      return ExOrientation.RotateBoxes(
+        [TrackedAt(control, entity), .. ExtrasOf(entity, id)],
+        angle
+      );
+
+    var boxes = new List<Cuboidf>();
+    AddPieces(boxes, own?.Boxes, id, new Vec3i(0, 0, 0));
+    if (principal is IFillerHost host)
+      foreach (
+        KeyValuePair<(int, int, int), CellBoxes> row in TableOf(
+          principal,
+          host
+        ).North
+      ) {
+        Vec3i off = ExOrientation.RotateOffset(
+          row.Key.Item1,
+          row.Key.Item2,
+          row.Key.Item3,
+          angle
+        );
+        AddPieces(boxes, row.Value.Turned(angle), id, off);
+      }
+    return
+    [
+      .. boxes,
+      .. ExOrientation.RotateBoxes([.. ExtrasOf(entity, id)], angle),
+    ];
+  }
+
+  /// <summary>
+  /// The boxes <see cref="BoxesOf"/> gives, except that a tracked control's box is the hull of its boxes between
+  /// the entity's <see cref="IControlPose.PreviousControlPose"/> and <see cref="IControlPose.ControlPose"/>.
+  /// </summary>
+  /// <returns>Boxes in blocks relative to the principal's position, turned by the structure angle; empty when
+  /// the control is unknown or Hidden.</returns>
+  internal static Cuboidf[] SweptBoxesOf(
+    Block principal,
+    BlockEntity? entity,
+    string id
+  ) {
+    if (
+      BlockControls.Find(principal, id) is not { Track: not null } control
+      || StateOf(entity, id) == ControlState.Hidden
+    )
+      return BoxesOf(principal, entity, id);
+    PlacedFor(principal, out int angle);
+    return ExOrientation.RotateBoxes(
+      [SweptAt(control, entity), .. ExtrasOf(entity, id)],
+      angle
+    );
+  }
+
+  private static void AddPieces(
+    List<Cuboidf> into,
+    CellBoxes? cell,
+    string id,
+    Vec3i offset
+  ) {
+    foreach (ControlBox control in cell?.Controls ?? [])
+      if (control.Id == id)
+        into.Add(control.Box.Clone().Translate(offset.X, offset.Y, offset.Z));
+  }
+
+  #endregion
+
   #region Filler lookup
 
   private sealed class RowTable(
@@ -232,7 +498,13 @@ public static class ControlBoxes {
     );
     boxes = (
       EntityCollision(accessor, principalPos, north, angle) ?? collision,
-      selection
+      WithTracked(
+        selection,
+        principal,
+        accessor.GetBlockEntity(principalPos),
+        north,
+        angle
+      )
     );
     return true;
   }
@@ -310,13 +582,26 @@ public static class ControlBoxes {
 
 #if GAME_GE_1_22
   /// <summary>The selection boxes of <paramref name="block"/>'s own cell, as <see cref="Collision"/>
-  /// composes the collision. Available on 1.22 only.</summary>
+  /// composes the collision, then the tracked controls' boxes at the entity's <see cref="IControlPose"/>,
+  /// clipped to the cell. Available on 1.22 only.</summary>
   /// <returns>Null when the block has no <c>principalCell</c>.</returns>
   public static Cuboidf[]? Selection(
     Block block,
     IBlockAccessor accessor,
     BlockPos pos
-  ) => PlacedFor(block, out _)?.At(accessor, pos).Selection;
+  )
+  {
+    PlacedCell? cell = PlacedFor(block, out int angle);
+    if (cell == null)
+      return null;
+    return WithTracked(
+      cell.At(accessor, pos).Selection,
+      block,
+      accessor.GetBlockEntity(pos),
+      new Vec3i(0, 0, 0),
+      angle
+    );
+  }
 #endif
 
   #endregion

@@ -142,13 +142,39 @@ public sealed record MachineKindSet(
       foreach (
         (string item, JsonObject mountNode) in Members(kindNode["mounts"])
       ) {
-        string mountAnchor = mountNode.AsString("");
+        string mountAnchor;
+        string? carrier = null;
+        Cuboidf? box = null;
+        if (mountNode.Token is JObject) {
+          mountAnchor = mountNode["anchor"].AsString("");
+          string named = mountNode["carrier"].AsString("");
+          carrier = string.IsNullOrWhiteSpace(named) ? null : named;
+          if (mountNode["box"].Exists) {
+            JsonObject[]? edges = mountNode["box"].AsArray();
+            if (edges is { Length: 6 })
+              box = new Cuboidf(
+                edges[0].AsFloat(),
+                edges[1].AsFloat(),
+                edges[2].AsFloat(),
+                edges[3].AsFloat(),
+                edges[4].AsFloat(),
+                edges[5].AsFloat()
+              );
+            else
+              notes.Add(
+                $"machine kind '{code}': mount of '{item}' has a 'box' that is not [x1, y1, z1, x2, y2, z2]; the piece's shape is used"
+              );
+          }
+        } else
+          mountAnchor = mountNode.AsString("");
         if (!anchors.Exists(a => a.Name == mountAnchor))
           notes.Add(
             $"machine kind '{code}': mount of '{item}' names anchor '{mountAnchor}', which the kind does not declare; it is dropped"
           );
         else
-          mounts.Add(new MachineMount(item, mountAnchor));
+          mounts.Add(
+            new MachineMount(item, mountAnchor, carrier) { Box = box }
+          );
       }
 
       string feedName = kindNode["feed"].AsString("held");
@@ -161,6 +187,8 @@ public sealed record MachineKindSet(
         notes.Add(
           $"machine kind '{code}' has 'feed' '{feedName}', which is not held or self; it is read as held"
         );
+
+      string pieceControl = kindNode["pieceControl"].AsString("");
 
       MachineSpindle? spindle = null;
       if (kindNode["spindle"].Exists) {
@@ -199,13 +227,16 @@ public sealed record MachineKindSet(
           code,
           ratedSpeed,
           standing,
-          kindNode["fixture"].AsBool(false),
           anchors,
           steps,
           feed,
           mounts,
           spindle
-        )
+        ) {
+          PieceControl = string.IsNullOrWhiteSpace(pieceControl)
+            ? null
+            : pieceControl,
+        }
       );
     }
 
