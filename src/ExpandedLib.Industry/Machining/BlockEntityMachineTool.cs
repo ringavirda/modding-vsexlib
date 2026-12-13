@@ -263,7 +263,8 @@ public abstract class BlockEntityMachineTool
 
   /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block. The piece after a cut is
   /// drawn at the anchor of the step whose job yields it. Adds nothing when the work slot
-  /// is empty, no anchor applies or the kind declares a spindle, whose piece a block-entity renderer draws.</summary>
+  /// is empty, no anchor applies or the kind takes the block-entity renderer (a spindle or a parented anchor), which
+  /// draws its piece.</summary>
   /// <returns>The behaviours' answer: true leaves the block's own mesh out of the chunk while an animator draws it.</returns>
   public override bool OnTesselation(
     ITerrainMeshPool mesher,
