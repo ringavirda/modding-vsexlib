@@ -226,12 +226,26 @@ public class FreeCellReachTests {
     Assert.Empty(FreeCellReach.OwnersOf(scene.Free));
   }
 
-  // Fails when a principal is not indexed again under another block.
+  // Fails when a principal is not indexed again under another block of the same angle.
   [Fact]
-  public void A_principal_turned_in_place_is_indexed_again() {
+  public void A_principal_replaced_by_another_block_is_indexed_again() {
     using var scene = new Scene(new BlockPos(21000, 5, 0));
-    HostBlock turned = Scene.NewHost(90, 51);
-    scene.World.Place(scene.Principal, turned);
+    scene.World.Place(scene.Principal, Scene.NewHost(0, 51, reachX: 2));
+
+    FreeCellReach.Track(scene.World.Accessor, scene.Principal);
+
+    Assert.Empty(FreeCellReach.OwnersOf(scene.Free));
+    Assert.Equal(
+      [scene.Owner],
+      FreeCellReach.OwnersOf(scene.Principal.AddCopy(3, 0, 0))
+    );
+  }
+
+  // Fails when a principal is not indexed again after its block turned.
+  [Fact]
+  public void A_principal_turned_under_the_same_block_is_indexed_again() {
+    using var scene = new Scene(new BlockPos(21050, 5, 100));
+    scene.Host.Variant["side"] = ExOrientation.SideFromAngle(90);
 
     FreeCellReach.Track(scene.World.Accessor, scene.Principal);
 
@@ -372,16 +386,16 @@ public class FreeCellReachTests {
         );
     }
 
-    public static HostBlock NewHost(int angle, int id) {
+    public static HostBlock NewHost(int angle, int id, int reachX = 1) {
       HostBlock host = TestBlocks.Configure(
         new HostBlock(),
         $"test:reachhost-{angle}",
         id,
         ("side", ExOrientation.SideFromAngle(angle))
       );
-      host.Attributes = new JsonObject(
-        new JObject { ["fillerOffsets"] = JArray.Parse(Offsets) }
-      );
+      JArray rows = JArray.Parse(Offsets);
+      rows[0]["reach"]![0]!["x"] = reachX;
+      host.Attributes = new JsonObject(new JObject { ["fillerOffsets"] = rows });
       return host;
     }
 
