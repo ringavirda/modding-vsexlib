@@ -494,7 +494,7 @@ public abstract class BlockEntityMultiblockStructure
         continue;
       }
 
-      if (UnfinishedPart(at) != null) {
+      if (UnfinishedPart(at) != null || UnfinishedReason(at) != null) {
         missing++;
         onMissing?.Invoke(
           new MissingCell(actual, wanted, at, null) { Unfinished = true }
@@ -604,6 +604,13 @@ public abstract class BlockEntityMultiblockStructure
       is { IsComplete: false } part
       ? part
       : null;
+
+  /// <summary>A line naming why the part standing at <paramref name="at"/> is unfinished although every one of its
+  /// construction stages is built; the cell then counts as unsatisfied, with <see cref="MissingCell.Unfinished"/> set.
+  /// Default: null, for a part with nothing left to do.</summary>
+  /// <param name="at">A cell of the structure whose wanted block stands there.</param>
+  /// <returns>The player-facing reason, or null when the part is finished.</returns>
+  protected virtual string? UnfinishedReason(BlockPos at) => null;
 
   /// <summary>The first outward face a connector cell demands that its occupant does not answer, or null.</summary>
   private string? UnopenedFace(
@@ -795,17 +802,20 @@ public abstract class BlockEntityMultiblockStructure
 
     // One line per unfinished part, naming its stage.
     foreach (MissingCell cell in unfinished) {
-      if (UnfinishedPart(cell.At) is not { } part)
-        continue;
-      sb.Append('\n');
-      sb.Append(
-        Lang.Get(
-          ExlibLang.StructureMissingStage,
-          new ItemStack(cell.Actual).GetName(),
-          part.CurrentCompletedStage,
-          part.StageCount
-        )
-      );
+      if (UnfinishedPart(cell.At) is { } part) {
+        sb.Append('\n');
+        sb.Append(
+          Lang.Get(
+            ExlibLang.StructureMissingStage,
+            new ItemStack(cell.Actual).GetName(),
+            part.CurrentCompletedStage,
+            part.StageCount
+          )
+        );
+      } else if (UnfinishedReason(cell.At) is { } reason) {
+        sb.Append('\n');
+        sb.Append(reason);
+      }
     }
 
     // One line per misfaced cell, naming the position.
