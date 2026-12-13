@@ -1,4 +1,5 @@
 #if GAME_GE_1_22
+using System.ComponentModel;
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
@@ -9,6 +10,7 @@ namespace ExpandedLib.DevTools;
 /// <summary>Adds a mod's part to a recording's header. Registered per API with
 /// <see cref="RecordingProviders.Add(ICoreAPI, IRecordingHeaderProvider)"/>; read once at the start of each
 /// recording half, on the main thread.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IRecordingHeaderProvider
 {
   /// <summary>The mod ids whose builds, Harmony patches and JSON patches the header lists. The header lists the
