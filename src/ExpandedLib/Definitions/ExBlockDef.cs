@@ -484,7 +484,8 @@ public sealed class ExBlockDef : IExDef {
   /// <summary>Fills each of <c>sounds.place</c>, <c>break</c>, <c>hit</c> and <c>walk</c> that the def sets
   /// neither plainly nor by type from its <c>blockmaterial</c>, as vanilla's blocks of that material carry them:
   /// Metal, Ceramic, Stone and Ore (no place), Wood, Gravel, Sand and Soil. Another or no material leaves the def
-  /// as it is.</summary>
+  /// as it is. The name <c>Brick</c> given to <see cref="SoundsFromMaterial(string)"/> is laid masonry: the pot's
+  /// place sound, stone's break, hit and walk.</summary>
   public ExBlockDef SoundsFromMaterial() =>
     (string?)_root["blockmaterial"] is { } material
       ? SoundsFromMaterial(material)
@@ -492,8 +493,8 @@ public sealed class ExBlockDef : IExDef {
 
   /// <summary>As <see cref="SoundsFromMaterial()"/>, with the sound set of <paramref name="material"/> in place
   /// of the def's <c>blockmaterial</c>: for a block that mines as one material and is made of another.</summary>
-  /// <param name="material">An <c>EnumBlockMaterial</c> name: Metal, Ceramic, Stone, Ore, Wood, Gravel, Sand or Soil.
-  /// Another name leaves the def as it is.</param>
+  /// <param name="material">An <c>EnumBlockMaterial</c> name: Metal, Ceramic, Stone, Ore, Wood, Gravel, Sand or Soil;
+  /// or Brick, which is no <c>EnumBlockMaterial</c>. Another name leaves the def as it is.</param>
   public ExBlockDef SoundsFromMaterial(string material) =>
     SoundsFromMaterial(material, false);
 
@@ -520,6 +521,12 @@ public sealed class ExBlockDef : IExDef {
           "game:block/ceramicplace",
           "game:block/ceramicbreak",
           "game:block/ceramichit",
+          "game:walk/stone"
+        ),
+        "Brick" => (
+          "game:block/ceramicplace",
+          "game:block/rock-break-pickaxe",
+          "game:block/rock-hit-pickaxe",
           "game:walk/stone"
         ),
         "Stone" or "Ore" => (
@@ -644,6 +651,14 @@ public sealed class ExBlockDef : IExDef {
         "walk/stone",
       ],
       "Ceramic" => ["block/ceramic", "walk/stone", "rock-pickaxe"],
+      "Brick" =>
+      [
+        "block/ceramicplace",
+        "block/rock-",
+        "block/stone",
+        "block/loosestone",
+        "walk/stone",
+      ],
       "Stone" or "Ore" =>
       [
         "block/rock-",
