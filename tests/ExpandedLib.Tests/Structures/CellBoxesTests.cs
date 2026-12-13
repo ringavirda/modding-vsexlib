@@ -875,7 +875,8 @@ public class CellBoxesTests {
 #if GAME_GE_1_22
   // Fails when Compose drops a reach, leaves its boxes in its own cell or loses the control id.
   [Fact]
-  public void Compose_gives_each_reach_a_box_moved_into_the_reached_cell_with_its_id() {
+  public void Compose_gives_each_reach_a_box_moved_into_the_reached_cell_with_its_id()
+  {
     CellBoxes boxes = ReadRow(ReachRow)!;
 
     (Cuboidf[] collision, Cuboidf[] selection) = ControlBoxes.Compose(
@@ -883,7 +884,10 @@ public class CellBoxesTests {
       _ => ControlState.Shown
     );
 
-    ReachBox shaft = Assert.Single(selection.OfType<ReachBox>(), b => b.Id == "shaft");
+    ReachBox shaft = Assert.Single(
+      selection.OfType<ReachBox>(),
+      b => b.Id == "shaft"
+    );
     Assert.Equal(new Vec3i(1, 0, 0), shaft.Reach);
     AssertBox(new Cuboidf(1f, 0f, 0f, 1.5f, 0.5f, 0.5f), shaft);
     Assert.Equal(4, collision.Length);

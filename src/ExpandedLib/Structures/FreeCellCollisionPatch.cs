@@ -13,7 +13,8 @@ namespace ExpandedLib.Structures;
 /// missed: its reach boxes into the cells walked are added to the box list, and a colliding test that found
 /// nothing tries them and answers the carrying cell's block.</summary>
 [HarmonyPatch]
-internal static class FreeCellCollisionPatch {
+internal static class FreeCellCollisionPatch
+{
   [ThreadStatic]
   private static BlockPos? _owner;
 
@@ -61,7 +62,8 @@ internal static class FreeCellCollisionPatch {
     Vec3d pos,
     bool alsoCheckTouch,
     ref Block? __result
-  ) {
+  )
+  {
     if (__result != null || !FreeCellReach.Any)
       return;
     double x1 = entityBoxRel.X1 + pos.X;
@@ -78,10 +80,13 @@ internal static class FreeCellCollisionPatch {
       return;
     var entity = new Cuboidd(x1, y1, z1, x2, y2, z2);
     BlockPos owner = _owner ??= new BlockPos(0, 0, 0, 0);
-    foreach ((int X, int Y, int Z) at in owners) {
+    foreach ((int X, int Y, int Z) at in owners)
+    {
       owner.SetAndCorrectDimension(at.X, at.Y, at.Z);
       Block block = blockAccessor.GetBlock(owner, BlockLayersAccess.MostSolid);
-      foreach (Cuboidf box in block.GetCollisionBoxes(blockAccessor, owner) ?? [])
+      foreach (
+        Cuboidf box in block.GetCollisionBoxes(blockAccessor, owner) ?? []
+      )
         if (
           box is ReachBox
           && (
@@ -89,7 +94,8 @@ internal static class FreeCellCollisionPatch {
               ? entity.IntersectsOrTouches(box, at.X, at.Y, at.Z)
               : entity.Intersects(box, at.X, at.Y, at.Z)
           )
-        ) {
+        )
+        {
           __result = block;
           return;
         }
@@ -113,7 +119,8 @@ internal static class FreeCellCollisionPatch {
     CollisionTester tester,
     IBlockAccessor accessor,
     (int, int, int, int, int, int) before
-  ) {
+  )
+  {
     if (!FreeCellReach.Any || before == RangeOf(tester))
       return;
     BlockPos min = tester.minPos;
@@ -123,7 +130,8 @@ internal static class FreeCellCollisionPatch {
       (max.X, max.Y, max.Z)
     );
     BlockPos owner = _owner ??= new BlockPos(0, 0, 0, 0);
-    foreach ((int X, int Y, int Z) at in owners) {
+    foreach ((int X, int Y, int Z) at in owners)
+    {
       owner.SetAndCorrectDimension(at.X, at.Y, at.Z);
       Block block = accessor.GetBlock(owner, BlockLayersAccess.MostSolid);
       foreach (Cuboidf box in block.GetCollisionBoxes(accessor, owner) ?? [])
@@ -138,27 +146,29 @@ internal static class FreeCellCollisionPatch {
   private static List<(int X, int Y, int Z)> OwnersInto(
     (int X, int Y, int Z) min,
     (int X, int Y, int Z) max
-  ) {
+  )
+  {
     List<(int X, int Y, int Z)> found = _found ??= [];
     found.Clear();
     for (int x = min.X; x <= max.X; x++)
-      for (int y = min.Y; y <= max.Y; y++)
-        for (int z = min.Z; z <= max.Z; z++) {
-          if (FreeCellReach.OwnersAt(x, y, z) is not { } owners)
-            continue;
-          foreach ((int X, int Y, int Z) at in owners)
-            if (
-              (
-                at.X < min.X
-                || at.X > max.X
-                || at.Y < min.Y
-                || at.Y > max.Y
-                || at.Z < min.Z
-                || at.Z > max.Z
-              ) && !found.Contains(at)
-            )
-              found.Add(at);
-        }
+    for (int y = min.Y; y <= max.Y; y++)
+    for (int z = min.Z; z <= max.Z; z++)
+    {
+      if (FreeCellReach.OwnersAt(x, y, z) is not { } owners)
+        continue;
+      foreach ((int X, int Y, int Z) at in owners)
+        if (
+          (
+            at.X < min.X
+            || at.X > max.X
+            || at.Y < min.Y
+            || at.Y > max.Y
+            || at.Z < min.Z
+            || at.Z > max.Z
+          ) && !found.Contains(at)
+        )
+          found.Add(at);
+    }
     return found;
   }
 }

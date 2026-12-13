@@ -13,14 +13,14 @@ namespace ExpandedLib.Structures;
 /// reach hit reports the carrying cell's position, block, box index and id. A selection walk only; the
 /// collide walk is left as it is.</summary>
 [HarmonyPatch]
-internal static class FreeCellRayPatch {
+internal static class FreeCellRayPatch
+{
   private static readonly AccessTools.FieldRef<
     AABBIntersectionTest,
     Block
-  > BlockIntersected = AccessTools.FieldRefAccess<
-    AABBIntersectionTest,
-    Block
-  >("blockIntersected");
+  > BlockIntersected = AccessTools.FieldRefAccess<AABBIntersectionTest, Block>(
+    "blockIntersected"
+  );
 
   // Vanilla's DecorSelectionBox is internal to the API assembly.
   private const string DecorBox = "DecorSelectionBox";
@@ -56,7 +56,8 @@ internal static class FreeCellRayPatch {
     bool testCollide,
     (int X, int Y, int Z) __state,
     ref bool __result
-  ) {
+  )
+  {
     // A moved pos is a decor box's PosAdjust; the hit belongs to another cell.
     if (
       testCollide
@@ -74,7 +75,8 @@ internal static class FreeCellRayPatch {
     AABBIntersectionTest test,
     BlockPos pos,
     ref bool result
-  ) {
+  )
+  {
     IWorldIntersectionSupplier tester = test.bsTester;
     Block fluid = tester.blockAccessor.GetBlock(pos, BlockLayersAccess.Fluid);
     Cuboidf[]? boxes = fluid.SideSolid.Any
@@ -87,8 +89,12 @@ internal static class FreeCellRayPatch {
     bool found = false;
     bool wasDecor = false;
     double best = double.MaxValue;
-    for (int i = 0; i < boxes.Length; i++) {
-      if (boxes[i] is ReachBox || !Hits(test, boxes[i], pos, out BlockFacing face))
+    for (int i = 0; i < boxes.Length; i++)
+    {
+      if (
+        boxes[i] is ReachBox
+        || !Hits(test, boxes[i], pos, out BlockFacing face)
+      )
         continue;
       bool isDecor = boxes[i].GetType().Name == DecorBox;
       double dist = _hit!.SquareDistanceTo(test.ray.origin);
@@ -108,7 +114,8 @@ internal static class FreeCellRayPatch {
     BlockFilter? filter,
     (int X, int Y, int Z)[] owners,
     ref bool result
-  ) {
+  )
+  {
     IWorldIntersectionSupplier tester = test.bsTester;
     double own = result
       ? test.hitPosition.SquareDistanceTo(test.ray.origin)
@@ -117,7 +124,8 @@ internal static class FreeCellRayPatch {
     (int X, int Y, int Z) won = default;
     Block? wonBlock = null;
     BlockPos owner = _owner ??= new BlockPos(0, 0, 0, 0);
-    foreach ((int X, int Y, int Z) at in owners) {
+    foreach ((int X, int Y, int Z) at in owners)
+    {
       owner.SetAndCorrectDimension(at.X, at.Y, at.Z);
       Block block = tester.GetBlock(owner);
       if (filter?.Invoke(owner, block) == false)
@@ -125,7 +133,8 @@ internal static class FreeCellRayPatch {
       Cuboidf[]? boxes = tester.GetBlockIntersectionBoxes(owner);
       if (boxes == null)
         continue;
-      for (int i = 0; i < boxes.Length; i++) {
+      for (int i = 0; i < boxes.Length; i++)
+      {
         if (
           boxes[i] is not ReachBox reach
           || reach.Reach.X != pos.X - at.X
@@ -155,7 +164,8 @@ internal static class FreeCellRayPatch {
     Cuboidf box,
     BlockPos at,
     out BlockFacing face
-  ) {
+  )
+  {
     face = BlockFacing.DOWN;
     Cuboidd world = (_box ??= new Cuboidd())
       .Set(box)
@@ -169,7 +179,8 @@ internal static class FreeCellRayPatch {
     Cuboidf[] boxes,
     int index,
     BlockFacing face
-  ) {
+  )
+  {
     test.hitOnSelectionBox = index;
     test.hitOnSelectionBoxId = (boxes[index] as CuboidfWithId)?.Id;
     test.hitOnBlockFace = face;

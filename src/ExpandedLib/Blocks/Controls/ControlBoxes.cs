@@ -100,7 +100,8 @@ public static class ControlBoxes {
     if (selection.Count == 0 && hidden && !keepEmpty)
       selection.AddRange(BodyBoxes(turned, body));
 #if GAME_GE_1_22
-    foreach (CellReach reach in turned.Reaches ?? []) {
+    foreach (CellReach reach in turned.Reaches ?? [])
+    {
       (Cuboidf[] reachCollision, Cuboidf[] reachSelection) = Compose(
         CellBoxes.Reached(reach),
         state,
@@ -490,7 +491,8 @@ public static class ControlBoxes {
     private sealed class View(CellBoxes boxes, bool keepEmpty) {
       public readonly CellBoxes Boxes = boxes;
       public readonly (Cuboidf[] Collision, Cuboidf[] Selection)? Static =
-        HasStates(boxes) || (boxes.Reaches?.Any(r => HasStates(r.Boxes)) ?? false)
+        HasStates(boxes)
+        || (boxes.Reaches?.Any(r => HasStates(r.Boxes)) ?? false)
           ? null
           : Compose(boxes, _ => ControlState.Shown, keepEmpty);
 
@@ -773,10 +775,7 @@ public static class ControlBoxes {
     void Add(BlockPos owner, CellBoxes turned) {
       foreach (CellReach reach in turned.Reaches ?? [])
         pairs.Add(
-          (
-            owner,
-            owner.AddCopy(reach.Offset.X, reach.Offset.Y, reach.Offset.Z)
-          )
+          (owner, owner.AddCopy(reach.Offset.X, reach.Offset.Y, reach.Offset.Z))
         );
     }
     if (PlacedFor(principal, out _) is { Boxes.Reaches: not null } own)

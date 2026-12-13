@@ -184,8 +184,7 @@ public sealed record CellBoxes(
   internal static CellBoxes Reached(CellReach reach) =>
     reach.Boxes.Collision != null && reach.Boxes.Reaches == null
       ? reach.Boxes
-      : reach.Boxes with
-      {
+      : reach.Boxes with {
         Collision = reach.Boxes.Collision ?? [],
         Reaches = null,
       };
@@ -397,7 +396,10 @@ public sealed record CellBoxes(
       SelectionStages = SelectionStages,
       ParticleStages = ParticleStages,
       Reaches = Reaches
-        ?.Select(r => new CellReach(TurnOffset(r.Offset, turn), r.Boxes.Turned(turn)))
+        ?.Select(r => new CellReach(
+          TurnOffset(r.Offset, turn),
+          r.Boxes.Turned(turn)
+        ))
         .ToArray(),
     };
   }

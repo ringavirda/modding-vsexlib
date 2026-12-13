@@ -76,7 +76,10 @@ public static class FreeCellReach {
   /// <returns>New positions; empty when none reaches it.</returns>
   public static IReadOnlyList<BlockPos> OwnersOf(BlockPos cell) {
     var owners = new List<BlockPos>();
-    foreach ((int X, int Y, int Z) owner in OwnersAt(cell.X, cell.InternalY, cell.Z) ?? [])
+    foreach (
+      (int X, int Y, int Z) owner in OwnersAt(cell.X, cell.InternalY, cell.Z)
+        ?? []
+    )
       owners.Add(
         new BlockPos(
           owner.X,
@@ -97,7 +100,10 @@ public static class FreeCellReach {
   internal static (int X, int Y, int Z)[]? OwnersAt(int x, int y, int z) =>
     OwnersByCell.TryGetValue((x, y, z), out var owners) ? owners : null;
 
-  private static void AddOwner((int X, int Y, int Z) cell, (int X, int Y, int Z) owner) {
+  private static void AddOwner(
+    (int X, int Y, int Z) cell,
+    (int X, int Y, int Z) owner
+  ) {
     if (!OwnersByCell.TryGetValue(cell, out var owners)) {
       OwnersByCell[cell] = [owner];
       Interlocked.Increment(ref _cells);
