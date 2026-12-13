@@ -187,5 +187,68 @@ public class CellSplitAutoTests
     Assert.Equal(0, CellSplitBlocks.Scan(world.World, 1100, 0, 0, chunk));
     Assert.Equal(0, CellSplitBlocks.Scan(world.World, 1100, 0, 0, ChunkOf()));
   }
+
+  private sealed class Bare : Block
+  {
+    public override void OnBlockPlaced(
+      IWorldAccessor world,
+      BlockPos blockPos,
+      ItemStack byItemStack = null!
+    ) { }
+
+    public override Cuboidf[] GetSelectionBoxes(
+      IBlockAccessor blockAccessor,
+      BlockPos pos
+    ) => [new Cuboidf(0f, 0f, 0f, 1f, 2f, 1f)];
+  }
+
+  // Fails when a block whose override of OnBlockPlaced never calls the base is left unindexed.
+  [Fact]
+  public void An_override_without_the_base_call_is_indexed()
+  {
+    using var fixture = Patched();
+    using var world = new TestWorld();
+    BlockPos at = new(31500, 5, 0);
+    Block bare = Made(new Bare(), "test:bare", 88);
+    world.Register(bare);
+
+    Place(world, bare, at);
+
+    Assert.Equal([at], FreeCellReach.OwnersOf(at.UpCopy()));
+    bare.OnBlockRemoved(world.World, at);
+    FreeCellReach.Forget(at);
+  }
+
+  // Fails when the game's accessors that exchange a block are not found, or an exchanged block is not
+  // indexed.
+  [Fact]
+  public void An_exchanged_block_is_indexed()
+  {
+    using var world = new TestWorld();
+    BlockPos at = new(31600, 5, 0);
+    Block capped = Made(new Capped(), "test:capped", 89);
+    world.Register(capped);
+    world.Accessor.SetBlock(capped.BlockId, at);
+    System.Reflection.Assembly.Load("VintagestoryLib");
+
+    Assert.NotEmpty(FreeCellReachPatch.Exchanged.Accessors());
+    FreeCellReachPatch.Exchanged.Postfix(world.Accessor, [capped.BlockId, at]);
+
+    Assert.Equal([at], FreeCellReach.OwnersOf(at.UpCopy()));
+    FreeCellReach.Forget(at);
+  }
+
+  // Fails when a chunk whose block data holds none of the judged ids is read cell by cell.
+  [Fact]
+  public void A_chunk_whose_data_lacks_the_ids_is_not_read()
+  {
+    using var world = new TestWorld();
+    Block capped = Made(new Capped(), "test:capped", 90);
+    world.Register(capped);
+    IWorldChunk chunk = ChunkOf((0, capped.BlockId));
+    chunk.Data.ContainsBlock(Arg.Any<int>()).Returns(false);
+
+    Assert.Equal(0, CellSplitBlocks.Scan(world.World, 1200, 0, 0, chunk));
+  }
 }
 #endif
