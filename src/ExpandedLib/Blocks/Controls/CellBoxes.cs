@@ -302,12 +302,10 @@ public sealed record CellBoxes(
     };
   }
 
-  /// <summary>Writes the box keys into <paramref name="row"/> in the keys <see cref="Read"/> takes: a
-  /// single collision box as <c>collisionBox</c>, several or none as <c>collisionBoxes</c>; no key for a
-  /// null collision, selection or particle collision, an empty controls, doors or reaches list, or a door's
-  /// null <see cref="DoorLeaf.Within"/>. Each reach is written as its offset and its cell's keys, a null
-  /// collision as an empty <c>collisionBoxes</c>. A box that does
-  /// not stand at every stage carries <c>stage</c> and <c>until</c>, each only when it is not the default.</summary>
+  /// <summary>Writes the box keys into <paramref name="row"/> in the keys <see cref="Read"/> takes: one
+  /// collision box as <c>collisionBox</c>, several or none as <c>collisionBoxes</c>, no key for a null or
+  /// empty member, a <c>reach</c> entry per reach with its offset, and <c>stage</c> and <c>until</c> on a box
+  /// that does not stand at every stage.</summary>
   public void WriteTo(JObject row) {
     if (Collision is { Length: 1 })
       row["collisionBox"] = Spanned(Collision[0], CollisionStages, 0);

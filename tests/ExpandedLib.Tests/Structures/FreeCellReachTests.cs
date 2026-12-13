@@ -276,7 +276,7 @@ public class FreeCellReachTests
   public void A_principal_turned_under_the_same_block_is_indexed_again()
   {
     using var scene = new Scene(new BlockPos(21050, 5, 100));
-    scene.Host.Variant["side"] = ExOrientation.SideFromAngle(90);
+    scene.Host.Turn = 90;
 
     FreeCellReach.Track(scene.World.Accessor, scene.Principal);
 
@@ -479,7 +479,10 @@ public class FreeCellReachTests
 
     public JsonObject? FillerOffsets => Attributes?["fillerOffsets"];
 
-    public int StructureAngle => ExOrientation.AngleFromSide(Variant?["side"]);
+    public int? Turn;
+
+    public int StructureAngle =>
+      Turn ?? ExOrientation.AngleFromSide(Variant?["side"]);
 
     public bool OnFillerInteractStart(
       IWorldAccessor world,

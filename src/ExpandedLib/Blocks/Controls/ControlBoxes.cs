@@ -20,10 +20,9 @@ public static class ControlBoxes {
 
   /// <summary>
   /// The collision and selection boxes of one cell for the given control states: door leaves, control boxes,
-  /// then the body: with no <see cref="CellBoxes.Selection"/> one box over the collision when the cell has no
-  /// leaves or controls, else one per collision box. A Hidden control drops its box. On 1.22 they carry their id,
-  /// and each <see cref="CellBoxes.Reaches"/> entry, composed the same way as a cell of its own, follows the
-  /// cell's own boxes as <see cref="ReachBox"/>es moved by its offset.
+  /// then the body, which is one box over the collision when the cell has no leaves or controls and no
+  /// Selection, else one per collision box. A Hidden control drops its box. On 1.22 they carry their id, and
+  /// each <see cref="CellBoxes.Reaches"/> entry follows as <see cref="ReachBox"/>es moved by its offset.
   /// </summary>
   /// <remarks>A door whose <see cref="DoorLeaf.Within"/> is not Shown drops its leaves.</remarks>
   /// <param name="turned">The cell's boxes already turned into the placed orientation. When the cell has a
