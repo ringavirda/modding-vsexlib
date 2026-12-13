@@ -121,6 +121,42 @@ public class ConstructedAnimatorWarmTests {
     Assert.Equal(1, ConstructedAnimator.CachedMeshes(twin.Twin.Api));
   }
 
+  // Fails when the warm tick tesselates a queued key without rechecking the cache: a key a sibling or a stage click built is built again and its mesh replaced.
+  [Fact]
+  public void Two_entities_warming_together_build_one_mesh_per_key() {
+    var world = new TestWorld();
+    using TestWorld _ = world;
+    world.RegisterClass("test-stagewarm", typeof(WarmEntity));
+    world.RegisterClass("Animatable", typeof(BEBehaviorAnimatable));
+    world.LoadAssets(Fixture);
+    world.ClientAssets(
+      "stagewarm",
+      Path.Combine(Fixture, "assets", "stagewarm")
+    );
+    world.ClientTesselates = true;
+    Block block = world.World.GetBlock(new AssetLocation("stagewarm:stand"));
+    BlockPos there = new(4, 64, 0);
+    world.Accessor.SetBlock(block.BlockId, Here, new ItemStack(block));
+    world.Accessor.SetBlock(block.BlockId, there, new ItemStack(block));
+    ClientTwin[] twins = ClientTwin.Stand(
+      world,
+      world.GetBlockEntity(Here)!,
+      world.GetBlockEntity(there)!
+    );
+    int stages =
+      twins[0].Twin.GetBehavior<ExRightClickConstructable>().StageCount + 1;
+    foreach (ClientTwin twin in twins)
+      ((WarmEntity)twin.Twin).Animator.WarmStages(stages);
+
+    Pay(world, twins[0], 1);
+    var before = Cache(twins[0]).ToDictionary(p => p.Key, p => p.Value.Mesh);
+    twins[0].Frames(Tick, 3);
+
+    Assert.Equal(stages, ConstructedAnimator.CachedMeshes(twins[0].Twin.Api));
+    foreach (var (key, mesh) in before)
+      Assert.Same(mesh, Cache(twins[0])[key].Mesh);
+  }
+
   private sealed class WarmEntity : BlockEntity {
     public ConstructedAnimator Animator { get; private set; } = null!;
 

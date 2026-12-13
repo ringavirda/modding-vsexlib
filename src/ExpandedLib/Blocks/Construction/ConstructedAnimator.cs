@@ -346,10 +346,6 @@ public sealed class ConstructedAnimator {
       || _animatable.animUtil.OnAfterTesselate != null
     )
       return;
-    Shape? parsed = Shape.TryGet(capi, ShapePath());
-    if (parsed == null)
-      return;
-
     var cache = MeshCache(capi);
     string[]? hidden = _hideElements?.Invoke();
     var queue = new Queue<(string Key, string[]? Elements)>();
@@ -368,12 +364,18 @@ public sealed class ConstructedAnimator {
     }
     if (queue.Count == 0)
       return;
+    Shape? parsed = Shape.TryGet(capi, ShapePath());
+    if (parsed == null)
+      return;
 
     int perTick = Math.Max(1, stagesPerTick);
     _warmListener = capi.Event.RegisterGameTickListener(
       _ => {
-        for (int i = 0; i < perTick && queue.Count > 0; i++) {
+        for (int i = 0; i < perTick && queue.Count > 0;) {
           var (key, elements) = queue.Dequeue();
+          if (cache.ContainsKey(key))
+            continue;
+          i++;
           MeshData mesh = Tesselate(
             _animatable.animUtil,
             elements,
