@@ -53,6 +53,7 @@ public abstract class BlockEntityMachineTool
   private readonly HostMembership _membership;
   private bool _running;
   private bool _cutting;
+  private bool _driven;
   private readonly Dictionary<string, long> _holds = [];
   private string? _piece;
   private string? _step;
@@ -143,6 +144,7 @@ public abstract class BlockEntityMachineTool
     state
       .Bool("toolRunning", () => _running, v => _running = v)
       .Bool("toolCutting", () => _cutting, v => _cutting = v)
+      .Bool("toolDriven", () => _driven, v => _driven = v)
       .String("toolPiece", () => _piece, v => _piece = v)
       .String("toolStep", () => _step, v => _step = v)
       .String("toolFixture", () => _fixture, v => _fixture = v)
@@ -158,6 +160,11 @@ public abstract class BlockEntityMachineTool
     if (Api is { Side: EnumAppSide.Client } && was != _cutting)
       OnCuttingChanged(_cutting);
   }
+
+  /// <summary>The spindle's turn in radians, 0 to 2 pi, about the kind's spindle line in the block frame, positive by the
+  /// right hand about the line's axis. Null lets the renderer turn the piece at <see cref="MachineSpindle.DegreesPerSecond"/>
+  /// while the machine cuts. Client side; read each frame.</summary>
+  protected internal virtual float? SpindleAngleRad => null;
 
   /// <summary>Called on the client when <see cref="IsCutting"/> flips, with its new value.</summary>
   /// <param name="cutting">Whether the machine is now cutting.</param>
@@ -229,14 +236,15 @@ public abstract class BlockEntityMachineTool
     );
   }
 
-  /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block, and leaves the block's own
-  /// mesh to be drawn. The piece after a cut is drawn at the anchor of the step whose job yields it. Adds nothing when
-  /// the work slot is empty, no anchor applies or the kind declares a spindle, whose piece a block-entity renderer draws.</summary>
-  /// <returns>Always false.</returns>
+  /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block. The piece after a cut is
+  /// drawn at the anchor of the step whose job yields it. Adds nothing when the work slot
+  /// is empty, no anchor applies or the kind declares a spindle, whose piece a block-entity renderer draws.</summary>
+  /// <returns>The behaviours' answer: true leaves the block's own mesh out of the chunk while an animator draws it.</returns>
   public override bool OnTesselation(
     ITerrainMeshPool mesher,
     ITesselatorAPI tesselator
   ) {
+    bool skip = base.OnTesselation(mesher, tesselator);
     if (
       Api is ICoreClientAPI capi
       && MachineToolRenderer.DrawsInChunk(Kind)
@@ -259,7 +267,7 @@ public abstract class BlockEntityMachineTool
         )
       );
     }
-    return false;
+    return skip;
   }
 
   private MachineAnchor? MountAnchor(ItemStack piece) {
@@ -475,6 +483,13 @@ public abstract class BlockEntityMachineTool
   private void OnCutTick(float dt) {
     if (Kind is not { } kind)
       return;
+    if (Inventory[WorkSlot].Empty) {
+      bool driven = ReadDrive().SpeedRadS != 0f;
+      if (driven != _driven) {
+        _driven = driven;
+        MarkDirty();
+      }
+    }
     if (kind.Feed == MachineFeed.Held) {
       DropLapsedHolds();
       if (_holds.Count == 0) {
@@ -640,12 +655,21 @@ public abstract class BlockEntityMachineTool
       ?? kindCode;
   }
 
-  /// <summary>The block-info line for the mounted piece: the step and its percent, why the machine will not cut it, or where it is worked.</summary>
-  /// <returns>The line, or null when the work slot is empty or the block names no kind.</returns>
+  /// <summary>The block-info line for the mounted piece: the step and its percent, why the machine will not cut it, or where it is worked.
+  /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
+  /// when none is fitted, and the feed control held on a held kind.</summary>
+  /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands.</returns>
   public string? InfoLine() {
-    ItemStack? held = Inventory[WorkSlot].Itemstack;
-    if (held is null || Kind is not { } kind)
+    if (Kind is not { } kind)
       return null;
+    ItemStack? held = Inventory[WorkSlot].Itemstack;
+    if (held is null)
+      return WaitsFor() is { } wants
+        ? Lang.Get(
+          "exlib:machine-tool-info-empty",
+          string.Join(", ", wants.Select(want => Lang.Get(want)))
+        )
+        : null;
 
     (MachiningJob? job, MachineKindStep? step) = CurrentJob();
     if (job is null || step is null) {
@@ -686,6 +710,20 @@ public abstract class BlockEntityMachineTool
         (int)(Progress * 100d)
       ),
     };
+  }
+
+  /// <summary>What the machine waits for while its work slot is empty and its drive turned at the last cut tick.</summary>
+  /// <returns>The lang keys of a piece, of a tool when none is fitted and of the feed control held on a held kind, in
+  /// that order; null when the work slot holds a piece, the drive stands or the block names no kind.</returns>
+  internal IReadOnlyList<string>? WaitsFor() {
+    if (!_driven || !Inventory[WorkSlot].Empty || Kind is not { } kind)
+      return null;
+    List<string> wants = ["exlib:machine-tool-wait-piece"];
+    if (Inventory[ToolSlot].Empty)
+      wants.Add("exlib:machine-tool-wait-tool");
+    if (kind.Feed == MachineFeed.Held)
+      wants.Add("exlib:machine-tool-wait-hold");
+    return wants;
   }
 
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
