@@ -4,6 +4,8 @@
   "structure-missing-stage": "  {0}: stage {1} of {2}",
   "structure-misfacing-header": "Structure incomplete! Turn these to face outward:",
   "structure-misfacing-line": "  {0} at {1} must open to the {2}",
+  "structure-turned-header": "Structure incomplete! Turn these:",
+  "structure-turned-line": "  {0} at {1} must be turned to face the {2}",
   "multiblock-incomplete": "Structure is not complete. {0} blocks are missing or incorrect.",
   "multiblock-complete": "Structure is complete!",
   "ingameerror-construction-onematerial": "Build this stage from one material: {0} or {1}, not both.",
