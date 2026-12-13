@@ -60,6 +60,8 @@ public abstract class BlockEntityMachineStation : BlockEntityContainer {
   public override void Initialize(ICoreAPI api) {
     base.Initialize(api);
     Inventory.LateInitialize($"{InventoryClassName}-{Pos}", api);
+    if (api.Side == EnumAppSide.Server)
+      Inventory.SlotModified += _ => MarkDirty();
   }
 
   #region Declared state
