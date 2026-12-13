@@ -64,10 +64,15 @@ public class ExlibParitySetupTests : IDisposable
 
   // Fails when the enumeration skips tests/live/setups/parity or drops a case.
   [Fact]
-  public void The_parity_folder_yields_its_three_cases()
+  public void The_parity_folder_yields_its_four_cases()
   {
     Assert.Equal(
-      ["parity-drain-250", "parity-drain-tick", "parity-wait-slice"],
+      [
+        "parity-drain-250",
+        "parity-drain-tick",
+        "parity-grade-stack",
+        "parity-wait-slice",
+      ],
       Rows().Select(r => ((SetupCaseRow)r[0]).Setup).Distinct().Order()
     );
   }

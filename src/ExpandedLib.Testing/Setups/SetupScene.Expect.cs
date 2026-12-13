@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Scenarios;
 using ExpandedLib.Structures;
 using Newtonsoft.Json;
@@ -126,6 +127,14 @@ public sealed partial class SetupScene
       SetupSlotExpect.Mismatch(body, Player.StackInSlot(slot)) is { } mismatch
     )
       throw Fail(step.Path, $"hotbar slot {slot} {mismatch}.");
+    if (
+      SetupSlotExpect.GradeMismatch(
+        body,
+        Grades.Of(Player.StackInSlot(slot))
+      ) is
+      { } grade
+    )
+      throw Fail(step.Path, $"hotbar slot {slot} {grade}.");
   }
 
   private void SameExpect(SetupStep step)
