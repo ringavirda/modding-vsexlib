@@ -171,8 +171,9 @@ public sealed class DrawnCell
   /// <param name="world">The world holding the cell, with its entity initialised.</param>
   /// <param name="pos">The cell.</param>
   /// <returns>What the chunk tesselator keeps for the cell.</returns>
-  /// <exception cref="InvalidOperationException"><see cref="TestWorld.ClientTesselates"/> is off, or
-  /// the first shape read finds no game install.</exception>
+  /// <exception cref="InvalidOperationException"><see cref="TestWorld.ClientTesselates"/> is off, the
+  /// first shape read finds no game install, or the draw asked a block or item for a texture key it
+  /// does not declare (a block or item declaring no textures is not checked).</exception>
   /// <exception cref="RetryTesselationException">The entity's <c>OnTesselation</c> throws it, or pools
   /// a face whose texture is not on the block atlas.</exception>
   public static DrawnCell Of(TestWorld world, BlockPos pos)
@@ -200,6 +201,7 @@ public sealed class DrawnCell
     RequireSwitch(world);
     DrawTesselator tess = world.DrawTesselator;
     tess.Textures.Clear();
+    tess.Undeclared.Clear();
     var pool = new RecordingMeshPool();
     bool skips = false;
     Exception? threw = null;
@@ -234,6 +236,11 @@ public sealed class DrawnCell
         blockMeshThrew = e;
       }
     }
+    if (tess.Undeclared.Count > 0)
+      throw new InvalidOperationException(
+        "A draw asked a collectible for texture keys it does not declare, which the game draws white: "
+          + string.Join("; ", tess.Undeclared.Distinct())
+      );
     var footprint = new List<BlockPos> { new(0, 0, 0, pos.dimension) };
     footprint.AddRange(
       BlockLaws
