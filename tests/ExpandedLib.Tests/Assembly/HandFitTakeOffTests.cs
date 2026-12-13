@@ -230,6 +230,19 @@ public class HandFitTakeOffTests {
     Assert.Equal(1, scene.Record.Joint?.StackSize);
   }
 
+  // Fails when a creative fit take-off gives no part, or gives the fasteners recorded with it.
+  [Fact]
+  public void A_creative_fit_take_off_gives_the_part_and_no_fastener() {
+    var scene = TakeOffScene.Fitted(creative: true);
+    int shafts = scene.Carried(scene.Shaft);
+    int bolts = scene.Carried(scene.Bolt);
+
+    Assert.Null(scene.TakeOff());
+
+    Assert.Equal(shafts + 1, scene.Carried(scene.Shaft));
+    Assert.Equal(bolts, scene.Carried(scene.Bolt));
+  }
+
   // Fails when FitLine drops its refusal argument: the line then ends with the cost clause.
   [Fact]
   public void The_fit_line_ends_with_the_refusal() {
