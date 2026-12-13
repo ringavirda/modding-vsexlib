@@ -283,16 +283,16 @@ public class HandAssemblyFixedTests {
     scene.AssertStillFixed(Cell, fixedFlag: false);
   }
 
-  // Fails when creative takes the piece and fasteners back, or wears the tool.
+  // Fails when creative gives no piece, gives a fastener, or wears the tool.
   [Fact]
-  public void In_creative_a_take_off_returns_nothing() {
+  public void In_creative_a_take_off_returns_the_piece_and_no_fastener() {
     var scene = TwoPieces();
     scene.Player.GameMode = EnumGameMode.Creative;
 
     Assert.Null(scene.TakeOff(Cell));
 
     Assert.Equal(8, scene.Carried);
-    Assert.Equal(0, scene.Pieces);
+    Assert.Equal(1, scene.Pieces);
     Assert.Equal(0, scene.World.GetBlock(Cell).Id);
     Assert.Equal(
       100,
@@ -436,7 +436,7 @@ public class HandAssemblyFixedTests {
     Assert.Null(scene.TakeOff(North));
 
     Assert.Equal(10, scene.Carried);
-    Assert.Equal(1, scene.Pieces);
+    Assert.Equal(2, scene.Pieces);
   }
 
   #endregion
