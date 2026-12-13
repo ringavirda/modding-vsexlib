@@ -73,8 +73,7 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     ItemStack itemstack,
     int durability,
     ref EnumHandling bhHandling
-  )
-  {
+  ) {
     if (Scaling(itemstack) is not { } step)
       return durability;
     bhHandling = EnumHandling.Handled;
@@ -86,8 +85,7 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     ItemStack itemstack,
     int remainingDurability,
     ref EnumHandling bhHandling
-  )
-  {
+  ) {
     if (!Wears || Grades.StepOf(itemstack) == null)
       return remainingDurability;
     int max = collObj.GetMaxDurability(itemstack);
@@ -110,8 +108,7 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
   public override float GetMiningSpeedModifier(
     ItemStack itemstack,
     ref EnumHandling bhHandling
-  )
-  {
+  ) {
     if (collObj is ItemWearable || Scaling(itemstack) is not { } step)
       return 1f;
     bhHandling = EnumHandling.Handled;
@@ -123,8 +120,7 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     ItemStack itemstack,
     float attackPower,
     ref EnumHandling bhHandling
-  )
-  {
+  ) {
     if (collObj is ItemWearable || Scaling(itemstack) is not { } step)
       return attackPower;
     bhHandling = EnumHandling.Handled;

@@ -67,14 +67,16 @@ public sealed class ProcessText {
   /// <summary>The edges that take <paramref name="code"/> in or make it, in <see cref="Edges"/> order.</summary>
   /// <param name="code">Full collectible code, compared ignoring case.</param>
   public IReadOnlyList<ProcessEdge> EdgesFor(string code) =>
-    [.. Edges.Where(e => Same(e.Input, code) || Same(e.Output, code))];
+    [
+      .. Edges.Where(e =>
+        Same(e.Input, code) || Same(e.Output, code)
+      ),
+    ];
 
   /// <summary>Whether a data edge or a progress reader names <paramref name="collectible"/>.</summary>
   public bool Names(CollectibleObject collectible) =>
-    (
-      collectible.Code != null
-      && EdgesFor(collectible.Code.ToString()).Count > 0
-    ) || _readers.Any(r => r.Claims(collectible));
+    (collectible.Code != null && EdgesFor(collectible.Code.ToString()).Count > 0)
+    || _readers.Any(r => r.Claims(collectible));
 
   /// <summary>The progress of <paramref name="stack"/>, or null when no reader knows it as part worked.</summary>
   public ProgressState? ProgressOf(ItemStack stack) {
@@ -157,8 +159,7 @@ public sealed class ProcessText {
       return null;
     List<string> parts =
     [
-      .. routes.Select(r =>
-      {
+      .. routes.Select(r => {
         string phrase = Phrase(words, r.Edge);
         foreach (ProcessEdge hand in r.Hand)
           phrase = words.Say(
@@ -230,7 +231,12 @@ public sealed class ProcessText {
     [
       words.Say(
         ExlibLang.ProgressUnfinished,
-        [Lower(output), state.Done, state.Total, words.Say(state.UnitKey, [])]
+        [
+          Lower(output),
+          state.Done,
+          state.Total,
+          words.Say(state.UnitKey, []),
+        ]
       ),
       next,
     ];
@@ -253,9 +259,7 @@ public sealed class ProcessText {
     if (name.Length == 0 || ProperNouns.Contains(name))
       return name;
     string first = name.Split(' ')[0];
-    return ProperNouns.Contains(first)
-      ? name
-      : char.ToLowerInvariant(name[0]) + name[1..];
+    return ProperNouns.Contains(first) ? name : char.ToLowerInvariant(name[0]) + name[1..];
   }
 
   private static bool Same(string a, string b) =>

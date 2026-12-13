@@ -58,8 +58,7 @@ public sealed class MachiningJobTextSource(
           ProcessText.StationKey(hand.Machine),
           true,
           craft.Sequence(hand.Machine, hand.Recipe) is { } sequence
-            ?
-            [
+            ? [
               new ProcessDetail(
                 ExlibLang.ProcesstextSteps,
                 sequence.Steps.Length.ToString()

@@ -19,8 +19,7 @@ public sealed record ProcessWords(
       code => {
         var location = new AssetLocation(code);
         CollectibleObject? found =
-          (CollectibleObject?)world.GetItem(location)
-          ?? world.GetBlock(location);
+          (CollectibleObject?)world.GetItem(location) ?? world.GetBlock(location);
         return found == null ? code : new ItemStack(found).GetName();
       },
       stack => stack.GetName()
