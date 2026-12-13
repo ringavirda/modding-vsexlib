@@ -45,11 +45,14 @@ internal sealed record Lay(Vec3d[] Axes, double[] Lo, double[] Hi) {
     return oriented && WorkingEndIsLow(lay, box, tip) ? lay.FlipLongest() : lay;
   }
 
-  internal Lay FlipLongest() =>
+  internal Lay FlipLongest() => Flip(0);
+
+  /// <summary>The lay with axis <paramref name="k"/> pointing the other way over the same box.</summary>
+  internal Lay Flip(int k) =>
     new(
-      [new Vec3d(-Axes[0].X, -Axes[0].Y, -Axes[0].Z), Axes[1], Axes[2]],
-      [-Hi[0], Lo[1], Lo[2]],
-      [-Lo[0], Hi[1], Hi[2]]
+      [.. Axes.Select((a, i) => i == k ? new Vec3d(-a.X, -a.Y, -a.Z) : a)],
+      [.. Lo.Select((lo, i) => i == k ? -Hi[i] : lo)],
+      [.. Hi.Select((hi, i) => i == k ? -Lo[i] : hi)]
     );
 
   private static bool WorkingEndIsLow(Lay lay, ViewBox box, string? tip) {
