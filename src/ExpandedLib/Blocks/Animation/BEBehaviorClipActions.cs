@@ -209,9 +209,9 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
   private static string GroupOf(ClipAction? action, string clip) =>
     action?.State is { } state ? "state:" + state : "clip:" + clip;
 
-  /// <summary>Poses the animator the utility holds now, as a frame of no time would: on a rebuilt
-  /// animator a framed clip reads its target and a play clip its last frame before the next frame
-  /// draws.</summary>
+  /// <summary>Poses the animator the utility holds now, as a frame of no time would: on a first
+  /// animator, or one for a new block, a framed clip reads its target and a play clip its last frame;
+  /// on a rebuild for the same block every clip goes on from the frame it had.</summary>
   internal void PoseNow(ICoreClientAPI capi) => Pose(capi, 0f);
 
   private void Step(ICoreClientAPI capi, float dt) {
@@ -221,18 +221,21 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
 
   private void Pose(ICoreClientAPI capi, float dt) {
     Block block = Blockentity.Block;
-    if (!_claimed && _builtFor != block)
+    bool moved = _builtFor != block;
+    if (!_claimed && moved)
       Build(capi, block);
     if (animUtil.animator is not { } animator)
       return;
 
     bool fresh = !ReferenceEquals(animator, _posed);
+    // A rebuild for the same block goes on from the frames it had; a first build or a new block shows its targets.
+    bool snap = fresh && (_posed == null || moved);
     _posed = animator;
-    if (fresh) {
+    if (snap) {
       _frames.Clear();
       _shown.Clear();
     }
-    if (_claimed && (fresh || _builtFor != block)) {
+    if (_claimed && (fresh || moved)) {
       _builtFor = block;
       Resolve(
         capi,
@@ -248,11 +251,11 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
     }
     _pending.Clear();
     foreach ((string group, (string clip, ClipPose pose)) in _active.ToArray())
-      Drive(animator, group, clip, pose, dt, fresh);
+      Drive(animator, group, clip, pose, dt, snap);
     foreach ((string clip, float fraction) in _targets.ToArray()) {
       _resolved.TryGetValue(clip, out ClipAction? action);
       if (action == null || action.Pose == ClipPose.Frame)
-        Move(animator, clip, action, fraction, dt, fresh);
+        Move(animator, clip, action, fraction, dt, snap);
     }
   }
 
@@ -279,7 +282,7 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
     string clip,
     ClipPose pose,
     float dt,
-    bool fresh
+    bool snap
   ) {
     _resolved.TryGetValue(clip, out ClipAction? action);
     if (action != null && action.Pose != pose)
@@ -307,7 +310,7 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
       }
     }
     if (pose == ClipPose.Play)
-      Move(animator, clip, action, 1f, dt, fresh);
+      Move(animator, clip, action, 1f, dt, snap);
     else
       Spin(animator, clip, action);
   }
