@@ -1163,3 +1163,52 @@ static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.IncandescenceColor(floa
 ExpandedLib.Industry.MechanicalPower.MpRingTrace
 static ExpandedLib.Industry.MechanicalPower.MpRingTrace.Jams(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, ExpandedLib.Networks.INetworkMember! member, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>! links, System.Collections.Generic.IEnumerable<Vintagestory.API.MathTools.BlockPos!>! others, System.Func<Vintagestory.API.MathTools.BlockPos!, System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!>! linksAt) -> bool
 static ExpandedLib.Industry.Heat.HeatBalanceHud.AppendLedger(Vintagestory.API.Common.Block? block, System.Text.StringBuilder! sb, in ExpandedLib.Industry.Heat.HeatBalance hb, float internalTemp, float thresholdTemp, in ExpandedLib.Industry.Heat.HeatBalanceLedgerKeys keys, System.Func<float, string!>! temp) -> void
+ExpandedLib.Industry.Metals.CollectibleBehaviorGrade
+ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.CollectibleBehaviorGrade(Vintagestory.API.Common.CollectibleObject! collObj) -> void
+ExpandedLib.Industry.Metals.GradeLadder
+ExpandedLib.Industry.Metals.GradeLadder.Code.get -> string!
+ExpandedLib.Industry.Metals.GradeLadder.Code.init -> void
+ExpandedLib.Industry.Metals.GradeLadder.GradeLadder(string! Code, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Metals.GradeStep!>! Steps, System.Collections.Generic.IReadOnlyList<string!>! Members) -> void
+ExpandedLib.Industry.Metals.GradeLadder.Members.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Industry.Metals.GradeLadder.Members.init -> void
+ExpandedLib.Industry.Metals.GradeLadder.Step(int grade) -> ExpandedLib.Industry.Metals.GradeStep!
+ExpandedLib.Industry.Metals.GradeLadder.Steps.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Metals.GradeStep!>!
+ExpandedLib.Industry.Metals.GradeLadder.Steps.init -> void
+ExpandedLib.Industry.Metals.GradeLadder.Top.get -> int
+ExpandedLib.Industry.Metals.GradeLadders
+ExpandedLib.Industry.Metals.GradeLadders.All.get -> System.Collections.Generic.IReadOnlyCollection<ExpandedLib.Industry.Metals.GradeLadder!>!
+ExpandedLib.Industry.Metals.GradeLadders.Clear() -> void
+ExpandedLib.Industry.Metals.GradeLadders.For(Vintagestory.API.Common.CollectibleObject? collectible) -> ExpandedLib.Industry.Metals.GradeLadder?
+ExpandedLib.Industry.Metals.GradeLadders.GradeLadders() -> void
+ExpandedLib.Industry.Metals.GradeLadders.Register(ExpandedLib.Industry.Metals.GradeLadder! ladder) -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Industry.Metals.GradeLadders.Resolve(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.CollectibleObject?>! collectibles) -> System.Collections.Generic.List<string!>!
+ExpandedLib.Industry.Metals.GradeStep
+ExpandedLib.Industry.Metals.GradeStep.Attack.get -> float
+ExpandedLib.Industry.Metals.GradeStep.Attack.init -> void
+ExpandedLib.Industry.Metals.GradeStep.Durability.get -> float
+ExpandedLib.Industry.Metals.GradeStep.Durability.init -> void
+ExpandedLib.Industry.Metals.GradeStep.Grade.get -> int
+ExpandedLib.Industry.Metals.GradeStep.Grade.init -> void
+ExpandedLib.Industry.Metals.GradeStep.GradeStep(int Grade, string! Name, float Durability, float Speed, float Attack) -> void
+ExpandedLib.Industry.Metals.GradeStep.Name.get -> string!
+ExpandedLib.Industry.Metals.GradeStep.Name.init -> void
+ExpandedLib.Industry.Metals.GradeStep.Speed.get -> float
+ExpandedLib.Industry.Metals.GradeStep.Speed.init -> void
+ExpandedLib.Industry.Metals.Grades
+const ExpandedLib.Industry.Metals.Grades.Attribute = "grade" -> string!
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetAttackPower(Vintagestory.API.Common.ItemStack! itemstack, float attackPower, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetHeldItemInfo(Vintagestory.API.Common.ItemSlot! inSlot, System.Text.StringBuilder! dsc, Vintagestory.API.Common.IWorldAccessor! world, bool withDebugInfo) -> void
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMaxDurability(Vintagestory.API.Common.ItemStack! itemstack, int durability, ref Vintagestory.API.Common.EnumHandling bhHandling) -> int
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMiningSpeed(Vintagestory.API.Common.ItemStack! itemstack, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.Block! block, Vintagestory.API.Common.IPlayer! forPlayer, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMiningSpeedModifier(Vintagestory.API.Common.ItemStack! itemstack, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetRemainingDurability(Vintagestory.API.Common.ItemStack! itemstack, int remainingDurability, ref Vintagestory.API.Common.EnumHandling bhHandling) -> int
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.OnCreatedByCrafting(Vintagestory.API.Common.ItemSlot![]! allInputSlots, Vintagestory.API.Common.ItemSlot! outputSlot, Vintagestory.API.Common.IRecipeBase! byRecipe, ref Vintagestory.API.Common.EnumHandling bhHandling) -> void
+static ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.Attach(Vintagestory.API.Common.ICoreAPI! api) -> int
+static ExpandedLib.Industry.Metals.GradeLadders.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
+static ExpandedLib.Industry.Metals.GradeLadders.Shared.get -> ExpandedLib.Industry.Metals.GradeLadders!
+static ExpandedLib.Industry.Metals.Grades.Carry(Vintagestory.API.Common.ItemStack? from, Vintagestory.API.Common.ItemStack! to) -> void
+static ExpandedLib.Industry.Metals.Grades.Lowest(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.ItemStack?>! stacks) -> int
+static ExpandedLib.Industry.Metals.Grades.Of(Vintagestory.API.Common.ItemStack? stack) -> int
+static ExpandedLib.Industry.Metals.Grades.Raise(Vintagestory.API.Common.ItemStack! stack) -> void
+static ExpandedLib.Industry.Metals.Grades.Set(Vintagestory.API.Common.ItemStack! stack, int grade) -> void
+static ExpandedLib.Industry.Metals.Grades.StepOf(Vintagestory.API.Common.ItemStack? stack) -> ExpandedLib.Industry.Metals.GradeStep?

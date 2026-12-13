@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Scenarios;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
@@ -86,6 +87,16 @@ public sealed partial class SetupScene
       stack.Collectible.SetTemperature(World.World, stack, (float)temperature);
     if (body["durability"] is { } durability)
       stack.Attributes.SetInt("durability", WholeOf(durability, where));
+    if (body["grade"] is { } grade)
+    {
+      int wanted = WholeOf(grade, where);
+      Grades.Set(stack, wanted);
+      if (Grades.Of(stack) != wanted)
+        throw Fail(
+          where,
+          $"{stack.Collectible.Code} has no grade {wanted} on its ladder."
+        );
+    }
     if (body["content"] is { } content)
     {
       if (stack.Collectible is BlockLiquidContainerBase vessel)
