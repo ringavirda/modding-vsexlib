@@ -22,11 +22,15 @@ internal static class CollectibleViews {
   internal static void ResetForWorld() => Boxes.Clear();
 
   /// <summary>The drawn box of <paramref name="collectible"/>, in voxels; null for a texture-only item, a
-  /// shape that does not load, or a shape with no drawn face.</summary>
+  /// shape that does not load, or a shape with no drawn face. An item that declares <c>attributes.itemViews.tip</c> is boxed in its shape's frame, the frame its tip names.</summary>
   internal static ViewBox? BoxOf(ICoreAPI api, CollectibleObject collectible) =>
     collectible is Block block
       ? BlockBox(api, block)
-      : ItemBox(api, ((Item)collectible).Shape);
+      : ItemBox(
+        api,
+        ((Item)collectible).Shape,
+        collectible.Attributes?["itemViews"]?["tip"]?.Exists == true
+      );
 
   /// <summary>The kind of <paramref name="collectible"/>: its declared kind when it has one, else the first kind
   /// of the table its box and fields match. Null when there is no box to classify.</summary>
@@ -178,6 +182,19 @@ internal static class CollectibleViews {
     return new ItemGrips(right, left);
   }
 
+  /// <summary>The declared <c>attributes.itemViews.grip</c> of <paramref name="collectible"/>: the point of its shape, in
+  /// voxels, that the right hand closes on; null when none is declared.</summary>
+  /// <exception cref="ArgumentException">The declared value is not an array of three numbers.</exception>
+  internal static Vec3d? HandGripOf(CollectibleObject collectible) {
+    JsonObject? node = collectible.Attributes?["itemViews"]?["grip"];
+    if (node == null || !node.Exists)
+      return null;
+    return Point(node.Token)
+      ?? throw new ArgumentException(
+        $"{collectible.Code}: attributes.itemViews.grip is not an array of three numbers"
+      );
+  }
+
   private static Vec3d? Point(JToken? token) =>
     token is JArray { Count: 3 } a
     && a.All(t => t.Type is JTokenType.Integer or JTokenType.Float)
@@ -197,8 +214,13 @@ internal static class CollectibleViews {
   }
 
   /// <summary>The drawn box of <paramref name="shape"/> as an item draws it, in voxels; null for no shape, a
-  /// shape that does not load, or one with no drawn face.</summary>
-  internal static ViewBox? ItemBox(ICoreAPI api, CompositeShape? shape) =>
+  /// shape that does not load, or one with no drawn face. With <paramref name="shapeFrame"/> the box lies along the
+  /// shape's axes, else along the frame among them and each element's own rotation that gives the least volume.</summary>
+  internal static ViewBox? ItemBox(
+    ICoreAPI api,
+    CompositeShape? shape,
+    bool shapeFrame = false
+  ) =>
     shape == null
       ? null
       : Measure(
@@ -206,7 +228,7 @@ internal static class CollectibleViews {
         shape.Base.ToString(),
         shape.SelectiveElements,
         new Vec3d(shape.rotateX, shape.rotateY, shape.rotateZ),
-        false
+        shapeFrame
       );
 
   private static ViewBox? BlockBox(ICoreAPI api, Block block) {
