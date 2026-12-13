@@ -4,8 +4,11 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
+using ExpandedLib.Helpers;
+using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Scenarios;
 
@@ -41,6 +44,32 @@ internal static class SetupConstruction {
       throw new SetupFileException(
         $"\"to\" {to} needs a construction, and {block} carries none."
       );
+  }
+
+  /// <summary>The cell a player right-clicks to pay the construction of the structure whose principal
+  /// stands at <paramref name="principal"/>: the principal when it has a selection box, else the first
+  /// footprint cell, in <c>fillerOffsets</c> order turned by <see cref="IFillerHost.StructureAngle"/>,
+  /// whose block has one. Boxes are read at the built stage the principal's entity stands at.</summary>
+  /// <param name="accessor">The world's block accessor.</param>
+  /// <param name="principal">The principal's position.</param>
+  /// <returns>The cell to click, or null when no cell of the structure has a selection box.</returns>
+  public static BlockPos? ClickCell(IBlockAccessor accessor, BlockPos principal) {
+    bool Selects(BlockPos at) =>
+      accessor.GetBlock(at).GetSelectionBoxes(accessor, at) is { Length: > 0 };
+    if (Selects(principal))
+      return principal;
+    if (accessor.GetBlock(principal) is not IFillerHost host)
+      return null;
+    int angle = ((host.StructureAngle % 360) + 360) % 360;
+    foreach (
+      FillerOffset off in StructureFillers.ReadOffsets(host.FillerOffsets)
+    ) {
+      Vec3i turned = ExOrientation.RotateOffset(off.Offset, angle);
+      BlockPos cell = principal.AddCopy(turned.X, turned.Y, turned.Z);
+      if (Selects(cell))
+        return cell;
+    }
+    return null;
   }
 
   /// <summary>The variant each stored wildcard key is supplied in.</summary>
