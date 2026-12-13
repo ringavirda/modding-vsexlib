@@ -88,7 +88,7 @@ public abstract class StreamRenderer : IRenderer {
 #endif
 
   /// <summary>The still mesh a stream draws, in block units (0-1), turned about the block's centre: four side faces
-  /// through four rings, the spout's opening at the lip, a 1 x 1 voxel neck 2 voxels below it, the same section 1 voxel
+  /// through four rings and a top face closing the opening at the lip, the spout's opening at the lip, a 1 x 1 voxel neck 2 voxels below it, the same section 1 voxel
   /// over the landing, and a 2 x 2 voxel foot at the landing; neither the neck nor the spread to the foot takes more than
   /// a third of the fall. Texture u runs along each face and v down the fall, one texture height a block; no term moves
   /// them.</summary>
@@ -97,8 +97,8 @@ public abstract class StreamRenderer : IRenderer {
   /// <param name="width">Voxels of the opening along x in the north frame.</param>
   /// <param name="depth">Voxels of the opening along z in the north frame.</param>
   /// <param name="rotationY">The block's Y rotation in radians, a quarter turn.</param>
-  /// <returns>48 vertices, white and opaque, and 72 indices; no top or bottom face, as the lip and the receiver's metal
-  /// hide them.</returns>
+  /// <returns>52 vertices, white and opaque, and 78 indices: the side faces and the top face at the lip height; no bottom
+  /// face, as the receiver's metal hides it.</returns>
   public static MeshData StreamMesh(
     Vec3f lip,
     float landingY,
@@ -117,7 +117,7 @@ public abstract class StreamRenderer : IRenderer {
       (lip.Y - fall, FootVoxels, FootVoxels),
     ];
 
-    MeshData mesh = new(48, 72);
+    MeshData mesh = new(52, 78);
     for (int r = 0; r < rings.Length - 1; r++) {
       Cuboidf upper = Ring(lip, rings[r], rotationY),
         lower = Ring(lip, rings[r + 1], rotationY);
@@ -139,6 +139,23 @@ public abstract class StreamRenderer : IRenderer {
         mesh.AddIndex(start + 3);
       }
     }
+    Cuboidf top = Ring(lip, rings[0], rotationY);
+    float topY = top.Y2 / Voxel,
+      x1 = top.X1 / Voxel,
+      x2 = top.X2 / Voxel,
+      z1 = top.Z1 / Voxel,
+      z2 = top.Z2 / Voxel;
+    int first = mesh.VerticesCount;
+    mesh.AddVertex(x1, topY, z1, 0f, 0f);
+    mesh.AddVertex(x1, topY, z2, 0f, Span(x1, z1, x1, z2));
+    mesh.AddVertex(x2, topY, z2, Span(x1, z2, x2, z2), Span(x1, z1, x1, z2));
+    mesh.AddVertex(x2, topY, z1, Span(x1, z2, x2, z2), 0f);
+    mesh.AddIndex(first);
+    mesh.AddIndex(first + 1);
+    mesh.AddIndex(first + 2);
+    mesh.AddIndex(first);
+    mesh.AddIndex(first + 2);
+    mesh.AddIndex(first + 3);
     mesh.Rgba.Fill(byte.MaxValue);
     return mesh;
   }
