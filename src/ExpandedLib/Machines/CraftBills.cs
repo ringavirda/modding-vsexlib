@@ -216,7 +216,8 @@ internal static class CraftBills
   /// is exact, else the first loaded collectible the ingredient takes.</summary>
   /// <param name="world">The world whose registered items and blocks are searched.</param>
   /// <param name="input">The slot to fill.</param>
-  /// <param name="with">The step's <c>with</c> picks, by input name; null for none.</param>
+  /// <param name="with">The step's <c>with</c> picks, by input name; null for none. A pick is a code or an
+  /// object whose <c>code</c> is one; its other keys are the caller's to apply.</param>
   /// <returns>A stack of the ingredient's quantity.</returns>
   /// <exception cref="InvalidOperationException">A pick names nothing registered or an item the
   /// slot does not take.</exception>
@@ -228,7 +229,13 @@ internal static class CraftBills
   {
     CraftingRecipeIngredient ingredient = input.Ingredient;
     ItemStack stack;
-    if (with?[input.Name] is JValue { Value: string picked })
+    if (
+      with?[input.Name] is { } pick
+      && (
+        pick is JValue { Value: string } ? (string?)pick : (string?)pick["code"]
+      )
+        is { } picked
+    )
     {
       var code = new AssetLocation(picked);
       CollectibleObject chosen =
