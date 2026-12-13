@@ -1,5 +1,5 @@
 {
-  "setup": "parity-grade-craft",
+  "setup": "parity-with-grade",
   "description": "Two iron ingots, one laid at No. 3 and one at No. 2 by the craft step's with, are crafted in the hand grid into one rod, and the slot's grade is read by expect: the lower of the two, the same number in the harness and the live runner.",
   "mods": [
     "smokestack"
