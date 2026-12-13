@@ -32,7 +32,10 @@ internal sealed class RecorderNearBlocks
   /// <summary>Takes the chunks within <see cref="Radius"/> of the player as the state to diff against.</summary>
   /// <param name="accessor">The world's block accessor.</param>
   /// <param name="player">The player's feet block, absolute; read on the main thread.</param>
-  public RecorderNearBlocks(IBlockAccessor accessor, System.Func<RecorderPos> player)
+  public RecorderNearBlocks(
+    IBlockAccessor accessor,
+    System.Func<RecorderPos> player
+  )
   {
     this.accessor = accessor;
     this.player = player;
@@ -60,7 +63,10 @@ internal sealed class RecorderNearBlocks
   /// <param name="covered">Cells another entry kind already reports; not reported.</param>
   /// <returns>The cells within <see cref="Radius"/> of the player that differ, nearest first; empty when
   /// none does.</returns>
-  public List<Change> Read(ISet<RecorderPos> own, System.Func<RecorderPos, bool> covered)
+  public List<Change> Read(
+    ISet<RecorderPos> own,
+    System.Func<RecorderPos, bool> covered
+  )
   {
     (int, int, int)[] marked;
     (int, int, int)[] loaded;
