@@ -55,6 +55,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private float[] _sentSpeed = [];
   private int _anchorTopology = -1;
   private float[] _drawn = [];
+  private IMpEnergyProducer?[] _producers = [];
+  private int[] _senses = [];
   private Dictionary<NodeKey, float> _drawnByKey = [];
   private int _sendTicks;
 
@@ -98,6 +100,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         DrawnSpeedRadS =
           Store.NodeSpeed(node) * (node < _drawn.Length ? _drawn[node] : 1f),
         Step = _steps,
+        AngleRad = Store.NodeAngle(node),
+        SettlingSpeedRadS = Store.NodeSettling(node),
       }
       : MpRunReading.None;
 
@@ -165,6 +169,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       MeetCatches(dt);
     }
     StepSplit(world, dt, MathF.Max(0f, hours));
+    Store.SolveSettling(DriveAt);
     TakeLines(world);
     AccrueStrain(world, MathF.Max(0f, hours));
     _clockS += dt;
@@ -354,9 +359,19 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     return order != 0 ? order : a.Slot.CompareTo(b.Slot);
   }
 
+  // The drive torque of a node at node speed v, as SetDrive stores it for the node's producer and applied sense.
+  private float DriveAt(int node, float v) =>
+    node < _producers.Length && _producers[node] is { } producer
+      ? _senses[node] * MathF.Max(0f, producer.DriveTorque(_senses[node] * v))
+      : 0f;
+
   private void SetNodeData(IBlockAccessor world) {
     if (_anchorTopology != Store.Topology)
       RefreshAnchors(world);
+    if (_producers.Length != Store.NodeCount) {
+      _producers = new IMpEnergyProducer?[Store.NodeCount];
+      _senses = new int[Store.NodeCount];
+    }
     foreach (var (edge, link) in _links) {
       int output = Store.IndexOf(link.To);
       float ratio = Store.RatioOf(output);
@@ -391,6 +406,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       int sense = (producer?.DriveSense ?? 1) < 0 ? -1 : 1;
       if (_drawn[node] < 0f)
         sense = -sense;
+      _producers[node] = producer;
+      _senses[node] = sense;
       Store.SetDrive(
         node,
         producer?.DriveTorque(sense * w) ?? 0f,
@@ -402,6 +419,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         consumer?.LoadTorque(w) ?? 0f,
         consumer?.LoadSlope(w) ?? 0f
       );
+      if (consumer is IMpEnergyMeanLoad mean)
+        Store.SetMeanLoad(node, mean.MeanLoadTorque(w));
       Store.SetSlip(node, 0f);
     }
     _met.Clear();
