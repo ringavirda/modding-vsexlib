@@ -536,9 +536,9 @@ public sealed partial class SetupScene : IDisposable
   /// <summary>Brings the <see cref="ExRightClickConstructable"/> of the entity at
   /// <paramref name="pos"/> up to the stage <paramref name="to"/> names as the live walk does: the
   /// stages' requirements are drawn from the pack, then the scene's player right-clicks the cell's
-  /// south face once per stage and tool step, the supply in the hotbar and the tool in the main hand.</summary>
+  /// south face once per stage, the supply in the hotbar, the tool in the main hand and the off-hand tool in the off hand.</summary>
   /// <remarks>Whatever the block does on a paid stage happens here as in game. Each click replaces the
-  /// whole hotbar and empties it after; no world tick runs during a hold.</remarks>
+  /// whole hotbar and empties it after.</remarks>
   /// <param name="be">The block entity at <paramref name="pos"/>.</param>
   /// <param name="pos">The entity's cell.</param>
   /// <param name="where">The step path a failure is reported under.</param>
@@ -596,38 +596,50 @@ public sealed partial class SetupScene : IDisposable
     List<ItemStack> supply
   )
   {
-    ExConstructionToolStep[] steps = rcc.Stages[stage].ToolSteps;
-    bool answered = false;
     ItemStack? tool = null;
-    for (int step = 0; step < Math.Max(1, steps.Length); step++)
+    string? drawn = null;
+    if (rcc.Stages[stage].Tool is { } pattern)
+      try
+      {
+        tool = SetupTools.Held(World.World, pattern, _pack, out drawn);
+      }
+      catch (InvalidOperationException e)
+      {
+        throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
+      }
+    if (drawn != null)
+      Draw(where, drawn, 1);
+    ItemStack? offHand;
+    string? offDrawn;
+    try
     {
-      tool = null;
-      string? drawn = null;
-      if (steps.Length > 0 && steps[step].Tool is { } pattern)
-        try
-        {
-          tool = SetupTools.Held(World.World, pattern, _pack, out drawn);
-        }
-        catch (InvalidOperationException e)
-        {
-          throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
-        }
-      if (drawn != null)
-        Draw(where, drawn, 1);
-      answered = ClickStage(
-        where,
-        pos,
-        supply,
+      offHand = SetupTools.OffHand(
+        World.World,
+        rcc.Stages[stage],
         tool,
-        steps.Length == 0
-          ? 0
-          : SetupConstruction.HoldSeconds(steps[step], tool),
-        out ItemStack? toolLeft
+        _pack,
+        out offDrawn
       );
-      Give(toolLeft);
-      if (rcc.CurrentCompletedStage == stage)
-        return;
     }
+    catch (InvalidOperationException e)
+    {
+      Give(tool);
+      throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
+    }
+    if (offDrawn != null)
+      Draw(where, offDrawn, 1);
+    bool answered = ClickStage(
+      where,
+      pos,
+      supply,
+      tool,
+      offHand,
+      out ItemStack? toolLeft
+    );
+    Give(toolLeft);
+    Give(offHand);
+    if (rcc.CurrentCompletedStage == stage)
+      return;
     string given = string.Join(
       ", ",
       supply.Select(s => $"{s.Collectible.Code} x {s.StackSize}")
@@ -635,9 +647,13 @@ public sealed partial class SetupScene : IDisposable
     throw Fail(
       where,
       $"stage {stage} of {Describe(pos)} was not built: OnBlockInteractStart answered {answered} with {(given.Length == 0 ? "nothing" : given)} in the hotbar"
+        + (tool == null ? "" : $" and {tool.Collectible.Code} in the main hand")
         + (
-          tool == null ? "." : $" and {tool.Collectible.Code} in the main hand."
+          offHand == null
+            ? ""
+            : $" and {offHand.Collectible.Code} in the off hand"
         )
+        + "."
     );
   }
 
@@ -646,13 +662,16 @@ public sealed partial class SetupScene : IDisposable
     BlockPos pos,
     List<ItemStack> supply,
     ItemStack? tool,
-    double seconds,
+    ItemStack? offHand,
     out ItemStack? toolLeft
   )
   {
     toolLeft = null;
     InventoryGeneric hotbar = Player.Hotbar;
-    if (supply.Count > hotbar.Count - (tool == null ? 0 : 1))
+    if (
+      supply.Count
+      > hotbar.Count - (tool == null ? 0 : 1) - (offHand == null ? 0 : 1)
+    )
       throw Fail(
         where,
         $"a stage of {Describe(pos)} asks for {supply.Count} stacks and the hotbar has {hotbar.Count} slots."
@@ -667,13 +686,14 @@ public sealed partial class SetupScene : IDisposable
       hotbar[i].Itemstack = laid[i];
     try
     {
+      Player.HoldOffHand(offHand);
       return Player.Interact(
         pos,
         null,
         false,
         false,
         false,
-        (float)seconds,
+        0f,
         BlockFacing.SOUTH,
         null
       );
