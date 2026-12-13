@@ -230,6 +230,53 @@ public static class CraftWalk
             $"{sequence.Recipe} | the sequence of {machine} names no loaded grid recipe"
           )
         );
+      if (
+        sequence.Chips is { } chips
+        && !all.Any(c => c.Code.Equals(new AssetLocation(chips)))
+      )
+        found.Add(
+          (
+            sequence.Recipe,
+            $"{sequence.Recipe} | the sequence of {machine} chips {chips}, which no loaded item or block is"
+          )
+        );
+      foreach (CraftStep step in sequence.Steps)
+        if (
+          step.Draws is { } draws
+          && !all.Any(c => c.Code.Equals(new AssetLocation(draws)))
+        )
+          found.Add(
+            (
+              sequence.Recipe,
+              $"{sequence.Recipe} | the sequence of {machine} draws {draws}, which no loaded item or block is"
+            )
+          );
+      CraftingRecipeIngredient[] ingredients =
+      [
+        .. world
+          .World.GridRecipes.Where(r =>
+            string.Equals(
+              r.Name?.ToString(),
+              sequence.Recipe,
+              StringComparison.OrdinalIgnoreCase
+            )
+          )
+          .SelectMany(r => r.Ingredients?.Values.AsEnumerable() ?? [])
+          .Where(i => i.Code != null),
+      ];
+      for (int n = 0; n < sequence.Steps.Length; n++)
+        foreach (string pattern in sequence.Steps[n].Uses)
+          if (
+            !ingredients.Any(i =>
+              WildcardUtil.Match(new AssetLocation(pattern), i.Code)
+            )
+          )
+            found.Add(
+              (
+                sequence.Recipe,
+                $"{sequence.Recipe} | the sequence of {machine} step {n + 1} uses {pattern}, which no ingredient of the recipe matches"
+              )
+            );
       foreach (CraftByproduct by in sequence.Byproducts)
         if (!all.Any(c => c.Code.Equals(new AssetLocation(by.Code))))
           found.Add(
