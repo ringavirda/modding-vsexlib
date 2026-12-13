@@ -191,10 +191,7 @@ public class SetupGradeStepTests
   public void An_array_shorter_than_its_inputs_fails_the_step()
   {
     string message = Refused(
-      Craft(
-        "{\"P\": [{\"code\": \"game:ingot-iron\", \"grade\": 3}]}",
-        "twin"
-      )
+      Craft("{\"P\": [{\"code\": \"game:ingot-iron\", \"grade\": 3}]}", "twin")
     );
 
     Assert.Contains("lists 1 picks", message);
