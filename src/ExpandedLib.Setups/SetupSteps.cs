@@ -446,6 +446,6 @@ internal static class SetupSteps {
           .Object(o["with"], at.In("with"))
           .Properties()
       )
-        SetupJson.String(pick.Value, at.In("with").In(pick.Name));
+        SetupCraftWith.Validate(pick.Value, at.In("with").In(pick.Name));
   }
 }
