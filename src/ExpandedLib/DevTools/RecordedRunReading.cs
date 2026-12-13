@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 #if GAME_GE_1_22
 namespace ExpandedLib.DevTools;
 
@@ -6,6 +8,7 @@ namespace ExpandedLib.DevTools;
 /// <param name="type">The network type written as the row's <c>type</c>.</param>
 /// <param name="speedRadS">Speed in rad/s.</param>
 /// <param name="torqueNm">Torque in N m.</param>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public readonly struct RecordedRunReading(
   string id,
   string type,

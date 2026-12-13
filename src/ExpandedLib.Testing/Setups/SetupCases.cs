@@ -211,13 +211,9 @@ public static class SetupCases
   }
 
   /// <summary>Builds and runs the case <paramref name="row"/> names, judges its checks, and for a
-  /// case that records writes or compares its recording (<c>EX_WRITE_SETUPS</c> names the setups to
-  /// write). A case with no tick order also writes its built scene to <c>&lt;setup&gt;[@&lt;variant&gt;].scene.json</c> in the
-  /// folder named by the environment variable <see cref="SetupRunOptions.ScenesVariable"/>, when that is set. It also appends its openings census to the file named by <see cref="SetupRunOptions.OpeningsCensusVariable"/>, when that is set. A tick-order case judges
-  /// only the checks that hold in every order and records nothing. With <see cref="SetupRunOptions.Status"/> a
-  /// <see cref="StatusLaw"/> finding that <see cref="SetupRunOptions.StatusKnown"/> does not name fails the case,
-  /// and with <see cref="SetupRunOptions.InfoKeys"/> the keys the blocks printed are written to or compared with
-  /// their golden.</summary>
+  /// case that records writes or compares its recording. A tick-order case judges only the checks that hold in
+  /// every order and records nothing. The scene dump, openings census, status and info-key outputs are
+  /// those of <paramref name="options"/>; the dump is exdocs/exlib/design/setups.md, Scene dumps.</summary>
   /// <param name="row">A row from <see cref="In"/>.</param>
   /// <param name="options">The mod folders, recordings folder and hooks the case runs with.</param>
   /// <exception cref="InvalidOperationException">A check fails, the message naming the case (so an
