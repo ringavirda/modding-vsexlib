@@ -39,11 +39,11 @@ public class MpLinkSlipTests {
 
     public int Sign => 1;
 
-    public float CapNm => 1e9f;
+    public float CapNm { get; set; } = 1e9f;
 
     public float Efficiency => 1f;
 
-    public bool Engaged => true;
+    public bool Engaged { get; set; } = true;
   }
 
   private sealed class CellMember : BEBehaviorNetworkMember {
@@ -241,6 +241,23 @@ public class MpLinkSlipTests {
   [InlineData(2, 2, 1300f)]
   public void Belt_CapByPulleySize(int from, int to, float cap) =>
     Assert.Equal(cap, MpBeltWear.CapNm(from, to), 2);
+
+  // Fails when the life follows the driving shaft's cap, so a belt strung from the 2 m pulley lives twice as long as one strung from the 1 m: it is the smaller-grip end's slip torque at that end's shaft (mutant: LifeJ back to SlipTorque * MpBeltRatedRadS * a day).
+  [Theory]
+  [InlineData(1, 2, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(2, 1, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(1, 1, 0.8f * 390f * 2f * 86400f)]
+  [InlineData(2, 2, 0.8f * 1300f * 2f * 86400f)]
+  public void Belt_LifeIsTheSameInEitherStringingOrder(
+    int from,
+    int to,
+    float life
+  ) {
+    var part = new MpBeltWear();
+    part.Fit(from, to);
+
+    Assert.Equal(life, part.LifeJ, 1e-4f * life);
+  }
 
   // Fails when the belt's life is taken from another torque or speed than the slip torque at the rated speed, or from another span than one in-game day.
   [Fact]
@@ -452,5 +469,153 @@ public class MpLinkSlipTests {
     Assert.Equal(2f, MpBeltWear.PulleyDiameter(2));
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(3, 1));
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(1, 0));
+  }
+
+  // Drives A alone to speed with the link apart, then leaves both sides free.
+  private static void SpinApart(TestWorld w, Cell a, float drive) {
+    a.Drive = drive;
+    for (int i = 0; i < 4; i++)
+      Tick(w);
+    a.Drive = 0f;
+  }
+
+  private static float Gap(TestWorld w) => SpeedAt(w, A) - SpeedAt(w, D);
+
+  // Ticks until the sides have met; the gap keeps its sign through every tick and ends within 1 % of the speed.
+  private static void AssertMeetsWithoutCrossing(TestWorld w, float start) {
+    Assert.NotEqual(0f, start);
+    for (int i = 0; i < 40; i++) {
+      Tick(w);
+      float gap = Gap(w);
+      Assert.True(
+        gap * start >= -1e-3f * start * start,
+        $"tick {i}: gap {gap} after starting at {start}"
+      );
+    }
+    float scale = MathF.Max(MathF.Abs(SpeedAt(w, A)), MathF.Abs(SpeedAt(w, D)));
+    Assert.True(MathF.Abs(Gap(w)) <= 0.01f * scale, $"gap {Gap(w)} of {scale}");
+  }
+
+  // Fails (mutation: step the full dt, skipping the split) when a belt's slip torque drives the slow side past the matched speed within one step.
+  [Fact]
+  public void Belt_MeetsWithoutCrossingInAStep() {
+    var w = NewWorld();
+    var a = new Cell(1f) { Drive = 1000f };
+    var d = new Cell(1f);
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, d, new CellMember(d, "wn"));
+    var belt = new BEBehaviorMpBelt(host);
+    belt.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), 1, 1);
+    host.Behaviors.Add(belt);
+    for (int i = 0; i < 3; i++)
+      Tick(w);
+    a.Drive = 0f;
+
+    AssertMeetsWithoutCrossing(w, Gap(w));
+  }
+
+  // Fails (mutation: step the full dt, skipping the split) when an overrunning coupling's driver passes its driven side within one step as it catches up.
+  [Fact]
+  public void Overrun_CatchingItsDriverMeetsWithoutCrossingInAStep() {
+    var w = NewWorld();
+    var a = new Cell(1f);
+    var d = new Cell(1f) { Drive = 50f };
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, d, new CellMember(d, "wn"));
+    var coupling = new BEBehaviorMpOverrun(host) { Thrown = true };
+    coupling.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1));
+    host.Behaviors.Add(coupling);
+    for (int i = 0; i < 4; i++)
+      Tick(w);
+    d.Drive = 0f;
+    a.Drive = 1000f;
+    coupling.Thrown = false;
+
+    AssertMeetsWithoutCrossing(w, Gap(w));
+  }
+
+  // Fails (mutation: step the full dt, skipping the split) when a clutch thrown in with its sides apart carries the slow side past the matched speed within one step.
+  [Fact]
+  public void Clutch_ReEngagedApartMeetsWithoutCrossingInAStep() {
+    var w = NewWorld();
+    var a = new Cell(1f);
+    var d = new Cell(1f);
+    var host = new Host();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new LinkMember(host));
+    Put(w, D, d, new CellMember(d, "wn"));
+    var clutch = new BEBehaviorMpClutch(host);
+    clutch.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), MpShaftSize.Line);
+    host.Behaviors.Add(clutch);
+    SpinApart(w, a, 50f);
+    clutch.Engaged = true;
+
+    AssertMeetsWithoutCrossing(w, Gap(w));
+  }
+
+  // Fails (mutation: step the full dt, skipping the split) when a frame station's slipping link carries the slow side past the matched speed within one step.
+  [Fact]
+  public void Frame_SlippingLinkMeetsWithoutCrossingInAStep() {
+    var w = NewWorld();
+    var a = new Cell(1f);
+    var d = new Cell(1f);
+    var link = new FrameEntity { Engaged = false, CapNm = 300f };
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, link, new LinkMember(link));
+    Put(w, D, d, new CellMember(d, "wn"));
+    SpinApart(w, a, 50f);
+    link.Engaged = true;
+
+    AssertMeetsWithoutCrossing(w, Gap(w));
+  }
+
+  private sealed class RecordingLink : BlockEntity, IMpEnergyLink {
+    public bool Apart { get; set; } = true;
+
+    public double JoulesSlipped { get; private set; }
+
+    public NodeKey From => NodeKey.Port(Pos, 0);
+
+    public NodeKey To => NodeKey.Port(Pos, 1);
+
+    public float Ratio => 1f;
+
+    public int Sign => 1;
+
+    public float CapNm => 1e9f;
+
+    public float Efficiency => 1f;
+
+    public bool Engaged => !Apart;
+
+    public float SlipTorque(float relativeSpeed) => 400f;
+
+    public void Advance(float dt, float hours, float slipPowerW) =>
+      JoulesSlipped += slipPowerW * dt;
+  }
+
+  // Fails (mutation: advance the locking part with the full dt instead of f*dt) when the slip power is counted over the whole step the sides met in: two free inertias lose 0.5*I1*I2/(I1+I2)*dw^2.
+  [Fact]
+  public void Slip_EnergyCountsOnlyUpToTheMeetingPoint() {
+    var w = NewWorld();
+    var a = new Cell(1f);
+    var d = new Cell(2f);
+    var link = new RecordingLink();
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, link, new LinkMember(link));
+    Put(w, D, d, new CellMember(d, "wn"));
+    SpinApart(w, a, 50f);
+    float dw = SpeedAt(w, A);
+    link.Apart = false;
+
+    for (int i = 0; i < 20; i++)
+      Tick(w);
+
+    double lost = 0.5 * (1.0 * 2.0 / 3.0) * dw * dw;
+    Assert.Equal(lost, link.JoulesSlipped, lost * 0.05);
   }
 }
