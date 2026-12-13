@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.ComponentModel;
 using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Blocks;
@@ -7,6 +8,7 @@ namespace ExpandedLib.Blocks;
 /// <param name="Frame">The clip frame the box is exact at, 0 or more.</param>
 /// <param name="Box">The control's box at <paramref name="Frame"/>, in voxels (16 = one cell) of the north
 /// frame, from the min corner of structure cell (0, 0, 0), the principal cell.</param>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public readonly record struct ControlTrackKey(float Frame, Cuboidf Box);
 
 /// <summary>The selection box of a control that moves with the machine's pose: its rest box and, per clip,
@@ -15,6 +17,7 @@ public readonly record struct ControlTrackKey(float Frame, Cuboidf Box);
 /// <param name="Rest">The box when no clip plays, or the pose names a clip not in <paramref name="Clips"/>.</param>
 /// <param name="Clips">The keyframes per clip name, in ascending frame order. A clip with no keys is as an
 /// unknown one.</param>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public sealed record ControlTrack(
   Cuboidf Rest,
   IReadOnlyDictionary<string, ControlTrackKey[]> Clips
