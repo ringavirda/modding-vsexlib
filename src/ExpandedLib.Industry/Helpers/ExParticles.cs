@@ -1,3 +1,4 @@
+using System;
 using ExpandedLib.FastForwarding;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -33,6 +34,15 @@ public static class ExParticles {
 
   /// <summary>Faint, semi-transparent pale wisp - ambient air drawn into the air blower's cylinder.</summary>
   public static readonly int AirTint = ColorUtil.ToRgba(70, 225, 225, 230);
+
+  /// <summary>Yellow-orange ember spark off a burning fuel bed, the game's <c>smallMetalSparks</c>.</summary>
+  public static readonly int Ember = ColorUtil.ToRgba(255, 255, 150, 0);
+
+  /// <summary>Dark smoke off a burning fuel bed, the game's coal-pile smoke.</summary>
+  public static readonly int CoalSmoke = ColorUtil.ToRgba(150, 40, 40, 40);
+
+  // The air above which the forge throws its blown sparks and smoke; at or below it a fire shows the coal pile's.
+  private const float BlownAir = 0.15f;
 
   /// <summary>Builds a <see cref="SimpleParticleProperties"/> from the given bounds, velocity and
   /// timing and spawns it.</summary>
@@ -482,4 +492,104 @@ public static class ExParticles {
       0f,
       EnumParticleModel.Quad
     );
+
+  /// <summary>Ember sparks off a burning fuel bed in the box from <paramref name="minPos"/> to
+  /// <paramref name="maxPos"/>, after the game's forge: a still fire throws the burning coal pile's few
+  /// sparks every way; blown above 0.15, the forge's <c>250 x air^3</c> sparks rise at 1 to 4 m/s,
+  /// thrown along <paramref name="blow"/>. Quantities are one 50 ms forge tick's; nothing while replaying.</summary>
+  /// <param name="world">The world the particles spawn in.</param>
+  /// <param name="minPos">Low corner of the spawn box, world coordinates.</param>
+  /// <param name="maxPos">High corner of the spawn box, world coordinates.</param>
+  /// <param name="air">Air through the fire, a share from 0 (still) to 1 (full blast, the forge's
+  /// <c>extraOxygenRateRender</c> at its cap); clamped to that range.</param>
+  /// <param name="blow">Horizontal unit direction the air blows; null blows straight up.</param>
+  public static void FireSparks(
+    IWorldAccessor world,
+    Vec3d minPos,
+    Vec3d maxPos,
+    float air,
+    Vec3f? blow = null
+  ) {
+    float a = GameMath.Clamp(air, 0f, 1f);
+    bool blown = a > BlownAir;
+    float bx = blow?.X ?? 0f;
+    float bz = blow?.Z ?? 0f;
+    SpawnFire(
+      world,
+      new SimpleParticleProperties(
+        blown ? a * a * a * 250f : 0.2f,
+        blown ? a * a * a * 250f : 1f,
+        Ember,
+        minPos,
+        maxPos,
+        blown ? new Vec3f(bx * 0.5f, 1f, bz * 0.5f) : new Vec3f(-3f, 0.5f, -3f),
+        blown ? new Vec3f(bx, 4f, bz) : new Vec3f(3f, 3f, 3f),
+        0.1f,
+        1f,
+        0.2f,
+        0.25f,
+        EnumParticleModel.Cube
+      ) {
+        WithTerrainCollision = false,
+        VertexFlags = 150,
+        SizeEvolve = new EvolvingNatFloat(EnumTransformFunction.LINEAR, -0.2f),
+      }
+    );
+  }
+
+  /// <summary>Smoke off a burning fuel bed in the box from <paramref name="minPos"/> to
+  /// <paramref name="maxPos"/>, after the game's forge: a still fire smokes as the burning coal pile,
+  /// a quarter quad a call drifting up for 2 s; blown above 0.15, the forge's quick puffs, one quad a
+  /// call at full blast, rising 0.25 to 0.75 m/s for 0.5 s. Nothing while replaying.</summary>
+  /// <param name="world">The world the particles spawn in.</param>
+  /// <param name="minPos">Low corner of the spawn box, world coordinates.</param>
+  /// <param name="maxPos">High corner of the spawn box, world coordinates.</param>
+  /// <param name="air">Air through the fire, a share from 0 (still) to 1 (full blast); clamped to that range.</param>
+  public static void FireSmoke(
+    IWorldAccessor world,
+    Vec3d minPos,
+    Vec3d maxPos,
+    float air
+  ) {
+    float a = GameMath.Clamp(air, 0f, 1f);
+    bool blown = a > BlownAir;
+    float quantity = Math.Max(0.25f, a);
+    SpawnFire(
+      world,
+      new SimpleParticleProperties(
+        quantity,
+        quantity,
+        CoalSmoke,
+        minPos,
+        maxPos,
+        blown
+          ? new Vec3f(-0.125f, 0.25f, -0.125f)
+          : new Vec3f(-1 / 32f, 0.1f, -1 / 32f),
+        blown
+          ? new Vec3f(0.125f, 0.75f, 0.125f)
+          : new Vec3f(1 / 32f, 0.1f, 1 / 32f),
+        blown ? 0.5f : 2f,
+        -0.025f / 4,
+        0.2f,
+        1f,
+        EnumParticleModel.Quad
+      ) {
+        SizeEvolve = new EvolvingNatFloat(EnumTransformFunction.LINEAR, -0.25f),
+        OpacityEvolve = EvolvingNatFloat.create(
+          EnumTransformFunction.QUADRATIC,
+          blown ? -16f : -15f
+        ),
+      }
+    );
+  }
+
+  private static void SpawnFire(
+    IWorldAccessor world,
+    SimpleParticleProperties particles
+  ) {
+    if (FastForward.Replaying)
+      return;
+    particles.SelfPropelled = true;
+    world.SpawnParticles(particles);
+  }
 }
