@@ -13,18 +13,29 @@ internal static class ConstructionPayment {
   /// the non-empty slots in order and taking from each slot an ingredient accepts until its
   /// quantity is met, as the game's construction does.</summary>
   /// <param name="ingredients">The stage's ingredients, placeholders filled and their matching
-  /// type resolved, each with the key it stores or null.</param>
+  /// type resolved, each with the variant group it reads and the key it stores the variant under,
+  /// or null for both when it stores none.</param>
   /// <param name="hotbar">The slots the stage is paid from.</param>
-  /// <returns>The key and its two variants in the order taken, or null when no key is paid in two
+  /// <returns>The stored key and its two variants in the order taken, or null when no key is paid in two
   /// variants.</returns>
   internal static (string Key, string First, string Second)? MixedVariant(
-    IEnumerable<(CraftingRecipeIngredient Ingredient, string? Key)> ingredients,
+    IEnumerable<(
+      CraftingRecipeIngredient Ingredient,
+      string? Group,
+      string? Key
+    )> ingredients,
     IEnumerable<ItemSlot> hotbar
   ) {
     List<ItemSlot> slots = [.. hotbar.Where(s => !s.Empty)];
     var taken = new Dictionary<string, string>();
-    foreach ((CraftingRecipeIngredient ingredient, string? key) in ingredients) {
-      if (key == null)
+    foreach (
+      (
+        CraftingRecipeIngredient ingredient,
+        string? group,
+        string? key
+      ) in ingredients
+    ) {
+      if (group == null || key == null)
         continue;
       int left = ingredient.Quantity;
       foreach (ItemSlot slot in slots) {
@@ -34,7 +45,10 @@ internal static class ConstructionPayment {
           continue;
         left -= slot.Itemstack.StackSize;
         if (
-          !slot.Itemstack.Collectible.Variant.TryGetValue(key, out var variant)
+          !slot.Itemstack.Collectible.Variant.TryGetValue(
+            group,
+            out var variant
+          )
           || variant == null
         )
           continue;
