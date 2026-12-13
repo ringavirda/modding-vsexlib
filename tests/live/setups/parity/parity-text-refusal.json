@@ -1,0 +1,51 @@
+{
+  "setup": "parity-text-refusal",
+  "description": "A click on the gate of a burdenmaker with both hoppers empty is refused, the refusal read by key: the same verdict in the harness and the live runner.",
+  "mods": [
+    "burdenmaker"
+  ],
+  "layout": {
+    "legend": {
+      "B": {
+        "id": "bm",
+        "code": "burdenmaker:burdenmaker-red-n",
+        "complete": "all"
+      },
+      "c": {
+        "cells": "bm"
+      }
+    },
+    "layers": {
+      "2": [
+        "ccc",
+        "..."
+      ],
+      "1": [
+        "ccc",
+        "cBc"
+      ]
+    },
+    "origin": [
+      0,
+      -1
+    ]
+  },
+  "steps": [
+    {
+      "interact": {
+        "at": {
+          "of": "bm"
+        }
+      }
+    },
+    {
+      "expect": {
+        "refusal": {
+          "lang": "game:ingameerror-burdenmaker-nothingloaded"
+        }
+      }
+    }
+  ],
+  "seconds": 6,
+  "record": {}
+}
