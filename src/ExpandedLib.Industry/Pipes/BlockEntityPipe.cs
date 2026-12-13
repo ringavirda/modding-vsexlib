@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ExpandedLib.Assembling;
+using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Helpers;
 using ExpandedLib.Industry.Helpers;
@@ -401,10 +402,21 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
   #region HUD
 
-  private static string FlowLine(string medium, string temperature) =>
-    Lang.Get("exlib:pipe-info-medium", medium, temperature);
+  private static (string Key, object[] Args) FlowLine(
+    string medium,
+    string temperature
+  ) => ("exlib:pipe-info-medium", [medium, temperature]);
 
-  /// <summary>Appends the run's readout. The leaking line shows only while the run has open ends
+  private void Info(StringBuilder dsc, string key, params object[] args) {
+    if (InfoLines.Writes(this, key))
+      dsc.AppendLine(Lang.Get(key, args));
+  }
+
+  private void Info(StringBuilder dsc, (string Key, object[] Args) line) =>
+    Info(dsc, line.Key, line.Args);
+
+  /// <summary>Appends the run's readout, each line only where the block's <c>infoLines</c> allow it.
+  /// The leaking line shows only while the run has open ends
   /// and holds air to lose, the condition under which <see cref="PipeNetwork"/> sprays leak particles; an empty open
   /// run shows none.</summary>
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
@@ -415,25 +427,26 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
     }
 
     if (_openingsCount > 0 && _clientVolume > 0f)
-      dsc.AppendLine(Lang.Get("exlib:pipe-info-leaking"));
+      Info(dsc, "exlib:pipe-info-leaking");
 
     if (IsLiquid) {
-      dsc.AppendLine(
+      Info(
+        dsc,
         FlowLine(
           Lang.Get("exlib:pipe-medium-water"),
           ExMeasure.Temperature(Temperature, "F1")
         )
       );
       if (_clientVolume > 0f)
-        dsc.AppendLine(
-          Lang.Get(
-            "exlib:pipe-info-pressure",
-            ExMeasure.Pressure(ExMeasure.GaugeAtm(Pressure))
-          )
+        Info(
+          dsc,
+          "exlib:pipe-info-pressure",
+          ExMeasure.Pressure(ExMeasure.GaugeAtm(Pressure))
         );
     } else if (_clientMaxVolume > 0 && (Medium.Length > 0 || _clientFlowRate > 0)) {
       // Gated on flow rate as well as the medium label.
-      dsc.AppendLine(
+      Info(
+        dsc,
         FlowLine(
           Lang.Get(
             Medium.Length > 0
@@ -444,11 +457,10 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
         )
       );
       if (_clientVolume > 0f)
-        dsc.AppendLine(
-          Lang.Get(
-            "exlib:pipe-info-pressure",
-            ExMeasure.Pressure(ExMeasure.GaugeAtm(Pressure))
-          )
+        Info(
+          dsc,
+          "exlib:pipe-info-pressure",
+          ExMeasure.Pressure(ExMeasure.GaugeAtm(Pressure))
         );
 
       if (
@@ -456,9 +468,9 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
         && bp.CanBurst
         && Pressure >= bp.BurstPressure - 0.001f
       )
-        dsc.AppendLine(Lang.Get("exlib:pipe-info-overpressure"));
+        Info(dsc, "exlib:pipe-info-overpressure");
     } else
-      dsc.AppendLine(Lang.Get("exlib:pipe-info-empty"));
+      Info(dsc, "exlib:pipe-info-empty");
   }
 
   #endregion
