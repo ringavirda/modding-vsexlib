@@ -10,6 +10,10 @@ public sealed class ScenarioModSystem : ModSystem {
 
   public override void StartServerSide(
     Vintagestory.API.Server.ICoreServerAPI api
-  ) =>
+  ) {
+    ExHarmony.PatchOnce(Mod, typeof(ScenarioModSystem).Assembly);
     CommandRegistry.RegisterAll(api, Mod, typeof(ScenarioModSystem).Assembly);
+  }
+
+  public override void Dispose() => ExHarmony.UnpatchAll(Mod);
 }
