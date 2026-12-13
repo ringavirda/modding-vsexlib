@@ -1128,7 +1128,8 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
   private void RefreshEach(params BlockPos[] order) {
     foreach (BlockPos pos in order)
       foreach (
-        var net in _w.Networks.AllNetworks.OfType<MpShaftNetwork>()
+        var net in _w
+          .Networks.AllNetworks.OfType<MpShaftNetwork>()
           .Where(n => n.NodeKeys.Any(k => k.Pos.Equals(pos)))
           .ToList()
       ) {
