@@ -54,6 +54,16 @@ public sealed record DoorLeaf(
   public string? Within { get; init; }
 }
 
+/// <summary>The pieces a cell carries over another cell that is not part of its structure's layout (a free
+/// cell): selected and collided with as the carrying cell's own boxes, though they stand in the reached
+/// cell. Read from a row's <c>reach</c> array, one entry per reached cell.</summary>
+/// <param name="Offset">The reached cell from the carrying cell, north frame, at any distance; never
+/// (0, 0, 0).</param>
+/// <param name="Boxes">The pieces in the reached cell's units 0..1, north frame, each meant to lie inside that
+/// cell. A null <see cref="CellBoxes.Collision"/> is no collision here, not the full cube; its own
+/// <see cref="CellBoxes.Reaches"/> are ignored.</param>
+public sealed record CellReach(Vec3i Offset, CellBoxes Boxes);
+
 /// <summary>
 /// The boxes of one cell as data: collision, selection, controls and doors, read from a
 /// <c>fillerOffsets</c> row or <c>principalCell</c> attribute. Ids ride the selection boxes on 1.22
@@ -90,12 +100,17 @@ public sealed record CellBoxes(
   /// box at every stage.</summary>
   public StageSpan[]? ParticleStages { get; init; }
 
-  /// <summary>Whether any box stands at fewer than every stage.</summary>
+  /// <summary>The pieces the cell carries over free cells, served after its own boxes on 1.22; null is
+  /// none.</summary>
+  public IReadOnlyList<CellReach>? Reaches { get; init; }
+
+  /// <summary>Whether any box stands at fewer than every stage, a reached cell's included.</summary>
   public bool IsStaged =>
     CollisionStages != null
     || SelectionStages != null
     || ParticleStages != null
-    || (Controls?.Any(c => c.Span != StageSpan.Always) ?? false);
+    || (Controls?.Any(c => c.Span != StageSpan.Always) ?? false)
+    || (Reaches?.Any(r => r.Boxes.IsStaged) ?? false);
 
   /// <summary>The highest stage at which a box starts or stops standing, 0 when none is staged; the cell is
   /// the same at this stage and every stage above it.</summary>
@@ -107,6 +122,8 @@ public sealed record CellBoxes(
           top,
           Math.Max(span.From, span.Until == int.MaxValue ? 0 : span.Until)
         );
+      foreach (CellReach reach in Reaches ?? [])
+        top = Math.Max(top, reach.Boxes.LastChange);
       return top;
     }
   }
@@ -133,6 +150,9 @@ public sealed record CellBoxes(
       Doors
     ) {
       ParticleCollision = Standing(ParticleCollision, ParticleStages, stage),
+      Reaches = Reaches
+        ?.Select(r => r with { Boxes = Reached(r).At(stage) })
+        .ToArray(),
     };
   }
 
@@ -155,8 +175,21 @@ public sealed record CellBoxes(
       Controls = Controls
         ?.Select(c => c with { Span = new StageSpan(stage, int.MaxValue) })
         .ToArray(),
+      Reaches = Reaches
+        ?.Select(r => r with { Boxes = Reached(r).From(stage) })
+        .ToArray(),
     };
   }
+
+  /// <summary>The boxes of <paramref name="reach"/> as a cell of their own: no collision for a null one and no
+  /// further reaches.</summary>
+  internal static CellBoxes Reached(CellReach reach) =>
+    reach.Boxes.Collision != null && reach.Boxes.Reaches == null
+      ? reach.Boxes
+      : reach.Boxes with {
+        Collision = reach.Boxes.Collision ?? [],
+        Reaches = null,
+      };
 
   private static Cuboidf[]? Standing(
     Cuboidf[]? boxes,
@@ -176,7 +209,9 @@ public sealed record CellBoxes(
   /// Reads a row's box keys. A control box equal within 1e-4 to a selection entry of the same
   /// <see cref="StageSpan"/> names it; any other is appended, or dropped when the row has no <c>selectionBoxes</c>.
   /// </summary>
-  /// <remarks>A box object may carry <c>stage</c> and <c>until</c>.</remarks>
+  /// <remarks>A box object may carry <c>stage</c> and <c>until</c>. A <c>reach</c> entry is an offset
+  /// <c>x</c>, <c>y</c>, <c>z</c> beside the box keys of the reached cell; one at (0, 0, 0), one with no box
+  /// keys and a nested <c>reach</c> are skipped.</remarks>
   /// <returns>Null when the row has none of the box keys.</returns>
   public static CellBoxes? Read(JsonObject row) {
     if (
@@ -186,6 +221,7 @@ public sealed record CellBoxes(
       && !row["controls"].Exists
       && !row["doors"].Exists
       && !row["particleCollisionBoxes"].Exists
+      && !row["reach"].Exists
     )
       return null;
 
@@ -246,19 +282,32 @@ public sealed record CellBoxes(
     ].Exists
       ? ReadSpanned(row["particleCollisionBoxes"])
       : null;
+    var reaches = new List<CellReach>();
+    foreach (JsonObject node in row["reach"].AsArray() ?? []) {
+      var offset = new Vec3i(
+        node["x"].AsInt(),
+        node["y"].AsInt(),
+        node["z"].AsInt()
+      );
+      if (offset.X == 0 && offset.Y == 0 && offset.Z == 0)
+        continue;
+      if (Read(node) is { } reached)
+        reaches.Add(new CellReach(offset, reached with { Reaches = null }));
+    }
+
     return new CellBoxes(collision, selection?.ToArray(), controls, doors) {
       ParticleCollision = particles?.Boxes,
       CollisionStages = collisionStages,
       SelectionStages = Staged(selectionSpans?.ToArray()),
       ParticleStages = Staged(particles?.Spans),
+      Reaches = reaches.Count > 0 ? reaches : null,
     };
   }
 
-  /// <summary>Writes the box keys into <paramref name="row"/> in the keys <see cref="Read"/> takes: a
-  /// single collision box as <c>collisionBox</c>, several or none as <c>collisionBoxes</c>; no key for a
-  /// null collision, selection or particle collision, an empty controls or doors list, or a door's null
-  /// <see cref="DoorLeaf.Within"/>. A box that does
-  /// not stand at every stage carries <c>stage</c> and <c>until</c>, each only when it is not the default.</summary>
+  /// <summary>Writes the box keys into <paramref name="row"/> in the keys <see cref="Read"/> takes: one
+  /// collision box as <c>collisionBox</c>, several or none as <c>collisionBoxes</c>, no key for a null or
+  /// empty member, a <c>reach</c> entry per reach with its offset, and <c>stage</c> and <c>until</c> on a box
+  /// that does not stand at every stage.</summary>
   public void WriteTo(JObject row) {
     if (Collision is { Length: 1 })
       row["collisionBox"] = Spanned(Collision[0], CollisionStages, 0);
@@ -293,16 +342,30 @@ public sealed record CellBoxes(
           return door;
         })
       );
+    if (Reaches is { Count: > 0 })
+      row["reach"] = new JArray(
+        Reaches.Select(r => {
+          var entry = new JObject {
+            ["x"] = r.Offset.X,
+            ["y"] = r.Offset.Y,
+            ["z"] = r.Offset.Z,
+          };
+          Reached(r).WriteTo(entry);
+          return entry;
+        })
+      );
   }
 
   /// <summary>A copy turned by <paramref name="angle"/> degrees around the cell centre, the way
-  /// <see cref="ExOrientation.RotateBoxes"/> turns a cell's collision. Ids and stage spans are kept.</summary>
+  /// <see cref="ExOrientation.RotateBoxes"/> turns a cell's collision. Ids and stage spans are kept; each
+  /// reach's offset turns with <see cref="ExOrientation.RotateOffset(Vec3i, int)"/>.</summary>
   public CellBoxes Turned(int angle) =>
     Turned(box => ExOrientation.RotateBoxes([box], angle)[0]);
 
   /// <summary>A copy with every box passed through <paramref name="turn"/>, for a node's 3D rotation.
   /// <paramref name="turn"/> may drop the id (<c>Cuboidf.RotatedCopy</c> does); it is re-attached by
-  /// position.</summary>
+  /// position. <paramref name="turn"/> pivots on the cell centre: a reach's offset is where it takes the unit
+  /// cell at that offset.</summary>
   public CellBoxes Turned(Func<Cuboidf, Cuboidf> turn) {
     Cuboidf[]? selection = Selection
       ?.Select(b => TurnKeepingId(b, turn))
@@ -332,7 +395,31 @@ public sealed record CellBoxes(
       CollisionStages = CollisionStages,
       SelectionStages = SelectionStages,
       ParticleStages = ParticleStages,
+      Reaches = Reaches
+        ?.Select(r => new CellReach(
+          TurnOffset(r.Offset, turn),
+          r.Boxes.Turned(turn)
+        ))
+        .ToArray(),
     };
+  }
+
+  private static Vec3i TurnOffset(Vec3i offset, Func<Cuboidf, Cuboidf> turn) {
+    Cuboidf cell = turn(
+      new Cuboidf(
+        offset.X,
+        offset.Y,
+        offset.Z,
+        offset.X + 1,
+        offset.Y + 1,
+        offset.Z + 1
+      )
+    );
+    return new Vec3i(
+      (int)MathF.Round(Math.Min(cell.X1, cell.X2)),
+      (int)MathF.Round(Math.Min(cell.Y1, cell.Y2)),
+      (int)MathF.Round(Math.Min(cell.Z1, cell.Z2))
+    );
   }
 
   private static int IndexOfSame(Cuboidf[] boxes, Cuboidf box) {

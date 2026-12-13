@@ -189,6 +189,7 @@ public class BlockFilledMegastructure
       blockPos,
       ReservedCells(world, blockPos)
     );
+    FreeCellReach.Track(world.BlockAccessor, blockPos);
     OnFootprintPlaced(world, blockPos);
   }
 
@@ -201,6 +202,7 @@ public class BlockFilledMegastructure
   public override void OnBlockRemoved(IWorldAccessor world, BlockPos pos) {
     // Called on every removal path, unlike OnBlockBroken, which only a player break triggers.
     StructureFillers.RemoveFillers(world, pos, ReservedCells(world, pos));
+    FreeCellReach.Forget(pos);
     base.OnBlockRemoved(world, pos);
   }
 }
