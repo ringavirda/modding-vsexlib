@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Machines;
 using ExpandedLib.Scenarios;
 using Newtonsoft.Json.Linq;
@@ -121,8 +122,26 @@ internal static class PackLedger {
         && with?[input.Name] == null
         && ctx.Pack.Laid(ctx.World, input) is { } held
           ? held
-          : CraftBills.Laid(ctx.World, input, with);
-      return order == null ? laid : SetupTools.Filled(ctx.World, order, laid);
+          : CraftBills.Laid(
+              ctx.World,
+              input,
+              with,
+              CraftBills.Ordinal(order, input)
+            );
+      if (order != null)
+        laid = SetupTools.Filled(ctx.World, order, laid);
+      if (
+        SetupCraftWith.Grade(
+          CraftBills.Pick(with, input, CraftBills.Ordinal(order, input))
+        ) is { } grade
+      ) {
+        Grades.Set(laid, grade);
+        if (Grades.Of(laid) != grade)
+          throw new InvalidOperationException(
+            $"with {input.Name}: {laid.Collectible.Code} has no grade {grade} on its ladder."
+          );
+      }
+      return laid;
     } catch (InvalidOperationException e) {
       throw new StepFailure(e.Message, Suspect.Scenario, e);
     }
