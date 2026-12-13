@@ -119,8 +119,11 @@ internal sealed class HandAssemblyControl {
   /// <summary>The refusal code of <see cref="CapFace"/> when the end takes no cap (capped, joined or closed); null when it does.</summary>
   public string? CapRefusal { get; private set; }
 
-  /// <summary>The refusal code of the aimed cell while a part is held: a cap standing in it, or the part's own reason when its refinement filtered every placement; null otherwise.</summary>
+  /// <summary>The refusal code of the aimed cell while a part is held: a cap standing in it, or the reason the filters gave when they dropped every placement (<see cref="HandAssemblyCandidates.EmptyRefusal"/>); null otherwise.</summary>
   public string? Refusal { get; private set; }
+
+  /// <summary>The filter that gave <see cref="Refusal"/>: <c>cap</c>, <c>part</c>, <c>arms</c> or <c>place</c>; null when there is no refusal.</summary>
+  public string? RefusalFilter { get; private set; }
 
   /// <summary>Whether the tool or the fasteners for the shown placement, the aimed cap or the aimed fit are missing, the aimed end takes no cap, the aimed fit is refused, or the main hand lacks the tool the aimed fitted part comes off with.</summary>
   public bool Short { get; private set; }
@@ -166,6 +169,7 @@ internal sealed class HandAssemblyControl {
     _fitRemoval = null;
     _takeOffSpec = null;
     Refusal = null;
+    RefusalFilter = null;
     _candidates = [];
     if (player?.Entity == null)
       return;
@@ -196,15 +200,19 @@ internal sealed class HandAssemblyControl {
           part
         );
         _target = $"{target.Cell}|{target.Anchor.Code}";
-        if (HandAssemblyCaps.InTheWay(accessor, target.Cell) != null)
+        if (HandAssemblyCaps.InTheWay(accessor, target.Cell) != null) {
           Refusal = HandAssemblyServer.CapInWay;
-        else if (_candidates.Count == 0)
-          Refusal = HandAssemblyCandidates.EmptyRefusal(
+          RefusalFilter = "cap";
+        } else if (_candidates.Count == 0) {
+          var reason = HandAssemblyCandidates.EmptyReason(
             world,
             player,
             part,
             selection
           );
+          Refusal = reason?.Code;
+          RefusalFilter = reason?.Filter;
+        }
       }
     } else if (selection != null && AimCap(world, main, selection)) {
       _target = $"{CapKey}|{CapAt}|{CapFace!.Code}";
@@ -263,9 +271,12 @@ internal sealed class HandAssemblyControl {
       else
         SendFix(world, player);
     } else if (FitAt != null) {
-      if (FitRefusal != null)
-        _refuse(FitRefusal, []);
-      else if (!sneak && !HandAssemblyGate.IsCreative(player)) {
+      if (FitRefusal != null) {
+        (string code, string[] args) = HandAssemblyServer.SplitFailure(
+          FitRefusal
+        );
+        _refuse(code, args);
+      } else if (!sneak && !HandAssemblyGate.IsCreative(player)) {
         if (
           !HandAssemblyServer.HoldsTool(
             player.Entity.LeftHandItemSlot,
