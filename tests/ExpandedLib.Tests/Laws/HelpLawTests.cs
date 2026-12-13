@@ -263,11 +263,13 @@ public class HelpLawTests
   [InlineData("Click to fix the part", "HT6")]
   [InlineData("Hold to feed the cut", "HT6")]
   [InlineData("Lift the leaf when lit", "HT7")]
+  [InlineData("The job's diagram in off hand", "HT8")]
+  [InlineData("Needs the lever", "HT8")]
   public void Each_text_row_names_only_its_own_input(string text, string row) =>
     Assert.Equal([row], HelpLaw.TextRows(text, Tools));
 
-  // Fails when the exempt parenthesis is read as text (HT8): counted in HT1, a bracket for HT5, "hold"
-  // for HT6.
+  // Fails when the exempt parenthesis is read as text: counted in HT1, a bracket for HT5, "hold"
+  // for HT6, "off hand" for HT8.
   [Theory]
   [InlineData("Drive in a plate (hammer in off hand)")]
   [InlineData("Feed the cut (hold)")]
