@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System.Collections.Generic;
+using System.ComponentModel;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.DevTools;
@@ -7,6 +8,7 @@ namespace ExpandedLib.DevTools;
 /// <summary>Writes a mod's entries into a recording. Registered per API with
 /// <see cref="RecordingProviders.Add(ICoreAPI, IRecordingEntryProvider)"/>; each recording half asks every
 /// provider for a session when it starts.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IRecordingEntryProvider
 {
   /// <summary>Opens the provider's session for one recording half. Main thread, at the half's start, after its
