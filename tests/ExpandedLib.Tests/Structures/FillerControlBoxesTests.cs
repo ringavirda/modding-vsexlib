@@ -219,6 +219,36 @@ public class FillerControlBoxesTests {
     );
   }
 
+  // Fails when a loaded cell answers the boxes saved under an older table instead of the definition's row.
+  [Fact]
+  public void A_cell_saved_under_an_older_table_answers_the_current_row_once_loaded() {
+    var scene = new Scene();
+    BlockPos pos = scene.Cell(
+      1,
+      0,
+      0,
+      saved: [new Cuboidf(0.1f, 0.1f, 0.1f, 0.2f, 0.2f, 0.2f)]
+    );
+    var saved = (BlockEntityStructureFiller)scene.Accessor.GetBlockEntity(pos);
+    var tree = new TreeAttribute();
+    saved.ToTreeAttributes(tree);
+    var loaded = new BlockEntityStructureFiller {
+      Pos = pos,
+      Block = scene.Filler,
+    };
+    loaded.FromTreeAttributes(tree, Substitute.For<IWorldAccessor>());
+    scene.Accessor.GetBlockEntity(pos).Returns(loaded);
+
+    AssertBox(
+      PanelCollision,
+      Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos))
+    );
+    Cuboidf[] selection = scene.Filler.GetSelectionBoxes(scene.Accessor, pos);
+    Assert.Equal(2, selection.Length);
+    AssertBox(PanelValve, selection[0]);
+    AssertBox(PanelBody, selection[1]);
+  }
+
   // Fails when a cell with no principal row answers the base full cube instead of its saved boxes.
   [Fact]
   public void A_missing_principal_falls_back_to_saved_boxes() {
