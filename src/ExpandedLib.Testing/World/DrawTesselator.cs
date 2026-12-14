@@ -10,11 +10,12 @@ using Vintagestory.Client.NoObf;
 
 namespace ExpandedLib.Testing;
 
-/// <summary>The texture source every draw-layer tesselation reads: it answers each key with the
-/// same rectangle and records the keys asked.</summary>
+/// <summary>The texture source every draw-layer tesselation reads: it answers each key with a
+/// rectangle of its own, in the order the keys are first asked, and records the keys asked.</summary>
 internal sealed class DrawTextures : ITexPositionSource
 {
   private readonly List<string> _keys = [];
+  private readonly Dictionary<string, int> _slots = [];
 
   public Size2i AtlasSize { get; } = new(256, 256);
 
@@ -27,11 +28,13 @@ internal sealed class DrawTextures : ITexPositionSource
     get
     {
       _keys.Add(textureCode);
+      if (!_slots.TryGetValue(textureCode, out int slot))
+        _slots[textureCode] = slot = _slots.Count;
       return new TextureAtlasPosition
       {
-        x1 = 0,
+        x1 = slot / 256f,
         y1 = 0,
-        x2 = 1f / 16,
+        x2 = slot / 256f + 1f / 16,
         y2 = 1f / 16,
         atlasNumber = 0,
         atlasTextureId = 1,
