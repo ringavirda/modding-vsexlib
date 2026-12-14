@@ -1350,3 +1350,7 @@ static ExpandedLib.Catalogues.WorkProgress.Route(Vintagestory.API.Datastructures
 static ExpandedLib.Catalogues.WorkProgress.Step(Vintagestory.API.Datastructures.ITreeAttribute? attributes) -> int
 static ExpandedLib.Catalogues.WorkProgress.TryParseMachine(string? route, out string! kindCode, out string! step) -> bool
 static ExpandedLib.Catalogues.WorkProgress.Within(Vintagestory.API.Datastructures.ITreeAttribute? attributes) -> float
+*REMOVED*static ExpandedLib.Registries.ExRecipeCosts.EnsureScaledLevel(System.Collections.Generic.IDictionary<string!, ExpandedLib.Registries.RecipeCostEntry!>! catalogue, string! profile, double factor) -> bool
+static ExpandedLib.Registries.ExRecipeCosts.EnsureScaledLevel(System.Collections.Generic.IDictionary<string!, ExpandedLib.Registries.RecipeCostEntry!>! catalogue, string! profile, double factor, System.Func<string!, bool>? scales = null) -> bool
+ExpandedLib.Registries.RecipeProfile.Scales.get -> System.Func<string!, bool>?
+ExpandedLib.Registries.RecipeProfile.Scales.init -> void
