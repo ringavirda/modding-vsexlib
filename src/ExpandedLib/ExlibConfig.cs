@@ -188,7 +188,8 @@ public class ExlibConfig : IExVersionedConfig {
   public bool RunChecksOnLoad { get; set; } = true;
 
   /// <summary>Whether <c>/exmod record start</c> may begin a recording on this server; off, only
-  /// <c>.exmod record</c> (the client half alone) still starts one. Read at <c>start</c>.</summary>
-  public bool AllowPlayRecorder { get; set; } = true;
+  /// <c>.exmod record</c> (the client half alone) still starts one. Read at <c>start</c>. Off by
+  /// default: a world that records sets it in <c>ex_values.json</c>.</summary>
+  public bool AllowPlayRecorder { get; set; } = false;
   #endregion
 }
