@@ -450,6 +450,7 @@ public class ExmodCommandTests {
       );
   }
 
+  // Fails when the request handler checks a privilege other than controlserver: an operator's request is dropped.
   [Fact]
   public void A_highlight_request_from_a_controlserver_player_is_pushed() {
     var (highlight, world) = ServerHighlight();
