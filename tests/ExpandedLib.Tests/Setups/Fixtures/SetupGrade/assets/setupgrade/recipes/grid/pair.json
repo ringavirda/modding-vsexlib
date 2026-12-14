@@ -1,0 +1,13 @@
+[
+  {
+    "name": "setupgrade:pair",
+    "ingredientPattern": "AB",
+    "width": 2,
+    "height": 1,
+    "ingredients": {
+      "A": { "type": "item", "code": "game:ingot-iron", "quantity": 1 },
+      "B": { "type": "item", "code": "game:ingot-iron", "quantity": 1 }
+    },
+    "output": { "type": "item", "code": "setupgrade:plug", "quantity": 1 }
+  }
+]

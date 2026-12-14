@@ -1,0 +1,28 @@
+{
+  "setup": "parity-with-grade",
+  "description": "Two iron ingots, one laid at No. 3 and one at No. 2 by the craft step's with, are crafted in the hand grid into one rod, and the slot's grade is read by expect: the lower of the two, the same number in the harness and the live runner.",
+  "mods": [
+    "smokestack"
+  ],
+  "steps": [
+    {
+      "craft": {
+        "output": "game:rod-iron",
+        "with": {
+          "A": { "code": "game:ingot-iron", "grade": 3 },
+          "B": { "code": "game:ingot-iron", "grade": 2 }
+        }
+      }
+    },
+    {
+      "expect": {
+        "slot": 1,
+        "code": "game:rod-iron",
+        "count": 1,
+        "grade": 2
+      }
+    }
+  ],
+  "seconds": 6,
+  "record": {}
+}
