@@ -19,6 +19,13 @@ internal sealed class TestMegablock : BlockEntityMultiblockMachine {
   public int CompletedCount;
   public int LostCount;
 
+  /// <summary>The reason <see cref="UnfinishedReason"/> answers for <see cref="ReasonAt"/>; null for a finished part.</summary>
+  public string? Reason;
+  public BlockPos? ReasonAt;
+
+  protected override string? UnfinishedReason(BlockPos at) =>
+    at.Equals(ReasonAt) ? Reason : null;
+
   protected override FastForwardMode FastForwardMode => Mode;
 
   protected override void UpdateStructureRotation() => SetStructureAngle(Angle);
@@ -61,6 +68,33 @@ public class StructureRigTests {
       .Multiblock(m =>
         m.Number("exlib:testmega*", 1)
           .Number("@(brickcourse-.*-(black|red|tan)|claybricks-good-fire)", 2)
+          .At(0, 0, 0, 1)
+          .At(1, 0, 0, 2)
+      );
+
+    var rig = StructureRig.Around(world, machine, def);
+    rig.Raise();
+
+    Assert.Equal(0, rig.Missing);
+  }
+
+  // Fails when Concretize leaves a character class in the stand-in code: the stand-in then matches no wanted cell.
+  [Fact]
+  public void A_glyph_with_a_character_class_is_still_satisfied() {
+    var world = new TestWorld();
+    var machine = new TestMegablock { Angle = 0 };
+    world.Place(
+      new BlockPos(0, 10, 0),
+      TestBlocks.Configure(new Block(), "exlib:testmega-n", 1),
+      machine
+    );
+    world.Attach(machine);
+
+    ExBlockDef def = ExBlockDef
+      .Create("exlib", "testclass")
+      .Multiblock(m =>
+        m.Number("exlib:testmega*", 1)
+          .Number("@(bandedbrick-(face|end)-[a-z0-9]+-(n|e)|bandedbrick-plain-[a-z0-9]+)", 2)
           .At(0, 0, 0, 1)
           .At(1, 0, 0, 2)
       );
