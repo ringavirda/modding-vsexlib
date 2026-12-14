@@ -17,7 +17,12 @@ namespace ExpandedLib.Industry.MechanicalPower;
 /// </summary>
 internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   : BlockNetwork(system),
-    INetworkPlacementCheck {
+    INetworkPlacementCheck
+#if GAME_GE_1_22
+    ,
+    ExpandedLib.Recording.IRecordedRun
+#endif
+{
   public override string NetworkType => "mpshaft";
 
   /// <summary>Milliseconds between the run's steps.</summary>
@@ -64,6 +69,21 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       return total > 0f ? (own * live + pendingMomentum) / total : live;
     }
   }
+
+#if GAME_GE_1_22
+  float ExpandedLib.Recording.IRecordedRun.SpeedRadS => Speed;
+
+  float ExpandedLib.Recording.IRecordedRun.TorqueNm
+  {
+    get
+    {
+      float torque = 0f;
+      foreach (int node in Store.Nodes.Values)
+        torque = MathF.Max(torque, Store.NodeTorque(node));
+      return torque;
+    }
+  }
+#endif
 
   /// <summary>The run's reading at node <paramref name="key"/> after the last tick.</summary>
   /// <returns><see cref="MpRunReading.None"/> when the run holds no such node.</returns>
