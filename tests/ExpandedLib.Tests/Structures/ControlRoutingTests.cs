@@ -360,7 +360,11 @@ public class ControlRoutingTests
       TestBlocks.Configure(new Block(), "test:brick", 51)
     );
 
-    public Scene(bool withBody = true, bool takes = false, bool attaches = false)
+    public Scene(
+      bool withBody = true,
+      bool takes = false,
+      bool attaches = false
+    )
     {
       var router = new ControlRouter()
         .On("anvil", held => held == null, c => Ran(c, "anvil"))
@@ -373,8 +377,8 @@ public class ControlRoutingTests
         router.OnBody(c => Ran(c, "body"));
       PrincipalBlock = TestBlocks.Configure(
         takes ? new TakingBlock(router)
-        : attaches ? new AttachingBlock(router)
-        : new RoutedBlock(router),
+          : attaches ? new AttachingBlock(router)
+          : new RoutedBlock(router),
         "test:routed",
         50
       );
