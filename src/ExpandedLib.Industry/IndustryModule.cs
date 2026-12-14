@@ -1,3 +1,6 @@
+#if GAME_GE_1_22
+using ExpandedLib.Bills;
+#endif
 using ExpandedLib.Catalogues;
 using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
@@ -51,8 +54,12 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
   }
 
   /// <summary>Registers the three network types this module ships, each with its defaults.</summary>
-  public void Start(ICoreAPI api) =>
+  public void Start(ICoreAPI api) {
     RegisterNetworkTypes(api.ModLoader.GetModSystem<BlockNetworkModSystem>());
+#if GAME_GE_1_22
+    BillSources.Register("exlib:machining", new MachiningBillSource());
+#endif
+  }
 
   /// <summary>Opens the server end of <see cref="ExSounds"/>' channel and of the mechanical-power run-angle channel, and
   /// guards molten holders against an ordinary break (<see cref="MoltenBreakGuard"/>) and starts the record of strung
