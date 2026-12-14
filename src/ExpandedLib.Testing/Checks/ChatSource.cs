@@ -8,10 +8,9 @@ using System.Text.RegularExpressions;
 namespace ExpandedLib.Testing;
 
 /// <summary>
-/// Guards where chat is written from: <c>SendMessage</c>, <c>SendLocalisedMessage</c> and
-/// <c>ShowChatMessage</c> may be called only in a command handler, a method that returns
-/// <c>TextCommandResult</c> or takes <c>TextCommandCallingArgs</c>, or a lambda handed to
-/// <c>HandleWith</c>. The source is read as text, as <see cref="LangCallSites"/> reads it.
+/// Guards where chat is written from: only a command handler may call <c>SendMessage</c>,
+/// <c>SendLocalisedMessage</c> or <c>ShowChatMessage</c>. The rule is
+/// exdocs/exlib/design/mechanics/player-text.md, Chat.
 /// </summary>
 public static class ChatSource {
   private static readonly Regex Call = new(
