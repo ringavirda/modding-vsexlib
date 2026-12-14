@@ -1095,3 +1095,8 @@ ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderRange.get -> int
 
 static ExpandedLib.Industry.MechanicalPower.MPAnim.FaceSign(Vintagestory.API.MathTools.BlockFacing! face) -> int
 static ExpandedLib.Industry.Helpers.ExSoundLoop.PitchForSpeed(float speed, float nominal, float basePitch) -> float
+static ExpandedLib.Industry.MechanicalPower.MpRun.DemandNm(ExpandedLib.Networks.BlockNetworkModSystem? system, Vintagestory.API.MathTools.BlockPos! pos) -> float
+static ExpandedLib.Industry.Helpers.ExParticles.FireSmoke(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air) -> void
+static ExpandedLib.Industry.Helpers.ExParticles.FireSparks(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air, Vintagestory.API.MathTools.Vec3f? blow = null) -> void
+static readonly ExpandedLib.Industry.Helpers.ExParticles.CoalSmoke -> int
+static readonly ExpandedLib.Industry.Helpers.ExParticles.Ember -> int
