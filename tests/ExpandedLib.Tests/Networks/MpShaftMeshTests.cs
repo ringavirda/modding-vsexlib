@@ -98,7 +98,9 @@ public class MpShaftMeshTests {
 
     public float Strain { get; set; }
 
-    public float UltimateNm => 0f;
+    public float UltimateNm { get; set; }
+
+    public float MeshUltimateNm(BlockFacing face) => GearedUltimate;
 
     public IReadOnlyCollection<BlockFacing> MeshFaces => [BlockFacing.UP];
 
@@ -244,6 +246,32 @@ public class MpShaftMeshTests {
 
     Assert.Equal(0f, junction.MeshStrain(BlockFacing.UP));
     Assert.Equal(0f, junction.Strain);
+  }
+
+  // Fails when a face's own ultimate is ignored for the segment's.
+  [Fact]
+  public void MeshFace_StripsAtItsOwnUltimateWhateverTheSegmentsIsAndTheCellStays() {
+    var (w, net, _, junction, _) = Row(80f);
+    junction.UltimateNm = 1000f;
+    junction.GearedUltimate = 60f;
+
+    Tick(w, net, 0.01);
+
+    Assert.Equal(0f, junction.Strain);
+    Assert.Equal(1f, junction.MeshStrain(BlockFacing.UP));
+    Assert.Equal(BlockFacing.UP, Assert.Single(junction.Stripped));
+  }
+
+  // Fails when a face without its own ultimate stops following the segment's.
+  [Fact]
+  public void MeshFace_WithoutItsOwnUltimateStripsAtTheSegmentsAtOnce() {
+    var (w, net, _, junction, _) = Row(80f);
+    junction.UltimateNm = 60f;
+
+    Tick(w, net, 0.01);
+
+    Assert.Equal(1f, junction.MeshStrain(BlockFacing.UP));
+    Assert.Equal(BlockFacing.UP, Assert.Single(junction.Stripped));
   }
 
   // Fails when the server switch off still strips a face.
