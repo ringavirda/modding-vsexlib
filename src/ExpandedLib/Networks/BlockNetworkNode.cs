@@ -109,6 +109,62 @@ public abstract class BlockNetworkNode
     string[] choices
   ) => _tempOrientationsStore[(world, pos.Copy())] = choices;
 
+  /// <summary>As <see cref="Block.CanPlaceBlock"/>, and a filler cell whose principal takes this block through <see cref="IFillerReplaceTarget"/> counts as replaceable.</summary>
+  public override bool CanPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    ref string failureCode
+  ) {
+    IBlockAccessor accessor = world.BlockAccessor;
+    if (
+      accessor.GetBlock(blockSel.Position).IsReplacableBy(this)
+      || !BlockStructureFiller.ReplaceableBy(accessor, blockSel.Position, this)
+    )
+      return base.CanPlaceBlock(world, byPlayer, blockSel, ref failureCode);
+
+    if (
+      CollisionBoxes is { Length: > 0 }
+      && world.GetIntersectingEntities(
+        blockSel.Position,
+        GetCollisionBoxes(accessor, blockSel.Position),
+        e => e.IsInteractable
+      )
+        is { Length: > 0 }
+    ) {
+      failureCode = "entityintersecting";
+      return false;
+    }
+    if (
+      byPlayer != null
+      && !world.Claims.TryAccess(
+        byPlayer,
+        blockSel.Position,
+        EnumBlockAccessFlags.BuildOrBreak
+      )
+    ) {
+      failureCode = "claimed";
+      return false;
+    }
+    bool result = true;
+    foreach (BlockBehavior behavior in BlockBehaviors) {
+      EnumHandling handled = EnumHandling.PassThrough;
+      bool allowed = behavior.CanPlaceBlock(
+        world,
+        byPlayer,
+        blockSel,
+        ref handled,
+        ref failureCode
+      );
+      if (handled == EnumHandling.PassThrough)
+        continue;
+      result &= allowed;
+      if (handled == EnumHandling.PreventSubsequent)
+        break;
+    }
+    return result;
+  }
+
   /// <summary>
   /// Determines the best orientation for this block at the target position by
   /// examining neighbouring network blocks, then delegates to <c>DoPlaceBlock</c>.
@@ -133,7 +189,13 @@ public abstract class BlockNetworkNode
       )
     )
       return placedFirst;
-    if (!world.BlockAccessor.GetBlock(blockSel.Position).IsReplacableBy(this)) {
+    if (
+      !BlockStructureFiller.ReplaceableBy(
+        world.BlockAccessor,
+        blockSel.Position,
+        this
+      )
+    ) {
       failureCode = "notreplaceable";
       return false;
     }
