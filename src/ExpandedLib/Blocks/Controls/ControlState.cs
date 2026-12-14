@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.ComponentModel;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -28,6 +29,7 @@ public interface IControlStates {
 
 /// <summary>Implemented by a principal's block entity to name the pose its tracked controls stand in, so their
 /// selection boxes follow the drawing.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IControlPose {
   /// <summary>The clip and frame the machine is posed at, or null at rest. Read on physics threads through the
   /// box lookups, so it reads synced state, or on the client the pose the entity draws; it must not block or
@@ -46,6 +48,7 @@ public interface IControlPose {
 
 /// <summary>Implemented by a principal's block entity or one of its behaviours to add selection boxes to controls the
 /// block declares, such as a box over a part the entity holds.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IControlBoxSource {
   /// <summary>The extra selection boxes of the control <paramref name="controlId"/>, voxels (16 to the metre) of the
   /// block's north frame from the principal cell's min corner. <see cref="ControlBoxes"/> adds them to that control's
