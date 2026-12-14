@@ -193,8 +193,8 @@ public class FillerNodeTests {
 
   [Fact]
   public void A_reloaded_filler_cell_keeps_the_node_its_chunk_left_behind() {
-    // A hosted behaviour's saved state never replays on the server; the declaration lives on the
-    // filler block entity, which does round-trip, and the membership re-registers from it.
+    // The declaration lives on the filler block entity, which round-trips, and the membership
+    // re-registers from it.
     var w = NewWorld();
     var cell = new BlockPos(0, 0, 1);
     w.PlaceNode(new BlockPos(0, 0, 0), "test", "ns");
