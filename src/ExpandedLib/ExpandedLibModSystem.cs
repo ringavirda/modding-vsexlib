@@ -70,6 +70,7 @@ public class ExpandedLibModSystem : ModSystem {
   /// own server's (<see cref="ExWorldState.ResetsOnLoad"/>). A server notes the recipes its registries hold
   /// before any mod's <c>StartServerSide</c> removes one. Either side then fills the item views of dependent mods.</summary>
   public override void AssetsFinalize(ICoreAPI api) {
+    Blocks.PlacedDescriptionPatch.Resolve(api.ModLoader);
     if (api.Side == EnumAppSide.Server)
       Checks.AssetCheckSource.NoteHeldRecipes(api);
     if (ExWorldState.ResetsOnLoad(api))

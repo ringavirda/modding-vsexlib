@@ -458,11 +458,15 @@ public sealed class ExOrientableRig {
 
   #region Wiring
 
+  /// <summary>Whether the aiming player holds Shift in the aims the rig makes.</summary>
+  public bool Sneaking { get; set; }
+
   private IPlayer PlayerAt(double x, double y, double z) {
     TestPlayer player = World.Player();
     player.Entity.Pos.SetPos(x, y, z);
     // Zeroed, not the real ~1.7 m: eye height tilts only the vertical component.
     player.Entity.LocalEyePos = new Vec3d(0, 0, 0);
+    player.Entity.Controls.ShiftKey = Sneaking;
     return player.Player;
   }
 
