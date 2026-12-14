@@ -161,6 +161,24 @@ public class TestWorldVanillaReadsTests {
 
   #endregion
 
+  #region Selection boxes
+
+  // Fails when the world's chunk stops handing a block's boxes back: deleting the Returns stub
+  // for AdjustSelectionBoxForDecor leaves Assert.Single on an empty array.
+  [Fact]
+  public void A_block_of_one_box_selects_that_box() {
+    var world = new TestWorld();
+    Block block = TestBlocks.Configure(new Block(), "test:half", 64);
+    block.SelectionBoxes = [new Cuboidf(0, 0, 0, 1, 0.5f, 1)];
+    world.Place(Cell, block);
+
+    Cuboidf[] boxes = block.GetSelectionBoxes(world.Accessor, Cell);
+
+    Assert.Equal(0.5f, Assert.Single(boxes).Y2);
+  }
+
+  #endregion
+
   private static (TestWorld, PlainBe) WithEntity() {
     var world = new TestWorld();
     var be = new PlainBe();
