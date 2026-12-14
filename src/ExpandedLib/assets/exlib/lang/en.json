@@ -278,6 +278,7 @@
   "blockhelp-handassembly-fit": "Fit the part",
   "blockhelp-handassembly-takeoff": "Take the part off",
   "blockhelp-handassembly-capoff": "Take the cap off",
+  "config-gradeeffects": "Grade effects: a graded item's grade scales its durability, mining speed and attack power",
   "processtext-madefrom": "Made from: {0}",
   "processtext-usedfor": "Used for: {0}",
   "processtext-in": "{0}, {1}",

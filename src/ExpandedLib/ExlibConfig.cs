@@ -222,6 +222,13 @@ public class ExlibConfig : IExVersionedConfig {
   public float MpOverrunCapNm { get; set; } = 17000f;
   #endregion
 
+  #region Iron grades
+  /// <summary>Whether a graded item's grade scales its durability, mining speed and attack power
+  /// (armour: durability only); off, an item still keeps its grade and shows its info line and
+  /// scales nothing.</summary>
+  public bool GradeEffects { get; set; } = true;
+  #endregion
+
   #region Diagnostics
   /// <summary>Whether the server runs <c>ExpandedLib.Checks.ExlibChecks.All</c> at
   /// <c>EnumServerRunPhase.GameReady</c>, after every mod's <c>StartServerSide</c>, and logs the
