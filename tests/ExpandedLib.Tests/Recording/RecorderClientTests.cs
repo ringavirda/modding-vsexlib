@@ -486,7 +486,7 @@ public sealed class RecorderClientTests : IDisposable
   }
 
   // Fails when the key keeps the engine's common frames or Harmony's, takes more or fewer than two callers, or drops
-  // the block code (mutants: the SkippedFrames list empty, Take(3), the block out of the join).
+  // the block code or the cell (mutants: the SkippedFrames list empty, Take(3), the block or the position out of the join).
   [Fact]
   public void A_light_change_is_keyed_by_method_two_outside_callers_and_block()
   {
@@ -501,12 +501,13 @@ public sealed class RecorderClientTests : IDisposable
         "Vintagestory.Client.NoObf.ClientMain.Dispatch",
         "Vintagestory.Client.NoObf.ClientMain.Run",
       ],
-      "iiex:chargepile-1"
+      "iiex:chargepile-1",
+      new BlockPos(3, -12, -9)
     );
 
     Assert.Equal(
       "UpdateLighting|Vintagestory.Client.NoObf.ClientSystemBlockSimulation.HandleExchangeBlock"
-        + "|Vintagestory.Client.NoObf.ClientMain.Dispatch|iiex:chargepile-1",
+        + "|Vintagestory.Client.NoObf.ClientMain.Dispatch|iiex:chargepile-1|3,-12,-9",
       key
     );
   }
