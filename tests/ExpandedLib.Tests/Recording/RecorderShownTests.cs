@@ -183,5 +183,23 @@ public sealed class RecorderShownTests : IDisposable
     Assert.Equal("call", (string?)shown["from"]);
     Assert.Equal(1, _block.Calls);
   }
+
+  // Fails when the hover is read from a cell that holds air.
+  [Fact]
+  public void A_click_on_air_writes_no_shown_entry()
+  {
+    Huds();
+    ((IServerWorldAccessor)_rig.World.Api.World).WorldName.Returns(
+      "Test World"
+    );
+    _rig.StartClient();
+    _rig.Begin();
+    _rig.ClientClick(At);
+    _rig.RunCallbacks();
+    _rig.System.Stop(_rig.Player);
+    var (doc, _) = RecordingReader.Read(Assert.Single(_rig.Zips()));
+
+    Assert.DoesNotContain(doc.Entries, e => (string?)e["kind"] == "shown");
+  }
 }
 #endif
