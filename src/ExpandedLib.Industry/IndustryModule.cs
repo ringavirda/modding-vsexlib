@@ -55,11 +55,17 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
 
   /// <summary>Registers the three network types this module ships, each with its defaults.</summary>
   public void Start(ICoreAPI api) {
+    InstallMachineSound();
     RegisterNetworkTypes(api.ModLoader.GetModSystem<BlockNetworkModSystem>());
 #if GAME_GE_1_22
     BillSources.Register("exlib:machining", new MachiningBillSource());
 #endif
   }
+
+  /// <summary>Routes the core library's one-shots (a held step's strike, a hand-assembly action, a
+  /// paid construction stage) through <see cref="ExSounds"/>.</summary>
+  internal static void InstallMachineSound() =>
+    MachineSound.Player = ExSounds.EmitAt;
 
   /// <summary>Opens the server end of <see cref="ExSounds"/>' channel and of the mechanical-power run-angle channel, and
   /// guards molten holders against an ordinary break (<see cref="MoltenBreakGuard"/>) and starts the record of strung

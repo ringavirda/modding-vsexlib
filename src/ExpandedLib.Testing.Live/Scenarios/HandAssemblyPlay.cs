@@ -135,7 +135,7 @@ internal static class HandAssemblyPlay {
         Suspect.Scenario
       );
     if (
-      block is IHandFitCellTarget target
+      block is IHandFitTakeOff target
       && target.FittedAt(
         accessor,
         principal,
@@ -143,13 +143,13 @@ internal static class HandAssemblyPlay {
       )
         is { Tool: { } tool }
     )
-      spec = spec with { Tool = tool };
+      spec = spec with { TakeOff = tool };
     ItemSlot slot = player.InventoryManager.ActiveHotbarSlot;
     Dictionary<string, int> before = ExCarried.Totals(player);
     slot.Itemstack = PackLedger.Tool(
       ctx,
       $"hand assembly take-off of {block.Code}",
-      spec.Tool
+      spec.TakeOffTool
     );
     bool sneaking = player.Entity.Controls.Sneak;
     player.Entity.Controls.Sneak = true;

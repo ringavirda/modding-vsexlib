@@ -15,6 +15,11 @@ public interface IMpEnergyProducer {
   /// <paramref name="speed"/> (rad/s); zero or negative. The implicit shaft step reads it; 0 by
   /// default.</summary>
   float DriveSlope(float speed) => 0f;
+
+  /// <summary>+1 when the producer drives its node forward, -1 when it drives it backward. An "mpshaft" run
+  /// passes <see cref="DriveTorque"/> and <see cref="DriveSlope"/> the node's speed taken in this sense and
+  /// applies the torque along it; an "mpenergy" run does not read it. +1 by default.</summary>
+  int DriveSense => 1;
 }
 
 /// <summary>A node that stores energy: a flywheel, or the small inherent inertia of a cast-iron
@@ -172,7 +177,9 @@ public interface IMpEnergyLink {
   /// <summary>Called each step on every link of the run with whether the link is slipping with its input side
   /// behind the output side in a direction it <see cref="Freewheels"/>; does nothing by default.</summary>
   /// <param name="freewheeling">True while the link is overrunning, false when it is locked, open or slipping under load.</param>
-  void SetFreewheeling(bool freewheeling) { }
+  /// <param name="inputSpeed">Signed speed (rad/s) of the input port (<see cref="From"/>) in its own drawn sense; 0 when
+  /// the run holds no such node.</param>
+  void SetFreewheeling(bool freewheeling, float inputSpeed) { }
 
   /// <summary>Called once a step on every link of the run, engaged or not.</summary>
   /// <param name="dt">Step length in seconds.</param>

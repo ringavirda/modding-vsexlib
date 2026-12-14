@@ -242,7 +242,7 @@ internal static class HandAssemblyServer {
 
     BlockPos principal = HandFitAim.PrincipalOf(accessor, cell);
     if (
-      accessor.GetBlock(principal) is IHandFitCellTarget fitTarget
+      accessor.GetBlock(principal) is IHandFitTakeOff fitTarget
       && fitTarget.FittedAt(
         accessor,
         principal,
@@ -262,10 +262,10 @@ internal static class HandAssemblyServer {
 
     bool creative = HandAssemblyGate.IsCreative(player);
     ItemSlot toolSlot = player.InventoryManager.ActiveHotbarSlot;
-    if (!creative && !HoldsTool(toolSlot, spec.Tool))
+    if (!creative && !HoldsTool(toolSlot, spec.TakeOffTool))
       return Refusal(
         NeedsToolMain,
-        ToolNoun(world, spec.Tool, LanguageOf(player))
+        ToolNoun(world, spec.TakeOffTool, LanguageOf(player))
       );
     if (!player.Entity.Controls.Sneak)
       return Refusal(Fixed);
@@ -320,7 +320,7 @@ internal static class HandAssemblyServer {
     AssemblyTakeOff take,
     BlockPos cell,
     BlockPos principal,
-    IHandFitCellTarget target
+    IHandFitTakeOff target
   ) {
     IBlockAccessor accessor = world.BlockAccessor;
     Block block = accessor.GetBlock(principal);
@@ -332,7 +332,7 @@ internal static class HandAssemblyServer {
     var at = new HandFitPoint(cell, new Vec3d(take.HitX, take.HitY, take.HitZ));
     if (target.FittedAt(accessor, principal, at) is not { } removal)
       return Refusal(NotFixed);
-    string tool = removal.Tool ?? spec.Tool;
+    string tool = removal.Tool ?? spec.TakeOffTool;
     if (!creative && !HoldsTool(toolSlot, tool))
       return Refusal(NeedsToolMain, ToolNoun(world, tool, LanguageOf(player)));
     if (!player.Entity.Controls.Sneak)
@@ -341,12 +341,18 @@ internal static class HandAssemblyServer {
       return Refusal(NotFixed);
 
     var fasteners = new List<ItemStack>();
-    if (
-      !creative
-      && removal.Fasteners > 0
-      && world.GetItem(new AssetLocation(spec.Fastener)) is { } fastener
-    )
-      fasteners.Add(new ItemStack(fastener, removal.Fasteners));
+    if (target is IHandFitCellTarget) {
+      if (
+        !creative
+        && removal.Fasteners > 0
+        && world.GetItem(new AssetLocation(spec.Fastener)) is { } fastener
+      )
+        fasteners.Add(new ItemStack(fastener, removal.Fasteners));
+    } else if (
+        !creative
+        && TakeFromJoint(accessor, principal, removal.Fasteners) is { } kept
+      )
+      fasteners.Add(kept);
     List<ItemStack> back = creative
       ? []
       : [.. removal.Parts.Select(p => p.Clone()), .. fasteners];
@@ -370,6 +376,29 @@ internal static class HandAssemblyServer {
       if (!player.InventoryManager.TryGiveItemstack(stack, true))
         world.SpawnItemEntity(stack, player.Entity.Pos.XYZ);
     return null;
+  }
+
+  // Moves up to count fasteners out of the piece's joint record; null when it holds none.
+  private static ItemStack? TakeFromJoint(
+    IBlockAccessor accessor,
+    BlockPos principal,
+    int count
+  ) {
+    if (
+      count <= 0
+      || BEBehaviorAssembled.At(accessor, principal)
+        is not { Joint: { } joint } record
+    )
+      return null;
+    int taken = System.Math.Min(count, joint.StackSize);
+    ItemStack kept = joint.Clone();
+    kept.StackSize = taken;
+    if (taken >= joint.StackSize)
+      record.Joint = null;
+    else
+      joint.StackSize -= taken;
+    record.Blockentity.MarkDirty(true);
+    return kept;
   }
 
   private static void TellTookOff(
@@ -749,6 +778,8 @@ internal static class HandAssemblyServer {
       || HandAssemblySpec.Of(accessor.GetBlock(cell)) is not { } spec
     )
       return Refusal(why ?? NoFit);
+    if (aim.Refusal != null)
+      return Refusal(aim.Refusal);
 
     bool creative = HandAssemblyGate.IsCreative(player);
     ItemSlot toolSlot = player.Entity.LeftHandItemSlot;
@@ -802,6 +833,8 @@ internal static class HandAssemblyServer {
     BlockPos cell,
     HandFitAim.Cell aim
   ) {
+    if (aim.Refusal != null)
+      return Refusal(aim.Refusal);
     if (HandAssemblySpec.Of(aim.PrincipalBlock) is not { } spec)
       return Refusal(NoFit);
 
@@ -872,7 +905,7 @@ internal static class HandAssemblyServer {
       world,
       player,
       "fit",
-      aim.PrincipalBlock.Code,
+      world.BlockAccessor.GetBlock(aim.Principal).Code,
       cell,
       [],
       [],
@@ -1170,14 +1203,13 @@ internal static class HandAssemblyServer {
         null or LatchSound or "game:" + LatchSound => AnvilSound,
         string own => own,
       };
-    world.PlaySoundAt(
+    MachineSound.Play(
+      world,
       new AssetLocation(sound),
       cell.X + 0.5,
       cell.Y + 0.5,
       cell.Z + 0.5,
-      null,
-      true,
-      16
+      range: 16f
     );
   }
 

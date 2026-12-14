@@ -217,6 +217,7 @@
   "metalstate-hardened": "затвердевший",
   "handassembly-tool-wrench": "гаечный ключ",
   "handassembly-tool-hammer": "молоток",
+  "handassembly-tool-crowbar": "монтировка",
   "handassembly-hud-head": "{0}/{1} {2}:",
   "handassembly-hud-joins": "соединяет: {0}",
   "handassembly-hud-nojoins": "ничего не соединяет",

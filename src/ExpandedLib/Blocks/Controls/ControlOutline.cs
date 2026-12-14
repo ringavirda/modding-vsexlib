@@ -1,4 +1,5 @@
 #if GAME_GE_1_22
+using System;
 using System.Collections.Generic;
 using ExpandedLib.Structures;
 using Vintagestory.API.Client;
@@ -15,15 +16,16 @@ namespace ExpandedLib.Blocks;
 public static class ControlOutline
 {
   /// <summary>
-  /// The boxes to outline for a hit on <paramref name="hitPos"/>: the boxes with <paramref name="hitId"/>
-  /// in the principal's cell and in each filler cell still linked to that principal, or the id-less boxes of
-  /// those cells when <paramref name="hitId"/> is null, each translated by its cell's offset from the hit cell.
+  /// The boxes to outline for a hit on <paramref name="hitPos"/>: those with <paramref name="hitId"/> in the
+  /// principal's cell and its linked fillers, or the id-less ones when it is null, each offset from the hit cell.
+  /// A control's boxes that meet face to face across cells, equal on the other two axes, come back as one.
   /// </summary>
   /// <param name="accessor">The accessor the selection boxes are read through.</param>
   /// <param name="hitPos">The cell the player's selection landed on: the principal or one of its fillers.</param>
   /// <param name="hitId">The selection's box id, null for a body hit.</param>
   /// <returns>Null when the principal's block has no <c>controls</c> table or is gone; the caller then draws
-  /// the hit cell's own selection boxes.</returns>
+  /// the hit cell's own selection boxes. Otherwise the boxes, those of a control joined where they meet face
+  /// to face across cells and those of the body left as they are.</returns>
   public static Cuboidf[]? Boxes(
     IBlockAccessor accessor,
     BlockPos hitPos,
@@ -55,7 +57,56 @@ public static class ControlOutline
           && of.Equals(principalPos)
         )
           AddCell(boxes, accessor, cell.Pos, hitPos, hitId);
+    if (hitId != null)
+      Merge(boxes);
     return [.. boxes];
+  }
+
+  private static void Merge(List<Cuboidf> boxes)
+  {
+    bool merged = true;
+    while (merged)
+    {
+      merged = false;
+      for (int i = 0; i < boxes.Count && !merged; i++)
+      for (int j = i + 1; j < boxes.Count && !merged; j++)
+        if (Joined(boxes[i], boxes[j]) is { } one)
+        {
+          boxes[i] = one;
+          boxes.RemoveAt(j);
+          merged = true;
+        }
+    }
+  }
+
+  private static Cuboidf? Joined(Cuboidf a, Cuboidf b)
+  {
+    const float Tolerance = 1e-4f;
+    bool[] same =
+    [
+      Near(a.X1, b.X1) && Near(a.X2, b.X2),
+      Near(a.Y1, b.Y1) && Near(a.Y2, b.Y2),
+      Near(a.Z1, b.Z1) && Near(a.Z2, b.Z2),
+    ];
+    bool[] touch =
+    [
+      Near(a.X2, b.X1) || Near(b.X2, a.X1),
+      Near(a.Y2, b.Y1) || Near(b.Y2, a.Y1),
+      Near(a.Z2, b.Z1) || Near(b.Z2, a.Z1),
+    ];
+    for (int axis = 0; axis < 3; axis++)
+      if (touch[axis] && same[(axis + 1) % 3] && same[(axis + 2) % 3])
+        return new Cuboidf(
+          Math.Min(a.X1, b.X1),
+          Math.Min(a.Y1, b.Y1),
+          Math.Min(a.Z1, b.Z1),
+          Math.Max(a.X2, b.X2),
+          Math.Max(a.Y2, b.Y2),
+          Math.Max(a.Z2, b.Z2)
+        );
+    return null;
+
+    static bool Near(float x, float y) => Math.Abs(x - y) <= Tolerance;
   }
 
   private static void AddCell(

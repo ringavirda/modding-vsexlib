@@ -121,6 +121,23 @@ public class MpRunTests {
     Assert.Equal(0f, reading.AvailableTorqueNm);
   }
 
+  // Fails when the step count moves on a read, or does not move by one at each tick.
+  [Fact]
+  public void Read_StepMovesOnceEachTick() {
+    var w = new TestWorld();
+    var net = Wire(w, (0, new DriveNode()), (1, new LoadNode { Load = 100f }));
+    Seed(net, 0f);
+
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    long first = net.Read(Key(0)).Step;
+    long again = net.Read(Key(1)).Step;
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+
+    Assert.Equal(1L, first);
+    Assert.Equal(first, again);
+    Assert.Equal(2L, net.Read(Key(0)).Step);
+  }
+
   // Fails when a node on no run, or a missing system, throws or reads anything but None.
   [Fact]
   public void Read_NodeOnNoRunIsNone() {

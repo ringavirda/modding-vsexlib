@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -43,6 +44,12 @@ public sealed class ConstructedAnimator {
     _texSource = texSource;
     _composeElements = composeElements;
   }
+
+  /// <summary>Names of shape elements that get an animator joint although no clip keys them, so a pose
+  /// written to them (<c>ElementPose.degOffX</c> and its siblings) is drawn. Each named element and its
+  /// children get one. Empty, the default, resolves joints from the shape's clips alone. Read at every
+  /// build, so set it before <see cref="Initialize"/>.</summary>
+  public IReadOnlyList<string> JointElements { get; init; } = [];
 
   /// <summary>True once the player has finished the construction stages. Valid on the server
   /// too.</summary>
@@ -104,14 +111,24 @@ public sealed class ConstructedAnimator {
 
     BlockEntityAnimationUtil util = _animatable.animUtil;
 
-    // CreateMesh resolves a fresh shape each call; rotation is applied by the renderer, not the mesh.
-    MeshData meshData = util.CreateMesh(
-      Key(),
-      null,
-      out Shape resolvedShape,
-      _texSource?.Invoke(),
-      new TesselationMetaData { SelectiveElements = selectiveElements }
-    );
+    // Rotation is applied by the renderer, not the mesh.
+    MeshData meshData;
+    Shape? resolvedShape;
+    if (JointElements.Count == 0) {
+      meshData = util.CreateMesh(
+        Key(),
+        null,
+        out resolvedShape,
+        _texSource?.Invoke(),
+        new TesselationMetaData { SelectiveElements = selectiveElements }
+      );
+    } else {
+      meshData = CreateMeshWithJoints(
+        util,
+        selectiveElements,
+        out resolvedShape
+      );
+    }
 
     util.InitializeAnimator(
       Key(),
@@ -124,6 +141,61 @@ public sealed class ConstructedAnimator {
     _ready = util.animator != null;
     if (_ready)
       _onAnimatorBuilt?.Invoke(util, meshData);
+  }
+
+  // CreateMesh resolves joints from the clips alone, so the same steps run here with the joint names.
+  private MeshData CreateMeshWithJoints(
+    BlockEntityAnimationUtil util,
+    string[]? selectiveElements,
+    out Shape? resolvedShape
+  ) {
+    var capi = (ICoreClientAPI)_be.Api;
+    Block block = _be.Block;
+    ITexPositionSource texSource =
+      _texSource?.Invoke() ?? capi.Tesselator.GetTextureSource(block);
+
+    AssetLocation shapePath = block
+      .Shape.Base.Clone()
+      .WithPathPrefixOnce("shapes/")
+      .WithPathAppendixOnce(".json");
+    Shape? shape = Shape.TryGet(capi, shapePath);
+    if (shape == null) {
+      capi.World.Logger.Error(
+        "Shape for block {0} not found or errored, was supposed to be at {1}. Block animations not loaded!",
+        block.Code,
+        shapePath
+      );
+      resolvedShape = null;
+      return new MeshData();
+    }
+
+    string key = Key();
+    var elementsByName = shape.CollectAndResolveReferences(
+      capi.World.Logger,
+      key
+    );
+    shape.CacheInvTransforms();
+    shape.ResolveAndFindJoints(
+      capi.World.Logger,
+      key,
+      elementsByName,
+      [.. JointElements]
+    );
+
+    var meta = new TesselationMetaData {
+      QuantityElements = block.Shape.QuantityElements,
+      SelectiveElements = selectiveElements ?? block.Shape.SelectiveElements,
+      IgnoreElements = block.Shape.IgnoreElements,
+      TexSource = texSource,
+      WithJointIds = true,
+      WithDamageEffect = true,
+      TypeForLogging = key,
+    };
+    capi.Tesselator.TesselateShape(meta, shape, out MeshData meshData);
+    util.OnAfterTesselate?.Invoke(meshData);
+
+    resolvedShape = shape;
+    return meshData;
   }
 
   private string Key() => _cacheKey?.Invoke() ?? AnimatorKeys.Of(_be.Block);

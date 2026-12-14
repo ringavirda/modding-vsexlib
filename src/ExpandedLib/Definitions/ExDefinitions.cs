@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using ExpandedLib.Registries;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Definitions;
@@ -68,6 +69,7 @@ public static class ExDefinitions {
     DecorateBlock(def);
     TrackProvider(_blockProviders, def.Location.ToString(), providerAssembly);
     _blocks.Register(def);
+    ExReleases.Touch();
   }
 
   /// <summary>Registers (or replaces) a code-first item definition.</summary>
@@ -78,6 +80,7 @@ public static class ExDefinitions {
     Decorate(def);
     TrackProvider(_itemProviders, def.Location.ToString(), providerAssembly);
     _items.Register(def);
+    ExReleases.Touch();
   }
 
   /// <summary>Registers (or replaces) a code-first recipe file.</summary>
@@ -111,11 +114,110 @@ public static class ExDefinitions {
     providers[location] = providerAssembly;
   }
 
-  /// <summary>Every registered block definition.</summary>
-  public static IReadOnlyCollection<ExBlockDef> Blocks => _blocks.Values;
+  /// <summary>Every registered block definition the domain ships, which leaves out the withheld
+  /// ones (<see cref="Withheld"/>).</summary>
+  public static IReadOnlyCollection<ExBlockDef> Blocks => ShippedView().Blocks;
 
-  /// <summary>Every registered item definition.</summary>
-  public static IReadOnlyCollection<ExItemDef> Items => _items.Values;
+  /// <summary>Every registered item definition the domain ships, which leaves out the withheld
+  /// ones (<see cref="Withheld"/>).</summary>
+  public static IReadOnlyCollection<ExItemDef> Items => ShippedView().Items;
+
+  /// <summary>Every registered block and item definition whose release its domain does not ship
+  /// (<see cref="ExReleases"/>). A def with only some variants withheld is not listed; see
+  /// <see cref="ExReleases.WithheldCodes"/>.</summary>
+  public static IReadOnlyCollection<IExDef> Withheld => ShippedView().Withheld;
+
+  internal sealed record ReleaseView(
+    List<ExBlockDef> Blocks,
+    List<ExItemDef> Items,
+    List<IExDef> Withheld,
+    HashSet<string> Codes,
+    HashSet<string> OpenBases
+  );
+
+  private static readonly object _viewGate = new();
+  private static ReleaseView? _view;
+  private static int _viewVersion = -1;
+
+  // The shipped and withheld split of every registered def, rebuilt once per ExReleases.Version.
+  internal static ReleaseView ShippedView() {
+    lock (_viewGate) {
+      int version = ExReleases.Version;
+      if (_view != null && _viewVersion == version)
+        return _view;
+      var view = new ReleaseView(
+        [],
+        [],
+        [],
+        new HashSet<string>(StringComparer.Ordinal),
+        new HashSet<string>(StringComparer.Ordinal)
+      );
+      foreach (ExBlockDef def in _blocks.Values)
+        if (
+          Classify(
+            def.Domain,
+            def.Code,
+            def.ReleaseName,
+            def.VariantReleases,
+            def.ExpandedCodes,
+            view.Codes
+          )
+        ) {
+          view.Withheld.Add(def);
+          if (!def.ExpandedCodes().Any())
+            view.OpenBases.Add(def.Domain + ":" + def.Code);
+        } else
+          view.Blocks.Add(def);
+      foreach (ExItemDef def in _items.Values)
+        if (
+          Classify(
+            def.Domain,
+            def.Code,
+            def.ReleaseName,
+            def.VariantReleases,
+            def.ExpandedCodes,
+            view.Codes
+          )
+        ) {
+          view.Withheld.Add(def);
+          if (!def.ExpandedCodes().Any())
+            view.OpenBases.Add(def.Domain + ":" + def.Code);
+        } else
+          view.Items.Add(def);
+      _view = view;
+      _viewVersion = version;
+      return view;
+    }
+  }
+
+  // Whether the whole def is withheld; adds every withheld code of the def to `codes`.
+  private static bool Classify(
+    string domain,
+    string code,
+    string? release,
+    IReadOnlyList<ExVariantRelease> variants,
+    Func<IEnumerable<string>> expanded,
+    HashSet<string> codes
+  ) {
+    string owner = domain + ":" + code;
+    if (release != null && ExReleases.IsWithheld(domain, release, owner)) {
+      foreach (string c in expanded())
+        codes.Add(c);
+      return true;
+    }
+    foreach (ExVariantRelease v in variants) {
+      if (!ExReleases.IsWithheld(domain, v.Release, owner))
+        continue;
+      foreach (string c in expanded())
+        if (
+          v.Wildcards.Any(w =>
+            ExReleases.Matches(w, domain, c[(domain.Length + 1)..])
+          )
+        )
+          codes.Add(c);
+    }
+    return false;
+  }
 
   /// <summary>Every registered recipe file.</summary>
   public static IReadOnlyCollection<ExRecipeDef> Recipes => _recipes.Values;
@@ -137,6 +239,8 @@ public static class ExDefinitions {
     _blockDecorators.Clear();
     _injected.Clear();
     InjectionRan = false;
+    ClearRecipeDrops();
+    ExReleases.Touch();
   }
 
   /// <summary>Records that injection ran and which locations it covered.</summary>
@@ -383,23 +487,121 @@ public static class ExDefinitions {
   public static IEnumerable<(
     AssetLocation location,
     IAsset asset
-  )> BuildBlockAssets(IAssetOrigin origin) =>
-    BuildAssets(_blocks.Values, origin);
+  )> BuildBlockAssets(IAssetOrigin origin) => BuildAssets(Blocks, origin);
 
   /// <summary>Item-side sibling of <see cref="BuildBlockAssets"/>: one
   /// <c>{domain}:itemtypes/{code}.json</c> synthetic asset per registered item def.</summary>
   public static IEnumerable<(
     AssetLocation location,
     IAsset asset
-  )> BuildItemAssets(IAssetOrigin origin) => BuildAssets(_items.Values, origin);
+  )> BuildItemAssets(IAssetOrigin origin) => BuildAssets(Items, origin);
 
   /// <summary>Recipe-side sibling of <see cref="BuildBlockAssets"/>: one
-  /// <c>{domain}:recipes/{category}/{name}.json</c> synthetic asset per registered recipe file.</summary>
+  /// <c>{domain}:recipes/{category}/{name}.json</c> synthetic asset per registered recipe file, less
+  /// the entries that name only withheld codes.</summary>
+  /// <remarks>An entry whose output or any ingredient names only withheld codes
+  /// (<see cref="ExReleases"/>) is left out, and a file left empty by it is not emitted. An exact code
+  /// is withheld when it is in <see cref="ExReleases.WithheldCodes"/>; a wildcard or
+  /// <c>{placeholder}</c> when it matches at least one registered code of its domain and every match
+  /// is withheld; a wildcard's <c>allowedVariants</c> loses the values whose code is withheld. A
+  /// withheld def whose variant group is sourced from a worldproperty has no known codes and owns
+  /// every code equal to its own or starting with it and a hyphen, unless another def's longer code
+  /// owns that code. The checks read what this build withheld and dropped until the next build or
+  /// <see cref="Clear"/>.</remarks>
   public static IEnumerable<(
     AssetLocation location,
     IAsset asset
-  )> BuildRecipeAssets(IAssetOrigin origin) =>
-    BuildAssets(_recipes.Values, origin);
+  )> BuildRecipeAssets(IAssetOrigin origin) {
+    ClearRecipeDrops();
+    ReleaseView view = ShippedView();
+    ExRecipeDrops? drops =
+      view.Codes.Count == 0 && view.OpenBases.Count == 0
+        ? null
+        : new ExRecipeDrops(
+          view.Codes,
+          view.Blocks.SelectMany(d => d.ExpandedCodes())
+            .Concat(view.Items.SelectMany(d => d.ExpandedCodes())),
+          view.OpenBases,
+          [
+            .. _blocks.Values.Select(d => d.Domain + ":" + d.Code),
+            .. _items.Values.Select(d => d.Domain + ":" + d.Code),
+          ]
+        );
+    var built = new List<(AssetLocation location, IAsset asset)>();
+    foreach (ExRecipeDef def in _recipes.Values) {
+      JToken? json = def.ToJson();
+      if (drops != null)
+        json = drops.Filter(
+          def.Domain,
+          def.Category,
+          def.Location.ToShortString(),
+          json,
+          _droppedRecipeNames
+        );
+      if (json == null)
+        continue;
+      built.Add(
+        (
+          def.Location,
+          ExSyntheticAsset.Create(
+            def.Location,
+            Encoding.UTF8.GetBytes(json.ToString()),
+            origin
+          )
+        )
+      );
+    }
+    DroppedRecipes = drops?.Dropped ?? 0;
+    _lastDrops = drops;
+    return built;
+  }
+
+  private static ExRecipeDrops? _lastDrops;
+
+  // Forgets what the last BuildRecipeAssets dropped.
+  internal static void ClearRecipeDrops() {
+    _droppedRecipeNames.Clear();
+    DroppedRecipes = 0;
+    _lastDrops = null;
+  }
+
+  // Whether the last BuildRecipeAssets withheld every code `code` names; false after a ship-all build.
+  internal static bool NamesOnlyWithheld(string code) =>
+    _lastDrops?.OnlyWithheld(code) == true;
+
+  // Whether `code` is a withheld code, a dropped recipe id, or a code a dropped recipe names; false
+  // after a ship-all build.
+  internal static bool NamesWithheldContent(string code) =>
+    _lastDrops is { } drops
+    && (
+      drops.OnlyWithheld(code)
+      || drops.DroppedIds.Contains(code)
+      || drops.DroppedCodes.Contains(code)
+    );
+
+  // The index `position` of a recipe among the `count` entries of `file` had before the last build
+  // dropped entries; `position` when that build kept a different number of entries.
+  internal static int PositionBeforeDrops(
+    string file,
+    int position,
+    int count
+  ) =>
+    _lastDrops?.KeptPositions.GetValueOrDefault(file) is { } kept
+    && kept.Length == count
+      ? kept[position]
+      : position;
+
+  private static readonly HashSet<string> _droppedRecipeNames = new(
+    StringComparer.OrdinalIgnoreCase
+  );
+
+  // The names, as written and domain-qualified, of the grid recipes the last BuildRecipeAssets left
+  // out for a withheld code.
+  internal static IReadOnlySet<string> DroppedRecipeNames =>
+    _droppedRecipeNames;
+
+  // How many recipe entries the last BuildRecipeAssets left out.
+  internal static int DroppedRecipes { get; private set; }
 
   // Serializes each def to a synthetic asset at its own Location.
   private static IEnumerable<(

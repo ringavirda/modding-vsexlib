@@ -19,6 +19,7 @@ public sealed class ExBlockDef : IExDef {
   private readonly string _code;
   private readonly string _assetName;
   private readonly JObject _root = new();
+  private readonly List<ExVariantRelease> _variantReleases = [];
 
   private ExBlockDef(string domain, string code, string assetName) {
     _domain = domain;
@@ -271,6 +272,22 @@ public sealed class ExBlockDef : IExDef {
     return this;
   }
 
+  /// <summary>Names the texture key the break particles take their colour from (<c>particlesTextureCode</c>).
+  /// Without it the game takes the face's key, else the first of the block's own textures, and a block with
+  /// no textures bursts colourless. The key must be one of the block's textures, set by <c>Texture</c> or
+  /// <c>TextureByType</c>.</summary>
+  /// <param name="key">A key of the block's <c>textures</c>.</param>
+  public ExBlockDef ParticleTexture(string key) =>
+    Set("particlesTextureCode", key);
+
+  /// <summary>Adds the texture <paramref name="key"/> -&gt; <paramref name="baseTexture"/> to
+  /// <c>textures</c> and names it as the particle colour (<see cref="ParticleTexture(string)"/>). Pick a key the
+  /// block's shape does not use, so the texture draws nothing.</summary>
+  /// <param name="key">A new key of the block's <c>textures</c>.</param>
+  /// <param name="baseTexture">The texture, e.g. <c>game:block/metal/ingot/iron</c>.</param>
+  public ExBlockDef ParticleTexture(string key, string baseTexture) =>
+    Texture(key, baseTexture).ParticleTexture(key);
+
   /// <summary>Shorthand for <c>Texture("all", baseTexture)</c>.</summary>
   public ExBlockDef TextureAll(string baseTexture) =>
     Texture("all", baseTexture);
@@ -464,6 +481,199 @@ public sealed class ExBlockDef : IExDef {
       "game:walk/stone"
     );
 
+  /// <summary>Fills each of <c>sounds.place</c>, <c>break</c>, <c>hit</c> and <c>walk</c> that the def sets
+  /// neither plainly nor by type from its <c>blockmaterial</c>, as vanilla's blocks of that material carry them:
+  /// Metal, Ceramic, Stone and Ore (no place), Wood, Gravel, Sand and Soil. Another or no material leaves the def
+  /// as it is.</summary>
+  public ExBlockDef SoundsFromMaterial() =>
+    (string?)_root["blockmaterial"] is { } material
+      ? SoundsFromMaterial(material)
+      : this;
+
+  /// <summary>As <see cref="SoundsFromMaterial()"/>, with the sound set of <paramref name="material"/> in place
+  /// of the def's <c>blockmaterial</c>: for a block that mines as one material and is made of another.</summary>
+  /// <param name="material">An <c>EnumBlockMaterial</c> name: Metal, Ceramic, Stone, Ore, Wood, Gravel, Sand or Soil.
+  /// Another name leaves the def as it is.</param>
+  public ExBlockDef SoundsFromMaterial(string material) =>
+    SoundsFromMaterial(material, false);
+
+  /// <summary>As <see cref="SoundsFromMaterial(string)"/>; with <paramref name="replaceOtherClasses"/> a plain
+  /// sound or <c>sounds.byTool</c> entry of another material's class (metal, ceramic, stone, wood, gravel, sand, soil) is
+  /// replaced or removed; by-type sounds and sounds of no class stay, and Ceramic keeps the
+  /// rock sounds under <c>byTool.Pickaxe</c>.</summary>
+  /// <param name="material">An <c>EnumBlockMaterial</c> name, as in <see cref="SoundsFromMaterial(string)"/>.</param>
+  /// <param name="replaceOtherClasses">True to replace and remove sounds of another class, false to only fill
+  /// absent ones.</param>
+  public ExBlockDef SoundsFromMaterial(
+    string material,
+    bool replaceOtherClasses
+  ) {
+    (string? Place, string? Break, string? Hit, string? Walk)? set =
+      material switch {
+        "Metal" => (
+          "game:block/chute",
+          "game:block/chute",
+          "game:block/chute",
+          "game:walk/stone"
+        ),
+        "Ceramic" => (
+          "game:block/ceramicplace",
+          "game:block/ceramicbreak",
+          "game:block/ceramichit",
+          "game:walk/stone"
+        ),
+        "Stone" or "Ore" => (
+          null,
+          "game:block/rock-break-pickaxe",
+          "game:block/rock-hit-pickaxe",
+          "game:walk/stone"
+        ),
+        "Wood" => (
+          "game:block/planks",
+          "game:block/planks",
+          "game:block/planks",
+          "game:walk/wood"
+        ),
+        "Gravel" => (
+          "game:block/gravel",
+          "game:block/gravel",
+          "game:block/gravel",
+          "game:walk/gravel"
+        ),
+        "Sand" => (
+          "game:block/sand",
+          "game:block/sand",
+          "game:block/sand",
+          "game:walk/sand"
+        ),
+        "Soil" => (
+          "game:block/dirt",
+          "game:block/dirt",
+          "game:block/dirt",
+          "game:walk/grass"
+        ),
+        _ => null,
+      };
+    if (set is not { } sounds)
+      return this;
+    if (replaceOtherClasses)
+      DropOtherClasses(material);
+    SoundIfAbsent("place", sounds.Place);
+    SoundIfAbsent("break", sounds.Break);
+    SoundIfAbsent("hit", sounds.Hit);
+    SoundIfAbsent("walk", sounds.Walk);
+    return this;
+  }
+
+  // Removes the plain sounds and the byTool entries of another class.
+  private void DropOtherClasses(string material) {
+    if (_root["sounds"] is not JObject sounds)
+      return;
+    var allowed = SoundClass(material);
+    foreach (string type in new[] { "place", "break", "hit", "walk" })
+      if ((string?)sounds[type] is { } own && IsOtherClass(own, allowed, false))
+        sounds.Remove(type);
+    if (sounds["byTool"] is not JObject tools)
+      return;
+    foreach (var tool in tools.Properties().ToList())
+      if (
+        tool.Value is JObject entry
+        && (
+          IsOtherClass((string?)entry["hit"], allowed, tool.Name == "Pickaxe")
+          || IsOtherClass(
+            (string?)entry["break"],
+            allowed,
+            tool.Name == "Pickaxe"
+          )
+        )
+      )
+        tool.Remove();
+    if (!tools.HasValues)
+      sounds.Remove("byTool");
+  }
+
+  private static bool IsOtherClass(
+    string? assetPath,
+    string[] allowed,
+    bool pickaxe
+  ) {
+    if (assetPath == null)
+      return false;
+    string path = assetPath.StartsWith("game:") ? assetPath[5..] : assetPath;
+    if (
+      pickaxe
+      && allowed.Contains("rock-pickaxe")
+      && path.StartsWith("block/rock-")
+    )
+      return false;
+    if (allowed.Any(path.StartsWith))
+      return false;
+    return AllClasses.Any(path.StartsWith);
+  }
+
+  private static readonly string[] AllClasses =
+  [
+    "block/chute",
+    "block/anvil",
+    "block/metal",
+    "walk/metal",
+    "block/ceramic",
+    "block/rock-",
+    "block/stone",
+    "block/loosestone",
+    "block/planks",
+    "walk/wood",
+    "block/gravel",
+    "block/loosegravel",
+    "block/sand",
+    "walk/sand",
+    "block/dirt",
+    "walk/grass",
+    "walk/stone",
+    "walk/gravel",
+  ];
+
+  private static string[] SoundClass(string material) =>
+    material switch {
+      "Metal" =>
+      [
+        "block/chute",
+        "block/anvil",
+        "block/metal",
+        "walk/metal",
+        "walk/stone",
+      ],
+      "Ceramic" => ["block/ceramic", "walk/stone", "rock-pickaxe"],
+      "Stone" or "Ore" =>
+      [
+        "block/rock-",
+        "block/stone",
+        "block/loosestone",
+        "walk/stone",
+      ],
+      "Wood" => ["block/planks", "walk/wood"],
+      "Gravel" =>
+      [
+        "block/gravel",
+        "block/loosegravel",
+        "block/loosestone",
+        "walk/gravel",
+      ],
+      "Sand" => ["block/sand", "walk/sand"],
+      "Soil" => ["block/dirt", "walk/grass"],
+      _ => [],
+    };
+
+  private void SoundIfAbsent(string type, string? assetPath) {
+    if (assetPath == null)
+      return;
+    if (_root["sounds"] is JObject sounds) {
+      if (sounds.ContainsKey(type) || sounds.ContainsKey(type + "ByType"))
+        return;
+    }
+    Sound(type, assetPath);
+  }
+
   /// <summary>Adds a per-tool hit/break sound override under <c>sounds.byTool.{tool}</c>.</summary>
   public ExBlockDef SoundByTool(EnumTool tool, string hit, string breakSound) {
     var byTool = Nested("sounds");
@@ -586,13 +796,15 @@ public sealed class ExBlockDef : IExDef {
   /// <param name="perJoint">Count of <paramref name="fastener"/> items one joint spends, at least 1.</param>
   /// <param name="cap">Item code of the cap held in the main hand, with the tool in the off hand, to close an open crossing of the part, wildcards allowed; null, the default, when the part takes no cap.</param>
   /// <param name="perFit">Count of <paramref name="fastener"/> items one fit onto the placed part spends, 0 by default.</param>
+  /// <param name="takeOff">Item code of the tool held in the main hand to take a part off, wildcards allowed; null, the default, for <paramref name="tool"/>.</param>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="perJoint"/> is below 1 or <paramref name="perFit"/> is negative.</exception>
   public ExBlockDef HandAssembly(
     string tool,
     string fastener,
     int perJoint,
     string? cap = null,
-    int perFit = 0
+    int perFit = 0,
+    string? takeOff = null
   ) {
     if (perFit < 0)
       throw new ArgumentOutOfRangeException(
@@ -616,6 +828,8 @@ public sealed class ExBlockDef : IExDef {
       spec["cap"] = cap;
     if (perFit > 0)
       spec["perFit"] = perFit;
+    if (takeOff != null)
+      spec["takeOff"] = takeOff;
     Attribute(Assembling.HandAssemblySpec.AttributeKey, spec);
     NestedArray("behaviors")
       .Insert(0, new JObject { ["name"] = "HandAssembly" });
@@ -1222,6 +1436,36 @@ public sealed class ExBlockDef : IExDef {
 
   #endregion
 
+  /// <summary>The release the whole def belongs to, or null when it ships always.</summary>
+  public string? ReleaseName { get; private set; }
+
+  /// <summary>The variants of this def that belong to a release, in the order they were marked.</summary>
+  public IReadOnlyList<ExVariantRelease> VariantReleases => _variantReleases;
+
+  /// <summary>Marks the whole def as belonging to <paramref name="release"/>; it is withheld when its
+  /// domain ships an earlier release (<see cref="ExReleases"/>).</summary>
+  /// <param name="release">A release the domain's order names; one it does not is logged and ships.</param>
+  public ExBlockDef Release(string release) {
+    ReleaseName = release;
+    ExReleases.Touch();
+    return this;
+  }
+
+  /// <summary>Marks the codes of this def matching <paramref name="wildcards"/> as belonging to
+  /// <paramref name="release"/>; a withheld one is added to <c>skipVariants</c> and listed in
+  /// <see cref="ExReleases.WithheldCodes"/>.</summary>
+  /// <param name="release">A release the domain's order names.</param>
+  /// <param name="wildcards">Variant-code wildcards as vanilla's <c>skipVariants</c> matches them,
+  /// <c>domain:</c> optional.</param>
+  public ExBlockDef ReleaseVariants(string release, params string[] wildcards) {
+    _variantReleases.Add(new ExVariantRelease(release, wildcards));
+    ExReleases.Touch();
+    return this;
+  }
+
+  internal IEnumerable<string> ExpandedCodes() =>
+    ExReleases.Expand(_domain, _code, _root);
+
   /// <summary>The explicit states of a variant group by its code. Empty when the group is absent
   /// or sourced from a worldproperty.</summary>
   public string[] VariantStates(string groupCode) {
@@ -1237,6 +1481,12 @@ public sealed class ExBlockDef : IExDef {
   public JObject ToJson() {
     var json = (JObject)_root.DeepClone();
     ShapeEntries.SpreadSelectiveElements(json);
+    ExReleases.MergeSkips(
+      json,
+      _domain,
+      _domain + ":" + _code,
+      _variantReleases
+    );
     return json;
   }
 

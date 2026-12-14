@@ -79,6 +79,37 @@ public class FillerBreakTests
 
   #endregion
 
+  #region Resistance
+
+  // Fails when the filler reports its own resistance instead of the principal's: the cell would break
+  // in 45 while the structure's principal breaks in another time.
+  [Fact]
+  public void A_cell_breaks_at_its_principals_resistance()
+  {
+    var (world, filler, mega) = NewWorld();
+    filler.Resistance = 45f;
+    mega.Resistance = 17f;
+
+    Assert.Equal(17f, filler.GetResistance(world.Accessor, EastCell));
+  }
+
+  // Fails when a cell with no principal stops falling back to the filler's own resistance.
+  [Fact]
+  public void An_orphan_cell_keeps_its_own_resistance()
+  {
+    var (world, filler, _) = NewWorld();
+    filler.Resistance = 45f;
+    world.Place(
+      OtherPrincipal,
+      filler,
+      new BlockEntityStructureFiller { Principal = null }
+    );
+
+    Assert.Equal(45f, filler.GetResistance(world.Accessor, OtherPrincipal));
+  }
+
+  #endregion
+
   #region Helpers
 
   private static void Break(TestWorld world, BlockPos pos)

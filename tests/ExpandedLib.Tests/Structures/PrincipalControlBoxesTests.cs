@@ -32,6 +32,14 @@ public class PrincipalControlBoxesTests {
     }
     """;
 
+  private const string DialOnlyCell = """
+    {
+      "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 0.5, "y2": 0.25, "z2": 0.75 }],
+      "selectionBoxes": [{ "x1": 0.1, "y1": 0.5, "z1": 0.2, "x2": 0.4, "y2": 0.9, "z2": 0.6 }],
+      "controls": [{ "id": "dial", "box": { "x1": 0.1, "y1": 0.5, "z1": 0.2, "x2": 0.4, "y2": 0.9, "z2": 0.6 } }]
+    }
+    """;
+
   private const string DoorCell = """
     {
       "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.25, "z2": 1 }],
@@ -186,6 +194,27 @@ public class PrincipalControlBoxesTests {
     Assert.Equal(0, offset.Z);
   }
 
+#if GAME_GE_1_22
+  // Fails when a principal naming parts falls back to the collision body once its only selection hides.
+  [Fact]
+  public void A_principal_naming_parts_selects_nothing_when_its_controls_hide()
+  {
+    var scene = new MegaScene(
+      DialOnlyCell,
+      """[{ "id": "frame", "kind": "part" }, { "id": "dial", "kind": "dial" }]"""
+    );
+    MegaBlock block = scene.Block;
+    IBlockAccessor accessor = scene.Accessor;
+    var be = new StatesEntity { Pos = Pos, Block = block };
+    accessor.GetBlockEntity(Pos).Returns(be);
+    Assert.Single(block.GetSelectionBoxes(accessor, Pos));
+
+    be.States["dial"] = ControlState.Hidden;
+
+    Assert.Empty(block.GetSelectionBoxes(accessor, Pos));
+  }
+#endif
+
   // Fails when a row with doors answers cached arrays instead of composing from the door state.
   [Fact]
   public void Principal_doors_follow_state() {
@@ -318,12 +347,14 @@ public class PrincipalControlBoxesTests {
     Assert.Equal("turnprobe:node-ns-u", stack.Collectible.Code.ToString());
   }
 
-  private static JsonObject Attributes(string? cell) =>
-    new(
-      cell == null
-        ? new JObject()
-        : new JObject { ["principalCell"] = JObject.Parse(cell) }
-    );
+  private static JsonObject Attributes(string? cell, string? controls = null) {
+    var attributes = new JObject();
+    if (cell != null)
+      attributes["principalCell"] = JObject.Parse(cell);
+    if (controls != null)
+      attributes["controls"] = JArray.Parse(controls);
+    return new JsonObject(attributes);
+  }
 
   private static NodeBase Prepare(
     NodeBase blank,
@@ -358,9 +389,9 @@ public class PrincipalControlBoxesTests {
     public readonly MegaBlock Block;
     public readonly IBlockAccessor Accessor = Substitute.For<IBlockAccessor>();
 
-    public MegaScene(string? cell) {
+    public MegaScene(string? cell, string? controls = null) {
       Block = TestBlocks.Configure(new MegaBlock(), "test:mega", 50);
-      Block.Attributes = Attributes(cell);
+      Block.Attributes = Attributes(cell, controls);
       Block.CollisionBoxes = [Full];
       Block.SelectionBoxes = [Full];
     }

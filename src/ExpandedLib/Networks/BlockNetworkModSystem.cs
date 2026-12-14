@@ -498,7 +498,12 @@ public class BlockNetworkModSystem : ModSystem {
   }
   #endregion
 
-  /// <summary>Rebuilds the network rooted at <paramref name="rootPos"/> via BFS, replacing overlapping entries and preserving state from the old root network. Raises the fast-forward epoch, so the groups take the new network in place of those it replaced.</summary>
+  /// <summary>Rebuilds the network rooted at <paramref name="rootPos"/> via BFS, replacing every network the walk reaches. The rebuilt
+  /// network takes the old root network's state through <see cref="BlockNetwork.InheritStateFrom"/>, each other network's through
+  /// <see cref="BlockNetwork.OnMerge"/>, and of a network reached in part the share <c>OnSplitFragment</c> gives the cells reached;
+  /// each connected part of that network's loaded remainder becomes a network of its own, and its unloaded cells leave the graph
+  /// (exdocs exlib/design/mechanics/pipe-network.md). Raises the fast-forward epoch, so groups take the new networks.</summary>
+  /// <returns>The rebuilt network; null when <paramref name="rootPos"/> holds no member of <paramref name="networkType"/>.</returns>
   public BlockNetwork? RebuildFromRoot(
     IBlockAccessor world,
     BlockPos rootPos,
@@ -529,38 +534,119 @@ public class BlockNetworkModSystem : ModSystem {
     }
 
     _posToNetwork.TryGetValue(rootPos, out Guid rootOldId);
-    BlockNetwork? rootOldNet =
-      rootOldId != default && _networks.TryGetValue(rootOldId, out var ron)
-        ? ron
-        : null;
+    // The root's network leads: InheritStateFrom may replace what an earlier merge put in.
+    var taken = oldNetIds
+      .Where(_networks.ContainsKey)
+      .OrderBy(id => id != rootOldId)
+      .Select(id =>
+        (Net: _networks[id], Keys: _networks[id].NodeKeys.ToHashSet())
+      )
+      .ToList();
 
-    foreach (var id in oldNetIds) {
-      if (_networks.TryGetValue(id, out var oldNet)) {
-        foreach (var p in oldNet.Nodes) {
-          _posToNetwork.Remove(p);
-          Unindex(oldNet, p);
-        }
-        DissolveNetwork(id);
+    foreach (var (oldNet, _) in taken) {
+      foreach (var p in oldNet.Nodes) {
+        _posToNetwork.Remove(p);
+        Unindex(oldNet, p);
       }
+      DissolveNetwork(oldNet.Id);
     }
 
     var newNet = CreateNetwork(networkType);
     newNet.RootPos = rootPos.Copy();
-
-    if (rootOldNet != null)
-      newNet.InheritStateFrom(rootOldNet);
 
     foreach (var pos in reachable) {
       Claim(newNet, pos, SlotsOf(world, pos, networkType));
     }
 
     _networks[newNet.Id] = newNet;
+
+    foreach (var (oldNet, keys) in taken) {
+      if (oldNet.Nodes.All(reachable.Contains)) {
+        if (oldNet.Id == rootOldId)
+          newNet.InheritStateFrom(oldNet);
+        else
+          newNet.OnMerge(oldNet, world);
+        continue;
+      }
+      newNet.OnMerge(PartOf(world, oldNet, keys, reachable), world);
+      Reform(world, oldNet, reachable, broadcast);
+    }
+
     newNet.OnTopologyChanged();
 
     if (broadcast)
       newNet.BroadcastUpdate(world);
 
     return newNet;
+  }
+
+  /// <summary>A network outside the graph holding the cells of <paramref name="original"/> in <paramref name="cells"/>
+  /// under the keys they held there, seeded with the share its type's split hands them.</summary>
+  private BlockNetwork PartOf(
+    IBlockAccessor world,
+    BlockNetwork original,
+    IReadOnlySet<NodeKey> keys,
+    IReadOnlySet<BlockPos> cells
+  ) {
+    var part = CreateNetwork(original.NetworkType);
+    foreach (var pos in original.Nodes.Where(cells.Contains))
+      part.Nodes.Add(pos);
+    foreach (var key in keys.Where(k => part.Nodes.Contains(k.Pos)))
+      part.NodeKeys.Add(key);
+    SeedFragment(world, part, original);
+    return part;
+  }
+
+  /// <summary>Puts each connected part of the loaded cells of <paramref name="original"/> outside <paramref name="taken"/>
+  /// on a network of its own, seeded with its share; the cells in unloaded chunks join none.</summary>
+  private void Reform(
+    IBlockAccessor world,
+    BlockNetwork original,
+    IReadOnlySet<BlockPos> taken,
+    bool broadcast
+  ) {
+    var unassigned = original
+      .Nodes.Where(p =>
+        !taken.Contains(p) && world.GetChunkAtBlockPos(p) != null
+      )
+      .ToHashSet();
+
+    while (unassigned.Count > 0) {
+      BlockPos start = unassigned.First();
+      unassigned.Remove(start);
+      var fragment = CreateNetwork(original.NetworkType);
+      _networks[fragment.Id] = fragment;
+
+      var queue = new Queue<BlockPos>();
+      queue.Enqueue(start);
+      while (queue.Count > 0) {
+        BlockPos curr = queue.Dequeue();
+        Claim(fragment, curr, SlotsOf(world, curr, original.NetworkType));
+        foreach (
+          var adj in GetConnectedNeighbors(world, curr, original.NetworkType)
+        ) {
+          if (unassigned.Remove(adj))
+            queue.Enqueue(adj);
+        }
+      }
+
+      SeedFragment(world, fragment, original);
+      fragment.OnTopologyChanged();
+
+      if (broadcast)
+        fragment.BroadcastUpdate(world);
+    }
+  }
+
+  private static void SeedFragment(
+    IBlockAccessor world,
+    BlockNetwork fragment,
+    BlockNetwork original
+  ) {
+    if (fragment.SupportsPartialSplit)
+      fragment.OnSplitFragment(original, fragment.NodeKeys);
+    else
+      fragment.OnSplitFragment(original, world);
   }
 
   #region Tick

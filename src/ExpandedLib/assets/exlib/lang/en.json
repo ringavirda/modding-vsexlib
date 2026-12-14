@@ -217,6 +217,7 @@
   "metalstate-hardened": "hardened",
   "handassembly-tool-wrench": "wrench",
   "handassembly-tool-hammer": "hammer",
+  "handassembly-tool-crowbar": "crowbar",
   "handassembly-hud-head": "{0}/{1} {2}:",
   "handassembly-hud-joins": "joins {0}",
   "handassembly-hud-nojoins": "joins nothing",

@@ -109,7 +109,7 @@ public sealed partial class SetupScene
         $"{block.Code} at {Describe(at)} does not declare handAssembly, so nothing takes it off."
       );
     if (
-      block is IHandFitCellTarget target
+      block is IHandFitTakeOff target
       && target.FittedAt(
         accessor,
         principal,
@@ -117,9 +117,9 @@ public sealed partial class SetupScene
       )
         is { Tool: { } tool }
     )
-      spec = spec with { Tool = tool };
+      spec = spec with { TakeOff = tool };
     Dictionary<string, int> before = ExCarried.Totals(Player.Player);
-    Player.Hold(ToolFor(step.Path, spec));
+    Player.Hold(ToolFor(step.Path, spec with { Tool = spec.TakeOffTool }));
     bool sneaking = Player.Sneaking;
     Player.Sneaking = true;
     AssemblyResult? refused;

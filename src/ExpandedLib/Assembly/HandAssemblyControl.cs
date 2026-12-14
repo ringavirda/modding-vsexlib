@@ -115,13 +115,16 @@ internal sealed class HandAssemblyControl {
   /// <summary>The aimed block's assembly spec while a fit is aimed; null otherwise.</summary>
   public HandAssemblySpec? FitSpec { get; private set; }
 
+  /// <summary>The code the target refused the aimed fit with; null when no fit is aimed or the target accepts it. A refused fit sends nothing.</summary>
+  public string? FitRefusal { get; private set; }
+
   /// <summary>The refusal code of <see cref="CapFace"/> when the end takes no cap (capped, joined or closed); null when it does.</summary>
   public string? CapRefusal { get; private set; }
 
   /// <summary>The refusal code of the aimed cell while a part is held: a cap standing in it, or the part's own reason when its refinement filtered every placement; null otherwise.</summary>
   public string? Refusal { get; private set; }
 
-  /// <summary>Whether the tool or the fasteners for the shown placement, the aimed cap or the aimed fit are missing, or the aimed end takes no cap.</summary>
+  /// <summary>Whether the tool or the fasteners for the shown placement, the aimed cap or the aimed fit are missing, the aimed end takes no cap, the aimed fit is refused, or the main hand lacks the tool the aimed fitted part comes off with.</summary>
   public bool Short { get; private set; }
 
   /// <summary>The shown placement's position in the offer, from 0.</summary>
@@ -158,6 +161,7 @@ internal sealed class HandAssemblyControl {
     FitBlock = null;
     FitSpec = null;
     FitCell = null;
+    FitRefusal = null;
     _fitRemoval = null;
     _takeOffSpec = null;
     Refusal = null;
@@ -205,7 +209,7 @@ internal sealed class HandAssemblyControl {
     } else if (
         selection != null
         && HandAssemblySpec.Of(accessor.GetBlock(selection.Position)) is { } aimed
-        && HandAssemblyServer.HoldsTool(main, aimed.Tool)
+        && HandAssemblyServer.HoldsTool(main, aimed.TakeOffTool)
         && IsFixed(accessor, selection.Position)
       ) {
       _takeOff = selection.Position.Copy();
@@ -218,7 +222,12 @@ internal sealed class HandAssemblyControl {
     );
     Short =
       CapFace != null ? IsCapShort(player)
-      : FitAt != null ? IsFitShort(world, player)
+      : FitAt != null ? FitRefusal != null || IsFitShort(world, player)
+      : _fitRemoval != null && _takeOffSpec != null
+        ? !HandAssemblyServer.HoldsTool(
+          main,
+          _fitRemoval.Tool ?? _takeOffSpec.TakeOffTool
+        )
       : Spec != null && Shown is { } shown && IsShort(player, shown);
   }
 
@@ -244,7 +253,9 @@ internal sealed class HandAssemblyControl {
       else
         SendFix(world, player);
     } else if (FitAt != null) {
-      if (!sneak && !HandAssemblyGate.IsCreative(player)) {
+      if (FitRefusal != null)
+        _refuse(FitRefusal, []);
+      else if (!sneak && !HandAssemblyGate.IsCreative(player)) {
         if (
           !HandAssemblyServer.HoldsTool(
             player.Entity.LeftHandItemSlot,
@@ -256,9 +267,11 @@ internal sealed class HandAssemblyControl {
           return false;
       } else
         SendFit(world, player);
-    } else if (sneak && _takeOff != null)
+    } else if (sneak && _takeOff != null) {
+      if (_fitRemoval != null && Short)
+        return false;
       Send();
-    else if (sneak && CapFace != null)
+    } else if (sneak && CapFace != null)
       SendCap(world, player);
     else
       return false;
@@ -305,6 +318,7 @@ internal sealed class HandAssemblyControl {
     ) {
       FitAt = pos.Copy();
       FitCell = cell;
+      FitRefusal = cell.Refusal;
       FitSpec = cellSpec;
       _fitCode = main.Itemstack.Collectible.Code.ToString();
       return true;
@@ -317,6 +331,7 @@ internal sealed class HandAssemblyControl {
       return false;
     FitAt = pos.Copy();
     FitBlock = aim.Result;
+    FitRefusal = aim.Refusal;
     FitSpec = spec;
     _fitCode = main.Itemstack.Collectible.Code.ToString();
     return true;
@@ -331,11 +346,10 @@ internal sealed class HandAssemblyControl {
     BlockPos pos = selection.Position;
     BlockPos principal = HandFitAim.PrincipalOf(accessor, pos);
     if (
-      accessor.GetBlock(principal) is not IHandFitCellTarget target
+      accessor.GetBlock(principal) is not IHandFitTakeOff target
       || HandAssemblySpec.Of(accessor.GetBlock(principal)) is not { } spec
       || target.FittedAt(accessor, principal, new HandFitPoint(pos, _hit))
         is not { } removal
-      || !HandAssemblyServer.HoldsTool(main, removal.Tool ?? spec.Tool)
     )
       return false;
     _takeOff = pos.Copy();

@@ -58,7 +58,7 @@ internal sealed class CollectibleBehaviorCapHelp(
       [
         .. specs
           .Where(s => WildcardUtil.Match(s.Cap!, code))
-          .SelectMany(s => s.ToolStacks(api.World))
+          .SelectMany(s => HandAssemblySpec.ToolStacks(api.World, s.Tool))
           .DistinctBy(s => s.Collectible.Id),
       ];
       if (!specs.Any(s => WildcardUtil.Match(s.Cap!, code)))

@@ -87,6 +87,22 @@ public class HandAssemblyToolNounTests : IDisposable {
     );
   }
 
+  // Fails when the crowbar has no entry in a shipped lang, so its refusal names the first matching item.
+  [Theory]
+  [InlineData("en", "crowbar")]
+  [InlineData("ru", "монтировка")]
+  [InlineData("uk", "лом")]
+  public void ToolNoun_CrowbarPatternReadsCrowbar(string locale, string noun) {
+    UseShippedLang(locale);
+    var scene = Scene.Standing(["ns"]);
+    scene.World.RegisterItem("game:crowbar-iron");
+
+    Assert.Equal(
+      noun,
+      HandAssemblyServer.ToolNoun(scene.World.World, "game:crowbar-*", locale)
+    );
+  }
+
   // Fails when a word with no lang entry returns the bare word, not the item name.
   [Fact]
   public void ToolNoun_UnknownWordFallsBackToTheItemName() {

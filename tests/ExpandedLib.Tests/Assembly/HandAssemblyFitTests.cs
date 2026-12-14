@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Assembling;
 using ExpandedLib.Helpers;
@@ -141,9 +142,71 @@ public class HandAssemblyFitTests {
     Assert.Equal(0, scene.Wear);
   }
 
+  // Fails when FitOn reads only a null answer as a refusal: the refused fit is made and the target's block replaces the post.
+  [Fact]
+  public void The_server_refuses_a_refused_fit_and_spends_nothing() {
+    var scene = FitScene.Standing(refused: "testrefused");
+
+    Assert.Equal("testrefused", scene.Fit()?.Code);
+
+    scene.AssertNothingChanged();
+  }
+
   #endregion
 
   #region Aim
+
+  // Fails when AimFit returns false on a code: the refused fit drops its aim, block, ghost colour and shortfall.
+  [Fact]
+  public void A_refused_fit_keeps_its_ghost_in_the_refused_colour() {
+    var scene = FitScene.Standing(refused: "testrefused");
+    HandAssemblyControl control = scene.Control(out _, out _);
+
+    control.Refresh(scene.World.World, scene.Player.Player, scene.Aim);
+
+    Assert.Equal(Cell, control.FitAt);
+    Assert.Same(scene.Done, control.FitBlock);
+    Assert.Equal("testrefused", control.FitRefusal);
+    Assert.True(control.Short);
+    Assert.Equal(
+      ProjectionColors.Refused,
+      HandAssemblyClient.GhostColor(0, control.Short)
+    );
+  }
+
+  // Fails when Press sends the fit while FitRefusal is set, or the refusal is shown only for a sneak press.
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void A_press_on_a_refused_fit_shows_the_code_and_sends_nothing(
+    bool sneak
+  ) {
+    var scene = FitScene.Standing(refused: "testrefused");
+    HandAssemblyControl control = scene.Control(
+      out HandAssemblyControlTests.SentPackets channel,
+      out List<string> refusals
+    );
+
+    Assert.True(
+      control.Press(scene.World.World, scene.Player.Player, scene.Aim, sneak)
+    );
+
+    Assert.Equal(["testrefused"], refusals);
+    Assert.Empty(channel.Sent);
+  }
+
+  // Keeps today's drop of a null answer; no mutation of its own beyond the aim-keeping test's.
+  [Fact]
+  public void A_null_answer_with_a_code_still_drops_the_aim() {
+    var scene = FitScene.Standing(refused: "testrefused", answerNull: true);
+    HandAssemblyControl control = scene.Control(out _, out _);
+
+    control.Refresh(scene.World.World, scene.Player.Player, scene.Aim);
+
+    Assert.Null(control.FitAt);
+    Assert.Null(control.FitBlock);
+    Assert.Null(control.FitRefusal);
+  }
 
   // Fails when the replaceable check is dropped: an air or plant cell whose block implements the target is aimed at.
   [Fact]
@@ -164,7 +227,14 @@ public class HandAssemblyFitTests {
   #endregion
 
   private sealed class FitScene {
-    private FitScene(TestWorld world, string spec, int bolts, string? refuse) {
+    private FitScene(
+      TestWorld world,
+      string spec,
+      int bolts,
+      string? refuse,
+      string? refused,
+      bool answerNull
+    ) {
       World = world;
       Player = world.Player();
       Player.StandAt(Cell, BlockFacing.SOUTH);
@@ -187,7 +257,7 @@ public class HandAssemblyFitTests {
         TestInventory.Of(world, 4, "backpack-test");
       Done = TestBlocks.Configure(new Block(), "test:done", 401);
       world.Register(Done);
-      Post = new PostBlock(world, Done, refuse) {
+      Post = new PostBlock(world, Done, refuse, refused, answerNull) {
         Attributes = new JsonObject(JToken.Parse(spec)),
       };
       TestBlocks.Configure(Post, "test:post", 400);
@@ -208,16 +278,32 @@ public class HandAssemblyFitTests {
     public static FitScene Standing(
       string spec = FitSpec,
       int bolts = 10,
-      string? refuse = null
+      string? refuse = null,
+      string? refused = null,
+      bool answerNull = false
     ) {
       var world = new TestWorld();
       world.Place(
         Cell.AddCopy(BlockFacing.DOWN),
         TestBlocks.Configure(new Block(), "game:rock", 5)
       );
-      var scene = new FitScene(world, spec, bolts, refuse);
+      var scene = new FitScene(world, spec, bolts, refuse, refused, answerNull);
       world.Place(Cell, scene.Post);
       return scene;
+    }
+
+    public BlockSelection Aim =>
+      new() { Position = Cell, Face = BlockFacing.UP };
+
+    public HandAssemblyControl Control(
+      out HandAssemblyControlTests.SentPackets channel,
+      out List<string> refusals
+    ) {
+      var sent = new HandAssemblyControlTests.SentPackets();
+      var shown = new List<string>();
+      channel = sent;
+      refusals = shown;
+      return new HandAssemblyControl(sent, (code, _) => shown.Add(code));
     }
 
     public int Carried(Item item) =>
@@ -246,17 +332,21 @@ public class HandAssemblyFitTests {
     }
   }
 
-  private sealed class PostBlock(TestWorld world, Block done, string? refuse)
-    : Block,
-      IHandFitTarget {
+  private sealed class PostBlock(
+    TestWorld world,
+    Block done,
+    string? refuse,
+    string? refused,
+    bool answerNull
+  ) : Block, IHandFitTarget {
     public Block? FitResult(
       IBlockAccessor accessor,
       BlockPos pos,
       ItemStack held,
       out string? failureCode
     ) {
-      failureCode = null;
-      return done;
+      failureCode = refused;
+      return answerNull ? null : done;
     }
 
     public bool Fit(

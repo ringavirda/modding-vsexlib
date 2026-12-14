@@ -22,8 +22,26 @@ public class ControlOutlineTests
 {
   private static readonly BlockPos PrincipalPos = new(10, 5, 10);
 
-  private const string Controls =
-    """[{ "id": "valve", "kind": "valve" }, { "id": "hatch", "kind": "door" }]""";
+  private const string Controls = """
+    [
+      { "id": "valve", "kind": "valve" },
+      { "id": "lever", "kind": "valve" },
+      { "id": "hatch", "kind": "door" },
+      { "id": "frame", "kind": "part" }
+    ]
+    """;
+
+  private const string Frame =
+    """{ "x1": 0.6, "y1": 0.5, "z1": 0.6, "x2": 0.9, "y2": 0.9, "z2": 0.9 }""";
+
+  private static readonly string PartCell = $$"""
+    "collisionBoxes": [{{Body}}],
+    "selectionBoxes": [{{Body}}, {{Valve}}, {{Frame}}],
+    "controls": [
+      { "id": "valve", "box": {{Valve}} },
+      { "id": "frame", "box": {{Frame}} }
+    ]
+    """;
 
   private const string Valve =
     """{ "x1": 0.1, "y1": 0.5, "z1": 0.1, "x2": 0.4, "y2": 0.9, "z2": 0.4 }""";
@@ -55,6 +73,27 @@ public class ControlOutlineTests
     ]
     """;
 
+  private static readonly string PartOffsets = Offsets.Insert(
+    Offsets.LastIndexOf(']'),
+    $$""", { "x": 4, "y": 0, "z": 0, {{PartCell}} }, { "x": 5, "y": 0, "z": 0, {{PartCell}} }"""
+  );
+
+  private static string LeverOffsets(string upperX2, string lowerY2) =>
+    $$"""
+      [
+        {
+          "x": 6, "y": 0, "z": 0,
+          "selectionBoxes": [{ "x1": 0.1, "y1": 0.5, "z1": 0.1, "x2": 0.4, "y2": {{lowerY2}}, "z2": 0.4 }],
+          "controls": [{ "id": "lever", "box": { "x1": 0.1, "y1": 0.5, "z1": 0.1, "x2": 0.4, "y2": {{lowerY2}}, "z2": 0.4 } }]
+        },
+        {
+          "x": 6, "y": 1, "z": 0,
+          "selectionBoxes": [{ "x1": 0.1, "y1": 0, "z1": 0.1, "x2": {{upperX2}}, "y2": 0.25, "z2": 0.4 }],
+          "controls": [{ "id": "lever", "box": { "x1": 0.1, "y1": 0, "z1": 0.1, "x2": {{upperX2}}, "y2": 0.25, "z2": 0.4 } }]
+        }
+      ]
+      """;
+
   #region Boxes
 
   // Fails when only the hit cell's boxes are collected.
@@ -82,6 +121,63 @@ public class ControlOutlineTests
 
     Assert.Equal([0f, 0f, 1f, 2f, 3f], boxes.Select(b => b.X1).OrderBy(x => x));
     Assert.Contains(boxes, b => b.Y2 > 1f);
+  }
+
+  // Fails when a part's boxes are collected by anything but its id, or only from the hit cell.
+  [Fact]
+  public void A_part_hit_draws_that_parts_boxes_in_every_cell_and_nothing_else()
+  {
+    var scene = new Scene(withParts: true);
+
+    Cuboidf[] boxes = scene.Boxes(new BlockPos(14, 5, 10), "frame")!;
+
+    Assert.Equal(2, boxes.Length);
+    Assert.All(boxes, b => Assert.Equal(0.3f, b.X2 - b.X1, 4));
+    Assert.Equal(0.6f, boxes.Min(b => b.X1), 4);
+    Assert.Equal(1.6f, boxes.Max(b => b.X1), 4);
+  }
+
+  // Fails when the Merge call is removed from ControlOutline.Boxes.
+  [Theory]
+  [InlineData(16, 5, 0.5f, 1.25f)]
+  [InlineData(16, 6, -0.5f, 0.25f)]
+  public void A_control_hit_across_a_cell_face_draws_one_box(
+    int x,
+    int y,
+    float y1,
+    float y2
+  )
+  {
+    var scene = new Scene(lever: LeverOffsets("0.4", "1"));
+
+    Cuboidf box = Assert.Single(scene.Boxes(new BlockPos(x, y, 10), "lever")!);
+
+    Assert.Equal(y1, box.Y1, 4);
+    Assert.Equal(y2, box.Y2, 4);
+    Assert.Equal(0.1f, box.X1, 4);
+    Assert.Equal(0.4f, box.X2, 4);
+  }
+
+  // Fails when the two-axes equality check is removed from the join.
+  [Fact]
+  public void Boxes_that_differ_beside_the_face_stay_apart()
+  {
+    var scene = new Scene(lever: LeverOffsets("0.3", "1"));
+
+    Cuboidf[] boxes = scene.Boxes(new BlockPos(16, 5, 10), "lever")!;
+
+    Assert.Equal(2, boxes.Length);
+  }
+
+  // Fails when the touching check is removed from the join.
+  [Fact]
+  public void Boxes_with_a_gap_at_the_face_stay_apart()
+  {
+    var scene = new Scene(lever: LeverOffsets("0.4", "0.9"));
+
+    Cuboidf[] boxes = scene.Boxes(new BlockPos(16, 5, 10), "lever")!;
+
+    Assert.Equal(2, boxes.Length);
   }
 
   // Fails when the filler's principal is not compared with the structure's.
@@ -268,7 +364,11 @@ public class ControlOutlineTests
     public readonly IBlockAccessor Accessor = Substitute.For<IBlockAccessor>();
     public readonly ICoreClientAPI Api = Substitute.For<ICoreClientAPI>();
 
-    public Scene(bool withTable = true)
+    public Scene(
+      bool withTable = true,
+      bool withParts = false,
+      string? lever = null
+    )
     {
       Host = TestBlocks.Configure(
         new MegaBlock(),
@@ -278,7 +378,15 @@ public class ControlOutlineTests
       );
       var attributes = new JObject
       {
-        ["fillerOffsets"] = JArray.Parse(Offsets),
+        ["fillerOffsets"] = JArray.Parse(
+          lever != null
+            ? Offsets.Insert(
+              Offsets.LastIndexOf(']'),
+              "," + lever.Trim().TrimStart('[').TrimEnd(']')
+            )
+          : withParts ? PartOffsets
+          : Offsets
+        ),
         ["principalCell"] = JObject.Parse("{" + Cell + "}"),
       };
       if (withTable)
@@ -299,6 +407,12 @@ public class ControlOutlineTests
       for (int x = 1; x <= 3; x++)
         Relink(PrincipalPos.AddCopy(x, 0, 0), PrincipalPos);
       Relink(PrincipalPos.AddCopy(0, 1, 0), PrincipalPos);
+      if (withParts)
+        for (int x = 4; x <= 5; x++)
+          Relink(PrincipalPos.AddCopy(x, 0, 0), PrincipalPos);
+      if (lever != null)
+        for (int y = 0; y <= 1; y++)
+          Relink(PrincipalPos.AddCopy(6, y, 0), PrincipalPos);
       Api.Side.Returns(EnumAppSide.Client);
       var world = Substitute.For<IClientWorldAccessor>();
       world.BlockAccessor.Returns(Accessor);

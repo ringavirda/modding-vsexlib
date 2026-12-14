@@ -58,6 +58,11 @@ internal sealed partial class MpShaftStore {
 
   private readonly Dictionary<(int, int), int> _edgeIndex = [];
 
+  /// <summary>The nodes of joint <paramref name="edge"/> and the face each crosses on its own cell, null for a link joint.</summary>
+  internal (int A, int B, BlockFacing? FaceA, BlockFacing? FaceB) EdgeAt(
+    int edge
+  ) => (_edges[edge].A, _edges[edge].B, _ends[edge].FaceA, _ends[edge].FaceB);
+
   public int NodeCount => _nodes;
 
   public int GroupCount => _groups;
@@ -321,10 +326,11 @@ internal sealed partial class MpShaftStore {
   }
 
   /// <summary>
-  /// Copies into this empty store the nodes of <paramref name="source"/> named in <paramref name="keys"/>, with
-  /// their ratios, the joints between them and one group per source group they came from, each keeping its
-  /// source's speed. Keys the source does not hold are skipped.
+  /// Adds to this store, after the groups and nodes it already holds, the nodes of <paramref name="source"/> named
+  /// in <paramref name="keys"/>, with their ratios, the joints between them and one new group per source group they
+  /// came from, each keeping its source's speed. Keys the source does not hold are skipped.
   /// </summary>
+  /// <exception cref="ArgumentException">This store already holds a named key that the source holds.</exception>
   public void Take(MpShaftStore source, IReadOnlySet<NodeKey> keys) {
     var grouped = new Dictionary<int, int>();
     var map = new Dictionary<int, int>();
@@ -436,10 +442,16 @@ internal sealed partial class MpShaftStore {
   }
 
   /// <summary>Declares the node's drive for the next step.</summary>
-  /// <param name="torqueNm">Drive torque at the node's present speed, N*m; negative values count as 0.</param>
+  /// <param name="torqueNm">Drive torque at the node's present speed taken in <paramref name="sense"/>, N*m; negative values count as 0.</param>
   /// <param name="slope">Change of drive torque per rad/s of node speed, zero or negative.</param>
-  public void SetDrive(int node, float torqueNm, float slope = 0f) {
-    _drive[node] = MathF.Max(0f, torqueNm);
+  /// <param name="sense">+1 to drive the node forward, -1 to drive it backward; any value below 0 reads as -1.</param>
+  public void SetDrive(
+    int node,
+    float torqueNm,
+    float slope = 0f,
+    int sense = 1
+  ) {
+    _drive[node] = (sense < 0 ? -1f : 1f) * MathF.Max(0f, torqueNm);
     _driveSlope[node] = MathF.Min(0f, slope);
     _driveRest[node] = _drive[node] - _driveSlope[node] * NodeSpeed(node);
   }
@@ -492,8 +504,8 @@ internal sealed partial class MpShaftStore {
 
   /// <summary>
   /// Advances every group by <paramref name="dt"/> with the declared drives, loads and meshes. Loads, standing
-  /// torque and mesh loss only oppose motion: a turning group stops at zero and a group at rest stays there while
-  /// the drive does not exceed them. A group with no inertia keeps its speed; every group turns by its mean speed.
+  /// torque and mesh loss only oppose motion: a group stops at zero and stays at rest while the drive does not exceed
+  /// them, a group with no inertia at once; an unopposed group with no inertia keeps its speed.
   /// </summary>
   /// <param name="dt">Step length in seconds, above zero.</param>
   /// <param name="maxSpeed">Speed limit of every group in rad/s, above zero.</param>
@@ -522,8 +534,13 @@ internal sealed partial class MpShaftStore {
       _previous[g] = _speed[g];
       _rest[g] = false;
       float inertia = _inertiaSum[g];
-      if (inertia <= 0f)
+      if (inertia <= 0f) {
+        if (_resist[g] > 0f && MathF.Abs(_active[g]) <= _resist[g]) {
+          _speed[g] = 0f;
+          _rest[g] = true;
+        }
         continue;
+      }
       float w = _speed[g];
       float resist = _resist[g];
       float atRest = _active[g] - _activeSlope[g] * w;
