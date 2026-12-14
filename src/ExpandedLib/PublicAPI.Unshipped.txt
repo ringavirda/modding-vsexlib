@@ -743,6 +743,13 @@ virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.GameStepHours.get ->
 virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.MaxGameHoursPerTick.get -> double
 virtual ExpandedLib.Structures.BlockFilledMegastructure.PlacedBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> Vintagestory.API.Common.Block?
 virtual ExpandedLib.Structures.BlockFilledMegastructure.PreviewsPlacedShape.get -> bool
+ExpandedLib.Structures.BlockFilledMegastructure.HasRoomAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
+ExpandedLib.Structures.BlockFilledMegastructure.ReservedCellsAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> System.Collections.Generic.List<ExpandedLib.Structures.FillerCell>!
+ExpandedLib.Structures.IMegablockFootprint
+ExpandedLib.Structures.IMegablockFootprint.HasRoomAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
+ExpandedLib.Structures.IMegablockFootprint.PlacedBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> Vintagestory.API.Common.Block?
+ExpandedLib.Structures.IMegablockFootprint.PreviewsPlacedShape.get -> bool
+ExpandedLib.Structures.IMegablockFootprint.ReservedCellsAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> System.Collections.Generic.List<ExpandedLib.Structures.FillerCell>!
 ~override ExpandedLib.Networks.BlockNetworkNode.GetInterface<T>(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> T
 ~override ExpandedLib.Structures.BlockFilledMegastructure.GetInterface<T>(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> T
 ExpandedLib.Structures.IFillerNeighbourTarget
@@ -1001,6 +1008,7 @@ ExpandedLib.Blocks.ExRightClickConstructable.StageCount.get -> int
 static ExpandedLib.Structures.BlockEntityStructureFiller.PrincipalEntityAt<T>(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> T?
 ExpandedLib.Structures.CollectibleBehaviorMegablockPreview
 ExpandedLib.Structures.CollectibleBehaviorMegablockPreview.CollectibleBehaviorMegablockPreview(Vintagestory.API.Common.CollectibleObject! collObj) -> void
+static ExpandedLib.Structures.CollectibleBehaviorMegablockPreview.Attach(Vintagestory.API.Common.Block! block, Vintagestory.API.Client.ICoreClientAPI! capi) -> void
 static ExpandedLib.Structures.CollectibleBehaviorMegablockPreview.Footprint(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.Block! held, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> (System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>! Clear, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>! Refuse)
 ExpandedLib.Definitions.ExItemDef.MoveCreativeTab(string! from, string! to) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExBlockDef.MoveCreativeTab(string! from, string! to) -> ExpandedLib.Definitions.ExBlockDef!
