@@ -27,7 +27,8 @@ public static class ExInfo {
 
   /// <summary>Appends <paramref name="key"/>'s text with <paramref name="value"/> formatted through
   /// <see cref="ExMeasure"/> in <paramref name="unit"/> (<c>volume</c>, <c>pressure</c>,
-  /// <c>temperature</c>, <c>power</c>, <c>speed</c>, <c>flowrate</c> or <c>energy</c>, case-insensitive).</summary>
+  /// <c>temperature</c>, <c>power</c>, <c>speed</c>, <c>flowrate</c> or <c>energy</c>, case-insensitive). A <c>pressure</c> value is gauge atm; <see cref="ExMeasure.GaugeAtm"/> converts a
+  /// model pressure.</summary>
   /// <exception cref="ArgumentException"><paramref name="unit"/> is not recognised.</exception>
   public static StringBuilder Measure(
     this StringBuilder dsc,

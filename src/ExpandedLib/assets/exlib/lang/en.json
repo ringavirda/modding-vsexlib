@@ -160,7 +160,7 @@
   "pipe-info-flow": "Throughput: {0} of {1} at {2}",
   "pipe-info-leaking": "Leaking!",
   "pipe-info-overpressure": "Over pressure!",
-  "pipe-info-pressure": "Pressure: {0}",
+  "pipe-info-pressure": "Pressure: {0}(g)",
   "pipe-info-status": "{0} of {1} at {2}",
   "pipe-medium-air": "Air",
   "pipe-medium-exhaust": "Exhaust",
