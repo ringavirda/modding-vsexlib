@@ -1,4 +1,6 @@
 using ExpandedLib.Helpers;
+using ExpandedLib.Testing;
+using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Xunit;
 
@@ -33,6 +35,37 @@ public class ExTreeTests {
     var fallback = new[] { "keep" };
     Assert.Same(fallback, ExTree.SafeDeserialize("null", fallback));
   }
+
+  #region Saved stacks
+
+  // Fails when a stack whose item no longer exists is handed back with a null collectible (mutant: the
+  // ResolveBlockOrItem result ignored in ResolvedOrDropped).
+  [Fact]
+  public void A_saved_stack_whose_item_is_gone_reads_as_null_and_is_logged() {
+    using var world = new TestWorld();
+    var tree = new TreeAttribute();
+    tree.SetItemstack("gone", new ItemStack(new Item { ItemId = 9999 }));
+    world.Log.Expect(EnumLogType.Warning, "under gone");
+
+    Assert.Null(tree.GetResolvedStack("gone", world.World));
+  }
+
+  [Fact]
+  public void A_saved_stack_whose_item_exists_reads_back_resolved() {
+    using var world = new TestWorld();
+    Item ingot = world.RegisterItem("game:ingot-iron");
+    var tree = new TreeAttribute();
+    tree.SetItemstack("kept", new ItemStack(ingot, 3));
+
+    ItemStack? read = tree.GetResolvedStack("kept", world.World);
+
+    Assert.Same(ingot, read?.Collectible);
+    Assert.Equal(3, read!.StackSize);
+    Assert.Null(tree.GetResolvedStack("absent", world.World));
+    Assert.Empty(world.Log.Warnings);
+  }
+
+  #endregion
 
   #region Differences over a reload
 

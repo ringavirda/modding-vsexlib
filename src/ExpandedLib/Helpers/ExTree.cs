@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Helpers;
@@ -21,6 +22,42 @@ public static class ExTree {
     string key,
     string[]? fallback = null
   ) => (tree[key] as StringArrayAttribute)?.value ?? fallback;
+
+  /// <summary>Reads the stack saved under <paramref name="key"/> and resolves its block or item.</summary>
+  /// <param name="tree">The tree a block entity or stack persisted.</param>
+  /// <param name="key">The stack's key in <paramref name="tree"/>; named in the log line of a dropped stack.</param>
+  /// <param name="world">The world whose id mappings resolve the stack.</param>
+  /// <returns>The resolved stack, or null when <paramref name="key"/> holds none or its block or item no longer
+  /// exists (a removed mod, a renamed code). A dropped stack is logged as a warning on
+  /// <paramref name="world"/>'s logger, as vanilla's inventories drop an unknown slot stack.</returns>
+  public static ItemStack? GetResolvedStack(
+    this ITreeAttribute tree,
+    string key,
+    IWorldAccessor world
+  ) => tree.GetItemstack(key).ResolvedOrDropped(world, key);
+
+  /// <summary>Resolves the block or item of <paramref name="stack"/>, a stack read off a save.</summary>
+  /// <param name="stack">The stack; null passes through.</param>
+  /// <param name="world">The world whose id mappings resolve the stack.</param>
+  /// <param name="key">Where the stack was saved, named in the log line when it is dropped.</param>
+  /// <returns><paramref name="stack"/>, resolved in place, or null when it is null or its block or item no longer
+  /// exists; a dropped stack is logged as a warning on <paramref name="world"/>'s logger.</returns>
+  public static ItemStack? ResolvedOrDropped(
+    this ItemStack? stack,
+    IWorldAccessor world,
+    string key
+  ) {
+    if (stack == null || stack.ResolveBlockOrItem(world))
+      return stack;
+    world.Logger?.Warning(
+      "Dropped the saved stack under {0}: {1} id {2} (size {3}) no longer resolves",
+      key,
+      stack.Class,
+      stack.Id,
+      stack.StackSize
+    );
+    return null;
+  }
 
   /// <summary>Deserializes a JSON string a block entity wrote into its tree, returning <paramref name="fallback"/> instead of throwing when the stored text is missing or malformed.</summary>
   public static T SafeDeserialize<T>(string? json, T fallback) {

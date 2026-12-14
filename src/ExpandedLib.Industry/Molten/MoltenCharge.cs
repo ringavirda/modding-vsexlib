@@ -1,3 +1,4 @@
+using ExpandedLib.Helpers;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 
@@ -125,18 +126,15 @@ public sealed class MoltenCharge {
   }
 
   /// <summary>Reads a charge from the given tree keys, resolving the stack's item; returns
-  /// <c>null</c> when no stack is stored.</summary>
+  /// <c>null</c> when no stack is stored or its item no longer resolves (logged).</summary>
   public static MoltenCharge? FromTree(
     ITreeAttribute tree,
     string stackKey,
     string unitsKey,
     IWorldAccessor world
   ) {
-    ItemStack? stack = tree.GetItemstack(stackKey);
-    if (stack == null)
-      return null;
-    stack.ResolveBlockOrItem(world);
-    return new MoltenCharge(stack, tree.GetInt(unitsKey));
+    ItemStack? stack = tree.GetResolvedStack(stackKey, world);
+    return stack == null ? null : new MoltenCharge(stack, tree.GetInt(unitsKey));
   }
   #endregion
 }

@@ -1346,3 +1346,6 @@ static ExpandedLib.Catalogues.WorkProgress.Route(Vintagestory.API.Datastructures
 static ExpandedLib.Catalogues.WorkProgress.Step(Vintagestory.API.Datastructures.ITreeAttribute? attributes) -> int
 static ExpandedLib.Catalogues.WorkProgress.TryParseMachine(string? route, out string! kindCode, out string! step) -> bool
 static ExpandedLib.Catalogues.WorkProgress.Within(Vintagestory.API.Datastructures.ITreeAttribute? attributes) -> float
+static ExpandedLib.Helpers.ExTree.GetResolvedStack(this Vintagestory.API.Datastructures.ITreeAttribute! tree, string! key, Vintagestory.API.Common.IWorldAccessor! world) -> Vintagestory.API.Common.ItemStack?
+static ExpandedLib.Helpers.ExTree.ResolvedOrDropped(this Vintagestory.API.Common.ItemStack? stack, Vintagestory.API.Common.IWorldAccessor! world, string! key) -> Vintagestory.API.Common.ItemStack?
+static ExpandedLib.Blocks.ControlBoxes.Guarded<T>(Vintagestory.API.Common.Block? block, Vintagestory.API.MathTools.BlockPos! pos, System.Func<T>! compose, T fallback) -> T
