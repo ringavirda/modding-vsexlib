@@ -22,7 +22,8 @@ public class BlockFilledMegastructure
 #if GAME_GE_1_22
     ICustomSelectionBoxRender,
 #endif
-    IFillerHost {
+    IFillerHost,
+    IMegablockFootprint {
   /// <summary>The block's <c>fillerOffsets</c> attribute, or null if none.</summary>
   public virtual JsonObject? FillerOffsets => Attributes?["fillerOffsets"];
 
@@ -106,11 +107,13 @@ public class BlockFilledMegastructure
     BlockPos pos
   ) => FootprintCells(pos);
 
-  /// <summary><see cref="ReservedCells"/> for the harness that places this block by the world.</summary>
-  internal List<FillerCell> ReservedCellsAt(
-    IWorldAccessor world,
-    BlockPos pos
-  ) => ReservedCells(world, pos);
+  /// <summary><see cref="ReservedCells"/> for the aiming preview and the harness that places this block by the
+  /// world.</summary>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="pos">The principal cell, in world coordinates.</param>
+  /// <returns>The cells <see cref="ReservedCells"/> gives.</returns>
+  public List<FillerCell> ReservedCellsAt(IWorldAccessor world, BlockPos pos) =>
+    ReservedCells(world, pos);
 
   /// <summary>Whether a principal at <paramref name="pos"/> finds room for its fillers: by default,
   /// every <see cref="ReservedCells"/> cell is air or replaceable by the filler.</summary>
@@ -119,7 +122,10 @@ public class BlockFilledMegastructure
     StructureFillers.CanPlace(world, ReservedCells(world, pos));
 
   /// <summary><see cref="HasRoom"/> for the aiming preview.</summary>
-  internal bool HasRoomAt(IWorldAccessor world, BlockPos pos) =>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="pos">The principal cell, in world coordinates.</param>
+  /// <returns>What <see cref="HasRoom"/> returns.</returns>
+  public bool HasRoomAt(IWorldAccessor world, BlockPos pos) =>
     HasRoom(world, pos);
 
   public override bool CanPlaceBlock(
