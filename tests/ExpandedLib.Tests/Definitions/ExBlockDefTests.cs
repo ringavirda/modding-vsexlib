@@ -733,6 +733,24 @@ public class ExBlockDefTests {
     Assert.Equal("game:walk/sand", (string?)sounds["walk"]);
   }
 
+  // Fails when Brick gets the pot's break and hit, or loses the pot's place sound.
+  [Fact]
+  public void SoundsFromMaterial_brick_places_as_a_pot_and_breaks_as_stone() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Ceramic)
+      .Sound("break", "game:block/ceramicbreak")
+      .Sound("hit", "game:block/ceramichit")
+      .SoundsFromMaterial("Brick", true)
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/ceramicplace", (string?)sounds["place"]);
+    Assert.Equal("game:block/rock-break-pickaxe", (string?)sounds["break"]);
+    Assert.Equal("game:block/rock-hit-pickaxe", (string?)sounds["hit"]);
+    Assert.Equal("game:walk/stone", (string?)sounds["walk"]);
+  }
+
   // Fails when a plain sound of another class survives, or a sound of the material's own class is replaced.
   [Fact]
   public void SoundsFromMaterial_replacing_swaps_other_classes_and_keeps_own() {
