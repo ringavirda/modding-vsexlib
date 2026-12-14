@@ -1308,3 +1308,20 @@ ExpandedLib.Blocks.InfoLines
 ExpandedLib.ExlibConfig.GradeEffects.get -> bool
 ExpandedLib.ExlibConfig.GradeEffects.set -> void
 static ExpandedLib.ExlibValues.GradeEffects.get -> bool
+ExpandedLib.Blocks.CellReach
+ExpandedLib.Blocks.CellReach.Boxes.get -> ExpandedLib.Blocks.CellBoxes!
+ExpandedLib.Blocks.CellReach.Boxes.init -> void
+ExpandedLib.Blocks.CellReach.CellReach(Vintagestory.API.MathTools.Vec3i! Offset, ExpandedLib.Blocks.CellBoxes! Boxes) -> void
+ExpandedLib.Blocks.CellReach.Offset.get -> Vintagestory.API.MathTools.Vec3i!
+ExpandedLib.Blocks.CellReach.Offset.init -> void
+ExpandedLib.Blocks.CellBoxes.Reaches.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.CellReach!>?
+ExpandedLib.Blocks.CellBoxes.Reaches.init -> void
+ExpandedLib.Structures.FillerCellSpec.Reaches.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.CellReach!>?
+ExpandedLib.Structures.FillerCellSpec.Reaches.init -> void
+ExpandedLib.Blocks.ReachBox
+ExpandedLib.Blocks.ReachBox.Reach.get -> Vintagestory.API.MathTools.Vec3i!
+ExpandedLib.Blocks.ReachBox.ReachBox(Vintagestory.API.MathTools.Cuboidf! box, Vintagestory.API.MathTools.Vec3i! reach, string? id) -> void
+ExpandedLib.Structures.FreeCellReach
+static ExpandedLib.Structures.FreeCellReach.Forget(Vintagestory.API.MathTools.BlockPos! principal) -> void
+static ExpandedLib.Structures.FreeCellReach.OwnersOf(Vintagestory.API.MathTools.BlockPos! cell) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>!
+static ExpandedLib.Structures.FreeCellReach.Track(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! principal) -> void
