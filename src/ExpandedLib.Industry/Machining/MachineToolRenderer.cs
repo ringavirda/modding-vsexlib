@@ -1,6 +1,7 @@
 using ExpandedLib.Helpers;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.GameContent;
 
 namespace ExpandedLib.Industry.Machining;
 
@@ -39,18 +40,29 @@ internal static class MachineToolRenderer {
   /// <summary>Whether a machine of <paramref name="kind"/> adds its mounted piece to the chunk mesh.</summary>
   internal static bool DrawsInChunk(MachineKind? kind) => !TakesRenderer(kind);
 
-  /// <summary>The piece's mesh in its own unit cell with its textures on the block atlas, cached per item code; null when
-  /// it cannot be tesselated.</summary>
+  /// <summary>The piece's mesh in its own unit cell with its textures on the block atlas, cached per mesh key: the
+  /// collectible's <see cref="IContainedMeshSource"/> key when it has one, else its item code; null when it cannot be
+  /// tesselated.</summary>
   internal static MeshData? PieceMesh(
     ICoreClientAPI capi,
     ITesselatorAPI tesselator,
     ItemStack piece
-  ) =>
-    ExMeshCache.GetOrCreate(
+  ) {
+    IContainedMeshSource? source =
+      piece.Collectible.GetCollectibleInterface<IContainedMeshSource>();
+    if (source is null)
+      return ExMeshCache.GetOrCreate(
+        capi,
+        "machinepiece|" + piece.Collectible.Code,
+        () => Build(capi, tesselator, piece)
+      );
+    var slot = new DummySlot(piece);
+    return ExMeshCache.GetOrCreate(
       capi,
-      "machinepiece|" + piece.Collectible.Code,
-      () => Build(capi, tesselator, piece)
+      "machinepiece|" + source.GetMeshCacheKey(slot),
+      () => source.GenMesh(slot, capi.BlockTextureAtlas, null!)
     );
+  }
 
   /// <summary>A carrier's shape mesh with the shape's own textures, cached per shape location; null, after one
   /// logged warning, when the shape does not resolve.</summary>
