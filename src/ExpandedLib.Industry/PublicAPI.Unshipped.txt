@@ -654,7 +654,7 @@ ExpandedLib.Industry.MechanicalPower.TurningPart.Slot.init -> void
 ExpandedLib.Industry.MechanicalPower.TurningPart.TurningPart(string![]! Elements, byte Slot = 0, float Ratio = 1, int Sign = 1, Vintagestory.API.MathTools.EnumAxis Axis = Vintagestory.API.MathTools.EnumAxis.Z, Vintagestory.API.MathTools.Vec3f? Pivot = null, float[]? Frame = null) -> void
 ExpandedLib.Industry.Metals.MetalDef.RequiresAnvilTier.get -> int?
 ExpandedLib.Industry.Metals.MetalDef.RequiresAnvilTier.set -> void
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetSpillRecoveryDrop(Vintagestory.API.Common.IWorldAccessor! world) -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetSpillRecoveryDrop(Vintagestory.API.Common.IWorldAccessor! world, float share) -> Vintagestory.API.Common.ItemStack?
 ExpandedLib.Industry.Molten.BlockBehaviorMoltenBurn
 ExpandedLib.Industry.Molten.BlockBehaviorMoltenBurn.BlockBehaviorMoltenBurn(Vintagestory.API.Common.Block! block) -> void
 ExpandedLib.Industry.Molten.BlockBehaviorMoltenBurn.Collide(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.Entities.Entity! entity, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! facing) -> bool
