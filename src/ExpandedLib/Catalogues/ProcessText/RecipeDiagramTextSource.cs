@@ -11,7 +11,8 @@ namespace ExpandedLib.Catalogues;
 /// product. A recipe of one kind of ingredient is carved, of several assembled; the diagram is named, and
 /// said to be kept or spent as <see cref="RecipeDiagram.Consumes"/> says.
 /// </summary>
-public sealed class RecipeDiagramTextSource : IProcessTextSource {
+public sealed class RecipeDiagramTextSource : IProcessTextSource
+{
   /// <summary>The source's <see cref="Id"/>.</summary>
   public const string SourceId = "exlib:recipediagrams";
 
@@ -19,12 +20,17 @@ public sealed class RecipeDiagramTextSource : IProcessTextSource {
   public string Id => SourceId;
 
   /// <inheritdoc />
-  public IEnumerable<ProcessEdge> Edges(IWorldAccessor world) {
-    foreach (GridRecipe recipe in world.GridRecipes) {
+  public IEnumerable<ProcessEdge> Edges(IWorldAccessor world)
+  {
+    foreach (GridRecipe recipe in world.GridRecipes)
+    {
       if (RecipeDiagram.Of(recipe) is not { } diagram)
         continue;
       List<(string Code, int Count)> consumed = RecipeInputs.Consumed(recipe);
-      if (consumed.Count == 0 || RecipeInputs.Product(recipe) is not { } product)
+      if (
+        consumed.Count == 0
+        || RecipeInputs.Product(recipe) is not { } product
+      )
         continue;
       yield return new ProcessEdge(
         consumed[0].Code,
