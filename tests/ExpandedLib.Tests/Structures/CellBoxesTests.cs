@@ -90,6 +90,27 @@ public class CellBoxesTests {
 #endif
   }
 
+  // Fails when Read or WriteTo drops a door's `within`, or WriteTo writes it for a door set in none.
+  [Fact]
+  public void A_doors_within_round_trips_and_is_absent_for_none() {
+    const string row = """
+      {
+        "doors": [
+          { "control": "maindoor", "shut": [], "open": [], "opening": [] },
+          { "control": "smalldoor", "within": "maindoor", "shut": [], "open": [], "opening": [] }
+        ]
+      }
+      """;
+    CellBoxes boxes = ReadRow(row)!;
+    var written = new JObject();
+    boxes.Turned(90).WriteTo(written);
+
+    Assert.Null(boxes.Doors![0].Within);
+    Assert.Equal("maindoor", boxes.Doors[1].Within);
+    Assert.False(((JObject)written["doors"]![0]!).ContainsKey("within"));
+    Assert.Equal("maindoor", (string?)written["doors"]![1]!["within"]);
+  }
+
   // Fails when Read returns a cell for a row with none of the box keys.
   [Fact]
   public void A_row_without_box_keys_reads_as_null() {
