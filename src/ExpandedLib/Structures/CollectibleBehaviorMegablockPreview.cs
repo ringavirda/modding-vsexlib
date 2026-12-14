@@ -17,7 +17,7 @@ namespace ExpandedLib.Structures;
 
 /// <summary>
 /// Client-side aiming preview of an <see cref="IMegablockFootprint"/> block item: tints the footprint the
-/// placement would reserve green where clear and red where the room check refuses, in the colours of
+/// placement would reserve (the cell the aimed host parks the block in, when it takes it) green where clear and red where the room check refuses, in the colours of
 /// <see cref="ExCoursePreview"/>. The block attaches it to itself on the client.
 /// </summary>
 [CollectibleBehaviorRegister("ExMegablockPreview", PrefixModId = false)]
@@ -34,10 +34,14 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   /// returns, as its placement turns.</param>
   /// <param name="player">The player aiming; the placed variant is chosen for it.</param>
   /// <param name="selection">The block looked at and the face aimed at; the placement is on the aimed cell
-  /// when the block there is replaceable by <paramref name="held"/>, else on the cell across the face.</param>
-  /// <returns><c>Clear</c>: the principal cell and the reserved cells that take the footprint.
-  /// <c>Refuse</c>: those that do not, or every one of them when the block's room check refuses with no single
-  /// cell to blame. World positions; both lists are new.</returns>
+  /// when the block there is replaceable by <paramref name="held"/>, else on the cell across the face. When
+  /// the aimed block takes <paramref name="held"/> itself (<see cref="IFillerInteractionTarget.TakesHeldBlock"/>,
+  /// unsneaked) the footprint is the one cell of its <see cref="IFillerInteractionTarget.ParkedPose"/>.</param>
+  /// <returns><c>Clear</c>: the principal cell and the reserved cells that take the footprint, or the parked
+  /// cell of a taking host. <c>Refuse</c>: those that do not, every one of them when the block's room check
+  /// refuses with no single cell to blame, or the parked cell when the host's pose carries a refusal. Both
+  /// lists are empty when a taking host names no pose or <paramref name="held"/> claims the aim
+  /// (<see cref="IMegablockFootprint.ClaimsAim"/>). World positions; both lists are new.</returns>
   public static (
     IReadOnlyList<BlockPos> Clear,
     IReadOnlyList<BlockPos> Refuse
@@ -65,6 +69,17 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     List<BlockPos> refuse = [];
     if (held is not IMegablockFootprint start)
       return (clear, refuse, null);
+    if (Claimed(world, held, player, selection))
+      return (clear, refuse, null);
+    if (Taken(world, player, selection)) {
+      if (
+        BlockStructureFiller.ParkedPoseAt(world, player, selection) is { } pose
+      ) {
+        (pose.Refusal == null ? clear : refuse).Add(pose.Cell.Copy());
+        return (clear, refuse, pose.Refusal);
+      }
+      return (clear, refuse, null);
+    }
 
     BlockSelection placing = PlacingSelection(world, held, selection);
     Block? placed = start.PlacedBlock(world, player, placing);
@@ -123,6 +138,17 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   ) {
     if (selection == null)
       return "";
+    if (Claimed(world, held, player, selection))
+      return "claimed";
+    if (Taken(world, player, selection)) {
+      var pose = BlockStructureFiller.ParkedPoseAt(world, player, selection);
+      return "parked|"
+        + pose?.Placed.Code
+        + "|"
+        + pose?.Cell
+        + "|"
+        + pose?.Refusal;
+    }
     Block? placed = held is IMegablockFootprint mega
       ? mega.PlacedBlock(
         world,
@@ -139,9 +165,11 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   /// <param name="player">The player aiming; the placed variant is chosen for it.</param>
   /// <param name="selection">The block looked at; null when none.</param>
   /// <returns>The variant placed, the cell it stands in, whether a footprint cell refuses it with the lang key of
-  /// the reason (a filler of another structure on a cell, else no room) and its ports; null
-  /// when nothing is selected, <paramref name="held"/> is not an <see cref="IMegablockFootprint"/> or it
-  /// places no block.</returns>
+  /// the reason (a filler of another structure on a cell, else no room) and its ports; when the aimed host
+  /// takes <paramref name="held"/>, the pose its <see cref="IFillerInteractionTarget.ParkedPose"/> gives, refused
+  /// with the reason it carries, and no ports. Null when nothing is selected, <paramref name="held"/> is not an
+  /// <see cref="IMegablockFootprint"/>, it places no block, it claims the aim
+  /// (<see cref="IMegablockFootprint.ClaimsAim"/>), or a taking host names no pose.</returns>
   internal static ShapeAim? Aim(
     IWorldAccessor world,
     Block held,
@@ -150,6 +178,19 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   ) {
     if (selection == null || held is not IMegablockFootprint start)
       return null;
+    if (Claimed(world, held, player, selection))
+      return null;
+    if (Taken(world, player, selection))
+      return
+        BlockStructureFiller.ParkedPoseAt(world, player, selection) is { } pose
+        ? new ShapeAim(
+          pose.Placed,
+          pose.Cell,
+          pose.Refusal != null,
+          pose.Refusal,
+          []
+        )
+        : null;
     BlockSelection placing = PlacingSelection(world, held, selection);
     if (start.PlacedBlock(world, player, placing) is not { } placed)
       return null;
@@ -199,6 +240,28 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     }
     return ports;
   }
+
+  /// <summary>Whether the held block's own click claims the aim, so no placement is previewed. A sneaking
+  /// player places the block first, so no held block claims.</summary>
+  private static bool Claimed(
+    IWorldAccessor world,
+    Block held,
+    IPlayer player,
+    BlockSelection selection
+  ) =>
+    player.Entity?.Controls.ShiftKey != true
+    && held is IMegablockFootprint start
+    && start.ClaimsAim(world, player, selection);
+
+  /// <summary>Whether the block aimed at takes the held block itself, so the placement preview follows its
+  /// parked pose instead of a free placement. A sneaking player places the block first, so no host takes it.</summary>
+  private static bool Taken(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection selection
+  ) =>
+    player.Entity?.Controls.ShiftKey != true
+    && BlockStructureFiller.TakesHeld(world, player, selection.Position);
 
   /// <summary>Whether the aimed cell is the principal or a filler of a standing structure of the held block.
   /// Such an aim is refused whichever own cell or face is aimed.</summary>

@@ -43,6 +43,7 @@ public enum FillOrder {
 /// <param name="Share">Units of metal the pour's head holds beyond the pieces, returned as scrap on shake-out; 0 unless declared.</param>
 /// <param name="Core">Item code of the dry core each piece is cast around; null when the pieces cast solid.</param>
 /// <param name="PieceBoxes">The fill boxes of each piece in 16-space, one array per piece in pressing order; null when every piece is the one box of its <paramref name="Cavity"/> entry.</param>
+/// <param name="Exposure">Surface over volume of one drawn piece, in 1 per voxel, which sets the station's cooling rate (<see cref="Molten.MoltenCooling.Rate"/>); 0 when undeclared, which leaves the cell's declared rate.</param>
 public sealed record MoldSpec(
   int Schema,
   string Station,
@@ -56,7 +57,8 @@ public sealed record MoldSpec(
   MouldKind Mould = MouldKind.Open,
   int Share = 0,
   string? Core = null,
-  Cuboidf[][]? PieceBoxes = null
+  Cuboidf[][]? PieceBoxes = null,
+  float Exposure = 0f
 ) {
   /// <summary>The attribute key a pattern carries its spec under.</summary>
   public const string AttributeKey = "mold";
@@ -292,6 +294,8 @@ public sealed record MoldSpec(
       return false;
     }
 
+    float exposure = node["exposure"].AsFloat(0f);
+
     JsonItemStack stationOutput = output.Clone();
     stationOutput.Quantity = pieces;
 
@@ -309,7 +313,8 @@ public sealed record MoldSpec(
       mould,
       share,
       core,
-      grouped ? [.. pieceBoxes] : null
+      grouped ? [.. pieceBoxes] : null,
+      exposure
     );
     return true;
   }
