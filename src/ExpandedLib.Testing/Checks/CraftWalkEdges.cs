@@ -80,8 +80,7 @@ internal static class CraftWalkEdges
     var cache = new Dictionary<string, WalkNeed>(StringComparer.Ordinal);
     List<BillEdge> read =
     [
-      .. Bill
-        .Edges(world.World)
+      .. Bill.Edges(world.World)
         .Where(e => new AssetLocation(e.Output).Domain == domain),
     ];
     HashSet<string> built =
@@ -102,9 +101,10 @@ internal static class CraftWalkEdges
     HashSet<string> built
   )
   {
-    string output = built.Contains(edge.Output) && edge.Source != "construction"
-      ? CoreOf(edge.Output)
-      : edge.Output;
+    string output =
+      built.Contains(edge.Output) && edge.Source != "construction"
+        ? CoreOf(edge.Output)
+        : edge.Output;
     switch (edge.Source)
     {
       case "structure":
@@ -114,14 +114,12 @@ internal static class CraftWalkEdges
           "construction",
           edge.Output,
           CraftWalkClass.Followed,
-          Distinct(
-            [
-              new WalkNeed(CoreOf(edge.Output), [CoreOf(edge.Output)]),
-              .. edge
-                .Inputs.Where(i => i.Ingredient is ExConstructionIngredient)
-                .Select(i => Pattern(all, i.Code)),
-            ]
-          ),
+          Distinct([
+            new WalkNeed(CoreOf(edge.Output), [CoreOf(edge.Output)]),
+            .. edge
+              .Inputs.Where(i => i.Ingredient is ExConstructionIngredient)
+              .Select(i => Pattern(all, i.Code)),
+          ]),
           edge.Output,
           false
         );
@@ -133,8 +131,7 @@ internal static class CraftWalkEdges
           grid.Name?.ToString() ?? edge.Output,
           ClassOf(grid, edge.Sequence != null || diagram != null),
           Distinct(
-            edge
-              .Inputs.Where(i =>
+            edge.Inputs.Where(i =>
                 i.Ingredient != null
                 || i.Use == BillUse.Consumed
                 || i.Code == diagram

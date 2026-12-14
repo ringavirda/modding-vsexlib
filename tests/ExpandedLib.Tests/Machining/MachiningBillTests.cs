@@ -35,15 +35,28 @@ public class MachiningBillTests : IDisposable
             0f,
             false,
             [],
-            [new MachineKindStep("turn", CutMotion.Rotary, Power, "bit", null, null)]
+            [
+              new MachineKindStep(
+                "turn",
+                CutMotion.Rotary,
+                Power,
+                "bit",
+                null,
+                null
+              ),
+            ]
           ),
         ]
       )
     );
-    foreach ((string code, int id) in new[] { ("t:lathe", 6201), ("t:lathe2", 6202) })
+    foreach (
+      (string code, int id) in new[] { ("t:lathe", 6201), ("t:lathe2", 6202) }
+    )
     {
       Block block = TestBlocks.Configure(new Block(), code, id);
-      block.Attributes = new JsonObject(new JObject { ["machinekind"] = "t:lathe" });
+      block.Attributes = new JsonObject(
+        new JObject { ["machinekind"] = "t:lathe" }
+      );
       _world.Register(block);
     }
     MachiningJobRegistry.Shared.Contribute(
@@ -82,9 +95,17 @@ public class MachiningBillTests : IDisposable
     );
     Assert.Equal(
       6,
-      Assert.Single(bill, l => l.Kind == BillLineKind.Leftover && l.Code == "t:chips").Count
+      Assert
+        .Single(
+          bill,
+          l => l.Kind == BillLineKind.Leftover && l.Code == "t:chips"
+        )
+        .Count
     );
-    Assert.Equal(3, Assert.Single(bill, l => l.Code == "game:ingot-iron").Count);
+    Assert.Equal(
+      3,
+      Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
+    );
     Assert.Equal(
       ["game:chuck", "t:lathe"],
       bill.Where(l => l.Kind == BillLineKind.Kept).Select(l => l.Code).Order()

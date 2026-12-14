@@ -9,14 +9,17 @@ namespace ExpandedLib.Industry.Machining;
 /// <summary>The machining jobs as edges under Machine shop: for each machine block whose kind offers
 /// a job, one edge for the output and one for each byproduct code, the fixture and the machine kept.
 /// Seconds are the job at its kind's rated step power.</summary>
-internal sealed class MachiningBillSource : IBillSource {
-  public IEnumerable<BillEdge> Edges(IWorldAccessor world) {
+internal sealed class MachiningBillSource : IBillSource
+{
+  public IEnumerable<BillEdge> Edges(IWorldAccessor world)
+  {
     var machines = new List<(Block Block, MachineKind Kind)>();
     foreach (Block block in world.Blocks)
       if (MachineKind.Of(block) is { } kind)
         machines.Add((block, kind));
     foreach (MachiningJob job in MachiningJobRegistry.Shared.All)
-    foreach ((Block block, MachineKind kind) in machines) {
+    foreach ((Block block, MachineKind kind) in machines)
+    {
       if (!MachineCut.OffersTo(job, kind))
         continue;
       MachineKindStep? step = kind.StepOf(job.Step);
@@ -41,8 +44,7 @@ internal sealed class MachiningBillSource : IBillSource {
           BillDepartment.MachineShop,
           inputs,
           [
-            .. made
-              .Where(m => m.Code != code)
+            .. made.Where(m => m.Code != code)
               .Select(m => new BillInput(m.Code, m.Count)),
           ],
           block.Code.ToString(),

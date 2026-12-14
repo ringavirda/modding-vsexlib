@@ -57,15 +57,7 @@ public class BillExpandTests : IDisposable
     BillDepartment department = BillDepartment.Bench,
     BillInput[]? byproducts = null
   ) =>
-    new(
-      output,
-      yield,
-      department,
-      inputs,
-      byproducts ?? [],
-      "t:bench",
-      "fake"
-    );
+    new(output, yield, department, inputs, byproducts ?? [], "t:bench", "fake");
 
   private static BillInput Take(string code, double quantity) =>
     new(code, quantity);
@@ -119,12 +111,18 @@ public class BillExpandTests : IDisposable
       Edge("t:bolt", 2, [Take("game:ingot-iron", 1)])
     );
 
-    Assert.Equal(3, Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count);
+    Assert.Equal(
+      3,
+      Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count
+    );
     Assert.Equal(
       1,
       Assert.Single(bill, l => l.Kind == BillLineKind.Leftover).Count
     );
-    Assert.Equal(3, Assert.Single(bill, l => l.Code == "game:ingot-iron").Count);
+    Assert.Equal(
+      3,
+      Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
+    );
   }
 
   // Fails when a kept input is counted for each craft: ten crafts read one tool.
@@ -142,8 +140,14 @@ public class BillExpandTests : IDisposable
     );
 
     BillLine kept = Assert.Single(bill, l => l.Kind == BillLineKind.Kept);
-    Assert.Equal(("t:tool", 1, BillDepartment.Kept), (kept.Code, kept.Count, kept.Department));
-    Assert.Equal(10, Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count);
+    Assert.Equal(
+      ("t:tool", 1, BillDepartment.Kept),
+      (kept.Code, kept.Count, kept.Department)
+    );
+    Assert.Equal(
+      10,
+      Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count
+    );
   }
 
   [Fact]
@@ -178,11 +182,17 @@ public class BillExpandTests : IDisposable
       "t:head",
       1,
       Edge("t:head", 1, [Take("t:burden", 5)]),
-      Edge("t:burden", 1, [], BillDepartment.Stores) with { Station = "t:bedding" }
+      Edge("t:burden", 1, [], BillDepartment.Stores) with
+      {
+        Station = "t:bedding",
+      }
     );
 
     BillLine line = Assert.Single(bill, l => l.Kind == BillLineKind.MadeBy);
-    Assert.Equal(("t:burden", 5d, "t:bedding"), (line.Code, line.Count, line.Text));
+    Assert.Equal(
+      ("t:burden", 5d, "t:bedding"),
+      (line.Code, line.Count, line.Text)
+    );
   }
 
   // Fails when a code met again on its own path is expanded again or drops out: a needs b needs a.
@@ -213,10 +223,17 @@ public class BillExpandTests : IDisposable
     IReadOnlyList<BillLine> bill = Expand(
       "t:thing",
       3,
-      Edge("t:thing", 0, [Take("game:ingot-iron", 1), Take("game:ingot-tin", 0)])
+      Edge(
+        "t:thing",
+        0,
+        [Take("game:ingot-iron", 1), Take("game:ingot-tin", 0)]
+      )
     );
 
-    Assert.Equal(3, Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count);
+    Assert.Equal(
+      3,
+      Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count
+    );
     Assert.DoesNotContain(bill, l => l.Code == "game:ingot-tin");
     Assert.DoesNotContain(bill, l => l.Kind == BillLineKind.Leftover);
   }

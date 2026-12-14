@@ -144,7 +144,11 @@ public class BillReaderTests : IDisposable
         part,
         1,
         "t:part",
-        new JObject { ["diagram"] = "game:diagram-part", ["consumeDiagram"] = true },
+        new JObject
+        {
+          ["diagram"] = "game:diagram-part",
+          ["consumeDiagram"] = true,
+        },
         Ingredient(iron, 1)
       )
     );
@@ -172,7 +176,10 @@ public class BillReaderTests : IDisposable
         {
           ["liquidContainerProps"] = new JObject
           {
-            ["requiresContent"] = new JObject { ["code"] = "game:waterportion" },
+            ["requiresContent"] = new JObject
+            {
+              ["code"] = "game:waterportion",
+            },
             ["requiresLitres"] = 2.5,
           },
         },
@@ -202,7 +209,16 @@ public class BillReaderTests : IDisposable
         [
           new CraftSequence(
             "t:bent",
-            [new CraftStep("game:hammer-*", "game:tongs-*", 1f, null, null, null)],
+            [
+              new CraftStep(
+                "game:hammer-*",
+                "game:tongs-*",
+                1f,
+                null,
+                null,
+                null
+              ),
+            ],
             []
           ),
         ]
@@ -276,7 +292,10 @@ public class BillReaderTests : IDisposable
 
     IReadOnlyList<BillLine> bill = Bill("t:press", 1);
 
-    Assert.Equal(BillDepartment.Erecting, One(bill, BillLineKind.Work, "t:press").Department);
+    Assert.Equal(
+      BillDepartment.Erecting,
+      One(bill, BillLineKind.Work, "t:press").Department
+    );
     Assert.Equal(9, One(bill, BillLineKind.Store, Iron).Count);
     Assert.Equal(2, One(bill, BillLineKind.Any, "game:plate-*").Count);
     Assert.Equal(1, One(bill, BillLineKind.Kept, "hammer").Count);
@@ -289,7 +308,14 @@ public class BillReaderTests : IDisposable
     Item iron = Item(Iron);
     var offsets = new JArray(
       new[] { 1, 1, 1, 2 }.Select(
-        (w, i) => new JObject { ["x"] = i, ["y"] = 0, ["z"] = 0, ["w"] = w }
+        (w, i) =>
+          new JObject
+          {
+            ["x"] = i,
+            ["y"] = 0,
+            ["z"] = 0,
+            ["w"] = w,
+          }
       )
     );
     Block furnace = Built(
@@ -321,11 +347,7 @@ public class BillReaderTests : IDisposable
   [Fact]
   public void A_smithing_recipe_reads_ingots_by_the_handbook_voxel_count()
   {
-    var ingot = new ItemIngot
-    {
-      Code = new AssetLocation(Iron),
-      ItemId = 7001,
-    };
+    var ingot = new ItemIngot { Code = new AssetLocation(Iron), ItemId = 7001 };
     _world.Register(ingot);
     var voxels = new bool[16, 6, 16];
     for (int i = 0; i < 84; i++)

@@ -71,7 +71,9 @@ internal sealed class ProcessBillSource : IBillSource
         .Where(d => d.At != null)
     )
     {
-      var pattern = new AssetLocation(Regex.Replace(declared.Code, @"\{[^}]*\}", "*"));
+      var pattern = new AssetLocation(
+        Regex.Replace(declared.Code, @"\{[^}]*\}", "*")
+      );
       foreach (
         CollectibleObject made in world.Collectibles.Where(c =>
           c?.Code != null && WildcardUtil.Match(pattern, c.Code)

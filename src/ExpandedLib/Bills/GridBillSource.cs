@@ -98,13 +98,14 @@ internal sealed class GridBillSource : IBillSource
   )
   {
     var inputs = new List<BillInput>();
-    foreach (CraftingRecipeIngredient ingredient in ingredients.OfType<CraftingRecipeIngredient>())
+    foreach (
+      CraftingRecipeIngredient ingredient in ingredients.OfType<CraftingRecipeIngredient>()
+    )
     {
       if (CodeOf(ingredient) is not { } code)
         continue;
       bool kept =
-        ingredient.IsTool
-        || ingredient.ReturnedStack?.Code?.ToString() == code;
+        ingredient.IsTool || ingredient.ReturnedStack?.Code?.ToString() == code;
       inputs.Add(
         new BillInput(
           code,
@@ -141,7 +142,8 @@ internal sealed class GridBillSource : IBillSource
       double per =
         stack
           ?.Collectible.GetCollectibleInterface<IAnvilWorkable>()
-          ?.VoxelCountForHandbook(stack) ?? DefaultIngotVoxels;
+          ?.VoxelCountForHandbook(stack)
+        ?? DefaultIngotVoxels;
       inputs.Add(
         new BillInput(
           code,
@@ -185,7 +187,10 @@ internal sealed class GridBillSource : IBillSource
       stack?.ResolvedItemStack?.Collectible.Code ?? stack?.Code;
     return code == null || code.Domain == GameDomain
       ? null
-      : (code, Math.Max(1, stack!.ResolvedItemStack?.StackSize ?? stack.Quantity));
+      : (
+        code,
+        Math.Max(1, stack!.ResolvedItemStack?.StackSize ?? stack.Quantity)
+      );
   }
 }
 #endif

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using ExpandedLib.Bills;
 using ExpandedLib.Blocks;
@@ -630,7 +630,10 @@ public class HandbookSectionsTests : IDisposable
           Type = EnumItemClass.Item,
           Code = new AssetLocation(iron),
           Quantity = 3,
-          ResolvedItemStack = new ItemStack(_world.GetItem(new AssetLocation(iron))!, 3),
+          ResolvedItemStack = new ItemStack(
+            _world.GetItem(new AssetLocation(iron))!,
+            3
+          ),
         },
       ],
       Attributes = new JsonObject(new JObject()),
@@ -655,7 +658,12 @@ public class HandbookSectionsTests : IDisposable
       ),
     };
 
-  private Block Built(string code, int id, JObject stages, JObject? attributes = null)
+  private Block Built(
+    string code,
+    int id,
+    JObject stages,
+    JObject? attributes = null
+  )
   {
     Block block = TestBlocks.Configure(new Block(), code, id);
     block.BlockEntityBehaviors =
@@ -747,7 +755,10 @@ public class HandbookSectionsTests : IDisposable
         ["cheap"] = new() { Stages = new() { ["1"] = new() { [Iron] = 2 } } },
       },
     };
-    var catalogue = new Dictionary<string, RecipeCostEntry> { ["press"] = entry };
+    var catalogue = new Dictionary<string, RecipeCostEntry>
+    {
+      ["press"] = entry,
+    };
     string level = "normal";
     var profile = new RecipeProfile
     {
@@ -809,8 +820,7 @@ public class HandbookSectionsTests : IDisposable
     );
     Assert.Equal(
       300,
-      Bill
-        .Expand(_world.World, "t:furnace", 1)
+      Bill.Expand(_world.World, "t:furnace", 1)
         .Single(l => l.Code == "game:brick-fire")
         .Count
     );

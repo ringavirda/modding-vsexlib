@@ -124,7 +124,10 @@ public static class Bill
   {
     string key = $"{kind}|{code}";
     stores[key] = stores.TryGetValue(key, out BillLine? known)
-      ? known with { Count = known.Count + need }
+      ? known with
+      {
+        Count = known.Count + need,
+      }
       : new BillLine(BillDepartment.Stores, kind, code, need, text);
   }
 
@@ -200,7 +203,9 @@ public static class Bill
       node.Code = code[1..];
       return code;
     }
-    if (code.StartsWith(GameDomain, StringComparison.Ordinal) || IsGathered(code))
+    if (
+      code.StartsWith(GameDomain, StringComparison.Ordinal) || IsGathered(code)
+    )
     {
       node.Kind = NodeKind.Store;
       return code;

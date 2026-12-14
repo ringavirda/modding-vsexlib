@@ -26,11 +26,7 @@ internal static class HandbookBill
   {
     string code = collectible.Code.ToString();
     IReadOnlyList<BillLine> bill = Bill.Expand(world, code, 1);
-    if (
-      !bill.Any(l =>
-        l.Kind is BillLineKind.Work or BillLineKind.MadeBy
-      )
-    )
+    if (!bill.Any(l => l.Kind is BillLineKind.Work or BillLineKind.MadeBy))
       return null;
 
     var lines = new List<HandbookPart[]>();
@@ -79,7 +75,11 @@ internal static class HandbookBill
     return new StackPart(stacks, text);
   }
 
-  private static string Work(IWorldAccessor world, BillLine line, string counted)
+  private static string Work(
+    IWorldAccessor world,
+    BillLine line,
+    string counted
+  )
   {
     string text = counted;
     if (line.Text.Length > 0)
@@ -98,8 +98,7 @@ internal static class HandbookBill
   private static string Counted(BillLine line, string name) =>
     line.Kind == BillLineKind.Kept
       ? name
-      : Lang
-        .Get(
+      : Lang.Get(
           ExlibLang.ConstructionInfoStack,
           line.Count.ToString("0.##", CultureInfo.InvariantCulture),
           name

@@ -30,8 +30,7 @@ internal sealed class ConstructionBillSource : IBillSource
         continue;
       ExConstructionStage[]? stages = block
         .BlockEntityBehaviors?.FirstOrDefault(b => b.Name == RccBehaviorName)
-        ?.properties?["stages"]
-        .AsObject<ExConstructionStage[]>(null);
+        ?.properties?["stages"].AsObject<ExConstructionStage[]>(null);
       MultiblockStructure? structure =
         block.Attributes?[StructureAttribute].Exists == true
           ? block.Attributes[StructureAttribute].AsObject<MultiblockStructure>()
@@ -84,8 +83,7 @@ internal sealed class ConstructionBillSource : IBillSource
     foreach ((AssetLocation selector, int number) in structure.BlockNumbers)
     {
       if (
-        WildcardUtil.Match(selector, Air)
-        || WildcardUtil.Match(selector, owner)
+        WildcardUtil.Match(selector, Air) || WildcardUtil.Match(selector, owner)
       )
         continue;
       cells.Add(
