@@ -80,7 +80,10 @@ public sealed class ControlRouter {
   /// <param name="player">The clicking player.</param>
   /// <param name="principalSel">The selection at the principal's cell, as the filler forwards it.</param>
   /// <param name="clickedCell">The footprint cell clicked, or null for the principal's own cell.</param>
-  /// <returns>True when a handler took the click; false lets the machine-wide verbs and construction run.</returns>
+  /// <returns>True when a handler took the click; false lets the machine-wide verbs and construction run, and
+  /// also when the click hit a tracked control outside its box at the server's pose, grown by
+  /// <see cref="ControlHold.ClickToleranceVoxels"/>, in which case no handler ran. A handled click on the server
+  /// latches the hold on the hit box's id for <see cref="ControlHold"/>.</returns>
   public bool Route(
     IWorldAccessor world,
     IPlayer player,
@@ -93,6 +96,16 @@ public sealed class ControlRouter {
       accessor.GetBlockEntity(principalSel.Position),
       principalSel
     );
+    if (
+      hit.Id != null
+      && !ControlHold.Admits(
+        accessor.GetBlock(principalSel.Position),
+        accessor.GetBlockEntity(principalSel.Position),
+        principalSel,
+        clickedCell ?? principalSel.Position
+      )
+    )
+      return false;
     ItemStack? held = player.InventoryManager?.ActiveHotbarSlot?.Itemstack;
     if (hit.Ids.Count == 0)
       return _body?.Invoke(
@@ -107,10 +120,20 @@ public sealed class ControlRouter {
         ) ?? false;
     foreach (string id in hit.Ids)
       foreach (Entry entry in _entries)
-        if (entry.Id == id && (entry.Held?.Invoke(held) ?? true))
-          return entry.Handler(
+        if (entry.Id == id && (entry.Held?.Invoke(held) ?? true)) {
+          bool taken = entry.Handler(
             new ControlContext(world, player, principalSel, clickedCell, id, held)
           );
+          if (taken)
+            ControlHold.Latch(
+              world,
+              player,
+              principalSel,
+              clickedCell ?? principalSel.Position,
+              hit.Id!
+            );
+          return taken;
+        }
     return false;
   }
 }
