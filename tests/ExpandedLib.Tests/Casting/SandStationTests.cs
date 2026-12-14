@@ -610,9 +610,8 @@ public class SandStationTests : IDisposable {
     TestLang.Service.Received().Get(key, Arg.Any<object[]>());
   }
 
-  // Fails when the ready line names no fill (mutant: the PressedCapacity argument dropped), counts every piece rather
-  // than the pressed ones (mutant: PressedCapacity as spec.Capacity), or the core lines go (mutant: AppendCoreInfo's
-  // call removed, or its uncored range starting at Cores).
+  // Fails when the ready line names no fill or counts every piece (mutant: PressedCapacity as spec.Capacity), or the
+  // core lines go (mutant: AppendCoreInfo's call removed).
   [Fact]
   public void The_ready_line_names_its_fill_and_the_core_its_uncored_pieces_want() {
     TestLang.Init();
