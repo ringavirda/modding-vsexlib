@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -48,10 +49,36 @@ public static class DefinitionGoldens {
   [CheckHelper("names the marker excusing a shared golden on a series")]
   public const string AbsentSuffix = ".absent";
 
+  private static readonly ConcurrentDictionary<
+    (string Domain, Assembly Asm),
+    Lazy<IReadOnlyList<IExDef>>
+  > _collected = new();
+
   /// <summary>Every code-first def (blocks, items, recipes) <paramref name="asm"/> declares for
   /// <paramref name="domain"/>, without registering into the process-wide registry.</summary>
+  /// <remarks>Built once per process for each domain and assembly; callers share the list and its
+  /// defs and read them without changing them; a caller that changes them takes
+  /// <see cref="CollectOwned"/>.</remarks>
   [CheckHelper("collects a domain's code-first definitions")]
-  public static IReadOnlyList<IExDef> Collect(string domain, Assembly asm) {
+  public static IReadOnlyList<IExDef> Collect(string domain, Assembly asm) =>
+    _collected
+      .GetOrAdd(
+        (domain, asm),
+        key => new Lazy<IReadOnlyList<IExDef>>(() => Build(key.Domain, key.Asm))
+      )
+      .Value;
+
+  /// <summary>As <see cref="Collect"/>, built afresh on every call: the list and its defs are the
+  /// caller's to change, and no other caller sees them.</summary>
+  [CheckHelper(
+    "collects a domain's code-first definitions for one caller to change"
+  )]
+  public static IReadOnlyList<IExDef> CollectOwned(
+    string domain,
+    Assembly asm
+  ) => Build(domain, asm);
+
+  private static IReadOnlyList<IExDef> Build(string domain, Assembly asm) {
     var defs = new List<IExDef>();
     foreach (Type type in ReflectionScan.GetCandidateTypes(asm)) {
       defs.AddRange(ExDefinitions.DefinitionsOf(type, domain));
@@ -331,6 +358,8 @@ public static class DefinitionGoldens {
         }
       }
       JToken json = def.ToJson();
+      if (json is JContainer container)
+        Widen(container);
       if (
         series == null
         && File.Exists(file)
@@ -349,6 +378,14 @@ public static class DefinitionGoldens {
         absent,
         only
       );
+  }
+
+  /// <summary>Rewrites each single-precision number under <paramref name="root"/> as the double
+  /// <see cref="DefinitionParity"/> compares it as, so a golden written from it parses equal to its def.</summary>
+  internal static void Widen(JContainer root) {
+    foreach (JValue value in root.Descendants().OfType<JValue>())
+      if (value.Value is float single)
+        value.Value = (double)single;
   }
 
   // Writes a marker for each selected shared golden the series lacks and deletes each selected

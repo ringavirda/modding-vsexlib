@@ -104,6 +104,11 @@ public class FillerControlBoxesTests {
         "selectionBoxes": []
       },
       {
+        "x": 9, "y": 0, "z": 0,
+        "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1 }],
+        "particleCollisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 0.5, "y2": 0.25, "z2": 0.25 }]
+      },
+      {
         "x": 0, "y": 1, "z": 0,
         "collisionBoxes": [
           { "x1": 0.0, "y1": 0.25, "z1": 0.25, "x2": 0.375, "y2": 0.75, "z2": 0.75 },
@@ -127,6 +132,120 @@ public class FillerControlBoxesTests {
       }
     ]
     """;
+
+  #region Stages
+
+  private const string StagedOffsets = """
+    [
+      {
+        "x": 1, "y": 0, "z": 0,
+        "collisionBoxes": [
+          { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.25, "z2": 1, "until": 4 },
+          { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 2 }
+        ],
+        "particleCollisionBoxes": [
+          { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.125, "z2": 1, "until": 2 }
+        ]
+      },
+      { "x": 2, "y": 0, "z": 0, "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 1 }] }
+    ]
+    """;
+
+  // Fails when the cell's answer is cached without the stage, so the second stage answers the first's boxes.
+  [Fact]
+  public void A_filler_answers_the_stage_built_at_the_time_of_asking() {
+    var scene = new Scene(offsets: StagedOffsets);
+    BlockPos pos = scene.Cell(1, 0, 0);
+    ExRightClickConstructable rcc = scene.AddConstruction(stage: 2);
+
+    Cuboidf[] two = scene.Filler.GetCollisionBoxes(scene.Accessor, pos);
+    scene.SetStage(rcc, 5);
+    Cuboidf[] five = scene.Filler.GetCollisionBoxes(scene.Accessor, pos);
+    scene.SetStage(rcc, 2);
+    Cuboidf[] again = scene.Filler.GetCollisionBoxes(scene.Accessor, pos);
+
+    Assert.Equal([0.25f, 0.5f], two.Select(b => b.Y2));
+    Assert.Equal([0.5f], five.Select(b => b.Y2));
+    Assert.Equal([0.25f, 0.5f], again.Select(b => b.Y2));
+  }
+
+  // Fails when a cell with nothing standing yet falls back to the full cube.
+  [Fact]
+  public void A_cell_not_yet_built_has_no_collision() {
+    var scene = new Scene(offsets: StagedOffsets);
+    BlockPos pos = scene.Cell(2, 0, 0);
+    ExRightClickConstructable rcc = scene.AddConstruction(stage: 0);
+
+    Assert.Empty(scene.Filler.GetCollisionBoxes(scene.Accessor, pos));
+#if GAME_GE_1_22
+    Assert.Empty(scene.Filler.GetSelectionBoxes(scene.Accessor, pos));
+#endif
+
+    scene.SetStage(rcc, 1);
+
+    Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos));
+  }
+
+  // Fails when particle boxes are read without the stage.
+  [Fact]
+  public void Particle_boxes_follow_the_stage() {
+    var scene = new Scene(offsets: StagedOffsets);
+    BlockPos pos = scene.Cell(1, 0, 0);
+    ExRightClickConstructable rcc = scene.AddConstruction(stage: 1);
+
+    Assert.True(
+      ControlBoxes.TryFillerParticles(
+        scene.Accessor,
+        pos,
+        scene.Accessor.GetBlockEntity(pos) as BlockEntityStructureFiller,
+        out Cuboidf[] early
+      )
+    );
+    scene.SetStage(rcc, 2);
+    ControlBoxes.TryFillerParticles(
+      scene.Accessor,
+      pos,
+      scene.Accessor.GetBlockEntity(pos) as BlockEntityStructureFiller,
+      out Cuboidf[] late
+    );
+
+    Assert.Equal(0.125f, Assert.Single(early).Y2, 4);
+    Assert.Empty(late);
+  }
+
+  // Fails when a cell with no staged box reads the principal's entity to answer.
+  [Fact]
+  public void A_cell_without_stages_never_reads_the_entity() {
+    var accessor = Substitute.For<IBlockAccessor>();
+    var plain = new ControlBoxes.PlacedCell(
+      CellBoxes.Read(
+        new JsonObject(
+          JToken.Parse(
+            """{ "collisionBox": { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1 } }"""
+          )
+        )
+      )!,
+      false
+    );
+    var staged = new ControlBoxes.PlacedCell(
+      CellBoxes.Read(
+        new JsonObject(
+          JToken.Parse(
+            """{ "collisionBox": { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 1 } }"""
+          )
+        )
+      )!,
+      false
+    );
+
+    plain.At(accessor, PrincipalPos);
+    accessor.DidNotReceiveWithAnyArgs().GetBlockEntity(default!);
+
+    staged.At(accessor, PrincipalPos);
+    accessor.Received(1).GetBlockEntity(PrincipalPos);
+  }
+
+  #endregion
 
   #region Selection and collision
 
@@ -219,6 +338,36 @@ public class FillerControlBoxesTests {
     );
   }
 
+  // Fails when a loaded cell answers the boxes saved under an older table instead of the definition's row.
+  [Fact]
+  public void A_cell_saved_under_an_older_table_answers_the_current_row_once_loaded() {
+    var scene = new Scene();
+    BlockPos pos = scene.Cell(
+      1,
+      0,
+      0,
+      saved: [new Cuboidf(0.1f, 0.1f, 0.1f, 0.2f, 0.2f, 0.2f)]
+    );
+    var saved = (BlockEntityStructureFiller)scene.Accessor.GetBlockEntity(pos);
+    var tree = new TreeAttribute();
+    saved.ToTreeAttributes(tree);
+    var loaded = new BlockEntityStructureFiller {
+      Pos = pos,
+      Block = scene.Filler,
+    };
+    loaded.FromTreeAttributes(tree, Substitute.For<IWorldAccessor>());
+    scene.Accessor.GetBlockEntity(pos).Returns(loaded);
+
+    AssertBox(
+      PanelCollision,
+      Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos))
+    );
+    Cuboidf[] selection = scene.Filler.GetSelectionBoxes(scene.Accessor, pos);
+    Assert.Equal(2, selection.Length);
+    AssertBox(PanelValve, selection[0]);
+    AssertBox(PanelBody, selection[1]);
+  }
+
   // Fails when a cell with no principal row answers the base full cube instead of its saved boxes.
   [Fact]
   public void A_missing_principal_falls_back_to_saved_boxes() {
@@ -276,6 +425,21 @@ public class FillerControlBoxesTests {
       PanelCollision,
       Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos))
     );
+  }
+
+  // Fails when a principal that throws reaches the caller (mutant: the try removed from TryFiller or TryFillerParticles).
+  [Fact]
+  public void A_principal_that_throws_leaves_the_fillers_plain_boxes() {
+    var scene = new Scene();
+    scene.Principal.CellCollision = (_, _) =>
+      throw new System.NullReferenceException();
+    BlockPos pos = scene.Cell(1, 0, 0, saved: [PanelBody]);
+
+    AssertBox(
+      PanelBody,
+      Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos))
+    );
+    Assert.NotNull(scene.Filler.GetParticleCollisionBoxes(scene.Accessor, pos));
   }
 
   // Fails when the first answer is kept, so a later query returns it instead of the entity's current answer.
@@ -365,6 +529,61 @@ public class FillerControlBoxesTests {
 
   #endregion
 
+  #region Particles
+
+  // Fails when the filler answers its row's particle boxes with base, or turns them not at all.
+  [Theory]
+  [InlineData(0)]
+  [InlineData(90)]
+  [InlineData(180)]
+  public void A_row_with_particle_boxes_answers_them_turned(int angle) {
+    var scene = new Scene(angle);
+    BlockPos pos = scene.Cell(9, 0, 0);
+
+    Cuboidf[] particles = scene.Filler.GetParticleCollisionBoxes(
+      scene.Accessor,
+      pos
+    );
+
+    AssertBox(
+      ExOrientation.RotateBoxes(
+        [new Cuboidf(0f, 0f, 0f, 0.5f, 0.25f, 0.25f)],
+        angle
+      )[0],
+      Assert.Single(particles)
+    );
+  }
+
+  // Fails when a row without particle boxes answers nothing or the filler type's full cube.
+  [Fact]
+  public void A_row_without_particle_boxes_answers_its_collision() {
+    var scene = new Scene();
+    BlockPos pos = scene.Cell(1, 0, 0);
+
+    Cuboidf[] particles = scene.Filler.GetParticleCollisionBoxes(
+      scene.Accessor,
+      pos
+    );
+
+    AssertBox(PanelCollision, Assert.Single(particles));
+  }
+
+  // Fails when a cell with no row answers anything but the filler type's boxes.
+  [Fact]
+  public void A_cell_without_a_row_answers_the_filler_type() {
+    var scene = new Scene();
+    BlockPos pos = scene.Cell(20, 0, 0);
+
+    Cuboidf[] particles = scene.Filler.GetParticleCollisionBoxes(
+      scene.Accessor,
+      pos
+    );
+
+    AssertBox(Full, Assert.Single(particles));
+  }
+
+  #endregion
+
   #region Control states
 
   // Fails when Hidden is read as Shown.
@@ -414,6 +633,25 @@ public class FillerControlBoxesTests {
       Full,
       Assert.Single(scene.Filler.GetSelectionBoxes(scene.Accessor, pos))
     );
+  }
+#endif
+
+#if GAME_GE_1_22
+  // Fails when a block naming parts falls back to the collision body for a cell its controls emptied.
+  [Fact]
+  public void A_cell_of_a_block_naming_parts_selects_nothing_when_its_controls_hide()
+  {
+    var scene = new Scene(
+      controls: """
+      [{ "id": "frame", "kind": "part" }, { "id": "dial", "kind": "dial" }]
+      """
+    );
+    BlockPos pos = scene.Cell(5, 0, 0);
+    Assert.Single(scene.Filler.GetSelectionBoxes(scene.Accessor, pos));
+
+    scene.Principal.States["dial"] = ControlState.Hidden;
+
+    Assert.Empty(scene.Filler.GetSelectionBoxes(scene.Accessor, pos));
   }
 #endif
 
@@ -584,11 +822,12 @@ public class FillerControlBoxesTests {
     public Scene(
       int angle = 0,
       bool principalGone = false,
-      string? controls = null
+      string? controls = null,
+      string? offsets = null
     ) {
       _angle = angle;
       var attributes = new JObject {
-        ["fillerOffsets"] = JArray.Parse(Offsets),
+        ["fillerOffsets"] = JArray.Parse(offsets ?? Offsets),
       };
       if (controls != null)
         attributes["controls"] = JArray.Parse(controls);

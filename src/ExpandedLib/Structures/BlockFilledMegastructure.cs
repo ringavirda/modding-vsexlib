@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Registries;
@@ -22,7 +23,8 @@ public class BlockFilledMegastructure
 #if GAME_GE_1_22
     ICustomSelectionBoxRender,
 #endif
-    IFillerHost {
+    IFillerHost,
+    IMegablockFootprint {
   /// <summary>The block's <c>fillerOffsets</c> attribute, or null if none.</summary>
   public virtual JsonObject? FillerOffsets => Attributes?["fillerOffsets"];
 
@@ -43,6 +45,13 @@ public class BlockFilledMegastructure
   ) =>
     ControlBoxes.Collision(this, blockAccessor, pos)
     ?? base.GetCollisionBoxes(blockAccessor, pos);
+
+  public override Cuboidf[] GetParticleCollisionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) =>
+    ControlBoxes.ParticleCollision(this, blockAccessor, pos)
+    ?? base.GetParticleCollisionBoxes(blockAccessor, pos);
 
 #if GAME_GE_1_22
   public override Cuboidf[] GetSelectionBoxes(
@@ -87,6 +96,25 @@ public class BlockFilledMegastructure
       ? o.OrientedBlock(world, byPlayer, blockSel)
       : this;
 
+  /// <summary>Whether the held block's placement preview draws the block <see cref="PlacedBlock"/> returns,
+  /// as it will stand, translucent at the placing cell, instead of tinting the footprint; red when a footprint
+  /// cell refuses it. When that block is an <see cref="INetworkMember"/>, each face where it has a connector
+  /// gets a ring: green where the cell across joins it, amber where it does not. True by default; a block
+  /// overrides it to false only to tint its footprint instead.</summary>
+  public virtual bool PreviewsPlacedShape => true;
+
+  /// <summary>Whether the click of this block held on <paramref name="selection"/> acts on the aimed block
+  /// instead of placing, so the preview shows nothing there. False by default.</summary>
+  /// <param name="world">The world the aim is in; read only.</param>
+  /// <param name="player">The player aiming.</param>
+  /// <param name="selection">The block looked at.</param>
+  /// <returns>True when the block's own interaction claims the aim.</returns>
+  public virtual bool ClaimsAim(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection selection
+  ) => false;
+
   /// <summary>The block's world footprint cells for a principal at <paramref name="pos"/>.</summary>
   protected List<FillerCell> FootprintCells(BlockPos pos) =>
     StructureFillers.FootprintCells((IFillerHost)this, pos, StructureAngle);
@@ -100,11 +128,13 @@ public class BlockFilledMegastructure
     BlockPos pos
   ) => FootprintCells(pos);
 
-  /// <summary><see cref="ReservedCells"/> for the harness that places this block by the world.</summary>
-  internal List<FillerCell> ReservedCellsAt(
-    IWorldAccessor world,
-    BlockPos pos
-  ) => ReservedCells(world, pos);
+  /// <summary><see cref="ReservedCells"/> for the aiming preview and the harness that places this block by the
+  /// world.</summary>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="pos">The principal cell, in world coordinates.</param>
+  /// <returns>The cells <see cref="ReservedCells"/> gives.</returns>
+  public List<FillerCell> ReservedCellsAt(IWorldAccessor world, BlockPos pos) =>
+    ReservedCells(world, pos);
 
   /// <summary>Whether a principal at <paramref name="pos"/> finds room for its fillers: by default,
   /// every <see cref="ReservedCells"/> cell is air or replaceable by the filler.</summary>
@@ -113,7 +143,10 @@ public class BlockFilledMegastructure
     StructureFillers.CanPlace(world, ReservedCells(world, pos));
 
   /// <summary><see cref="HasRoom"/> for the aiming preview.</summary>
-  internal bool HasRoomAt(IWorldAccessor world, BlockPos pos) =>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="pos">The principal cell, in world coordinates.</param>
+  /// <returns>What <see cref="HasRoom"/> returns.</returns>
+  public bool HasRoomAt(IWorldAccessor world, BlockPos pos) =>
     HasRoom(world, pos);
 
   public override bool CanPlaceBlock(
@@ -133,6 +166,18 @@ public class BlockFilledMegastructure
     return true;
   }
 
+  public override bool DoPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    ItemStack byItemStack
+  ) {
+    bool placed = base.DoPlaceBlock(world, byPlayer, blockSel, byItemStack);
+    if (placed && HandAssemblySpec.Of(this) == null)
+      HandAssemblyMachineKeys.KeyAgainst(world, byPlayer, blockSel.Position);
+    return placed;
+  }
+
   public override void OnBlockPlaced(
     IWorldAccessor world,
     BlockPos blockPos,
@@ -144,6 +189,7 @@ public class BlockFilledMegastructure
       blockPos,
       ReservedCells(world, blockPos)
     );
+    CellSplitBlocks.Restand(world.BlockAccessor, blockPos);
     OnFootprintPlaced(world, blockPos);
   }
 
@@ -156,6 +202,7 @@ public class BlockFilledMegastructure
   public override void OnBlockRemoved(IWorldAccessor world, BlockPos pos) {
     // Called on every removal path, unlike OnBlockBroken, which only a player break triggers.
     StructureFillers.RemoveFillers(world, pos, ReservedCells(world, pos));
+    FreeCellReach.Forget(pos);
     base.OnBlockRemoved(world, pos);
   }
 }

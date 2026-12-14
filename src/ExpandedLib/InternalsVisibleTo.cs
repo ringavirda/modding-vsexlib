@@ -14,3 +14,6 @@ using System.Runtime.CompilerServices;
 
 // Logs a replaced registration through the registration log.
 [assembly: InternalsVisibleTo("exlib.industry")]
+
+// Resolves every iiex structure legend to the block the missing report names.
+[assembly: InternalsVisibleTo("IronIndustryExpanded.Tests")]

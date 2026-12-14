@@ -53,7 +53,7 @@ the shared framework behind the
   (hide-from-creative/handbook + recipe removal), the shared `SurfaceRenderer`
   (`Rendering/`) and the unit-display system (`Measure/`).
 - **Legacy support** (`Legacy/`) - shims/polyfills that let the family build and run
-  against Vintage Story 1.21 and 1.20 alongside 1.22.
+  against Vintage Story 1.21 alongside 1.22.
 - **Modules** (`Registries/ExModuleAttribute.cs`, `ExModules`, `ExModuleHost`) - an assembly that
   extends the framework or a mod built on it without carrying a `ModSystem` of its own, driven
   through a host mod's lifecycle instead: `ExpandedLib.Industry` is the first, shipped inside this

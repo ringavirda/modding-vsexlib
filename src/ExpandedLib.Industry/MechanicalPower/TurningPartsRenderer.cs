@@ -11,7 +11,7 @@ namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>
 /// Draws every <see cref="TurningInstance"/> of a client, one instanced draw per shape, part, texture set and atlas page, at
-/// the angle of its run. The Before stage advances the client's <see cref="MpRunAngles"/>.
+/// the angle of its run.
 /// </summary>
 internal sealed class TurningPartsRenderer : IRenderer {
   private const string CacheKey = "exlib:turningparts";
@@ -25,7 +25,6 @@ internal sealed class TurningPartsRenderer : IRenderer {
 
   private TurningPartsRenderer(ICoreClientAPI capi) {
     _capi = capi;
-    capi.Event.RegisterRenderer(this, EnumRenderStage.Before, "exlibturning");
     capi.Event.RegisterRenderer(this, EnumRenderStage.Opaque, "exlibturning");
   }
 
@@ -64,10 +63,6 @@ internal sealed class TurningPartsRenderer : IRenderer {
   }
 
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
-    if (stage == EnumRenderStage.Before) {
-      MpRunAngles.For(_capi).Advance(deltaTime, _capi.ElapsedMilliseconds);
-      return;
-    }
     foreach (Group group in _groups.Values)
       group.Prepare(_capi);
     if (_capi.World.Player?.Entity?.CameraPos is not { } camera)
@@ -107,8 +102,8 @@ internal sealed class TurningPartsRenderer : IRenderer {
   }
 
   /// <summary>
-  /// The instance matrix: the cell's offset from the camera, the block's rotation about the cell centre, then
-  /// <paramref name="theta"/> about <paramref name="axis"/> through <paramref name="pivot"/>.
+  /// The instance matrix: the cell's offset from the camera, the block's rotation about the cell centre (or the
+  /// part's frame in its place), then <paramref name="theta"/> about the part's axis through its pivot.
   /// </summary>
   /// <param name="offset">Cell corner minus camera, in blocks.</param>
   /// <param name="blockRotationDeg">The block shape's rotateX, rotateY and rotateZ in degrees.</param>
@@ -122,9 +117,13 @@ internal sealed class TurningPartsRenderer : IRenderer {
   ) {
     float[] m = Mat4f.Create();
     Mat4f.Translate(m, m, offset.X + 0.5f, offset.Y + 0.5f, offset.Z + 0.5f);
-    Mat4f.RotateX(m, m, blockRotationDeg.X * GameMath.DEG2RAD);
-    Mat4f.RotateY(m, m, blockRotationDeg.Y * GameMath.DEG2RAD);
-    Mat4f.RotateZ(m, m, blockRotationDeg.Z * GameMath.DEG2RAD);
+    if (part.Frame != null)
+      Mat4f.Multiply(m, m, part.Frame);
+    else {
+      Mat4f.RotateX(m, m, blockRotationDeg.X * GameMath.DEG2RAD);
+      Mat4f.RotateY(m, m, blockRotationDeg.Y * GameMath.DEG2RAD);
+      Mat4f.RotateZ(m, m, blockRotationDeg.Z * GameMath.DEG2RAD);
+    }
     Vec3f pivot = part.Pivot ?? new Vec3f(8f, 8f, 8f);
     Mat4f.Translate(
       m,

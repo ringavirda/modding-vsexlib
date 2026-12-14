@@ -1,0 +1,12 @@
+[
+  {
+    "name": "setupgrade:twin",
+    "ingredientPattern": "PP",
+    "width": 2,
+    "height": 1,
+    "ingredients": {
+      "P": { "type": "item", "code": "game:ingot-iron", "quantity": 1 }
+    },
+    "output": { "type": "item", "code": "setupgrade:plug", "quantity": 1 }
+  }
+]

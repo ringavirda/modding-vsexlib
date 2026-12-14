@@ -264,8 +264,10 @@ public sealed class TestPlayer {
   /// <exception cref="ArgumentException">The game's off-hand slot refuses the stack (its storage flags
   /// lack Offhand); the slot is left as it was.</exception>
   public void HoldOffHand(ItemStack? stack) {
+#if GAME_GE_1_22
     if (SetupOffHand.Refusal(stack) is { } refusal)
       throw new ArgumentException(refusal, nameof(stack));
+#endif
     OffHandSlot.Itemstack = stack;
   }
 
@@ -379,8 +381,21 @@ public sealed class TestPlayer {
     BlockSelection selection = FaceSelection(pos, face ?? BlockFacing.UP);
     if (hit != null)
       selection.HitPosition = hit;
-    EnumHandInteract handUse = Entity.Controls.HandUse;
     Action release = PressKeys(sneak, ctrl, sprint);
+    try {
+      return HoldItem(slot, selection, seconds, eachSecond);
+    } finally {
+      release();
+    }
+  }
+
+  private EnumHandHandling HoldItem(
+    ItemSlot slot,
+    BlockSelection selection,
+    float seconds,
+    Action? eachSecond
+  ) {
+    EnumHandInteract handUse = Entity.Controls.HandUse;
     Entity.Controls.HandUse = EnumHandInteract.HeldItemInteract;
     try {
       CollectibleObject item = slot.Itemstack.Collectible;
@@ -414,7 +429,6 @@ public sealed class TestPlayer {
       return handling;
     } finally {
       Entity.Controls.HandUse = handUse;
-      release();
     }
   }
 
@@ -500,6 +514,80 @@ public sealed class TestPlayer {
     Player.CurrentBlockSelection.Returns(selection);
   }
 
+  internal void LookAt(BlockSelection selection) =>
+    Player.CurrentBlockSelection.Returns(selection);
+
+  internal bool Click(
+    BlockSelection selection,
+    bool sneak,
+    bool ctrl,
+    bool sprint,
+    float seconds,
+    Action? eachSecond
+  )
+  {
+    if (!(seconds >= 0f))
+      throw new ArgumentOutOfRangeException(
+        nameof(seconds),
+        seconds,
+        "a hold lasts 0 seconds or more"
+      );
+    BlockPos pos = selection.Position;
+    if (GameMode == EnumGameMode.Spectator)
+      return false;
+    if (!_world.World.Claims.TryAccess(Player, pos, EnumBlockAccessFlags.Use))
+      return false;
+
+    Player.CurrentBlockSelection.Returns(selection);
+    Action release = PressKeys(sneak, ctrl, sprint);
+    try
+    {
+      Block block = _world.Accessor.GetBlock(pos);
+      ItemSlot slot = ActiveSlot;
+      bool holding = !slot.Empty;
+      bool heldFirst =
+        holding && (!sneak || slot.Itemstack.Collectible.HeldPriorityInteract);
+      bool BlockUse() => BeginBlockUse(block, selection, seconds, eachSecond);
+      bool ItemUse() =>
+        HoldItem(slot, selection, seconds, eachSecond)
+        != EnumHandHandling.NotHandled;
+
+      if (!sneak && BlockUse())
+        return true;
+      if (heldFirst && ItemUse())
+        return true;
+      if (sneak && block.PlacedPriorityInteract && BlockUse())
+        return true;
+      if (ClientClick.PlacesFirst(_world.World, Player, selection, out _))
+        return false;
+      if (sneak && holding && !heldFirst && ItemUse())
+        return true;
+      return sneak && !block.PlacedPriorityInteract && BlockUse();
+    }
+    finally
+    {
+      release();
+    }
+  }
+
+  private bool BeginBlockUse(
+    Block block,
+    BlockSelection selection,
+    float seconds,
+    Action? eachSecond
+  )
+  {
+    if (!block.OnBlockInteractStart(_world.World, Player, selection))
+      return false;
+    float used = HoldSteps(
+      seconds,
+      s => block.OnBlockInteractStep(s, _world.World, Player, selection),
+      eachSecond
+    );
+    block.OnBlockInteractStop(used, _world.World, Player, selection);
+    return true;
+  }
+
   internal void LookAway() =>
     Player.CurrentBlockSelection.Returns((BlockSelection)null!);
 #endif
@@ -580,7 +668,8 @@ public sealed class TestPlayer {
   /// <see cref="IServerPlayer"/> or, failing that, a plain <see cref="IPlayer"/>.
   /// </summary>
   /// <remarks>The entity stands at the origin until a caller moves it, with a zero eye offset, as the
-  /// game's placement reads both. Makes <paramref name="world"/> answer <see cref="IWorldAccessor.PlayerByUid"/> for
+  /// game's placement reads both. Its collision and selection boxes are the game player's 0.6 x 1.85, as
+  /// breaking a held tool reads the selection box. Makes <paramref name="world"/> answer <see cref="IWorldAccessor.PlayerByUid"/> for
   /// <paramref name="uid"/> with the new player, replacing an earlier player of that uid. The
   /// entity's <c>Api</c> is the world's, as a recipe's <c>Matches</c> reads it.</remarks>
   public static TestPlayer Create(
@@ -593,6 +682,10 @@ public sealed class TestPlayer {
     entity.World = world.World;
     entity.Api = world.Api;
     entity.LocalEyePos = new Vec3d();
+    entity.CollisionBox = Box(0.6f, 1.85f);
+    entity.OriginCollisionBox = entity.CollisionBox.Clone();
+    entity.SelectionBox = Box(0.6f, 1.85f);
+    entity.OriginSelectionBox = entity.SelectionBox.Clone();
     entity.WatchedAttributes.SetString("playerUID", uid);
 
     TestPlayer? made = null;
@@ -646,6 +739,15 @@ public sealed class TestPlayer {
       .Returns(ci => made.GiveToHotbar(ci.Arg<ItemStack>()));
     return made;
   }
+
+  private static Cuboidf Box(float length, float height) =>
+    new() {
+      X1 = -length / 2,
+      Z1 = -length / 2,
+      X2 = length / 2,
+      Z2 = length / 2,
+      Y2 = height,
+    };
 
   private static IPlayerInventoryManager Inventories(
     TestWorld world,

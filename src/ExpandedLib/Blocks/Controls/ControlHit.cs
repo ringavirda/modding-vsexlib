@@ -19,7 +19,7 @@ public readonly record struct ControlHit(string? Id, IReadOnlyList<string> Ids) 
   /// <param name="entity">The principal's block entity, asked for the control's state; null counts as Shown.</param>
   /// <param name="sel">A selection whose position is the principal's, as a filler forwards it.</param>
   /// <returns>The hit; <see cref="Body"/> when the box has no id, the id's state is
-  /// <see cref="ControlState.Hidden"/>, or the game version carries no box ids (before 1.22).</returns>
+  /// <see cref="ControlState.Hidden"/>, the box is a part's, or the game version carries no box ids (before 1.22).</returns>
   public static ControlHit Of(
     Block principal,
     BlockEntity? entity,
@@ -28,6 +28,8 @@ public readonly record struct ControlHit(string? Id, IReadOnlyList<string> Ids) 
 #if GAME_GE_1_22
     string? id = sel.SelectionBoxId;
     if (id == null || ControlBoxes.StateOf(entity, id) == ControlState.Hidden)
+      return Body;
+    if (BlockControls.Find(principal, id)?.Kind == BlockControls.PartKind)
       return Body;
     var ids = new List<string> { id };
     if (BlockControls.Find(principal, id) is { } row)
@@ -56,15 +58,21 @@ public readonly record struct ControlHit(string? Id, IReadOnlyList<string> Ids) 
     BlockSelection? sel = player?.CurrentBlockSelection;
     if (sel?.Position == null)
       return Body;
-    bool onStructure =
-      sel.Position.Equals(principalPos)
-      || (
-        world.BlockAccessor.GetBlockEntity(sel.Position)
-          is BlockEntityStructureFiller { Principal: { } linked }
-        && linked.Equals(principalPos)
-      );
+    bool onStructure = OnStructure(world, principalPos, sel.Position);
     return onStructure
       ? Of(principal, world.BlockAccessor.GetBlockEntity(principalPos), sel)
       : Body;
   }
+
+  internal static bool OnStructure(
+    IWorldAccessor world,
+    BlockPos principalPos,
+    BlockPos pos
+  ) =>
+    pos.Equals(principalPos)
+    || (
+      world.BlockAccessor.GetBlockEntity(pos)
+        is BlockEntityStructureFiller { Principal: { } linked }
+      && linked.Equals(principalPos)
+    );
 }

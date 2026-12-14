@@ -58,6 +58,9 @@ public class ExDefinitionModSystem : ModSystem {
           key
         );
 
+    foreach (ExItemDef def in ExDefinitions.Items)
+      def.SpreadAllTexture(shape => ShapeTextureKeys(api, shape));
+
     int blocks = 0;
     foreach (var (location, asset) in ExDefinitions.BuildBlockAssets(origin)) {
       api.Assets.Add(location, asset);
@@ -83,6 +86,11 @@ public class ExDefinitionModSystem : ModSystem {
         .Concat(ExDefinitions.Recipes.Select(d => d.Location))
     );
 
+    if (ExDefinitions.DroppedRecipes > 0)
+      api.Logger.Notification(
+        "[exlib] Left out {0} code-first recipe(s) of withheld releases.",
+        ExDefinitions.DroppedRecipes
+      );
     if (blocks > 0)
       api.Logger.Notification(
         "[exlib] Injected {0} code-first block definition(s).",
@@ -98,6 +106,20 @@ public class ExDefinitionModSystem : ModSystem {
         "[exlib] Injected {0} code-first recipe file(s).",
         recipes
       );
+  }
+
+  private static IEnumerable<string> ShapeTextureKeys(
+    ICoreAPI api,
+    string shapeBase
+  ) {
+    AssetLocation location = new AssetLocation(shapeBase)
+      .WithPathPrefixOnce("shapes/")
+      .WithPathAppendixOnce(".json");
+    return
+      api.Assets.TryGet(location)?.ToObject<JObject>()?["textures"]
+        is JObject textures
+      ? textures.Properties().Select(p => p.Name).ToList()
+      : [];
   }
 
   /// <summary>The root keys of <paramref name="def"/>'s emitted JSON that are not a key the block

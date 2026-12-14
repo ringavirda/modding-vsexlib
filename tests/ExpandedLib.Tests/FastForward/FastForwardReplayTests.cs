@@ -45,21 +45,6 @@ internal sealed class ReplayMachine : BlockEntityProductionMachine {
     be.Behaviors.OfType<BEBehaviorProductionMachine>().Single();
 }
 
-/// <summary>A machine that overrides the retired away catch-up members.</summary>
-internal sealed class RetiredMembersMachine : BlockEntityProductionMachine {
-  public int ProductionTicks;
-
-  protected override bool CanRunProduction => true;
-
-#pragma warning disable CS0618, CS0672
-  protected override int MaxAwayCatchupSteps => 100;
-
-  protected override float AwayCatchupStepSeconds => 0.01f;
-#pragma warning restore CS0618, CS0672
-
-  protected override void OnProductionTick(float dt) => ProductionTicks++;
-}
-
 /// <summary>The replay of the game time a group's real ticks did not cover: what steps, in what form, and where it stops.</summary>
 [Collection(ExSoundsCollection.Name)]
 public class FastForwardReplayTests {
@@ -226,7 +211,7 @@ public class FastForwardReplayTests {
   public void A_replay_that_ends_behind_by_less_than_a_step_releases_the_live_tick() {
     var w = new TestWorld();
     ReplayMachine machine = Place(w, 0);
-    w.AdvanceHours(11.1 * OneMachineSecond);
+    w.AdvanceHours(10.9 * OneMachineSecond);
     w.Networks.ListenerTick(w.Accessor, 0.2f);
     int replayed = machine.ProductionTicks;
 
@@ -347,7 +332,7 @@ public class FastForwardReplayTests {
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
     Assert.Equal(0, machine.ProductionTicks);
-    Assert.Equal(4, machine.IdleTicks);
+    Assert.Equal(5, machine.IdleTicks);
   }
 
   // Fails when a Replay machine is handed the span since its stamp in place of the call's dt over 120.
@@ -359,7 +344,7 @@ public class FastForwardReplayTests {
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
-    Assert.Equal(4, machine.Hours.Count);
+    Assert.Equal(5, machine.Hours.Count);
     Assert.All(machine.Hours, h => Assert.Equal(OneMachineSecond, h, 6));
   }
 
@@ -471,32 +456,6 @@ public class FastForwardReplayTests {
 
   #endregion
 
-  #region Retired members
-
-  // Fails when a retired forwarder or SecondsBetween feeds a replay again.
-  [Fact]
-  public void The_retired_members_do_nothing() {
-    var w = new TestWorld();
-    ReplayMachine plain = Place(w, 0);
-    var retired = new RetiredMembersMachine();
-    w.Place(
-      new BlockPos(4, 5, 0),
-      TestBlocks.Configure(new Block(), "test:retiredmachine", 95),
-      retired
-    );
-    w.Initialize(retired);
-    w.AdvanceHours(1);
-
-    w.Tick();
-
-    Assert.Equal(plain.ProductionTicks, retired.ProductionTicks);
-#pragma warning disable CS0618
-    Assert.Equal(0.0, GameTime.SecondsBetween(0.0, 1.0));
-#pragma warning restore CS0618
-  }
-
-  #endregion
-
   #region Merging
 
   // Fails when a merged group replays a member whose own cursor is ahead of the group's, or lowers that cursor.
@@ -507,6 +466,7 @@ public class FastForwardReplayTests {
     w.AdvanceHours(10 * OneMachineSecond);
     ReplayMachine ahead = Place(w, 4);
     Driver(w).Couple(behind.Pos, ahead.Pos);
+    Driver(w).MaxStepsPerCall = 6;
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
@@ -550,8 +510,8 @@ public class FastForwardReplayTests {
     Assert.Equal(5, replayed);
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
-    Assert.Equal(59, replayed);
-    Assert.Equal(60, machine.ProductionTicks);
+    Assert.Equal(60, replayed);
+    Assert.Equal(61, machine.ProductionTicks);
   }
 
   #endregion

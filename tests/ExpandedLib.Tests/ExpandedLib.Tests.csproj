@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- net10 (1.22) by default; -p:Legacy=true also tests net8.0 (1.21) + net7.0 (1.20). The
+    <!-- net10 (1.22) by default; -p:Legacy=true also tests net8.0 (1.21). The
          scripts/run-tests.* helper (and the "Test: …" VS Code tasks) run each version separately. -->
     <TargetFramework Condition="'$(Legacy)' != 'true'"
       >$(CurrentGameTfm)</TargetFramework>
@@ -24,6 +24,14 @@
     <Reference Include="VSEssentials">
       <HintPath>$(GamePath)/Mods/VSEssentials.dll</HintPath>
       <Private>false</Private>
+    </Reference>
+    <Reference Include="VintagestoryLib">
+      <HintPath>$(GamePath)/VintagestoryLib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SkiaSharp">
+      <HintPath>$(GamePath)/Lib/SkiaSharp.dll</HintPath>
+      <Private>False</Private>
     </Reference>
     <!-- ExHarmonyTests and HarmonyFixtureTests patch a test-only class through HarmonyLib directly. -->
     <Reference Include="cairo-sharp">

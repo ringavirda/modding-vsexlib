@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Definitions;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -15,13 +16,14 @@ public sealed class CraftSequenceLoader
 
   private static readonly CraftSequenceLoader _instance = new();
 
-  // The root keys CraftSequenceSet.TryParse reads, and the keys each tool default, sequence, step and byproduct reads.
+  // The root keys CraftSequenceSet.TryParse reads, and the keys each tool default, place sound, sequence, step and byproduct reads.
   private static readonly HashSet<string> RootKeys =
   [
     "schema",
     "machine",
     "sequences",
     "tools",
+    "places",
   ];
   private static readonly HashSet<string> ToolKeys =
   [
@@ -31,11 +33,14 @@ public sealed class CraftSequenceLoader
     "stroke",
     "strike",
   ];
+  private static readonly HashSet<string> PlaceKeys = ["material", "sound"];
   private static readonly HashSet<string> SequenceKeys =
   [
     "recipe",
     "steps",
     "byproducts",
+    "chips",
+    "teeth",
   ];
   private static readonly HashSet<string> StepKeys =
   [
@@ -47,6 +52,10 @@ public sealed class CraftSequenceLoader
     "help",
     "at",
     "sound",
+    "uses",
+    "draws",
+    "cuts",
+    "shape",
   ];
   private static readonly HashSet<string> ByproductKeys =
   [
@@ -54,6 +63,8 @@ public sealed class CraftSequenceLoader
     "code",
     "quantity",
   ];
+
+  private int _skipped;
 
   private CraftSequenceLoader() { }
 
@@ -66,6 +77,9 @@ public sealed class CraftSequenceLoader
       .. (root["sequences"].AsArray() ?? []).SelectMany(SequenceUnknownKeys),
       .. (root["tools"].AsArray() ?? []).SelectMany(tool =>
         JsonKeyAudit.UnknownKeys(tool, ToolKeys)
+      ),
+      .. (root["places"].AsArray() ?? []).SelectMany(place =>
+        JsonKeyAudit.UnknownKeys(place, PlaceKeys)
       ),
     ];
 
@@ -90,6 +104,16 @@ public sealed class CraftSequenceLoader
       out CraftSequenceSet? parsed,
       out error
     );
+    if (ok) {
+      CraftSequence[] kept =
+      [
+        .. parsed!.Sequences.Where(s =>
+          !ExDefinitions.DroppedRecipeNames.Contains(s.Recipe)
+        ),
+      ];
+      _skipped += parsed.Sequences.Length - kept.Length;
+      parsed = parsed with { Sequences = kept };
+    }
     set = parsed!;
     return ok;
   }
@@ -128,7 +152,19 @@ public sealed class CraftSequenceLoader
     _instance.ReadAssets(api);
 
   /// <summary>Reads the catalogue, repopulates the shared registry and runs its code
-  /// contributors.</summary>
-  public static CatalogueLoadReport Load(ICoreAPI api) =>
-    _instance.LoadCatalogue(api, CraftSequenceRegistry.Shared);
+  /// contributors. A sequence of a recipe the shipped release leaves out
+  /// (<see cref="ExDefinitions.BuildRecipeAssets"/>) is skipped and counted in one notification.</summary>
+  public static CatalogueLoadReport Load(ICoreAPI api) {
+    _instance._skipped = 0;
+    CatalogueLoadReport report = _instance.LoadCatalogue(
+      api,
+      CraftSequenceRegistry.Shared
+    );
+    if (_instance._skipped > 0)
+      api.Logger.Notification(
+        "[exlib] {0} craft sequence(s) of withheld recipes skipped.",
+        _instance._skipped
+      );
+    return report;
+  }
 }

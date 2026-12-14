@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Definitions;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Checks;
@@ -130,7 +131,9 @@ public static class ExlibChecks {
   /// <summary>Runs every check against <paramref name="domain"/>, regardless of whether <paramref
   /// name="source"/> covers it.</summary>
   /// <returns>One result per check, then one named <c>Exempt</c> listing each exemption of
-  /// <paramref name="domain"/> whose rule ran and matched no finding, when there is one.</returns>
+  /// <paramref name="domain"/> whose rule ran and matched no finding, when there is one; an exemption naming a code the shipped
+  /// release withholds, a dropped recipe or a code only a dropped recipe names is not reported as
+  /// unused.</returns>
   public static IReadOnlyList<CheckResult> For(
     ICheckSource source,
     string domain
@@ -144,7 +147,9 @@ public static class ExlibChecks {
   /// grid collisions, <c>game:</c> references, construction wildcards over vanilla codes and the
   /// collections vanilla dereferences.</summary>
   /// <returns>One result per loaded check, then one named <c>Exempt</c> listing each exemption of
-  /// <paramref name="domain"/> whose rule ran and matched no finding, when there is one.</returns>
+  /// <paramref name="domain"/> whose rule ran and matched no finding, when there is one; an exemption naming a code the shipped
+  /// release withholds, a dropped recipe or a code only a dropped recipe names is not reported as
+  /// unused.</returns>
   public static IReadOnlyList<CheckResult> LoadedFor(
     ILoadedGame game,
     string domain
@@ -153,7 +158,9 @@ public static class ExlibChecks {
   /// <summary>Runs the content checks and the loaded checks against <paramref name="domain"/>,
   /// or against every domain <paramref name="game"/> covers when it is null.</summary>
   /// <returns>One result per check and domain, then per domain one named <c>Exempt</c> listing
-  /// each of its exemptions that matched no finding, the rule it names unknown or not.</returns>
+  /// each of its exemptions that matched no finding, the rule it names unknown or not; an exemption
+  /// naming a code the shipped release withholds, a dropped recipe or a code only a dropped recipe
+  /// names is not reported as unused.</returns>
   public static IReadOnlyList<CheckResult> Verify(
     ILoadedGame game,
     string? domain
@@ -204,7 +211,8 @@ public static class ExlibChecks {
   /// empty, or <paramref name="codes"/> holds none.</exception>
   /// <remarks>An exemption matching no finding of a run of its rule is reported in that run, one
   /// whose rule never ran by <see cref="Verify"/>, and one taking only what an earlier one took as
-  /// its duplicate. The same exemption given twice is kept once.</remarks>
+  /// its duplicate; one naming withheld or dropped content is not reported unused. The same
+  /// exemption given twice is kept once.</remarks>
   public static void Exempt(
     string domain,
     string rule,
@@ -484,7 +492,12 @@ public static class ExlibChecks {
     string[] unused =
     [
       .. own.Where(e =>
-          !used.Contains(e) && (everyRule || ran.Contains(e.Rule))
+          !used.Contains(e)
+          && (everyRule || ran.Contains(e.Rule))
+          && (
+            duplicates.ContainsKey(e)
+            || !e.Codes.Any(ExDefinitions.NamesWithheldContent)
+          )
         )
         .Select(e =>
           duplicates.TryGetValue(e, out Exemption? first)

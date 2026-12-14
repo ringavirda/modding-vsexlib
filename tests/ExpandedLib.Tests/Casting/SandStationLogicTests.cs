@@ -41,6 +41,32 @@ public class SandStationLogicTests {
     );
   }
 
+  // Fails when a ready cast clicked with a full hand is ignored (None) instead of refused, or a cast not yet ready is refused as full-handed.
+  [Theory]
+  [InlineData(true, false, true, SandStationAction.HandFull)]
+  [InlineData(false, true, true, SandStationAction.HandFull)]
+  [InlineData(false, false, true, SandStationAction.HandFull)]
+  [InlineData(true, false, false, SandStationAction.None)]
+  public void A_ready_cast_clicked_with_a_full_hand_is_refused_and_a_hot_one_is_not(
+    bool sand,
+    bool pattern,
+    bool hardened,
+    SandStationAction expected
+  ) {
+    Assert.Equal(
+      expected,
+      SandStationLogic.Decide(
+        sand,
+        pattern,
+        emptyHand: false,
+        SandStationLevel.Full,
+        true,
+        true,
+        hardened
+      )
+    );
+  }
+
   [Fact]
   public void Metal_present_blocks_ramming_and_imprinting() {
     // Holding sand or a pattern does nothing while metal is in the station.
@@ -65,7 +91,7 @@ public class SandStationLogicTests {
         SandStationLevel.Full,
         true,
         true,
-        true
+        false
       )
     );
   }
@@ -586,6 +612,80 @@ public class SandStationLogicTests {
 
     Assert.Equal(stands, SandStationLogic.HeadStands(spec, pressed, amount));
     Assert.False(SandStationLogic.HeadStands(null, pressed, amount));
+  }
+
+  // Fails when the feed surface stays drawn once the pressed pieces are full, or is drawn with no metal or no share.
+  [Theory]
+  [InlineData(10, 2, 10, true)]
+  [InlineData(0, 2, 10, false)]
+  [InlineData(40, 2, 10, false)]
+  [InlineData(80, 2, 10, false)]
+  [InlineData(10, 2, 0, false)]
+  public void The_feed_surface_shows_only_while_the_pieces_fill(
+    int amount,
+    int pressed,
+    int share,
+    bool shown
+  ) {
+    var spec = new MoldSpec(
+      1,
+      "testflask",
+      "test:casting/x",
+      2,
+      40,
+      [],
+      default,
+      new JsonItemStack { Code = null! },
+      0f,
+      Share: share
+    );
+
+    Assert.Equal(shown, SandStationLogic.FeedFilling(spec, pressed, amount));
+    Assert.False(SandStationLogic.FeedFilling(null, pressed, amount));
+  }
+
+  // Fails when a band reads another's word: the cooling band (over the hardened threshold, under the melting point)
+  // reads liquid, or hardened wins over the temperature.
+  [Theory]
+  [InlineData(1200f, 1200f, false, "exlib:metalstate-liquid")]
+  [InlineData(1074f, 1200f, false, "exlib:metalstate-set")]
+  [InlineData(500f, 1200f, false, "exlib:metalstate-set")]
+  [InlineData(300f, 1200f, true, "exlib:metalstate-hardened")]
+  public void A_casting_reads_liquid_set_or_hardened(
+    float temperature,
+    float meltingPoint,
+    bool hardened,
+    string key
+  ) {
+    Assert.Equal(
+      key,
+      SandStationLogic.MetalStateKey(temperature, meltingPoint, hardened)
+    );
+  }
+
+  // Fails when a casting that reached its shake-out gate still reads set (mutant: shakeoutReady ignored), or the
+  // gate outranks liquid or hardened (mutant: the shake-out term moved first).
+  [Theory]
+  [InlineData(650f, 1200f, false, true, "exlib:metalstate-shakeout")]
+  [InlineData(650f, 1200f, false, false, "exlib:metalstate-set")]
+  [InlineData(300f, 1200f, true, true, "exlib:metalstate-hardened")]
+  [InlineData(1300f, 1200f, false, true, "exlib:metalstate-liquid")]
+  public void A_casting_at_its_shake_out_gate_reads_ready(
+    float temperature,
+    float meltingPoint,
+    bool hardened,
+    bool shakeoutReady,
+    string key
+  ) {
+    Assert.Equal(
+      key,
+      SandStationLogic.MetalStateKey(
+        temperature,
+        meltingPoint,
+        hardened,
+        shakeoutReady
+      )
+    );
   }
 
   #region Cold shut

@@ -8,6 +8,12 @@ namespace ExpandedLib.Industry.Machining;
 /// <param name="Count">How many. At least one.</param>
 public sealed record MachiningByproduct(string Code, int Count);
 
+/// <summary>One span a cut leaves at its finished radius, in the frame of the machine's anchor.</summary>
+/// <param name="From">Where the span starts along the cut axis, voxels.</param>
+/// <param name="To">Where the span ends along the cut axis, voxels. Below <paramref name="From"/> when the tool travels toward lower values.</param>
+/// <param name="Radius">The finished radius of the span, voxels from the axis. Above 0.</param>
+public sealed record MachiningCut(float From, float To, float Radius);
+
 /// <summary>The bench route that does the same job by hand.</summary>
 /// <param name="Machine">The bench machine key the recipe's craft sequence is filed under.</param>
 /// <param name="Recipe">Asset name of the grid recipe whose craft sequence is the labour.</param>
@@ -23,7 +29,7 @@ public sealed record MachiningHand(string Machine, string Recipe);
 /// <param name="Energy">Energy the cut takes, J, or null to derive it from the removed mass and the material.</param>
 /// <param name="MinTier">Temper floor of the fitted tool. 0 when any will do.</param>
 /// <param name="Wear">Points of wear the job costs its fitted tool. At least 0.</param>
-/// <param name="Fixture">Exact code of an item the job needs present and never consumes, or null.</param>
+/// <param name="Fixture">Exact code of the diagram item that picks this job among several on one input when held in the off hand, never consumed, or null.</param>
 /// <param name="Machines">Machine kind codes the job is limited to; empty offers it at every kind with the step.</param>
 /// <param name="Byproducts">What the job leaves besides its output.</param>
 /// <param name="Hand">The bench route that does the same job, or null.</param>
@@ -52,6 +58,22 @@ public sealed record MachiningJob(
 
   /// <summary>What a job costs its tool when it declares no wear of its own.</summary>
   public const int DefaultWear = 1;
+
+  /// <summary>Length of the piece along the cut axis, voxels, or null when the job does not say. Above 0.</summary>
+  public float? Length { get; init; }
+
+  /// <summary>Width of the piece across the cut axis, voxels, or null when the job does not say. Above 0.</summary>
+  public float? Across { get; init; }
+
+  /// <summary>Drive turns the cut takes, one stroke a turn, or null when the cut is counted by energy. 1 or more.</summary>
+  public int? Strokes { get; init; }
+
+  /// <summary>Teeth the cut leaves on the piece, from the gear's drawing, or null for a job that cuts none. The strokes
+  /// are shared evenly over them in the progress text. 1 or more.</summary>
+  public int? Teeth { get; init; }
+
+  /// <summary>The spans the cut leaves, in the order the tool cuts them. Empty when the job declares none.</summary>
+  public IReadOnlyList<MachiningCut> Cuts { get; init; } = [];
 
   /// <summary>Mass cut away, kg. Set by <see cref="MachiningJobs.Resolve(IEnumerable{Vintagestory.API.Common.CollectibleObject?}, MachiningJobRegistry?, CuttingMaterialRegistry?)"/>;
   /// 0 until the job is resolved.</summary>

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using ExpandedLib.Definitions;
 
 namespace ExpandedLib.Testing;
 
@@ -86,5 +87,12 @@ internal static class HarnessModuleInitializer {
 #pragma warning disable CA2255
   [ModuleInitializer]
 #pragma warning restore CA2255
-  internal static void Init() => VsAssemblyResolver.Register();
+  internal static void Init() {
+    VsAssemblyResolver.Register();
+    ShipAll();
+  }
+
+  // Separate method: the JIT resolves ExReleases only after the resolver is registered.
+  [MethodImpl(MethodImplOptions.NoInlining)]
+  private static void ShipAll() => ExReleases.Override = "*";
 }

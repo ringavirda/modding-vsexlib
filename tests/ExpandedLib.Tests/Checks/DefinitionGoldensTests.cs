@@ -42,6 +42,16 @@ public class DefinitionGoldensTests {
   }
 
   [Fact]
+  public void CollectOwned_hands_each_call_defs_of_its_own() {
+    var shared = DefinitionGoldens.Collect(Domain, Here);
+    var first = DefinitionGoldens.CollectOwned(Domain, Here);
+    var second = DefinitionGoldens.CollectOwned(Domain, Here);
+    Assert.NotEmpty(first);
+    Assert.DoesNotContain(first, d => shared.Any(s => ReferenceEquals(s, d)));
+    Assert.DoesNotContain(second, d => first.Any(f => ReferenceEquals(f, d)));
+  }
+
+  [Fact]
   [PlantedDefect(
     typeof(DefinitionGoldens),
     nameof(DefinitionGoldens.CheckGolden)

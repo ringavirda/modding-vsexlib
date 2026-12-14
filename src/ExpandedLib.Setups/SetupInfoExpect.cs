@@ -48,7 +48,7 @@ internal static class SetupInfoExpect {
     Func<string, string>? unformatted = null
   ) =>
     info is JObject o
-      ? $"lang \"{(string)o["lang"]!}\" (lines {string.Join(" | ", Patterns(info, unformatted))})"
+      ? $"lang \"{(string)o["lang"]!}\" (lines {string.Join<Regex>(" | ", Patterns(info, unformatted))})"
       : $"\"{(string)info!}\"";
 
   /// <summary>The regexes a run of consecutive lines must match, one per line: the regex itself, or each
@@ -88,11 +88,25 @@ internal static class SetupInfoExpect {
     Func<string, string>? unformatted = null
   ) {
     Regex[] patterns = Patterns(info, unformatted);
+    int first = IndexOf(lines, patterns, 0);
+    return first < 0
+      ? null
+      : string.Join(" | ", lines.Skip(first).Take(patterns.Length));
+  }
+
+  /// <summary>The index of the first run of consecutive <paramref name="lines"/>, at or after
+  /// <paramref name="from"/>, that <paramref name="patterns"/> match in order.</summary>
+  /// <returns>The run's first index, or -1 when none matches or <paramref name="patterns"/> is empty.</returns>
+  public static int IndexOf(
+    IReadOnlyList<string> lines,
+    Regex[] patterns,
+    int from
+  ) {
     if (patterns.Length == 0)
-      return null;
-    for (int first = 0; first + patterns.Length <= lines.Count; first++)
+      return -1;
+    for (int first = from; first + patterns.Length <= lines.Count; first++)
       if (patterns.Select((p, n) => p.IsMatch(lines[first + n])).All(m => m))
-        return string.Join(" | ", lines.Skip(first).Take(patterns.Length));
-    return null;
+        return first;
+    return -1;
   }
 }

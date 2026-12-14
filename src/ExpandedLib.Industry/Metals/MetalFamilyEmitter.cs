@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Definitions;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
@@ -84,6 +85,24 @@ public static class MetalFamilyEmitter {
       foreach (ExItemDef tool in MetalToolEmitter.Emit(metal, domain))
         yield return tool;
     }
+  }
+
+  /// <summary>The metals in <paramref name="metals"/> whose ingot <see cref="Emit"/> builds and the
+  /// anvil can work: those with a <see cref="MetalDef.RequiresAnvilTier"/>.</summary>
+  internal static IEnumerable<MetalDef> ForgeableIngotMetals(
+    IEnumerable<MetalDef> metals
+  ) {
+    foreach (MetalDef metal in metals)
+      if (
+        metal.GenerateItemFamily
+        && metal.RequiresAnvilTier != null
+        && !string.IsNullOrEmpty(metal.Code)
+        && !string.IsNullOrEmpty(metal.MoltenItem)
+        && ((IEnumerable<string>?)metal.ItemForms ?? DefaultForms).Contains(
+          "ingot"
+        )
+      )
+        yield return metal;
   }
 
   #region Shared surface
@@ -355,7 +374,7 @@ public static class MetalFamilyEmitter {
     string texture = TextureOf(m);
     return WithAnvilTier(
       Begin(m, domain, "metalplate")
-        .Class("ItemMetalPlate")
+        .Class("exlib.ItemDomainMetalPlate")
         .MaxStackSize(8)
         .Shape("game:item/plate")
         .Texture("metal", texture)

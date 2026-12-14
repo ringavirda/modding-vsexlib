@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Assembling;
+using ExpandedLib.Structures;
+using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -98,6 +101,93 @@ public class HandAssemblyControlTests {
     return scene;
   }
 
+  private const string CapIsBoltSpec =
+    """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:bolt"}}""";
+
+  private static Scene KeyAimed(string spec) {
+    var scene = Scene.Standing(["we"]);
+    scene.FixedPipe(Cell, "we", spec);
+    scene.Pipe(East, "we");
+    scene.Bolts(10);
+    scene.Player.Hold(new ItemStack(scene.Bolt, 10));
+    return scene;
+  }
+
+  // Fails when the fastener in the main hand aimed at an open joint offers no key, or offers one on another end than the nearest arm.
+  [Fact]
+  public void Refresh_OffersTheKeyForAnOpenJointWithTheFastenerInHand() {
+    Scene scene = KeyAimed(
+      """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}"""
+    );
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(1, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Equal(Cell, control.KeyAt);
+    Assert.Equal(BlockFacing.EAST, control.KeyFace);
+    Assert.Null(control.CapAt);
+  }
+
+  // Fails when a joint that already holds a record is offered the key again.
+  [Fact]
+  public void Refresh_OffersNoKeyForAKeyedJoint() {
+    Scene scene = KeyAimed(
+      """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}"""
+    );
+    scene
+      .RecordAt(Cell)
+      .SetFastener(BlockFacing.EAST, new ItemStack(scene.Bolt, 2));
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(1, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Null(control.KeyAt);
+  }
+
+  // Fails when an end with no mating neighbour is offered the key.
+  [Fact]
+  public void Refresh_OffersNoKeyWhereNothingMates() {
+    Scene scene = KeyAimed(
+      """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}"""
+    );
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(0, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Null(control.KeyAt);
+  }
+
+  // Fails when an item other than the fastener in the main hand is offered the key.
+  [Fact]
+  public void Refresh_OffersNoKeyForAnItemThatIsNotTheFastener() {
+    Scene scene = KeyAimed(
+      """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2,"cap":"test:cap-cast"}}"""
+    );
+    scene.Player.Hold(new ItemStack(scene.Wrench));
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(1, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Null(control.KeyAt);
+  }
+
+  // Fails when the key is offered ahead of the cap, so a held item the spec names as both cap and fastener keys instead of capping.
+  [Fact]
+  public void Refresh_OffersTheCapAheadOfTheKey() {
+    Scene scene = KeyAimed(CapIsBoltSpec);
+    BlockSelection aim = Scene.Select(Cell, BlockFacing.UP);
+    aim.HitPosition = new Vec3d(1, 0.5, 0.5);
+
+    HandAssemblyControl control = new Driver(scene, aim).Start().Control;
+
+    Assert.Equal(Cell, control.CapAt);
+    Assert.Null(control.KeyAt);
+  }
+
   // Fails when the HUD does not read the part's own reason for an aim where it filtered every placement.
   [Fact]
   public void Refresh_ReadsThePartsReasonWhenItFilteredEveryPlacement() {
@@ -114,7 +204,7 @@ public class HandAssemblyControlTests {
 
   // Fails when the part's reason is read for a placement that arms or crossings had already ruled out.
   [Fact]
-  public void Refresh_KeepsNoReasonWhenArmsRuledEveryPlacementOut() {
+  public void Refresh_GivesTheArmsReasonWhenArmsRuledEveryPlacementOut() {
     var scene = Scene.Standing(["we"], refusing: "we", refusalCode: "wall");
     scene.Pipe(North, "ns");
 
@@ -124,8 +214,78 @@ public class HandAssemblyControlTests {
     ).Start();
 
     Assert.Null(driver.Control.Shown);
-    Assert.Null(driver.Control.Refusal);
+    Assert.StartsWith("exlib-handassembly-noanchor|", driver.Control.Refusal);
   }
+
+#if GAME_GE_1_22
+  // Fails when the offered placement is not read, or an aim with none offered reads as nothing or as fitting.
+  [Fact]
+  public void Drawn_ReadsTheOfferedPlacementAndTheRefusalShownInItsPlace()
+  {
+    Scene scene = Joined();
+    HandAssemblyControl control = new Driver(
+      scene,
+      Scene.Select(Ground, BlockFacing.UP)
+    )
+      .Start()
+      .Control;
+
+    JObject offered = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("assembly", (string?)offered["projection"]);
+    Assert.Equal(
+      control.Shown!.Block.Code.ToString(),
+      (string?)offered["code"]
+    );
+    Assert.Equal("fits", (string?)offered["state"]);
+    Assert.Equal(
+      control.Shown.Arms.Select(arm => arm.Code),
+      offered["arms"]!.Select(v => (string)v!)
+    );
+
+    scene = Scene.Standing(["we"], refusing: "we", refusalCode: "wall");
+    scene.Pipe(North, "ns");
+    control = new Driver(scene, Scene.Select(North, BlockFacing.SOUTH))
+      .Start()
+      .Control;
+    JObject none = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.StartsWith("exlib-handassembly-noanchor|", control.Refusal);
+    Assert.Equal("arms", control.RefusalFilter);
+    Assert.Equal("arms", (string?)none["filter"]);
+    Assert.Equal("refused", (string?)none["state"]);
+    Assert.False((bool?)none["ghost"]);
+    Assert.NotNull(none["line"]);
+
+    scene = Scene.Standing(["we"], refusing: "we", refusalCode: "wall");
+    control = new Driver(scene, Scene.Select(Ground, BlockFacing.UP))
+      .Start()
+      .Control;
+    JObject refused = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("refused", (string?)refused["state"]);
+    Assert.False((bool?)refused["ghost"]);
+    Assert.NotNull(refused["line"]);
+  }
+#endif
 
   // Fails when BeginFix no longer sends on the click, so a sneak press with a fix shown sends nothing.
   [Fact]
@@ -160,6 +320,126 @@ public class HandAssemblyControlTests {
     Assert.True(scene.RecordAt(Cell).Fixed);
     Assert.Equal(10 - (shown.Joints * 2), scene.Carried);
     Assert.Empty(driver.Refusals);
+  }
+
+  private static readonly BlockPos PrincipalPos = new(70, 16, 64, 0);
+
+  private sealed class TakingPrincipal(bool takes)
+    : Block,
+      IFillerInteractionTarget {
+    public bool TakesHeldBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockPos clickedCell
+    ) => takes;
+
+    public bool OnFillerInteractStart(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => false;
+
+    public bool OnFillerInteractStep(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => false;
+
+    public void OnFillerInteractStop(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) { }
+
+    public WorldInteraction[] GetFillerInteractionHelp(
+      IWorldAccessor world,
+      BlockSelection principalSel,
+      IPlayer forPlayer,
+      BlockPos clickedCell
+    ) => [];
+  }
+
+  private static Driver AimingAtAFillerOf(Scene scene, bool takes) {
+    scene.World.Place(
+      PrincipalPos,
+      TestBlocks.Configure(new TakingPrincipal(takes), "test:taking", 60)
+    );
+    scene.World.PlaceFiller(East, null, PrincipalPos);
+    return new Driver(scene, Scene.Select(East, BlockFacing.UP)).Start();
+  }
+
+  // Fails when Refresh offers the held part on a cell whose principal takes the held block: the press is claimed and steps.
+  [Fact]
+  public void Press_GivesAnUnsneakedClickToAPrincipalThatTakesTheHeldBlock() {
+    var scene = Scene.Standing(["ns", "we", "ud"]);
+    scene.Bolts(10);
+    Driver driver = AimingAtAFillerOf(scene, takes: true);
+    int index = driver.Control.Index;
+
+    bool first = driver.Control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(East, BlockFacing.UP),
+      sneak: false
+    );
+    driver.Up(0.1);
+    bool second = driver.Control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(East, BlockFacing.UP),
+      sneak: false
+    );
+
+    Assert.False(first);
+    Assert.False(second);
+    Assert.Empty(driver.Channel.Sent);
+    Assert.Null(driver.Control.Part);
+    Assert.Null(driver.Control.Shown);
+    Assert.Equal(index, driver.Control.Index);
+  }
+
+  // Fails when the sneak flag stops guarding the principal's claim: a sneak press on a taking principal sends no fix.
+  [Fact]
+  public void Press_KeepsTheSneakFixOnATakingPrincipal() {
+    var scene = Scene.Standing(["ns", "we", "ud"]);
+    scene.Bolts(10);
+    scene.Player.Sneaking = true;
+    Driver driver = AimingAtAFillerOf(scene, takes: true);
+
+    bool pressed = driver.Control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(East, BlockFacing.UP),
+      sneak: true
+    );
+
+    Assert.True(pressed);
+    Assert.IsType<AssemblyFix>(Assert.Single(driver.Channel.Sent));
+  }
+
+  // Fails when the principal's answer is ignored: a refused held block is still handed to the principal and the press does not step.
+  [Fact]
+  public void Press_StepsWhenThePrincipalRefusesTheHeldBlock() {
+    var scene = Scene.Standing(["ns", "we", "ud"]);
+    scene.Bolts(10);
+    Driver driver = AimingAtAFillerOf(scene, takes: false);
+    int index = driver.Control.Index;
+
+    bool pressed = driver.Control.Press(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(East, BlockFacing.UP),
+      sneak: false
+    );
+
+    Assert.True(pressed);
+    Assert.NotNull(driver.Control.Part);
+    Assert.NotEqual(index, driver.Control.Index);
   }
 
   // Fails when BeginTakeOff no longer sends on the click, so a sneak press with the tool in hand on a fixed piece sends nothing.

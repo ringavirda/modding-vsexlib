@@ -1,3 +1,4 @@
+#if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,7 +18,8 @@ using Xunit;
 namespace ExpandedLib.Tests.Setups;
 
 /// <summary>The steps and the reading that drive hand assembly (setups.md, Steps the setups add): which runner takes them, and what the <c>asm</c> reading says of a cell.</summary>
-public class SetupAssemblyStepTests {
+public class SetupAssemblyStepTests
+{
   private static string FixtureText() =>
     File.ReadAllText(
       Path.Combine(
@@ -41,7 +43,8 @@ public class SetupAssemblyStepTests {
 
   private static Scenarios.SetupTestWorld Assembled(
     out BEBehaviorAssembled record
-  ) {
+  )
+  {
     var world = new Scenarios.SetupTestWorld();
     Item bolt = world.Test.RegisterItem("test:bolt");
     var be = new BlockEntityAssembled();
@@ -59,7 +62,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the live runner does not run assemble, takeoff, the place keys or the asm reading of the fixture setup.
   [Fact]
-  public void The_fixture_setup_is_a_file_the_live_runner_runs() {
+  public void The_fixture_setup_is_a_file_the_live_runner_runs()
+  {
     ScenarioCase scenario = ScenarioCase.Load(
       "exlib/case",
       FixtureText(),
@@ -113,7 +117,8 @@ public class SetupAssemblyStepTests {
   // Fails when place, assemble or takeoff, run by the harness reader, skip the server's handler: a part is
   // then set by the world and holds no record, no fastener is spent, or the piece stays after its take-off.
   [Fact]
-  public void The_fixture_setup_runs_as_a_harness_row() {
+  public void The_fixture_setup_runs_as_a_harness_row()
+  {
     using SetupScene scene = SetupScene.Build(
       SetupFile.Load(
         Path.Combine(
@@ -136,7 +141,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a run of an opted-in block is laid by the world, so its cells are not fixed.
   [Fact]
-  public void The_cells_of_a_run_of_an_opted_in_block_are_fixed_by_hand() {
+  public void The_cells_of_a_run_of_an_opted_in_block_are_fixed_by_hand()
+  {
     using SetupScene scene = BuildInline(
       """
       [{ "run": { "id": "r", "code": "setupasm:pipe-straight-we",
@@ -152,7 +158,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a part whose candidates the arms leave empty is fixed anyway, or its refusal is not read.
   [Fact]
-  public void An_assemble_that_no_candidate_answers_fails_the_step() {
+  public void An_assemble_that_no_candidate_answers_fails_the_step()
+  {
     Exception e = Assert.ThrowsAny<Exception>(() =>
       BuildInline(
         """
@@ -169,7 +176,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the cap step ignores its face and clicks the centre, so the first arm is capped whichever is named; a second click on the capped face must take the cap off.
   [Fact]
-  public void CapStep_FitsTheNamedFace() {
+  public void CapStep_FitsTheNamedFace()
+  {
     using SetupScene scene = BuildInline(
       "[" + WePipe + ", { \"cap\": { \"at\": [0, 0, 0], \"face\": \"w\" } }]"
     );
@@ -189,7 +197,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the step fits with the cap anywhere but the main hand: the server takes the fitted cap from the active slot the packet names.
   [Fact]
-  public void CapStep_FitsWithTheCapInTheMainHand() {
+  public void CapStep_FitsWithTheCapInTheMainHand()
+  {
     using SetupScene scene = BuildInline(
       "[" + WePipe + ", { \"cap\": { \"at\": [0, 0, 0], \"face\": \"e\" } }]"
     );
@@ -204,7 +213,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a take-off step stages a fresh cap and fasteners before the server removes the fitted ones: the pack, holding one cap and one joint's bolts, is overdrawn.
   [Fact]
-  public void CapStep_TakeOffDrawsNothingFromThePack() {
+  public void CapStep_TakeOffDrawsNothingFromThePack()
+  {
     using SetupScene scene = BuildInline(
       "["
         + WePipe
@@ -220,7 +230,8 @@ public class SetupAssemblyStepTests {
   [InlineData("fit", 1)]
   [InlineData("refusal", 0)]
   [InlineData("take-off", 2)]
-  public void CapStep_WearsTheWrenchOnEachFitAndTakeOff(string click, int wear) {
+  public void CapStep_WearsTheWrenchOnEachFitAndTakeOff(string click, int wear)
+  {
     string face = click == "refusal" ? "e" : "w";
     string fails =
       click == "refusal" ? ", \"fails\": \"exlib-handassembly-capjoined\"" : "";
@@ -237,7 +248,8 @@ public class SetupAssemblyStepTests {
     if (click == "take-off")
       cap += "," + cap;
 
-    int Uses(string last) {
+    int Uses(string last)
+    {
       int uses = 0;
       using SetupScene scene = SetupScene.Build(
         SetupFile.Parse(
@@ -250,10 +262,12 @@ public class SetupAssemblyStepTests {
           "t.json"
         ),
         [FixturePath],
-        w => {
+        w =>
+        {
           Item plain = w.World.GetItem(new AssetLocation("setupasm:wrench"));
           w.Register(
-            new WearCounter(() => uses++) {
+            new WearCounter(() => uses++)
+            {
               Code = plain.Code,
               ItemId = plain.ItemId,
               Durability = 100,
@@ -268,7 +282,8 @@ public class SetupAssemblyStepTests {
     Assert.Equal(wear, Uses(cap) - Uses("{ \"wait\": 1 }"));
   }
 
-  private sealed class WearCounter(System.Action worn) : Item {
+  private sealed class WearCounter(System.Action worn) : Item
+  {
     public override void DamageItem(
       IWorldAccessor world,
       Entity byEntity,
@@ -280,7 +295,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the step names the refusal and a joined face is capped, or the refusal code is not compared.
   [Fact]
-  public void CapStep_FailsNamesTheRefusal() {
+  public void CapStep_FailsNamesTheRefusal()
+  {
     using SetupScene scene = BuildInline(
       "["
         + WePipe
@@ -293,7 +309,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a step naming another refusal than the server's passes.
   [Fact]
-  public void CapStep_FailsOnAnotherRefusalThanNamed() {
+  public void CapStep_FailsOnAnotherRefusalThanNamed()
+  {
     Exception e = Assert.ThrowsAny<Exception>(() =>
       BuildInline(
         "["
@@ -308,7 +325,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a step expecting a refusal passes after the cap was fitted.
   [Fact]
-  public void CapStep_FailsWhenTheFitSucceeds() {
+  public void CapStep_FailsWhenTheFitSucceeds()
+  {
     Exception e = Assert.ThrowsAny<Exception>(() =>
       BuildInline(
         "["
@@ -322,7 +340,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a step with no refusal named passes a refused click.
   [Fact]
-  public void CapStep_RefusalWithoutFailsFailsTheStep() {
+  public void CapStep_RefusalWithoutFailsFailsTheStep()
+  {
     Exception e = Assert.ThrowsAny<Exception>(() =>
       BuildInline(
         "["
@@ -337,12 +356,27 @@ public class SetupAssemblyStepTests {
 
   // Fails when face is dropped from the required fields: a cap step with no face clicks the up face.
   [Fact]
-  public void CapStep_FieldsRequired() {
+  public void CapStep_FieldsRequired()
+  {
     Exception e = Assert.ThrowsAny<Exception>(() =>
       BuildInline("[" + WePipe + ", { \"cap\": { \"at\": [0, 0, 0] } }]")
     );
 
     Assert.Contains("takes \"face\"", e.Message);
+  }
+
+  // Fails when the takeoff step holds the fit tool of a piece that names a take-off tool: the wrench is then refused and the step fails.
+  [Fact]
+  public void TakeOffStep_HoldsTheTakeOffToolTheSpecNames()
+  {
+    Exception? failure = Record.Exception(() =>
+      BuildInline(
+        "[{ \"place\": { \"code\": \"setupasm:keyed-straight-we\", \"at\": [0, 0, 0], \"face\": \"u\", \"arms\": \"ew\" } },"
+          + " { \"takeoff\": { \"at\": [0, 0, 0] } }]"
+      )
+    );
+
+    Assert.Null(failure);
   }
 
   private static readonly string FitFixturePath = Path.Combine(
@@ -363,14 +397,16 @@ public class SetupAssemblyStepTests {
         "t.json"
       ),
       [FitFixturePath],
-      world => {
+      world =>
+      {
         foreach (int x in new[] { 0, 2 })
           world.Place(
             new BlockPos(x, 0, 0),
             world.World.GetBlock(new AssetLocation("setupfitpost:fitpost"))
           );
       },
-      world => {
+      world =>
+      {
         world.RegisterClass("SetupFitPost", typeof(SetupFitPost));
         world.RegisterClass("SetupFitCell", typeof(SetupFitCell));
       }
@@ -378,7 +414,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the fit step ignores its at and fits the first post it finds, so the post at 0 changes and the one at 2 does not.
   [Fact]
-  public void FitStep_FitsTheNamedCell() {
+  public void FitStep_FitsTheNamedCell()
+  {
     using SetupScene scene = BuildFit(
       "[{ \"fit\": { \"at\": [2, 0, 0], \"stack\": \"setupfitpost:shaft\" } }]"
     );
@@ -395,7 +432,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when stack is dropped from the required fields: a fit step with no stack holds nothing.
   [Fact]
-  public void FitStep_FieldsRequired() {
+  public void FitStep_FieldsRequired()
+  {
     Exception e = Assert.ThrowsAny<Exception>(() =>
       BuildFit("[{ \"fit\": { \"at\": [0, 0, 0] } }]")
     );
@@ -412,14 +450,16 @@ public class SetupAssemblyStepTests {
         "t.json"
       ),
       [FitFixturePath],
-      world => {
+      world =>
+      {
         world.Place(
           new BlockPos(0, 0, 0),
           world.World.GetBlock(new AssetLocation("setupfitpost:fitcell"))
         );
         world.PlaceFiller(new BlockPos(1, 0, 0), null, new BlockPos(0, 0, 0));
       },
-      world => {
+      world =>
+      {
         world.RegisterClass("SetupFitPost", typeof(SetupFitPost));
         world.RegisterClass("SetupFitCell", typeof(SetupFitCell));
       }
@@ -427,7 +467,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the fit step resolves its at to the principal before the target is asked: the target sees the principal's cell, not the filler clicked, and the hit is lost.
   [Fact]
-  public void FitStep_OnFillerCell() {
+  public void FitStep_OnFillerCell()
+  {
     using SetupScene scene = BuildCell(
       "[{ \"fit\": { \"at\": [1, 0, 0], \"hit\": [4, 8, 12], \"stack\": \"setupfitpost:shaft\" } }]"
     );
@@ -441,7 +482,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the takeoff step aims the principal instead of the filler clicked, loses its hit, or draws the fit's tool where the target names another: the hammer is the removal's tool and the fixture's fit tool is the wrench.
   [Fact]
-  public void TakeOffStep_OnFillerCell() {
+  public void TakeOffStep_OnFillerCell()
+  {
     using SetupScene scene = BuildCell(
       "[{ \"fit\": { \"at\": [1, 0, 0], \"stack\": \"setupfitpost:shaft\" } }, { \"takeoff\": { \"at\": [1, 0, 0], \"hit\": [12, 8, 4] } }]"
     );
@@ -452,7 +494,8 @@ public class SetupAssemblyStepTests {
     Assert.Equal(new Vec3d(0.75, 0.5, 0.25), post.TakenOffAt.Value.Hit);
   }
 
-  private sealed class SetupFitCell : Block, IHandFitCellTarget {
+  private sealed class SetupFitCell : Block, IHandFitCellTarget
+  {
     public HandFitPoint? LastFit { get; private set; }
     public HandFitPoint? TakenOffAt { get; private set; }
     public int Companions { get; private set; }
@@ -463,7 +506,8 @@ public class SetupAssemblyStepTests {
       HandFitPoint at,
       ItemStack held,
       out string? failureCode
-    ) {
+    )
+    {
       failureCode = null;
       return new HandFitPlan(
         [new HandFitCompanion("setupfitpost:washer", 2)],
@@ -486,7 +530,8 @@ public class SetupAssemblyStepTests {
       IPlayer player,
       ItemSlot held,
       ref string failureCode
-    ) {
+    )
+    {
       LastFit = at;
       Companions = ExCarried.Count(player, "setupfitpost:washer");
       held.TakeOut(1);
@@ -494,7 +539,7 @@ public class SetupAssemblyStepTests {
       return true;
     }
 
-    HandFitRemoval? IHandFitCellTarget.FittedAt(
+    HandFitRemoval? IHandFitTakeOff.FittedAt(
       IBlockAccessor accessor,
       BlockPos principal,
       HandFitPoint at
@@ -508,19 +553,22 @@ public class SetupAssemblyStepTests {
       BlockPos principal,
       HandFitPoint at,
       IPlayer player
-    ) {
+    )
+    {
       TakenOffAt = at;
       return true;
     }
   }
 
-  private sealed class SetupFitPost : Block, IHandFitTarget {
+  private sealed class SetupFitPost : Block, IHandFitTarget
+  {
     public Block? FitResult(
       IBlockAccessor accessor,
       BlockPos pos,
       ItemStack held,
       out string? failureCode
-    ) {
+    )
+    {
       failureCode = null;
       return api.World.GetBlock(new AssetLocation("setupfitpost:fitdone"));
     }
@@ -531,7 +579,8 @@ public class SetupAssemblyStepTests {
       IPlayer player,
       ItemSlot held,
       ref string failureCode
-    ) {
+    )
+    {
       world.BlockAccessor.SetBlock(
         FitResult(world.BlockAccessor, pos, held.Itemstack, out _)!.Id,
         pos
@@ -544,7 +593,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the fixed flag is read as anything but the record's.
   [Fact]
-  public void Asm_reads_whether_the_piece_is_fixed() {
+  public void Asm_reads_whether_the_piece_is_fixed()
+  {
     Scenarios.SetupTestWorld world = Assembled(out BEBehaviorAssembled record);
 
     Assert.Equal(true, Read("""{ "at": [0, 0, 0], "asm": "fixed" }""", world));
@@ -554,7 +604,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a face letter reads another face's fasteners, or a face with none reads anything but 0.
   [Fact]
-  public void Asm_reads_the_fasteners_each_face_holds() {
+  public void Asm_reads_the_fasteners_each_face_holds()
+  {
     Scenarios.SetupTestWorld world = Assembled(out _);
 
     Assert.Equal(2f, Read("""{ "at": [0, 0, 0], "asm": "n" }""", world));
@@ -563,7 +614,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a cell with no record reads as unfixed instead of failing.
   [Fact]
-  public void Asm_of_a_cell_with_no_record_fails() {
+  public void Asm_of_a_cell_with_no_record_fails()
+  {
     var world = new Scenarios.SetupTestWorld();
     world.Test.Place(
       new BlockPos(0, 0, 0),
@@ -577,7 +629,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a word that is not a face, fixed or joint parses.
   [Fact]
-  public void Asm_refuses_a_word_that_names_nothing() {
+  public void Asm_refuses_a_word_that_names_nothing()
+  {
     Assert.Throws<SetupFileException>(() =>
       Read(
         """{ "at": [0, 0, 0], "asm": "up" }""",
@@ -588,7 +641,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when a hand assembly gesture is made from the origin, not beside its cell: the cells of the run, 20 blocks out, are refused as out of range.
   [Fact]
-  public void A_run_far_from_the_origin_is_fixed_from_beside_its_cells() {
+  public void A_run_far_from_the_origin_is_fixed_from_beside_its_cells()
+  {
     using SetupScene scene = BuildInline(
       """
       [{ "run": { "id": "r", "code": "setupasm:pipe-straight-we",
@@ -604,7 +658,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when an assemble ignores the spot a stand step left and stands beside its cell: the step 20 blocks from that spot is then fixed, not refused.
   [Fact]
-  public void An_assemble_far_from_the_stand_spot_is_refused_out_of_range() {
+  public void An_assemble_far_from_the_stand_spot_is_refused_out_of_range()
+  {
     using SetupScene scene = BuildInline(
       "["
         + WePipe
@@ -617,7 +672,8 @@ public class SetupAssemblyStepTests {
 
   // Fails when the setup runner answers harness-nocandidate for a part that refused every placement itself, instead of asking the part's own refusal.
   [Fact]
-  public void An_assemble_the_part_refuses_in_every_placement_expects_its_named_refusal() {
+  public void An_assemble_the_part_refuses_in_every_placement_expects_its_named_refusal()
+  {
     using SetupScene scene = SetupScene.Build(
       SetupFile.Parse(
         """
@@ -647,15 +703,18 @@ public class SetupAssemblyStepTests {
 
   private sealed class RefuseAll(Block block)
     : BlockBehavior(block),
-      IHandAssemblyPart {
+      IHandAssemblyPart
+  {
     public bool Allows(
       IWorldAccessor world,
       BlockPos pos,
       Block candidate,
       out string? failureCode
-    ) {
+    )
+    {
       failureCode = "setupasm-refused";
       return false;
     }
   }
 }
+#endif

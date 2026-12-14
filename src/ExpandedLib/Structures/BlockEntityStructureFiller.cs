@@ -20,6 +20,16 @@ public class BlockEntityStructureFiller : BlockEntity {
   /// <summary>Whether other blocks may attach to this cell. Defaults to false.</summary>
   public bool AllowAttach { get; set; }
 
+  /// <summary>Face letters from "neswud", in the world frame, naming the faces other blocks may attach to,
+  /// or null to let <see cref="AllowAttach"/> decide all six. Empty means no face attaches.</summary>
+  public string? AttachFaces { get; set; }
+
+  /// <summary>Whether a block may attach to this cell on <paramref name="face"/>: the <see cref="AttachFaces"/>
+  /// letter when set, else <see cref="AllowAttach"/>.</summary>
+  /// <param name="face">The cell's own face the block would attach to.</param>
+  public bool AttachesAt(BlockFacing face) =>
+    AttachFaces?.Contains(face.Code[0]) ?? AllowAttach;
+
   /// <summary>Per-cell collision boxes saved at placement, already rotated into the placed orientation, or
   /// null for a plain full cube. Read only when the principal's definition has no row for this cell or the
   /// principal is gone; otherwise the row answers.</summary>
@@ -48,6 +58,8 @@ public class BlockEntityStructureFiller : BlockEntity {
   public override void Initialize(ICoreAPI api) {
     base.Initialize(api);
     ApplyHostedBehaviors();
+    if (Principal != null)
+      FreeCellReach.Track(api.World.BlockAccessor, Principal);
   }
 
   /// <summary>
@@ -130,6 +142,8 @@ public class BlockEntityStructureFiller : BlockEntity {
     tree.SetInt("cy", Principal?.Y ?? -1);
     tree.SetInt("cz", Principal?.Z ?? -1);
     tree.SetBool("allowAttach", AllowAttach);
+    if (AttachFaces != null)
+      tree.SetString("attachFaces", AttachFaces);
     if (CollisionBoxes is { Length: > 0 }) {
       var flat = new float[CollisionBoxes.Length * 6];
       for (int i = 0; i < CollisionBoxes.Length; i++) {
@@ -153,7 +167,8 @@ public class BlockEntityStructureFiller : BlockEntity {
       for (int i = 0; i < hosted.Length; i++) {
         bt.SetString($"c{i}", hosted[i].Code);
         bt.SetString($"f{i}", hosted[i].ConnectorFace?.Code ?? "");
-        bt.SetString($"p{i}", hosted[i].Properties?.ToString() ?? "");
+        string props = hosted[i].Properties?.ToString() ?? "";
+        bt[$"p{i}"] = new ByteArrayAttribute(Encoding.UTF8.GetBytes(props));
       }
       tree["hostedBehaviors"] = bt;
     }
@@ -170,6 +185,7 @@ public class BlockEntityStructureFiller : BlockEntity {
     Principal =
       cx == -1 && cy == -1 && cz == -1 ? null : new BlockPos(cx, cy, cz);
     AllowAttach = tree.GetBool("allowAttach", false);
+    AttachFaces = tree.GetString("attachFaces", null);
     CollisionBoxes = tree["cboxes"]
       is FloatArrayAttribute { value.Length: >= 6 } fa
       ? ReadFlatBoxes(fa.value)
@@ -185,6 +201,8 @@ public class BlockEntityStructureFiller : BlockEntity {
     // unchanged declaration keeps the existing instances.
     if (Api != null && !SameSpecs(HostedBehaviors, _appliedSpecs))
       ApplyHostedBehaviors();
+    if (Api != null && Principal != null)
+      FreeCellReach.Track(Api.World.BlockAccessor, Principal);
   }
 
   /// <summary>Whether two declaration sets match on every field the save tree carries.</summary>
@@ -215,7 +233,9 @@ public class BlockEntityStructureFiller : BlockEntity {
       if (string.IsNullOrEmpty(code))
         continue;
       string faceCode = bt.GetString($"f{i}", "");
-      string propsJson = bt.GetString($"p{i}", "");
+      string propsJson = bt[$"p{i}"] is ByteArrayAttribute { value: { } bytes }
+        ? Encoding.UTF8.GetString(bytes)
+        : bt.GetString($"p{i}", "");
       list.Add(
         new FillerBehavior(
           code,

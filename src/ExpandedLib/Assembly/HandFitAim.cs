@@ -13,9 +13,9 @@ internal static class HandFitAim {
   /// <param name="accessor">The accessor of the world.</param>
   /// <param name="pos">The aimed cell.</param>
   /// <param name="held">The main-hand stack.</param>
-  /// <param name="failureCode">On a null result from an <see cref="IHandFitTarget"/>, the code it gave; null when the cell is no target.</param>
-  /// <returns>The target and the swapped block; null when the cell holds a replaceable block, a block that is no <see cref="IHandFitTarget"/>, or a target whose <see cref="IHandFitTarget.FitResult"/> answers null.</returns>
-  public static (IHandFitTarget Target, Block Result)? Of(
+  /// <param name="failureCode">On a null result from an <see cref="IHandFitTarget"/>, the code it gave; null when the cell is no target or the result is not null.</param>
+  /// <returns>The target, the swapped block and the code the target refused the fit with (null when it accepts it); null when the cell holds a replaceable block, a block that is no <see cref="IHandFitTarget"/>, or a target whose <see cref="IHandFitTarget.FitResult"/> answers null.</returns>
+  public static (IHandFitTarget Target, Block Result, string? Refusal)? Of(
     IBlockAccessor accessor,
     BlockPos pos,
     ItemStack held,
@@ -29,7 +29,11 @@ internal static class HandFitAim {
     )
       return null;
     Block? result = target.FitResult(accessor, pos, held, out failureCode);
-    return result == null ? null : (target, result);
+    if (result == null)
+      return null;
+    string? refusal = failureCode;
+    failureCode = null;
+    return (target, result, refusal);
   }
 
   /// <summary>What a held item fits onto at a cell through an <see cref="IHandFitCellTarget"/>.</summary>
@@ -38,12 +42,14 @@ internal static class HandFitAim {
   /// <param name="PrincipalBlock">The block at <paramref name="Principal"/>; its attributes carry the <see cref="HandAssemblySpec"/>.</param>
   /// <param name="At">The aimed cell and the hit in it.</param>
   /// <param name="Plan">What the fit costs besides the held item.</param>
+  /// <param name="Refusal">The code the target refused the fit with while still answering the plan; null when it accepts the fit.</param>
   internal sealed record Cell(
     IHandFitCellTarget Target,
     BlockPos Principal,
     Block PrincipalBlock,
     HandFitPoint At,
-    HandFitPlan Plan
+    HandFitPlan Plan,
+    string? Refusal
   );
 
   /// <summary>The principal of a megablock a cell belongs to.</summary>
@@ -86,8 +92,10 @@ internal static class HandFitAim {
       held,
       out failureCode
     );
-    return plan == null
-      ? null
-      : new Cell(target, principal.Copy(), block, at, plan);
+    if (plan == null)
+      return null;
+    string? refusal = failureCode;
+    failureCode = null;
+    return new Cell(target, principal.Copy(), block, at, plan, refusal);
   }
 }

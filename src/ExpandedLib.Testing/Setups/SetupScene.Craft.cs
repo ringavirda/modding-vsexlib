@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Machines;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Scenarios;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
@@ -377,17 +378,34 @@ public sealed partial class SetupScene
   {
     try
     {
-      if (
+      ItemStack laid = SetupTools.Filled(
+        World.World,
+        order,
         _pack != null
         && with?[input.Name] == null
         && _pack.Laid(World.World, input) is { } held
-      )
-        return SetupTools.Filled(World.World, order, held);
-      return SetupTools.Filled(
-        World.World,
-        order,
-        CraftBills.Laid(World.World, input, with)
+          ? held
+          : CraftBills.Laid(
+            World.World,
+            input,
+            with,
+            CraftBills.Ordinal(order, input)
+          )
       );
+      if (
+        SetupCraftWith.Grade(
+          CraftBills.Pick(with, input, CraftBills.Ordinal(order, input))
+        ) is
+        { } grade
+      )
+      {
+        Grades.Set(laid, grade);
+        if (Grades.Of(laid) != grade)
+          throw new InvalidOperationException(
+            $"with {input.Name}: {laid.Collectible.Code} has no grade {grade} on its ladder."
+          );
+      }
+      return laid;
     }
     catch (InvalidOperationException e)
     {

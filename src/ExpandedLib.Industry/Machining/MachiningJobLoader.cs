@@ -1,13 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Catalogues;
+using ExpandedLib.Definitions;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Industry.Machining;
 
 /// <summary>Reads the machining job catalogue, every domain's <c>config/machiningjobs/*.json</c>,
-/// and populates <see cref="MachiningJobRegistry"/> from it.</summary>
+/// and populates <see cref="MachiningJobRegistry"/> from it. A job naming only withheld codes
+/// (<see cref="ExDefinitions.BuildRecipeAssets"/>) is left out.</summary>
 internal sealed class MachiningJobLoader
   : ContributedCatalogueLoader<MachiningJobSet, MachiningJobRegistry> {
   internal const string CataloguePath = "config/machiningjobs/";
@@ -31,6 +33,11 @@ internal sealed class MachiningJobLoader
     "byproducts",
     "hand",
     "clip",
+    "length",
+    "across",
+    "cuts",
+    "strokes",
+    "teeth",
   ];
   private static readonly HashSet<string> ByproductKeys = ["code", "count"];
   private static readonly HashSet<string> HandKeys = ["machine", "recipe"];
@@ -65,9 +72,23 @@ internal sealed class MachiningJobLoader
       out MachiningJobSet? parsed,
       out error
     );
+    if (ok)
+      parsed = parsed! with {
+        Jobs = [.. parsed.Jobs.Where(job => !NamesWithheld(job))],
+      };
     set = parsed!;
     return ok;
   }
+
+  private static bool NamesWithheld(MachiningJob job) =>
+    ExDefinitions.NamesOnlyWithheld(job.Input)
+    || ExDefinitions.NamesOnlyWithheld(job.Output)
+    || (job.Fixture != null && ExDefinitions.NamesOnlyWithheld(job.Fixture))
+    || job.Byproducts.Any(b => ExDefinitions.NamesOnlyWithheld(b.Code))
+    || (
+      job.Hand != null
+      && ExDefinitions.DroppedRecipeNames.Contains(job.Hand.Recipe)
+    );
 
   protected override IReadOnlyList<string> Contribute(
     MachiningJobRegistry registry,

@@ -24,14 +24,15 @@ public static class ControlLaw
 
   /// <summary>Reads the <c>controls</c> table, <c>principalCell</c> and <c>fillerOffsets</c> boxes of every
   /// block of <paramref name="domain"/> that declares a control, a principal cell or a cell row with selection,
-  /// control or door keys, then places each variant (its facings) and reads every control cell's selection.</summary>
+  /// control or door keys, places each variant and reads every control cell's selection.</summary>
   /// <remarks>One finding per check and variant: a control or door id a cell names that the table lacks; a door
   /// on a control whose kind is not <c>door</c>; a table id no box and no door carries; an alsoId that is a table
-  /// id; in one cell, a control box overlapping another control's box or a body box (the selection boxes that are
+  /// id; in one cell, a control box overlapping the box of another control or a body box (the selection boxes that are
   /// no control's, or the collision boxes when the cell declares no selection) by more than 1e-4 on every axis;
   /// top-level collision or selection boxes beside <c>principalCell</c> other than the default cube; a placed cell
-  /// whose selection lacks a control's id. A control whose <c>stage</c> is above 0 is hidden at placement and
-  /// skips the last check; a variant that fails to place is left to the placement law.</remarks>
+  /// whose selection lacks a control's id; a control or door leaf box no outside ray at a face centre meets first,
+  /// in the states placed, all open and each door open alone. A control of <c>stage</c> above 0 is hidden at placement:
+  /// it skips the selection check and the reach check's placed state; an unplaceable variant is not judged.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and exlib's structure
   /// filler (<see cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are judged.</param>
@@ -64,6 +65,7 @@ public static class ControlLaw
         );
         findings.AddRange(Declared(code, block, cells));
         findings.AddRange(Placed(world, block, cells, sites.Next()));
+        findings.AddRange(ControlReach.Findings(block));
       }
     }
     return new BlockLaws.Law(Name, blocks, cases, findings);
@@ -123,9 +125,27 @@ public static class ControlLaw
     if (notDoors.Length > 0)
       yield return $"{code} has a door on a control whose kind is not door: {string.Join(", ", notDoors)}";
 
+    string[] badWithin =
+    [
+      .. cells
+        .SelectMany(c => c.Boxes.Doors ?? [])
+        .Where(d =>
+          d.Within != null
+          && (
+            d.Within == d.Control
+            || BlockControls.Find(block, d.Within) is not { Kind: "door" }
+          )
+        )
+        .Select(d => $"{d.Control} within {d.Within}")
+        .Distinct(),
+    ];
+    if (badWithin.Length > 0)
+      yield return $"{code} has a door within a control that is not another door: {string.Join(", ", badWithin)}";
+
     string[] unboxed =
     [
       .. table
+        .Where(c => c.Track == null)
         .Select(c => c.Id)
         .Where(id =>
           !cells.Any(c =>
@@ -136,6 +156,18 @@ public static class ControlLaw
     ];
     if (unboxed.Length > 0)
       yield return $"{code} lists controls with no box: {string.Join(", ", unboxed)}";
+
+    string[] emptyRest =
+    [
+      .. table
+        .Where(c =>
+          c.Track is { Rest: var r }
+          && (r.X2 - r.X1) * (r.Y2 - r.Y1) * (r.Z2 - r.Z1) <= 0
+        )
+        .Select(c => c.Id),
+    ];
+    if (emptyRest.Length > 0)
+      yield return $"{code} has a tracked control with an empty rest box: {string.Join(", ", emptyRest)}";
 
     string[] aliased =
     [
@@ -173,16 +205,19 @@ public static class ControlLaw
 
   private static bool Overlapping(CellBoxes cell)
   {
-    Cuboidf[] controls = [.. (cell.Controls ?? []).Select(c => c.Box)];
+    ControlBox[] controls = [.. cell.Controls ?? []];
     Cuboidf[] body = cell.Selection is { } selection
-      ? [.. selection.Where(b => !controls.Any(c => ReferenceEquals(c, b)))]
+      ? [.. selection.Where(b => !controls.Any(c => ReferenceEquals(c.Box, b)))]
       : cell.Collision ?? [FullCube];
     for (int i = 0; i < controls.Length; i++)
     {
       for (int j = i + 1; j < controls.Length; j++)
-        if (Intersect(controls[i], controls[j]))
+        if (
+          controls[i].Id != controls[j].Id
+          && Intersect(controls[i].Box, controls[j].Box)
+        )
           return true;
-      if (body.Any(b => Intersect(controls[i], b)))
+      if (body.Any(b => Intersect(controls[i].Box, b)))
         return true;
     }
     return false;

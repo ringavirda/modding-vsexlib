@@ -23,6 +23,7 @@ internal sealed partial class MpShaftStore {
   private float[] _activeSlope = new float[4];
   private float[] _resist = new float[4];
   private float[] _resistSlope = new float[4];
+  private float[] _settle = new float[4];
   private int _groups;
 
   private int[] _group = new int[16];
@@ -34,7 +35,10 @@ internal sealed partial class MpShaftStore {
   private float[] _driveSlope = new float[16];
   private float[] _driveRest = new float[16];
   private float[] _load = new float[16];
+  private float[] _declared = new float[16];
+  private bool[] _declares = new bool[16];
   private float[] _loadSlope = new float[16];
+  private float[] _meanLoad = new float[16];
   private float[] _efficiency = new float[16];
   private float[] _carried = new float[16];
   private float[] _slip = new float[16];
@@ -58,6 +62,11 @@ internal sealed partial class MpShaftStore {
 
   private readonly Dictionary<(int, int), int> _edgeIndex = [];
 
+  /// <summary>The nodes of joint <paramref name="edge"/> and the face each crosses on its own cell, null for a link joint.</summary>
+  internal (int A, int B, BlockFacing? FaceA, BlockFacing? FaceB) EdgeAt(
+    int edge
+  ) => (_edges[edge].A, _edges[edge].B, _ends[edge].FaceA, _ends[edge].FaceB);
+
   public int NodeCount => _nodes;
 
   public int GroupCount => _groups;
@@ -80,10 +89,12 @@ internal sealed partial class MpShaftStore {
       Array.Resize(ref _activeSlope, size);
       Array.Resize(ref _resist, size);
       Array.Resize(ref _resistSlope, size);
+      Array.Resize(ref _settle, size);
     }
     _speed[_groups] = speed;
     _turn[_groups] = angle;
     _previous[_groups] = speed;
+    _settle[_groups] = float.NaN;
     return _groups++;
   }
 
@@ -117,7 +128,10 @@ internal sealed partial class MpShaftStore {
       Array.Resize(ref _driveSlope, size);
       Array.Resize(ref _driveRest, size);
       Array.Resize(ref _load, size);
+      Array.Resize(ref _declared, size);
+      Array.Resize(ref _declares, size);
       Array.Resize(ref _loadSlope, size);
+      Array.Resize(ref _meanLoad, size);
       Array.Resize(ref _efficiency, size);
       Array.Resize(ref _carried, size);
       Array.Resize(ref _slip, size);
@@ -269,6 +283,7 @@ internal sealed partial class MpShaftStore {
         _group[i] = into;
       }
     }
+    _settle[into] = float.NaN;
     if (reflected > 0f)
       _speed[into] = momentum / reflected;
     if (double.IsNaN(_turn[into]))
@@ -316,15 +331,17 @@ internal sealed partial class MpShaftStore {
       momentum += share * other._speed[other._group[i]];
     }
     CopyEdges(other, map);
+    _settle[0] = float.NaN;
     if (reflected > 0f)
       _speed[0] = momentum / reflected;
   }
 
   /// <summary>
-  /// Copies into this empty store the nodes of <paramref name="source"/> named in <paramref name="keys"/>, with
-  /// their ratios, the joints between them and one group per source group they came from, each keeping its
-  /// source's speed. Keys the source does not hold are skipped.
+  /// Adds to this store, after the groups and nodes it already holds, the nodes of <paramref name="source"/> named
+  /// in <paramref name="keys"/>, with their ratios, the joints between them and one new group per source group they
+  /// came from, each keeping its source's speed. Keys the source does not hold are skipped.
   /// </summary>
+  /// <exception cref="ArgumentException">This store already holds a named key that the source holds.</exception>
   public void Take(MpShaftStore source, IReadOnlySet<NodeKey> keys) {
     var grouped = new Dictionary<int, int>();
     var map = new Dictionary<int, int>();
@@ -334,6 +351,7 @@ internal sealed partial class MpShaftStore {
       int g = source._group[i];
       if (!grouped.TryGetValue(g, out int mine))
         grouped[g] = mine = AddGroup(source._speed[g], source._turn[g]);
+      _settle[mine] = source._settle[g];
       map[i] = CopyNode(source, key, i, mine);
     }
     CopyEdges(source, map);
@@ -390,16 +408,19 @@ internal sealed partial class MpShaftStore {
     var angle = new double[_speed.Length];
     var previous = new float[_speed.Length];
     var rest = new bool[_speed.Length];
+    var settle = new float[_speed.Length];
     foreach (var (old, renumbered) in map) {
       speed[renumbered] = _speed[old];
       angle[renumbered] = _turn[old];
       previous[renumbered] = _previous[old];
       rest[renumbered] = _rest[old];
+      settle[renumbered] = _settle[old];
     }
     _speed = speed;
     _turn = angle;
     _previous = previous;
     _rest = rest;
+    _settle = settle;
     _groups = map.Count;
     for (int i = 0; i < _nodes; i++)
       _group[i] = map[_group[i]];
@@ -419,7 +440,10 @@ internal sealed partial class MpShaftStore {
     _driveSlope[node] = source._driveSlope[i];
     _driveRest[node] = source._driveRest[i];
     _load[node] = source._load[i];
+    _declared[node] = source._declared[i];
+    _declares[node] = source._declares[i];
     _loadSlope[node] = source._loadSlope[i];
+    _meanLoad[node] = source._meanLoad[i];
     _efficiency[node] = source._efficiency[i];
     _carried[node] = source._carried[i];
     _slip[node] = source._slip[i];
@@ -436,10 +460,16 @@ internal sealed partial class MpShaftStore {
   }
 
   /// <summary>Declares the node's drive for the next step.</summary>
-  /// <param name="torqueNm">Drive torque at the node's present speed, N*m; negative values count as 0.</param>
+  /// <param name="torqueNm">Drive torque at the node's present speed taken in <paramref name="sense"/>, N*m; negative values count as 0.</param>
   /// <param name="slope">Change of drive torque per rad/s of node speed, zero or negative.</param>
-  public void SetDrive(int node, float torqueNm, float slope = 0f) {
-    _drive[node] = MathF.Max(0f, torqueNm);
+  /// <param name="sense">+1 to drive the node forward, -1 to drive it backward; any value below 0 reads as -1.</param>
+  public void SetDrive(
+    int node,
+    float torqueNm,
+    float slope = 0f,
+    int sense = 1
+  ) {
+    _drive[node] = (sense < 0 ? -1f : 1f) * MathF.Max(0f, torqueNm);
     _driveSlope[node] = MathF.Min(0f, slope);
     _driveRest[node] = _drive[node] - _driveSlope[node] * NodeSpeed(node);
   }
@@ -450,7 +480,26 @@ internal sealed partial class MpShaftStore {
   public void SetLoad(int node, float torqueNm, float slope = 0f) {
     _load[node] = MathF.Max(0f, torqueNm);
     _loadSlope[node] = MathF.Max(0f, slope);
+    _meanLoad[node] = _load[node];
   }
+
+  /// <summary>Declares the torque the node's load demands of its shaft readings, in place of the load sampled with <see cref="SetLoad"/>; call after <see cref="SetLoad"/> and <see cref="SetStanding"/>.</summary>
+  /// <param name="torqueNm">Torque at the node's own speed, N*m, standing included; negative values count as 0.</param>
+  public void SetReadingLoad(int node, float torqueNm) {
+    _declares[node] = true;
+    _declared[node] = MathF.Max(0f, torqueNm);
+  }
+
+  /// <summary>Withdraws the node's <see cref="SetReadingLoad"/>.</summary>
+  public void ClearReadingLoad(int node) {
+    _declares[node] = false;
+    _declared[node] = 0f;
+  }
+
+  /// <summary>Declares the node's load averaged over a whole cycle, for the speed the run is settling to; call after <see cref="SetLoad"/>, which sets it to the same load.</summary>
+  /// <param name="torqueNm">Cycle-mean resisting torque at the node's present speed, N*m; negative values count as 0.</param>
+  public void SetMeanLoad(int node, float torqueNm) =>
+    _meanLoad[node] = MathF.Max(0f, torqueNm);
 
   /// <summary>Declares a geared station or bevel mesh at the node.</summary>
   /// <param name="efficiency">Fraction of the carried torque delivered, 0 to 1.</param>
@@ -474,6 +523,9 @@ internal sealed partial class MpShaftStore {
   /// <summary>Speed of the node in rad/s, signed: its ratio times its group's speed.</summary>
   public float NodeSpeed(int node) => _ratio[node] * _speed[_group[node]];
 
+  /// <summary>Speed in rad/s the node is settling to, signed: its ratio times its group's settling speed from the last <see cref="SolveSettling"/>; NaN when the group has not been solved since it formed or the drive outruns the resistance everywhere searched.</summary>
+  public float NodeSettling(int node) => _ratio[node] * _settle[_group[node]];
+
   /// <summary>Reference angle of the group in rad, signed and unwrapped, 0 when none has been set.</summary>
   public double Angle(int group) =>
     double.IsNaN(_turn[group]) ? 0d : _turn[group];
@@ -492,8 +544,8 @@ internal sealed partial class MpShaftStore {
 
   /// <summary>
   /// Advances every group by <paramref name="dt"/> with the declared drives, loads and meshes. Loads, standing
-  /// torque and mesh loss only oppose motion: a turning group stops at zero and a group at rest stays there while
-  /// the drive does not exceed them. A group with no inertia keeps its speed; every group turns by its mean speed.
+  /// torque and mesh loss only oppose motion: a group stops at zero and stays at rest while the drive does not exceed
+  /// them, a group with no inertia at once; an unopposed group with no inertia keeps its speed.
   /// </summary>
   /// <param name="dt">Step length in seconds, above zero.</param>
   /// <param name="maxSpeed">Speed limit of every group in rad/s, above zero.</param>
@@ -522,8 +574,13 @@ internal sealed partial class MpShaftStore {
       _previous[g] = _speed[g];
       _rest[g] = false;
       float inertia = _inertiaSum[g];
-      if (inertia <= 0f)
+      if (inertia <= 0f) {
+        if (_resist[g] > 0f && MathF.Abs(_active[g]) <= _resist[g]) {
+          _speed[g] = 0f;
+          _rest[g] = true;
+        }
         continue;
+      }
       float w = _speed[g];
       float resist = _resist[g];
       float atRest = _active[g] - _activeSlope[g] * w;
@@ -546,6 +603,68 @@ internal sealed partial class MpShaftStore {
       if (double.IsNaN(_turn[g]))
         _turn[g] = 0d;
       _turn[g] += 0.5 * (_previous[g] + _speed[g]) * dt;
+    }
+  }
+
+  /// <summary>
+  /// Finds for every group the reference speed where the drives, along their curves, equal the resistance at the
+  /// declared loads with <see cref="SetMeanLoad"/> means. Settles at the present speed with no inertia, 0 when the
+  /// drive cannot hold the group turning, NaN when it outruns the resistance at every speed searched.
+  /// </summary>
+  /// <param name="driveAt">Drive torque (N*m, signed as <see cref="SetDrive"/> stores it) of a node at a node speed (rad/s, signed); 0 for a node with no drive. Called at trial speeds, so it must change no state.</param>
+  public void SolveSettling(Func<int, float, float> driveAt) {
+    var members = new List<int>[_groups];
+    for (int i = 0; i < _nodes; i++)
+      (members[_group[i]] ??= []).Add(i);
+    for (int g = 0; g < _groups; g++) {
+      var nodes = members[g];
+      float w = _speed[g];
+      float inertia = 0f;
+      float resist = 0f;
+      foreach (int i in nodes ?? []) {
+        float n = _ratio[i];
+        float mesh = (1f - _efficiency[i]) * MathF.Abs(_carried[i]);
+        inertia += _inertia[i] * n * n;
+        resist += MathF.Abs(n) * (_meanLoad[i] + _standing[i] + mesh);
+      }
+      if (inertia <= 0f) {
+        _settle[g] = w;
+        continue;
+      }
+      float Active(float u) {
+        float sum = 0f;
+        foreach (int i in nodes!) {
+          float n = _ratio[i];
+          sum += n * (driveAt(i, n * u) + _slip[i]);
+        }
+        return sum;
+      }
+      float d = w != 0f ? MathF.Sign(w) : MathF.Sign(Active(0f));
+      if (d == 0f) {
+        _settle[g] = 0f;
+        continue;
+      }
+      float Excess(float s) => d * Active(d * s) - resist;
+      if (Excess(0f) <= 0f) {
+        _settle[g] = 0f;
+        continue;
+      }
+      float lo = 0f;
+      float hi = MathF.Max(MathF.Abs(w), 1f);
+      for (int k = 0; k < 20 && Excess(hi) > 0f; k++)
+        hi *= 2f;
+      if (Excess(hi) > 0f) {
+        _settle[g] = float.NaN;
+        continue;
+      }
+      for (int k = 0; k < 32; k++) {
+        float mid = 0.5f * (lo + hi);
+        if (Excess(mid) > 0f)
+          lo = mid;
+        else
+          hi = mid;
+      }
+      _settle[g] = d * 0.5f * (lo + hi);
     }
   }
 }

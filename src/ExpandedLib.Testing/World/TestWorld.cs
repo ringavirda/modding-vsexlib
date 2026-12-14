@@ -28,6 +28,7 @@ public sealed partial class TestWorld : IDisposable {
   private readonly Dictionary<string, Block> _blocksByCode = new();
   private readonly Dictionary<string, Item> _itemsByCode = new();
   private readonly Dictionary<int, Item> _itemsById = new();
+  private readonly HashSet<Item> _defaultTools = [];
   private readonly Dictionary<string, Func<BlockEntity>> _beFactories = new();
   private int _nextItemId = 1;
 
@@ -160,13 +161,44 @@ public sealed partial class TestWorld : IDisposable {
   /// answers the entity throughout.</remarks>
   public bool SpawnInitializesBeforeRegistering { get; set; }
 
+  /// <summary>The tool items every new world registers, by code, with the <see cref="EnumTool"/>
+  /// each carries (null for none): the vanilla tools a construction stage names by default.</summary>
+  /// <remarks>A stage's tool pattern resolves without the test registering an item. The hammer and
+  /// wrench carry the General and Offhand storage flags, as in vanilla, so they may be held in the
+  /// off hand. A test project adds the tools its own mod's stages name before its first world is
+  /// built; a test's own <see cref="RegisterItem"/> of the same code replaces the default.</remarks>
+  internal static Dictionary<string, EnumTool?> DefaultTools { get; } =
+    new() {
+      ["game:chisel-iron"] = EnumTool.Chisel,
+      ["game:hammer-iron"] = EnumTool.Hammer,
+      ["game:wrench-iron"] = EnumTool.Wrench,
+    };
+
   public TestWorld() {
     Air = TestBlocks.Configure(new Block(), "game:air", 0);
+    // The fields the server registers for air.
+    Air.DrawType = EnumDrawType.Empty;
+    Air.MatterState = EnumMatterState.Gas;
+    Air.BlockMaterial = EnumBlockMaterial.Air;
     Air.Replaceable = 9999;
+    Air.LightAbsorption = 0;
+    Air.CollisionBoxes = null;
+    Air.SelectionBoxes = null;
+    Air.RainPermeable = true;
     Air.SideSolid = new SmallBoolArray(0);
+    Air.SideAo = new SmallBoolArray(0);
+    Air.AllSidesOpaque = false;
     _blocksById[0] = Air;
 
     _loadedChunk = Made<IWorldChunk>();
+    // A chunk with no decors hands a block's boxes back unchanged, as the game's does.
+    _loadedChunk
+      .AdjustSelectionBoxForDecor(
+        Arg.Any<IBlockAccessor>(),
+        Arg.Any<BlockPos>(),
+        Arg.Any<Cuboidf[]>()
+      )
+      .Returns(call => call.ArgAt<Cuboidf[]>(2));
     Calendar = Made<IGameCalendar>();
     Calendar.SpeedOfTime.Returns(60f);
     Calendar.CalendarSpeedMul.Returns(0.5f);
@@ -183,6 +215,15 @@ public sealed partial class TestWorld : IDisposable {
     Api = BuildApi();
     World.Api.Returns(Api);
     ClientApi = BuildClientApi();
+
+    foreach ((string code, EnumTool? tool) in DefaultTools.ToArray()) {
+      Item item = RegisterItem(code);
+      item.Tool = tool;
+      _defaultTools.Add(item);
+      if (tool is EnumTool.Hammer or EnumTool.Wrench)
+        item.StorageFlags =
+          EnumItemStorageFlags.General | EnumItemStorageFlags.Offhand;
+    }
 
     // StartServerSide is not called; the server world is primed directly.
     ReflectionHelpers.SetProperty(
@@ -1074,6 +1115,10 @@ public sealed partial class TestWorld : IDisposable {
           new BlockPos(ci.ArgAt<int>(0), ci.ArgAt<int>(1), ci.ArgAt<int>(2)),
           ci.ArgAt<int>(3)
         )
+      );
+    a.GetBlock(Arg.Any<int>())
+      .Returns(ci =>
+        _blocksById.TryGetValue(ci.Arg<int>(), out var b) ? b : Air
       );
     a.GetMostSolidBlock(Arg.Any<BlockPos>())
       .Returns(ci =>

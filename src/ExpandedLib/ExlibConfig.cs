@@ -81,10 +81,51 @@ public class ExlibConfig : IExVersionedConfig {
   /// none.</summary>
   public float MoltenCooldownDefault { get; set; } = 24f;
 
-  /// <summary>Fraction (0..1) of a spilled charge that a chiselled puddle returns as metal bits; set
-  /// below a mould's full return so a spill never beats a mould.</summary>
+  /// <summary>Cooling rate ( deg C per game hour) of a lined vessel's metal per unit of surface over volume
+  /// (1 per voxel): <c>MoltenCooling.Rate</c>. 6.67 puts a full shank ladle at 6.</summary>
+  [ExConfigRange(0.01, 1000)]
+  public float MoltenCoolingConstant { get; set; } = 6.67f;
+
+  /// <summary>Multiplier on <see cref="MoltenCoolingConstant"/> for metal lying in cold sand or on the
+  /// ground: flasks, the casting bed, puddles.</summary>
+  [ExConfigRange(1, 100)]
+  public float MoltenSandContact { get; set; } = 9f;
+
+  /// <summary>Temperature (C) at or under which a sand station gives up the casting of a metal that declares
+  /// <c>shakeoutAtGate</c> (cast iron: its structure is fixed under 727 C); other metals wait for their hardened
+  /// threshold.</summary>
+  [ExConfigRange(0, 2000)]
+  public float SandShakeoutTemperature { get; set; } = 700f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned as metal bits when it is broken out of a puddle
+  /// or heap on stone or brick.</summary>
   [ExConfigRange(0, 1)]
   public float MoltenSpillYield { get; set; } = 0.75f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned as metal bits when it is broken out of a
+  /// puddle or heap on a cast-iron floor.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldCast { get; set; } = 1f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned when it is broken out of a puddle or heap on
+  /// sand.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldSand { get; set; } = 1f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned when it is broken out of a puddle or heap on
+  /// gravel.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldGravel { get; set; } = 0.25f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned when it is broken out of a puddle or heap on
+  /// soil or any other solid floor not named by another yield.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldSoil { get; set; } = 0.25f;
+
+  /// <summary>Fraction (0..1) of a spilled charge returned when it is broken out of a puddle or heap on a
+  /// floor that burns.</summary>
+  [ExConfigRange(0, 1)]
+  public float MoltenSpillYieldBurnt { get; set; } = 0.25f;
 
   /// <summary>Temperature (C), at or over which, of the hottest metal in a molten holder burns an entity
   /// standing on its top face.</summary>
@@ -181,10 +222,22 @@ public class ExlibConfig : IExVersionedConfig {
   public float MpOverrunCapNm { get; set; } = 17000f;
   #endregion
 
+  #region Iron grades
+  /// <summary>Whether a graded item's grade scales its durability, mining speed and attack power
+  /// (armour: durability only); off, an item still keeps its grade and shows its info line and
+  /// scales nothing.</summary>
+  public bool GradeEffects { get; set; } = true;
+  #endregion
+
   #region Diagnostics
   /// <summary>Whether the server runs <c>ExpandedLib.Checks.ExlibChecks.All</c> at
   /// <c>EnumServerRunPhase.GameReady</c>, after every mod's <c>StartServerSide</c>, and logs the
   /// results.</summary>
   public bool RunChecksOnLoad { get; set; } = true;
+
+  /// <summary>Whether <c>/exmod record start</c> may begin a recording on this server; off, only
+  /// <c>.exmod record</c> (the client half alone) still starts one. Read at <c>start</c>. Off by
+  /// default: a world that records sets it in <c>ex_values.json</c>.</summary>
+  public bool AllowPlayRecorder { get; set; } = false;
   #endregion
 }

@@ -26,6 +26,23 @@ public class ExWorldStateTests {
   private static readonly Dictionary<string, string> Caches = new() {
     ["ExpandedLib.Helpers.ItemViewsPass.GameClips"] =
       "the game's own clip names, constants of the game that no world changes",
+    ["ExpandedLib.Definitions.ExReleases._override"] =
+      "the harness's ship-all override, set once by the testing module initializer",
+    ["ExpandedLib.Definitions.ExReleases._declared"] = ReleaseDeclarations,
+    ["ExpandedLib.Definitions.ExReleases._pages"] = ReleaseDeclarations,
+    ["ExpandedLib.Definitions.ExReleases._assets"] = ReleaseDeclarations,
+    ["ExpandedLib.Definitions.ExReleases._logged"] =
+      "the messages already logged, so a bad declaration is reported once per process",
+    ["ExpandedLib.Definitions.ExReleases._env"] =
+      "EXLIB_RELEASE, read once per process",
+    ["ExpandedLib.Definitions.ExDefinitions._view"] =
+      "the shipped split, rebuilt whenever ExReleases.Version moves, which every Register, Release and Clear does",
+    ["ExpandedLib.Definitions.ExDefinitions._viewVersion"] =
+      "the version _view was built at, compared before every use",
+    ["ExpandedLib.Catalogues.CraftSequenceLoader._instance._skipped"] =
+      "zeroed by every Load before it counts",
+    ["ExpandedLib.Blocks.PaidTextures.None.<Drawn>k__BackingField"] =
+      "the empty drawn set of no paid variant, shared and never written",
     ["ExpandedLib.Blocks.PersistScan._cache"] =
       "per-type binders, a pure function of the loaded types",
     ["ExpandedLib.Assembling.HandAssemblyServer._keepRecords"] =
@@ -67,10 +84,15 @@ public class ExWorldStateTests {
     ["ExpandedLib.Catalogues.CraftSequenceLoader.StepKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.CraftSequenceLoader.ByproductKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.CraftSequenceLoader.ToolKeys"] = SchemaKeys,
+    ["ExpandedLib.Catalogues.CraftSequenceLoader.PlaceKeys"] = SchemaKeys,
     ["ExpandedLib.Machines.CraftSequenceGate._machine"] =
       "the machine a station's match is marked with, set and restored around that match",
     ["ExpandedLib.Machines.CraftSequenceGate._diagram"] =
       "the diagram a station's match is marked with, set and restored around that match",
+    ["ExpandedLib.Config.ExConfigChanges.Changed"] =
+      "the handlers of the recordings running, each removed when its session is disposed",
+    ["ExpandedLib.DevTools.RecorderClientSettings.Table"] =
+      "the settings keys a recording reads, constant",
     ["ExpandedLib.Catalogues.ProcessRouteLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessRouteLoader.StageKeys"] = SchemaKeys,
     ["ExpandedLib.Definitions.KnownRootKeys.<Block>k__BackingField"] =
@@ -88,6 +110,16 @@ public class ExWorldStateTests {
       WeakByWorld,
     ["ExpandedLib.Blocks.BlockControls.Tables"] = WeakByWorld,
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
+    ["ExpandedLib.Recording.PlacingProjections.Tables"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecorderTreeDiff.ClockLeaves"] =
+      "the clock leaf names a recording diff skips, constants no world changes",
+    ["ExpandedLib.DevTools.RecorderMotion.Readers"] =
+      "how to read the animation util of a block entity type, a pure function of the type",
+    ["ExpandedLib.DevTools.RecorderCrash.threadCaught"] =
+      "per thread, set by a thread crash line and cleared by that thread's next log call",
+    ["ExpandedLib.DevTools.PlayRecorderModSystem.<Allowed>k__BackingField"] =
+      "set by ExpandedLibModSystem.Start on every load, before any command runs, to read the config value",
     ["ExpandedLib.Blocks.ControlBoxes.Tables"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Principals"] = WeakByWorld,
     ["ExpandedLib.Registries.EntityRegistry._bareKeysIssued"] = WeakByWorld,
@@ -161,6 +193,8 @@ public class ExWorldStateTests {
   private const string FrameState =
     "thread-static state of the replay step running on the thread, set and restored around the step";
   private const string SchemaKeys = "the catalogue schema's key set, constant";
+  private const string ReleaseDeclarations =
+    "a mod's declared releases and marked files, written by its startup code and kept for the process, replaced per domain and release";
   private const string WeakByWorld =
     "weak table keyed by a world's own object; the next world brings new keys";
   private const string TypeInitializers =

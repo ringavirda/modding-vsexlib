@@ -9,6 +9,19 @@ see the git history.
 
 ### Added
 
+- **Recorder `lightBy`** (ExpandedLib.DevTools): a client recording's `load` entry carries `lightBy`, the second's light changes counted by the hooked method, the first two callers outside the engine's common layer and Harmony, and the block code.
+- **`SetupRunOptions.Status` and `StatusLaw.Read`** (ExpandedLib.Testing): a setup case judges the status law over every block entity after each step and each second of its run, so a state the setup reaches that prints past the line limit fails the case.
+- **Named legend cells** (ExpandedLib): the missing-blocks report names a pattern legend code by the lang key `{domain}:structure-legend-{code}` when the key exists, before it falls back to the first block the pattern matches; an exact code is still named by its block.
+- **Staged cell boxes** (ExpandedLib): a `fillerOffsets` row and a `principalCell` attribute read `stage` and `until` on a box object in `collisionBoxes`, `selectionBoxes`, `particleCollisionBoxes` or `controls`, the construction stage the box stands from and the one it is gone at; `StageSpan`, `CellBoxes.At(stage)` and `From(stage)`, `CellBoxes.CollisionStages`, `SelectionStages` and `ParticleStages`, `ControlBox.Span`, `FillerCellSpec.CollisionStages` and `SelectionStages`, `ControlBoxes.Compose(turned, state, builtStage)` and `ControlBoxes.BuiltStage` carry them. A block with no `stage` keys answers as before.
+- **Construction refused over an entity** (ExpandedLib): a construction stage whose new collision boxes would hold an interactable entity is refused, with vanilla's "entity in the way" message to a client player; dropped items do not refuse it.
+- **`NameLaw`** (ExpandedLib.Testing, `Laws/`), run by `BlockLaws.Run` as `name`: a placed cell's title starts with the name of its own block, and a structure filler's title is its principal's, which `BlockStructureFiller.GetPlacedBlockName` now answers.
+- **`ExItemDef.HandGrip` and `attributes.itemViews.grip`** (ExpandedLib, ExpandedLib.Testing): a tipped lump, bar, plate or bulk item is held by a declared point of its shape, in voxels, with the handle side up out of the fist as the knife's back is; a tipped item is boxed along its shape's axes, so its slot and ground views follow that box; the view gate G14 `hand.tip` fails a hand that closes more than half a voxel from the declared grip.
+- **`IControlBoxSource`** (ExpandedLib): a principal's block entity or behaviour adds selection boxes to a control the block declares, such as a box over a part the entity holds; `ControlBoxes` clips them to each cell they cross and they never collide.
+- **`MachineKind.PieceControl` and `MachineMount.Box`** (ExpandedLib.Industry): a machine kind names the control the mounted piece's box joins, so the piece is taken out by clicking it; the box is the hull of the piece's shape under its mount's anchor, or the mount's own `box`. `BlockEntityMachineTool.ControlBoxesOf` answers it.
+- **`BlockEntityMachineTool.ProgressRate`** (ExpandedLib.Industry): the job's progress fraction gained per real second over the last cut tick, synced, so a client carries the progress between syncs.
+- **`BlockEntityMachineTool.OnJobDone`** (ExpandedLib.Industry): a virtual hook called on the server once a job's output is in the work slot, after its byproducts, the tool's wear and the piece, step and diagram state are settled.
+- **Optional last construction stage** (ExpandedLib): `ExConstructionStage.Optional` (JSON `optional`, `ConstructionStage.Optional()`) marks a last stage as a fitting; once the stages before it are built, the block info says nothing of it and the construction help offers nothing, and it is paid as any other stage. `IsComplete` stays false until it is. An optional stage 0 or one before the last is refused when the block loads.
+- **`ExChunkMesh`** (ExpandedLib): `OfItem` meshes an item for a chunk's terrain pool with its textures on the block atlas, and `Textures` is the texture source it tesselates with. The chunk tesselator draws a face only from the block atlas, so a bare `TesselateItem` mesh in `OnTesselation` made it requeue the chunk without end.
 - **`ItemViewKind.Pile`** (ExpandedLib, ExpandedLib.Testing): a heap of small loose items such as rivets or bolts, chosen only by `attributes.itemViews.kind: "pile"` or `.Views(ItemViewKind.Pile)`, never by the drawn box. `ItemViews.Pile` lays it out in the game's nails-and-strips hold, top-down in the slot at the plate's span and resting on the ground at the plate's scale, and the view gates judge it in its own G3 band (0.2245 to 0.4248) and in the plate's bands on every other gate.
 - **Hand assembly candidates** (ExpandedLib): `ExBlockDef.HandAssembly(tool, fastener, perJoint)` declares a block as hand-assembled, and `HandAssemblyCandidates.Of` lists the placements a held part offers at an aim (network node tokens and turns, `ExOrientable` facings, or the block itself) ordered by the straight on the anchor, joints made, open ends, arms and look, with `HandAssemblyTarget`, `AssemblyCandidate`, `IHandAssemblyPart` and the `HandAssembly` behaviour.
 - **Hand assembly fix** (ExpandedLib): `HandAssemblyModSystem` carries a fix on the `exlib:assembly` channel; the server checks the part, range, claim, tool, loaded chunks, cell, candidate, network and fasteners, then takes the fasteners (hotbar, then backpack) and the part, places the candidate and records its joints on `BEBehaviorAssembled` (`Fixed`, `FastenerAt`, `SetFastener`, `Joint`). A survival placement of an opted-in block outside the handler is refused naming its tool; in creative the first candidate is placed fixed.
@@ -33,8 +46,22 @@ see the git history.
   The `/exmod` server root now requires only `chat`; `config`, `recipes`, `verify`, `heal` and `scenario` each require
   `controlserver` themselves, so a creative player who is not an op reaches `molten` and nothing else.
 
+### Changed
+
+- Game 1.20 is no longer a supported series: `exmod.json` lists 1.22 and 1.21, `AllGameTfms` drops net7.0 and the legacy CI matrix drops its 1.20 row. The 1.20 guards in the code stay.
+- **`PlacedDescriptionPatch`** (ExpandedLib): the placed-block info of every block of exlib and of any mod whose modinfo lists exlib no longer carries the block's description; the item tooltip alone carries it.
+- **Sand station state lines** (ExpandedLib): the `sandstation-needssand` and `sandstation-needspattern` lines read "No sand rammed" and "Sand rammed, no impression" in en, ru and uk, as states rather than instructions.
+- **`StatusLaw`** (ExpandedLib.Testing): reads a sand station's rammed-sand level and bars the word "ram" from a state line.
+
 ### Fixed
 
+- **A held fast-forward group takes no cursor share** (ExpandedLib): a listener call credits `min(dt, 2 s)` only to a group that is not frozen, not lagging and not past a skipped interval, so a sleep or time add no longer leaves part of its calendar covered by neither a live tick nor the replay.
+- **A filler port no longer seeds a mechanical network** (ExpandedLib.Industry): `BEBehaviorMPFillerPort` declares no discovery face and couples by `tryConnect` on its face, so axles laid after it take their direction from the source, as beside a vanilla consumer. `AxisSigns` reads a port's `PortFacing` for its face.
+- **A pipe's flow change no longer redraws its chunk** (ExpandedLib.Industry): `BlockEntityPipe.OnNetworkUpdate` syncs with `MarkDirty()`; the client still redraws on a cap change.
+- **`DrawnCell` fails on an undeclared texture key** (ExpandedLib.Testing): a draw asking a block or item that declares textures for a key it does not declare throws, as the game draws that face white.
+- **A machine tool's tool and chips slots sync** to the client when they change, as its work slot does.
+- **A machine tool piece no longer blanks its chunk** (ExpandedLib.Industry): the mounted piece's item mesh is built through `ExChunkMesh.OfItem`, on the block atlas.
+- **The test draw layer requeues a chunk like the engine** (ExpandedLib.Testing): `DrawnCell` and the client twin throw `RetryTesselationException` for a pooled mesh with a face off the block atlas, and an item's own textures answer on a stand-in item atlas.
 - **A setup's `interact` leaves its cell as the player's looked-at block** in the harness and the live runner, so a
   later `call` of a block entity method that reads `CurrentBlockSelection` sees where the player clicked.
 - **A `[Persist]` member whose key is missing from a saved tree keeps its initializer** instead of loading as
@@ -68,7 +95,10 @@ see the git history.
   multiblock's tests pass.
 - A leaking pipe run loses gas and water per open end and per second of the tick, and gas in
   proportion to the run's pressure: one open end at 1 atm still loses `GasLeakRate`, two lose twice
-  that, and a run at half an atmosphere loses half.
+  that, and a run at two atmospheres loses twice that. A gas run no producer fed this tick empties
+  once it has leaked down to ambient, 1 atm absolute plus 0.005. A fractured run sizes each fragment
+  from the original's capacity, so no fragment holds more than the run did, and a pipe placed beside a
+  standing run reads its medium and capacity at once.
 
 ### Added
 

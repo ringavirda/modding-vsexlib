@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ExpandedLib.Assembling;
+using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Helpers;
 using ExpandedLib.Industry.Helpers;
@@ -40,7 +41,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
   /// <summary>Whether this pipe's network currently carries water and not a gas.</summary>
   public bool IsLiquid => ExLiquids.Taxonomy.IsLiquid(Medium);
 
-  /// <summary>Pressure (atm) of this pipe's network, cached from the last broadcast - the volume
+  /// <summary>Absolute pressure (atm, 1 = ambient) of this pipe's network, cached from the last broadcast - the volume
   /// ratio for a gas, or the pump-set pressure for a water line.</summary>
   public float Pressure { get; protected set; }
 
@@ -98,13 +99,69 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
   private const double AmbientChance = 0.08;
   private long _ambientTickId;
   private long _ambientSoundMs;
+  private ExSoundLoop? _drawLoop;
+  private BlockPos? _chimneyPos;
+  private long _drawLoopTickId;
 
   public override void Initialize(ICoreAPI api) {
     base.Initialize(api);
     // Client ambience for pressurised gas (lava-like bubble) or water (creek-like trickle).
-    if (api.Side == EnumAppSide.Client)
-      _ambientTickId = RegisterGameTickListener(OnAmbientTick, 1000);
+    if (api.Side != EnumAppSide.Client)
+      return;
+    _ambientTickId = RegisterGameTickListener(OnAmbientTick, 1000);
+    if (Block is IChimneyVentable) {
+      _drawLoop = new ExSoundLoop(ExSounds.Fire, 0.3f, 20f);
+      _chimneyPos = Pos.UpCopy();
+      _drawLoopTickId = RegisterGameTickListener(OnDrawLoopTick, 250);
+    }
   }
+
+  /// <summary>Whether a vented piece is drawing its run up a chimney: it is
+  /// <see cref="IChimneyVentable"/>, open on top under a chimney, carries a gas, and the run's
+  /// synced flow is above zero.</summary>
+  internal static bool DrawsUpChimney(
+    bool ventable,
+    bool topConnector,
+    Block? above,
+    bool liquid,
+    float flowRate
+  ) =>
+    ventable
+    && topConnector
+    && ChimneyVent.IsChimney(above)
+    && !liquid
+    && flowRate > 0f;
+
+  private void OnDrawLoopTick(float dt) =>
+    _drawLoop?.Update(
+      Api,
+      _chimneyPos!,
+      DrawsUpChimney(
+        true,
+        HasConnectorAt(BlockFacing.UP),
+        Api.World.BlockAccessor.GetBlock(_chimneyPos!),
+        IsLiquid,
+        _clientFlowRate
+      )
+    );
+
+  private void DisposeDrawLoop() {
+    if (_drawLoopTickId != 0) {
+      UnregisterGameTickListener(_drawLoopTickId);
+      _drawLoopTickId = 0;
+    }
+    _drawLoop?.Dispose();
+  }
+
+  /// <summary>Whether a run plays the lava-like bubble: a gas other than air above 1 atm.</summary>
+  internal static bool BubblesUnderPressure(
+    bool liquid,
+    float pressure,
+    string medium
+  ) =>
+    !liquid
+    && pressure > 1f
+    && !string.Equals(medium, "Air", StringComparison.OrdinalIgnoreCase);
 
   /// <summary>Sparse per-pipe ambience: each pipe has a small chance to play each second at short
   /// range, and never while its previous clip is still playing.</summary>
@@ -112,7 +169,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
     var world = Api.World;
     if (world.Rand.NextDouble() >= AmbientChance)
       return;
-    if (!IsLiquid && Pressure > 1f)
+    if (BubblesUnderPressure(IsLiquid, Pressure, Medium))
       ExSounds.PlayLoop(
         world,
         Pos,
@@ -137,12 +194,14 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
   public override void OnBlockRemoved() {
     if (_ambientTickId != 0)
       UnregisterGameTickListener(_ambientTickId);
+    DisposeDrawLoop();
     base.OnBlockRemoved();
   }
 
   public override void OnBlockUnloaded() {
     if (_ambientTickId != 0)
       UnregisterGameTickListener(_ambientTickId);
+    DisposeDrawLoop();
     base.OnBlockUnloaded();
   }
 
@@ -218,6 +277,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
     if (
       Math.Abs(_lastSyncVol - newVol) > 0.1f
+      || (_lastSyncVol > 0f) != (newVol > 0f)
       || Math.Abs(_lastSyncTemp - newTemp) > 1f
       || _lastSyncMedium != newMedium
       || _openingsCount != newOpenings
@@ -233,7 +293,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
       _lastSyncMedium = newMedium;
       _lastSyncFlow = newFlow;
       _lastSyncPressure = newPressure;
-      MarkDirty(true);
+      MarkDirty();
     }
   }
 
@@ -342,6 +402,23 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
   #region HUD
 
+  private static (string Key, object[] Args) FlowLine(
+    string medium,
+    string temperature
+  ) => ("exlib:pipe-info-medium", [medium, temperature]);
+
+  private void Info(StringBuilder dsc, string key, params object[] args) {
+    if (InfoLines.Writes(this, key))
+      dsc.AppendLine(Lang.Get(key, args));
+  }
+
+  private void Info(StringBuilder dsc, (string Key, object[] Args) line) =>
+    Info(dsc, line.Key, line.Args);
+
+  /// <summary>Appends the run's readout, each line only where the block's <c>infoLines</c> allow it.
+  /// The leaking line shows only while the run has open ends
+  /// and holds air to lose, the condition under which <see cref="PipeNetwork"/> sprays leak particles; an empty open
+  /// run shows none.</summary>
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
     foreach (var behavior in Behaviors) {
       try {
@@ -349,28 +426,28 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
       } catch { }
     }
 
-    if (_openingsCount > 0)
-      dsc.AppendLine(Lang.Get("exlib:pipe-info-leaking"));
+    if (_openingsCount > 0 && _clientVolume > 0f)
+      Info(dsc, "exlib:pipe-info-leaking");
 
-    // Reports throughput (L/s), not fill level.
     if (IsLiquid) {
-      dsc.AppendLine(
-        Lang.Get(
-          "exlib:pipe-info-flow",
-          ExMeasure.FlowRate(_clientFlowRate),
+      Info(
+        dsc,
+        FlowLine(
           Lang.Get("exlib:pipe-medium-water"),
           ExMeasure.Temperature(Temperature, "F1")
         )
       );
-      dsc.AppendLine(
-        Lang.Get("exlib:pipe-info-pressure", ExMeasure.Pressure(Pressure))
-      );
+      if (_clientVolume > 0f)
+        Info(
+          dsc,
+          "exlib:pipe-info-pressure",
+          ExMeasure.Pressure(ExMeasure.GaugeAtm(Pressure))
+        );
     } else if (_clientMaxVolume > 0 && (Medium.Length > 0 || _clientFlowRate > 0)) {
       // Gated on flow rate as well as the medium label.
-      dsc.AppendLine(
-        Lang.Get(
-          "exlib:pipe-info-flow",
-          ExMeasure.FlowRate(_clientFlowRate),
+      Info(
+        dsc,
+        FlowLine(
           Lang.Get(
             Medium.Length > 0
               ? "exlib:pipe-medium-" + Medium.ToLowerInvariant()
@@ -379,18 +456,21 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
           ExMeasure.Temperature(Temperature, "F1")
         )
       );
-      dsc.AppendLine(
-        Lang.Get("exlib:pipe-info-pressure", ExMeasure.Pressure(Pressure))
-      );
+      if (_clientVolume > 0f)
+        Info(
+          dsc,
+          "exlib:pipe-info-pressure",
+          ExMeasure.Pressure(ExMeasure.GaugeAtm(Pressure))
+        );
 
       if (
         Block is BlockPipe bp
         && bp.CanBurst
         && Pressure >= bp.BurstPressure - 0.001f
       )
-        dsc.AppendLine(Lang.Get("exlib:pipe-info-overpressure"));
+        Info(dsc, "exlib:pipe-info-overpressure");
     } else
-      dsc.AppendLine(Lang.Get("exlib:pipe-info-empty"));
+      Info(dsc, "exlib:pipe-info-empty");
   }
 
   #endregion

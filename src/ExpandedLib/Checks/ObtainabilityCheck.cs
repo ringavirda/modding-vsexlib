@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
+using ExpandedLib.Definitions;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.Util;
@@ -33,18 +35,27 @@ public static class ObtainabilityCheck {
   /// <returns>The check's <see cref="CheckResult"/>, named <c>Obtainability</c>, one error per
   /// distinct code nothing makes, naming where it is asked for, and one per
   /// <see cref="ExlibChecks.Produces"/> or <see cref="ExlibChecks.Gathered"/> declaration of
-  /// <paramref name="domain"/> that matches no loaded block or item; no errors when none.</returns>
+  /// <paramref name="domain"/> that matches no loaded block or item; no errors when none. A declaration
+  /// naming only codes the shipped release withholds is not reported.</returns>
   public static CheckResult Run(ILoadedGame game, string domain) {
     CollectibleObject[] loaded = [.. game.Collectibles];
     var made = new Made(loaded, game.RecipeOutputs);
     var errors = new List<string>();
     foreach (ExlibChecks.Declaration declared in ExlibChecks.Produced())
-      if (!made.Declare(loaded, declared.Code) && declared.Domain == domain)
+      if (
+        !made.Declare(loaded, declared.Code)
+        && declared.Domain == domain
+        && !ExDefinitions.NamesOnlyWithheld(declared.Code)
+      )
         errors.Add(
           $"{declared.Code} (made by {declared.Source}): matches no loaded block or item"
         );
     foreach (ExlibChecks.Gather gathered in ExlibChecks.GatheredDeclared())
-      if (!made.Declare(loaded, gathered.Pattern) && gathered.Domain == domain)
+      if (
+        !made.Declare(loaded, gathered.Pattern)
+        && gathered.Domain == domain
+        && !ExDefinitions.NamesOnlyWithheld(gathered.Pattern)
+      )
         errors.Add(
           $"{gathered.Pattern} (gathered: {gathered.How}): matches no loaded block or item"
         );
@@ -234,14 +245,16 @@ public static class ObtainabilityCheck {
         _codes[block].Add(code.ToString());
     }
 
-    // A single * narrowed by allowed states matches exactly those states' codes; the allowed
-    // states of a code with several are not read.
+    // @( starts a regex over the whole code, domain included. A single * narrowed by allowed
+    // states matches exactly those states' codes; a code with several is not read.
     internal bool Makes(
       bool isBlock,
       string code,
       string[]? allowed,
       string[]? skipped
     ) {
+      if (code.StartsWith("@(", StringComparison.Ordinal))
+        return MakesAnyOf(isBlock, code);
       if (allowed != null && code.Count(c => c == '*') == 1)
         return allowed
           .Where(s => skipped?.Contains(s) != true)
@@ -262,6 +275,22 @@ public static class ObtainabilityCheck {
           WildcardUtil.Match(target, c)
           && (skipped == null || !WildcardUtil.Match(target, c, skipped))
         );
+    }
+
+    private bool MakesAnyOf(bool isBlock, string code) {
+      string body = code.EndsWith(')') ? code[2..^1] : code[2..];
+      Regex whole;
+      try {
+        whole = new Regex($"^(?:{body})$", RegexOptions.CultureInvariant);
+      } catch (ArgumentException) {
+        return false;
+      }
+      if (_codes[isBlock].Any(c => whole.IsMatch(c)))
+        return true;
+      var alternatives = body.Split('|')
+        .Select(a => Regex.Unescape(a).Replace(".*", "*"))
+        .ToHashSet(StringComparer.Ordinal);
+      return _patterns[isBlock].Any(p => alternatives.Contains(p.ToString()));
     }
 
     private static readonly char[] Wild = ['*', '@', '{'];

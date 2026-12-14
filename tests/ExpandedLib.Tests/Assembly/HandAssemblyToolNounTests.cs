@@ -66,6 +66,32 @@ public class HandAssemblyToolNounTests : IDisposable {
     return svc;
   }
 
+  // Fails when a key refusal has no sentence in a shipped language.
+  [Theory]
+  [InlineData("en", HandAssemblyServer.Keyed, "That joint is already keyed.")]
+  [InlineData("ru", HandAssemblyServer.Keyed, "Этот стык уже скреплён.")]
+  [InlineData("uk", HandAssemblyServer.Keyed, "Цей стик уже скріплено.")]
+  [InlineData("en", HandAssemblyServer.NoJoint, "No joint to key there.")]
+  [InlineData(
+    "ru",
+    HandAssemblyServer.NoJoint,
+    "Здесь нет стыка, чтобы скрепить."
+  )]
+  [InlineData(
+    "uk",
+    HandAssemblyServer.NoJoint,
+    "Тут немає стику, щоб скріпити."
+  )]
+  public void KeyRefusals_ReadInEveryShippedLanguage(
+    string locale,
+    string code,
+    string sentence
+  ) {
+    UseShippedLang(locale);
+
+    Assert.Equal(sentence, HandAssemblyServer.Line(locale, code));
+  }
+
   // Fails when the noun is the name of the first matching item, a metal and all.
   [Theory]
   [InlineData("en", "Needs a wrench in the off hand.")]
@@ -84,6 +110,22 @@ public class HandAssemblyToolNounTests : IDisposable {
     Assert.Equal(
       sentence,
       HandAssemblyServer.Line(locale, result.Code, result.Args)
+    );
+  }
+
+  // Fails when the crowbar has no entry in a shipped lang, so its refusal names the first matching item.
+  [Theory]
+  [InlineData("en", "crowbar")]
+  [InlineData("ru", "монтировка")]
+  [InlineData("uk", "лом")]
+  public void ToolNoun_CrowbarPatternReadsCrowbar(string locale, string noun) {
+    UseShippedLang(locale);
+    var scene = Scene.Standing(["ns"]);
+    scene.World.RegisterItem("game:crowbar-iron");
+
+    Assert.Equal(
+      noun,
+      HandAssemblyServer.ToolNoun(scene.World.World, "game:crowbar-*", locale)
     );
   }
 

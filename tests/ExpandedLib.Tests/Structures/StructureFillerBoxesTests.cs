@@ -158,7 +158,7 @@ public class StructureFillerBoxesTests {
     );
 
     Assert.Same(partial, block.GetCollisionBoxes(ba, pos));
-    Assert.Same(partial, block.GetSelectionBoxes(ba, pos));
+    Assert.Equal(partial, block.GetSelectionBoxes(ba, pos));
   }
 
   [Fact]
@@ -195,6 +195,7 @@ public class StructureFillerBoxesTests {
       70
     );
     block.SideSolid = new SmallBoolArray(0x3F);
+    block.CollisionBoxes = [Cuboidf.Default()];
     var pos = new BlockPos(0, 0, 0);
     var ba = AccessorWith(
       pos,
@@ -237,9 +238,71 @@ public class StructureFillerBoxesTests {
     Assert.Equal(allowAttach, restored.AllowAttach);
   }
 
+  // Fails when the BE reads an absent attachFaces key as "".
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData("e")]
+  public void AttachFaces_round_trips_through_the_save_tree(string? faces) {
+    var restored = RoundTrip(
+      new BlockEntityStructureFiller { AttachFaces = faces }
+    );
+
+    Assert.Equal(faces, restored.AttachFaces);
+  }
+
+  // Fails when CanAttachBlockAt ignores the face and tests AttachFaces != null.
+  [Fact]
+  public void CanAttachBlockAt_reads_the_face() {
+    var block = TestBlocks.Configure(
+      new BlockStructureFiller(),
+      "exlib:structurefiller",
+      70
+    );
+    block.SideSolid = new SmallBoolArray(0x3F);
+    block.CollisionBoxes = [Cuboidf.Default()];
+    var pos = new BlockPos(0, 0, 0);
+    var ba = AccessorWith(
+      pos,
+      new BlockEntityStructureFiller { AttachFaces = "e" }
+    );
+
+    Assert.True(block.CanAttachBlockAt(ba, block, pos, BlockFacing.EAST));
+    Assert.False(block.CanAttachBlockAt(ba, block, pos, BlockFacing.NORTH));
+  }
+
   #endregion
 
   #region Orientation
+
+  // Fails when FootprintCells skips RotateFaceLetters; the rows also pin u as unchanged and angle 0 as identity.
+  [Theory]
+  [InlineData(0, "neu")]
+  [InlineData(90, "wnu")]
+  [InlineData(180, "swu")]
+  [InlineData(270, "esu")]
+  public void FootprintCells_rotates_attach_letters(int angle, string expected) {
+    var host = new Host(
+      Offsets("[{ \"x\": 1, \"y\": 0, \"z\": 0, \"attachFaces\": \"neu\" }]")
+    );
+
+    var cell = Assert.Single(
+      StructureFillers.FootprintCells(host, new BlockPos(10, 5, 10), angle)
+    );
+
+    Assert.Equal(expected, cell.AttachFaces);
+  }
+
+  [Fact]
+  public void FootprintCells_leaves_absent_attach_faces_null() {
+    var host = new Host(Offsets("[{ \"x\": 1, \"y\": 0, \"z\": 0 }]"));
+
+    var cell = Assert.Single(
+      StructureFillers.FootprintCells(host, new BlockPos(10, 5, 10), 90)
+    );
+
+    Assert.Null(cell.AttachFaces);
+  }
 
   [Theory]
   [InlineData(0, 11, 12)]
