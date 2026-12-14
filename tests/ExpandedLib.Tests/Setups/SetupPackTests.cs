@@ -131,6 +131,27 @@ public class SetupPackTests
     Assert.Equal(2, pack.Held("game:hoopedbrick-x"));
   }
 
+  const string BrickAnyOf =
+    "@(game:burnedbrick-fire|game:refractorybrick-fired-tier.*)";
+
+  // Fails when an any-of stage code finds no gathered brick of the set.
+  [Fact]
+  public void AnyOfCodeDrawsAKeyOfTheSet()
+  {
+    SetupPack pack = Gathered("{ \"game:refractorybrick-fired-tier2\": 8 }");
+    pack.Draw(BrickAnyOf, 8);
+    Assert.Equal(0, pack.Held("game:refractorybrick-fired-tier2"));
+  }
+
+  // Fails when an any-of stage code is paid by a key outside its set.
+  [Fact]
+  public void AnyOfCodeRefusesAKeyOutsideTheSet()
+  {
+    SetupPack pack = Gathered("{ \"game:brick-fired\": 8 }");
+    Assert.Throws<InvalidOperationException>(() => pack.Draw(BrickAnyOf, 8));
+    Assert.Equal(8, pack.Held("game:brick-fired"));
+  }
+
   // Fails when a plain * pattern matches no concrete key.
   [Fact]
   public void GlobPatternDrawsAConcreteKey()
