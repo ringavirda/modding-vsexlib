@@ -15,7 +15,7 @@ public class MachineKindLoaderTests {
     {
       "schema": 1,
       "kinds": [
-        { "code": "test:lathe", "ratedSpeed": 4, "standing": 2.5, "fixture": true,
+        { "code": "test:lathe", "ratedSpeed": 4, "standing": 2.5,
           "anchors": { "chuck": { "origin": [1, 2, 3], "rotation": [0, 90, 0], "scale": 0.5 } },
           "steps": {
             "turn": { "motion": "rotary", "power": 360, "tooling": "cutter", "anchor": "chuck",
@@ -107,6 +107,76 @@ public class MachineKindLoaderTests {
     Assert.Contains("'nowhere'", Assert.Single(errors));
   }
 
+  private const string Carried = """
+    { "schema": 1, "kinds": [ { "code": "test:m", "ratedSpeed": 4,
+      "anchors": { "centres": { "origin": [1, 2, 3], "rotation": [0, 0, 90] } },
+      "mounts": {
+        "test:rod": { "anchor": "centres", "carrier": "test:lathe/carrier-m" },
+        "test:bar": "centres",
+        "test:ghost": { "anchor": "nowhere", "carrier": "test:lathe/carrier-m" }
+      },
+      "steps": { "turn": { "motion": "rotary", "power": 1, "tooling": "cutter" } } } ] }
+    """;
+
+  // Fails when the parser ignores "carrier" in the object form, or the string form gains one.
+  [Fact]
+  public void A_mount_object_carries_its_carrier_and_a_string_mount_has_none() {
+    var registry = new MachineKindRegistry();
+    var files = new[] { ("test:config/machinekinds/f.json", Carried) };
+
+    MachineKindLoader.Load(files, registry);
+
+    registry.TryGet("test:m", out MachineKind? kind);
+    Assert.Equal(
+      [
+        new MachineMount("test:rod", "centres", "test:lathe/carrier-m"),
+        new MachineMount("test:bar", "centres"),
+      ],
+      kind!.Mounts
+    );
+    Assert.Null(kind.Mounts[1].Carrier);
+  }
+
+  private const string Boxed = """
+    { "schema": 1, "kinds": [ { "code": "test:m", "ratedSpeed": 4, "pieceControl": "chuck",
+      "anchors": { "centres": { "origin": [1, 2, 3], "rotation": [0, 0, 90] } },
+      "mounts": {
+        "test:rod": { "anchor": "centres", "box": [0, 1, 2, 3, 4, 5] },
+        "test:bad": { "anchor": "centres", "box": [0, 1, 2] },
+        "test:bar": "centres"
+      },
+      "steps": { "turn": { "motion": "rotary", "power": 1, "tooling": "cutter" } } } ] }
+    """;
+
+  // Fails when the parser drops "pieceControl" or a mount's "box", keeps a malformed box, or hides it without a note.
+  [Fact]
+  public void A_kind_reads_its_piece_control_and_a_mount_its_box() {
+    var registry = new MachineKindRegistry();
+    var files = new[] { ("test:config/machinekinds/f.json", Boxed) };
+
+    var errors = MachineKindLoader.Load(files, registry);
+
+    registry.TryGet("test:m", out MachineKind? kind);
+    Assert.Equal("chuck", kind!.PieceControl);
+    Assert.Equal(new Cuboidf(0f, 1f, 2f, 3f, 4f, 5f), kind.Mounts[0].Box);
+    Assert.Null(kind.Mounts[1].Box);
+    Assert.Null(kind.Mounts[2].Box);
+    Assert.Contains("box", Assert.Single(errors));
+  }
+
+  // Fails when an object mount naming an undeclared anchor is kept, or dropped without a note.
+  [Fact]
+  public void A_mount_object_naming_no_anchor_is_logged_and_dropped() {
+    var registry = new MachineKindRegistry();
+    var files = new[] { ("test:config/machinekinds/f.json", Carried) };
+
+    var errors = MachineKindLoader.Load(files, registry);
+
+    registry.TryGet("test:m", out MachineKind? kind);
+    Assert.DoesNotContain(kind!.Mounts, m => m.Item == "test:ghost");
+    Assert.Contains("'nowhere'", Assert.Single(errors));
+  }
+
   // Fails when two kinds that differ only in mounts compare the same.
   [Fact]
   public void Kinds_that_differ_only_in_mounts_are_not_the_same_kind() {
@@ -184,7 +254,6 @@ public class MachineKindLoaderTests {
 
     Assert.Equal(4f, kind!.RatedSpeed);
     Assert.Equal(2.5f, kind.StandingNm);
-    Assert.True(kind.Fixture);
     MachineKindStep turn = kind.StepOf("turn")!;
     Assert.Equal(CutMotion.Rotary, turn.Motion);
     Assert.Equal(360f, turn.Power);
@@ -273,7 +342,7 @@ public class MachineKindLoaderTests {
     MachineKindRegistry registry = Registry(Lathe);
     var other = new MachineKindSet(
       1,
-      [new MachineKind("test:lathe", 9f, 0f, false, [], [])]
+      [new MachineKind("test:lathe", 9f, 0f, [], [])]
     );
 
     Assert.Contains("test:lathe", Assert.Single(registry.Contribute(other)));
