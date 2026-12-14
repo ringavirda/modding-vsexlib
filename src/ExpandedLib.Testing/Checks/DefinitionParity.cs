@@ -7,7 +7,7 @@ namespace ExpandedLib.Testing;
 /// <summary>
 /// Semantic comparison of an authored <c>ExBlockDef</c>'s emitted JSON against the hand-written
 /// blocktype JSON it replaces. Integers and floats compare type-agnostically, a float at float precision; <c>multiblockStructure</c> and
-/// <c>fillerOffsets</c> compare as unordered cell sets.
+/// <c>fillerOffsets</c> compare as unordered cell sets, a filler cell with every key it carries.
 /// </summary>
 public static class DefinitionParity {
   /// <summary>True when <paramref name="actual"/> is semantically the same blocktype as
@@ -78,39 +78,26 @@ public static class DefinitionParity {
     };
   }
 
-  // A fillerOffsets array reduces to its cells sorted, with allowAttach made explicit and
-  // behaviors normalized. Behaviors keep their array order; their object keys do not.
+  // Cells sorted and compared whole: allowAttach made explicit, attachFaces letters in any order, behaviors
+  // keep their array order; box, control and door keys compare as written.
   private static JToken CanonicalCells(JArray cells) {
     var canon = cells
-      .Select(c =>
-        (
-          X: (int)c["x"]!,
-          Y: (int)c["y"]!,
-          Z: (int)c["z"]!,
-          Attach: (bool?)c["allowAttach"] ?? false,
-          Faces: (string?)c["attachFaces"],
-          Behaviors: c["behaviors"] is JArray b
-            ? Normalize(null, b)
-            : new JArray()
-        )
-      )
+      .Select(c => {
+        var cell = (JObject)Normalize(null, c);
+        cell["allowAttach"] = (bool?)c["allowAttach"] ?? false;
+        cell["attachFaces"] = (string?)c["attachFaces"] is { } faces
+          ? new string([.. faces.Order()])
+          : null;
+        cell["behaviors"] ??= new JArray();
+        return (X: (int)c["x"]!, Y: (int)c["y"]!, Z: (int)c["z"]!, Cell: cell);
+      })
       .OrderBy(c => c.X)
       .ThenBy(c => c.Y)
       .ThenBy(c => c.Z);
 
     var arr = new JArray();
     foreach (var c in canon)
-      arr.Add(
-        new JObject {
-          ["x"] = c.X,
-          ["y"] = c.Y,
-          ["z"] = c.Z,
-          ["allowAttach"] = c.Attach,
-          ["attachFaces"] =
-            c.Faces == null ? null : new string([.. c.Faces.Order()]),
-          ["behaviors"] = c.Behaviors,
-        }
-      );
+      arr.Add(c.Cell);
     return arr;
   }
 }
