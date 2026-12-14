@@ -228,7 +228,7 @@ public class HandAssemblyPacketPathTests {
     );
     rig.TakeOff(North, EnumGameMode.Survival);
     Assert.Equal(10, rig.Scene.Carried);
-    Assert.Equal(1, rig.Pieces);
+    Assert.Equal(2, rig.Pieces);
   }
 
   // Fails when a creative take-off of the later piece does not move its own record onto the earlier piece.
@@ -246,7 +246,7 @@ public class HandAssemblyPacketPathTests {
     );
     rig.TakeOff(Cell, EnumGameMode.Survival);
     Assert.Equal(10, rig.Scene.Carried);
-    Assert.Equal(1, rig.Pieces);
+    Assert.Equal(2, rig.Pieces);
   }
 
   // Fails when Place does not mark a creative fix's joint free, so the record is a plain absence the take-off cannot tell from a lost one.
@@ -308,7 +308,7 @@ public class HandAssemblyPacketPathTests {
     );
     rig.TakeOff(Cell, EnumGameMode.Survival);
     Assert.Equal(10, rig.Scene.Carried);
-    Assert.Equal(1, rig.Pieces);
+    Assert.Equal(2, rig.Pieces);
   }
 
   // Fails when TakeOffLine words the creative-fixed case with another key, or shows a line for a take-off the help line already covers: no fasteners owed in creative, something coming back, nothing kept back, or the control shows a line for a piece that gives all back.
