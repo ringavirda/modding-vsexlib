@@ -292,7 +292,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
       _lastSyncMedium = newMedium;
       _lastSyncFlow = newFlow;
       _lastSyncPressure = newPressure;
-      MarkDirty(true);
+      MarkDirty();
     }
   }
 
