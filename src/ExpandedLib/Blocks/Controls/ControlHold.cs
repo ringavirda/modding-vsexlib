@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -6,6 +7,7 @@ namespace ExpandedLib.Blocks;
 
 /// <summary>Keeps a held click on a tracked control on that control while its box moves. Before 1.22, where
 /// boxes carry no id, <c>Keeps</c> is true and <c>Relatch</c> false.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class ControlHold {
   /// <summary>How far, in voxels (1/16 block) on each face, a click may lie outside a tracked control's box
   /// at the server's pose and still count. Covers the frames the box moves between the client's last sync and

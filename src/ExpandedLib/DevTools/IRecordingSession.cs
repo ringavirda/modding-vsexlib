@@ -1,4 +1,5 @@
 #if GAME_GE_1_22
+using System.ComponentModel;
 using System;
 using System.Collections.Generic;
 using Vintagestory.API.MathTools;
@@ -8,6 +9,7 @@ namespace ExpandedLib.DevTools;
 
 /// <summary>One provider's part in one recording half. Every member runs on the main thread. A member that throws
 /// is logged once, the session is disposed and no member of it is called again for that half.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IRecordingSession : IDisposable
 {
   /// <summary>Called on each pass of the half's 100 ms listener while the recording is open, before the half
