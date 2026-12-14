@@ -159,6 +159,20 @@ public class HandFitCellTests
     Assert.False(scene.Post.Fitted);
   }
 
+  // Fails when the arguments a target appends to its failure code stay in the code (mutant: FitRefusal passes the failure whole).
+  [Fact]
+  public void Fit_RefusedWithTheArgumentsTheTargetAppended()
+  {
+    var scene = CellScene.Standing();
+    scene.Post.FitFailure = "testrefused|stone|2";
+
+    AssemblyResult? refusal = scene.Fit();
+
+    Assert.Equal("testrefused", refusal!.Code);
+    Assert.Equal(["stone", "2"], refusal.Args);
+    Assert.False(scene.Post.Fitted);
+  }
+
   #endregion
 
   #region Take-off
@@ -261,6 +275,34 @@ public class HandFitCellTests
     );
   }
 
+  // Fails when the fit ghost is not read, its refusal reads as short, or the drawn parts are left out.
+  [Fact]
+  public void Drawn_ReadsTheRefusedCellFitWithItsPartAndMeshes()
+  {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused";
+    HandAssemblyControl control = scene.Control(out _, out _);
+    control.Refresh(scene.World.World, scene.Player.Player, scene.Aim);
+
+    JObject drawn = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      scene.Post.Meshes,
+      scene.Shaft.Code
+    )!;
+
+    Assert.Equal("fit", (string?)drawn["projection"]);
+    Assert.Equal("refused", (string?)drawn["state"]);
+    Assert.NotNull(drawn["line"]);
+    Assert.Equal("test:post", (string?)drawn["code"]);
+    Assert.Equal("test:shaft", (string?)drawn["part"]);
+    Assert.Equal(
+      [1.0, 0, 0],
+      drawn["parts"]![0]!["place"]!.Select(v => (double)v)
+    );
+  }
+
   // Fails when Press sends the cell fit while FitRefusal is set.
   [Fact]
   public void A_press_on_a_refused_cell_fit_shows_the_code_and_sends_nothing()
@@ -278,6 +320,22 @@ public class HandFitCellTests
 
     Assert.Equal(["testrefused"], refusals);
     Assert.Empty(channel.Sent);
+  }
+
+  // Fails when the ghost's refusal shows the code with its appended arguments still in it (mutant: Press passes FitRefusal whole).
+  [Fact]
+  public void A_press_on_a_refused_fit_shows_the_code_without_its_arguments()
+  {
+    var scene = CellScene.Standing();
+    scene.Post.RefusedCode = "testrefused|stone";
+    HandAssemblyControl control = scene.Control(
+      out HandAssemblyControlTests.SentPackets channel,
+      out List<string> refusals
+    );
+
+    control.Press(scene.World.World, scene.Player.Player, scene.Aim, true);
+
+    Assert.Equal(["testrefused"], refusals);
   }
 
   // Keeps today's drop of a null plan; no mutation of its own beyond the aim-keeping test's.
@@ -471,6 +529,7 @@ public class HandFitCellTests
     public int CompanionCount = 2;
     public string? RemovalTool;
     public string? RefusedCode;
+    public string? FitFailure;
     public bool PlansNothing;
     public HandFitPoint? PlannedAt;
     public System.Func<HandFitPoint, float[]?>? FrameAt;
@@ -517,6 +576,11 @@ public class HandFitCellTests
       ref string failureCode
     )
     {
+      if (FitFailure != null)
+      {
+        failureCode = FitFailure;
+        return false;
+      }
       Fitted = true;
       held.TakeOut(1);
       held.MarkDirty();

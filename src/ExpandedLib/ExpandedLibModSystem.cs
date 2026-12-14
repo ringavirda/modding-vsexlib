@@ -34,6 +34,11 @@ public class ExpandedLibModSystem : ModSystem {
   }
 
   public override void Start(ICoreAPI api) {
+#if GAME_GE_1_22
+    DevTools.PlayRecorderModSystem.Allowed = () =>
+      ExlibValues.AllowPlayRecorder;
+#endif
+
     // Registers [BlockRegister]/[BlockEntityRegister]/[BlockBehaviorRegister] classes under the exlib domain.
     EntityRegistry.RegisterAll(api, Mod, GetType().Assembly);
 
@@ -54,6 +59,13 @@ public class ExpandedLibModSystem : ModSystem {
     );
 #endif
 
+    ProcessText.Shared.Register(new ProcessJobTextSource());
+    ProcessText.Shared.Register(new ConstructionTextSource());
+#if GAME_GE_1_22
+    ProcessText.Shared.Register(new CraftSequenceTextSource());
+    ProcessText.Shared.Register(new RecipeDiagramTextSource());
+#endif
+
     if (api is ICoreServerAPI sapi)
       NoSnowCells.Attach(sapi);
   }
@@ -63,6 +75,7 @@ public class ExpandedLibModSystem : ModSystem {
   /// own server's (<see cref="ExWorldState.ResetsOnLoad"/>). A server notes the recipes its registries hold
   /// before any mod's <c>StartServerSide</c> removes one. Either side then fills the item views of dependent mods.</summary>
   public override void AssetsFinalize(ICoreAPI api) {
+    Blocks.PlacedDescriptionPatch.Resolve(api.ModLoader);
     if (api.Side == EnumAppSide.Server)
       Checks.AssetCheckSource.NoteHeldRecipes(api);
     if (ExWorldState.ResetsOnLoad(api))
@@ -74,6 +87,9 @@ public class ExpandedLibModSystem : ModSystem {
         Machines.RecipeDiagram.HideStationRecipes(api.World)
       );
 #endif
+    if (ExWorldState.ResetsOnLoad(api))
+      ProcessText.Shared.Build(api.World);
+    ProcessTextInfo.Attach(api, ProcessText.Shared);
     Assembling.CollectibleBehaviorCapHelp.Attach(api);
     ItemViewsPass.Run(api);
   }
@@ -99,6 +115,10 @@ public class ExpandedLibModSystem : ModSystem {
 
   public override void StartClientSide(ICoreClientAPI api) {
     try {
+#if GAME_GE_1_22
+      Recording.ExlibRecordingParts.Register(api);
+#endif
+
       // The library's own display preferences (metric/imperial unit system).
       PreferenceRegistry.RegisterAll(api, Mod, GetType().Assembly);
 
@@ -122,6 +142,10 @@ public class ExpandedLibModSystem : ModSystem {
 
   public override void StartServerSide(ICoreServerAPI api) {
     try {
+#if GAME_GE_1_22
+      Recording.ExlibRecordingParts.Register(api);
+#endif
+
       // The server-side counterpart: the universal exmod root, plus the /exmod recipes <mod> <level> switch.
       CommandRegistry.RegisterAll(api, Mod, GetType().Assembly);
 

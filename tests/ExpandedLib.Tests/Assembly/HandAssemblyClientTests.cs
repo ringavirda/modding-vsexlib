@@ -1,10 +1,13 @@
 using System;
 using System.Linq;
 using ExpandedLib.Assembling;
+using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -63,6 +66,18 @@ public class HandAssemblyClientTests {
   }
 
   #endregion
+
+  // Fails when a packed code is looked up whole, so the line is keyed on the code with its arguments in it.
+  [Fact]
+  public void A_packed_failure_code_is_split_into_its_key_and_arguments() {
+    (string key, object[] args) = HandAssemblyClient.Failure(
+      "iiex-shaft-supports|1|2",
+      ["x"]
+    );
+
+    Assert.Equal("iiex-shaft-supports", key);
+    Assert.Equal(["1", "2", "x"], args);
+  }
 
   #region Stepping
 
@@ -199,6 +214,63 @@ public class HandAssemblyClientTests {
     );
 
     Assert.True(x > z, $"x extent {x}, z extent {z}");
+  }
+
+  private static string Cube(string name, int x) =>
+    "{\"name\":\""
+    + name
+    + "\",\"from\":["
+    + x
+    + ",0,0],\"to\":["
+    + (x + 2)
+    + ",2,2],"
+    + "\"faces\":{\"north\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]},"
+    + "\"up\":{\"texture\":\"#all\",\"uv\":[0,0,2,2]}}}";
+
+  private static (ITesselatorAPI, Block) Staged()
+  {
+    ITesselatorAPI tesselator = DrawTesselator.OfShapeJson(
+      "{\"textures\":{\"all\":\"t:block/x\"},\"elements\":["
+        + Cube("frame", 0)
+        + ","
+        + Cube("hat", 8)
+        + "]}"
+    );
+    var block = new Block
+    {
+      Code = new AssetLocation("t:staged-north"),
+      Shape = new CompositeShape
+      {
+        Base = new AssetLocation("t:block/staged"),
+        SelectiveElements = ["frame/*"],
+      },
+      BlockEntityBehaviors =
+      [
+        new BlockEntityBehaviorType
+        {
+          Name = nameof(ExRightClickConstructable),
+          properties = new JsonObject(
+            JToken.Parse(
+              "{\"stages\":[{\"addElements\":[\"frame\"]},{\"addElements\":[\"hat\"]}]}"
+            )
+          ),
+        },
+      ],
+    };
+    return (tesselator, block);
+  }
+
+  // Fails when the ghost of a staged block tessellates the block's own shape, the first stage's elements.
+  [Fact]
+  public void GhostMesh_OfAStagedBlockDrawsEveryStage()
+  {
+    (ITesselatorAPI tesselator, Block block) = Staged();
+
+    MeshData ghost = HandAssemblyClient.GhostMesh(tesselator, block);
+    tesselator.TesselateBlock(block, out MeshData first);
+
+    Assert.Equal(8, first.VerticesCount);
+    Assert.Equal(16, ghost.VerticesCount);
   }
 #endif
 
@@ -395,4 +467,32 @@ public class HandAssemblyClientTests {
     Assert.Equal(-1.5, m[1] * 0.5 + m[5] * 0.5 + m[9] * 1 + m[13], 4);
     Assert.Equal(6, m[2] * 0.5 + m[6] * 0.5 + m[10] * 1 + m[14], 4);
   }
+
+  #region The other lines
+
+  // Fails when OtherLine returns the first source's value unskipped, so a source without a line hides the next.
+  [Fact]
+  public void Hud_OtherLineIsTheFirstSourceWithALine() {
+    var system = new HandAssemblyModSystem();
+    Assert.Null(system.OtherLine());
+
+    system.AddLine(() => null);
+    system.AddLine(() => "a");
+    system.AddLine(() => "b");
+
+    Assert.Equal("a", system.OtherLine());
+  }
+
+  // Fails when RemoveLine does nothing, so a removed source still shows its line.
+  [Fact]
+  public void Hud_RemovedSourceShowsNoLine() {
+    var system = new HandAssemblyModSystem();
+    Func<string?> source = () => "a";
+    system.AddLine(source);
+    system.RemoveLine(source);
+
+    Assert.Null(system.OtherLine());
+  }
+
+  #endregion
 }

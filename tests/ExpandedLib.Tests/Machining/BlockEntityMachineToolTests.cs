@@ -1,9 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using System.Text;
 using ExpandedLib.Catalogues;
+using ExpandedLib.Definitions;
 using ExpandedLib.Industry.Machining;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -25,7 +29,6 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     "test:lathe",
     10f,
     5f,
-    false,
     [],
     [new MachineKindStep("turn", CutMotion.Rotary, 822f, "cutter", null, null)],
     MachineFeed.Self
@@ -36,16 +39,13 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Feed = MachineFeed.Held,
   };
 
-  private static readonly MachineKind FixtureLathe = Lathe with {
-    Code = "test:fixturelathe",
-    Fixture = true,
-  };
-
   private class Host : BlockEntityMachineTool {
     public MachineKind? KindIs = Lathe;
     public MpRunReading Drive = new(10f, 1000f);
     public bool OnRun;
+    public bool Gate = true;
     public readonly List<bool> Dirtied = [];
+    public readonly List<string?> Done = [];
     public readonly MachiningJobRegistry JobSet = new();
     public readonly MachineKindRegistry KindSet = new();
     public readonly CuttingMaterialRegistry MaterialSet =
@@ -58,6 +58,13 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     protected override CuttingMaterialRegistry Materials => MaterialSet;
 
     protected override MachineKindRegistry Kinds => KindSet;
+
+    protected override bool BeforeCut(float dt) => Gate;
+
+    protected override void OnJobDone(MachiningJob job) =>
+      Done.Add(
+        $"{job.Output}@{Inventory[WorkSlot].Itemstack?.Collectible.Code}"
+      );
 
     protected override MpRunReading ReadDrive() =>
       OnRun ? base.ReadDrive() : Drive;
@@ -80,6 +87,10 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     public float DriveTorque(float speed) => 1000f * (1f - speed / 20f);
 
     public float DriveSlope(float speed) => -50f;
+  }
+
+  private sealed class OffCellHost(BlockPos drive) : Host {
+    protected override BlockPos DriveCell => drive;
   }
 
   private readonly TestWorld _w = new();
@@ -269,6 +280,50 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.True(host.Dirtied.Contains(true), "tick sees the swap");
   }
 
+  // Fails when a change to the tool slot is not sent to the client.
+  [Fact]
+  public void A_tool_slot_change_syncs_to_the_client() {
+    Host host = Machine(tool: false);
+    host.Dirtied.Clear();
+
+    host.Inventory[BlockEntityMachineTool.ToolSlot].Itemstack = new ItemStack(
+      _cutter
+    );
+    host.Inventory[BlockEntityMachineTool.ToolSlot].MarkDirty();
+
+    Assert.Contains(true, host.Dirtied);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+    Host twin = Machine(tool: false);
+    twin.FromTreeAttributes(tree, _w.World);
+    Assert.False(twin.Inventory[BlockEntityMachineTool.ToolSlot].Empty);
+  }
+
+  // Fails when taking the chips is not sent to the client.
+  [Fact]
+  public void Taking_chips_syncs_to_the_client() {
+    Host host = Machine();
+    host.Inventory[BlockEntityMachineTool.ChipsSlot].Itemstack = new ItemStack(
+      _chips,
+      4
+    );
+    host.Dirtied.Clear();
+
+    host.Inventory[BlockEntityMachineTool.ChipsSlot].Itemstack = null;
+    host.Inventory[BlockEntityMachineTool.ChipsSlot].MarkDirty();
+
+    Assert.Contains(true, host.Dirtied);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+    Host twin = Machine();
+    twin.Inventory[BlockEntityMachineTool.ChipsSlot].Itemstack = new ItemStack(
+      _chips,
+      4
+    );
+    twin.FromTreeAttributes(tree, _w.World);
+    Assert.True(twin.Inventory[BlockEntityMachineTool.ChipsSlot].Empty);
+  }
+
   private double OneSecond => 24660d / Joules;
 
   // Fails when the cut tick ignores the holds: a lapsed hold goes on cutting.
@@ -386,6 +441,23 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.False(host.IsCutting);
   }
 
+  // Fails when OnCutTick does not call BeforeCut: a refused tick still credits and IsCutting stays true.
+  [Fact]
+  public void A_refused_tick_credits_nothing_and_does_not_cut() {
+    Host host = Machine(HeldLathe);
+    host.Hold("a");
+    Second();
+    Assert.True(host.IsCutting);
+    double credited = host.Progress;
+
+    host.Gate = false;
+    host.Hold("a");
+    Second();
+    Assert.Equal(credited, host.Progress);
+    Assert.False(host.IsCutting);
+    Assert.True(host.IsRunning);
+  }
+
   // Fails when a self kind needs a hold, or a hold engages it.
   [Fact]
   public void A_self_kind_still_starts_and_stops() {
@@ -419,7 +491,7 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
   }
 
   [Fact]
-  public void A_piece_with_no_job_runs_idle_and_names_where_it_is_worked() {
+  public void A_piece_with_no_job_runs_idle_and_says_no_job_here() {
     Host host = Machine(piece: "test:other");
     host.KindSet.Contribute(MachineKindSet(Lathe));
     var borer = Lathe with {
@@ -436,36 +508,10 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
 
     Second(2);
 
-    Assert.Equal(
-      ["exlib:machine-step-bore (test:machine-kind-borer)"],
-      host.WorkedAt("test:other")
-    );
     Assert.Equal(0d, host.Progress);
     Assert.Equal("test:other", Piece(host));
-    Assert.Contains("machine-tool-info-elsewhere", host.InfoLine());
+    Assert.Contains("machine-tool-info-nojob", host.InfoLine());
     Assert.Equal(0f, host.LoadTorque(5f));
-  }
-
-  // Fails when block info names a machine the job's machines list excludes.
-  [Fact]
-  public void Block_info_names_only_the_machines_that_take_the_job() {
-    MachiningJob limited = MachiningTestData.Job(
-      "turn",
-      "test:other",
-      "test:turned"
-    ) with {
-      Machines = ["test:planer"],
-    };
-    Host host = Machine(piece: "test:other", jobs: limited);
-    host.KindSet.Contribute(MachineKindSet(Lathe));
-    host.KindSet.Contribute(
-      MachineKindSet(Lathe with { Code = "test:planer" })
-    );
-
-    Assert.Equal(
-      ["exlib:machine-step-turn (test:machine-kind-planer)"],
-      host.WorkedAt("test:other")
-    );
   }
 
   // Fails when a job that never resolved still finishes, or loads the shaft, on a tick that costs nothing.
@@ -500,50 +546,40 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Equal(0d, host.Progress);
   }
 
-  // Fails when a fixture slot change does not reach the progress reset, so a schematic swapped mid-cut keeps the joules.
+  // Fails when a piece the machine made reads as one it will not take.
   [Fact]
-  public void A_schematic_swapped_mid_cut_starts_over() {
-    Host host = Machine(
-      FixtureLathe,
-      jobs:
-      [
-        Job(fixture: "test:fixture"),
-        Job(output: "test:other", fixture: "test:fixture2"),
-      ]
+  public void A_finished_piece_says_it_is_done_and_a_foreign_one_says_no_job() {
+    Host host = Machine(piece: "test:turned");
+
+    Assert.Contains("machine-tool-info-done", host.InfoLine());
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = new ItemStack(
+      _w.GetItem(new AssetLocation("test:other"))!
     );
-    Lay(host, "test:fixture");
-    host.TryStart();
-    Second(3);
-    host.Stop();
-    Assert.True(host.Progress > 0d);
 
-    Lay(host, "test:fixture2");
-    host.Inventory[BlockEntityMachineTool.FixtureSlot].MarkDirty();
-
-    Assert.Equal(0d, host.Progress);
+    Assert.Contains("machine-tool-info-nojob", host.InfoLine());
   }
 
-  // Fails when progress is keyed on the laid item, so a schematic the job does not name resets a cut that has none.
+  // Fails when the machine writes an info line its block's infoLines do not declare.
   [Fact]
-  public void A_schematic_laid_on_a_fixtureless_job_keeps_the_cut() {
-    Host host = Machine(FixtureLathe);
-    host.TryStart();
-    Second(3);
-    host.Stop();
-    double progress = host.Progress;
-    Assert.True(progress > 0d);
+  public void A_machine_prints_only_the_info_line_its_block_declares() {
+    Block block = TestBlocks.Configure(new Block(), "test:lathedeclared", 9500);
+    Host host = Machine(piece: "test:turned", block: block);
+    Assert.Contains("machine-tool-info-done", host.InfoLine());
 
-    Lay(host, "test:fixture");
-    host.Inventory[BlockEntityMachineTool.FixtureSlot].MarkDirty();
+    block.Attributes = new JsonObject(
+      new JObject {
+        ["infoLines"] = new JArray("exlib:machine-tool-info-cutting"),
+      }
+    );
 
-    Assert.Equal(progress, host.Progress);
+    Assert.Null(host.InfoLine());
   }
 
   [Fact]
   public void A_piece_no_machine_works_says_so() {
     Host host = Machine(piece: "test:other");
 
-    Assert.Empty(host.WorkedAt("test:other"));
     Assert.Contains("machine-tool-info-nojob", host.InfoLine());
   }
 
@@ -780,74 +816,198 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Null(Machine(piece: "").InfoLine());
   }
 
+  // Fails when an empty driven machine names the wrong wants or keeps them once the drive stands (mutants: the tick
+  // skips the empty slot's drive read; WaitsFor ignores the drive, the fitted tool or the feed).
   [Fact]
-  public void A_job_with_a_fixture_cuts_only_with_it_in_place() {
-    Host host = Machine(FixtureLathe, jobs: Job(fixture: "test:fixture"));
-    host.TryStart();
-
+  public void An_empty_machine_on_a_turning_drive_names_what_it_waits_for() {
+    Host bare = Machine(tool: false, piece: "");
+    Host held = Machine(kind: HeldLathe, piece: "");
     Second();
-    Assert.Equal(MachineCutVerdict.NoFixture, host.Verdict);
-    Assert.Equal(0d, host.Progress);
-    Assert.Contains("machine-tool-info-nofixture", host.InfoLine());
-
-    host.Inventory[BlockEntityMachineTool.FixtureSlot].Itemstack =
-      new ItemStack(_w.GetItem(new AssetLocation("test:fixture"))!);
-    Second();
-    Assert.Equal(MachineCutVerdict.Ready, host.Verdict);
-    Assert.True(host.Progress > 0d);
-  }
-
-  private void Lay(Host host, string code) =>
-    host.Inventory[BlockEntityMachineTool.FixtureSlot].Itemstack =
-      new ItemStack(_w.GetItem(new AssetLocation(code))!);
-
-  // Fails when a piece whose jobs all need a fixture falls to no job, or runs under a fixture other than the one laid.
-  [Fact]
-  public void No_laid_fixture_reports_NoFixture() {
-    Host host = Machine(
-      FixtureLathe,
-      jobs:
-      [
-        Job(output: "test:turned", fixture: "test:fixture"),
-        Job(output: "test:other", fixture: "test:spent"),
-      ]
-    );
-    host.TryStart();
-
-    Second();
-    Assert.Equal(MachineCutVerdict.NoFixture, host.Verdict);
-    Assert.Contains("machine-tool-info-nofixture", host.InfoLine());
-
-    Lay(host, "test:chips");
-    Second();
-    Assert.Equal(MachineCutVerdict.NoFixture, host.Verdict);
-    Assert.Equal(0d, host.Progress);
-    Assert.Equal("test:blank", Piece(host));
-
-    Lay(host, "test:spent");
-    Second(8);
-    Assert.Equal("test:other", Piece(host));
-  }
-
-  // Fails when a step with several fixtured jobs on one input is listed once per job.
-  [Fact]
-  public void Worked_at_lists_a_step_once() {
-    Host host = Machine(
-      FixtureLathe,
-      piece: "test:other",
-      jobs:
-      [
-        Job(input: "test:other", fixture: "test:fixture"),
-        Job(input: "test:other", output: "test:spent", fixture: "test:chips"),
-        Job(input: "test:other", output: "test:blank2", fixture: "test:cutter"),
-      ]
-    );
-    host.KindSet.Contribute(MachineKindSet(FixtureLathe));
 
     Assert.Equal(
-      ["exlib:machine-step-turn (test:machine-kind-fixturelathe)"],
-      host.WorkedAt("test:other")
+      ["exlib:machine-tool-wait-piece", "exlib:machine-tool-wait-tool"],
+      bare.WaitsFor()
     );
+    Assert.Equal(
+      ["exlib:machine-tool-wait-piece", "exlib:machine-tool-wait-hold"],
+      held.WaitsFor()
+    );
+    Assert.Contains("machine-tool-info-empty", bare.InfoLine());
+
+    bare.Drive = new MpRunReading(0f, 1000f);
+    Second();
+    Assert.Null(bare.WaitsFor());
+    Assert.Null(bare.InfoLine());
+  }
+
+  private MachiningJob[] Roller() =>
+    [
+      Job(output: "test:turned", fixture: "test:fixture"),
+      Job(output: "test:other", fixture: "test:fixture2"),
+      Job(output: "test:blank2", fixture: "test:spent"),
+    ];
+
+  private TestPlayer Feeder(string uid, string? diagram = null) {
+    TestPlayer player = TestPlayer.Create(_w, uid);
+    if (diagram != null)
+      player.OffHandSlot.Itemstack = new ItemStack(
+        _w.GetItem(new AssetLocation(diagram))!
+      );
+    return player;
+  }
+
+  private void Feed(Host host, TestPlayer player, int seconds) {
+    for (int i = 0; i < seconds; i++) {
+      host.Hold(player.Player.PlayerUID);
+      Second();
+    }
+  }
+
+  // Fails when a diagram in the off hand does not pick its own job, or a job is picked by position.
+  [Theory]
+  [InlineData("test:fixture", "test:turned")]
+  [InlineData("test:fixture2", "test:other")]
+  [InlineData("test:spent", "test:blank2")]
+  public void Each_diagram_in_the_off_hand_picks_its_job(
+    string diagram,
+    string output
+  ) {
+    Host host = Machine(HeldLathe, jobs: Roller());
+    TestPlayer player = Feeder("a", diagram);
+
+    Feed(host, player, 8);
+
+    Assert.Equal(output, Piece(host));
+    Assert.Equal(
+      diagram,
+      player.OffHandSlot.Itemstack.Collectible.Code.ToString()
+    );
+  }
+
+  // Fails when a missing, unrelated or other-input diagram lets the cut advance or is taken from the hand.
+  [Theory]
+  [InlineData(null)]
+  [InlineData("test:cutter")]
+  [InlineData("test:chips")]
+  public void No_diagram_a_non_diagram_and_another_inputs_diagram_advance_nothing(
+    string? held
+  ) {
+    MachiningJob[] jobs =
+    [
+      .. Roller(),
+      Job(input: "test:other", output: "test:spent", fixture: "test:chips"),
+    ];
+    Host host = Machine(HeldLathe, jobs: jobs);
+    TestPlayer player = Feeder("a", held);
+
+    Feed(host, player, 3);
+
+    Assert.Equal(0d, host.Progress);
+    Assert.Equal(MachineCutVerdict.NoFixture, host.Verdict);
+    Assert.Equal("test:blank", Piece(host));
+    Assert.Contains("machine-tool-info-nofixture", host.InfoLine());
+    Assert.Equal(
+      held,
+      player.OffHandSlot.Itemstack?.Collectible.Code.ToString()
+    );
+    Assert.Equal(3, host.DiagramsNeeded().Count);
+  }
+
+  // Fails when a press with no diagram in the off hand sends no error, or a held press repeats it.
+  [Fact]
+  public void A_press_with_no_diagram_sends_one_error_naming_the_diagrams() {
+    Host host = Machine(HeldLathe, jobs: Roller());
+    TestPlayer player = Feeder("a");
+
+    Feed(host, player, 3);
+
+    player
+      .ServerPlayer!.Received(1)
+      .SendIngameError(
+        "machine-tool-needs-diagram",
+        Arg.Any<string>(),
+        Arg.Any<object[]>()
+      );
+    host.Release("a");
+    Feed(host, player, 1);
+    player
+      .ServerPlayer!.Received(2)
+      .SendIngameError(
+        "machine-tool-needs-diagram",
+        Arg.Any<string>(),
+        Arg.Any<object[]>()
+      );
+  }
+
+  // Fails when a press that holds the right diagram, or a one-job input, sends the error.
+  [Theory]
+  [InlineData("test:fixture", true)]
+  [InlineData(null, false)]
+  public void A_press_that_needs_no_diagram_sends_no_error(
+    string? held,
+    bool several
+  ) {
+    Host host = several
+      ? Machine(HeldLathe, jobs: Roller())
+      : Machine(HeldLathe, jobs: Job(fixture: "test:fixture"));
+    TestPlayer player = Feeder("a", held);
+
+    Feed(host, player, 2);
+
+    player
+      .ServerPlayer!.DidNotReceiveWithAnyArgs()
+      .SendIngameError(default!, default, default!);
+  }
+
+  // Fails when the fixed job is dropped on a save and load, or follows the off hand after the cut began.
+  [Fact]
+  public void The_fixed_job_survives_a_reload_and_a_changed_off_hand() {
+    Host host = Machine(HeldLathe, jobs: Roller());
+    TestPlayer player = Feeder("a", "test:fixture");
+    Feed(host, player, 2);
+    Assert.Empty(host.DiagramsNeeded());
+
+    player.OffHandSlot.Itemstack = new ItemStack(
+      _w.GetItem(new AssetLocation("test:fixture2"))!
+    );
+    Feed(host, player, 1);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+    Host reloaded = Machine(HeldLathe, jobs: Roller());
+    reloaded.FromTreeAttributes(tree, _w.World);
+    player.OffHandSlot.Itemstack = null;
+
+    Feed(reloaded, player, 8);
+
+    Assert.Equal("test:turned", Piece(reloaded));
+  }
+
+  // Fails when an input with one job waits for its diagram or reads the off hand.
+  [Theory]
+  [InlineData(null)]
+  [InlineData("test:fixture2")]
+  public void A_one_job_input_ignores_the_off_hand(string? held) {
+    Host host = Machine(HeldLathe, jobs: Job(fixture: "test:fixture"));
+    TestPlayer player = Feeder("a", held);
+
+    Feed(host, player, 2);
+
+    Assert.Equal(MachineCutVerdict.Ready, host.Verdict);
+    Assert.True(host.Progress > 0d);
+    Assert.Empty(host.DiagramsNeeded());
+  }
+
+  // Fails when a fixed job asks the next player to hold a diagram too.
+  [Fact]
+  public void A_second_player_feeds_a_fixed_job_with_no_diagram() {
+    Host host = Machine(HeldLathe, jobs: Roller());
+    Feed(host, Feeder("a", "test:fixture"), 1);
+    double first = host.Progress;
+    Assert.True(first > 0d);
+
+    Feed(host, Feeder("b"), 1);
+
+    Assert.True(host.Progress > first);
   }
 
   [Fact]
@@ -914,7 +1074,6 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
       host.Inventory[BlockEntityMachineTool.WorkSlot].MaxSlotStackSize
     );
     Assert.Equal(3, host.Inventory.Count);
-    Assert.Equal(4, Machine(FixtureLathe).Inventory.Count);
   }
 
   // Fails when the host reads the drive at a constant instead of the run: the cut would neither slow nor stall.
@@ -952,6 +1111,441 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     };
     Turn(run, 300);
     Assert.Equal(0f, MpRun.Read(_w.Networks, NodeKey.Centre(at)).SpeedRadS, 3);
+  }
+
+  private (BlockEntity Host, BEBehaviorTurningParts Turning) PlaceTurning(
+    Host host,
+    BlockPos at
+  ) {
+    var turning = new BEBehaviorTurningParts(host);
+    host.Behaviors.Add(turning);
+    _w.Place(at, TestNetworkBlock.Create("mpshaft", "we", 810), host);
+    _w.Initialize(host);
+    host.Join(_w.Networks);
+    return (host, turning);
+  }
+
+  private void RefreshEach(params BlockPos[] order) {
+    foreach (BlockPos pos in order)
+      foreach (
+        var net in _w
+          .Networks.AllNetworks.OfType<MpShaftNetwork>()
+          .Where(n => n.NodeKeys.Any(k => k.Pos.Equals(pos)))
+          .ToList()
+      ) {
+        ReflectionHelpers.SetField(net, "_anchorTopology", -1);
+        _w.Networks.ListenerTick(_w.Accessor, 0.2f);
+      }
+  }
+
+  // Fails when the host registers a node of its own at the principal whatever its drive cell: the principal's
+  // network refreshed last names a run that never turns.
+  [Fact]
+  public void A_tool_driven_off_its_own_cell_keeps_the_drive_nodes_run() {
+    var principal = new BlockPos(0, 0, 0);
+    var hub = new BlockPos(0, 4, 0);
+    var host = new OffCellHost(hub);
+    host.JobSet.Contribute(MachiningTestData.Set(Job()));
+    var (_, turning) = PlaceTurning(host, principal);
+    _w.Place(
+      hub,
+      TestNetworkBlock.Create("mpshaft", "we", 811),
+      new BlockEntityStructureFiller { Principal = principal }
+    );
+    _w.Networks.AddNode(_w.Accessor, hub, "mpshaft");
+
+    RefreshEach(hub, principal);
+
+    Assert.Equal([NodeKey.Centre(hub)], turning.RunAnchors.ToArray());
+  }
+
+  // Fails when the node is dropped for every tool: a tool driven on its own cell has no run.
+  [Fact]
+  public void A_tool_driven_on_its_own_cell_keeps_its_node() {
+    var principal = new BlockPos(0, 0, 0);
+    var host = new Host();
+    host.JobSet.Contribute(MachiningTestData.Set(Job()));
+    var (_, turning) = PlaceTurning(host, principal);
+
+    RefreshEach(principal);
+
+    Assert.Equal([NodeKey.Centre(principal)], turning.RunAnchors.ToArray());
+  }
+
+  // Fails when toolRate is left out of the declared state: the twin reads a standing machine.
+  [Fact]
+  public void The_rate_reaches_the_client() {
+    Host host = Machine();
+    host.TryStart();
+    Second();
+    Assert.Equal((float)OneSecond, host.ProgressRate, 4);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+
+    Host twin = Machine();
+    twin.FromTreeAttributes(tree, _w.World);
+
+    Assert.Equal((float)OneSecond, twin.ProgressRate, 4);
+  }
+
+  // Fails when a released hold leaves the last tick's rate standing.
+  [Fact]
+  public void The_rate_is_zero_when_the_cut_stops() {
+    Host host = Machine(HeldLathe);
+    Assert.Equal(0f, host.ProgressRate);
+    host.Hold("a");
+    Second();
+    Assert.True(host.ProgressRate > 0f);
+
+    host.Release("a");
+
+    Assert.Equal(0f, host.ProgressRate);
+  }
+
+  // Fails when Stop leaves the last tick's rate standing.
+  [Fact]
+  public void The_rate_is_zero_after_stop() {
+    Host host = Machine();
+    host.TryStart();
+    Second();
+    Assert.True(host.ProgressRate > 0f);
+
+    host.Stop();
+
+    Assert.Equal(0f, host.ProgressRate);
+  }
+
+  // Fails when a tick the BeforeCut hook refuses leaves the last tick's rate standing.
+  [Fact]
+  public void The_rate_is_zero_when_the_hook_refuses_the_cut() {
+    Host host = Machine();
+    host.TryStart();
+    Second();
+    Assert.True(host.ProgressRate > 0f);
+
+    host.Gate = false;
+    Second();
+
+    Assert.Equal(0f, host.ProgressRate);
+  }
+
+  // Fails when a hold that lapses leaves the last tick's rate standing.
+  [Fact]
+  public void The_rate_is_zero_when_the_hold_lapses() {
+    Host host = Machine(HeldLathe);
+    host.Hold("a");
+    Second();
+    Assert.True(host.ProgressRate > 0f);
+
+    Second(2);
+
+    Assert.Equal(0f, host.ProgressRate);
+  }
+
+  // Fails when OnJobDone is not called, or is called before the output is in the work slot.
+  [Fact]
+  public void A_finished_job_calls_the_done_hook_after_the_swap() {
+    Host host = Machine();
+    host.TryStart();
+
+    Second(7);
+    Assert.Empty(host.Done);
+    Second();
+
+    Assert.Equal(["test:turned@test:turned"], host.Done);
+  }
+
+  private static readonly MachineAnchor Centres = new(
+    "centres",
+    new Vector3(2f, 3f, 4f),
+    Vector3.Zero,
+    1f
+  );
+
+  private static readonly MachineKind Chucked = Lathe with {
+    Code = "test:chucked",
+    Anchors = [Centres],
+    Mounts =
+    [
+      new("test:blank", "centres"),
+      new("test:turned", "centres"),
+      new("test:blank2", "centres")
+      {
+        Box = new Cuboidf(0f, 0f, 0f, 3f, 5f, 7f),
+      },
+    ],
+    PieceControl = "chuck",
+  };
+
+  private void Shaped(string code, string shapePath, string elements) {
+    _w.GetItem(new AssetLocation(code))!.Shape = new CompositeShape {
+      Base = new AssetLocation("test", shapePath),
+    };
+    var at = new AssetLocation("test", $"shapes/{shapePath}.json");
+    _w.Api.Assets.TryGet(
+        Arg.Is<AssetLocation>(l => l.Path == at.Path),
+        Arg.Any<bool>()
+      )
+      .Returns(
+        ExSyntheticAsset.Create(
+          at,
+          Encoding.UTF8.GetBytes($$"""{ "elements": [ {{elements}} ] }"""),
+          null!
+        )
+      );
+  }
+
+  private Host Chuck(string piece = "test:blank") {
+    Shaped(
+      "test:blank",
+      "item/blank",
+      """{ "from": [0, 0, 0], "to": [4, 2, 2], "faces": {} }"""
+    );
+    Shaped(
+      "test:turned",
+      "item/turned",
+      """{ "from": [0, 0, 0], "to": [4, 1, 1], "faces": {} }"""
+    );
+    return Machine(Chucked, piece: piece);
+  }
+
+  private static void AssertBox(Cuboidf expected, Cuboidf actual) {
+    Assert.Equal(expected.X1, actual.X1, 3);
+    Assert.Equal(expected.Y1, actual.Y1, 3);
+    Assert.Equal(expected.Z1, actual.Z1, 3);
+    Assert.Equal(expected.X2, actual.X2, 3);
+    Assert.Equal(expected.Y2, actual.Y2, 3);
+    Assert.Equal(expected.Z2, actual.Z2, 3);
+  }
+
+  // Fails when the hull is not placed at the anchor's origin.
+  [Fact]
+  public void The_mounted_piece_has_a_box_over_its_shape() {
+    Host host = Chuck();
+
+    AssertBox(
+      new Cuboidf(-6f, -5f, -4f, -2f, -3f, -2f),
+      Assert.Single(host.ControlBoxesOf("chuck"))
+    );
+  }
+
+  // Fails when the anchor's rotation is left out of the hull.
+  [Fact]
+  public void The_box_turns_with_the_anchor_rotation() {
+    Host host = Chuck();
+    host.KindIs = Chucked with {
+      Anchors = [Centres with { Rotation = new Vector3(0f, 0f, 90f) }],
+    };
+
+    Cuboidf box = Assert.Single(host.ControlBoxesOf("chuck"));
+
+    Assert.Equal(4f, box.Y2 - box.Y1, 3);
+    Assert.Equal(2f, box.X2 - box.X1, 3);
+  }
+
+  // Fails when the cache is keyed by the anchor alone: the turned piece keeps the blank's box.
+  [Fact]
+  public void The_box_follows_the_turned_piece() {
+    Host host = Chuck();
+    Cuboidf blank = Assert.Single(host.ControlBoxesOf("chuck"));
+    Assert.Equal(2f, blank.Y2 - blank.Y1, 3);
+    host.TryStart();
+
+    Second(8);
+
+    Assert.Equal("test:turned", Piece(host));
+    AssertBox(
+      new Cuboidf(-6f, -5f, -4f, -2f, -4f, -3f),
+      Assert.Single(host.ControlBoxesOf("chuck"))
+    );
+  }
+
+  // Fails when the box outlives the piece.
+  [Fact]
+  public void The_box_is_gone_with_the_slot_empty() {
+    Host host = Chuck();
+    Assert.Single(host.ControlBoxesOf("chuck"));
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = null;
+
+    Assert.Empty(host.ControlBoxesOf("chuck"));
+  }
+
+  // Fails when the mount's box is ignored for the hull.
+  [Fact]
+  public void A_mount_box_override_replaces_the_hull() {
+    Host host = Chuck("test:blank2");
+
+    AssertBox(
+      new Cuboidf(2f, 3f, 4f, 5f, 8f, 11f),
+      Assert.Single(host.ControlBoxesOf("chuck"))
+    );
+  }
+
+  // Fails when the box is offered to a control the kind does not name.
+  [Fact]
+  public void Only_the_piece_control_gets_the_box() {
+    Host host = Chuck();
+
+    Assert.Empty(host.ControlBoxesOf("tailstock"));
+  }
+
+  // Fails when a kind with no pieceControl still offers a box.
+  [Fact]
+  public void A_kind_without_a_piece_control_offers_no_box() {
+    Host host = Chuck();
+    host.KindIs = Chucked with { PieceControl = null };
+
+    Assert.Empty(host.ControlBoxesOf("chuck"));
+  }
+
+  // Fails when a piece with no mount entry still gets a box.
+  [Fact]
+  public void A_piece_with_no_mount_has_no_box() {
+    Shaped(
+      "test:other",
+      "item/other",
+      """{ "from": [0, 0, 0], "to": [4, 2, 2], "faces": {} }"""
+    );
+    Host host = Chuck("test:other");
+
+    Assert.Empty(host.ControlBoxesOf("chuck"));
+  }
+
+  private void Turned(Host host, double turns, long step) =>
+    host.Drive = host.Drive with {
+      AngleRad = turns * 2d * System.Math.PI,
+      Step = step,
+    };
+
+  // Fails when the stroke branch is removed and the job is counted by energy: it would finish on the eighth second.
+  [Fact]
+  public void A_stroke_job_ends_on_its_last_drive_turn_at_a_fixed_speed() {
+    Host host = Machine(jobs: Job() with { Strokes = 3 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 1);
+    Second();
+
+    for (int i = 1; i <= 5; i++) {
+      Turned(host, i * 0.5d, 1 + i);
+      Second();
+    }
+    Assert.Equal("test:blank", Piece(host));
+    Assert.Equal(2.5d / 3d, host.Progress, 6);
+
+    Turned(host, 3d, 7);
+    Second();
+    Assert.Equal("test:turned", Piece(host));
+    Assert.Single(host.Done);
+  }
+
+  // Fails when the angle delta is signed instead of absolute.
+  [Fact]
+  public void A_reversed_drive_counts_its_turns() {
+    Host host = Machine(jobs: Job() with { Strokes = 3 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 1);
+    Second();
+
+    for (int i = 1; i <= 5; i++) {
+      Turned(host, -i * 0.5d, 1 + i);
+      Second();
+    }
+    Assert.Equal("test:blank", Piece(host));
+    Assert.Equal(2.5d / 3d, host.Progress, 6);
+
+    Turned(host, -3d, 7);
+    Second();
+    Assert.Equal("test:turned", Piece(host));
+  }
+
+  // Fails when Release zeroes the turns, or when Release leaves the angle baseline so the turns moved meanwhile count.
+  [Fact]
+  public void A_released_hold_keeps_its_strokes_and_counts_no_angle_turned_meanwhile() {
+    Host host = Machine(HeldLathe, jobs: Job() with { Strokes = 4 });
+    host.Hold("a");
+    Turned(host, 0d, 1);
+    Second();
+    host.Hold("a");
+    Turned(host, 1d, 2);
+    Second();
+    Assert.Equal(1, host.StrokesDone);
+
+    host.Release("a");
+    Turned(host, 6d, 3);
+
+    host.Hold("a");
+    Turned(host, 6d, 4);
+    Second();
+    host.Hold("a");
+    Turned(host, 7d, 5);
+    Second();
+    Assert.Equal(2, host.StrokesDone);
+    Assert.Equal("test:blank", Piece(host));
+  }
+
+  // Fails when the first reading of a re-formed run (a lower step) credits the angle it jumped.
+  [Fact]
+  public void A_reformed_run_credits_no_turn_on_its_first_reading() {
+    Host host = Machine(jobs: Job() with { Strokes = 3 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 100);
+    Second();
+
+    Turned(host, 20d, 0);
+    Second();
+
+    Assert.Equal(0, host.StrokesDone);
+    Assert.Equal("test:blank", Piece(host));
+  }
+
+  // Fails when toolTurns is not saved, or the angle baseline is saved and so credits the angle moved while unloaded.
+  [Fact]
+  public void A_loaded_stroke_job_keeps_its_strokes_and_credits_nothing_for_the_angle_moved_while_unloaded() {
+    Host host = Machine(jobs: Job() with { Strokes = 4 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 1);
+    Second();
+    Turned(host, 2d, 2);
+    Second();
+    Assert.Equal(2, host.StrokesDone);
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+
+    Host reloaded = Machine(jobs: Job() with { Strokes = 4 });
+    reloaded.FromTreeAttributes(tree, _w.World);
+    Turned(reloaded, 12d, 3);
+    Second();
+
+    Assert.Equal(2, reloaded.StrokesDone);
+    Assert.Equal("test:blank", Piece(reloaded));
+  }
+
+  // Fails when the default info arm ignores the job's strokes and shows its percent.
+  [Fact]
+  public void A_stroke_job_shows_its_strokes_in_the_info_line() {
+    Host host = Machine(jobs: Job() with { Strokes = 3 });
+    Assert.True(host.TryStart());
+
+    Assert.Contains("machine-tool-info-cutting-strokes", host.InfoLine());
+  }
+
+  // Fails when the stroke branch is taken for a job that declares no strokes.
+  [Fact]
+  public void An_energy_job_ignores_the_drive_angle() {
+    Host host = Machine();
+    Assert.True(host.TryStart());
+
+    for (int i = 0; i < 7; i++) {
+      Turned(host, i * 50d, 1 + i);
+      Second();
+    }
+    Assert.Equal("test:blank", Piece(host));
+
+    Turned(host, 400d, 9);
+    Second();
+    Assert.Equal("test:turned", Piece(host));
+    Assert.Equal(0, host.StrokesDone);
   }
 
   private static MachineKindSet MachineKindSet(MachineKind kind) =>

@@ -66,9 +66,27 @@ public class SourceLawGuards(ITestOutputHelper output) {
     ["ExlibConfig.cs: ExlibValues.MoltenMinFlowAmount"] =
       ConsumerValue
       + "; iiex BlockEntitySandCastingBed floors its transfers at it",
+    ["ExlibConfig.cs: ExlibValues.MoltenSpillYield"] =
+      ConsumerValue
+      + "; iiex MoltenSpill.YieldOf and BlockEntityMoltenPuddle.Yield give back this share of a charge on stone and brick floors",
+    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldCast"] =
+      ConsumerValue
+      + "; iiex MoltenSpill.YieldOf give back this share of a charge on cast floors",
+    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldSand"] =
+      ConsumerValue
+      + "; iiex MoltenSpill.YieldOf give back this share of a charge on sand floors",
+    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldGravel"] =
+      ConsumerValue
+      + "; iiex MoltenSpill.YieldOf give back this share of a charge on gravel floors",
+    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldSoil"] =
+      ConsumerValue
+      + "; iiex MoltenSpill.YieldOf give back this share of a charge on soil floors",
+    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldBurnt"] =
+      ConsumerValue
+      + "; iiex MoltenSpill.YieldOf give back this share of a charge on burnt floors",
     ["ExlibConfig.cs: ExlibValues.MpGearMeshLoss"] =
       ConsumerValue
-      + "; iiex BlockEntityTransmission pays it per geared station",
+      + "; iiex LineGearMesh.Efficiency pays it at each line-gear mesh",
   };
 
   [Fact]

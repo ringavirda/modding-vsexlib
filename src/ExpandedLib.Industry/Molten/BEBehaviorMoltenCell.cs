@@ -30,6 +30,8 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
   private bool _drainFitting;
   private bool _solidifiesWhenCold = true;
   private float _cooldownSpeed = ExlibValues.MoltenCooldownDefault;
+  private float _exposure;
+  private CoolingContact _contact = CoolingContact.Lined;
 
   // Distinct prefixes let one block entity host two cells without their tree writes colliding.
   private string _keyPrefix = DefaultKeyPrefix;
@@ -49,6 +51,11 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     _drainFitting = props["drainFitting"].AsBool(_drainFitting);
     _solidifiesWhenCold = props["solidifies"].AsBool(_solidifiesWhenCold);
     _cooldownSpeed = props["cooldownSpeed"].AsFloat(_cooldownSpeed);
+    _exposure = props["exposure"].AsFloat(_exposure);
+    _contact = props["contact"].AsString("lined") switch {
+      "sand" => CoolingContact.Sand,
+      _ => CoolingContact.Lined,
+    };
     _keyPrefix = props["key"].AsString(_keyPrefix);
   }
 
@@ -87,6 +94,21 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
   public void SetCapacity(int capacity) {
     _runtimeCapacity = capacity > 0 ? capacity : null;
     Blockentity.MarkDirty();
+  }
+
+  /// <summary>The rate ( deg C per game hour) this cell stamps on its metal: from its exposure when one is set, else
+  /// the declared <c>cooldownSpeed</c>.</summary>
+  public float CooldownSpeed =>
+    _exposure > 0f ? MoltenCooling.Rate(_exposure, _contact) : _cooldownSpeed;
+
+  /// <summary>Sets the surface over volume of the metal this cell holds, replacing the declared <c>exposure</c>,
+  /// and how it contacts its surroundings. The rate follows on the next thermal update.</summary>
+  /// <param name="surfaceOverVolume">Surface over volume in 1 per voxel; at most 0 falls back to the declared
+  /// <c>cooldownSpeed</c>.</param>
+  /// <param name="contact">What the metal lies against.</param>
+  public void SetExposure(float surfaceOverVolume, CoolingContact contact) {
+    _exposure = surfaceOverVolume;
+    _contact = contact;
   }
 
   /// <summary>Drops the runtime capacity override, reverting to the declared/config capacity.</summary>
@@ -216,7 +238,7 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     if (_cellMetalStack == null)
       return;
     MoltenMetal.SetTemperature(world, _cellMetalStack, temp);
-    MoltenMetal.SetCooldownSpeed(_cellMetalStack, _cooldownSpeed);
+    MoltenMetal.SetCooldownSpeed(_cellMetalStack, CooldownSpeed);
   }
 
   /// <summary>Raises this cell's temperature toward <paramref name="incomingTemp"/> without adding
@@ -254,7 +276,7 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
 
     float temp = MoltenMetal.GetTemperature(world, _cellMetalStack);
     // A config change applies to metal already in the cell.
-    MoltenMetal.SyncCooldownSpeed(world, _cellMetalStack, _cooldownSpeed);
+    MoltenMetal.SyncCooldownSpeed(world, _cellMetalStack, CooldownSpeed);
 
     float meltPoint = MoltenMetal.MeltingPointOf(world, _cellMetalStack);
 
@@ -289,12 +311,14 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     );
   }
 
-  /// <summary>Returns the metal-bit recovery for <see cref="ExlibValues.MoltenSpillYield"/> of this
-  /// cell's contents, or null when the cell is empty or the share is under one bit.</summary>
-  public ItemStack? GetSpillRecoveryDrop(IWorldAccessor world) {
+  /// <summary>Returns the metal-bit recovery for <paramref name="share"/> of this cell's contents, or null
+  /// when the cell is empty or the share is under one bit.</summary>
+  /// <param name="world">The world that resolves the bit item.</param>
+  /// <param name="share">Fraction of the contents recovered, 0 to 1.</param>
+  public ItemStack? GetSpillRecoveryDrop(IWorldAccessor world, float share) {
     if (CellAmount <= 0 || CellMetalType.Length == 0)
       return null;
-    int units = (int)(CellAmount * ExlibValues.MoltenSpillYield);
+    int units = (int)(CellAmount * share);
     if (units < 5)
       return null;
     return MoltenChisel.BuildRecovery(

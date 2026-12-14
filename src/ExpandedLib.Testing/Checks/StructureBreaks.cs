@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using ExpandedLib.Blocks;
@@ -29,9 +30,9 @@ namespace ExpandedLib.Testing;
 /// (<see cref="TestWorld.BreakRunsBlockHooks"/>, <see cref="TestWorld.RunsRemovalHooks"/>).</summary>
 /// <remarks>A structure with construction stages is paid stage by stage through its own
 /// interaction, <see cref="ExRightClickConstruction"/>, in each <see cref="Payment"/>, and
-/// broken from every cell at each stage, partly built or complete; one without is broken from every
-/// cell. A break passes when nothing throws, no cell of the structure is left standing, and the
-/// drops are the block's: what its block behaviours and its resolved <c>drops</c> yield, as the
+/// broken from every cell that has a selection box at each stage, partly built or complete, and a
+/// stage at which no cell has one fails; one without is broken from every cell. A break passes when
+/// nothing throws, no cell of the structure is left standing, and the drops are the block's: what its block behaviours and its resolved <c>drops</c> yield, as the
 /// game's own <see cref="Block.GetDrops"/> combines them (its <c>drops</c> alone when its class
 /// overrides that method), plus stage 0's materials and what every paid stage took, at the
 /// configured salvage ratio.</remarks>
@@ -480,16 +481,19 @@ public static class StructureBreaks
             stages == 0 ? null : built,
             payment,
             cell,
+            principalOnly,
             tally.Spawned,
             out bool unstood,
-            out int fillerCount
+            out int fillerCount,
+            out bool unselectable
           );
           if (cell < 0)
           {
             cells = principalOnly ? 0 : fillerCount;
             mostCells = Math.Max(mostCells, fillerCount);
           }
-          tally.Breaks++;
+          if (!unselectable)
+            tally.Breaks++;
           if (failure != null)
             tally.Failures.Add(failure);
           if (unstood)
@@ -557,6 +561,8 @@ public static class StructureBreaks
   /// stage <paramref name="built"/> (null for a structure without stages) in
   /// <paramref name="payment"/>, breaks it from <paramref name="cell"/> (-1 the principal, else a
   /// filler cell's index) and adds what the break spawned to <paramref name="spawned"/>.</summary>
+  /// <param name="principalOnly">The run visits no filler cell, so a principal with no selection box at
+  /// the stage is replaced by the first filler cell that has one.</param>
   /// <param name="noMoreCells">Set when the structure could not be stood up, so no later cell can be
   /// broken.</param>
   /// <param name="fillerCount">The filler cells the structure stood up with, 0 when it could not be
@@ -568,9 +574,11 @@ public static class StructureBreaks
     int? built,
     Payment? payment,
     int cell,
+    bool principalOnly,
     List<Spawn> spawned,
     out bool noMoreCells,
-    out int fillerCount
+    out int fillerCount,
+    out bool unselectable
   )
   {
     try
@@ -581,9 +589,11 @@ public static class StructureBreaks
         built,
         payment,
         cell,
+        principalOnly,
         spawned,
         out noMoreCells,
-        out fillerCount
+        out fillerCount,
+        out unselectable
       );
     }
     finally
@@ -598,13 +608,16 @@ public static class StructureBreaks
     int? built,
     Payment? payment,
     int cell,
+    bool principalOnly,
     List<Spawn> spawned,
     out bool noMoreCells,
-    out int fillerCount
+    out int fillerCount,
+    out bool unselectable
   )
   {
     noMoreCells = false;
     fillerCount = 0;
+    unselectable = false;
     TestWorld world = site.World;
     BlockPos at = site.At;
     string where = cell < 0 ? "the principal" : $"filler cell {cell}";
@@ -640,7 +653,18 @@ public static class StructureBreaks
       return $"{code}{stage} could not be stood up: {Describe(e)}";
     }
 
+    bool Selects(BlockPos p) =>
+      world.GetBlock(p).GetSelectionBoxes(world.Accessor, p) is { Length: > 0 };
     BlockPos target = cell < 0 ? at : fillers[cell];
+    if (cell < 0 && principalOnly && !Selects(at))
+      target = fillers.FirstOrDefault(Selects) ?? at;
+    if (cell < 0 && !fillers.Prepend(at).Any(Selects))
+      return $"{code}{stage} has no cell with a selection box to break from";
+    if (!Selects(target))
+    {
+      unselectable = true;
+      return default;
+    }
     world.Drops.Clear();
     try
     {
@@ -753,7 +777,8 @@ public static class StructureBreaks
   /// wildcard, the allowed variant this stage pays it in.</summary>
   /// <param name="Pattern">The code with the stored keys filled, its wildcard kept.</param>
   /// <param name="Code">The code paid.</param>
-  /// <param name="Key">The key the ingredient stores, or null.</param>
+  /// <param name="Key">The variant group the ingredient reads, or null.</param>
+  /// <param name="Store">The key the ingredient stores the variant under, or null.</param>
   /// <param name="Variant">The variant paid for the wildcard, or null for an exact code.</param>
   /// <param name="Allowed">The ingredient's allowed variants; empty for an exact code.</param>
   private sealed record Offer(
@@ -762,6 +787,7 @@ public static class StructureBreaks
     EnumItemClass Type,
     int Quantity,
     string? Key,
+    string? Store,
     string? Variant,
     string[] Allowed
   )
@@ -775,12 +801,15 @@ public static class StructureBreaks
   /// took, at the salvage ratio, once a stage is paid.</summary>
   /// <remarks>A wildcard ingredient is paid in its next allowed variant, one wildcard stage after
   /// another; one that names none, which the game matches against any code, in the next variant of
-  /// it the world holds. Before paying a stage from the hotbar, a key the stage stores is offered in two
-  /// variants, and the stage must refuse it. What a stage paid with Ctrl held took is what the game
-  /// records: its codes with the stored keys filled.</remarks>
-  /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant and
-  /// the world holds none of it, a stage is not paid, or a stage takes a stored key in two
-  /// variants.</exception>
+  /// it the world holds. An any-of ingredient is paid in the next code it matches, its whole
+  /// alternatives registered first. Before paying a stage from the hotbar, a key the stage stores
+  /// is offered in two variants, and the stage must refuse it. What a stage paid with Ctrl held
+  /// took is what the game records: its codes with the stored keys filled.</remarks>
+  /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant, or
+  /// an any-of ingredient no whole code, and the world holds none of it, a stage is not paid, or a
+  /// stage takes a stored key in two variants.</exception>
+  /// <param name="click">Clicks to pay a stage in place of the behaviour's own interaction, given the stage and
+  /// the payer, with the stage's materials on the hotbar and its tools in hand; null clicks the behaviour.</param>
   internal static void Pay(
     TestWorld world,
     BlockPos at,
@@ -788,7 +817,8 @@ public static class StructureBreaks
     ExRightClickConstructable behavior,
     int built,
     Payment payment,
-    Dictionary<string, (float Low, float High)> expected
+    Dictionary<string, (float Low, float High)> expected,
+    Action<int, TestPlayer>? click = null
   )
   {
     ExRightClickConstruction rcc = Rcc(behavior);
@@ -819,7 +849,7 @@ public static class StructureBreaks
           stores["metal"] = "iron";
         }
         else
-          stores[offer.Key!] = offer.Variant!;
+          stores[offer.Store!] = offer.Variant!;
       if (i + 1 < rcc.Stages.Length)
         foreach (
           ExConstructionIngredient next in rcc.Stages[i + 1].RequireStacks ?? []
@@ -828,6 +858,7 @@ public static class StructureBreaks
             Filled(next.Code.ToString(), stores) is var code
             && !code.Contains('*')
             && !code.Contains('{')
+            && !code.StartsWith("@(", StringComparison.Ordinal)
           )
             Resolvable(world, code, next.Type);
 
@@ -836,29 +867,43 @@ public static class StructureBreaks
 
       Fill(payer.Hotbar, offers.Select(o => (o.Code, o.Type, o.Quantity)));
       int[] before = [.. payer.Hotbar.Select(s => s.StackSize)];
-      Interact(world, behavior, payer, at);
+      Interact(world, behavior, payer, at, click);
       if (rcc.CurrentCompletedStage != i)
         throw new InvalidOperationException(
           $"stage {i} was not paid {Describe(payment)}"
         );
       for (int j = 0; j < offers.Length; j++)
-        paid.Add(
-          payment == Payment.CreativeWithCtrl
-            ? (
-              offers[j].Key is { } key
-              && rcc.StoredWildCards.TryGetValue(key, out string? seeded)
-                ? offers[j].In(seeded)
-                : offers[j].Pattern,
-              offers[j].Type,
-              offers[j].Quantity
-            )
-            : (
-              offers[j].Code,
-              offers[j].Type,
-              before[j + FirstOffered]
-                - payer.Hotbar[j + FirstOffered].StackSize
-            )
-        );
+      {
+        int taken =
+          before[j + FirstOffered] - payer.Hotbar[j + FirstOffered].StackSize;
+        if (CraftWalk.AnyOf(offers[j].Pattern) != null)
+        {
+          if (
+            offers[j].Store is { } stored
+            && rcc.StoredWildCards.TryGetValue(stored, out string? kept)
+          )
+            paid.Add(
+              (
+                kept,
+                offers[j].Type,
+                payment == Payment.CreativeWithCtrl ? offers[j].Quantity : taken
+              )
+            );
+        }
+        else
+          paid.Add(
+            payment == Payment.CreativeWithCtrl
+              ? (
+                offers[j].Store is { } key
+                && rcc.StoredWildCards.TryGetValue(key, out string? seeded)
+                  ? offers[j].In(seeded)
+                  : offers[j].Pattern,
+                offers[j].Type,
+                offers[j].Quantity
+              )
+              : (offers[j].Code, offers[j].Type, taken)
+          );
+      }
       Fill(payer.Hotbar, []);
       if (offers.Any(o => o.Variant != null))
         turn++;
@@ -873,8 +918,17 @@ public static class StructureBreaks
     foreach (ExConstructionIngredient ing in rcc.Stages[0].RequireStacks ?? [])
     {
       string code = Filled(ing.Code.ToString(), rcc.StoredWildCards);
+      if (CraftWalk.AnyOf(code) != null)
+      {
+        if (
+          ing.StoredKey is { } anyKey
+          && rcc.StoredWildCards.TryGetValue(anyKey, out string? anyValue)
+        )
+          paid.Insert(0, (anyValue, ing.Type, ing.Quantity));
+        continue;
+      }
       if (
-        ing.StoreWildCard is { } key
+        ing.StoredKey is { } key
         && rcc.StoredWildCards.TryGetValue(key, out string? value)
       )
         code = code.Replace("*", value);
@@ -916,9 +970,11 @@ public static class StructureBreaks
   /// <summary>What stage <paramref name="index"/> offers, its stored keys filled from
   /// <paramref name="stored"/> and each wildcard paid in the allowed variant, or when it names
   /// none the variant <paramref name="world"/> holds (<see cref="Held"/>),
-  /// <paramref name="turn"/> steps on.</summary>
+  /// <paramref name="turn"/> steps on; an any-of in the next code it matches there, its whole
+  /// alternatives registered first (<see cref="Resolvable"/>).</summary>
   /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant
-  /// and <paramref name="world"/> holds none of it.</exception>
+  /// and <paramref name="world"/> holds none of it, or an any-of ingredient names no whole code and
+  /// <paramref name="world"/> holds none of it.</exception>
   private static Offer[] Offers(
     TestWorld world,
     ExConstructionStage stage,
@@ -930,6 +986,27 @@ public static class StructureBreaks
       .. (stage.RequireStacks ?? []).Select(ing =>
       {
         string pattern = Filled(ing.Code.ToString(), stored);
+        if (CraftWalk.AnyOf(pattern) is { } whole)
+        {
+          foreach (string alternative in BlockLaws.WholeAlternatives(pattern))
+            Resolvable(world, alternative, ing.Type);
+          string[] held = HeldAnyOf(world, whole, ing);
+          if (held.Length == 0)
+            throw new InvalidOperationException(
+              $"stage {index} asks for {ing.Code} and the world holds none of it"
+            );
+          string chosen = held[turn % held.Length];
+          return new Offer(
+            pattern,
+            chosen,
+            ing.Type,
+            ing.Quantity,
+            null,
+            ing.StoreAs,
+            chosen,
+            []
+          );
+        }
         if (!pattern.Contains('*'))
           return new Offer(
             pattern,
@@ -937,6 +1014,7 @@ public static class StructureBreaks
             ing.Type,
             ing.Quantity,
             ing.StoreWildCard,
+            ing.StoredKey,
             null,
             []
           );
@@ -955,10 +1033,30 @@ public static class StructureBreaks
           ing.Type,
           ing.Quantity,
           ing.StoreWildCard,
+          ing.StoredKey,
           variant,
           allowed
         );
       }),
+    ];
+
+  /// <summary>The codes <paramref name="whole"/> matches among the items or blocks, as
+  /// <paramref name="ingredient"/> asks, that <paramref name="world"/> holds, in ordinal order.</summary>
+  private static string[] HeldAnyOf(
+    TestWorld world,
+    Regex whole,
+    ExConstructionIngredient ingredient
+  ) =>
+    [
+      .. (
+        ingredient.Type == EnumItemClass.Item
+          ? world.World.Items.Cast<CollectibleObject>()
+          : world.World.Blocks
+      )
+        .Where(c => c?.Code != null && whole.IsMatch(c.Code.ToString()))
+        .Select(c => c.Code.ToString())
+        .Distinct()
+        .Order(StringComparer.Ordinal),
     ];
 
   /// <summary>The values <paramref name="pattern"/>'s wildcard takes over the items or blocks, as
@@ -1008,8 +1106,8 @@ public static class StructureBreaks
   {
     foreach (
       IGrouping<string, Offer> storing in offers
-        .Where(o => o.Key != null && o.Allowed.Distinct().Count() >= 2)
-        .GroupBy(o => o.Key!)
+        .Where(o => o.Store != null && o.Allowed.Distinct().Count() >= 2)
+        .GroupBy(o => o.Store!)
     )
     {
       Offer first = storing.First();
@@ -1081,94 +1179,76 @@ public static class StructureBreaks
     TestWorld world,
     ExRightClickConstructable behavior,
     TestPlayer payer,
-    BlockPos at
+    BlockPos at,
+    Action<int, TestPlayer>? click = null
   )
   {
     ExRightClickConstruction rcc = Rcc(behavior);
     var selection = new BlockSelection { Position = at.Copy() };
     EnumHandling handling = EnumHandling.PassThrough;
-    if (!rcc.NeedsTool(payer.Entity))
-    {
-      behavior.OnBlockInteractStart(
-        world.World,
-        payer.Player,
-        selection,
-        ref handling
-      );
-      return;
-    }
-
     int stage = rcc.CurrentCompletedStage + 1;
-    ExConstructionToolStep[] steps = rcc.Stages[stage].ToolSteps;
-    try
+    void Click()
     {
-      for (
-        int step = rcc.StepsPaid;
-        step < steps.Length && rcc.CurrentCompletedStage + 1 == stage;
-        step++
-      )
-      {
-        ItemStack tool = ToolFor(world, steps[step], stage);
-        payer.Hold(tool);
-        if (
-          !behavior.OnBlockInteractStart(
-            world.World,
-            payer.Player,
-            selection,
-            ref handling
-          )
-        )
-          break;
-        float seconds = (Math.Max(1, steps[step].Hits) * StrokeOf(tool)) + 0.1f;
-        float used = TestPlayer.HoldSteps(
-          seconds,
-          s =>
-          {
-            EnumHandling stepping = EnumHandling.PassThrough;
-            return behavior.OnBlockInteractStep(
-              s,
-              world.World,
-              payer.Player,
-              selection,
-              ref stepping
-            );
-          },
-          null
-        );
-        behavior.OnBlockInteractStop(
-          used,
+      if (click != null)
+        click(stage, payer);
+      else
+        behavior.OnBlockInteractStart(
           world.World,
           payer.Player,
           selection,
           ref handling
         );
-      }
+    }
+    if (rcc.Stages[stage].Tool is not { } pattern)
+    {
+      Click();
+      return;
+    }
+    try
+    {
+      ItemStack tool = ToolFor(world, pattern, stage);
+      payer.Hold(tool);
+      if (OffHandFor(world, rcc.Stages[stage], stage, tool) is { } offHand)
+        payer.HoldOffHand(offHand);
+      Click();
     }
     finally
     {
       payer.Hold(null);
+      payer.HoldOffHand(null);
     }
   }
 
-  private static float StrokeOf(ItemStack tool) =>
-    CraftSequenceRegistry
-      .Shared.ToolDefault(tool.Collectible.Code.ToString())
-      ?.Stroke
-    ?? CraftToolDefault.DefaultStroke;
+  private static ItemStack? OffHandFor(
+    TestWorld world,
+    ExConstructionStage stage,
+    int index,
+    ItemStack tool
+  ) =>
+    stage.OffHandTool is { } pattern ? ToolFor(world, pattern, index)
+    : tool.Collectible.Tool == EnumTool.Chisel
+      ? world
+        .World.Collectibles.Where(c => c?.Tool == EnumTool.Hammer)
+        .Select(c => new ItemStack(c))
+        .FirstOrDefault()
+        ?? throw new InvalidOperationException(
+          "a chisel stage takes a hammer in the off hand and the world holds none"
+        )
+    : null;
 
   private static ItemStack ToolFor(
     TestWorld world,
-    ExConstructionToolStep step,
+    string pattern,
     int stage
   ) =>
     world
       .World.Collectibles.Where(c =>
-        c?.Code != null && WildcardUtil.Match(step.Tool, c.Code.ToString())
+        c?.Code != null && WildcardUtil.Match(pattern, c.Code.ToString())
       )
       .Select(c => new ItemStack(c))
       .FirstOrDefault()
     ?? throw new InvalidOperationException(
-      $"stage {stage} takes the tool '{step.Tool}' and the world holds none"
+      $"stage {stage} takes the tool '{pattern}' and the world holds none"
     );
 
   private static string Describe(Payment payment) =>

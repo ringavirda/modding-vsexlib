@@ -469,6 +469,82 @@ public class HandAssemblyCapTests
     return control;
   }
 
+#if GAME_GE_1_22
+  // Fails when the cap ghost is not read, its refusal reads as fitting, or an end with no ghost reads as drawn.
+  [Fact]
+  public void Drawn_ReadsTheCapGhostItsRefusalAndAnEndWithNoGhost()
+  {
+    var scene = CapScene.Standing(bolts: 10);
+    var control = new HandAssemblyControl(
+      new HandAssemblyControlTests.SentPackets(),
+      (_, _) => { }
+    );
+    control.Refresh(
+      scene.World.World,
+      scene.Player.Player,
+      Aim(BlockFacing.NORTH)
+    );
+
+    JObject fits = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("cap", (string?)fits["projection"]);
+    Assert.Equal("north", (string?)fits["facing"]);
+    Assert.Equal("fits", (string?)fits["state"]);
+    Assert.Equal([Cell.X, Cell.Y, Cell.Z], fits["abs"]!.Select(v => (int)v));
+    Assert.Null(fits["ghost"]);
+    Assert.False(
+      (bool?)
+        HandAssemblyClient.Drawn(control, scene.World.World, true, null, null)![
+          "ghost"
+        ]
+    );
+
+    scene = CapScene.Standing(bolts: 3);
+    control.Refresh(
+      scene.World.World,
+      scene.Player.Player,
+      Aim(BlockFacing.NORTH)
+    );
+    JObject lacking = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("short", (string?)lacking["state"]);
+    Assert.Null(lacking["line"]);
+
+    scene = CapScene.Standing();
+    scene.Beside(BlockFacing.NORTH, "full block");
+    control.Refresh(
+      scene.World.World,
+      scene.Player.Player,
+      Aim(BlockFacing.NORTH)
+    );
+    JObject refused = HandAssemblyClient.Drawn(
+      control,
+      scene.World.World,
+      false,
+      null,
+      null
+    )!;
+
+    Assert.Equal("refused", (string?)refused["state"]);
+    Assert.Equal(
+      HandAssemblyServer.Line(null, HandAssemblyServer.CapClosed),
+      (string?)refused["line"]
+    );
+  }
+#endif
+
   // Fails when BeginCap no longer sends on the click, or a held cap aimed at a fixed piece's open end is not offered.
   [Fact]
   public void Press_CapFitSendsOnTheClick()
@@ -677,9 +753,9 @@ public class HandAssemblyCapTests
     Assert.Null(scene.Record.CapAt(BlockFacing.NORTH));
   }
 
-  // Fails when creative takes the cap and fasteners back.
+  // Fails when creative takes the cap off without giving it, or gives the fasteners with it.
   [Fact]
-  public void Cap_CreativeTakeOffReturnsNothing()
+  public void Cap_CreativeTakeOffReturnsTheCapAndNoFasteners()
   {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
@@ -688,7 +764,7 @@ public class HandAssemblyCapTests
     Assert.Null(scene.Click(BlockFacing.NORTH));
 
     Assert.Equal(6, scene.Carried(scene.Bolt));
-    Assert.Equal(1, scene.Carried(scene.CastCap));
+    Assert.Equal(2, scene.Carried(scene.CastCap));
     Assert.Null(scene.Record.CapAt(BlockFacing.NORTH));
   }
 

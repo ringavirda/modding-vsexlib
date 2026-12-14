@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ExpandedLib.Catalogues;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Industry.Machining;
@@ -84,6 +85,52 @@ public sealed record MachiningJobSet(
       if (error != null)
         return false;
 
+      float? length = Positive(
+        jobNode["length"],
+        "length",
+        step,
+        input,
+        out error
+      );
+      if (error != null)
+        return false;
+      float? across = Positive(
+        jobNode["across"],
+        "across",
+        step,
+        input,
+        out error
+      );
+      if (error != null)
+        return false;
+
+      int? strokes = WholeCount(
+        jobNode["strokes"],
+        "strokes",
+        step,
+        input,
+        out error
+      );
+      if (error != null)
+        return false;
+
+      var cuts = new List<MachiningCut>();
+      foreach (JsonObject cutNode in jobNode["cuts"].AsArray() ?? []) {
+        JsonObject[] span = cutNode.AsArray() ?? [];
+        if (span.Length != 3 || span[2].AsFloat(0f) <= 0f) {
+          error =
+            $"{step}: a cut of the job on '{input}' needs [from, to, radius] with a radius above 0";
+          return false;
+        }
+        cuts.Add(
+          new MachiningCut(
+            span[0].AsFloat(0f),
+            span[1].AsFloat(0f),
+            span[2].AsFloat(0f)
+          )
+        );
+      }
+
       var byproducts = new List<MachiningByproduct>();
       foreach (JsonObject byNode in jobNode["byproducts"].AsArray() ?? []) {
         string byCode = byNode["code"].AsString("");
@@ -131,7 +178,12 @@ public sealed record MachiningJobSet(
           byproducts,
           hand,
           Blank(jobNode["clip"].AsString(""))
-        )
+        ) {
+          Length = length,
+          Across = across,
+          Cuts = cuts,
+          Strokes = strokes,
+        }
       );
     }
 
@@ -155,6 +207,23 @@ public sealed record MachiningJobSet(
       error =
         $"{step}: the job on '{input}' declares '{key}' of {value}, which is not above 0";
     return value;
+  }
+
+  private static int? WholeCount(
+    JsonObject node,
+    string key,
+    string step,
+    string input,
+    out string? error
+  ) {
+    error = null;
+    if (!node.Exists)
+      return null;
+    if (node.Token is { Type: JTokenType.Integer } token && (long)token >= 1L)
+      return (int)System.Math.Min((long)token, int.MaxValue);
+    error =
+      $"{step}: the job on '{input}' declares '{key}' of {node.Token?.ToString()}, which is not a whole number above 0";
+    return null;
   }
 
   private static string? Blank(string? value) =>

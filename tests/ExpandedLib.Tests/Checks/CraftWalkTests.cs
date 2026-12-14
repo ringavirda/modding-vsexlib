@@ -10,6 +10,7 @@ using ExpandedLib.Industry.Machining;
 using ExpandedLib.Machines;
 using ExpandedLib.Testing;
 using ExpandedLib.Tests.Machining;
+using NSubstitute;
 using Vintagestory.API.Common;
 using Xunit;
 using Xunit.Abstractions;
@@ -726,6 +727,98 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     );
   }
 
+  private static void StepFields(string step, string sequence = "") =>
+    CraftSequenceLoader.Load([
+      (
+        "walk:config/craftsequences/walk.json",
+        $$"""
+        {
+          "machine": "bench",
+          "sequences": [
+            { "recipe": "walk:a", "steps": [ { "tool": "game:stick", "seconds": 2{{step}} } ]{{sequence}} }
+          ]
+        }
+        """
+      ),
+    ]);
+
+  // Fails when a draws code that matches no loaded collectible passes the walk.
+  [Fact]
+  public void A_step_drawing_an_unloaded_code_fails()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    StepFields(""", "draws": "walk:ghost" """);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Equal(
+      "walk:a | the sequence of bench draws walk:ghost, which no loaded item or block is",
+      Assert.Single(result.Findings)
+    );
+  }
+
+  // Fails when a shape no loaded asset is passes the walk (mutant: the check skipped).
+  [Fact]
+  public void Missing_step_shape_is_named()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    StepFields(""", "shape": "walk:item/worked/ghost" """);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Equal(
+      "walk:a | the sequence of bench shapes walk:item/worked/ghost, which no loaded asset is",
+      Assert.Single(result.Findings)
+    );
+  }
+
+  // Fails when a shape that is a loaded asset is reported.
+  [Fact]
+  public void A_step_shape_that_is_loaded_passes()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    var shape = new AssetLocation("walk:shapes/item/worked/there.json");
+    IAsset asset = Substitute.For<IAsset>();
+    asset.Location.Returns(shape);
+    ((Vintagestory.Common.AssetManager)world.Api.Assets).Add(shape, asset);
+    StepFields(""", "shape": "walk:item/worked/there" """);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Empty(result.Findings);
+  }
+
+  // Fails when a chips code that matches no loaded collectible passes the walk.
+  [Fact]
+  public void A_sequence_chipping_an_unloaded_code_fails()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    StepFields("", """, "chips": "walk:ghost" """);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Equal(
+      "walk:a | the sequence of bench chips walk:ghost, which no loaded item or block is",
+      Assert.Single(result.Findings)
+    );
+  }
+
+  // Fails when the walk skips matching a step's uses against the recipe's ingredients, or reports a
+  // pattern an ingredient matches.
+  [Fact]
+  public void A_uses_pattern_no_ingredient_matches_is_reported()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    StepFields(""", "uses": ["game:stick", "game:wrench-*"]""");
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Equal(
+      "walk:a | the sequence of bench step 1 uses game:wrench-*, which no ingredient of the recipe matches",
+      Assert.Single(result.Findings)
+    );
+  }
+
   private static string Sized(
     string output,
     int width,
@@ -798,6 +891,49 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
         ]
       }
       """;
+
+  // Fails when Waits reads an any-of need as a literal code, which nothing reaches.
+  [Fact]
+  public void A_structure_with_an_any_of_stack_is_reached_when_one_alternative_is()
+  {
+    _files.Write(
+      "assets/walk/blocktypes/tower.json",
+      Tower("@(walk:a|walk:zz-.*)")
+    );
+    _files.Write("assets/walk/itemtypes/a.json", Plain("a"));
+    using TestWorld reached = Planted(
+      [],
+      [Recipe(Stick, "a"), Recipe(Stick, "tower", "block")],
+      Stick
+    );
+    Assert.Empty(Walk(reached).Findings);
+
+    using TestWorld noStack = Planted(
+      [],
+      [Recipe(Stick, "tower", "block")],
+      Stick
+    );
+    Assert.Contains(
+      Walk(noStack).Findings,
+      f =>
+        f.StartsWith("walk:tower | ")
+        && f.Contains("waits on @(walk:a|walk:zz-.*)")
+    );
+  }
+
+  // Fails when Matches parses an any-of kit row as an asset location, which names no loaded code.
+  [Fact]
+  public void An_any_of_kit_row_matching_a_loaded_code_is_not_stale()
+  {
+    using TestWorld world = Planted(["a"], [Recipe(Stick, "a")], Stick);
+
+    CraftWalk.Result result = Walk(
+      world,
+      kit: "{ \"@(game:stick|game:nothing)\": \"cut from a branch\" }"
+    );
+
+    Assert.Empty(result.Findings);
+  }
 
   [Fact]
   public void A_structure_is_reached_only_when_its_core_and_stage_stacks_are()
@@ -930,7 +1066,7 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     MachineKindRegistry.Shared.Contribute(
       new MachineKindSet(
         MachineKindSet.CurrentSchema,
-        [new MachineKind("walk:lathe", 4f, 0f, false, [], [])]
+        [new MachineKind("walk:lathe", 4f, 0f, [], [])]
       )
     );
     MachiningJobRegistry.Shared.Contribute(

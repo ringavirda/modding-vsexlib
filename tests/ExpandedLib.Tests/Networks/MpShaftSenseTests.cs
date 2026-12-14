@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -18,7 +19,7 @@ public class MpShaftSenseTests {
   private class Cell : BlockEntity, IMpEnergyStorage, IMpEnergyProducer {
     public float Drive { get; set; }
 
-    public float Inertia => 1f;
+    public float Inertia { get; set; } = 1f;
 
     public int DriveSense { get; set; } = 1;
 
@@ -49,7 +50,7 @@ public class MpShaftSenseTests {
 
     public int Sign => 1;
 
-    public float CapNm => 1000f;
+    public float CapNm { get; set; } = 1000f;
 
     public float Efficiency => 1f;
 
@@ -129,6 +130,11 @@ public class MpShaftSenseTests {
       .GetFloat("r");
   }
 
+  private static float Speed(TestWorld w, BlockPos pos) {
+    var store = Run(w, pos).Store;
+    return store.NodeSpeed(store.IndexOf(NodeKey.Centre(pos)));
+  }
+
   private static readonly BlockPos A = new(0, 0, 0);
   private static readonly BlockPos J = new(1, 0, 0);
   private static readonly BlockPos B = new(1, 0, 1);
@@ -195,6 +201,198 @@ public class MpShaftSenseTests {
       branch = store.IndexOf(NodeKey.Centre(B));
       Assert.Equal(ratio, store.RatioOf(branch));
       Assert.True(store.NodeSpeed(branch) > 0f);
+    }
+  }
+
+  // Fails when KeepDrawnSenses leaves the senses walked from a new lower least key: every cell is drawn, and the producer driven, the other way.
+  [Fact]
+  public void A_run_that_gains_its_least_key_keeps_every_cells_turning_direction() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.SOUTH] = -1;
+    var producer = new Cell { Drive = 50f };
+    var a = new BlockPos(5, 0, 0);
+    var j = new BlockPos(5, 0, 1);
+    var b = new BlockPos(5, 0, 2);
+    using (w) {
+      Put(w, a, producer, "s");
+      Put(w, j, junction, "ns");
+      Put(w, b, new Cell(), "nw");
+      Tick(w, a, 5);
+      float turned = Speed(w, a);
+      float drawnBefore = Drawn(w, a);
+      Assert.True(turned * drawnBefore > 0f);
+
+      Put(w, new BlockPos(4, 0, 2), new Cell(), "e");
+      Tick(w, a);
+
+      Assert.Equal(drawnBefore, Drawn(w, a));
+      Assert.Equal(-1f, Drawn(w, b));
+      Assert.True(Speed(w, a) * turned > 0f);
+      Assert.True(producer.LastSpeed > 0f);
+    }
+  }
+
+  // Fails when KeepDrawnSenses leaves the senses walked from the idle run's lower key, or picks its reference by key alone: the driven run is drawn, and its producer driven, the other way.
+  [Fact]
+  public void Joining_an_idle_run_that_holds_a_lower_key_keeps_the_driven_runs_sense() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.WEST] = -1;
+    var producer = new Cell { Drive = 50f };
+    var idle = new BlockPos(4, 0, 0);
+    var j = new BlockPos(6, 0, 0);
+    var p = new BlockPos(7, 0, 0);
+    using (w) {
+      Put(w, j, junction, "we");
+      Put(w, p, producer, "w");
+      Put(w, idle, new Cell(), "e");
+      Tick(w, p, 5);
+      Tick(w, idle);
+      Assert.NotSame(Run(w, p), Run(w, idle));
+      float turned = Speed(w, p);
+      Assert.Equal(
+        [1f, 1f, 1f],
+        new[] { Drawn(w, j), Drawn(w, p), Drawn(w, idle) }
+      );
+
+      Put(w, new BlockPos(5, 0, 0), new Cell(), "we");
+      Tick(w, p, 5);
+
+      Assert.Same(Run(w, p), Run(w, idle));
+      Assert.Equal(
+        [1f, 1f, -1f],
+        new[] { Drawn(w, j), Drawn(w, p), Drawn(w, idle) }
+      );
+      Assert.True(turned > 0f);
+      Assert.True(Speed(w, p) > 0f);
+      Assert.True(producer.LastSpeed > 0f);
+    }
+  }
+
+  // Fails when OnMerge drops the absorbed run's drawn senses: the idle run's key is then the only one drawn before, and its new sense turns the driven run the other way.
+  [Fact]
+  public void Joining_an_idle_run_that_holds_a_higher_key_keeps_the_driven_runs_sense() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.EAST] = -1;
+    var producer = new Cell { Drive = 50f };
+    var p = new BlockPos(6, 0, 0);
+    var j = new BlockPos(7, 0, 0);
+    var idle = new BlockPos(9, 0, 0);
+    using (w) {
+      Put(w, p, producer, "e");
+      Put(w, j, junction, "we");
+      Put(w, idle, new Cell(), "w");
+      Tick(w, p, 5);
+      Tick(w, idle);
+      Assert.NotSame(Run(w, p), Run(w, idle));
+      float turned = Speed(w, p);
+      Assert.Equal(
+        [1f, 1f, 1f],
+        new[] { Drawn(w, p), Drawn(w, j), Drawn(w, idle) }
+      );
+
+      Put(w, new BlockPos(8, 0, 0), new Cell(), "we");
+      Tick(w, p, 5);
+
+      Assert.Same(Run(w, p), Run(w, idle));
+      Assert.Equal(
+        [1f, 1f, -1f],
+        new[] { Drawn(w, p), Drawn(w, j), Drawn(w, idle) }
+      );
+      Assert.True(turned > 0f);
+      Assert.True(Speed(w, p) > 0f);
+      Assert.True(producer.LastSpeed > 0f);
+    }
+  }
+
+  // Fails when KeepDrawnSenses leaves the senses walked from the new least key: the producer is driven the other way.
+  [Fact]
+  public void Removing_a_runs_least_key_keeps_the_rests_sense() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.WEST] = -1;
+    var producer = new Cell { Drive = 50f };
+    var least = new BlockPos(4, 0, 0);
+    var j = new BlockPos(5, 0, 0);
+    var p = new BlockPos(6, 0, 0);
+    using (w) {
+      Put(w, least, new Cell(), "e");
+      Put(w, j, junction, "we");
+      Put(w, p, producer, "w");
+      Tick(w, p, 5);
+      float turned = Speed(w, p);
+      Assert.Equal(-1f, Drawn(w, p));
+      Assert.True(turned < 0f);
+
+      w.RemoveNode(least);
+      Tick(w, p, 5);
+
+      Assert.Equal(-1f, Drawn(w, j));
+      Assert.Equal(-1f, Drawn(w, p));
+      Assert.True(Speed(w, p) < 0f);
+      Assert.True(producer.LastSpeed > 0f);
+    }
+  }
+
+  // Fails when OnSplitFragment leaves the fragment's drawn senses behind: the fragment walks them from its own least key and its producer is driven the other way.
+  [Fact]
+  public void Splitting_a_run_keeps_each_fragments_sense() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.WEST] = -1;
+    var producer = new Cell { Drive = 50f };
+    var seam = new BlockPos(4, 0, 0);
+    var j = new BlockPos(5, 0, 0);
+    var p = new BlockPos(6, 0, 0);
+    using (w) {
+      Put(w, new BlockPos(3, 0, 0), new Cell(), "e");
+      Put(w, seam, new Cell(), "we");
+      Put(w, j, junction, "we");
+      Put(w, p, producer, "w");
+      Tick(w, p, 5);
+      Assert.Equal(-1f, Drawn(w, p));
+
+      w.RemoveNode(seam);
+      Tick(w, p, 5);
+
+      Assert.Equal(-1f, Drawn(w, j));
+      Assert.Equal(-1f, Drawn(w, p));
+      Assert.True(Speed(w, p) < 0f);
+      Assert.True(producer.LastSpeed > 0f);
+    }
+  }
+
+  // Fails when InheritStateFrom leaves the old run's drawn senses behind: the rebuilt run walks them from the joined run's lower key and its producer is driven the other way.
+  [Fact]
+  public void Rebuilding_a_joined_run_from_its_root_keeps_its_sense() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.WEST] = -1;
+    var producer = new Cell { Drive = 50f };
+    var idle = new BlockPos(4, 0, 0);
+    var j = new BlockPos(6, 0, 0);
+    var p = new BlockPos(7, 0, 0);
+    using (w) {
+      Put(w, j, junction, "we");
+      Put(w, p, producer, "w");
+      Put(w, idle, new Cell(), "e");
+      Tick(w, p, 5);
+      Tick(w, idle);
+      Put(w, new BlockPos(5, 0, 0), new Cell(), "we");
+      Tick(w, p, 5);
+      Assert.Equal(1f, Drawn(w, p));
+
+      w.Networks.RebuildFromRoot(w.Accessor, p, "mpshaft");
+      Tick(w, p, 5);
+
+      Assert.Equal(
+        [1f, 1f, -1f],
+        new[] { Drawn(w, j), Drawn(w, p), Drawn(w, idle) }
+      );
+      Assert.True(Speed(w, p) > 0f);
+      Assert.True(producer.LastSpeed > 0f);
     }
   }
 
@@ -302,6 +500,43 @@ public class MpShaftSenseTests {
       float speed = store.NodeSpeed(store.IndexOf(NodeKey.Centre(B)));
       Assert.True(speed < 0f);
       Assert.True(speed * Drawn(w, B) > 0f);
+    }
+  }
+
+  // Fails when each run's anchor is seeded with drawn 1 again: the far run's cells then turn the other way once the link slips, and the driver past the junction is driven backward.
+  [Fact]
+  public void A_slipping_link_keeps_every_drawn_sense() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.SOUTH] = -1;
+    var frame = new Frame { CapNm = 1e6f };
+    var producer = new Cell { Drive = 500f };
+    var load = new Cell { Inertia = 100f };
+    BlockPos[] cells = [A, J, new(1, 0, 1), new(2, 0, 2), new(2, 0, 3)];
+    using (w) {
+      Put(w, A, producer, "e");
+      Put(w, J, junction, "ws");
+      Put(w, cells[2], new Cell(), "ne");
+      Put(w, new BlockPos(2, 0, 1), frame, new FrameMember(frame, "ws"));
+      Put(w, cells[3], new Cell { Inertia = 100f }, "ns");
+      Put(w, cells[4], load, "n");
+      Tick(w, A, 3);
+      float[] before = [.. cells.Select(c => Drawn(w, c))];
+      float speed = Run(w, A)
+        .Store.NodeSpeed(Run(w, A).Store.IndexOf(NodeKey.Centre(A)));
+      Assert.Equal(1, Run(w, A).Store.GroupCount);
+
+      frame.CapNm = 10f;
+      Tick(w, A, 10);
+
+      Assert.True(Run(w, A).Store.GroupCount > 1);
+      Assert.Equal(before, cells.Select(c => Drawn(w, c)));
+      Assert.Equal(new float[] { 1f, 1f, -1f, -1f, -1f }, before);
+      Assert.True(speed > 0f);
+      Assert.True(
+        Run(w, A).Store.NodeSpeed(Run(w, A).Store.IndexOf(NodeKey.Centre(A)))
+          > speed
+      );
     }
   }
 }

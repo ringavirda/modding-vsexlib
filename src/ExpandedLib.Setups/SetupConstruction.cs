@@ -4,8 +4,11 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
+using ExpandedLib.Helpers;
+using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Scenarios;
 
@@ -41,6 +44,32 @@ internal static class SetupConstruction {
       throw new SetupFileException(
         $"\"to\" {to} needs a construction, and {block} carries none."
       );
+  }
+
+  /// <summary>The cell a player right-clicks to pay the construction of the structure whose principal
+  /// stands at <paramref name="principal"/>: the principal when it has a selection box, else the first
+  /// footprint cell, in <c>fillerOffsets</c> order turned by <see cref="IFillerHost.StructureAngle"/>,
+  /// whose block has one. Boxes are read at the built stage the principal's entity stands at.</summary>
+  /// <param name="accessor">The world's block accessor.</param>
+  /// <param name="principal">The principal's position.</param>
+  /// <returns>The cell to click, or null when no cell of the structure has a selection box.</returns>
+  public static BlockPos? ClickCell(IBlockAccessor accessor, BlockPos principal) {
+    bool Selects(BlockPos at) =>
+      accessor.GetBlock(at).GetSelectionBoxes(accessor, at) is { Length: > 0 };
+    if (Selects(principal))
+      return principal;
+    if (accessor.GetBlock(principal) is not IFillerHost host)
+      return null;
+    int angle = ((host.StructureAngle % 360) + 360) % 360;
+    foreach (
+      FillerOffset off in StructureFillers.ReadOffsets(host.FillerOffsets)
+    ) {
+      Vec3i turned = ExOrientation.RotateOffset(off.Offset, angle);
+      BlockPos cell = principal.AddCopy(turned.X, turned.Y, turned.Z);
+      if (Selects(cell))
+        return cell;
+    }
+    return null;
   }
 
   /// <summary>The variant each stored wildcard key is supplied in.</summary>
@@ -124,7 +153,7 @@ internal static class SetupConstruction {
         ingredient.StoreWildCard is { } key
         && stack.Collectible.Variant.TryGetValue(key, out string? variant)
       )
-        wanted[key] = variant;
+        wanted[ingredient.StoredKey!] = variant;
       stacks.Add(stack);
     }
     return stacks;
@@ -145,28 +174,13 @@ internal static class SetupConstruction {
         && c.Variant.TryGetValue(k, out string? v)
           ? v
           : null;
-      if (!Allows(ingredient.StoreWildCard, variant, wanted))
+      if (!Allows(ingredient.StoredKey, variant, wanted))
         continue;
       var stack = new ItemStack(c, ingredient.Quantity);
-      if (ingredient.SatisfiesAsIngredient(stack, false))
+      if (ingredient.Accepts(stack, false))
         return stack;
     }
     return null;
-  }
-
-  /// <summary>The seconds a hold takes to finish every hit of <paramref name="step"/> with
-  /// <paramref name="tool"/>.</summary>
-  /// <param name="step">The tool step being paid.</param>
-  /// <param name="tool">The stack in the main hand; null when the step's tool is not held.</param>
-  public static double HoldSeconds(ExConstructionToolStep step, ItemStack? tool) {
-    float stroke =
-      CraftSequenceRegistry
-        .Shared.ToolDefault(
-          tool?.Collectible.Code.ToString() ?? step.Tool ?? ""
-        )
-        ?.Stroke
-      ?? CraftToolDefault.DefaultStroke;
-    return (Math.Max(1, step.Hits) * (double)stroke) + 0.1;
   }
 
   /// <summary>The stack each hotbar slot holds for a construction click.</summary>

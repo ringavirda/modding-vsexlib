@@ -227,5 +227,59 @@ public class StructureLayoutTests {
     Assert.True(DefinitionParity.Equal(a, b));
   }
 
+  // Fails when a filler cell reduces to its offset, attach and behaviours: a golden then passes over a cell whose
+  // boxes or control spans changed, and the golden writer keeps the stale file.
+  [Fact]
+  [PlantedDefect(typeof(DefinitionParity), nameof(DefinitionParity.Equal))]
+  public void DefinitionParity_compares_a_filler_cells_boxes_and_control_spans() {
+    const string Cell =
+      """{ "attributes": { "fillerOffsets": [ { "x": 0, "y": 1, "z": 0, "attachFaces": "%F", "collisionBox": %C, "controls": [ { "id": "lever", "box": %L } ] } ] } }""";
+    static JObject Of(string faces, string collision, string lever) =>
+      JObject.Parse(
+        Cell.Replace("%F", faces).Replace("%C", collision).Replace("%L", lever)
+      );
+    const string Cube =
+      """{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1 }""";
+    const string Lever =
+      """{ "x1": 0.25, "y1": 0, "z1": 1, "x2": 0.75, "y2": 1, "z2": 1.25 }""";
+    const string LeverFrom9 =
+      """{ "x1": 0.25, "y1": 0, "z1": 1, "x2": 0.75, "y2": 1, "z2": 1.25, "stage": 9 }""";
+    const string Slab =
+      """{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1 }""";
+
+    Assert.True(
+      DefinitionParity.Equal(Of("ns", Cube, Lever), Of("sn", Cube, Lever))
+    );
+    Assert.False(
+      DefinitionParity.Equal(Of("ns", Cube, Lever), Of("ns", Slab, Lever))
+    );
+    Assert.False(
+      DefinitionParity.Equal(Of("ns", Cube, Lever), Of("ns", Cube, LeverFrom9))
+    );
+  }
+
+  [Fact]
+  [PlantedDefect(typeof(DefinitionParity), nameof(DefinitionParity.Equal))]
+  public void DefinitionParity_compares_floats_at_float_precision_and_integers_exactly() {
+    Assert.True(
+      DefinitionParity.Equal(
+        JObject.Parse("""{ "a": 9.4 }"""),
+        JObject.Parse("""{ "a": 9.399999618530273 }""")
+      )
+    );
+    Assert.False(
+      DefinitionParity.Equal(
+        JObject.Parse("""{ "a": 9.4 }"""),
+        JObject.Parse("""{ "a": 9.5 }""")
+      )
+    );
+    Assert.False(
+      DefinitionParity.Equal(
+        JObject.Parse("""{ "a": 16777217 }"""),
+        JObject.Parse("""{ "a": 16777216 }""")
+      )
+    );
+  }
+
   #endregion
 }

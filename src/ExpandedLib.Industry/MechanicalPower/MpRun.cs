@@ -1,4 +1,5 @@
 using ExpandedLib.Networks;
+using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Industry.MechanicalPower;
 
@@ -21,6 +22,19 @@ public readonly record struct MpRunReading(
   /// </summary>
   public long Step { get; init; }
 
+  /// <summary>
+  /// Angle in rad of the node, signed and unwrapped: the run's reference angle times the node's ratio, advancing at <see cref="SpeedRadS"/>.
+  /// A run is a server-side sum of steps, so the value is the same for every reader at one <see cref="Step"/>; 0 on <see cref="None"/> and before the run's first tick.
+  /// </summary>
+  public double AngleRad { get; init; }
+
+  /// <summary>
+  /// Speed in rad/s the node is settling to, signed as <see cref="SpeedRadS"/>: where the drives, along their curves,
+  /// meet the present resistance with pulsing loads at their cycle mean. 0 when the drive cannot hold the run turning
+  /// and on <see cref="None"/>; NaN when the drive always exceeds it or the run is not yet solved.
+  /// </summary>
+  public float SettlingSpeedRadS { get; init; }
+
   /// <summary>The reading of a node on no run: speed 0 and no torque available.</summary>
   public static MpRunReading None => default;
 }
@@ -38,6 +52,17 @@ public static class MpRun {
   public static MpRunReading Read(BlockNetworkModSystem? system, NodeKey key) =>
     (system?.GetNetworkAt(key) as MpShaftNetwork)?.Read(key)
     ?? MpRunReading.None;
+
+  /// <summary>The torque a link with a port in the cell at <paramref name="pos"/> was asked to carry locked when it last
+  /// started to slip over its <see cref="IMpEnergyLink.CapNm"/>, held until it stops slipping: a belt's or gear's load
+  /// against its grip. Server side; the client holds no runs.</summary>
+  /// <param name="system">The network system; null reads as no run.</param>
+  /// <param name="pos">The cell of a port of the link; of several such links slipping over their caps, the largest demand counts.</param>
+  /// <returns>N*m at the link's input node's own speed, above its cap; 0 when the cell is on no "mpshaft" run or holds no
+  /// such link, while the link holds or is open, and while it slips for another reason than its cap: freewheeling,
+  /// engaged with its sides apart, or refused by the run. It never throws.</returns>
+  public static float DemandNm(BlockNetworkModSystem? system, BlockPos pos) =>
+    (system?.GetNetworkAt(pos) as MpShaftNetwork)?.DemandNm(pos) ?? 0f;
 
   /// <summary>Reads the run at the centre node of <paramref name="node"/>'s cell.</summary>
   /// <param name="node">The block entity holding the machine's node.</param>

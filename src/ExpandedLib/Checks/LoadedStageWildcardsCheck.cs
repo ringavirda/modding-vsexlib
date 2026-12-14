@@ -12,7 +12,7 @@ namespace ExpandedLib.Checks;
 /// domain the source does not cover, such as <c>game:plank-*</c>, decided against the variant
 /// groups of the blocks and items the game loaded.
 /// </summary>
-/// <remarks>(b): the <c>*</c> spans only the key's variant group; (c): the key is a variant group
+/// <remarks>(b): the <c>*</c> spans only the <c>storeWildCard</c> variant group; (c): that group is a variant group
 /// of every loaded match, and the pattern matches something. An item pattern is decided as a block
 /// one is, since a loaded item carries its variant groups.</remarks>
 public static class LoadedStageWildcardsCheck {
@@ -36,6 +36,7 @@ public static class LoadedStageWildcardsCheck {
           string code = (string?)ing["code"] ?? "";
           if (
             !code.Contains('*')
+            || code.StartsWith('@')
             || (string?)ing["storeWildCard"] is not { } key
             || covered.Contains(new AssetLocation(code).Domain)
           )

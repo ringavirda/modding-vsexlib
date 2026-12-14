@@ -41,6 +41,8 @@ public class ExWorldStateTests {
       "the version _view was built at, compared before every use",
     ["ExpandedLib.Catalogues.CraftSequenceLoader._instance._skipped"] =
       "zeroed by every Load before it counts",
+    ["ExpandedLib.Blocks.PaidTextures.None.<Drawn>k__BackingField"] =
+      "the empty drawn set of no paid variant, shared and never written",
     ["ExpandedLib.Blocks.PersistScan._cache"] =
       "per-type binders, a pure function of the loaded types",
     ["ExpandedLib.Assembling.HandAssemblyServer._keepRecords"] =
@@ -82,10 +84,15 @@ public class ExWorldStateTests {
     ["ExpandedLib.Catalogues.CraftSequenceLoader.StepKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.CraftSequenceLoader.ByproductKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.CraftSequenceLoader.ToolKeys"] = SchemaKeys,
+    ["ExpandedLib.Catalogues.CraftSequenceLoader.PlaceKeys"] = SchemaKeys,
     ["ExpandedLib.Machines.CraftSequenceGate._machine"] =
       "the machine a station's match is marked with, set and restored around that match",
     ["ExpandedLib.Machines.CraftSequenceGate._diagram"] =
       "the diagram a station's match is marked with, set and restored around that match",
+    ["ExpandedLib.Config.ExConfigChanges.Changed"] =
+      "the handlers of the recordings running, each removed when its session is disposed",
+    ["ExpandedLib.DevTools.RecorderClientSettings.Table"] =
+      "the settings keys a recording reads, constant",
     ["ExpandedLib.Catalogues.ProcessRouteLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessRouteLoader.StageKeys"] = SchemaKeys,
     ["ExpandedLib.Definitions.KnownRootKeys.<Block>k__BackingField"] =
@@ -103,6 +110,16 @@ public class ExWorldStateTests {
       WeakByWorld,
     ["ExpandedLib.Blocks.BlockControls.Tables"] = WeakByWorld,
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
+    ["ExpandedLib.Recording.PlacingProjections.Tables"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecorderTreeDiff.ClockLeaves"] =
+      "the clock leaf names a recording diff skips, constants no world changes",
+    ["ExpandedLib.DevTools.RecorderMotion.Readers"] =
+      "how to read the animation util of a block entity type, a pure function of the type",
+    ["ExpandedLib.DevTools.RecorderCrash.threadCaught"] =
+      "per thread, set by a thread crash line and cleared by that thread's next log call",
+    ["ExpandedLib.DevTools.PlayRecorderModSystem.<Allowed>k__BackingField"] =
+      "set by ExpandedLibModSystem.Start on every load, before any command runs, to read the config value",
     ["ExpandedLib.Blocks.ControlBoxes.Tables"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Principals"] = WeakByWorld,
     ["ExpandedLib.Registries.EntityRegistry._bareKeysIssued"] = WeakByWorld,

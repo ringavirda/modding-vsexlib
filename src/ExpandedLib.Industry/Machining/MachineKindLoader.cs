@@ -21,18 +21,19 @@ internal sealed class MachineKindLoader
     "code",
     "ratedSpeed",
     "standing",
-    "fixture",
     "feed",
     "anchors",
     "steps",
     "mounts",
     "spindle",
+    "pieceControl",
   ];
   private static readonly HashSet<string> AnchorKeys =
   [
     "origin",
     "rotation",
     "scale",
+    "parent",
   ];
   private static readonly HashSet<string> StepKeys =
   [

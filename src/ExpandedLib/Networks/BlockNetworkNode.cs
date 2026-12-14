@@ -57,6 +57,9 @@ public abstract class BlockNetworkNode
 
     if (api.Side == EnumAppSide.Server)
       NetworkSystem = api.ModLoader.GetModSystem<BlockNetworkModSystem>();
+
+    if (api is ICoreClientAPI capi && this is IMegablockFootprint)
+      CollectibleBehaviorMegablockPreview.Attach(this, capi);
   }
 
   /// <summary>Adds this block's <see cref="Type"/> to <see cref="AllowedOrientations"/> when this
@@ -106,6 +109,62 @@ public abstract class BlockNetworkNode
     string[] choices
   ) => _tempOrientationsStore[(world, pos.Copy())] = choices;
 
+  /// <summary>As <see cref="Block.CanPlaceBlock"/>, and a filler cell whose principal takes this block through <see cref="IFillerReplaceTarget"/> counts as replaceable.</summary>
+  public override bool CanPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    ref string failureCode
+  ) {
+    IBlockAccessor accessor = world.BlockAccessor;
+    if (
+      accessor.GetBlock(blockSel.Position).IsReplacableBy(this)
+      || !BlockStructureFiller.ReplaceableBy(accessor, blockSel.Position, this)
+    )
+      return base.CanPlaceBlock(world, byPlayer, blockSel, ref failureCode);
+
+    if (
+      CollisionBoxes is { Length: > 0 }
+      && world.GetIntersectingEntities(
+        blockSel.Position,
+        GetCollisionBoxes(accessor, blockSel.Position),
+        e => e.IsInteractable
+      )
+        is { Length: > 0 }
+    ) {
+      failureCode = "entityintersecting";
+      return false;
+    }
+    if (
+      byPlayer != null
+      && !world.Claims.TryAccess(
+        byPlayer,
+        blockSel.Position,
+        EnumBlockAccessFlags.BuildOrBreak
+      )
+    ) {
+      failureCode = "claimed";
+      return false;
+    }
+    bool result = true;
+    foreach (BlockBehavior behavior in BlockBehaviors) {
+      EnumHandling handled = EnumHandling.PassThrough;
+      bool allowed = behavior.CanPlaceBlock(
+        world,
+        byPlayer,
+        blockSel,
+        ref handled,
+        ref failureCode
+      );
+      if (handled == EnumHandling.PassThrough)
+        continue;
+      result &= allowed;
+      if (handled == EnumHandling.PreventSubsequent)
+        break;
+    }
+    return result;
+  }
+
   /// <summary>
   /// Determines the best orientation for this block at the target position by
   /// examining neighbouring network blocks, then delegates to <c>DoPlaceBlock</c>.
@@ -130,7 +189,13 @@ public abstract class BlockNetworkNode
       )
     )
       return placedFirst;
-    if (!world.BlockAccessor.GetBlock(blockSel.Position).IsReplacableBy(this)) {
+    if (
+      !BlockStructureFiller.ReplaceableBy(
+        world.BlockAccessor,
+        blockSel.Position,
+        this
+      )
+    ) {
       failureCode = "notreplaceable";
       return false;
     }
@@ -180,6 +245,14 @@ public abstract class BlockNetworkNode
         blockSel.Position,
         ref failureCode
       )
+    ) {
+      _tempOrientationsStore.TryRemove((world, blockSel.Position), out _);
+      return false;
+    }
+
+    if (
+      block != null
+      && !block.CanPlaceBlock(world, byPlayer, blockSel, ref failureCode)
     ) {
       _tempOrientationsStore.TryRemove((world, blockSel.Position), out _);
       return false;
@@ -235,6 +308,18 @@ public abstract class BlockNetworkNode
       return true;
     BlockBehaviorExNetworkPlacement.SendRefusal(byPlayer, failureCode);
     return false;
+  }
+
+  public override bool DoPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    ItemStack byItemStack
+  ) {
+    bool placed = base.DoPlaceBlock(world, byPlayer, blockSel, byItemStack);
+    if (placed && this is IFillerHost && HandAssemblySpec.Of(this) == null)
+      HandAssemblyMachineKeys.KeyAgainst(world, byPlayer, blockSel.Position);
+    return placed;
   }
 
   /// <summary>Stores the computed orientation choices on the block entity for wrench cycling, or falls back to a full recalculation.</summary>
@@ -610,9 +695,9 @@ public abstract class BlockNetworkNode
   private static bool IsFullCubeBox(Cuboidf b) =>
     b.X1 <= 0 && b.Y1 <= 0 && b.Z1 <= 0 && b.X2 >= 1 && b.Y2 >= 1 && b.Z2 >= 1;
 
-  /// <summary>Whether a wrench can rotate this block at <paramref name="pos"/>; false when only one orientation is valid.</summary>
+  /// <summary>Whether a wrench can rotate this block at <paramref name="pos"/>; false when only one orientation is valid, and always false for an <see cref="IFillerHost"/>, whose fillers a turn would leave behind.</summary>
   protected virtual bool CanWrenchRotate(IWorldAccessor world, BlockPos pos) =>
-    GetWrenchOrientations(world, pos).Length > 1;
+    this is not IFillerHost && GetWrenchOrientations(world, pos).Length > 1;
   #endregion
 
   #region Interaction help
@@ -660,6 +745,20 @@ public abstract class BlockNetworkNode
             ActionLangCode = ExlibLang.BlockhelpHandassemblyCapoff,
             MouseButton = EnumMouseButton.Right,
             Itemstacks = ExItems.WrenchStacks(world),
+          }
+        );
+      if (
+        HandAssemblyServer.HoldsTool(
+          forPlayer.InventoryManager.ActiveHotbarSlot,
+          spec.Fastener
+        )
+      )
+        fixedHelp.Add(
+          new WorldInteraction {
+            ActionLangCode = ExlibLang.BlockhelpHandassemblyKey,
+            MouseButton = EnumMouseButton.Right,
+            HotKeyCode = "shift",
+            Itemstacks = HandAssemblySpec.ToolStacks(world, spec.Tool),
           }
         );
       return [.. fixedHelp];
@@ -772,6 +871,11 @@ public abstract class BlockNetworkNode
       ? boxes
       : base.GetCollisionBoxes(blockAccessor, pos);
   }
+
+  public override Cuboidf[] GetParticleCollisionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) => ParticleCollisionBoxes ?? GetCollisionBoxes(blockAccessor, pos);
 
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
@@ -1069,6 +1173,17 @@ public abstract class BlockNetworkNode
       && BEBehaviorAssembled.At(world, pos)?.CapAt(face) != null
     );
 
+  bool INetworkMember.DrawnConnectorAt(
+    IBlockAccessor world,
+    BlockPos pos,
+    BlockFacing face
+  ) =>
+    ShapeConnectorAt(world, pos, face)
+    && !(
+      world.GetBlockEntity(pos) is INetworkNode node
+      && node.IsConnectionBroken()
+    );
+
   /// <summary>Position-aware connector test, answering <see cref="INetworkMember.HasConnectorAt"/>. Defaults to the position-less answer, <c>false</c> on a face a cap is fitted to (<see cref="BEBehaviorAssembled.CapAt"/>).</summary>
   public virtual bool HasConnectorAt(
     IBlockAccessor world,
@@ -1092,7 +1207,7 @@ public abstract class BlockNetworkNode
     Cuboidi attachmentArea
   ) => HasConnectorAt(blockFace);
 
-  /// <summary>Recomputes the valid orientations for the block at <paramref name="pos"/>, updates the block entity, and swaps it out when the current orientation has become invalid. A piece hand assembly fixed keeps its token and is left as it is.</summary>
+  /// <summary>Recomputes the valid orientations for the block at <paramref name="pos"/>, updates the block entity, and swaps it out when the current orientation has become invalid. A piece hand assembly fixed keeps its token and is left as it is, and so does an <see cref="IFillerHost"/>, which a neighbour scan would turn without moving its fillers.</summary>
   public virtual void RecalculateAndSyncOrientations(
     IWorldAccessor world,
     BlockPos pos
@@ -1108,6 +1223,8 @@ public abstract class BlockNetworkNode
     )
       return;
     if (BEBehaviorAssembled.At(world.BlockAccessor, pos)?.Fixed == true)
+      return;
+    if (netBlock is IFillerHost)
       return;
 
     string[] finalChoices = netBlock.ComputeValidOrientations(

@@ -104,6 +104,7 @@ internal static class SetupSteps {
       "count",
       "temperature",
       "durability",
+      "grade",
       "slot",
       "content",
       "litres",
@@ -121,6 +122,7 @@ internal static class SetupSteps {
       "returns",
       "control",
       "hit",
+      "eye",
       "keep",
     ],
     ["use"] =
@@ -152,10 +154,13 @@ internal static class SetupSteps {
       "tree",
       "info",
       "control",
+      "face",
+      "eye",
       "network",
       "same",
       "of",
       "footprint",
+      "grade",
       "drops",
       "exact",
       "or",
@@ -169,6 +174,10 @@ internal static class SetupSteps {
       "attribute",
       "player",
       "asm",
+      "help",
+      "refusal",
+      "iteminfo",
+      "held",
     ],
     ["fill"] = ["id", "code", "from", "to"],
     ["dig"] = ["id", "at", "from", "to"],
@@ -320,10 +329,14 @@ internal static class SetupSteps {
           .Fail("aims at a control's box and needs \"control\".");
       ValidateAim(o["hit"]!, at.In("hit"));
     }
+    if (kind is "interact" or "expect" && o["eye"] != null)
+      ValidateAim(o["eye"]!, at.In("eye"));
     if (kind == "pickup" && o["code"] != null)
       SetupJson.String(o["code"], at.In("code"));
     if (kind == "break" && o["sneak"] != null)
       SetupJson.Bool(o["sneak"], at.In("sneak"));
+    if (kind == "expect" && SetupTextExpect.Is(o))
+      SetupTextExpect.Validate(o, at);
     if (kind == "expect" && SetupSlotExpect.Is(o))
       SetupSlotExpect.Validate(o, at);
     if (kind == "expect" && SetupPlayerExpect.Is(o))
@@ -411,6 +424,7 @@ internal static class SetupSteps {
       && o["drops"] == null
       && !SetupSlotExpect.Is(o)
       && !SetupPlayerExpect.Is(o)
+      && !SetupTextExpect.Is(o)
     )
       tests.Add(ReadingTests.Parse(o, at, scope));
     IReadOnlyList<SetupStep> steps =
@@ -432,6 +446,6 @@ internal static class SetupSteps {
           .Object(o["with"], at.In("with"))
           .Properties()
       )
-        SetupJson.String(pick.Value, at.In("with").In(pick.Name));
+        SetupCraftWith.Validate(pick.Value, at.In("with").In(pick.Name));
   }
 }

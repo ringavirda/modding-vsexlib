@@ -10,22 +10,15 @@ namespace ExpandedLib.Checks;
 
 /// <summary>
 /// Checks every <c>ExRightClickConstructable</c> stage table in a domain, JSON and code-first,
-/// against vanilla's refund, which fills a paid <c>*</c> from the paid item's
-/// <c>Variant[storeWildCard]</c>.
+/// against vanilla's refund, which fills a paid <c>*</c> from <c>Variant[storeWildCard]</c>.
 /// </summary>
 /// <remarks>
-/// Rules, each finding prefixed with its letter: (a) a <c>*</c> carries <c>storeWildCard</c>;
-/// (b) the <c>*</c> spans only the key's variant group; (c) the key is a group of every match;
-/// (d) the key is <c>wood</c> or <c>metal</c>, or its ingredient lists <c>allowedVariants</c>, the
-/// keys a creative Ctrl build stores; (e) a <c>{key}</c> names a block variant group or a key an earlier paid stage stores; (f) a stage 0
-/// key is stored by stage 1; (g) a key is stored by one paid stage, as the refund fills every
-/// storing ingredient with the last state stored, and later stages take it as <c>{key}</c>; one
-/// holding its own <c>{key}</c> stores what it was filled with. (b) and (c) decide block and item
-/// codes in covered domains only, items from the source's item types; other domains are left to
-/// the loaded game.
+/// Each finding is prefixed with its rule letter, (a) to (h). Rules (b) and (c) decide block and item
+/// codes in covered domains only, items from the source's item types; other domains are left to the
+/// loaded game. The rules are exdocs/exlib/design/mechanics/multiblock.md, Stage wildcard rules.
 /// </remarks>
 public static class StageWildcardsCheck {
-  /// <summary>The <c>storeWildCard</c> keys the creative Ctrl build stores without
+  /// <summary>The stored keys the creative Ctrl build stores without
   /// <c>allowedVariants</c>.</summary>
   private static readonly string[] CreativeKeys = ["wood", "metal"];
 
@@ -56,10 +49,12 @@ public static class StageWildcardsCheck {
   /// <param name="Code">The block type's code, domain-qualified.</param>
   /// <param name="Groups">The names of the block type's own variant groups.</param>
   /// <param name="Stages">The stage table, stage 0 first.</param>
+  /// <param name="Placed">The keys the placement stores, from <c>placedKeys</c>.</param>
   internal sealed record Construction(
     string Code,
     IReadOnlyList<string> Groups,
-    JArray Stages
+    JArray Stages,
+    IReadOnlyList<string> Placed
   );
 
   /// <summary>Every block type in <paramref name="domain"/> with an
@@ -74,7 +69,8 @@ public static class StageWildcardsCheck {
         yield return new Construction(
           $"{domain}:{(string?)type["code"]}",
           [.. GroupsOf(type).Select(g => g.Name)],
-          stages
+          stages,
+          PlacedOf(type)
         );
   }
 
@@ -92,6 +88,14 @@ public static class StageWildcardsCheck {
     foreach (var (_, json) in source.BlockTypes(domain))
       if (!defined.Contains((string?)json["code"] ?? ""))
         yield return json;
+  }
+
+  private static string[] PlacedOf(JObject type) {
+    if (type["entityBehaviors"] is JArray behaviors)
+      foreach (JToken b in behaviors)
+        if ((string?)b["name"] == "ExRightClickConstructable")
+          return Strings(b["properties"]?["placedKeys"]) ?? [];
+    return [];
   }
 
   private static JArray? StagesOf(JObject type) {
@@ -112,40 +116,48 @@ public static class StageWildcardsCheck {
     Dictionary<string, List<Collectible>> catalogue
   ) {
     HashSet<string> stage1Keys = [.. KeysOf(c.Stages, 1)];
-    var storedBefore = new HashSet<string>(StringComparer.Ordinal);
+    HashSet<string> stage0Keys = [.. stage1Keys, .. c.Placed];
+    var storedBefore = new HashSet<string>(c.Placed, StringComparer.Ordinal);
     var firstStore = new Dictionary<string, (int Stage, string Code)>(
       StringComparer.Ordinal
     );
     for (int i = 0; i < c.Stages.Count; i++) {
       foreach (JToken ing in Ingredients(c.Stages, i)) {
         string code = (string?)ing["code"] ?? "";
-        string? key = (string?)ing["storeWildCard"];
+        string? group = (string?)ing["storeWildCard"];
+        string? key = (string?)ing["storeAs"] ?? group;
         string where = $"{c.Code} stage {i} {code}";
 
-        // Stage 0 is refunded but never paid; its placeholders are filled from stage 1's keys.
-        IReadOnlySet<string> filled = i == 0 ? stage1Keys : storedBefore;
+        // Stage 0 is refunded but never paid; its placeholders are filled from stage 1's keys and
+        // the placed keys.
+        IReadOnlySet<string> filled = i == 0 ? stage0Keys : storedBefore;
         foreach (Match m in Placeholder.Matches(code)) {
           string name = m.Groups[1].Value;
           if (!c.Groups.Contains(name) && !filled.Contains(name))
             yield return $"{where}: (e) {{{name}}} is stored by no earlier paid stage";
         }
 
-        if (code.Contains('*')) {
-          if (key == null)
+        bool anyOf = code.StartsWith('@');
+        if (anyOf && (string?)ing["storeAs"] == null)
+          yield return $"{where}: (h) an any-of code without storeAs";
+
+        if (code.Contains('*') && !anyOf) {
+          if (group == null)
             yield return $"{where}: (a) a wildcard without storeWildCard";
           else
-            foreach (string line in Spans(code, ing, key, source, catalogue))
+            foreach (string line in Spans(code, ing, group, source, catalogue))
               yield return $"{where}: {line}";
         }
 
         if (key == null)
           continue;
         if (
-          !CreativeKeys.Contains(key)
+          !anyOf
+          && !CreativeKeys.Contains(key)
           && Strings(ing["allowedVariants"]) is not { Length: > 0 }
         )
           yield return $"{where}: (d) key {key} is not seeded by the creative build";
-        if (i == 0 && !stage1Keys.Contains(key))
+        if (i == 0 && !stage0Keys.Contains(key))
           yield return $"{where}: (f) stage 0 key {key} is not stored by stage 1";
         if (i == 0 || code.Contains("{" + key + "}", StringComparison.Ordinal))
           continue;
@@ -187,7 +199,7 @@ public static class StageWildcardsCheck {
   /// <param name="pattern">The ingredient's code.</param>
   /// <param name="ing">The ingredient, for its <c>allowedVariants</c> and
   /// <c>skipVariants</c>.</param>
-  /// <param name="key">The <c>storeWildCard</c> key it stores.</param>
+  /// <param name="key">The <c>storeWildCard</c> variant group it reads.</param>
   /// <param name="catalogue">The concrete collectibles of the pattern's domain and item
   /// class.</param>
   internal static IEnumerable<string> Decide(
@@ -336,7 +348,7 @@ public static class StageWildcardsCheck {
 
   private static IEnumerable<string> KeysOf(JArray stages, int i) =>
     Ingredients(stages, i)
-      .Select(ing => (string?)ing["storeWildCard"])
+      .Select(ing => (string?)ing["storeAs"] ?? (string?)ing["storeWildCard"])
       .OfType<string>();
 
   private static string[]? Strings(JToken? token) =>

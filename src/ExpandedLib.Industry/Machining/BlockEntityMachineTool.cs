@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
@@ -13,6 +14,8 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+using Vintagestory.GameContent;
 
 namespace ExpandedLib.Industry.Machining;
 
@@ -24,14 +27,16 @@ namespace ExpandedLib.Industry.Machining;
 /// <remarks>
 /// A kind that declares <see cref="MachineFeed.Held"/> feed, the default, cuts only while a player holds its feed control
 /// through <see cref="Hold"/>; a <see cref="MachineFeed.Self"/> kind is started and stopped.
-/// Slots: work 0, tool 1, chips 2 (take-only) and, when the kind declares a fixture, fixture 3. The work slot
-/// holds one piece. The run is read at <see cref="DriveCell"/> through <see cref="ReadDrive"/>.
+/// Slots: work 0, tool 1, chips 2 (take-only). The work slot holds one piece. An input with several jobs waits
+/// mounted until <see cref="Hold"/> finds a diagram of one of them in the holding player's off hand; that diagram
+/// fixes the job for the piece. The run is read at <see cref="DriveCell"/> through <see cref="ReadDrive"/>.
 /// Each tick credits its real seconds times the calendar's speed of time and speed multiplier; an unloaded chunk runs no
 /// tick and a calendar jump adds no seconds, so neither credits, and a world with no calendar credits nothing.
 /// </remarks>
 public abstract class BlockEntityMachineTool
   : BlockEntityMachineStation,
-    IMpEnergyConsumer {
+    IMpEnergyConsumer,
+    IControlBoxSource {
   /// <summary>Slot index of the mounted piece.</summary>
   public const int WorkSlot = 0;
 
@@ -40,9 +45,6 @@ public abstract class BlockEntityMachineTool
 
   /// <summary>Slot index of the chips: byproducts and a worn tool's drop. Take-only.</summary>
   public const int ChipsSlot = 2;
-
-  /// <summary>Slot index of the fixture, present only when the kind declares one.</summary>
-  public const int FixtureSlot = 3;
 
   // Real milliseconds between ticks; a tick credits its own real seconds scaled to game seconds.
   private const int TickMs = 250;
@@ -53,20 +55,40 @@ public abstract class BlockEntityMachineTool
   private readonly HostMembership _membership;
   private bool _running;
   private bool _cutting;
+  private bool _driven;
   private readonly Dictionary<string, long> _holds = [];
   private string? _piece;
   private string? _step;
-  private string? _fixture;
+  private string? _diagram;
   private double _joules;
+  private double _turns;
+  private double _lastAngle = double.NaN;
+  private long _lastStep;
+  private float _rate;
   private MountedPieceRenderer? _pieceRenderer;
   private MachineCutVerdict _verdict;
 
-  /// <summary>The machine tool's place on the mpshaft run; carries no state, reads the live network each tick.</summary>
+  /// <summary>The machine tool's place on the mpshaft run; carries no state, reads the live network each tick. A machine whose drive cell is not its own cell joins no node: the node on that cell is the drive.</summary>
   private sealed class HostMembership(BlockEntityMachineTool owner)
     : BEBehaviorNetworkMember(owner) {
     public override string NetworkType {
       get => "mpshaft";
       protected set { }
+    }
+
+    private bool OwnsNode => owner.DriveCell.Equals(owner.Pos);
+
+    public override void Initialize(ICoreAPI api, JsonObject properties) {
+      if (OwnsNode) {
+        base.Initialize(api, properties);
+        return;
+      }
+      NetworkSystem = api.ModLoader.GetModSystem<BlockNetworkModSystem>();
+    }
+
+    public override void OnBlockRemoved() {
+      if (OwnsNode)
+        base.OnBlockRemoved();
     }
   }
 
@@ -111,16 +133,29 @@ public abstract class BlockEntityMachineTool
   /// <summary>Whether the last cut tick credited the cut. Set on the server and synced; false while stopped, undriven, starved or unable to cut.</summary>
   public bool IsCutting => _cutting;
 
-  /// <summary>Fraction of the current job's energy delivered, 0 to 1; 0 when nothing is mounted or no job applies.</summary>
+  /// <summary>Fraction of the current job done, 0 to 1: drive turns over its strokes on a stroke job, energy delivered on
+  /// any other; 0 when nothing is mounted or no job applies.</summary>
   public double Progress {
     get {
       (MachiningJob? job, MachineKindStep? step) = CurrentJob();
       if (job is null || step is null)
         return 0d;
+      if (job.Strokes is int strokes)
+        return Math.Clamp(_turns / strokes, 0d, 1d);
       float energy = MachineCut.GameEnergy(job, step, Materials);
       return energy <= 0f ? 0d : Math.Clamp(_joules / energy, 0d, 1d);
     }
   }
+
+  /// <summary>Whole drive turns counted on the current stroke job; 0 when nothing is mounted or the job is counted by
+  /// energy. Set on the server and synced.</summary>
+  public int StrokesDone =>
+    CurrentJob().Job?.Strokes is > 0 ? (int)Math.Floor(_turns) : 0;
+
+  /// <summary>The job's progress fraction gained per real second over the last cut tick: above 1 for a job shorter than
+  /// a second, 0 while not cutting. Set on the server and synced, so a client can carry <see cref="Progress"/> between
+  /// syncs.</summary>
+  public float ProgressRate => _rate;
 
   /// <summary>The verdict of the last tick while engaged; <see cref="MachineCutVerdict.Ready"/> before the first.</summary>
   public MachineCutVerdict Verdict => _verdict;
@@ -133,8 +168,6 @@ public abstract class BlockEntityMachineTool
         MachineSlotSpec.Input(stack => MachineTool.KindOf(stack) != null),
         MachineSlotSpec.Output(),
       ];
-      if (Kind?.Fixture == true)
-        specs.Add(MachineSlotSpec.AnyInput());
       return [.. specs];
     }
   }
@@ -143,10 +176,13 @@ public abstract class BlockEntityMachineTool
     state
       .Bool("toolRunning", () => _running, v => _running = v)
       .Bool("toolCutting", () => _cutting, v => _cutting = v)
+      .Bool("toolDriven", () => _driven, v => _driven = v)
       .String("toolPiece", () => _piece, v => _piece = v)
       .String("toolStep", () => _step, v => _step = v)
-      .String("toolFixture", () => _fixture, v => _fixture = v)
+      .String("toolDiagram", () => _diagram, v => _diagram = v)
       .Double("toolJoules", () => _joules, v => _joules = v)
+      .Double("toolTurns", () => _turns, v => _turns = v)
+      .Float("toolRate", () => _rate, v => _rate = v)
       .Enum("toolVerdict", () => _verdict, v => _verdict = v);
 
   public override void FromTreeAttributes(
@@ -158,6 +194,11 @@ public abstract class BlockEntityMachineTool
     if (Api is { Side: EnumAppSide.Client } && was != _cutting)
       OnCuttingChanged(_cutting);
   }
+
+  /// <summary>The spindle's turn in radians, 0 to 2 pi, about the kind's spindle line in the block frame, positive by the
+  /// right hand about the line's axis. Null lets the renderer turn the piece at <see cref="MachineSpindle.DegreesPerSecond"/>
+  /// while the machine cuts. Client side; read each frame.</summary>
+  protected internal virtual float? SpindleAngleRad => null;
 
   /// <summary>Called on the client when <see cref="IsCutting"/> flips, with its new value.</summary>
   /// <param name="cutting">Whether the machine is now cutting.</param>
@@ -202,75 +243,105 @@ public abstract class BlockEntityMachineTool
     _pieceRenderer = null;
   }
 
-  /// <summary>The mounted piece, its anchor, its kind's spindle and the block's rotation, for the renderer that turns it.</summary>
-  /// <returns>Null when the work slot is empty, no anchor applies or the kind declares no spindle.</returns>
+  /// <summary>The mounted piece, its anchor, its kind's spindle, the block's rotation, the carrier drawn with the
+  /// piece and the mount's own rotation, for the renderer that places them.</summary>
+  /// <returns>Null when the work slot is empty, no anchor applies or the kind takes no renderer. The spindle is null for
+  /// a kind that declares none. The carrier is the shape location of the matching <see cref="MachineMount.Carrier"/>,
+  /// null when the mount names none or the anchor came from a step. The turn is the mount's
+  /// <see cref="MachineMount.Rotation"/>, zero when the anchor came from a step.</returns>
   internal (
     ItemStack Piece,
     MachineAnchor Anchor,
-    MachineSpindle Spindle,
-    Vec3f Rotation
+    MachineSpindle? Spindle,
+    Vec3f Rotation,
+    string? Carrier,
+    Vector3 Turn
   )? MountedDraw() {
     if (
-      Kind?.Spindle is not { } spindle
+      !MachineToolRenderer.TakesRenderer(Kind)
       || Inventory[WorkSlot].Itemstack is not { } piece
-      || MountAnchor(piece) is not { } anchor
+      || FindMount(piece) is not var (anchor, carrier, turn)
     )
       return null;
     CompositeShape? shape = Block?.Shape;
     return (
       piece,
       anchor,
-      spindle,
+      Kind!.Spindle,
       new Vec3f(
         shape?.rotateX ?? 0f,
         shape?.rotateY ?? 0f,
         shape?.rotateZ ?? 0f
-      )
+      ),
+      carrier,
+      turn
     );
   }
 
-  /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block, and leaves the block's own
-  /// mesh to be drawn. The piece after a cut is drawn at the anchor of the step whose job yields it. Adds nothing when
-  /// the work slot is empty, no anchor applies or the kind declares a spindle, whose piece a block-entity renderer draws.</summary>
-  /// <returns>Always false.</returns>
+  /// <summary>The pose a clip gives the machine shape's element <paramref name="element"/>, for a piece mounted at an
+  /// anchor whose <see cref="MachineAnchor.Parent"/> it is. Reads the machine's animator; client side, each frame.</summary>
+  /// <param name="element">Shape element name.</param>
+  /// <returns>A column-major 4x4 matrix in blocks that takes a point of the element at rest to where the clip poses it;
+  /// null when the machine has no animator or the shape has no such element, which leaves the piece at rest.</returns>
+  protected internal virtual float[]? ParentPose(string element) =>
+    GetBehavior<BEBehaviorAnimatable>()?.animUtil?.animator is { } animator
+      ? MachineToolRenderer.ElementDelta(animator, element)
+      : null;
+
+  /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block. The piece after a cut is
+  /// drawn at the anchor of the step whose job yields it. Adds nothing when the work slot
+  /// is empty, no anchor applies or the kind takes the block-entity renderer (a spindle or a parented anchor), which
+  /// draws its piece.</summary>
+  /// <returns>The behaviours' answer: true leaves the block's own mesh out of the chunk while an animator draws it.</returns>
   public override bool OnTesselation(
     ITerrainMeshPool mesher,
     ITesselatorAPI tesselator
   ) {
+    bool skip = base.OnTesselation(mesher, tesselator);
     if (
       Api is ICoreClientAPI capi
       && MachineToolRenderer.DrawsInChunk(Kind)
       && Inventory[WorkSlot].Itemstack is { } piece
-      && MountAnchor(piece) is { } anchor
+      && FindMount(piece) is var (anchor, carrier, turn)
     ) {
       CompositeShape? rotation = Block?.Shape;
-      MachineToolRenderer.AddPiece(
+      float[] transform = MachineAnchors.Compose(
+        anchor,
+        new Vec3f(
+          rotation?.rotateX ?? 0f,
+          rotation?.rotateY ?? 0f,
+          rotation?.rotateZ ?? 0f
+        ),
+        null,
+        0f,
+        null,
+        turn
+      );
+      MachineToolRenderer.AddPiece(capi, mesher, tesselator, piece, transform);
+      MachineToolRenderer.AddCarrier(
         capi,
         mesher,
         tesselator,
-        piece,
-        MachineAnchors.Compose(
-          anchor,
-          new Vec3f(
-            rotation?.rotateX ?? 0f,
-            rotation?.rotateY ?? 0f,
-            rotation?.rotateZ ?? 0f
-          )
-        )
+        carrier,
+        transform
       );
     }
-    return false;
+    return skip;
   }
 
-  private MachineAnchor? MountAnchor(ItemStack piece) {
+  /// <summary>The anchor the piece is drawn at, the carrier its mount names and the mount's rotation: the piece's mount
+  /// first, then the current step's anchor, then the anchor of the step whose job yields the piece.</summary>
+  /// <returns>Null when no anchor applies. The carrier is null and the turn zero when the anchor came from a step.</returns>
+  private (MachineAnchor Anchor, string? Carrier, Vector3 Turn)? FindMount(
+    ItemStack piece
+  ) {
     if (Kind is not { } kind)
       return null;
     string code = piece.Collectible.Code.ToString();
-    string? name = kind
-      .Mounts.FirstOrDefault(m =>
-        string.Equals(m.Item, code, StringComparison.OrdinalIgnoreCase)
-      )
-      ?.Anchor;
+    MachineMount? mount = kind.Mounts.FirstOrDefault(m =>
+      string.Equals(m.Item, code, StringComparison.OrdinalIgnoreCase)
+    );
+    string? name = mount?.Anchor;
     name ??= CurrentJob().Step?.Anchor;
     if (name is null)
       foreach (MachiningJob job in Jobs.All)
@@ -283,7 +354,7 @@ public abstract class BlockEntityMachineTool
         }
     foreach (MachineAnchor anchor in kind.Anchors)
       if (string.Equals(anchor.Name, name, StringComparison.OrdinalIgnoreCase))
-        return anchor;
+        return (anchor, mount?.Carrier, mount?.Rotation ?? Vector3.Zero);
     return null;
   }
 
@@ -326,26 +397,38 @@ public abstract class BlockEntityMachineTool
   /// <summary>Disengages the machine and, on a held kind, drops every hold; the joules already delivered stay with the piece.</summary>
   public void Stop() {
     _holds.Clear();
+    ForgetAngle();
     if (!_running)
       return;
     _running = false;
     _cutting = false;
+    _rate = 0f;
     MarkDirty();
   }
 
   /// <summary>Begins or refreshes <paramref name="playerUid"/>'s hold on the feed control of a held kind and engages
-  /// the machine. The hold lapses on the cut tick once <see cref="HoldLapseMs"/> pass without a refresh. Holds are not
+  /// the machine. When the mounted input has several jobs and none is fixed yet, a diagram of one of them in the
+  /// player's off hand fixes it for this piece; the diagram stays with the player. A press that begins a hold while the mounted input still needs a diagram sends the player an in-game error naming the diagrams. The hold lapses on the cut tick once <see cref="HoldLapseMs"/> pass without a refresh. Holds are not
   /// saved. Does nothing on a self-fed kind or a block that names no declared kind. Server side.</summary>
   /// <param name="playerUid">Unique id of the holding player.</param>
   public void Hold(string playerUid) {
     if (Kind is not { Feed: MachineFeed.Held } || Api is null)
       return;
+    bool pressed = !_holds.ContainsKey(playerUid);
     _holds[playerUid] = Api.World.ElapsedMilliseconds;
-    if (_running)
-      return;
-    _running = true;
-    SyncPiece();
-    MarkDirty();
+    bool changed = SyncPiece();
+    changed |= FixDiagram(playerUid);
+    if (pressed && DiagramsNeeded() is { Count: > 0 } needed)
+      (Api.World.PlayerByUid(playerUid) as IServerPlayer)?.SendIngameError(
+        "machine-tool-needs-diagram",
+        Lang.Get("exlib:machine-tool-needs-diagram", string.Join(" / ", needed))
+      );
+    if (!_running) {
+      _running = true;
+      changed = true;
+    }
+    if (changed)
+      MarkDirty();
   }
 
   /// <summary>Ends <paramref name="playerUid"/>'s hold; the machine disengages with the last one and keeps its joules.
@@ -354,8 +437,10 @@ public abstract class BlockEntityMachineTool
   public void Release(string playerUid) {
     if (!_holds.Remove(playerUid) || _holds.Count > 0)
       return;
+    ForgetAngle();
     _running = false;
     _cutting = false;
+    _rate = 0f;
     MarkDirty();
   }
 
@@ -364,12 +449,18 @@ public abstract class BlockEntityMachineTool
     foreach (string uid in _holds.Keys.ToList())
       if (now - _holds[uid] >= HoldLapseMs)
         _holds.Remove(uid);
+    if (_holds.Count == 0)
+      ForgetAngle();
   }
+
+  private void ForgetAngle() => _lastAngle = double.NaN;
 
   private bool SetCutting(bool cutting) {
     if (_cutting == cutting)
       return false;
     _cutting = cutting;
+    if (!cutting)
+      _rate = 0f;
     return true;
   }
 
@@ -402,17 +493,90 @@ public abstract class BlockEntityMachineTool
     string? code = Inventory[WorkSlot].Itemstack?.Collectible?.Code?.ToString();
     if (code is null || Kind is not { } kind)
       return (null, null);
-    string? fixture = kind.Fixture
-      ? Inventory[FixtureSlot].Itemstack?.Collectible?.Code?.ToString()
-      : null;
     foreach (MachineKindStep step in kind.Steps) {
-      MachiningJob? job =
-        Jobs.Job(step.Step, code, fixture)
-        ?? Jobs.JobsFor(step.Step, code).FirstOrDefault();
-      if (job is not null && MachineCut.OffersTo(job, kind))
-        return (job, step);
+      List<MachiningJob> offered = OfferedJobs(kind, step.Step, code);
+      if (offered.Count == 0)
+        continue;
+      MachiningJob job =
+        offered.Count == 1
+          ? offered[0]
+          : offered.FirstOrDefault(j => SameCode(j.Fixture, _diagram))
+            ?? offered.FirstOrDefault(j => j.Fixture is null)
+            ?? offered[0];
+      return (job, step);
     }
     return (null, null);
+  }
+
+  private List<MachiningJob> OfferedJobs(
+    MachineKind kind,
+    string? step,
+    string? code
+  ) => [.. Jobs.JobsFor(step, code).Where(j => MachineCut.OffersTo(j, kind))];
+
+  private static bool SameCode(string? a, string? b) =>
+    a is not null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+  private bool DiagramMet(MachiningJob? job, MachineKind kind) =>
+    job?.Fixture is null
+    || SameCode(job.Fixture, _diagram)
+    || OfferedJobs(kind, job.Step, job.Input).Count == 1;
+
+  private bool FixDiagram(string playerUid) {
+    if (
+      _diagram is not null
+      || Kind is not { } kind
+      || Inventory[WorkSlot].Itemstack?.Collectible?.Code?.ToString()
+        is not { } code
+    )
+      return false;
+    string? held = Api
+      .World.PlayerByUid(playerUid)
+      ?.Entity?.LeftHandItemSlot?.Itemstack?.Collectible?.Code?.ToString();
+    if (held is null)
+      return false;
+    foreach (MachineKindStep step in kind.Steps) {
+      List<MachiningJob> offered = OfferedJobs(kind, step.Step, code);
+      if (offered.Count == 0)
+        continue;
+      if (
+        offered.Count > 1
+        && offered.FirstOrDefault(j => SameCode(j.Fixture, held)) is { } pick
+      ) {
+        _diagram = pick.Fixture;
+        _joules = 0d;
+        _turns = 0d;
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  /// <summary>The names of the diagrams one of which the player must hold in the off hand for the mounted piece's cut to begin.</summary>
+  /// <returns>The names, one per job; empty when the work slot is empty, the piece has no job here, one job or a job already fixed.</returns>
+  public IReadOnlyList<string> DiagramsNeeded() {
+    if (
+      _diagram is not null
+      || Kind is not { } kind
+      || Inventory[WorkSlot].Itemstack?.Collectible?.Code?.ToString()
+        is not { } code
+    )
+      return [];
+    foreach (MachineKindStep step in kind.Steps) {
+      List<MachiningJob> offered = OfferedJobs(kind, step.Step, code);
+      if (offered.Count == 0)
+        continue;
+      return offered.Count < 2
+        ? []
+        :
+        [
+          .. offered
+            .Where(j => j.Fixture is not null)
+            .Select(j => Stack(j.Fixture!, 1)?.GetName() ?? j.Fixture!),
+        ];
+    }
+    return [];
   }
 
   private MachineToolSpec? ToolSpec() =>
@@ -434,19 +598,11 @@ public abstract class BlockEntityMachineTool
     MachineKindStep? step,
     float speed
   ) {
-    bool fixture =
-      job?.Fixture is { } code
-      && kind.Fixture
-      && string.Equals(
-        Inventory[FixtureSlot].Itemstack?.Collectible?.Code?.ToString(),
-        code,
-        StringComparison.OrdinalIgnoreCase
-      );
     return MachineCut.Verdict(
       job,
       kind,
       ToolSpec(),
-      fixture,
+      DiagramMet(job, kind),
       job is null || ChipsAccept(job.Byproducts),
       speed
     );
@@ -455,32 +611,54 @@ public abstract class BlockEntityMachineTool
   private bool SyncPiece() {
     string? piece = Inventory[WorkSlot]
       .Itemstack?.Collectible?.Code?.ToString();
-    (MachiningJob? job, MachineKindStep? kindStep) = CurrentJob();
-    string? step = kindStep?.Step;
-    string? fixture = job?.Fixture;
-    if (piece == _piece && step == _step && fixture == _fixture)
+    string? step = CurrentJob().Step?.Step;
+    if (piece == _piece && step == _step)
       return false;
     _piece = piece;
     _step = step;
-    _fixture = fixture;
+    _diagram = null;
     _joules = 0d;
+    _turns = 0d;
+    ForgetAngle();
     return true;
   }
 
   private void OnSlotModified(int slot) {
-    if ((slot == WorkSlot || slot == FixtureSlot) && SyncPiece())
+    if (slot == WorkSlot ? SyncPiece() : slot is ToolSlot or ChipsSlot)
       MarkDirty(true);
   }
+
+  /// <summary>Runs on the server at the start of every cut tick, held or not, before lapsed holds drop and before
+  /// any credit.</summary>
+  /// <param name="dt">Seconds since the last tick, about 0.25.</param>
+  /// <returns>False to credit nothing this tick: the holds and the run stay, and <see cref="IsCutting"/> reads
+  /// false.</returns>
+  protected virtual bool BeforeCut(float dt) => true;
 
   private void OnCutTick(float dt) {
     if (Kind is not { } kind)
       return;
+    if (Inventory[WorkSlot].Empty) {
+      bool driven = ReadDrive().SpeedRadS != 0f;
+      if (driven != _driven) {
+        _driven = driven;
+        MarkDirty();
+      }
+    }
+    if (!BeforeCut(dt)) {
+      ForgetAngle();
+      if (SetCutting(false))
+        MarkDirty();
+      return;
+    }
     if (kind.Feed == MachineFeed.Held) {
       DropLapsedHolds();
       if (_holds.Count == 0) {
+        ForgetAngle();
         if (_running || _cutting) {
           _running = false;
           _cutting = false;
+          _rate = 0f;
           MarkDirty();
         }
         return;
@@ -493,6 +671,7 @@ public abstract class BlockEntityMachineTool
 
     MpRunReading reading = ReadDrive();
     if (reading == MpRunReading.None) {
+      ForgetAngle();
       changed |= SetCutting(false);
       if (changed)
         MarkDirty(redraw);
@@ -518,20 +697,41 @@ public abstract class BlockEntityMachineTool
           MarkDirty(redraw);
         return;
       }
-      double remaining = energy - _joules;
-      double credit = MachineCut.Credit(
-        MachineCut.LoadTorque(kind, step, true),
-        speed,
-        gameSeconds,
-        remaining
-      );
-      _joules += credit;
-      cutting = credit > 0d;
-      changed |= cutting;
-      if (credit >= remaining) {
-        Complete(job!);
-        changed = true;
+      if (job!.Strokes is int strokes) {
+        bool first = double.IsNaN(_lastAngle) || reading.Step < _lastStep;
+        double turned = first
+          ? 0d
+          : Math.Abs(reading.AngleRad - _lastAngle) / (2d * Math.PI);
+        _lastAngle = reading.AngleRad;
+        _lastStep = reading.Step;
+        int before = (int)Math.Floor(_turns);
+        _turns += turned;
+        cutting = turned > 0d;
+        _rate = cutting ? (float)(turned / strokes / dt) : 0f;
+        changed |= cutting && (int)Math.Floor(_turns) != before;
+        if (_turns >= strokes) {
+          Complete(job!);
+          changed = true;
+        }
+      } else {
+        double remaining = energy - _joules;
+        double credit = MachineCut.Credit(
+          MachineCut.LoadTorque(kind, step, true),
+          speed,
+          gameSeconds,
+          remaining
+        );
+        _joules += credit;
+        cutting = credit > 0d;
+        _rate = cutting ? (float)(credit / energy / dt) : 0f;
+        changed |= cutting;
+        if (credit >= remaining) {
+          Complete(job!);
+          changed = true;
+        }
       }
+    } else {
+      ForgetAngle();
     }
     changed |= SetCutting(cutting);
     if (changed)
@@ -547,6 +747,8 @@ public abstract class BlockEntityMachineTool
         job.Output
       );
       _joules = 0d;
+      _turns = 0d;
+      ForgetAngle();
       return;
     }
     Inventory[WorkSlot].Itemstack = result;
@@ -557,10 +759,64 @@ public abstract class BlockEntityMachineTool
     if (MachineToolWear.Apply(Inventory[ToolSlot], job.Wear) is { } spent)
       PutInChips(spent);
     _piece = result.Collectible.Code.ToString();
-    (MachiningJob? next, MachineKindStep? nextStep) = CurrentJob();
-    _step = nextStep?.Step;
-    _fixture = next?.Fixture;
+    _step = CurrentJob().Step?.Step;
+    _diagram = null;
     _joules = 0d;
+    _turns = 0d;
+    ForgetAngle();
+    OnJobDone(job);
+  }
+
+  /// <summary>Called on the server once a job's output is in the work slot, after its byproducts, the tool's wear and
+  /// the piece, step and diagram state are settled, and before the tick marks the entity dirty. The base does
+  /// nothing.</summary>
+  /// <param name="job">The job that finished.</param>
+  protected virtual void OnJobDone(MachiningJob job) { }
+
+  /// <summary>The selection box of the mounted piece for the kind's <see cref="MachineKind.PieceControl"/>: the
+  /// hull of the piece's shape under its mount's anchor, or the mount's <see cref="MachineMount.Box"/>.</summary>
+  /// <param name="controlId">The control's id.</param>
+  /// <returns>Voxels of the block's north frame; empty for any other control, a kind with no piece control, an empty
+  /// work slot, a piece with no mount entry or a shape that does not resolve.</returns>
+  public IReadOnlyList<Cuboidf> ControlBoxesOf(string controlId) {
+    if (
+      Kind is not { PieceControl: { } control } kind
+      || !string.Equals(control, controlId, StringComparison.Ordinal)
+      || Inventory[WorkSlot].Itemstack is not { } piece
+      || Api is null
+    )
+      return [];
+    string code = piece.Collectible.Code.ToString();
+    MachineMount? mount = kind.Mounts.FirstOrDefault(m =>
+      string.Equals(m.Item, code, StringComparison.OrdinalIgnoreCase)
+    );
+    MachineAnchor? anchor = mount is null
+      ? null
+      : kind.Anchors.FirstOrDefault(a =>
+        string.Equals(a.Name, mount.Anchor, StringComparison.OrdinalIgnoreCase)
+      );
+    if (mount is null || anchor is null)
+      return [];
+    return
+      MachinePieceBox.Of(code, anchor, mount.Box, () => PieceShape(piece))
+        is { } box
+      ? [box]
+      : [];
+  }
+
+  private Shape? PieceShape(ItemStack piece) {
+    AssetLocation? location = (
+      piece.Class == EnumItemClass.Item ? piece.Item?.Shape : piece.Block?.Shape
+    )?.Base;
+    return location is null
+      ? null
+      : Shape.TryGet(
+        Api,
+        location
+          .Clone()
+          .WithPathPrefixOnce("shapes/")
+          .WithPathAppendixOnce(".json")
+      );
   }
 
   private ItemStack? Stack(string code, int count) {
@@ -609,83 +865,96 @@ public abstract class BlockEntityMachineTool
 
   #region Block info
 
-  /// <summary>The steps and machine kinds that work the piece with code <paramref name="code"/>, as "step (kind, kind)" entries in step order; empty when no declared job takes it.</summary>
-  /// <param name="code">Item code of the piece.</param>
-  public IReadOnlyList<string> WorkedAt(string code) =>
-    [
-      .. Jobs.StepsFor(code)
-        .Select(step =>
-          (
-            Step: step,
-            Kinds: Kinds
-              .Offering(step)
-              .Where(k =>
-                Jobs.JobsFor(step, code).Any(j => MachineCut.OffersTo(j, k))
-              )
-              .ToList()
-          )
-        )
-        .Where(x => x.Kinds.Count > 0)
-        .Select(x =>
-          $"{NameOf("exlib:machine-step-", x.Step)} ({string.Join(", ", x.Kinds.Select(k => NameOf(k.Code)))})"
-        ),
-    ];
-
   private static string NameOf(string key, string fallback) =>
     Lang.GetIfExists(key + fallback) ?? fallback;
 
-  private static string NameOf(string kindCode) {
-    var location = new AssetLocation(kindCode);
-    return Lang.GetIfExists($"{location.Domain}:machine-kind-{location.Path}")
-      ?? kindCode;
+  private bool MadeHere(MachineKind kind, ItemStack piece) {
+    string code = piece.Collectible.Code.ToString();
+    foreach (MachiningJob job in Jobs.All)
+      if (
+        string.Equals(job.Output, code, StringComparison.OrdinalIgnoreCase)
+        && MachineCut.OffersTo(job, kind)
+        && kind.StepOf(job.Step) is not null
+      )
+        return true;
+    return false;
   }
 
-  /// <summary>The block-info line for the mounted piece: the step and its percent, why the machine will not cut it, or where it is worked.</summary>
-  /// <returns>The line, or null when the work slot is empty or the block names no kind.</returns>
-  public string? InfoLine() {
-    ItemStack? held = Inventory[WorkSlot].Itemstack;
-    if (held is null || Kind is not { } kind)
+  /// <summary>The block-info line for the mounted piece: the step and its percent, or its stroke count on a stroke job, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
+  /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
+  /// when none is fitted, and the feed control held on a held kind.</summary>
+  /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands, or the
+  /// block's <c>infoLines</c> do not declare the line's key.</returns>
+  public string? InfoLine() =>
+    InfoEntry() is { } entry && InfoLines.Writes(this, entry.Key)
+      ? Lang.Get(entry.Key, entry.Args)
+      : null;
+
+  private (string Key, object[] Args)? InfoEntry() {
+    if (Kind is not { } kind)
       return null;
+    ItemStack? held = Inventory[WorkSlot].Itemstack;
+    if (held is null)
+      return WaitsFor() is { } wants
+        ? (
+          "exlib:machine-tool-info-empty",
+          [string.Join(", ", wants.Select(want => Lang.Get(want)))]
+        )
+        : null;
 
     (MachiningJob? job, MachineKindStep? step) = CurrentJob();
-    if (job is null || step is null) {
-      IReadOnlyList<string> worked = WorkedAt(held.Collectible.Code.ToString());
-      return worked.Count == 0
-        ? Lang.Get("exlib:machine-tool-info-nojob", held.GetName())
-        : Lang.Get(
-          "exlib:machine-tool-info-elsewhere",
-          held.GetName(),
-          string.Join("; ", worked)
-        );
-    }
+    if (job is null || step is null)
+      return (
+        MadeHere(kind, held)
+          ? "exlib:machine-tool-info-done"
+          : "exlib:machine-tool-info-nojob",
+        [held.GetName()]
+      );
 
     MachineCutVerdict verdict = _running
       ? _verdict
       : Evaluate(job, kind, step, 1f);
     return verdict switch {
-      MachineCutVerdict.NoTool => Lang.Get("exlib:machine-tool-info-notool"),
-      MachineCutVerdict.WrongTool => Lang.Get(
+      MachineCutVerdict.NoTool => ("exlib:machine-tool-info-notool", []),
+      MachineCutVerdict.WrongTool => (
         "exlib:machine-tool-info-wrongtool",
-        step.Tooling
+        [step.Tooling]
       ),
-      MachineCutVerdict.TierShort => Lang.Get(
+      MachineCutVerdict.TierShort => (
         "exlib:machine-tool-info-tier",
-        job.MinTier
+        [job.MinTier]
       ),
-      MachineCutVerdict.NoFixture => Lang.Get(
+      MachineCutVerdict.NoFixture => (
         "exlib:machine-tool-info-nofixture",
-        Stack(job.Fixture!, 1)?.GetName() ?? job.Fixture
+        [string.Join(" / ", DiagramsNeeded())]
       ),
-      MachineCutVerdict.ChipsFull => Lang.Get("exlib:machine-tool-info-chips"),
-      MachineCutVerdict.NoDrive => Lang.Get("exlib:machine-tool-info-nodrive"),
-      _ => Lang.Get(
-        _running ? "exlib:machine-tool-info-cutting"
+      MachineCutVerdict.ChipsFull => ("exlib:machine-tool-info-chips", []),
+      MachineCutVerdict.NoDrive => ("exlib:machine-tool-info-nodrive", []),
+      _ => (
+        (
+          _running ? "exlib:machine-tool-info-cutting"
           : kind.Feed == MachineFeed.Held ? "exlib:machine-tool-info-held"
-          : "exlib:machine-tool-info-stopped",
-        NameOf("exlib:machine-step-", step.Step),
-        (int)(Progress * 100d)
+          : "exlib:machine-tool-info-stopped"
+        ) + (job.Strokes is null ? "" : "-strokes"),
+        job.Strokes is int strokes
+          ? [NameOf("exlib:machine-step-", step.Step), StrokesDone, strokes]
+          : [NameOf("exlib:machine-step-", step.Step), (int)(Progress * 100d)]
       ),
     };
+  }
+
+  /// <summary>What the machine waits for while its work slot is empty and its drive turned at the last cut tick.</summary>
+  /// <returns>The lang keys of a piece, of a tool when none is fitted and of the feed control held on a held kind, in
+  /// that order; null when the work slot holds a piece, the drive stands or the block names no kind.</returns>
+  internal IReadOnlyList<string>? WaitsFor() {
+    if (!_driven || !Inventory[WorkSlot].Empty || Kind is not { } kind)
+      return null;
+    List<string> wants = ["exlib:machine-tool-wait-piece"];
+    if (Inventory[ToolSlot].Empty)
+      wants.Add("exlib:machine-tool-wait-tool");
+    if (kind.Feed == MachineFeed.Held)
+      wants.Add("exlib:machine-tool-wait-hold");
+    return wants;
   }
 
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {

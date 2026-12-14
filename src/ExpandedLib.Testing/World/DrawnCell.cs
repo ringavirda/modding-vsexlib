@@ -31,7 +31,10 @@ public readonly record struct PooledMesh(
 /// <see cref="Threw"/> and the block's own mesh is added after the meshes already pooled, true keeps
 /// the pooled meshes only, false adds the block's own mesh. Any other draw type never calls the
 /// entity and draws the block's own mesh, empty for <c>Empty</c> and for a block with no
-/// shape. Lengths are blocks, cell-local: the cell's own unit cube spans 0 to 1 on each axis.
+/// shape. A pooled mesh with a face whose texture is not on the block atlas throws
+/// <see cref="RetryTesselationException"/>, as the game's pools match no such texture and requeue the
+/// chunk; an item's own textures (<c>TesselateItem</c> without a texture source,
+/// <c>GetTextureSource(Item)</c>) are on the item atlas. Lengths are blocks, cell-local: the cell's own unit cube spans 0 to 1 on each axis.
 /// A block may declare how far its drawing reaches beyond its cell in <c>attributes.drawReach</c>, an
 /// object of <c>up</c>, <c>down</c> and <c>sides</c> in blocks (each 0 when absent, <c>sides</c> on
 /// both horizontal axes); every footprint cube grows by it before <see cref="Tolerance"/> applies.</remarks>
@@ -111,8 +114,8 @@ public sealed class DrawnCell
   /// <summary>The box around every kept vertex, or null when no mesh holds a vertex.</summary>
   public Cuboidd? Bounds { get; }
 
-  /// <summary>The texture keys the tesselations of this draw asked the stand-in texture source for,
-  /// in order, repeats included.</summary>
+  /// <summary>The texture keys the tesselations of this draw asked the stand-in texture sources for,
+  /// and the locations asked of the client's block atlas, in order, repeats included.</summary>
   public IReadOnlyList<string> TextureKeys => _keys;
 
   /// <summary>True when the twin's animation utility holds an animation that is running or still
@@ -148,7 +151,7 @@ public sealed class DrawnCell
   /// <param name="twin">A twin stood by <see cref="ClientTwin.Stand"/>.</param>
   /// <returns>What the chunk tesselator keeps for the cell.</returns>
   /// <exception cref="RetryTesselationException">The entity's <c>OnTesselation</c> throws it, as the
-  /// game lets it pass.</exception>
+  /// game lets it pass, or pools a face whose texture is not on the block atlas.</exception>
   public static DrawnCell Of(ClientTwin twin) =>
     Draw(
       twin.World,
@@ -168,9 +171,11 @@ public sealed class DrawnCell
   /// <param name="world">The world holding the cell, with its entity initialised.</param>
   /// <param name="pos">The cell.</param>
   /// <returns>What the chunk tesselator keeps for the cell.</returns>
-  /// <exception cref="InvalidOperationException"><see cref="TestWorld.ClientTesselates"/> is off, or
-  /// the first shape read finds no game install.</exception>
-  /// <exception cref="RetryTesselationException">The entity's <c>OnTesselation</c> throws it.</exception>
+  /// <exception cref="InvalidOperationException"><see cref="TestWorld.ClientTesselates"/> is off, the
+  /// first shape read finds no game install, or the draw asked a block or item for a texture key it
+  /// does not declare (a block or item declaring no textures is not checked).</exception>
+  /// <exception cref="RetryTesselationException">The entity's <c>OnTesselation</c> throws it, or pools
+  /// a face whose texture is not on the block atlas.</exception>
   public static DrawnCell Of(TestWorld world, BlockPos pos)
   {
     RequireSwitch(world);
@@ -196,6 +201,7 @@ public sealed class DrawnCell
     RequireSwitch(world);
     DrawTesselator tess = world.DrawTesselator;
     tess.Textures.Clear();
+    tess.Undeclared.Clear();
     var pool = new RecordingMeshPool();
     bool skips = false;
     Exception? threw = null;
@@ -230,6 +236,11 @@ public sealed class DrawnCell
         blockMeshThrew = e;
       }
     }
+    if (tess.Undeclared.Count > 0)
+      throw new InvalidOperationException(
+        "A draw asked a collectible for texture keys it does not declare, which the game draws white: "
+          + string.Join("; ", tess.Undeclared.Distinct())
+      );
     var footprint = new List<BlockPos> { new(0, 0, 0, pos.dimension) };
     footprint.AddRange(
       BlockLaws

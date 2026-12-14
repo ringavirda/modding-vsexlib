@@ -58,12 +58,6 @@ internal static class ConstructionWalk {
     }
   }
 
-  /// <summary>As <see cref="SetupConstruction.HoldSeconds"/>.</summary>
-  public static double HoldSeconds(
-    ExConstructionToolStep step,
-    ItemStack? tool
-  ) => SetupConstruction.HoldSeconds(step, tool);
-
   private static string HandText(ItemStack? tool) =>
     tool == null
       ? "tool broke"
@@ -84,50 +78,61 @@ internal static class ConstructionWalk {
     bool Answered,
     string Left,
     ItemStack? Tool,
-    ItemStack? ToolLeft
+    ItemStack? ToolLeft,
+    ItemStack? OffHand
   );
 
-  /// <summary>Pays stage <paramref name="stage"/> of <paramref name="rcc"/> with one click per tool step,
-  /// holding each step's tool for the seconds its hits take, and a single plain click when the stage
-  /// names no tool; stops as soon as the stage is built.</summary>
+  /// <summary>Pays stage <paramref name="stage"/> of <paramref name="rcc"/> with one click, the stage's
+  /// tool in the main hand when it names one and its off-hand tool, or a hammer for a chisel, in the
+  /// off hand.</summary>
   /// <param name="label">Names the stage for the pack when a tool cannot be had.</param>
   /// <param name="supply">The stage's materials, put in the hotbar for every click.</param>
-  /// <param name="click">Makes one click with the supply, the tool in the main hand and the seconds held.</param>
+  /// <param name="click">Makes one click with the supply, the main-hand tool and the off-hand tool.</param>
   /// <returns>The last click made.</returns>
-  /// <exception cref="StepFailure">A step's tool is not in the pack and not loaded.</exception>
+  /// <exception cref="StepFailure">The stage's tool is not in the pack and not loaded.</exception>
   internal static StagePayment Pay(
     ScenarioContext ctx,
     ExRightClickConstruction rcc,
     int stage,
     string label,
     List<ItemStack> supply,
-    System.Func<List<ItemStack>, ItemStack?, double, StageClick> click
+    System.Func<List<ItemStack>, ItemStack?, ItemStack?, StageClick> click
   ) {
-    ExConstructionToolStep[] steps = rcc.Stages[stage].ToolSteps;
-    ItemStack? tool = null;
-    StageClick last = new(false, "", null);
-    for (int step = 0; step < Math.Max(1, steps.Length); step++) {
-      tool = PackLedger.Tool(
-        ctx,
-        label,
-        steps.Length == 0 ? null : steps[step].Tool
-      );
-      last = click(
-        supply,
-        tool,
-        steps.Length == 0 ? 0 : HoldSeconds(steps[step], tool)
-      );
-      PackLedger.Give(ctx, last.ToolLeft);
-      if (rcc.CurrentCompletedStage == stage)
-        break;
-    }
-    return new StagePayment(last.Answered, last.Left, tool, last.ToolLeft);
+    ItemStack? tool = PackLedger.Tool(ctx, label, rcc.Stages[stage].Tool);
+    ItemStack? offHand = PackLedger.OffHand(
+      ctx,
+      label,
+      rcc.Stages[stage],
+      tool
+    );
+    StageClick last = click(supply, tool, offHand);
+    PackLedger.Give(ctx, last.ToolLeft);
+    PackLedger.Give(ctx, offHand);
+    return new StagePayment(
+      last.Answered,
+      last.Left,
+      tool,
+      last.ToolLeft,
+      offHand
+    );
   }
 
+  /// <summary>Clicks <paramref name="at"/> with the stage's supply, tool and off-hand tool laid out, as
+  /// <see cref="ScenarioPlayer.Construct(BlockPos, BlockFacing, IReadOnlyList{ItemStack}, ItemStack?, ItemStack?, out string, out ItemStack?)"/>.</summary>
+  internal delegate bool ConstructAt(
+    BlockPos at,
+    IReadOnlyList<ItemStack> supply,
+    ItemStack? tool,
+    ItemStack? offHand,
+    out string left,
+    out ItemStack? toolLeft
+  );
+
   /// <summary>Builds the construction of the block at plot-local <paramref name="cell"/> up to the stage
-  /// <paramref name="to"/> names, one right-click per stage, yielding once after each.</summary>
-  /// <exception cref="StepFailure">There is no scenario player, a stage cannot be supplied, or a click
-  /// does not build its stage.</exception>
+  /// <paramref name="to"/> names, one right-click per stage, yielding once after each. A stage is clicked on
+  /// the principal when it has a selection box, else on the first footprint cell that has one.</summary>
+  /// <exception cref="StepFailure">There is no scenario player, no cell of the structure has a selection
+  /// box at the stage it stands at, a stage cannot be supplied, or a click does not build its stage.</exception>
   public static IEnumerable<bool> Walk(
     ScenarioContext ctx,
     BlockPos cell,
@@ -142,6 +147,42 @@ internal static class ConstructionWalk {
         "\"complete\" of a construction needs the scenario player.",
         Suspect.Scenario
       );
+    return Walk(
+      ctx,
+      cell,
+      behavior,
+      to,
+      materials,
+      report,
+      (
+        BlockPos at,
+        IReadOnlyList<ItemStack> supply,
+        ItemStack? tool,
+        ItemStack? offHand,
+        out string left,
+        out ItemStack? toolLeft
+      ) =>
+        player.Construct(
+          at,
+          BlockFacing.SOUTH,
+          supply,
+          tool,
+          offHand,
+          out left,
+          out toolLeft
+        )
+    );
+  }
+
+  internal static IEnumerable<bool> Walk(
+    ScenarioContext ctx,
+    BlockPos cell,
+    ExRightClickConstructable behavior,
+    JToken? to,
+    JToken? materials,
+    StepReport report,
+    ConstructAt construct
+  ) {
     ExRightClickConstruction rcc = behavior.Construction;
     int target = Target(to, rcc.Stages.Length);
     Dictionary<string, string> wanted = Materials(materials);
@@ -150,6 +191,12 @@ internal static class ConstructionWalk {
     var built = new List<string>();
     while (rcc.CurrentCompletedStage < target) {
       int stage = rcc.CurrentCompletedStage + 1;
+      BlockPos click =
+        SetupConstruction.ClickCell(ctx.World.BlockAccessor, at)
+        ?? throw new StepFailure(
+          $"stage {stage} of {FailureDetail.Cell(cell)} cannot be paid: no cell of it has a selection box at stage {rcc.CurrentCompletedStage}.",
+          Suspect.Scenario
+        );
       List<ItemStack> supply = Supply(ctx.World, rcc, stage, wanted);
       string given = string.Join(
         ", ",
@@ -161,13 +208,12 @@ internal static class ConstructionWalk {
         stage,
         $"stage {stage} of {FailureDetail.Cell(cell)}",
         supply,
-        (stacks, tool, seconds) => {
-          bool answered = player.Construct(
-            at,
-            BlockFacing.SOUTH,
+        (stacks, tool, offHand) => {
+          bool answered = construct(
+            click,
             stacks,
             tool,
-            seconds,
+            offHand,
             out string left,
             out ItemStack? toolLeft
           );
@@ -179,9 +225,15 @@ internal static class ConstructionWalk {
           $"stage {stage} was not built: OnBlockInteractStart answered {paid.Answered} with {given} in the hotbar"
             + (
               paid.Tool == null
-                ? "."
-                : $" and {paid.Tool.Collectible.Code} in the main hand."
+                ? ""
+                : $" and {paid.Tool.Collectible.Code} in the main hand"
             )
+            + (
+              paid.OffHand == null
+                ? ""
+                : $" and {paid.OffHand.Collectible.Code} in the off hand"
+            )
+            + "."
         );
       built.Add(
         $"stage {stage} (hotbar after: {paid.Left}"

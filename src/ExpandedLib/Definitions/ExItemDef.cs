@@ -17,6 +17,7 @@ public sealed class ExItemDef : IExDef {
   private readonly string _assetName;
   private readonly JObject _root = new();
   private readonly List<ExVariantRelease> _variantReleases = [];
+  private bool _spreadAll;
 
   private ExItemDef(string domain, string code, string assetName) {
     _domain = domain;
@@ -116,9 +117,32 @@ public sealed class ExItemDef : IExDef {
     return this;
   }
 
-  /// <summary>Shorthand for <c>Texture("all", baseTexture)</c>.</summary>
-  public ExItemDef TextureAll(string baseTexture) =>
-    Texture("all", baseTexture);
+  /// <summary>Sets <c>Texture("all", baseTexture)</c>, and at injection also every texture key the
+  /// item's <c>shape</c> declares that the item does not set itself: the game draws a face from the
+  /// key its shape names before <c>all</c>.</summary>
+  public ExItemDef TextureAll(string baseTexture) {
+    _spreadAll = true;
+    return Texture("all", baseTexture);
+  }
+
+  /// <summary>Copies the <c>all</c> texture of a <see cref="TextureAll"/> call under each key of the
+  /// shape that the item has no texture for. Does nothing without a <see cref="TextureAll"/> call or
+  /// a shape <c>base</c>.</summary>
+  /// <param name="shapeKeys">The texture keys a shape declares, by its <c>base</c> reference; empty
+  /// when the shape is unknown.</param>
+  internal void SpreadAllTexture(
+    System.Func<string, IEnumerable<string>> shapeKeys
+  ) {
+    if (
+      !_spreadAll
+      || (string?)_root["shape"]?["base"] is not { } shape
+      || _root["textures"]?["all"] is not { } all
+    )
+      return;
+    foreach (string key in shapeKeys(shape))
+      if (_root["textures"]![key] == null)
+        _root["textures"]![key] = all.DeepClone();
+  }
 
   /// <summary>Sets a texture mapping <paramref name="key"/> from a fully-formed POCO/anonymous
   /// object/token.</summary>
@@ -459,6 +483,20 @@ public sealed class ExItemDef : IExDef {
       };
     if (Nested("attributes")["itemViews"]?["held"] is { } held)
       views["held"] = held;
+    if (Nested("attributes")["itemViews"]?["grip"] is { } grip)
+      views["grip"] = grip;
+    return Attribute("itemViews", views);
+  }
+
+  /// <summary>Sets <c>attributes.itemViews.grip</c>: the point of the item's shape that the right hand closes on, for an
+  /// item held by a handle that does not run along its working end, such as a cranked trowel. The other
+  /// <c>itemViews</c> entries are kept, whichever call comes first.</summary>
+  /// <param name="point">The point in voxels in the shape's frame, on the handle. Read only for an item that
+  /// declares a tip and is held one-handed as a lump, bar, plate or bulk item; the axis across the working end along which
+  /// it lies off the box centre points up out of the fist.</param>
+  public ExItemDef HandGrip(Vec3d point) {
+    var views = Nested("attributes")["itemViews"] as JObject ?? new JObject();
+    views["grip"] = new JArray(point.X, point.Y, point.Z);
     return Attribute("itemViews", views);
   }
 

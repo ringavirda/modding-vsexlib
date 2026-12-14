@@ -24,7 +24,7 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
   private bool _openedServerChannel;
 
   /// <summary>When <see cref="ExWorldState.ResetsOnLoad"/> holds, returns the family layer's
-  /// registries (metals, casting station kinds, mould fits, stock forms, cutting materials, machining jobs, machine kinds, pipe tier ratings and bore classes, the sound channel, the mold gate, the chisel list, the
+  /// registries (metals, casting station kinds, mould fits, stock forms, cutting materials, machining jobs, machine kinds, the grade ladders, the mounted-piece boxes, pipe tier ratings and bore classes, the sound channel, the mold gate, the chisel list, the
   /// molten temperature formatter) to their fresh-process state; then registers the refractory
   /// tier variant group before any block's <c>GetHeldItemName</c> can decorate.</summary>
   public void StartPre(ICoreAPI api) {
@@ -36,6 +36,8 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
       CuttingMaterialRegistry.ResetForWorld();
       MachiningJobRegistry.ResetForWorld();
       MachineKindRegistry.ResetForWorld();
+      GradeLadders.ResetForWorld();
+      MachinePieceBox.Reset();
       BlockPipe.ResetForWorld();
       FlowBores.Clear();
       ExSounds.StopServer();
@@ -50,9 +52,18 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
     ExBlockNames.AddVariantQualifier("refractory", "exlib:refractory-");
   }
 
-  /// <summary>Registers the three network types this module ships, each with its defaults.</summary>
-  public void Start(ICoreAPI api) =>
+  /// <summary>Registers the three network types this module ships, each with its defaults, and the machining job source of
+  /// the process text.</summary>
+  public void Start(ICoreAPI api) {
+    InstallMachineSound();
     RegisterNetworkTypes(api.ModLoader.GetModSystem<BlockNetworkModSystem>());
+    ProcessText.Shared.Register(new MachiningJobTextSource());
+  }
+
+  /// <summary>Routes the core library's one-shots (a held step's strike, a hand-assembly action, a
+  /// paid construction stage) through <see cref="ExSounds"/>.</summary>
+  internal static void InstallMachineSound() =>
+    MachineSound.Player = ExSounds.EmitAt;
 
   /// <summary>Opens the server end of <see cref="ExSounds"/>' channel and of the mechanical-power run-angle channel, and
   /// guards molten holders against an ordinary break (<see cref="MoltenBreakGuard"/>) and starts the record of strung
@@ -109,8 +120,8 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
   /// <summary>Populates <see cref="MetalRegistry"/> from the loaded metal worldproperties and
   /// every domain's <c>config/metals</c>. A singleplayer client loads nothing: it reads the metals its
   /// own server has just loaded in the same process (<see cref="ExWorldState.ResetsOnLoad"/>). The same
-  /// guard loads the casting station kinds, the mould fits, the stock forms, the cutting materials, the machining jobs and the machine kinds, then logs every mold pattern that fails
-  /// <see cref="CastingPatterns.Validate"/> and every machining job that fails <see cref="MachiningJobs.Resolve"/>. Either side then gives every molten holder block its burn (<see cref="MoltenHolders.Attach"/>).</summary>
+  /// guard loads the casting station kinds, the mould fits, the stock forms, the cutting materials, the machining jobs, the machine kinds and the grade ladders, then logs every mold pattern that fails
+  /// <see cref="CastingPatterns.Validate"/> and every machining job that fails <see cref="MachiningJobs.Resolve"/>. Either side then gives every grade ladder member its <see cref="CollectibleBehaviorGrade"/> and every molten holder block its burn (<see cref="MoltenHolders.Attach"/>) and vanilla's ingot pile a texture for every family ingot (<see cref="IngotPileTextures.Apply"/>).</summary>
   public void AssetsFinalize(ICoreAPI api) {
     if (ExWorldState.ResetsOnLoad(api)) {
       MetalCatalogueLoader.Load(api).Log(api.Logger);
@@ -120,6 +131,11 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
       CuttingMaterialLoader.Load(api).Log(api.Logger);
       MachiningJobLoader.Load(api).Log(api.Logger);
       MachineKindLoader.Load(api).Log(api.Logger);
+      GradeLadderLoader.Load(api).Log(api.Logger);
+      foreach (
+        string error in GradeLadders.Shared.Resolve(api.World.Collectibles)
+      )
+        api.Logger.Error("[exlib] invalid grade ladder - {0}", error);
       foreach (string error in CastingPatterns.Validate(api.World.Collectibles))
         api.Logger.Error("[exlib] invalid mold pattern - {0}", error);
       foreach (string error in MachiningJobs.Resolve(api.World.Collectibles))
@@ -132,6 +148,11 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
       )
         api.Logger.Error("[exlib] invalid sand station block {0}", error);
     }
+    CollectibleBehaviorGrade.Attach(api);
     MoltenHolders.Attach(api);
+    IngotPileTextures.Apply(
+      api.World.GetBlock(new AssetLocation("game:ingotpile")),
+      AssetCatalogueLoader.GetMany<MetalDef>(api, "config/metals/")
+    );
   }
 }

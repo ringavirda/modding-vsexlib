@@ -59,6 +59,29 @@ public class ControlRoutingTests
     Assert.Equal("botdie", scene.Principal.StopSelection?.SelectionBoxId);
   }
 
+  // Fails when BlockStructureFiller.OnBlockInteractCancel is not overridden to forward.
+  [Fact]
+  public void Cancel_on_a_filler_reaches_the_principal()
+  {
+    using var scene = new Scene();
+
+    bool result = scene.Filler.OnBlockInteractCancel(
+      0.3f,
+      scene.World,
+      scene.Who,
+      scene.Selection("anvil"),
+      EnumItemUseCancelReason.MovedAway
+    );
+
+    Assert.False(result);
+    Assert.Equal(PrincipalPos, scene.Principal.CancelSelection?.Position);
+    Assert.Equal("anvil", scene.Principal.CancelSelection?.SelectionBoxId);
+    Assert.Equal(
+      EnumItemUseCancelReason.MovedAway,
+      scene.Principal.CancelReason
+    );
+  }
+
   // Fails when the help path clears the id.
   [Fact]
   public void Help_sees_the_id()
@@ -231,6 +254,64 @@ public class ControlRoutingTests
     Assert.Null(scene.Principal.StartSelection);
   }
 
+  // Fails when the attach check reads be.AllowAttach.
+  [Fact]
+  public void A_held_block_on_an_attach_face_is_left_to_the_engine()
+  {
+    using var scene = new Scene();
+    scene.FillerEntity.AttachFaces = "e";
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null, BlockFacing.EAST);
+
+    Assert.False(handled);
+    Assert.Null(scene.Principal.StartSelection);
+  }
+
+  // Fails when the attach check reads be.AllowAttach.
+  [Fact]
+  public void A_held_block_on_a_refusing_face_is_swallowed()
+  {
+    using var scene = new Scene();
+    scene.FillerEntity.AttachFaces = "e";
+    scene.FillerEntity.AllowAttach = true;
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null, BlockFacing.UP);
+
+    Assert.True(handled);
+    Assert.Null(scene.Principal.StartSelection);
+  }
+
+  // Fails when the TakesHeldBlock ask is skipped.
+  [Fact]
+  public void Filler_ForwardsTakenBlock()
+  {
+    using var scene = new Scene(takes: true);
+    scene.FillerEntity.AllowAttach = true;
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null);
+
+    Assert.True(handled);
+    Assert.Equal("body", scene.Principal.Ran);
+    Assert.Equal(CellPos, scene.Principal.StartCell);
+  }
+
+  // Fails when the default of TakesHeldBlock is true.
+  [Fact]
+  public void Filler_KeepsPlacingOtherwise()
+  {
+    using var scene = new Scene();
+    scene.FillerEntity.AllowAttach = true;
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null);
+
+    Assert.False(handled);
+    Assert.Null(scene.Principal.StartSelection);
+  }
+
   #endregion
 
   #region Fixture
@@ -254,7 +335,7 @@ public class ControlRoutingTests
       TestBlocks.Configure(new Block(), "test:brick", 51)
     );
 
-    public Scene(bool withBody = true)
+    public Scene(bool withBody = true, bool takes = false)
     {
       var router = new ControlRouter()
         .On("anvil", held => held == null, c => Ran(c, "anvil"))
@@ -266,7 +347,7 @@ public class ControlRoutingTests
       if (withBody)
         router.OnBody(c => Ran(c, "body"));
       PrincipalBlock = TestBlocks.Configure(
-        new RoutedBlock(router),
+        takes ? new TakingBlock(router) : new RoutedBlock(router),
         "test:routed",
         50
       );
@@ -288,16 +369,16 @@ public class ControlRoutingTests
     public IPlayer Who => Player.Player;
     public BlockStructureFiller Filler => TestWorld.Filler;
 
-    public BlockSelection Selection(string? id) =>
+    public BlockSelection Selection(string? id, BlockFacing? face = null) =>
       new()
       {
         Position = CellPos.Copy(),
-        Face = BlockFacing.UP,
+        Face = face ?? BlockFacing.UP,
         SelectionBoxId = id,
       };
 
-    public bool Start(string? id) =>
-      Filler.OnBlockInteractStart(World, Who, Selection(id));
+    public bool Start(string? id, BlockFacing? face = null) =>
+      Filler.OnBlockInteractStart(World, Who, Selection(id, face));
 
     public ControlHit Looked() =>
       ControlHit.LookedAt(PrincipalBlock, World, PrincipalPos, Who);
@@ -311,7 +392,7 @@ public class ControlRoutingTests
     public void Dispose() => TestWorld.Dispose();
   }
 
-  private sealed class RoutedBlock(ControlRouter router)
+  private class RoutedBlock(ControlRouter router)
     : Block,
       IFillerInteractionTarget
   {
@@ -349,6 +430,19 @@ public class ControlRoutingTests
       BlockPos clickedCell
     ) => Target!.StopSelection = principalSel;
 
+    public override bool OnBlockInteractCancel(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel,
+      EnumItemUseCancelReason cancelReason
+    )
+    {
+      Target!.CancelSelection = blockSel;
+      Target.CancelReason = cancelReason;
+      return false;
+    }
+
     public WorldInteraction[] GetFillerInteractionHelp(
       IWorldAccessor world,
       BlockSelection principalSel,
@@ -361,6 +455,17 @@ public class ControlRoutingTests
     }
   }
 
+  private sealed class TakingBlock(ControlRouter router)
+    : RoutedBlock(router),
+      IFillerInteractionTarget
+  {
+    public bool TakesHeldBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockPos clickedCell
+    ) => true;
+  }
+
   private sealed class RoutedPrincipal : BlockEntity, IControlStates
   {
     public readonly Dictionary<string, ControlState> States = [];
@@ -369,6 +474,8 @@ public class ControlRoutingTests
     public BlockSelection? StepSelection;
     public BlockSelection? StopSelection;
     public BlockSelection? HelpSelection;
+    public BlockSelection? CancelSelection;
+    public EnumItemUseCancelReason? CancelReason;
     public string? Ran;
 
     public ControlState? StateOf(string controlId) =>

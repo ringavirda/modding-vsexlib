@@ -102,6 +102,9 @@ public sealed partial class SetupScene : IDisposable
     NetworkTick = () => World.NetworkFire(_lineListeners);
   }
 
+  /// <summary>Called after each step and each second of the run, or null.</summary>
+  internal Action<SetupScene>? Observer { get; init; }
+
   /// <summary>The scene the file was built into.</summary>
   public Scene Scene { get; }
 
@@ -179,7 +182,8 @@ public sealed partial class SetupScene : IDisposable
     IReadOnlyList<string> modPaths,
     Action<TestWorld>? afterLoad,
     Action<TestWorld>? beforeLoad = null,
-    System.Func<string, SetupFileModel?>? stages = null
+    System.Func<string, SetupFileModel?>? stages = null,
+    Action<SetupScene>? observe = null
   )
   {
     ArgumentNullException.ThrowIfNull(file);
@@ -189,7 +193,7 @@ public sealed partial class SetupScene : IDisposable
         $"{file.Name} lists {file.Mods.Count} mods, {modPaths.Count} folders given.",
         nameof(modPaths)
       );
-    var scene = new SetupScene(file);
+    var scene = new SetupScene(file) { Observer = observe };
     scene.World.SpawnInitializesBeforeRegistering = true;
     try
     {
@@ -265,6 +269,21 @@ public sealed partial class SetupScene : IDisposable
       JToken body = step.Body;
       if (LackOf(step) is { } lacks)
         throw Fail(step.Path, $"\"{step.Kind}\" is refused: {lacks}.");
+      if (body is JObject && body["eye"] != null)
+      {
+        if (Model.Aim != "ray")
+          throw Fail(
+            step.Path,
+            "\"eye\" aims a ray and needs \"aim\": \"ray\"."
+          );
+        if (body["face"] != null)
+          throw Fail(
+            step.Path,
+            "\"eye\" and \"face\" are both aims: the ray from the eye enters by the side it meets."
+          );
+        if (step.Kind == "expect" && body["info"] == null)
+          throw Fail(step.Path, "\"eye\" aims an expect only with \"info\".");
+      }
       switch (step.Kind)
       {
         case "power":
@@ -347,6 +366,12 @@ public sealed partial class SetupScene : IDisposable
       constructionCodes: true
     );
     MetalCatalogueLoader.Load(World.Api);
+    GradeLadderLoader.Load(World.Api);
+    foreach (
+      string error in GradeLadders.Shared.Resolve(World.World.Collectibles)
+    )
+      throw new InvalidOperationException($"invalid grade ladder - {error}");
+    CollectibleBehaviorGrade.Attach(World.Api);
     if (World.Mods.GetModSystem<SurvivalCoreSystem>() == null)
     {
       var core = new SurvivalCoreSystem();
@@ -536,9 +561,9 @@ public sealed partial class SetupScene : IDisposable
   /// <summary>Brings the <see cref="ExRightClickConstructable"/> of the entity at
   /// <paramref name="pos"/> up to the stage <paramref name="to"/> names as the live walk does: the
   /// stages' requirements are drawn from the pack, then the scene's player right-clicks the cell's
-  /// south face once per stage and tool step, the supply in the hotbar and the tool in the main hand.</summary>
+  /// south face once per stage, the supply in the hotbar, the tool in the main hand and the off-hand tool in the off hand.</summary>
   /// <remarks>Whatever the block does on a paid stage happens here as in game. Each click replaces the
-  /// whole hotbar and empties it after; no world tick runs during a hold.</remarks>
+  /// whole hotbar and empties it after.</remarks>
   /// <param name="be">The block entity at <paramref name="pos"/>.</param>
   /// <param name="pos">The entity's cell.</param>
   /// <param name="where">The step path a failure is reported under.</param>
@@ -596,38 +621,56 @@ public sealed partial class SetupScene : IDisposable
     List<ItemStack> supply
   )
   {
-    ExConstructionToolStep[] steps = rcc.Stages[stage].ToolSteps;
-    bool answered = false;
-    ItemStack? tool = null;
-    for (int step = 0; step < Math.Max(1, steps.Length); step++)
-    {
-      tool = null;
-      string? drawn = null;
-      if (steps.Length > 0 && steps[step].Tool is { } pattern)
-        try
-        {
-          tool = SetupTools.Held(World.World, pattern, _pack, out drawn);
-        }
-        catch (InvalidOperationException e)
-        {
-          throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
-        }
-      if (drawn != null)
-        Draw(where, drawn, 1);
-      answered = ClickStage(
+    BlockPos click =
+      SetupConstruction.ClickCell(World.Accessor, pos)
+      ?? throw Fail(
         where,
-        pos,
-        supply,
-        tool,
-        steps.Length == 0
-          ? 0
-          : SetupConstruction.HoldSeconds(steps[step], tool),
-        out ItemStack? toolLeft
+        $"stage {stage} of {Describe(pos)} cannot be paid: no cell of it has a selection box at stage {rcc.CurrentCompletedStage}."
       );
-      Give(toolLeft);
-      if (rcc.CurrentCompletedStage == stage)
-        return;
+    ItemStack? tool = null;
+    string? drawn = null;
+    if (rcc.Stages[stage].Tool is { } pattern)
+      try
+      {
+        tool = SetupTools.Held(World.World, pattern, _pack, out drawn);
+      }
+      catch (InvalidOperationException e)
+      {
+        throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
+      }
+    if (drawn != null)
+      Draw(where, drawn, 1);
+    ItemStack? offHand;
+    string? offDrawn;
+    try
+    {
+      offHand = SetupTools.OffHand(
+        World.World,
+        rcc.Stages[stage],
+        tool,
+        _pack,
+        out offDrawn
+      );
     }
+    catch (InvalidOperationException e)
+    {
+      Give(tool);
+      throw Fail(where, $"stage {stage} of {Describe(pos)}: {e.Message}");
+    }
+    if (offDrawn != null)
+      Draw(where, offDrawn, 1);
+    bool answered = ClickStage(
+      where,
+      click,
+      supply,
+      tool,
+      offHand,
+      out ItemStack? toolLeft
+    );
+    Give(toolLeft);
+    Give(offHand);
+    if (rcc.CurrentCompletedStage == stage)
+      return;
     string given = string.Join(
       ", ",
       supply.Select(s => $"{s.Collectible.Code} x {s.StackSize}")
@@ -635,9 +678,13 @@ public sealed partial class SetupScene : IDisposable
     throw Fail(
       where,
       $"stage {stage} of {Describe(pos)} was not built: OnBlockInteractStart answered {answered} with {(given.Length == 0 ? "nothing" : given)} in the hotbar"
+        + (tool == null ? "" : $" and {tool.Collectible.Code} in the main hand")
         + (
-          tool == null ? "." : $" and {tool.Collectible.Code} in the main hand."
+          offHand == null
+            ? ""
+            : $" and {offHand.Collectible.Code} in the off hand"
         )
+        + "."
     );
   }
 
@@ -646,13 +693,16 @@ public sealed partial class SetupScene : IDisposable
     BlockPos pos,
     List<ItemStack> supply,
     ItemStack? tool,
-    double seconds,
+    ItemStack? offHand,
     out ItemStack? toolLeft
   )
   {
     toolLeft = null;
     InventoryGeneric hotbar = Player.Hotbar;
-    if (supply.Count > hotbar.Count - (tool == null ? 0 : 1))
+    if (
+      supply.Count
+      > hotbar.Count - (tool == null ? 0 : 1) - (offHand == null ? 0 : 1)
+    )
       throw Fail(
         where,
         $"a stage of {Describe(pos)} asks for {supply.Count} stacks and the hotbar has {hotbar.Count} slots."
@@ -667,13 +717,14 @@ public sealed partial class SetupScene : IDisposable
       hotbar[i].Itemstack = laid[i];
     try
     {
+      Player.HoldOffHand(offHand);
       return Player.Interact(
         pos,
         null,
         false,
         false,
         false,
-        (float)seconds,
+        0f,
         BlockFacing.SOUTH,
         null
       );
@@ -763,6 +814,8 @@ public sealed partial class SetupScene : IDisposable
       .Parse(step.Body[key], new SetupJson.Where(_file.Name, step.Path).In(key))
       .Resolve(View);
 
+  private int _refusalMark;
+
   private void RunSteps() => RunSteps(Model.Steps);
 
   private void JoinLines()
@@ -781,6 +834,8 @@ public sealed partial class SetupScene : IDisposable
         _joined = false;
       else
         JoinLines();
+      if (step.Kind != "expect")
+        _refusalMark = Refused().Count();
       foreach (var (code, count) in step.Draws)
         Draw(step.Path, code, count);
       switch (step.Kind)
@@ -875,6 +930,7 @@ public sealed partial class SetupScene : IDisposable
       foreach (var (code, count) in step.Gives)
         _pack?.Give(code, count);
       GiveSpawns();
+      Observer?.Invoke(this);
     }
   }
 

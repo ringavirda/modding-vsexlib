@@ -31,20 +31,27 @@ public class ConstructionInfoTests {
 
   // Stage 1 takes two plates and a rod, each storing metal; stage 2 takes a rod of the stored
   // metal; stage 3 takes nothing.
-  private static ExRightClickConstructable Construction(TestWorld world) {
+  private static ExRightClickConstructable Construction(TestWorld world) =>
+    Initialized(
+      world,
+      new Definitions.ConstructionStages()
+        .Stage(_ => { })
+        .Stage(s => s.RequireMetalPlate("stub", 2).RequireMetalRod("stub", 1))
+        .Stage(s => s.RequireMetalRod("stub", 1))
+        .Stage(s => s.AddElements("Frame"))
+    );
+
+  private static ExRightClickConstructable Initialized(
+    TestWorld world,
+    Definitions.ConstructionStages stages
+  ) {
     var be = new StubBlockEntity {
       Block = TestBlocks.Configure(new Block(), "stub:infowork", 5003),
       Pos = new BlockPos(0, 0, 0, 0),
     };
     be.Initialize(world.Api);
     var behavior = new ExRightClickConstructable(be);
-    var properties = new Definitions.ConstructionStages()
-      .Stage(_ => { })
-      .Stage(s => s.RequireMetalPlate("stub", 2).RequireMetalRod("stub", 1))
-      .Stage(s => s.RequireMetalRod("stub", 1))
-      .Stage(s => s.AddElements("Frame"))
-      .Build();
-    behavior.Initialize(world.Api, new JsonObject(properties));
+    behavior.Initialize(world.Api, new JsonObject(stages.Build()));
     return behavior;
   }
 
@@ -86,9 +93,9 @@ public class ConstructionInfoTests {
     return sb.ToString();
   }
 
-  // Fails when the total counts Stages.Length instead of the payable stages, Stages.Length - 1.
+  // Fails when the total counts Stages.Length instead of Stages.Length - 1.
   [Fact]
-  public void Info_says_the_stage_reached_of_the_payable_stages() {
+  public void Info_says_the_stage_reached_of_the_required_stages() {
     TestWorld world = MetalWorld();
     ExRightClickConstruction rcc = Rcc(Construction(world));
     Load(rcc, 1, "iron");
@@ -127,9 +134,9 @@ public class ConstructionInfoTests {
     Assert.Contains("rod-steel", (string)line[1]);
   }
 
-  // Fails when the tool lines start at the first tool step instead of at StepsPaid.
+  // Fails when the tool line names the stage's tool and an off-hand tool is not listed after it.
   [Fact]
-  public void Tool_lines_start_at_the_steps_paid() {
+  public void An_off_hand_tool_gets_its_own_line_after_the_tool() {
     TestWorld world = MetalWorld();
     ExRightClickConstruction rcc = Rcc(Construction(world));
     rcc.Stages = new[]
@@ -137,8 +144,8 @@ public class ConstructionInfoTests {
       new ExConstructionStage(),
       new ExConstructionStage
       {
-        Tool = "game:hammer-*",
-        Steps = new[] { new ExConstructionToolStep { Tool = "game:saw-*" } },
+        Tool = "game:saw-*",
+        OffHandTool = "game:hammer-*",
       },
       new ExConstructionStage(),
     };
@@ -148,6 +155,8 @@ public class ConstructionInfoTests {
 
     object[] line = Assert.Single(Calls(ExlibLang.ConstructionInfoTool));
     Assert.Equal("exlib:construction-toolkind-saw", line[0]);
+    object[] off = Assert.Single(Calls(ExlibLang.ConstructionInfoOffhand));
+    Assert.Equal("exlib:construction-toolkind-hammer", off[0]);
   }
 
   private static string ToolLineArgument(string pattern) {
@@ -157,10 +166,7 @@ public class ConstructionInfoTests {
     rcc.Stages = new[]
     {
       new ExConstructionStage(),
-      new ExConstructionStage
-      {
-        Steps = new[] { new ExConstructionToolStep { Tool = pattern } },
-      },
+      new ExConstructionStage { Tool = pattern },
       new ExConstructionStage(),
     };
     Load(rcc, 0);
@@ -240,6 +246,38 @@ public class ConstructionInfoTests {
     Assert.Empty(world.Log.Warnings);
   }
 
+  // Fails when a wildcard ingredient that was never resolved is told apart from an exact one by its match type
+  // alone, so its stage shows the wildcard code instead of its declared name.
+  [Fact]
+  public void An_unresolved_wildcard_shows_its_declared_name_not_its_code() {
+    TestWorld world = MetalWorld();
+    ExRightClickConstruction rcc = Rcc(Construction(world));
+    rcc.Stages = new[]
+    {
+      new ExConstructionStage(),
+      new ExConstructionStage
+      {
+        RequireStacks = new[]
+        {
+          new ExConstructionIngredient
+          {
+            Code = new AssetLocation("game:plank-*"),
+            Name = "stub:rcc-ingredient-plank",
+            Quantity = 3,
+          },
+        },
+      },
+      new ExConstructionStage(),
+    };
+    Load(rcc, 0);
+
+    Info(rcc, world);
+
+    object[] line = Assert.Single(Calls(ExlibLang.ConstructionInfoStack));
+    Assert.Equal(3, line[0]);
+    Assert.Equal("stub:rcc-ingredient-plank", line[1]);
+  }
+
   // Fails when the creative-and-debug gate is restored on ExRightClickConstructable.GetBlockInfo.
   [Fact]
   public void A_survival_player_without_debug_mode_sees_the_lines() {
@@ -253,5 +291,113 @@ public class ConstructionInfoTests {
     behavior.GetBlockInfo(player.Player, sb);
 
     Assert.Contains(ExlibLang.ConstructionInfoUnfinished, sb.ToString());
+  }
+
+  // Stage 1 takes two iron plates; the optional last stage takes one iron rod.
+  private static ExRightClickConstructable Fitted(TestWorld world) =>
+    Initialized(
+      world,
+      new Definitions.ConstructionStages()
+        .Stage(_ => { })
+        .Stage(s => s.Require("game:metalplate-iron", 2))
+        .Stage(s =>
+          s.Require("game:rod-iron", 1).AddElements("Vices").Optional()
+        )
+    );
+
+  // Fails when the total counts the optional last stage.
+  [Fact]
+  public void Info_counts_the_stages_before_an_optional_last_one() {
+    TestWorld world = MetalWorld();
+    ExRightClickConstruction rcc = Rcc(Fitted(world));
+
+    Info(rcc, world);
+
+    Assert.Equal(
+      new object[] { 0, 1 },
+      Assert.Single(Calls(ExlibLang.ConstructionInfoUnfinished))
+    );
+  }
+
+  // Fails when the info or the help goes on to ask for the optional stage.
+  [Fact]
+  public void Nothing_asks_for_an_optional_last_stage() {
+    TestWorld world = MetalWorld();
+    ExRightClickConstructable behavior = Fitted(world);
+    Assert.NotNull(behavior.GetConstructionInteractionHelp());
+    Load(Rcc(behavior), 1);
+
+    EnumHandling handling = EnumHandling.PassThrough;
+    var selection = new BlockSelection { Position = new BlockPos(0, 0, 0, 0) };
+
+    Assert.Equal("", Info(Rcc(behavior), world));
+    Assert.Null(behavior.GetConstructionInteractionHelp());
+    Assert.Null(
+      behavior.GetPlacedBlockInteractionHelp(
+        world.World,
+        selection,
+        world.Player().Player,
+        ref handling
+      )
+    );
+    Assert.False(behavior.IsComplete);
+  }
+
+  // Fails when the payment stops short of the optional stage.
+  [Fact]
+  public void A_click_with_its_materials_fits_the_optional_stage() {
+    TestWorld world = MetalWorld();
+    ExRightClickConstructable behavior = Fitted(world);
+    Load(Rcc(behavior), 1);
+    TestPlayer payer = world.Player();
+    payer.GameMode = EnumGameMode.Survival;
+    payer.Hotbar[0].Itemstack = new ItemStack(
+      world.GetItem(new AssetLocation("game:rod-iron")),
+      1
+    );
+    EnumHandling handling = EnumHandling.PassThrough;
+
+    Assert.True(
+      behavior.OnBlockInteractStart(
+        world.World,
+        payer.Player,
+        new BlockSelection { Position = new BlockPos(0, 0, 0, 0) },
+        ref handling
+      )
+    );
+
+    Assert.Equal(2, behavior.CurrentCompletedStage);
+    Assert.True(behavior.IsComplete);
+    Assert.Null(payer.Hotbar[0].Itemstack);
+    Assert.Contains("Vices/*", behavior.shape.SelectiveElements!);
+  }
+
+  // Fails when a stage that is not the last may be optional.
+  [Fact]
+  public void An_optional_stage_before_the_last_is_refused_at_load() {
+    var error = Assert.Throws<InvalidOperationException>(() =>
+      Initialized(
+        MetalWorld(),
+        new Definitions.ConstructionStages()
+          .Stage(_ => { })
+          .Stage(s => s.Optional())
+          .Stage(_ => { })
+      )
+    );
+
+    Assert.Contains("stage 1 is optional", error.Message);
+  }
+
+  // Fails when the placed block's own stage may be optional.
+  [Fact]
+  public void An_optional_stage_0_is_refused_at_load() {
+    var error = Assert.Throws<InvalidOperationException>(() =>
+      Initialized(
+        MetalWorld(),
+        new Definitions.ConstructionStages().Stage(s => s.Optional())
+      )
+    );
+
+    Assert.Contains("stage 0 is optional", error.Message);
   }
 }

@@ -11,13 +11,13 @@ using Vintagestory.GameContent;
 namespace ExpandedLib.Blocks;
 
 /// <summary>Draws the selection outline of a control as a whole: every box that shares the hit box's id
-/// across the principal's cell and its fillers, or every body box when the hit has no id. Available on
-/// 1.22 only.</summary>
+/// across the principal's cell and its fillers, or the one box that was hit when it is a body box or a part's.
+/// Available on 1.22 only.</summary>
 public static class ControlOutline
 {
   /// <summary>
   /// The boxes to outline for a hit on <paramref name="hitPos"/>: those with <paramref name="hitId"/> in the
-  /// principal's cell and its linked fillers, or the id-less ones when it is null, each offset from the hit cell.
+  /// principal's cell and its linked fillers, or every id-less one when it is null, each offset from the hit cell.
   /// A control's boxes that meet face to face across cells, equal on the other two axes, come back as one.
   /// </summary>
   /// <param name="accessor">The accessor the selection boxes are read through.</param>
@@ -60,6 +60,44 @@ public static class ControlOutline
     if (hitId != null)
       Merge(boxes);
     return [.. boxes];
+  }
+
+  /// <summary>
+  /// The boxes to outline for a hit on box <paramref name="hitIndex"/> of <paramref name="hitPos"/>: those
+  /// of <see cref="Boxes(IBlockAccessor, BlockPos, string?)"/> when <paramref name="hitId"/> names a control
+  /// that is not a part, else that one box alone.
+  /// </summary>
+  /// <param name="accessor">The accessor the selection boxes are read through.</param>
+  /// <param name="hitPos">The cell the player's selection landed on: the principal or one of its fillers.</param>
+  /// <param name="hitId">The selection's box id, null for a body hit.</param>
+  /// <param name="hitIndex">The selection's box index in the hit cell's selection boxes.</param>
+  /// <returns>Null when the principal's block has no <c>controls</c> table or is gone, or the hit names
+  /// no box of the hit cell; the caller then draws the hit cell's own selection boxes.</returns>
+  public static Cuboidf[]? Boxes(
+    IBlockAccessor accessor,
+    BlockPos hitPos,
+    string? hitId,
+    int hitIndex
+  )
+  {
+    BlockPos principalPos = accessor.GetBlockEntity(hitPos)
+      is BlockEntityStructureFiller { Principal: { } linked }
+      ? linked
+      : hitPos;
+    Block principal = accessor.GetBlock(principalPos);
+    if (BlockControls.Of(principal).Count == 0)
+      return null;
+    if (
+      hitId != null
+      && BlockControls.Find(principal, hitId)?.Kind != BlockControls.PartKind
+    )
+      return Boxes(accessor, hitPos, hitId);
+    Cuboidf[]? own = accessor
+      .GetBlock(hitPos)
+      .GetSelectionBoxes(accessor, hitPos);
+    return own != null && hitIndex >= 0 && hitIndex < own.Length
+      ? [own[hitIndex].Clone()]
+      : null;
   }
 
   private static void Merge(List<Cuboidf> boxes)
@@ -138,8 +176,8 @@ public static class ControlOutline
 
   /// <summary>
   /// Draws the outline of <paramref name="sel"/> through <paramref name="render"/> in vanilla's width and in
-  /// <paramref name="block"/>'s selection colour: <see cref="Boxes"/> when it answers, else the hit cell's
-  /// own selection boxes as vanilla draws them. Draws nothing off the client.
+  /// <paramref name="block"/>'s selection colour: <see cref="Boxes(IBlockAccessor, BlockPos, string?, int)"/>
+  /// when it answers, else the hit cell's own boxes. Draws nothing off the client.
   /// </summary>
   /// <param name="block">The block at the selection, whose <c>RenderSelectionBoxes</c> is calling.</param>
   /// <param name="api">The calling side's api.</param>
@@ -159,7 +197,12 @@ public static class ControlOutline
     float width = 1.6f * ClientSettings.Wireframethickness;
     Vec4f color = block.GetSelectionColor(client, pos);
 
-    Cuboidf[]? boxes = Boxes(accessor, pos, sel.SelectionBoxId);
+    Cuboidf[]? boxes = Boxes(
+      accessor,
+      pos,
+      sel.SelectionBoxId,
+      sel.SelectionBoxIndex
+    );
     if (boxes != null)
     {
       foreach (Cuboidf box in boxes)
