@@ -134,7 +134,9 @@ public sealed class MoltenCharge {
     IWorldAccessor world
   ) {
     ItemStack? stack = tree.GetResolvedStack(stackKey, world);
-    return stack == null ? null : new MoltenCharge(stack, tree.GetInt(unitsKey));
+    return stack == null
+      ? null
+      : new MoltenCharge(stack, tree.GetInt(unitsKey));
   }
   #endregion
 }
