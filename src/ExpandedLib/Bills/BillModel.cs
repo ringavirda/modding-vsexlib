@@ -75,7 +75,8 @@ public sealed record BillInput(
 /// is a machine's declared product: its code is a leaf reading <see cref="BillLineKind.MadeBy"/>.</param>
 /// <param name="Inputs">What one craft takes.</param>
 /// <param name="Byproducts">What one craft also yields, credited as left-overs.</param>
-/// <param name="Station">The block or machine name the work is done at.</param>
+/// <param name="Station">The block or machine name the work is done at; for a declared product, the
+/// declaring source's own text.</param>
 /// <param name="Source">The reader's name for the edge, e.g. <c>grid</c>.</param>
 /// <param name="Seconds">Seconds one craft takes at rated speed; 0 when unknown.</param>
 /// <param name="Grid">The grid recipe behind the edge, or null.</param>

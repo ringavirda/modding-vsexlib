@@ -38,6 +38,14 @@ public static class BillSources
     Bill.Invalidate();
   }
 
+  /// <summary>Registers exlib's own readers: the grid, construction and process sources.</summary>
+  internal static void RegisterCore()
+  {
+    Register("exlib:grid", new GridBillSource());
+    Register("exlib:construction", new ConstructionBillSource());
+    Register("exlib:process", new ProcessBillSource());
+  }
+
   /// <summary>Every registered edge, readers in registration order.</summary>
   internal static List<BillEdge> All(IWorldAccessor world)
   {

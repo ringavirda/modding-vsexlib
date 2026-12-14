@@ -86,7 +86,7 @@ internal sealed class ProcessBillSource : IBillSource
             .. declared.From.Select(f => new BillInput(f, 1)),
           ],
           [],
-          declared.At!,
+          declared.Source,
           "machine product"
         );
     }

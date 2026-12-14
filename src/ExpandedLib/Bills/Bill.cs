@@ -84,6 +84,10 @@ public static class Bill
     return [.. lines.OrderBy(l => l.Department)];
   }
 
+  /// <summary>Every edge the registered sources read, the ones an expansion passes over included.</summary>
+  internal static IReadOnlyList<BillEdge> Edges(IWorldAccessor world) =>
+    [.. Read(world).ByOutput.Values.SelectMany(e => e)];
+
   private static void Stock(
     Dictionary<string, BillLine> stores,
     NodeKind kind,
@@ -200,7 +204,9 @@ public static class Bill
     if (edge is { Department: BillDepartment.Stores })
     {
       node.Kind = NodeKind.MadeBy;
-      node.Text = edge.Station;
+      node.Text =
+        edge.Inputs.FirstOrDefault(i => i.Use == BillUse.Kept)?.Code
+        ?? edge.Station;
       return code;
     }
     if (edge == null)

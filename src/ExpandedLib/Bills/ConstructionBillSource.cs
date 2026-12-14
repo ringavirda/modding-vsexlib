@@ -67,7 +67,7 @@ internal sealed class ConstructionBillSource : IBillSource
         Sum(inputs),
         [],
         code,
-        structure == null ? "construction" : "structure"
+        stages == null ? "structure" : "construction"
       );
     }
   }

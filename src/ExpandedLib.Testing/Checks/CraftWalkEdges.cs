@@ -3,14 +3,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ExpandedLib.Bills;
+using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
-using ExpandedLib.Checks;
 using ExpandedLib.Industry.Machining;
 using ExpandedLib.Machines;
-using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Util;
-using Vintagestory.GameContent;
 
 namespace ExpandedLib.Testing;
 
@@ -66,104 +65,127 @@ internal static class CraftWalkEdges
       ? CraftWalkClass.GridStation
       : CraftWalkClass.HandGrid;
 
-  /// <summary>The edges of every grid, smithing and clay forming recipe the world loaded whose
-  /// output is in <paramref name="domain"/>.</summary>
+  /// <summary>The walk's edges for every recipe, stage, job, route stop and declared product of
+  /// <paramref name="domain"/> that the bill's readers offer: the edges <see cref="Bill"/> expands, so
+  /// a bill the engine can read is one the walk has proved can fire. A structure that has no
+  /// construction stages is reached by its own recipe and has no edge here.</summary>
   internal static List<WalkEdge> Read(
     TestWorld world,
     string domain,
     IReadOnlyList<CollectibleObject> all
   )
   {
+    BillSources.RegisterCore();
+    BillSources.Register("exlib:machining", new MachiningBillSource());
     var cache = new Dictionary<string, WalkNeed>(StringComparer.Ordinal);
+    List<BillEdge> read =
+    [
+      .. Bill
+        .Edges(world.World)
+        .Where(e => new AssetLocation(e.Output).Domain == domain),
+    ];
+    HashSet<string> built =
+    [
+      .. read.Where(e => e.Source == "construction").Select(e => e.Output),
+    ];
     var edges = new List<WalkEdge>();
-    foreach (GridRecipe recipe in world.World.GridRecipes)
-      if (
-        recipe.Output?.ResolvedItemStack?.Collectible.Code is { } output
-        && output.Domain == domain
-      )
-      {
-        CraftSequence? sequence = CraftSequenceRegistry.Shared.Sequence(
-          recipe.Name?.ToString()
-        );
-        string? diagram = RecipeDiagram.Of(recipe);
-        WalkEdge edge = Edge(
-          "grid",
-          recipe,
-          recipe.ResolvedIngredients ?? [],
-          output,
-          ClassOf(recipe, sequence != null || diagram != null),
-          all,
-          cache,
-          recipe,
-          sequence
-        );
-        if (diagram != null)
-          edge = edge with
-          {
-            Needs =
-            [
-              .. edge.Needs,
-              RecipeDiagram.Ingredient(recipe, world.World) is { } ingredient
-                ? Need(ingredient, all, cache)
-                : new WalkNeed(diagram, []),
-            ],
-          };
-        if (CraftBills.Liquid(recipe) is { } liquid)
-          edge = edge with
-          {
-            Needs =
-            [
-              .. edge.Needs,
-              new WalkNeed(
-                liquid.Content.ToString(),
-                [
-                  .. all.Where(c => c.Code.Equals(liquid.Content))
-                    .Select(c => c.Code.ToString()),
-                ]
-              ),
-            ],
-          };
-        edges.Add(edge);
-      }
-    foreach (SmithingRecipe recipe in world.SmithingRecipes)
-      if (OutputOf(recipe.Output) is { } output && output.Domain == domain)
-        edges.Add(
-          Edge(
-            "smithing",
-            recipe,
-            recipe.Ingredients ?? [],
-            output,
-            CraftWalkClass.Followed,
-            all,
-            cache,
-            null
-          )
-        );
-    foreach (ClayFormingRecipe recipe in world.ClayFormingRecipes)
-      if (OutputOf(recipe.Output) is { } output && output.Domain == domain)
-        edges.Add(
-          Edge(
-            "clay forming",
-            recipe,
-            recipe.Ingredients ?? [],
-            output,
-            CraftWalkClass.Followed,
-            all,
-            cache,
-            null
-          )
-        );
-    Dictionary<string, JArray> constructions = Constructions(all, domain);
-    for (int i = 0; i < edges.Count; i++)
-      if (constructions.ContainsKey(edges[i].Output))
-        edges[i] = edges[i] with { Output = CoreOf(edges[i].Output) };
-    edges.AddRange(Jobs(domain, all));
-    edges.AddRange(MachiningJobs(domain, all));
-    edges.AddRange(Routes(domain, all));
-    edges.AddRange(Products(domain, all));
-    edges.AddRange(Structures(constructions, all));
+    foreach (BillEdge edge in read)
+      if (Walk(edge, all, cache, built) is { } walk)
+        edges.Add(walk);
     return edges;
   }
+
+  private static WalkEdge? Walk(
+    BillEdge edge,
+    IReadOnlyList<CollectibleObject> all,
+    Dictionary<string, WalkNeed> cache,
+    HashSet<string> built
+  )
+  {
+    string output = built.Contains(edge.Output) && edge.Source != "construction"
+      ? CoreOf(edge.Output)
+      : edge.Output;
+    switch (edge.Source)
+    {
+      case "structure":
+        return null;
+      case "construction":
+        return new WalkEdge(
+          "construction",
+          edge.Output,
+          CraftWalkClass.Followed,
+          Distinct(
+            [
+              new WalkNeed(CoreOf(edge.Output), [CoreOf(edge.Output)]),
+              .. edge
+                .Inputs.Where(i => i.Ingredient is ExConstructionIngredient)
+                .Select(i => Pattern(all, i.Code)),
+            ]
+          ),
+          edge.Output,
+          false
+        );
+      case "grid":
+        GridRecipe grid = edge.Grid!;
+        string? diagram = RecipeDiagram.Of(grid);
+        return new WalkEdge(
+          "grid",
+          grid.Name?.ToString() ?? edge.Output,
+          ClassOf(grid, edge.Sequence != null || diagram != null),
+          Distinct(
+            edge
+              .Inputs.Where(i =>
+                i.Ingredient != null
+                || i.Use == BillUse.Consumed
+                || i.Code == diagram
+              )
+              .Select(i =>
+                i.Ingredient is { } ingredient
+                  ? Need(ingredient, all, cache)
+                  : Pattern(all, i.Code)
+              )
+          ),
+          output,
+          edge.Inputs.Any(i => i.Ingredient?.Attributes is { Exists: true }),
+          grid,
+          edge.Sequence
+        );
+      case "smithing":
+      case "clay forming":
+        return new WalkEdge(
+          edge.Source,
+          edge.Output,
+          CraftWalkClass.Followed,
+          Distinct(
+            edge.Inputs.Select(i =>
+              i.Ingredient is { } ingredient
+                ? Need(ingredient, all, cache)
+                : Pattern(all, i.Code)
+            )
+          ),
+          output,
+          edge.Inputs.Any(i => i.Ingredient?.Attributes is { Exists: true })
+        );
+      default:
+        return new WalkEdge(
+          edge.Source,
+          edge.Source == "machine product"
+            ? edge.Station
+            : $"{edge.Source} on {edge.Inputs[0].Code}",
+          CraftWalkClass.Followed,
+          Distinct(edge.Inputs.Select(i => Pattern(all, i.Code))),
+          edge.Output,
+          false
+        );
+    }
+  }
+
+  private static WalkNeed[] Distinct(IEnumerable<WalkNeed> needs) =>
+    [
+      .. needs.DistinctBy(n =>
+        n.Label + "|" + string.Join(",", n.Codes.Take(3))
+      ),
+    ];
 
   private static string CoreOf(string structure) => "core:" + structure;
 
@@ -186,212 +208,6 @@ internal static class CraftWalkEdges
           .Select(c => c.Code.ToString()),
       ]
     );
-
-  private static IEnumerable<ExlibChecks.Runner> Runners(string domain) =>
-    ExlibChecks.Runners().Where(r => r.Domain == domain);
-
-  private static Dictionary<string, JArray> Constructions(
-    IReadOnlyList<CollectibleObject> all,
-    string domain
-  )
-  {
-    var found = new Dictionary<string, JArray>(StringComparer.Ordinal);
-    foreach (Block block in all.OfType<Block>())
-      if (
-        block.Code.Domain == domain
-        && block
-          .BlockEntityBehaviors?.FirstOrDefault(b =>
-            b.Name == "ExRightClickConstructable"
-          )
-          ?.properties?.Token?["stages"]
-          is JArray stages
-      )
-        found[block.Code.ToString()] = stages;
-    return found;
-  }
-
-  private static IEnumerable<WalkEdge> Jobs(
-    string domain,
-    IReadOnlyList<CollectibleObject> all
-  )
-  {
-    foreach (ExlibChecks.Runner runner in Runners(domain))
-    foreach (ProcessJob job in ProcessJobRegistry.Shared.Jobs(runner.Machine))
-      if (new AssetLocation(job.Output).Domain == domain)
-        yield return new WalkEdge(
-          "process job",
-          $"{runner.Machine} job on {job.Input}",
-          CraftWalkClass.Followed,
-          [Pattern(all, job.Input), Pattern(all, runner.BlockCode)],
-          job.Output,
-          false
-        );
-  }
-
-  // One edge for each block whose kind offers the job and each code it makes; the cutter is no need.
-  private static IEnumerable<WalkEdge> MachiningJobs(
-    string domain,
-    IReadOnlyList<CollectibleObject> all
-  )
-  {
-    var machines = new List<(Block Block, MachineKind Kind)>();
-    foreach (Block block in all.OfType<Block>())
-      if (MachineKind.Of(block) is { } kind)
-        machines.Add((block, kind));
-    foreach (MachiningJob job in MachiningJobRegistry.Shared.All)
-    {
-      var made = new List<string>();
-      if (new AssetLocation(job.Output).Domain == domain)
-        made.Add(job.Output);
-      foreach (MachiningByproduct byproduct in job.Byproducts)
-        if (new AssetLocation(byproduct.Code).Domain == domain)
-          made.Add(byproduct.Code);
-      if (made.Count == 0)
-        continue;
-      foreach ((Block block, MachineKind kind) in machines)
-      {
-        if (!MachineCut.OffersTo(job, kind))
-          continue;
-        var needs = new List<WalkNeed>
-        {
-          Pattern(all, job.Input),
-          Pattern(all, block.Code.ToString()),
-        };
-        if (job.Fixture is { } fixture)
-          needs.Add(Pattern(all, fixture));
-        foreach (string output in made)
-          yield return new WalkEdge(
-            "machining job",
-            $"{kind.Code} {job.Step} on {job.Input}",
-            CraftWalkClass.Followed,
-            needs,
-            output,
-            false
-          );
-      }
-    }
-  }
-
-  // The thickest stopping point of a route has no edge; only its own source makes it.
-  private static IEnumerable<WalkEdge> Routes(
-    string domain,
-    IReadOnlyList<CollectibleObject> all
-  )
-  {
-    foreach (ExlibChecks.Runner runner in Runners(domain))
-    foreach (string family in ProcessRouteRegistry.Shared.Families)
-    {
-      ProcessRoute? route = ProcessRouteRegistry.Shared.Route(family);
-      if (route == null)
-        continue;
-      var stops = route
-        .Stages.Where(s =>
-          s.IsStoppingPoint && !s.HalfStep && s.IsAcceptedBy(runner.Machine)
-        )
-        .Select(s => (Code: s.Code!, s.Thickness))
-        .ToList();
-      foreach (var stop in stops)
-      {
-        var thicker = stops.Where(p => p.Thickness > stop.Thickness).ToList();
-        if (thicker.Count == 0 || new AssetLocation(stop.Code).Domain != domain)
-          continue;
-        var prior = thicker.MinBy(p => p.Thickness);
-        yield return new WalkEdge(
-          "route",
-          $"{runner.Machine} stop on {stop.Code}",
-          CraftWalkClass.Followed,
-          [Pattern(all, prior.Code), Pattern(all, runner.BlockCode)],
-          stop.Code,
-          false
-        );
-      }
-    }
-  }
-
-  private static IEnumerable<WalkEdge> Products(
-    string domain,
-    IReadOnlyList<CollectibleObject> all
-  )
-  {
-    foreach (
-      ExlibChecks.Declaration declared in ExlibChecks
-        .Produced()
-        .Where(d => d.Domain == domain && d.At != null)
-    )
-    foreach (string output in Pattern(all, declared.Code).Codes)
-      yield return new WalkEdge(
-        "machine product",
-        declared.Source,
-        CraftWalkClass.Followed,
-        [
-          Pattern(all, declared.At!),
-          .. declared.From.Select(f => Pattern(all, f)),
-        ],
-        output,
-        false
-      );
-  }
-
-  private static IEnumerable<WalkEdge> Structures(
-    Dictionary<string, JArray> constructions,
-    IReadOnlyList<CollectibleObject> all
-  )
-  {
-    foreach ((string code, JArray stages) in constructions)
-    {
-      var needs = new List<WalkNeed> { new(CoreOf(code), [CoreOf(code)]) };
-      foreach (JToken stage in stages)
-        if (stage["requireStacks"] is JArray stacks)
-          foreach (JToken stack in stacks)
-            if (
-              ((string?)stack["code"] ?? (string?)stack["name"]) is { } wanted
-            )
-              needs.Add(Pattern(all, wanted));
-      yield return new WalkEdge(
-        "construction",
-        code,
-        CraftWalkClass.Followed,
-        [.. needs.DistinctBy(n => n.Label)],
-        code,
-        false
-      );
-    }
-  }
-
-  private static AssetLocation? OutputOf(JsonItemStack? stack) =>
-    stack?.ResolvedItemStack?.Collectible.Code ?? stack?.Code;
-
-  private static WalkEdge Edge(
-    string kind,
-    IRecipeBase recipe,
-    IEnumerable<CraftingRecipeIngredient?> ingredients,
-    AssetLocation output,
-    CraftWalkClass at,
-    IReadOnlyList<CollectibleObject> all,
-    Dictionary<string, WalkNeed> cache,
-    GridRecipe? grid,
-    CraftSequence? sequence = null
-  )
-  {
-    CraftingRecipeIngredient[] asked =
-    [
-      .. ingredients.OfType<CraftingRecipeIngredient>(),
-    ];
-    return new WalkEdge(
-      kind,
-      recipe.Name?.ToString() ?? output.ToString(),
-      at,
-      [
-        .. asked
-          .Select(i => Need(i, all, cache))
-          .DistinctBy(n => n.Label + "|" + string.Join(",", n.Codes.Take(3))),
-      ],
-      output.ToString(),
-      asked.Any(i => i.Attributes is { Exists: true }),
-      grid,
-      sequence
-    );
-  }
 
   internal static WalkNeed Need(
     CraftingRecipeIngredient ingredient,
