@@ -45,6 +45,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private readonly Dictionary<IMpEnergyLink, bool> _built = [];
   private readonly HashSet<IMpEnergyLink> _catching = [];
   private readonly Dictionary<IMpEnergyLink, float> _catch = [];
+
+  // The share of its catch torque each catch cut down by MeetCatches carries in the store this step.
+  private readonly Dictionary<IMpEnergyLink, float> _met = [];
   private int _edgesSolved;
   private const int AngleSendTicks = 5;
   private const float AngleSendMoved = 0.02f;
@@ -420,6 +423,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         Store.SetMeanLoad(node, mean.MeanLoadTorque(w));
       Store.SetSlip(node, 0f);
     }
+    _met.Clear();
     foreach (var (link, heading) in _slipping)
       AddLinkSlip(Store, link, heading, 1f);
   }
@@ -460,7 +464,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       float left = GapIn(free, link);
       if (left * gap <= 0f || left == carried)
         continue;
-      AddLinkSlip(Store, link, heading, left / (left - carried) - 1f);
+      float share = left / (left - carried);
+      AddLinkSlip(Store, link, heading, share - 1f);
+      _met[link] = share;
     }
   }
 
@@ -592,7 +598,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (before.TryGetValue(link, out float start)) {
         var (input, output, delta) = SlipEnds(link);
         power =
-          SlipNm(link, start) * (MathF.Abs(start) + MathF.Abs(delta)) / 2f;
+          SlipNm(link, start)
+          * _met.GetValueOrDefault(link, 1f)
+          * (MathF.Abs(start) + MathF.Abs(delta))
+          / 2f;
         float scale = MathF.Max(
           MathF.Abs(Store.NodeSpeed(input)),
           MathF.Abs(Store.NodeSpeed(output) * link.Ratio)

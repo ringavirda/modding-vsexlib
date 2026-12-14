@@ -124,7 +124,7 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
   /// every domain's <c>config/metals</c>. A singleplayer client loads nothing: it reads the metals its
   /// own server has just loaded in the same process (<see cref="ExWorldState.ResetsOnLoad"/>). The same
   /// guard loads the casting station kinds, the mould fits, the stock forms, the cutting materials, the machining jobs and the machine kinds, then logs every mold pattern that fails
-  /// <see cref="CastingPatterns.Validate"/> and every machining job that fails <see cref="MachiningJobs.Resolve"/>. Either side then gives every molten holder block its burn (<see cref="MoltenHolders.Attach"/>).</summary>
+  /// <see cref="CastingPatterns.Validate"/> and every machining job that fails <see cref="MachiningJobs.Resolve"/>. Either side then gives every molten holder block its burn (<see cref="MoltenHolders.Attach"/>) and vanilla's ingot pile a texture for every family ingot (<see cref="IngotPileTextures.Apply"/>).</summary>
   public void AssetsFinalize(ICoreAPI api) {
     if (ExWorldState.ResetsOnLoad(api)) {
       MetalCatalogueLoader.Load(api).Log(api.Logger);
@@ -147,5 +147,9 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
         api.Logger.Error("[exlib] invalid sand station block {0}", error);
     }
     MoltenHolders.Attach(api);
+    IngotPileTextures.Apply(
+      api.World.GetBlock(new AssetLocation("game:ingotpile")),
+      AssetCatalogueLoader.GetMany<MetalDef>(api, "config/metals/")
+    );
   }
 }

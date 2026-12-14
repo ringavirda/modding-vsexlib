@@ -21,6 +21,7 @@
   "construction-info-tool": "  Tool: {0}",
   "construction-info-offhand": "  Off hand: {0}",
   "construction-toolkind-chisel": "Chisel",
+  "construction-toolkind-crowbar": "Crowbar",
   "construction-toolkind-hammer": "Hammer",
   "construction-toolkind-wrench": "Wrench",
   "facing-n": "north",

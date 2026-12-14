@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using ExpandedLib.Blocks;
@@ -777,12 +778,13 @@ public static class StructureBreaks
   /// took, at the salvage ratio, once a stage is paid.</summary>
   /// <remarks>A wildcard ingredient is paid in its next allowed variant, one wildcard stage after
   /// another; one that names none, which the game matches against any code, in the next variant of
-  /// it the world holds. Before paying a stage from the hotbar, a key the stage stores is offered in two
-  /// variants, and the stage must refuse it. What a stage paid with Ctrl held took is what the game
-  /// records: its codes with the stored keys filled.</remarks>
-  /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant and
-  /// the world holds none of it, a stage is not paid, or a stage takes a stored key in two
-  /// variants.</exception>
+  /// it the world holds. An any-of ingredient is paid in the next code it matches, its whole
+  /// alternatives registered first. Before paying a stage from the hotbar, a key the stage stores
+  /// is offered in two variants, and the stage must refuse it. What a stage paid with Ctrl held
+  /// took is what the game records: its codes with the stored keys filled.</remarks>
+  /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant, or
+  /// an any-of ingredient no whole code, and the world holds none of it, a stage is not paid, or a
+  /// stage takes a stored key in two variants.</exception>
   internal static void Pay(
     TestWorld world,
     BlockPos at,
@@ -830,6 +832,7 @@ public static class StructureBreaks
             Filled(next.Code.ToString(), stores) is var code
             && !code.Contains('*')
             && !code.Contains('{')
+            && !code.StartsWith("@(", StringComparison.Ordinal)
           )
             Resolvable(world, code, next.Type);
 
@@ -844,23 +847,37 @@ public static class StructureBreaks
           $"stage {i} was not paid {Describe(payment)}"
         );
       for (int j = 0; j < offers.Length; j++)
-        paid.Add(
-          payment == Payment.CreativeWithCtrl
-            ? (
-              offers[j].Store is { } key
-              && rcc.StoredWildCards.TryGetValue(key, out string? seeded)
-                ? offers[j].In(seeded)
-                : offers[j].Pattern,
-              offers[j].Type,
-              offers[j].Quantity
-            )
-            : (
-              offers[j].Code,
-              offers[j].Type,
-              before[j + FirstOffered]
-                - payer.Hotbar[j + FirstOffered].StackSize
-            )
-        );
+      {
+        int taken =
+          before[j + FirstOffered] - payer.Hotbar[j + FirstOffered].StackSize;
+        if (CraftWalk.AnyOf(offers[j].Pattern) != null)
+        {
+          if (
+            offers[j].Store is { } stored
+            && rcc.StoredWildCards.TryGetValue(stored, out string? kept)
+          )
+            paid.Add(
+              (
+                kept,
+                offers[j].Type,
+                payment == Payment.CreativeWithCtrl ? offers[j].Quantity : taken
+              )
+            );
+        }
+        else
+          paid.Add(
+            payment == Payment.CreativeWithCtrl
+              ? (
+                offers[j].Store is { } key
+                && rcc.StoredWildCards.TryGetValue(key, out string? seeded)
+                  ? offers[j].In(seeded)
+                  : offers[j].Pattern,
+                offers[j].Type,
+                offers[j].Quantity
+              )
+              : (offers[j].Code, offers[j].Type, taken)
+          );
+      }
       Fill(payer.Hotbar, []);
       if (offers.Any(o => o.Variant != null))
         turn++;
@@ -875,6 +892,15 @@ public static class StructureBreaks
     foreach (ExConstructionIngredient ing in rcc.Stages[0].RequireStacks ?? [])
     {
       string code = Filled(ing.Code.ToString(), rcc.StoredWildCards);
+      if (CraftWalk.AnyOf(code) != null)
+      {
+        if (
+          ing.StoredKey is { } anyKey
+          && rcc.StoredWildCards.TryGetValue(anyKey, out string? anyValue)
+        )
+          paid.Insert(0, (anyValue, ing.Type, ing.Quantity));
+        continue;
+      }
       if (
         ing.StoredKey is { } key
         && rcc.StoredWildCards.TryGetValue(key, out string? value)
@@ -918,9 +944,11 @@ public static class StructureBreaks
   /// <summary>What stage <paramref name="index"/> offers, its stored keys filled from
   /// <paramref name="stored"/> and each wildcard paid in the allowed variant, or when it names
   /// none the variant <paramref name="world"/> holds (<see cref="Held"/>),
-  /// <paramref name="turn"/> steps on.</summary>
+  /// <paramref name="turn"/> steps on; an any-of in the next code it matches there, its whole
+  /// alternatives registered first (<see cref="Resolvable"/>).</summary>
   /// <exception cref="InvalidOperationException">A wildcard ingredient names no allowed variant
-  /// and <paramref name="world"/> holds none of it.</exception>
+  /// and <paramref name="world"/> holds none of it, or an any-of ingredient names no whole code and
+  /// <paramref name="world"/> holds none of it.</exception>
   private static Offer[] Offers(
     TestWorld world,
     ExConstructionStage stage,
@@ -932,6 +960,27 @@ public static class StructureBreaks
       .. (stage.RequireStacks ?? []).Select(ing =>
       {
         string pattern = Filled(ing.Code.ToString(), stored);
+        if (CraftWalk.AnyOf(pattern) is { } whole)
+        {
+          foreach (string alternative in BlockLaws.WholeAlternatives(pattern))
+            Resolvable(world, alternative, ing.Type);
+          string[] held = HeldAnyOf(world, whole, ing);
+          if (held.Length == 0)
+            throw new InvalidOperationException(
+              $"stage {index} asks for {ing.Code} and the world holds none of it"
+            );
+          string chosen = held[turn % held.Length];
+          return new Offer(
+            pattern,
+            chosen,
+            ing.Type,
+            ing.Quantity,
+            null,
+            ing.StoreAs,
+            chosen,
+            []
+          );
+        }
         if (!pattern.Contains('*'))
           return new Offer(
             pattern,
@@ -963,6 +1012,25 @@ public static class StructureBreaks
           allowed
         );
       }),
+    ];
+
+  /// <summary>The codes <paramref name="whole"/> matches among the items or blocks, as
+  /// <paramref name="ingredient"/> asks, that <paramref name="world"/> holds, in ordinal order.</summary>
+  private static string[] HeldAnyOf(
+    TestWorld world,
+    Regex whole,
+    ExConstructionIngredient ingredient
+  ) =>
+    [
+      .. (
+        ingredient.Type == EnumItemClass.Item
+          ? world.World.Items.Cast<CollectibleObject>()
+          : world.World.Blocks
+      )
+        .Where(c => c?.Code != null && whole.IsMatch(c.Code.ToString()))
+        .Select(c => c.Code.ToString())
+        .Distinct()
+        .Order(StringComparer.Ordinal),
     ];
 
   /// <summary>The values <paramref name="pattern"/>'s wildcard takes over the items or blocks, as
