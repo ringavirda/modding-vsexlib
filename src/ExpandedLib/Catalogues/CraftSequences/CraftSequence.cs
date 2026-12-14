@@ -107,6 +107,10 @@ public sealed record CraftSequence(
   /// <returns><see cref="Chips"/> when set, else the code of the first byproduct, else null.</returns>
   public string? ChipsCode => Chips ?? Byproducts.FirstOrDefault()?.Code;
 
+  /// <summary>Teeth the sequence cuts, from the gear's drawing; 0 for a sequence that cuts none. A progress line
+  /// of a step that names its teeth shares the step's hits evenly over them.</summary>
+  public int Teeth { get; init; }
+
   /// <summary>The patterns of the steps already done.</summary>
   /// <param name="reached">Steps completed; clamped to 0 up to the step count.</param>
   /// <returns>Each completed step's <see cref="CraftStep.Uses"/> in step order; empty when none is
@@ -302,12 +306,21 @@ public sealed record CraftSequenceSet(
         error = $"{machine}: the sequence of '{recipe}' names a blank 'chips'";
         return false;
       }
+      int teeth = sequenceNode["teeth"].Exists
+        ? sequenceNode["teeth"].AsInt(0)
+        : 0;
+      if (sequenceNode["teeth"].Exists && teeth < 1) {
+        error = $"{machine}: the sequence of '{recipe}' names 'teeth' below 1";
+        return false;
+      }
       var sequence = new CraftSequence(
         recipe,
         [.. steps],
         [.. byproducts],
         chips
-      );
+      ) {
+        Teeth = teeth,
+      };
       if (
         sequence.Steps.Any(s => s.Draws != null)
         && sequence.Steps.Any(s => s.Shape != null)

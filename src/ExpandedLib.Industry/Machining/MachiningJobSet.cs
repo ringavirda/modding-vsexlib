@@ -114,6 +114,16 @@ public sealed record MachiningJobSet(
       if (error != null)
         return false;
 
+      int? teeth = WholeCount(
+        jobNode["teeth"],
+        "teeth",
+        step,
+        input,
+        out error
+      );
+      if (error != null)
+        return false;
+
       var cuts = new List<MachiningCut>();
       foreach (JsonObject cutNode in jobNode["cuts"].AsArray() ?? []) {
         JsonObject[] span = cutNode.AsArray() ?? [];
@@ -183,6 +193,7 @@ public sealed record MachiningJobSet(
           Across = across,
           Cuts = cuts,
           Strokes = strokes,
+          Teeth = teeth,
         }
       );
     }
