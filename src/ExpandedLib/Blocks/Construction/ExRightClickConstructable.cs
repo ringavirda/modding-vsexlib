@@ -602,7 +602,10 @@ public class ExRightClickConstructable
       rotateY = Block.Shape.rotateY,
       SelectiveElements = elements,
     };
-    if (!unchanged)
+    if (!unchanged) {
       OnShapeChanged?.Invoke(shape);
+      if (Api != null)
+        FreeCellReach.Refresh(Api.World.BlockAccessor, Pos);
+    }
   }
 }
