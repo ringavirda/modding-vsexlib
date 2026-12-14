@@ -719,6 +719,10 @@ const ExpandedLib.ExlibLang.SandstationReady = "exlib:sandstation-ready" -> stri
 const ExpandedLib.ExlibLang.SandstationReadypieces = "exlib:sandstation-readypieces" -> string!
 const ExpandedLib.ExlibLang.SandstationCasting = "exlib:sandstation-casting" -> string!
 const ExpandedLib.ExlibLang.SandstationColdshut = "exlib:sandstation-coldshut" -> string!
+const ExpandedLib.ExlibLang.SandstationFeedleft = "exlib:sandstation-feedleft" -> string!
+const ExpandedLib.ExlibLang.SandstationFeedright = "exlib:sandstation-feedright" -> string!
+const ExpandedLib.ExlibLang.SandstationLeftunjoined = "exlib:sandstation-leftunjoined" -> string!
+const ExpandedLib.ExlibLang.SandstationRightunjoined = "exlib:sandstation-rightunjoined" -> string!
 const ExpandedLib.ExlibLang.MetalstateLiquid = "exlib:metalstate-liquid" -> string!
 const ExpandedLib.ExlibLang.MetalstateHardened = "exlib:metalstate-hardened" -> string!
 virtual ExpandedLib.Networks.BlockNetworkNode.GetTurnedRotations(string! orientation, string? turn, out float rotX, out float rotY, out float rotZ) -> void

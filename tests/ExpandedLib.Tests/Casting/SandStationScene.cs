@@ -105,7 +105,9 @@ internal sealed class SandStationScene {
     SandStationLevel sand = SandStationLevel.Full,
     Func<BlockEntitySandStation>? make = null,
     string? cup = null,
-    string? launderFaces = null
+    string? launderFaces = null,
+    bool feedSides = false,
+    int launderCourse = 0
   ) {
     CastingStationRegistry.ResetForWorld();
     CastingStationLoader.Load(
@@ -126,6 +128,8 @@ internal sealed class SandStationScene {
           cup == null ? "" : $", \"cup\": {cup}"
         )}}{{(
           launderFaces == null ? "" : $", \"launderFaces\": {launderFaces}"
+        )}}{{(feedSides ? ", \"feedSides\": true" : "")}}{{(
+          launderCourse == 0 ? "" : $", \"launderCourse\": {launderCourse}"
         )}} } }"""
       )
     );

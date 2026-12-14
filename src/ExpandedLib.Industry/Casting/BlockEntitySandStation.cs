@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -50,6 +51,9 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   [Persist("cc_feedgap")]
   private float _feedGap;
+
+  [Persist("cc_feedside")]
+  private FeedSide _feedSide;
 
   private bool _fedThisTick;
   private float? _fillTemperature;
@@ -350,13 +354,14 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       PullFromFace(cell, face);
   }
 
+  private IMoltenCell? CellBeside(LaunderFace face) =>
+    this.BlockEntityAt<BlockEntity>(
+      Pos.AddCopy(face.Offset.X, face.Offset.Y, face.Offset.Z).Add(face.Facing)
+    ) as IMoltenCell;
+
   private void PullFromFace(BEBehaviorMoltenCell cell, LaunderFace face) {
     if (
-      this.BlockEntityAt<BlockEntity>(
-        Pos.AddCopy(face.Offset.X, face.Offset.Y, face.Offset.Z)
-          .Add(face.Facing)
-      )
-        is not IMoltenCell src
+      CellBeside(face) is not { } src
       || src.Solidified
       || src.Sealed
       || src.CellAmount <= 0
@@ -380,13 +385,43 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     OnPulled(accepted);
   }
 
-  /// <summary>The launder faces of this placement, drained in this order each tick; empty when the block has no <c>side</c> variant and takes no launder feed.</summary>
+  /// <summary>The launder faces of this placement, drained in this order each tick; empty when the block has no <c>side</c> variant and takes no launder feed. On a block with <c>feedSides</c> only the face of the recorded <see cref="FeedSide"/> is listed.</summary>
   public virtual IReadOnlyList<LaunderFace> LaunderFaces =>
-    LaunderFacesOf(Block);
+    [
+      .. LaunderFacesOf(Block)
+        .Where(f => f.Side is null || f.Side == _feedSide),
+    ];
 
-  /// <summary>The launder faces of a station block as placed. The first is the principal's own, on its <c>side</c> variant's facing turned around. Each entry of <c>attributes.sandStation.launderFaces</c> adds one more: <c>x</c>, <c>y</c>, <c>z</c> the footprint cell in the block's north frame (offset from the principal, 0 when absent) and <c>turns</c> the quarter turns clockwise from above that the facing is from the first face. Offsets are in the frame of the footprint offsets and turned as <see cref="StructureFillers"/> turns them, by <see cref="IFillerHost.StructureAngle"/> or, for a block that hosts no fillers, by the <c>side</c> variant.</summary>
+  /// <summary>Whether the block takes its canal at either of two cells of its first face: <c>attributes.sandStation.feedSides</c>.</summary>
+  private bool HasFeedSides =>
+    Block?.Attributes?["sandStation"]?["feedSides"]?.AsBool() == true;
+
+  /// <summary>The cell the canal fed from when the pattern was rammed, seen from the canal; <see cref="Casting.FeedSide.Left"/> on a block without <c>feedSides</c> and until a pattern is rammed.</summary>
+  public FeedSide FeedSide => _feedSide;
+
+  // The right when a canal stands only at the right cell; the left with none or both.
+  private FeedSide SideOfCanal() =>
+    HasFeedSides && SidedCanals() is (false, true)
+      ? FeedSide.Right
+      : FeedSide.Left;
+
+  private (bool Left, bool Right) SidedCanals() {
+    bool left = false;
+    bool right = false;
+    foreach (LaunderFace face in LaunderFacesOf(Block)) {
+      if (face.Side is not { } side || CellBeside(face) == null)
+        continue;
+      if (side == FeedSide.Left)
+        left = true;
+      else
+        right = true;
+    }
+    return (left, right);
+  }
+
+  /// <summary>The launder faces of a station block as placed. The first is the principal's own, on its <c>side</c> variant's facing turned around. Each entry of <c>attributes.sandStation.launderFaces</c> adds one more: <c>x</c>, <c>y</c>, <c>z</c> the footprint cell in the block's north frame (offset from the principal, 0 when absent) and <c>turns</c> the quarter turns clockwise from above that the facing is from the first face. Offsets are in the frame of the footprint offsets and turned as <see cref="StructureFillers"/> turns them, by <see cref="IFillerHost.StructureAngle"/> or, for a block that hosts no fillers, by the <c>side</c> variant. <c>attributes.sandStation.launderCourse</c> moves every face that many courses from the principal's (0 when absent). With <c>attributes.sandStation.feedSides</c> the first face is followed by its twin on the cell to the right of it seen from the canal, and the two carry <see cref="FeedSide.Left"/> and <see cref="FeedSide.Right"/>.</summary>
   /// <param name="block">A station block.</param>
-  /// <returns>The faces with offsets in world terms for this placement; empty when the block has no <c>side</c> variant.</returns>
+  /// <returns>The faces with offsets in world terms for this placement, every side of a face included; empty when the block has no <c>side</c> variant.</returns>
   public static IReadOnlyList<LaunderFace> LaunderFacesOf(Block block) {
     if (
       ExOrientation.FacingFromSide(block.Variant["side"])?.Opposite
@@ -397,15 +432,29 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     int angle = block is IFillerHost host
       ? host.StructureAngle
       : ExOrientation.AngleFromSide(block.Variant["side"]);
-    List<LaunderFace> faces = [new(new Vec3i(0, 0, 0), first)];
-    foreach (
-      JsonObject entry in block.Attributes?["sandStation"]?[
-        "launderFaces"
-      ]?.AsArray() ?? []
-    ) {
+    JsonObject? station = block.Attributes?["sandStation"];
+    int course = station?["launderCourse"]?.AsInt() ?? 0;
+    bool sided = station?["feedSides"]?.AsBool() == true;
+
+    Vec3i origin = new(0, course, 0);
+    List<LaunderFace> faces =
+    [
+      new(origin, first, sided ? FeedSide.Left : null),
+    ];
+    if (sided) {
+      Vec3i right = first.GetCCW().Normali;
+      faces.Add(
+        new LaunderFace(
+          new Vec3i(origin.X + right.X, origin.Y, origin.Z + right.Z),
+          first,
+          FeedSide.Right
+        )
+      );
+    }
+    foreach (JsonObject entry in station?["launderFaces"]?.AsArray() ?? []) {
       Vec3i offset = ExOrientation.RotateOffset(
         entry["x"].AsInt(),
-        entry["y"].AsInt(),
+        entry["y"].AsInt() + course,
         entry["z"].AsInt(),
         angle
       );
@@ -574,6 +623,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       _patternCode = pattern.Collectible.Code.ToString();
       _spec = spec;
       _pressed = 1;
+      _feedSide = SideOfCanal();
       _sand = SandStationLogic.SandAfterImprint(
         _sand,
         spec.Mould == MouldKind.Closed
@@ -702,17 +752,49 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   #region Rendering
 
-  /// <summary>The shape asset of the sand drawn now, or null when none is.</summary>
-  internal string? FillingShapeRef =>
-    Kind is { } kind
-      ? SandStationLogic.FillingShape(
+  /// <summary>The shape asset of the sand drawn now, or null when none is. An impression's filling on the right <see cref="FeedSide"/> is the shape's <c>-right</c> twin.</summary>
+  internal string? FillingShapeRef {
+    get {
+      if (Kind is not { } kind)
+        return null;
+      string? shape = SandStationLogic.FillingShape(
         kind,
         _sand,
         HasImpression,
         Spec?.Shape,
         ClosedImpression
-      )
-      : null;
+      );
+      return shape != null && HasImpression && shape == Spec?.Shape
+        ? SidedShape(shape)
+        : shape;
+    }
+  }
+
+  /// <summary>The filling of an impression's shape on the recorded <see cref="FeedSide"/>: the shape itself on the left, its <c>-right</c> twin on the right. A twin that is not an asset falls back to the shape, with a warning logged once.</summary>
+  /// <param name="shapeRef">The impression's filling shape asset.</param>
+  private string SidedShape(string shapeRef) =>
+    !HasFeedSides
+      ? shapeRef
+      : SandStationLogic.SidedFilling(
+        shapeRef,
+        _feedSide,
+        twin => {
+          AssetLocation loc = new(twin);
+          return Api.Assets.Exists(
+            new AssetLocation(loc.Domain, "shapes/" + loc.Path + ".json")
+          );
+        },
+        missing => {
+          if (MissingTwins.TryAdd(missing, 0))
+            Api.Logger.Warning(
+              "Sand station filling {0} not found; drawing the left filling for the right feed side.",
+              missing
+            );
+        }
+      );
+
+  private static readonly ConcurrentDictionary<string, byte> MissingTwins =
+    new();
 
   /// <summary>The surfaces of the feed (cup, runner notch and launder inlet) in the shape's frame, in voxels, <c>Y1</c> the sand floor under the metal and <c>Y2</c> the top of its bed; empty where the station draws none.</summary>
   protected internal virtual IReadOnlyList<Cuboidf> FeedSurfaces => [];
@@ -915,6 +997,9 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       return;
     }
 
+    if (HasFeedSides)
+      AppendFeedSide(dsc);
+
     if (cell.CellAmount <= 0) {
       dsc.AppendLine(
         Spec is { Pieces: > 1 } spec
@@ -946,10 +1031,42 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       dsc.AppendLine(Lang.Get("exlib:sandstation-coldshut"));
   }
 
+  private void AppendFeedSide(StringBuilder dsc) {
+    bool right = _feedSide == FeedSide.Right;
+    dsc.AppendLine(
+      Lang.Get(
+        right ? "exlib:sandstation-feedright" : "exlib:sandstation-feedleft"
+      )
+    );
+    (bool left, bool rightCanal) = SidedCanals();
+    if (right ? left : rightCanal)
+      dsc.AppendLine(
+        Lang.Get(
+          right
+            ? "exlib:sandstation-leftunjoined"
+            : "exlib:sandstation-rightunjoined"
+        )
+      );
+  }
+
   #endregion
+}
+
+/// <summary>Which of the two cells of a station's face a canal feeds it at, seen from the canal.</summary>
+public enum FeedSide {
+  /// <summary>The principal's cell.</summary>
+  Left,
+
+  /// <summary>The cell beside the principal's, to the right of it seen from the canal.</summary>
+  Right,
 }
 
 /// <summary>A cell of a sand station's footprint and the horizontal facing a launder feeds it from there.</summary>
 /// <param name="Offset">The cell's offset from the principal, in world terms for the placement.</param>
 /// <param name="Facing">The side of that cell the launder sits on.</param>
-public readonly record struct LaunderFace(Vec3i Offset, BlockFacing Facing);
+/// <param name="Side">The side of the station's first face this cell is, or null for a face that has no second cell to take its canal at.</param>
+public readonly record struct LaunderFace(
+  Vec3i Offset,
+  BlockFacing Facing,
+  FeedSide? Side = null
+);
