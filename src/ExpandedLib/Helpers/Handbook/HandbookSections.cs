@@ -53,7 +53,7 @@ internal static class HandbookSections
   internal static System.Func<ICoreClientAPI, Block, HandbookSection?>? MpLinks;
 
   /// <summary>The sections of <paramref name="collectible"/>'s handbook page in page order; none
-  /// for an item or a block that has nothing to state.</summary>
+  /// for a collectible that has nothing to state. An item has the Bill section alone.</summary>
   public static List<HandbookSection> For(
     ICoreClientAPI capi,
     CollectibleObject collectible
@@ -61,12 +61,16 @@ internal static class HandbookSections
   {
     var sections = new List<HandbookSection>();
     if (collectible is not Block block)
+    {
+      Add(sections, HandbookBill.Section(capi.World, collectible));
       return sections;
+    }
     Add(sections, Guide(capi, block));
     Add(sections, Operating(capi, block));
     Add(sections, MpLinks?.Invoke(capi, block));
     Add(sections, HandbookStructures.PartOf(capi, block));
     Add(sections, BuiltInPlace(capi.World, block));
+    Add(sections, HandbookBill.Section(capi.World, block));
     return sections;
   }
 

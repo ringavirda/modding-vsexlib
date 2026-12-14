@@ -67,6 +67,5 @@ public static class ExWorldState {
 #if GAME_GE_1_22
     BillSources.ResetForWorld();
 #endif
-    BillSources.ResetForWorld();
   }
 }

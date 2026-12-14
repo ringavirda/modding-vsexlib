@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
+using ExpandedLib.Bills;
+using ExpandedLib.Blocks;
 using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
 using ExpandedLib.Industry.MechanicalPower;
+using ExpandedLib.Registries;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -47,6 +51,9 @@ public class HandbookSectionsTests : IDisposable
     svc.HasTranslation(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
       .Returns(true);
     Lang.AvailableLanguages["en"] = svc;
+    BillSources.ResetForWorld();
+    BillSources.Register("exlib:grid", new GridBillSource());
+    BillSources.Register("exlib:construction", new ConstructionBillSource());
     foreach (string metal in new[] { "iron", "steel" })
     foreach (string part in new[] { "metalplate", "rod" })
       _world.RegisterItem($"game:{part}-{metal}").VariantStrict["metal"] =
@@ -58,6 +65,7 @@ public class HandbookSectionsTests : IDisposable
   public void Dispose()
   {
     Lang.AvailableLanguages["en"] = TestLang.Service;
+    BillSources.ResetForWorld();
     foreach (string root in _pageRoots)
       Directory.Delete(root, true);
   }
@@ -599,6 +607,222 @@ public class HandbookSectionsTests : IDisposable
 
     Assert.Equal("Guide: iiex:title -> iiex-lathe", loaded[0]);
     Assert.DoesNotContain(unknown, l => l.StartsWith("Guide: "));
+  }
+
+  private const string Iron = "game:ingot-iron";
+
+  private GridRecipe Recipe(Item product, int count, string iron) =>
+    new()
+    {
+      Name = product.Code,
+      Width = 1,
+      Height = 1,
+      Output = new CraftingRecipeIngredient
+      {
+        Type = EnumItemClass.Item,
+        Code = product.Code,
+        ResolvedItemStack = new ItemStack(product, count),
+      },
+      ResolvedIngredients =
+      [
+        new CraftingRecipeIngredient
+        {
+          Type = EnumItemClass.Item,
+          Code = new AssetLocation(iron),
+          Quantity = 3,
+          ResolvedItemStack = new ItemStack(_world.GetItem(new AssetLocation(iron))!, 3),
+        },
+      ],
+      Attributes = new JsonObject(new JObject()),
+    };
+
+  private static JObject IronStages(int quantity) =>
+    new()
+    {
+      ["stages"] = new JArray(
+        new JObject(),
+        new JObject
+        {
+          ["requireStacks"] = new JArray(
+            new JObject
+            {
+              ["type"] = "item",
+              ["code"] = Iron,
+              ["quantity"] = quantity,
+            }
+          ),
+        }
+      ),
+    };
+
+  private Block Built(string code, int id, JObject stages, JObject? attributes = null)
+  {
+    Block block = TestBlocks.Configure(new Block(), code, id);
+    block.BlockEntityBehaviors =
+    [
+      new BlockEntityBehaviorType
+      {
+        Name = "ExRightClickConstructable",
+        properties = new JsonObject(stages),
+      },
+    ];
+    if (attributes != null)
+      block.Attributes = new JsonObject(attributes);
+    _world.Register(block);
+    return block;
+  }
+
+  // Fails when the Bill section is added before Built in place: its heading comes after the
+  // Total row, then the department and the Erecting work line.
+  [Fact]
+  public void A_bill_section_follows_built_in_place()
+  {
+    _world.RegisterItem(Iron);
+    Block block = Machine(RisingStages);
+    _world.Register(block);
+
+    string[] page = Page(block);
+
+    int bill = Array.IndexOf(page, "exlib:handbook-bill");
+    int total = Array.FindIndex(
+      page,
+      l => l.StartsWith("exlib:handbook-builtinplace-total")
+    );
+    Assert.True(total >= 0 && bill == total + 1, string.Join("\n", page));
+    Assert.Equal("exlib:bill-dept-erecting", page[bill + 1]);
+    Assert.StartsWith(Stack + "[1,", page[bill + 2]);
+  }
+
+  // Fails when the game: guard is dropped: a game: block that is built from stages then lists an
+  // Erecting line on its page.
+  [Fact]
+  public void A_game_item_has_no_bill_section()
+  {
+    _world.RegisterItem(Iron);
+    Block press = Built("game:press", 5102, IronStages(4));
+    Block own = Built("t:press", 5103, IronStages(4));
+
+    Assert.DoesNotContain(
+      "exlib:handbook-bill",
+      HandbookText.Lines(_world.ClientApi, new ItemStack(press))
+    );
+    Assert.Contains(
+      "exlib:handbook-bill",
+      HandbookText.Lines(_world.ClientApi, new ItemStack(own))
+    );
+  }
+
+  // Fails when an item is returned before the Bill section is asked: a recipe's product has none.
+  [Fact]
+  public void An_item_with_a_recipe_has_the_bill_section_alone()
+  {
+    _world.RegisterItem(Iron);
+    Item plate = _world.RegisterItem("t:plate");
+    _world.World.GridRecipes.Add(Recipe(plate, 2, Iron));
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(plate));
+
+    Assert.Equal("exlib:handbook-bill", page[0]);
+    Assert.Equal("exlib:bill-dept-bench", page[1]);
+    Assert.Contains(Stack + "[1,", page[2]);
+  }
+
+  private static double IronNeed(IEnumerable<BillLine> bill) =>
+    bill.Single(l => l.Kind == BillLineKind.Store && l.Code == Iron).Count;
+
+  // Fails when the profile's Apply leaves the read edges cached: the second read keeps the normal
+  // 4 where the stage now takes 2.
+  [Fact]
+  public void The_bill_under_the_cheap_level_equals_the_stage_bills_under_it()
+  {
+    _world.RegisterItem(Iron);
+    Block press = Built("t:press", 5100, IronStages(4));
+    RecipeCostEntry entry = new()
+    {
+      Type = "rcc",
+      Match = "t:press",
+      Profiles = new()
+      {
+        ["normal"] = new() { Stages = new() { ["1"] = new() { [Iron] = 4 } } },
+        ["cheap"] = new() { Stages = new() { ["1"] = new() { [Iron] = 2 } } },
+      },
+    };
+    var catalogue = new Dictionary<string, RecipeCostEntry> { ["press"] = entry };
+    string level = "normal";
+    var profile = new RecipeProfile
+    {
+      Code = "stubmod-bill",
+      Catalogue = () => catalogue,
+      Defaults = () => catalogue,
+      GetLevel = () => level,
+      SetLevel = l => level = l,
+      SaveCatalogue = () => { },
+    };
+    Assert.Equal(4, IronNeed(Bill.Expand(_world.World, "t:press", 1)));
+
+    level = "cheap";
+    ExRecipeProfiles.Apply(_world.Api, profile);
+
+    double staged = press
+      .BlockEntityBehaviors[0]
+      .properties["stages"]
+      .AsObject<ExConstructionStage[]>()
+      .Sum(st => (st.RequireStacks ?? []).Sum(i => i.Quantity));
+    Assert.Equal(2, staged);
+    Assert.Equal(staged, IronNeed(Bill.Expand(_world.World, "t:press", 1)));
+  }
+
+  // Fails when an expansion re-reads every edge on each call or does work of its own per cell: the
+  // second call on a structure of 900 cells takes over 50 ms.
+  [Fact]
+  public void An_expansion_of_the_largest_structure_is_fast_after_the_first_call()
+  {
+    _world.RegisterItem(Iron);
+    var offsets = new JArray(
+      Enumerable
+        .Range(0, 900)
+        .Select(i => new JObject
+        {
+          ["x"] = i % 30,
+          ["y"] = i / 30,
+          ["z"] = 0,
+          ["w"] = 1 + i % 3,
+        })
+    );
+    Built(
+      "t:furnace",
+      5101,
+      IronStages(1),
+      new JObject
+      {
+        ["multiblockStructure"] = new JObject
+        {
+          ["blockNumbers"] = new JObject
+          {
+            ["game:brick-fire"] = 1,
+            ["game:brick-red"] = 2,
+            ["game:air"] = 3,
+          },
+          ["offsets"] = offsets,
+        },
+      }
+    );
+    Assert.Equal(
+      300,
+      Bill
+        .Expand(_world.World, "t:furnace", 1)
+        .Single(l => l.Code == "game:brick-fire")
+        .Count
+    );
+
+    var watch = Stopwatch.StartNew();
+    Bill.Expand(_world.World, "t:furnace", 1);
+    watch.Stop();
+
+    Assert.True(
+      watch.ElapsedMilliseconds < 50,
+      $"{watch.ElapsedMilliseconds} ms"
+    );
   }
 }
 #endif

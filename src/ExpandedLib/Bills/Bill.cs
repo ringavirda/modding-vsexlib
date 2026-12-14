@@ -88,6 +88,11 @@ public static class Bill
   internal static IReadOnlyList<BillEdge> Edges(IWorldAccessor world) =>
     [.. Read(world).ByOutput.Values.SelectMany(e => e)];
 
+  /// <summary>Seconds one craft of <paramref name="code"/> takes at rated speed by its first edge;
+  /// 0 when it has no edge or the edge does not know.</summary>
+  internal static double Seconds(IWorldAccessor world, string code) =>
+    Read(world).ByOutput.GetValueOrDefault(code)?[0].Seconds ?? 0;
+
   private static void Stock(
     Dictionary<string, BillLine> stores,
     NodeKind kind,
