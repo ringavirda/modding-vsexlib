@@ -1,3 +1,4 @@
+using ExpandedLib.Bills;
 using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Checks;
@@ -63,5 +64,9 @@ public static class ExWorldState {
     CraftSequenceRegistry.ResetForWorld();
     BayOccupancyRegistry.ResetForWorld();
     CollectibleViews.ResetForWorld();
+#if GAME_GE_1_22
+    BillSources.ResetForWorld();
+#endif
+    BillSources.ResetForWorld();
   }
 }

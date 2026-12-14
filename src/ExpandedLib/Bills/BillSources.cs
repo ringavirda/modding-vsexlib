@@ -1,0 +1,66 @@
+#if GAME_GE_1_22
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+
+namespace ExpandedLib.Bills;
+
+/// <summary>The readers of the bill's edges and the melts of its molten codes. Emptied when a world
+/// starts loading (<see cref="Registries.ExWorldState"/>).</summary>
+public static class BillSources
+{
+  private static readonly object Gate = new();
+  private static readonly List<(string Key, IBillSource Source)> Sources = [];
+  private static readonly Dictionary<string, IBillMelt> Melts = new();
+
+  /// <summary>Registers a reader under <paramref name="key"/>; one already under the key is
+  /// replaced in place. Readers are asked in registration order, which breaks a tie between two
+  /// edges of one department.</summary>
+  public static void Register(string key, IBillSource source)
+  {
+    lock (Gate)
+    {
+      int at = Sources.FindIndex(s => s.Key == key);
+      if (at < 0)
+        Sources.Add((key, source));
+      else
+        Sources[at] = (key, source);
+    }
+    Bill.Invalidate();
+  }
+
+  /// <summary>Registers the melt that answers <paramref name="moltenCode"/>; one already
+  /// registered for it is replaced.</summary>
+  public static void RegisterMelt(string moltenCode, IBillMelt melt)
+  {
+    lock (Gate)
+      Melts[moltenCode] = melt;
+    Bill.Invalidate();
+  }
+
+  /// <summary>Every registered edge, readers in registration order.</summary>
+  internal static List<BillEdge> All(IWorldAccessor world)
+  {
+    (string Key, IBillSource Source)[] sources;
+    lock (Gate)
+      sources = [.. Sources];
+    return [.. sources.SelectMany(s => s.Source.Edges(world))];
+  }
+
+  internal static IBillMelt? MeltOf(string moltenCode)
+  {
+    lock (Gate)
+      return Melts.GetValueOrDefault(moltenCode);
+  }
+
+  internal static void ResetForWorld()
+  {
+    lock (Gate)
+    {
+      Sources.Clear();
+      Melts.Clear();
+    }
+    Bill.Invalidate();
+  }
+}
+#endif

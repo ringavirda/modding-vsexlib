@@ -1,0 +1,310 @@
+#if GAME_GE_1_22
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using ExpandedLib.Checks;
+using Vintagestory.API.Common;
+using Vintagestory.API.Util;
+
+namespace ExpandedLib.Bills;
+
+/// <summary>Expands a product into its whole bill from the edges the registered
+/// <see cref="BillSources"/> read: work by department, Stores, the items kept once and the
+/// left-overs. Every quantity is read from the loaded world.</summary>
+public static class Bill
+{
+  private const string GameDomain = "game:";
+
+  private static readonly Regex Placeholder = new(@"\{[^}]*\}");
+  private static readonly object Gate = new();
+  private static Snapshot? _snapshot;
+
+  /// <summary>Drops the edges read so far; the next expansion reads them again. Called when the
+  /// world's recipes or the registered sources change.</summary>
+  public static void Invalidate()
+  {
+    lock (Gate)
+      _snapshot = null;
+  }
+
+  /// <summary>The bill of <paramref name="count"/> of <paramref name="code"/>: a whole number of
+  /// crafts, pours and jobs for each code, its need summed over every parent before it is rounded
+  /// up. The lines come department by department in order of work, each department's lines from
+  /// the product down.</summary>
+  /// <param name="world">The world whose recipes and registries are read.</param>
+  /// <param name="code">A full collectible code.</param>
+  /// <param name="count">How many to make; 1 or more.</param>
+  /// <returns>A line for the code itself when it is a leaf; never empty for a count of 1 or more.</returns>
+  public static IReadOnlyList<BillLine> Expand(
+    IWorldAccessor world,
+    string code,
+    int count
+  )
+  {
+    Snapshot snapshot = Read(world);
+    var nodes = new Dictionary<string, Node>(StringComparer.Ordinal);
+    string head = Visit(world, snapshot, nodes, [], code);
+    nodes[head].Need = count;
+
+    var lines = new List<BillLine>();
+    var kept = new HashSet<string>(StringComparer.Ordinal);
+    var melts = new List<Node>();
+    var stores = new Dictionary<string, BillLine>(StringComparer.Ordinal);
+    var queue = new Queue<string>();
+    queue.Enqueue(head);
+    while (queue.Count > 0)
+    {
+      Node node = nodes[queue.Dequeue()];
+      switch (node.Kind)
+      {
+        case NodeKind.Edge:
+          Craft(node, nodes, lines, kept);
+          break;
+        case NodeKind.Melt:
+          melts.Add(node);
+          break;
+        default:
+          Stock(stores, node.Kind, node.Code, node.Need, node.Text);
+          break;
+      }
+      foreach (string child in node.Children.Select(c => c.Key))
+        if (--nodes[child].Parents == 0)
+          queue.Enqueue(child);
+    }
+
+    foreach (Node melt in melts)
+    {
+      BillMeltResult result = melt.Melt!.Melt(world, melt.Code, melt.Need);
+      lines.AddRange(result.Lines);
+      foreach (BillInput input in result.Stores)
+        Stock(stores, BillLineKind.Store, input.Code, input.Quantity, "");
+    }
+    lines.AddRange(stores.Values);
+    return [.. lines.OrderBy(l => l.Department)];
+  }
+
+  private static void Stock(
+    Dictionary<string, BillLine> stores,
+    NodeKind kind,
+    string code,
+    double need,
+    string text
+  ) =>
+    Stock(
+      stores,
+      kind switch
+      {
+        NodeKind.Any => BillLineKind.Any,
+        NodeKind.MadeBy => BillLineKind.MadeBy,
+        NodeKind.NoRoute => BillLineKind.NoRoute,
+        _ => BillLineKind.Store,
+      },
+      code,
+      need,
+      text
+    );
+
+  private static void Stock(
+    Dictionary<string, BillLine> stores,
+    BillLineKind kind,
+    string code,
+    double need,
+    string text
+  )
+  {
+    string key = $"{kind}|{code}";
+    stores[key] = stores.TryGetValue(key, out BillLine? known)
+      ? known with { Count = known.Count + need }
+      : new BillLine(BillDepartment.Stores, kind, code, need, text);
+  }
+
+  private static void Craft(
+    Node node,
+    Dictionary<string, Node> nodes,
+    List<BillLine> lines,
+    HashSet<string> kept
+  )
+  {
+    BillEdge edge = node.Edge!;
+    int yield = Math.Max(1, edge.Yield);
+    int crafts = (int)Math.Ceiling(node.Need / yield);
+    lines.Add(
+      new BillLine(
+        edge.Department,
+        BillLineKind.Work,
+        edge.Output,
+        crafts,
+        edge.Station
+      )
+    );
+    if (crafts * yield > node.Need)
+      lines.Add(
+        new BillLine(
+          edge.Department,
+          BillLineKind.Leftover,
+          edge.Output,
+          crafts * yield - node.Need,
+          edge.Station
+        )
+      );
+    foreach (BillInput by in edge.Byproducts.Where(b => b.Quantity > 0))
+      lines.Add(
+        new BillLine(
+          edge.Department,
+          BillLineKind.Leftover,
+          by.Code,
+          crafts * by.Quantity,
+          edge.Station
+        )
+      );
+    foreach (BillInput input in edge.Inputs.Where(i => i.Quantity > 0))
+      if (input.Use == BillUse.Kept && kept.Add(input.Code))
+        lines.Add(
+          new BillLine(
+            BillDepartment.Kept,
+            BillLineKind.Kept,
+            input.Code,
+            1,
+            ""
+          )
+        );
+    for (int i = 0; i < node.Children.Count; i++)
+      nodes[node.Children[i].Key].Need += crafts * node.Children[i].Quantity;
+  }
+
+  private static string Visit(
+    IWorldAccessor world,
+    Snapshot snapshot,
+    Dictionary<string, Node> nodes,
+    HashSet<string> path,
+    string code
+  )
+  {
+    if (nodes.ContainsKey(code))
+      return code;
+    var node = new Node(code);
+    nodes[code] = node;
+    if (code.StartsWith('*'))
+    {
+      node.Kind = NodeKind.Any;
+      node.Code = code[1..];
+      return code;
+    }
+    if (code.StartsWith(GameDomain, StringComparison.Ordinal) || IsGathered(code))
+    {
+      node.Kind = NodeKind.Store;
+      return code;
+    }
+    BillEdge? edge = snapshot.ByOutput.GetValueOrDefault(code)?[0];
+    if (edge is { Department: BillDepartment.Stores })
+    {
+      node.Kind = NodeKind.MadeBy;
+      node.Text = edge.Station;
+      return code;
+    }
+    if (edge == null)
+    {
+      node.Melt = BillSources.MeltOf(code);
+      node.Kind = node.Melt != null ? NodeKind.Melt : NodeKind.NoRoute;
+      return code;
+    }
+    node.Kind = NodeKind.Edge;
+    node.Edge = edge;
+    path.Add(code);
+    foreach (BillInput input in edge.Inputs)
+    {
+      if (input.Quantity <= 0 || input.Use == BillUse.Kept)
+        continue;
+      string child = Resolve(snapshot, input.Code);
+      if (path.Contains(child))
+      {
+        child = "!" + child;
+        nodes.TryAdd(child, new Node(child[1..]) { Kind = NodeKind.NoRoute });
+      }
+      else
+        child = Visit(world, snapshot, nodes, path, child);
+      node.Children.Add((child, input.Quantity));
+      nodes[child].Parents++;
+    }
+    path.Remove(code);
+    return code;
+  }
+
+  private static string Resolve(Snapshot snapshot, string code)
+  {
+    if (!code.Contains('*') && !code.Contains('{'))
+      return code;
+    var pattern = new AssetLocation(Placeholder.Replace(code, "*"));
+    string? made = snapshot.Codes.FirstOrDefault(c =>
+      WildcardUtil.Match(pattern, new AssetLocation(c))
+      && snapshot.ByOutput.ContainsKey(c)
+      && !c.StartsWith(GameDomain, StringComparison.Ordinal)
+      && !IsGathered(c)
+    );
+    return made ?? "*" + code;
+  }
+
+  private static bool IsGathered(string code)
+  {
+    var at = new AssetLocation(code);
+    return ExlibChecks
+      .GatheredDeclared()
+      .Any(g => WildcardUtil.Match(new AssetLocation(g.Pattern), at));
+  }
+
+  private static Snapshot Read(IWorldAccessor world)
+  {
+    lock (Gate)
+    {
+      if (_snapshot != null && ReferenceEquals(_snapshot.World, world))
+        return _snapshot;
+      var byOutput = BillSources
+        .All(world)
+        .GroupBy(e => e.Output)
+        .ToDictionary(
+          g => g.Key,
+          g => g.OrderBy(e => e.Department).ToList(),
+          StringComparer.Ordinal
+        );
+      return _snapshot = new Snapshot(
+        world,
+        byOutput,
+        [
+          .. world
+            .Collectibles.Where(c => c?.Code != null)
+            .Select(c => c.Code.ToString()),
+        ]
+      );
+    }
+  }
+
+  private sealed record Snapshot(
+    IWorldAccessor World,
+    Dictionary<string, List<BillEdge>> ByOutput,
+    List<string> Codes
+  );
+
+  private enum NodeKind
+  {
+    Store,
+    Any,
+    MadeBy,
+    NoRoute,
+    Melt,
+    Edge,
+  }
+
+  private sealed class Node(string code)
+  {
+    public string Code = code;
+    public NodeKind Kind;
+    public BillEdge? Edge;
+    public IBillMelt? Melt;
+    public string Text = "";
+    public double Need;
+    public int Parents;
+    public List<(string Key, double Quantity)> Children = [];
+  }
+}
+#endif
