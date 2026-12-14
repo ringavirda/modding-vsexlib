@@ -153,9 +153,84 @@ public class CellBoxesTests {
     Assert.Null(offsets[1].Boxes);
   }
 
+  // Fails when Read skips `particleCollisionBoxes` or WriteTo does not write it back.
+  [Fact]
+  public void Particle_boxes_round_trip_and_an_absent_key_stays_null() {
+    CellBoxes boxes = ReadRow(
+      $$"""{ "collisionBox": {{Box}}, "particleCollisionBoxes": [{{Other}}] }"""
+    )!;
+
+    AssertBox(
+      new Cuboidf(0.5f, 0f, 0f, 1f, 0.5f, 0.5f),
+      Assert.Single(boxes.ParticleCollision!)
+    );
+    var row = new JObject();
+    boxes.WriteTo(row);
+    CellBoxes again = CellBoxes.Read(new JsonObject(row))!;
+    AssertBoxes(boxes.ParticleCollision!, again.ParticleCollision!);
+    Assert.Null(
+      ReadRow($$"""{ "collisionBox": {{Box}} }""")!.ParticleCollision
+    );
+    Assert.Null(
+      new CellBoxes(
+        new[] { new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f) }
+      ).ParticleCollision
+    );
+  }
+
+  // Fails when a row with only `particleCollisionBoxes` reads as no boxes.
+  [Fact]
+  public void A_row_with_only_particle_boxes_reads() {
+    CellBoxes boxes = ReadRow($$"""{ "particleCollisionBoxes": [] }""")!;
+
+    Assert.Empty(boxes.ParticleCollision!);
+    Assert.Null(boxes.Collision);
+  }
+
   #endregion
 
   #region Turned
+
+  // Fails when Turned drops the particle boxes or leaves them unturned.
+  [Fact]
+  public void Turned_moves_the_particle_boxes() {
+    CellBoxes boxes = ReadRow(
+      $$"""{ "collisionBox": {{Box}}, "particleCollisionBoxes": [{{Other}}] }"""
+    )!;
+
+    CellBoxes turned = boxes.Turned(90);
+
+    AssertBoxes(
+      ExOrientation.RotateBoxes(boxes.ParticleCollision!, 90),
+      turned.ParticleCollision!
+    );
+    Assert.NotEqual(
+      boxes.ParticleCollision![0].X1,
+      turned.ParticleCollision![0].X1
+    );
+    AssertBoxes(
+      boxes
+        .ParticleCollision.Select(b => new Cuboidf(
+          b.X1,
+          b.Y1 + 0.5f,
+          b.Z1,
+          b.X2,
+          b.Y2 + 0.5f,
+          b.Z2
+        ))
+        .ToArray(),
+      boxes
+        .Turned(b => new Cuboidf(
+          b.X1,
+          b.Y1 + 0.5f,
+          b.Z1,
+          b.X2,
+          b.Y2 + 0.5f,
+          b.Z2
+        ))
+        .ParticleCollision!
+    );
+  }
 
   // Fails when Turned drops the ids (boxes turned through RotatedCopy and rebuilt without them).
   [Theory]
