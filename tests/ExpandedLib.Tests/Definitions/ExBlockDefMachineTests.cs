@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Definitions;
 using ExpandedLib.Structures;
@@ -227,6 +228,51 @@ public class ExBlockDefMachineTests {
       JToken.DeepEquals(expected, offsets),
       "filler offsets diverged:\n" + offsets
     );
+  }
+
+  private static List<FillerOffset> RoundTripped(
+    params FillerCellSpec[] cells
+  ) =>
+    StructureFillers.ReadOffsets(
+      new Vintagestory.API.Datastructures.JsonObject(
+        (JArray)
+          ExBlockDef.Create("d", "c").FillerOffsets(cells).ToJson()[
+            "attributes"
+          ]!["fillerOffsets"]!
+      )
+    );
+
+  // Fails when the writer skips an empty value (reads back null), or the reader turns an absent key into "".
+  [Fact]
+  public void FillerOffsets_attach_faces_round_trip_exactly() {
+    List<FillerOffset> read = RoundTripped(
+      new FillerCellSpec(1, 0, 0) { AttachFaces = "es" },
+      new FillerCellSpec(2, 0, 0) { AttachFaces = "" },
+      new FillerCellSpec(3, 0, 0)
+    );
+
+    Assert.Equal(["es", "", null], read.Select(o => o.AttachFaces));
+  }
+
+  // Fails when BlockEntityStructureFiller.AttachesAt ORs AllowAttach with the letters.
+  [Fact]
+  public void attachFaces_wins_over_allowAttach() {
+    FillerOffset off = Assert.Single(
+      StructureFillers.ReadOffsets(
+        new Vintagestory.API.Datastructures.JsonObject(
+          JArray.Parse(
+            """[{ "x": 1, "y": 0, "z": 0, "allowAttach": true, "attachFaces": "u" }]"""
+          )
+        )
+      )
+    );
+    var be = new BlockEntityStructureFiller {
+      AllowAttach = off.AllowAttach,
+      AttachFaces = off.AttachFaces,
+    };
+
+    Assert.True(be.AttachesAt(Vintagestory.API.MathTools.BlockFacing.UP));
+    Assert.False(be.AttachesAt(Vintagestory.API.MathTools.BlockFacing.NORTH));
   }
 
   [Fact]
