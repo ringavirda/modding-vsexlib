@@ -1409,3 +1409,19 @@ static ExpandedLib.Structures.FreeCellReach.Forget(Vintagestory.API.MathTools.Bl
 static ExpandedLib.Structures.FreeCellReach.OwnersOf(Vintagestory.API.MathTools.BlockPos! cell) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>!
 static ExpandedLib.Structures.FreeCellReach.Refresh(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! principal) -> void
 static ExpandedLib.Structures.FreeCellReach.Track(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! principal) -> void
+ExpandedLib.Catalogues.CraftSequence.Teeth.get -> int
+ExpandedLib.Catalogues.CraftSequence.Teeth.init -> void
+ExpandedLib.Catalogues.WorkProgress
+const ExpandedLib.Catalogues.WorkProgress.FixtureKey = "workFixture" -> string!
+const ExpandedLib.Catalogues.WorkProgress.LegacyRouteKey = "viceRoute" -> string!
+const ExpandedLib.Catalogues.WorkProgress.LegacyStepKey = "viceStep" -> string!
+const ExpandedLib.Catalogues.WorkProgress.LegacyWithinKey = "viceWithin" -> string!
+const ExpandedLib.Catalogues.WorkProgress.RouteKey = "workRoute" -> string!
+const ExpandedLib.Catalogues.WorkProgress.StepKey = "workStep" -> string!
+const ExpandedLib.Catalogues.WorkProgress.WithinKey = "workWithin" -> string!
+static ExpandedLib.Catalogues.WorkProgress.Clear(Vintagestory.API.Datastructures.ITreeAttribute? attributes) -> void
+static ExpandedLib.Catalogues.WorkProgress.MachineRoute(string! kindCode, string! step) -> string!
+static ExpandedLib.Catalogues.WorkProgress.Route(Vintagestory.API.Datastructures.ITreeAttribute? attributes) -> string?
+static ExpandedLib.Catalogues.WorkProgress.Step(Vintagestory.API.Datastructures.ITreeAttribute? attributes) -> int
+static ExpandedLib.Catalogues.WorkProgress.TryParseMachine(string? route, out string! kindCode, out string! step) -> bool
+static ExpandedLib.Catalogues.WorkProgress.Within(Vintagestory.API.Datastructures.ITreeAttribute? attributes) -> float
