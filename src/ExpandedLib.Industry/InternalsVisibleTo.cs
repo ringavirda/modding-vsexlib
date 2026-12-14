@@ -4,5 +4,6 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("ExpandedLib.Tests")]
 [assembly: InternalsVisibleTo("IronIndustryExpanded.Tests")]
 
-// Names a block's runs and turns them on a client twin, for the drive law.
+// Registers the machining reader of the bill for the craft walk, and names a block's runs and turns them on a
+// client twin, for the drive law.
 [assembly: InternalsVisibleTo("ExpandedLib.Testing")]
