@@ -33,6 +33,10 @@ see the git history.
   The `/exmod` server root now requires only `chat`; `config`, `recipes`, `verify`, `heal` and `scenario` each require
   `controlserver` themselves, so a creative player who is not an op reaches `molten` and nothing else.
 
+### Changed
+
+- Game 1.20 is no longer a supported series: `exmod.json` lists 1.22 and 1.21, `AllGameTfms` drops net7.0 and the legacy CI matrix drops its 1.20 row. The 1.20 guards in the code stay.
+
 ### Fixed
 
 - **A setup's `interact` leaves its cell as the player's looked-at block** in the harness and the live runner, so a
