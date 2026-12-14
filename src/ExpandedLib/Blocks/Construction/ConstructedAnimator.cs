@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using ExpandedLib.Helpers;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -11,6 +12,11 @@ namespace ExpandedLib.Blocks;
 /// <summary>Owns the animator and <see cref="ExRightClickConstructable"/> lifecycle shared by
 /// constructed, animator-rendered mega-blocks.</summary>
 public sealed class ConstructedAnimator {
+  private static readonly ConditionalWeakTable<
+    BlockEntityAnimationUtil,
+    string[]
+  > Drawn = [];
+
   private readonly BlockEntity _be;
   private readonly Func<string>? _cacheKey;
   private readonly Action<BlockEntityAnimationUtil, MeshData>? _onAnimatorBuilt;
@@ -153,6 +159,14 @@ public sealed class ConstructedAnimator {
   ) {
     if (_composeElements != null)
       selectiveElements = _composeElements(selectiveElements);
+    string[]? drawn =
+      JointElements.Count == 0
+        ? selectiveElements
+        : selectiveElements ?? _be.Block.Shape.SelectiveElements;
+    if (drawn == null)
+      Drawn.Remove(util);
+    else
+      Drawn.AddOrUpdate(util, drawn);
 
     // Rotation is applied by the renderer, not the mesh.
     MeshData meshData;
@@ -245,6 +259,12 @@ public sealed class ConstructedAnimator {
     resolvedShape = shape;
     return meshData;
   }
+
+  /// <summary>The element paths the mesh of <paramref name="util"/>'s animator was last tesselated with, as
+  /// <c>selectiveElements</c> reads them; null when it holds the whole shape or no constructed animator built
+  /// it.</summary>
+  internal static string[]? DrawnBy(BlockEntityAnimationUtil util) =>
+    Drawn.TryGetValue(util, out string[]? drawn) ? drawn : null;
 
   private string Key() => _cacheKey?.Invoke() ?? AnimatorKeys.Of(_be.Block);
 
