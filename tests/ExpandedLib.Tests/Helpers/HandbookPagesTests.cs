@@ -120,7 +120,7 @@ public class HandbookPagesTests
 
     Assert.Equal(
       PageOf(mega.Single(b => b.Code.Path == "mega-a-n")),
-      HandbookMadeAtPatch.PageCode(
+      HandbookSectionsPatch.PageCode(
         _world.ClientApi,
         new ItemStack(mega.Single(b => b.Code.Path == "mega-b-e"))
       )
