@@ -4,6 +4,8 @@
   "structure-missing-stage": "  {0}: етап {1} з {2}",
   "structure-misfacing-header": "Конструкцію не завершено! Розверніть назовні:",
   "structure-misfacing-line": "  {0} у {1} має виходити на {2}",
+  "structure-turned-header": "Конструкцію не завершено! Поверніть:",
+  "structure-turned-line": "  {0} у {1} потрібно повернути на {2}",
   "multiblock-incomplete": "Конструкцію не завершено. Бракує або неправильно встановлено блоків: {0}.",
   "multiblock-complete": "Конструкцію завершено!",
   "ingameerror-construction-onematerial": "Цей етап будується з одного матеріалу: {0} або {1}, не разом.",
