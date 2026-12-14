@@ -9,6 +9,7 @@ using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Xunit;
 
@@ -389,6 +390,82 @@ public class ExmodCommandTests {
     TextCommandResult result = NetworkSubCommand.DispatchUnhi(highlight);
 
     Assert.Equal(EnumCommandStatus.Success, result.Status);
+  }
+
+  // Fails when the network sub-command drops its controlserver requirement.
+  [Fact]
+  public void The_network_highlight_command_requires_controlserver() {
+    ICoreClientAPI api = FakeApi(EnumAppSide.Client, out var roots);
+
+    CommandRegistry.RegisterAll(api, FakeMod(), typeof(ExmodCommand).Assembly);
+
+    Assert.Equal(
+      Privilege.controlserver,
+      roots["exmod"].SubCommands["network"].Privilege
+    );
+  }
+
+  /// <summary>A server-side highlight with no networks, and the world its pushes reach.</summary>
+  private static (
+    NetworkHighlightModSystem Highlight,
+    IServerWorldAccessor World
+  ) ServerHighlight() {
+    var highlight = new NetworkHighlightModSystem();
+    var sapi = Substitute.For<ICoreServerAPI>();
+    ReflectionHelpers.SetField(highlight, "_sapi", sapi);
+    ReflectionHelpers.SetField(
+      highlight,
+      "_networks",
+      new BlockNetworkModSystem()
+    );
+    return (highlight, sapi.World);
+  }
+
+  private static void Request(
+    NetworkHighlightModSystem highlight,
+    IServerPlayer player
+  ) =>
+    ReflectionHelpers.Invoke(
+      highlight,
+      "OnRequest",
+      player,
+      new NetworkHighlightRequest { Enable = true }
+    );
+
+  // Fails when the server's request handler drops its controlserver check: a chat player's request is pushed.
+  [Fact]
+  public void A_highlight_request_from_a_player_without_controlserver_is_dropped() {
+    var (highlight, world) = ServerHighlight();
+    IServerPlayer player = PlayerHolding(Privilege.chat);
+
+    Request(highlight, player);
+
+    world
+      .DidNotReceive()
+      .HighlightBlocks(
+        Arg.Any<IPlayer>(),
+        Arg.Any<int>(),
+        Arg.Any<List<BlockPos>>(),
+        Arg.Any<List<int>>()
+      );
+  }
+
+  // Fails when the request handler checks a privilege other than controlserver: an operator's request is dropped.
+  [Fact]
+  public void A_highlight_request_from_a_controlserver_player_is_pushed() {
+    var (highlight, world) = ServerHighlight();
+    IServerPlayer player = PlayerHolding(Privilege.controlserver);
+
+    Request(highlight, player);
+
+    world
+      .Received(1)
+      .HighlightBlocks(
+        player,
+        Arg.Any<int>(),
+        Arg.Any<List<BlockPos>>(),
+        Arg.Any<List<int>>()
+      );
   }
 
   #endregion
