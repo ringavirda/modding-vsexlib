@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
+using ExpandedLib.Catalogues;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -38,6 +39,9 @@ internal sealed record HandbookSection(
 internal static class HandbookSections
 {
   private const string Slot = "\u0001";
+  private const string Indent = "    ";
+  private const string IngredientForKey = "Ingredient for";
+  private const string CreatedByKey = "Created by";
   private const string RccBehaviorName = "ExRightClickConstructable";
   private const string TextPagesPath = "config/handbook";
 
@@ -68,6 +72,69 @@ internal static class HandbookSections
     Add(sections, HandbookStructures.PartOf(capi, block));
     Add(sections, BuiltInPlace(capi.World, block));
     return sections;
+  }
+
+  /// <summary>The generated Ingredient for and Created by lists of <paramref name="collectible"/>'s page,
+  /// headed by vanilla's own lang keys so the renderer can join them to vanilla's sections; none for a
+  /// collectible no route makes or takes in.</summary>
+  public static List<HandbookSection> ProcessLists(
+    ICoreClientAPI capi,
+    CollectibleObject collectible
+  ) =>
+    ProcessLists(
+      capi,
+      collectible,
+      ProcessText.Shared,
+      ProcessWords.Of(capi.World)
+    );
+
+  internal static List<HandbookSection> ProcessLists(
+    ICoreClientAPI capi,
+    CollectibleObject collectible,
+    ProcessText text,
+    ProcessWords words
+  )
+  {
+    var sections = new List<HandbookSection>();
+    if (collectible.Code == null)
+      return sections;
+    string code = collectible.Code.ToString();
+    Add(
+      sections,
+      ProcessList(capi, IngredientForKey, text.IngredientFor(code, words))
+    );
+    Add(sections, ProcessList(capi, CreatedByKey, text.CreatedBy(code, words)));
+    return sections;
+  }
+
+  private static HandbookSection? ProcessList(
+    ICoreClientAPI capi,
+    string headingKey,
+    IReadOnlyList<ProcessListEntry> entries
+  )
+  {
+    if (entries.Count == 0)
+      return null;
+    var lines = new List<HandbookPart[]>();
+    foreach (ProcessListEntry entry in entries)
+    {
+      ItemStack[] stacks =
+      [
+        .. entry.Codes.Select(c => StackOf(capi.World, c)).OfType<ItemStack>(),
+      ];
+      lines.Add([new StackPart(stacks, entry.Head)]);
+      foreach (string detail in entry.Details)
+        lines.Add([new TextPart(Indent + detail)]);
+    }
+    return new HandbookSection(headingKey, [.. lines]);
+  }
+
+  private static ItemStack? StackOf(IWorldAccessor world, string code)
+  {
+    var location = new AssetLocation(code);
+    CollectibleObject? found =
+      (CollectibleObject?)world.GetItem(location) ?? world.GetBlock(location);
+    return found == null ? null : new ItemStack(found);
   }
 
   private static void Add(List<HandbookSection> into, HandbookSection? section)
