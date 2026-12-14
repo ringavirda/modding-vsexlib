@@ -274,6 +274,38 @@ public class SourceLawsTests(ITestOutputHelper output) {
     + "  void Spin(float speed) =>\n"
     + "    Start(new AnimationMetaData { AnimationSpeed = speed * 2f });\n}";
 
+  private const string PortRotor =
+    "using ExpandedLib.Industry.MechanicalPower;\n"
+    + "class FanEntity : BlockEntity {\n"
+    + "  BEBehaviorMPFillerPort port;\n";
+
+  // Fails when UndrivenRotor drops the CurrentAngleRad pattern: a port's raw angle passes as driven.
+  [Fact]
+  public void A_rotor_framed_from_a_ports_raw_angle_is_named() =>
+    Assert.Equal(
+      "Planted0.cs:4: FanEntity; frames from the filler port's CurrentAngleRad, which turns the wrong way on a "
+        + "west or north port; take BEBehaviorMPFillerPort.DrivenAngleRad",
+      Assert.Single(
+        Scan(
+          SourceLaws.UndrivenRotor,
+          PortRotor
+            + "  void Pin() => st.CurrentFrame = MPAnim.FrameFromAngle(port.CurrentAngleRad, 30);\n}"
+        )
+      )
+    );
+
+  // Fails when UndrivenRotor names a port's CurrentAngleRad that only feeds a speed.
+  [Fact]
+  public void A_port_angle_that_feeds_a_speed_passes() =>
+    Assert.Empty(
+      Scan(
+        SourceLaws.UndrivenRotor,
+        PortRotor
+          + "  float Turns() => port.CurrentAngleRad / 6.28f;\n"
+          + "  void Pin() => st.CurrentFrame = MPAnim.FrameFromAngle(port.DrivenAngleRad, 30);\n}"
+      )
+    );
+
   // Fails when UndrivenRotor stops accepting a frame taken from the network angle.
   [Fact]
   public void A_rotor_framed_from_the_network_angle_passes() =>
