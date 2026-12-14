@@ -3,6 +3,7 @@ using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using ExpandedLib.Testing;
 using Vintagestory.API.MathTools;
 using Xunit;

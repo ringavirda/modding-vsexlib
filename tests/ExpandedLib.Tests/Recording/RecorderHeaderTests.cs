@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ExpandedLib.Config;
-using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using ExpandedLib.Registries;
 using ExpandedLib.Testing;
 using HarmonyLib;

@@ -1,7 +1,7 @@
 #if GAME_GE_1_22
 using System;
 using System.IO;
-using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using Newtonsoft.Json.Linq;
 using Xunit;
 

@@ -8,6 +8,7 @@ using ExpandedLib.Config;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
 using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Client;
@@ -25,6 +26,7 @@ public sealed class RecorderCostProbe : IDisposable
 {
   private const string OutVariable = "EXLIB_RECORDER_COST_OUT";
   private const int Rounds = 5;
+  private static readonly object OutLock = new();
 
   private static readonly string[] Kinds =
   [
@@ -51,6 +53,8 @@ public sealed class RecorderCostProbe : IDisposable
     "items",
     "tree",
     "networks",
+    "motion",
+    "crash",
   ];
 
   private sealed class TreeEntity : BlockEntity
@@ -103,7 +107,7 @@ public sealed class RecorderCostProbe : IDisposable
     _rig.StartClient();
     _rig.World.Mods.Register(_rig.System);
     var source = new Source();
-    _rig.System.Projections.Add(source);
+    PlacingProjections.Register(_rig.World.ClientApi, source);
     var chunk = Vintagestory.Server.ServerChunk.CreateNew(
       new Vintagestory.Common.ChunkDataPool(32, null)
     );
@@ -227,7 +231,22 @@ public sealed class RecorderCostProbe : IDisposable
       );
       costs["header-client"].Add(started.Elapsed.TotalMilliseconds);
     }
-    _rig.System.Stop(_rig.Player);
+    var door = RecorderMotionTests.StandDoor(_rig, new BlockPos(105, 63, 201));
+    for (int i = 0; i < 3; i++)
+    {
+      _rig.ClientClick(new BlockPos(105, 63, 201), EnumMouseButton.Right);
+      _rig.RunCallbacks();
+      RecorderMotionTests.Run(_rig, door, 25);
+    }
+    _rig.World.Log.Expect(EnumLogType.Fatal, "probe crash");
+    try
+    {
+      throw new InvalidOperationException("probe crash");
+    }
+    catch (InvalidOperationException e)
+    {
+      _rig.World.Api.Logger.LogException(EnumLogType.Fatal, e);
+    }
     string path = Assert.Single(_rig.Zips());
 
     var (doc, _) = RecordingReader.Read(path);
@@ -252,25 +271,92 @@ public sealed class RecorderCostProbe : IDisposable
       if ((string?)entry["kind"] == "schematic")
         costs["schematic"].Add((double)entry["costMs"]!);
 
-    if (
-      Environment.GetEnvironmentVariable(OutVariable) is { Length: > 0 } target
-    )
-    {
-      Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-      File.WriteAllLines(
-        target,
-        Kinds.Select(k =>
-          costs[k].Count == 0
-            ? $"recorder cost {k} missing n=0"
-            : string.Create(
-              CultureInfo.InvariantCulture,
-              $"recorder cost {k} {costs[k].Average():0.000} n={costs[k].Count}"
-            )
-        )
-      );
-    }
+    Publish(
+      "recorder cost ",
+      Kinds.Select(k =>
+        costs[k].Count == 0
+          ? $"recorder cost {k} missing n=0"
+          : string.Create(
+            CultureInfo.InvariantCulture,
+            $"recorder cost {k} {costs[k].Average():0.000} n={costs[k].Count}"
+          )
+      )
+    );
     foreach (string kind in Kinds)
       Assert.NotEmpty(costs[kind]);
+  }
+
+  // Keeps the lines of the other probes in the file named by the output variable.
+  private static void Publish(string prefix, IEnumerable<string> lines)
+  {
+    if (
+      Environment.GetEnvironmentVariable(OutVariable)
+      is not { Length: > 0 } target
+    )
+      return;
+    lock (OutLock)
+    {
+      Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+      string[] kept = File.Exists(target)
+        ? File.ReadAllLines(target)
+          .Where(l => !l.StartsWith(prefix, StringComparison.Ordinal))
+          .ToArray()
+        : [];
+      File.WriteAllLines(
+        target,
+        kept.Concat(lines).OrderBy(l => l, StringComparer.Ordinal)
+      );
+    }
+  }
+
+  private static (long ZipBytes, int Shots, long MotionBytes) Record(
+    bool bursts
+  )
+  {
+    using var rig = new RecorderRig();
+    ((IServerWorldAccessor)rig.World.Api.World).WorldName.Returns("Size");
+    rig.Shots.PictureBytes = 84_000;
+    var at = new BlockPos(105, 63, 201);
+    var door = RecorderMotionTests.StandDoor(rig, at);
+    rig.StartClient();
+    rig.System.Start("all", false);
+    rig.System.ClientHalf!.Bursts = bursts;
+    for (int i = 0; i < 25; i++)
+    {
+      rig.ClientClick(at, EnumMouseButton.Right);
+      rig.RunCallbacks();
+      RecorderMotionTests.Run(rig, door, 25);
+    }
+    rig.System.Stop();
+    string path = Assert.Single(rig.Zips());
+    var (doc, _) = RecordingReader.Read(path);
+    return (
+      new FileInfo(path).Length,
+      doc.Entries.Count(e => (string?)e["kind"] == "shot"),
+      doc.Entries.Where(e => (string?)e["kind"] == "motion")
+        .Sum(e => (long)e.ToString(Newtonsoft.Json.Formatting.None).Length)
+    );
+  }
+
+  [Fact]
+  public void Bursts_add_pictures_and_motion_entries_to_a_recording()
+  {
+    var with = Record(true);
+    var without = Record(false);
+
+    Publish(
+      "recorder size ",
+      [
+        string.Create(
+          CultureInfo.InvariantCulture,
+          $"recorder size bursts {with.ZipBytes / 1024} none {without.ZipBytes / 1024} shots {with.Shots}/{without.Shots} motion-json {with.MotionBytes / 1024}"
+        ),
+      ]
+    );
+    Assert.True(with.ZipBytes > without.ZipBytes);
+    Assert.Equal(25 * 4, with.Shots);
+    Assert.Equal(25, without.Shots);
+    Assert.Equal(0, without.MotionBytes);
   }
 }
 #endif

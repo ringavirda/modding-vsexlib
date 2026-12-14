@@ -73,6 +73,28 @@ const ExpandedLib.Machines.RecipeDiagram.StationAttribute = "diagramStation" -> 
 const ExpandedLib.Networks.BlockNetworkModSystem.ListenerIntervalMs = 200 -> int
 const ExpandedLib.Networks.NodeKey.FaceVoxels = 16 -> int
 const ExpandedLib.Networks.NodeKey.PortBase = 128 -> byte
+ExpandedLib.DevTools.IRecordingEntryProvider
+ExpandedLib.DevTools.IRecordingEntryProvider.Begin(Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.DevTools.IRecordingSink! sink) -> ExpandedLib.DevTools.IRecordingSession?
+ExpandedLib.DevTools.IRecordingEntryProvider.TrackedDomains(Vintagestory.API.Common.ICoreAPI! api) -> System.Collections.Generic.IEnumerable<string!>!
+ExpandedLib.DevTools.IRecordingHeaderProvider
+ExpandedLib.DevTools.IRecordingHeaderProvider.Owners(Vintagestory.API.Common.ICoreAPI! api) -> System.Collections.Generic.IEnumerable<string!>!
+ExpandedLib.DevTools.IRecordingHeaderProvider.Sections(Vintagestory.API.Common.ICoreAPI! api) -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, System.Func<Newtonsoft.Json.Linq.JToken!>!>>!
+ExpandedLib.DevTools.IRecordingSession
+ExpandedLib.DevTools.IRecordingSession.AnimatedAt(Vintagestory.API.MathTools.BlockPos! looked) -> Vintagestory.API.MathTools.BlockPos?
+ExpandedLib.DevTools.IRecordingSession.NetworksAt(Vintagestory.API.MathTools.BlockPos! pos, Newtonsoft.Json.Linq.JArray! rows) -> void
+ExpandedLib.DevTools.IRecordingSession.PoseAt(Vintagestory.API.MathTools.BlockPos! pos, Newtonsoft.Json.Linq.JObject! into) -> void
+ExpandedLib.DevTools.IRecordingSession.RunsIn(System.Func<Vintagestory.API.MathTools.BlockPos!, bool>! inBox, System.Collections.Generic.ICollection<ExpandedLib.DevTools.RecordedRunReading>! into) -> void
+ExpandedLib.DevTools.IRecordingSession.Tick() -> void
+ExpandedLib.DevTools.IRecordingSink
+ExpandedLib.DevTools.IRecordingSink.Write(string! kind, Newtonsoft.Json.Linq.JObject! fields, long started = 0) -> void
+ExpandedLib.DevTools.RecordedRunReading
+ExpandedLib.DevTools.RecordedRunReading.Id.get -> string!
+ExpandedLib.DevTools.RecordedRunReading.RecordedRunReading() -> void
+ExpandedLib.DevTools.RecordedRunReading.RecordedRunReading(string! id, string! type, double speedRadS, double torqueNm) -> void
+ExpandedLib.DevTools.RecordedRunReading.SpeedRadS.get -> double
+ExpandedLib.DevTools.RecordedRunReading.TorqueNm.get -> double
+ExpandedLib.DevTools.RecordedRunReading.Type.get -> string!
+ExpandedLib.DevTools.RecordingProviders
 ExpandedLib.Blocks.AnimatorKeys
 ExpandedLib.Blocks.BEBehaviorClipActions
 ExpandedLib.Blocks.BEBehaviorClipActions.BEBehaviorClipActions(Vintagestory.API.Common.BlockEntity! blockentity) -> void
@@ -464,6 +486,8 @@ ExpandedLib.Helpers.ScrollingMeshRenderer.RenderRange.get -> int
 ExpandedLib.Helpers.ScrollingMeshRenderer.ScrollingMeshRenderer(Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Client.MeshData! mesh, Vintagestory.API.Common.AssetLocation! texture, ExpandedLib.Helpers.ScrollAxis axis) -> void
 ExpandedLib.Helpers.ScrollingMeshRenderer.Speed -> float
 ExpandedLib.Helpers.ScrollingMeshRenderer.Visible -> bool
+static ExpandedLib.DevTools.RecordingProviders.Add(Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.DevTools.IRecordingEntryProvider! provider) -> void
+static ExpandedLib.DevTools.RecordingProviders.Add(Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.DevTools.IRecordingHeaderProvider! provider) -> void
 static ExpandedLib.Helpers.ScrollingMeshRenderer.Advance(float phase, float speed, float deltaTime) -> float
 static ExpandedLib.Helpers.ScrollingMeshRenderer.Offset(float[]! baseUv, float[]! uv, int vertexCount, ExpandedLib.Helpers.ScrollAxis axis, float phase) -> void
 ExpandedLib.Helpers.StreamRenderer
@@ -1127,3 +1151,4 @@ ExpandedLib.Catalogues.CraftStep.Draws.init -> void
 ExpandedLib.Catalogues.CraftStep.Uses.get -> string![]!
 ExpandedLib.Catalogues.CraftStep.Uses.init -> void
 static ExpandedLib.Helpers.ExMeasure.GaugeAtm(float absoluteAtm) -> float
+ExpandedLib.Blocks.ExRightClickConstructable.NextStageTakesBlock(Vintagestory.API.Common.ItemStack! held) -> bool

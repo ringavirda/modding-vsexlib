@@ -1,6 +1,6 @@
 #if GAME_GE_1_22
 using System.Linq;
-using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;

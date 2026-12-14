@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -332,7 +332,7 @@ public sealed class RecorderClientTests : IDisposable
   [Fact]
   public void A_failed_write_on_leaving_is_logged_and_ends_the_recording()
   {
-    _rig.World.Log.Expect(EnumLogType.Error, "Play recording not written");
+    _rig.ClientLog.Expect(EnumLogType.Error, "Play recording not written");
     _rig.StartClient();
     File.WriteAllText(_rig.Folder, "in the way");
     try
@@ -373,7 +373,7 @@ public sealed class RecorderClientTests : IDisposable
   [Fact]
   public void A_stop_control_whose_write_throws_is_logged_and_ends_the_recording()
   {
-    _rig.World.Log.Expect(EnumLogType.Error, "Play recording not written");
+    _rig.ClientLog.Expect(EnumLogType.Error, "Play recording not written");
     BeginServerFed();
     var written = new List<string>();
     _rig.System.FileWritten += written.Add;
@@ -386,7 +386,7 @@ public sealed class RecorderClientTests : IDisposable
       Assert.False(_rig.System.ClientRecordingActive);
       Assert.Empty(written);
       Assert.Single(
-        _rig.World.Log.Errors,
+        _rig.ClientLog.Errors,
         e => e.Contains("Play recording not written")
       );
     }
@@ -400,7 +400,7 @@ public sealed class RecorderClientTests : IDisposable
   [Fact]
   public void A_click_whose_shot_throws_is_logged_and_ends_the_recording()
   {
-    _rig.World.Log.Expect(
+    _rig.ClientLog.Expect(
       EnumLogType.Error,
       "Play recording failed: no screen"
     );

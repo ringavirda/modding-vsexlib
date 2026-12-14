@@ -96,6 +96,7 @@ public class IndustryBoundaryTests {
     "ExpandedLib.Legacy",
     "ExpandedLib.WorldGen",
     "ExpandedLib.Recording",
+    "ExpandedLib.DevTools",
   ];
 
   /// <summary>The distinct <c>ExpandedLib*</c> namespaces of <paramref name="types"/> missing

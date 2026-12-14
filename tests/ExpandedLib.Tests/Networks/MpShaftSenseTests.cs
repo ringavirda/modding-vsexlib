@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -18,7 +19,7 @@ public class MpShaftSenseTests {
   private class Cell : BlockEntity, IMpEnergyStorage, IMpEnergyProducer {
     public float Drive { get; set; }
 
-    public float Inertia => 1f;
+    public float Inertia { get; set; } = 1f;
 
     public int DriveSense { get; set; } = 1;
 
@@ -49,7 +50,7 @@ public class MpShaftSenseTests {
 
     public int Sign => 1;
 
-    public float CapNm => 1000f;
+    public float CapNm { get; set; } = 1000f;
 
     public float Efficiency => 1f;
 
@@ -302,6 +303,43 @@ public class MpShaftSenseTests {
       float speed = store.NodeSpeed(store.IndexOf(NodeKey.Centre(B)));
       Assert.True(speed < 0f);
       Assert.True(speed * Drawn(w, B) > 0f);
+    }
+  }
+
+  // Fails when each run's anchor is seeded with drawn 1 again: the far run's cells then turn the other way once the link slips, and the driver past the junction is driven backward.
+  [Fact]
+  public void A_slipping_link_keeps_every_drawn_sense() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.SOUTH] = -1;
+    var frame = new Frame { CapNm = 1e6f };
+    var producer = new Cell { Drive = 500f };
+    var load = new Cell { Inertia = 100f };
+    BlockPos[] cells = [A, J, new(1, 0, 1), new(2, 0, 2), new(2, 0, 3)];
+    using (w) {
+      Put(w, A, producer, "e");
+      Put(w, J, junction, "ws");
+      Put(w, cells[2], new Cell(), "ne");
+      Put(w, new BlockPos(2, 0, 1), frame, new FrameMember(frame, "ws"));
+      Put(w, cells[3], new Cell { Inertia = 100f }, "ns");
+      Put(w, cells[4], load, "n");
+      Tick(w, A, 3);
+      float[] before = [.. cells.Select(c => Drawn(w, c))];
+      float speed = Run(w, A)
+        .Store.NodeSpeed(Run(w, A).Store.IndexOf(NodeKey.Centre(A)));
+      Assert.Equal(1, Run(w, A).Store.GroupCount);
+
+      frame.CapNm = 10f;
+      Tick(w, A, 10);
+
+      Assert.True(Run(w, A).Store.GroupCount > 1);
+      Assert.Equal(before, cells.Select(c => Drawn(w, c)));
+      Assert.Equal(new float[] { 1f, 1f, -1f, -1f, -1f }, before);
+      Assert.True(speed > 0f);
+      Assert.True(
+        Run(w, A).Store.NodeSpeed(Run(w, A).Store.IndexOf(NodeKey.Centre(A)))
+          > speed
+      );
     }
   }
 }

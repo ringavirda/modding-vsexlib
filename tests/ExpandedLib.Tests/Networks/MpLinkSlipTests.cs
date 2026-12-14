@@ -82,6 +82,7 @@ public class MpLinkSlipTests {
   private static readonly BlockPos C = new(0, 0, 1);
   private static readonly BlockPos H = new(1, 0, 2);
   private static readonly BlockPos G = new(1, 0, 3);
+  private static readonly BlockPos E = new(0, 0, 2);
 
   private static int _ids = 9000;
 
@@ -232,6 +233,70 @@ public class MpLinkSlipTests {
     public float LoadTorque(float speed) => load;
 
     public float StandingNm => load;
+  }
+
+  private sealed class Idle(float standingNm)
+    : BlockEntity,
+      IMpEnergyStorage,
+      IMpEnergyConsumer {
+    public float Inertia => 100f;
+
+    public float LoadTorque(float speed) => 0f;
+
+    public float StandingNm => standingNm;
+  }
+
+  // A driver at A, a belt of the pulley size at F, three light cells, a disengaging coupling at H and a load at G, engaged after the driver side has run for two seconds.
+  private static (
+    TestWorld World,
+    Cell Driver,
+    BEBehaviorMpOverrun Coupling
+  ) Belted(int size) {
+    var w = NewWorld();
+    var a = new Cell(100f) { Drive = 100f };
+    var belt = new Host();
+    var d = new Cell(10f);
+    var c = new Cell(10f);
+    var e = new Cell(10f);
+    var coupled = new Host();
+    var g = new Idle(30f);
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, belt, new LinkMember(belt));
+    Put(w, D, d, new CellMember(d, "nw"));
+    Put(w, C, c, new CellMember(c, "es"));
+    Put(w, E, e, new CellMember(e, "ne"));
+    Put(w, H, coupled, new LinkMember(coupled));
+    Put(w, G, g, new CellMember(g, "n"));
+    var strap = new BEBehaviorMpBelt(belt);
+    strap.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1), size, size);
+    belt.Behaviors.Add(strap);
+    var coupling = new BEBehaviorMpOverrun(coupled);
+    coupling.Connect(NodeKey.Port(H, 0), NodeKey.Port(H, 1));
+    coupled.Behaviors.Add(coupling);
+    coupling.Thrown = true;
+    for (int i = 0; i < 10; i++)
+      Tick(w);
+    coupling.Thrown = false;
+    return (w, a, coupling);
+  }
+
+  // Fails when the catch bound counts the belt's cap (the belt never slips), when every slipping link carries the catch (the belt carries 13.6 kN*m instead of 312 N*m), or when the belt does not relock as its sides meet.
+  [Fact]
+  public void A_belt_slipped_by_an_engage_relocks_when_its_sides_meet() {
+    var (w, _, coupling) = Belted(1);
+    bool slipped = false;
+    float lowest = float.MaxValue;
+
+    for (int i = 0; i < 40; i++) {
+      Tick(w);
+      slipped |= MathF.Abs(Run(w).CarriedNm(F) - 312f) < 1f;
+      lowest = MathF.Min(lowest, MathF.Min(SpeedAt(w, A), SpeedAt(w, G)));
+    }
+
+    Assert.True(slipped);
+    Assert.True(lowest >= -1e-3f);
+    Assert.Equal(SpeedAt(w, A), SpeedAt(w, D), 0.02f * SpeedAt(w, A) + 1e-3f);
+    Assert.Equal(SpeedAt(w, D), SpeedAt(w, G), 0.02f * SpeedAt(w, D) + 1e-3f);
   }
 
   // Fails when the cap takes the large pulley's grip, or ignores the pulley the grip is on: the grip of the smaller pulley, taken to the driving shaft.
@@ -469,6 +534,41 @@ public class MpLinkSlipTests {
     Assert.Equal(2f, MpBeltWear.PulleyDiameter(2));
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(3, 1));
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(1, 0));
+  }
+
+  // Fails when each run's anchor is seeded with drawn 1 again: the belt's producer side is then driven backward past the junction and the belt's sides are read in mixed frames, so it never relocks when they meet.
+  [Fact]
+  public void A_belt_slipped_by_a_catch_relocks_when_its_sides_meet() {
+    using var rig = new CouplingRig(200f, 2f, 100f, 2000f, 110f);
+    rig.Coupling.Thrown = true;
+    rig.Tick(5);
+    Assert.True(rig.Joined(CouplingRig.BeltHost));
+    rig.Coupling.Thrown = false;
+
+    bool slipped = false;
+    bool pendingRelock = false;
+    for (int step = 0; step < 150; step++) {
+      rig.Tick();
+      bool joined = rig.Joined(CouplingRig.BeltHost);
+      slipped |= !joined;
+      Assert.True(
+        joined || !pendingRelock,
+        $"step {step}: the belt's sides met a step ago and it still slips"
+      );
+      Assert.True(
+        rig.SpeedAt(CouplingRig.Producer) >= 0f,
+        $"step {step}: the producer reversed to {rig.SpeedAt(CouplingRig.Producer)}"
+      );
+      float side = rig.OwnSpeedAt(CouplingRig.BeltIn);
+      float other = rig.OwnSpeedAt(CouplingRig.BeltOut);
+      pendingRelock =
+        !joined
+        && MathF.Abs(side - other)
+          <= 0.01f * MathF.Max(MathF.Abs(side), MathF.Abs(other));
+    }
+
+    Assert.True(slipped);
+    Assert.True(rig.Joined(CouplingRig.BeltHost));
   }
 
   // Drives A alone to speed with the link apart, then leaves both sides free.

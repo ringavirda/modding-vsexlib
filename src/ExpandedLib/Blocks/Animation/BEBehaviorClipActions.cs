@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using ExpandedLib.Helpers;
 using ExpandedLib.Registries;
 using Vintagestory.API.Client;
@@ -57,6 +58,47 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
   private bool _claimed;
   private AnimatorBase? _posed;
   private MoverRenderer? _mover;
+
+  /// <summary>The action each clip group is in: the group, the clip it plays, the pose it plays it in (<c>Frame</c> for a
+  /// targeted clip), the
+  /// target fraction last set for that clip (null when none) and the rate last set for it, 0 when none.</summary>
+  /// <returns>One row per group with an active clip, then one per clip with a target and no active group;
+  /// empty before any clip is chosen or targeted.</returns>
+  internal IReadOnlyList<(
+    string Group,
+    string Clip,
+    string Pose,
+    float? Target,
+    float Rate
+  )> Poses() =>
+    [
+      .. _active.Select(a =>
+        (
+          a.Key,
+          a.Value.Clip,
+          a.Value.Pose.ToString(),
+          _targets.TryGetValue(a.Value.Clip, out float target)
+            ? (float?)target
+            : null,
+          _rates.GetValueOrDefault(a.Value.Clip)
+        )
+      ),
+      .. _targets
+        .Where(t =>
+          !_active.Values.Any(a =>
+            string.Equals(a.Clip, t.Key, StringComparison.OrdinalIgnoreCase)
+          )
+        )
+        .Select(t =>
+          (
+            GroupOf(_resolved.GetValueOrDefault(t.Key), t.Key),
+            t.Key,
+            "Frame",
+            (float?)t.Value,
+            _rates.GetValueOrDefault(t.Key)
+          )
+        ),
+    ];
 
   /// <summary>Sets how far a clip is shown, which the clip then moves to at its action's
   /// <see cref="ClipAction.Seconds"/>, or at the clip's frames over 30 a second when no action
@@ -178,6 +220,8 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
       return;
 
     bool fresh = !ReferenceEquals(animator, _posed);
+    if (fresh)
+      LogFresh(capi, animator, block);
     _posed = animator;
     if (fresh) {
       _frames.Clear();
@@ -206,6 +250,22 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
         Move(animator, clip, action, fraction, dt, fresh);
     }
   }
+
+  private void LogFresh(
+    ICoreClientAPI capi,
+    AnimatorBase animator,
+    Block block
+  ) =>
+    capi.Logger.Notification(
+      "clip probe: {0} at {1} animator {2} -> {3} builtFor-match {4} active [{5}] targets [{6}]",
+      Blockentity.Block.Code,
+      Blockentity.Pos,
+      _posed == null ? "null" : RuntimeHelpers.GetHashCode(_posed),
+      RuntimeHelpers.GetHashCode(animator),
+      _builtFor == block,
+      string.Join(", ", _active.Keys),
+      string.Join(", ", _targets.Select(t => $"{t.Key}={t.Value}"))
+    );
 
   private void Select(ClipAction action, float value) {
     if (action.Pose is not (ClipPose.Play or ClipPose.Run))
@@ -355,6 +415,15 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
         _frames.GetValueOrDefault(clip),
         target,
         last / seconds * dt
+      );
+    if (snap && Math.Abs(frame - _frames.GetValueOrDefault(clip)) > 0.5f)
+      Api.Logger.Notification(
+        "clip probe: snap {0} at {1} clip {2} frame {3} -> {4}",
+        Blockentity.Block.Code,
+        Blockentity.Pos,
+        clip,
+        _frames.GetValueOrDefault(clip),
+        target
       );
     _frames[clip] = frame;
 

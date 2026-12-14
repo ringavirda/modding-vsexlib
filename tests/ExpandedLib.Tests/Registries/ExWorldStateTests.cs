@@ -89,8 +89,8 @@ public class ExWorldStateTests {
     ["ExpandedLib.Machines.CraftSequenceGate._diagram"] =
       "the diagram a station's match is marked with, set and restored around that match",
     ["ExpandedLib.Config.ExConfigChanges.Changed"] =
-      "the handlers of the recordings running, each removed by its own Detach or Close",
-    ["ExpandedLib.Recording.RecorderClientSettings.Table"] =
+      "the handlers of the recordings running, each removed when its session is disposed",
+    ["ExpandedLib.DevTools.RecorderClientSettings.Table"] =
       "the settings keys a recording reads, constant",
     ["ExpandedLib.Catalogues.ProcessRouteLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessRouteLoader.StageKeys"] = SchemaKeys,
@@ -109,6 +109,14 @@ public class ExWorldStateTests {
       WeakByWorld,
     ["ExpandedLib.Blocks.BlockControls.Tables"] = WeakByWorld,
     ["ExpandedLib.Machines.CraftSequenceGate.Registered"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecordingProviders.Tables"] = WeakByWorld,
+    ["ExpandedLib.Recording.PlacingProjections.Tables"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecorderMotion.Readers"] =
+      "how to read the animation util of a block entity type, a pure function of the type",
+    ["ExpandedLib.DevTools.RecorderCrash.threadCaught"] =
+      "per thread, set by a thread crash line and cleared by that thread's next log call",
+    ["ExpandedLib.DevTools.PlayRecorderModSystem.<Allowed>k__BackingField"] =
+      "set by ExpandedLibModSystem.Start on every load, before any command runs, to read the config value",
     ["ExpandedLib.Blocks.ControlBoxes.Tables"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Principals"] = WeakByWorld,
     ["ExpandedLib.Registries.EntityRegistry._bareKeysIssued"] = WeakByWorld,

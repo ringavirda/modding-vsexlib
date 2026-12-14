@@ -108,7 +108,7 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable
     _rig.System.Stop(_rig.Player);
 
     Assert.Equal("schematic", (string?)_rig.Entries().Last()["kind"]);
-    Assert.IsType<ExpandedLib.Recording.RecorderControlPacket>(
+    Assert.IsType<ExpandedLib.DevTools.RecorderControlPacket>(
       _rig.Channels.SentToClients.Last()
     );
   }

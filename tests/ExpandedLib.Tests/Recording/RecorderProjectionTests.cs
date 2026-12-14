@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
@@ -40,7 +41,7 @@ public sealed class RecorderProjectionTests : IDisposable
   {
     _rig.StartClient();
     _rig.World.Mods.Register(_rig.System);
-    _rig.System.Projections.Add(_source);
+    PlacingProjections.Register(_rig.World.ClientApi, _source);
     _rig.System.Start("all", false);
   }
 
