@@ -1,6 +1,6 @@
 using System.Linq;
-using ExpandedLib.Registries;
 using System.Text;
+using ExpandedLib.Registries;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -45,7 +45,11 @@ public class ProcessTextInfo(CollectibleObject collObj)
         continue;
       var info = new ProcessTextInfo(collectible);
       info.Initialize(new JsonObject(new JObject()));
-      collectible.CollectibleBehaviors = [info, .. collectible.CollectibleBehaviors];
+      collectible.CollectibleBehaviors =
+      [
+        info,
+        .. collectible.CollectibleBehaviors,
+      ];
       attached++;
     }
     return attached;
