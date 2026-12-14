@@ -353,6 +353,9 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
 
   #region HUD
 
+  private static string FlowLine(string medium, string temperature) =>
+    Lang.Get("exlib:pipe-info-medium", medium, temperature);
+
   /// <summary>Appends the run's readout. The leaking line shows only while the run has open ends
   /// and holds air to lose, the condition under which <see cref="PipeNetwork"/> sprays leak particles; an empty open
   /// run shows none.</summary>
@@ -366,12 +369,9 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
     if (_openingsCount > 0 && _clientVolume > 0f)
       dsc.AppendLine(Lang.Get("exlib:pipe-info-leaking"));
 
-    // Reports throughput (L/s), not fill level.
     if (IsLiquid) {
       dsc.AppendLine(
-        Lang.Get(
-          "exlib:pipe-info-flow",
-          ExMeasure.FlowRate(_clientFlowRate),
+        FlowLine(
           Lang.Get("exlib:pipe-medium-water"),
           ExMeasure.Temperature(Temperature, "F1")
         )
@@ -386,9 +386,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
     } else if (_clientMaxVolume > 0 && (Medium.Length > 0 || _clientFlowRate > 0)) {
       // Gated on flow rate as well as the medium label.
       dsc.AppendLine(
-        Lang.Get(
-          "exlib:pipe-info-flow",
-          ExMeasure.FlowRate(_clientFlowRate),
+        FlowLine(
           Lang.Get(
             Medium.Length > 0
               ? "exlib:pipe-medium-" + Medium.ToLowerInvariant()
