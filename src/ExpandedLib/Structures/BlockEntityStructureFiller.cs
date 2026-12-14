@@ -50,7 +50,7 @@ public class BlockEntityStructureFiller : BlockEntity {
   // The declaration set _hosted was built from; guards against rebuilding on an unchanged declaration.
   private FillerBehavior[]? _appliedSpecs;
 
-  // The most recent save/sync tree, kept so a hosted behaviour created late can still read it.
+  // The most recent sync tree on the client, the load tree on the server until the hosted behaviours read it.
   private ITreeAttribute? _savedTree;
 
   private static JsonObject EmptyProps => new(new JObject());
@@ -129,10 +129,13 @@ public class BlockEntityStructureFiller : BlockEntity {
       Behaviors.Add(beh);
       _hosted.Add(beh);
       beh.Initialize(Api, spec.Properties ?? EmptyProps);
-      // Client only: replays the loaded tree since the behaviour was created too late for FromTreeAttributes.
-      if (Api.Side == EnumAppSide.Client && _savedTree != null)
+      // Replays the loaded tree since the behaviour was created too late for FromTreeAttributes.
+      if (_savedTree != null)
         beh.FromTreeAttributes(_savedTree, Api.World);
     }
+    // The server reads its tree once, at load; a declaration made later starts empty.
+    if (Api.Side == EnumAppSide.Server)
+      _savedTree = null;
   }
 
   public override void ToTreeAttributes(ITreeAttribute tree) {
