@@ -294,7 +294,10 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     if (Api is ICoreClientAPI capi) {
       MarkDirty(true);
       RebuildRenderer(capi);
-      UpdateFeedRenderer();
+      if (FillingShapeRef == _feedShapeRef)
+        UpdateFeedRenderer();
+      else
+        RebuildFeedRenderer(capi);
     }
   }
 
@@ -777,6 +780,44 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   protected internal virtual IReadOnlyList<Cuboidf> FeedSurfacesOf(int face) =>
     face == 0 ? FeedSurfaces : [];
 
+  /// <summary>The boxes of the top-level elements of the filling shape drawn now whose names start with <paramref name="prefix"/>, in voxels of the shape's frame facing north.</summary>
+  /// <param name="prefix">Start of the element names to take.</param>
+  /// <param name="except">Start of element names to leave out of those <paramref name="prefix"/> matches; null leaves none out.</param>
+  /// <returns>One box per element in the shape's order; empty when no filling is drawn, its shape is missing, or no element matches.</returns>
+  protected internal IReadOnlyList<Cuboidf> FillingBoxes(
+    string prefix,
+    string? except = null
+  ) {
+    if (FillingShapeRef is not { } shapeRef)
+      return [];
+    var loc = new AssetLocation(shapeRef);
+    if (
+      ExMeshCache.LoadShape(
+        Api,
+        new AssetLocation(loc.Domain, "shapes/" + loc.Path + ".json")
+      )
+      is not { Elements: { } elements }
+    )
+      return [];
+    return
+    [
+      .. elements
+        .Where(e =>
+          e.Name is { } name
+          && name.StartsWith(prefix)
+          && (except is null || !name.StartsWith(except))
+        )
+        .Select(e => new Cuboidf(
+          (float)e.From[0],
+          (float)e.From[1],
+          (float)e.From[2],
+          (float)e.To[0],
+          (float)e.To[1],
+          (float)e.To[2]
+        )),
+    ];
+  }
+
   private bool RunnerBoxDrawn(int face) =>
     RunnerBoxPrefix(face) is null || (_joinedFaces & (1 << face)) != 0;
 
@@ -831,8 +872,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     _feedRenderers.Clear();
   }
 
+  private string? _feedShapeRef;
+
   private void RebuildFeedRenderer(ICoreClientAPI capi) {
     DisposeFeedRenderers();
+    _feedShapeRef = FillingShapeRef;
     for (int face = 0; face < Math.Max(1, LaunderFaces.Count); face++)
       foreach (Cuboidf surface in FeedSurfacesOf(face)) {
         MoltenSurfaceRenderer renderer = BuildFeedRenderer(
