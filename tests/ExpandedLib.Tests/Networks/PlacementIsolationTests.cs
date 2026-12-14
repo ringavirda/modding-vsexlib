@@ -107,4 +107,54 @@ public class PlacementIsolationTests {
     Assert.Equal(2, Math.Max(readers[0].Seen, readers[1].Seen));
     Assert.Empty((ICollection)Store.GetValue(null)!);
   }
+
+  private sealed class RefusingPlacement(Block block) : BlockBehavior(block) {
+    public override bool CanPlaceBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel,
+      ref EnumHandling handling,
+      ref string failureCode
+    ) {
+      handling = EnumHandling.PreventDefault;
+      failureCode = "footprintblocked";
+      return false;
+    }
+  }
+
+  // Fails when the variant branch skips CanPlaceBlock: a node whose footprint is taken is laid anyway.
+  [Fact]
+  public void A_node_whose_footprint_is_taken_is_not_placed() {
+    var w = new TestWorld();
+    w.RegisterNetwork("iso", sys => new IsoNetwork(sys));
+    TestNetworkBlock[] family = TestNetworkBlock.Family(
+      "iso",
+      "test:iso",
+      "Axis",
+      ["ns", "we", "ud"],
+      900
+    );
+    foreach (TestNetworkBlock b in family) {
+      var refuse = new RefusingPlacement(b);
+      b.BlockBehaviors = [.. b.BlockBehaviors, refuse];
+      b.CollectibleBehaviors = [.. b.CollectibleBehaviors, refuse];
+      w.Register(b);
+    }
+    int before = w.World.BlockAccessor.GetBlockId(At);
+
+    string code = "";
+    bool placed = family[1]
+      .TryPlaceBlock(
+        w.World,
+        null!,
+        new ItemStack(family[1]),
+        new BlockSelection { Position = At.Copy(), Face = BlockFacing.EAST },
+        ref code
+      );
+
+    Assert.False(placed);
+    Assert.Equal("footprintblocked", code);
+    Assert.Equal(before, w.World.BlockAccessor.GetBlockId(At));
+    Assert.Empty((ICollection)Store.GetValue(null)!);
+  }
 }
