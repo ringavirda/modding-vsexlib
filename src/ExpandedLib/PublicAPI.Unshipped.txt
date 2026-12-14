@@ -869,6 +869,7 @@ virtual ExpandedLib.Networks.BlockNetworkNode.ShapeConnectorAt(Vintagestory.API.
 virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.FastForwardMode.get -> ExpandedLib.FastForwarding.FastForwardMode
 virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.GameStepHours.get -> double
 virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.MaxGameHoursPerTick.get -> double
+virtual ExpandedLib.Structures.BlockEntityMultiblockStructure.UnfinishedReason(Vintagestory.API.MathTools.BlockPos! at) -> string?
 virtual ExpandedLib.Structures.BlockFilledMegastructure.PlacedBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> Vintagestory.API.Common.Block?
 virtual ExpandedLib.Structures.BlockFilledMegastructure.PreviewsPlacedShape.get -> bool
 ExpandedLib.Structures.BlockFilledMegastructure.HasRoomAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
