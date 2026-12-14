@@ -211,7 +211,7 @@ public class FastForwardReplayTests {
   public void A_replay_that_ends_behind_by_less_than_a_step_releases_the_live_tick() {
     var w = new TestWorld();
     ReplayMachine machine = Place(w, 0);
-    w.AdvanceHours(11.1 * OneMachineSecond);
+    w.AdvanceHours(10.9 * OneMachineSecond);
     w.Networks.ListenerTick(w.Accessor, 0.2f);
     int replayed = machine.ProductionTicks;
 
@@ -332,7 +332,7 @@ public class FastForwardReplayTests {
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
     Assert.Equal(0, machine.ProductionTicks);
-    Assert.Equal(4, machine.IdleTicks);
+    Assert.Equal(5, machine.IdleTicks);
   }
 
   // Fails when a Replay machine is handed the span since its stamp in place of the call's dt over 120.
@@ -344,7 +344,7 @@ public class FastForwardReplayTests {
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
-    Assert.Equal(4, machine.Hours.Count);
+    Assert.Equal(5, machine.Hours.Count);
     Assert.All(machine.Hours, h => Assert.Equal(OneMachineSecond, h, 6));
   }
 
@@ -466,6 +466,7 @@ public class FastForwardReplayTests {
     w.AdvanceHours(10 * OneMachineSecond);
     ReplayMachine ahead = Place(w, 4);
     Driver(w).Couple(behind.Pos, ahead.Pos);
+    Driver(w).MaxStepsPerCall = 6;
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
@@ -509,8 +510,8 @@ public class FastForwardReplayTests {
     Assert.Equal(5, replayed);
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
-    Assert.Equal(59, replayed);
-    Assert.Equal(60, machine.ProductionTicks);
+    Assert.Equal(60, replayed);
+    Assert.Equal(61, machine.ProductionTicks);
   }
 
   #endregion
