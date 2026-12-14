@@ -11,6 +11,10 @@ namespace ExpandedLib.Structures;
 /// <see cref="CellReach"/> from the free cell. A structure is indexed when its principal or one of its
 /// fillers is placed or loads, on either side; an entry left by a structure that is gone answers nothing,
 /// since the carrying cell is read again at use. <see cref="OwnersOf"/> is safe from any thread.</summary>
+/// <remarks>What a structure gives at runtime is indexed when it changes, by a call: <see cref="Refresh"/> from
+/// the block entity that gives it, or <see cref="Track"/> for a structure whose generated tables or
+/// <see cref="IControlBoxSource"/> reach. A walk then reads only the reached cell's owners, never every
+/// source.</remarks>
 public static class FreeCellReach {
   private static readonly object Gate = new();
 
@@ -20,17 +24,25 @@ public static class FreeCellReach {
     (int X, int Y, int Z)[]
   > OwnersByCell = new();
 
-  // Per indexed principal, the block id and angle it was indexed at and its reach pairs.
+  // Per indexed principal, the block id and angle it was indexed at, whether its own selection boxes are
+  // scanned for overhang, and its reach pairs.
   private static readonly Dictionary<
     (int X, int Y, int Z),
-    (int BlockId, int Angle, (BlockPos Owner, BlockPos Reached)[] Pairs)
+    (
+      int BlockId,
+      int Angle,
+      bool Scanned,
+      (BlockPos Owner, BlockPos Reached)[] Pairs
+    )
   > Indexed = new();
 
   private static int _cells;
 
   /// <summary>Indexes the reaches of the structure whose principal stands at <paramref name="principal"/>,
-  /// replacing what was indexed for that position under another block or angle. Does nothing when the block
-  /// there is air, not loaded or carries no reach, or was already indexed as it stands.</summary>
+  /// replacing what was indexed for that position under another block or angle: its generated
+  /// <see cref="CellBoxes.Reaches"/> and the pieces its entity's <see cref="IControlBoxSource"/> boxes leave
+  /// over a cell the structure does not hold. Does nothing when the block there is air, not loaded or reaches
+  /// nowhere, or was already indexed as it stands.</summary>
   /// <param name="accessor">Reads the block at <paramref name="principal"/>.</param>
   /// <param name="principal">The principal's position, dimension included.</param>
   /// <exception cref="System.ArgumentNullException"><paramref name="accessor"/> or
@@ -38,29 +50,74 @@ public static class FreeCellReach {
   public static void Track(IBlockAccessor accessor, BlockPos principal) {
     System.ArgumentNullException.ThrowIfNull(accessor);
     System.ArgumentNullException.ThrowIfNull(principal);
+    Index(accessor, principal, false);
+  }
+
+  /// <summary>As <see cref="Track"/> without the already-indexed check, and each of the block's own selection
+  /// boxes that reaches past its cell faces is served in the cells it covers, split at the faces, answering as
+  /// the block at <paramref name="principal"/> with the box's own index and id. A block entity calls it on load
+  /// and each time a box it gives is added, removed or moved, on both sides. Collision is not
+  /// extended.</summary>
+  /// <param name="accessor">Reads the block at <paramref name="principal"/>.</param>
+  /// <param name="principal">The block's position, dimension included.</param>
+  /// <exception cref="System.ArgumentNullException"><paramref name="accessor"/> or
+  /// <paramref name="principal"/> is null.</exception>
+  public static void Refresh(IBlockAccessor accessor, BlockPos principal) {
+    System.ArgumentNullException.ThrowIfNull(accessor);
+    System.ArgumentNullException.ThrowIfNull(principal);
+    Index(accessor, principal, true);
+  }
+
+  private static void Index(
+    IBlockAccessor accessor,
+    BlockPos principal,
+    bool refresh
+  ) {
     Block? block = accessor.GetBlock(principal);
-    if (block == null || block.Id == 0 || !ControlBoxes.HasReaches(block))
+    if (block == null || block.Id == 0)
       return;
-    int angle = block is IFillerHost host ? host.StructureAngle : 0;
+    BlockEntity? entity = accessor.GetBlockEntity(principal);
     (int X, int Y, int Z) key = Key(principal);
+    bool scan = refresh;
     lock (Gate)
-      if (
-        Indexed.TryGetValue(key, out var was)
-        && was.BlockId == block.Id
-        && was.Angle == angle
-      )
-        return;
-    (BlockPos Owner, BlockPos Reached)[] pairs =
+      if (Indexed.TryGetValue(key, out var was)) {
+        scan |= was.Scanned;
+        if (!refresh && was.BlockId == block.Id && was.Angle == AngleOf(block))
+          return;
+      }
+    if (
+      !scan
+      && !ControlBoxes.HasReaches(block)
+      && !ControlBoxes.HasExtras(entity)
+    )
+      return;
+    int angle = AngleOf(block);
+    List<(BlockPos Owner, BlockPos Reached)> found =
     [
       .. ControlBoxes.ReachesOf(block, principal),
+      .. ControlBoxes.ExtraReachesOf(block, entity, principal),
     ];
+    if (scan)
+      foreach (
+        Cuboidf box in block.GetSelectionBoxes(accessor, principal) ?? []
+      )
+        if (!ControlBoxes.IsReach(box))
+          foreach (Vec3i cell in ControlBoxes.CellsOf(box))
+            if (cell.X != 0 || cell.Y != 0 || cell.Z != 0)
+              found.Add(
+                (principal.Copy(), principal.AddCopy(cell.X, cell.Y, cell.Z))
+              );
+    (BlockPos Owner, BlockPos Reached)[] pairs = [.. found];
     lock (Gate) {
       Release(key);
-      Indexed[key] = (block.Id, angle, pairs);
+      Indexed[key] = (block.Id, angle, scan, pairs);
       foreach ((BlockPos owner, BlockPos reached) in pairs)
         AddOwner(Key(reached), Key(owner));
     }
   }
+
+  private static int AngleOf(Block block) =>
+    block is IFillerHost host ? host.StructureAngle : 0;
 
   /// <summary>Drops what was indexed for the structure at <paramref name="principal"/>. Does nothing for a
   /// position that indexed none.</summary>
