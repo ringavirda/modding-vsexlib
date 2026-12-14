@@ -115,6 +115,48 @@ public class ExRecipeCostsTests {
   }
 
   [Fact]
+  public void A_scaled_profile_rounds_a_half_up() {
+    var cat = new Dictionary<string, RecipeCostEntry> {
+      ["x"] = new() {
+        Type = "grid",
+        Match = "m:x",
+        Profiles = new() { ["normal"] = Grid(("a", 5), ("b", 7), ("c", 9)) },
+      },
+    };
+
+    ExRecipeCosts.EnsureScaledLevel(cat, "cheap", 0.5);
+
+    var cheap = cat["x"].Profiles["cheap"].Ingredients!;
+    Assert.Equal(3, cheap["a"]);
+    Assert.Equal(4, cheap["b"]);
+    Assert.Equal(5, cheap["c"]);
+  }
+
+  [Fact]
+  public void A_scaled_profile_copies_a_rejected_code_at_its_normal_count_but_scales_returned_stacks() {
+    var normal = Grid(("part", 5), ("plate", 5));
+    normal.ReturnedStacks = new() { ["part"] = 3, ["plate"] = 3 };
+    normal.Stages = new() { ["0"] = new() { ["part"] = 5, ["plate"] = 5 } };
+    var cat = new Dictionary<string, RecipeCostEntry> {
+      ["x"] = new() {
+        Type = "grid",
+        Match = "m:x",
+        Profiles = new() { ["normal"] = normal },
+      },
+    };
+
+    ExRecipeCosts.EnsureScaledLevel(cat, "cheap", 0.5, key => key != "part");
+
+    var cheap = cat["x"].Profiles["cheap"];
+    Assert.Equal(5, cheap.Ingredients!["part"]);
+    Assert.Equal(3, cheap.Ingredients["plate"]);
+    Assert.Equal(2, cheap.ReturnedStacks!["part"]);
+    Assert.Equal(2, cheap.ReturnedStacks["plate"]);
+    Assert.Equal(5, cheap.Stages!["0"]["part"]);
+    Assert.Equal(3, cheap.Stages["0"]["plate"]);
+  }
+
+  [Fact]
   public void A_scaled_profile_never_overwrites_filled_costs() {
     var cat = new Dictionary<string, RecipeCostEntry> {
       ["x"] = new() {
@@ -298,6 +340,33 @@ public class ExRecipeCostsTests {
     var stages = cat["watt-rcc"].Profiles["normal"].Stages!;
     Assert.Equal(4, stages["0"]["plate"]);
     Assert.Equal(2, stages["1"]["plate"]);
+  }
+
+  [Fact]
+  public void Normal_is_extracted_from_every_block_an_rcc_row_matches() {
+    var world = new TestWorld();
+    var brick = new JObject {
+      ["stages"] = new JArray { Stage("brick", 4) },
+    };
+    var plank = new JObject {
+      ["stages"] = new JArray { Stage("plank", 8) },
+    };
+    world.World.Blocks.Returns(
+      new List<Block> {
+        RccBlock("iiex:floor-brick-n", brick),
+        RccBlock("iiex:floor-plank-n", plank),
+      }
+    );
+
+    var cat = new Dictionary<string, RecipeCostEntry> {
+      ["floor-rcc"] = new() { Type = "rcc", Match = "iiex:floor-*" },
+    };
+
+    ExRecipeCosts.EnsureNormalExtracted(world.Api, cat);
+
+    var stage = cat["floor-rcc"].Profiles["normal"].Stages!["0"];
+    Assert.Equal(4, stage["brick"]);
+    Assert.Equal(8, stage["plank"]);
   }
 
   #endregion
