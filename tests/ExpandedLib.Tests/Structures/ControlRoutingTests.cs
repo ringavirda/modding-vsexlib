@@ -312,6 +312,31 @@ public class ControlRoutingTests
     Assert.Null(scene.Principal.StartSelection);
   }
 
+  // Fails when the AttachesHeldBlock ask is skipped: a face the cell does not attach swallows the brick.
+  [Fact]
+  public void Filler_LetsThroughABlockThePrincipalAttaches()
+  {
+    using var scene = new Scene(attaches: true);
+    scene.FillerEntity.AttachFaces = "";
+    scene.Player.Hold(scene.Brick);
+
+    bool handled = scene.Start(null, BlockFacing.UP);
+
+    Assert.False(handled);
+    Assert.Null(scene.Principal.StartSelection);
+  }
+
+  // Fails when the face is not passed to AttachesHeldBlock: the principal's answer for the up face carries to every face.
+  [Fact]
+  public void Filler_SwallowsAFaceThePrincipalDoesNotAttach()
+  {
+    using var scene = new Scene(attaches: true);
+    scene.FillerEntity.AttachFaces = "";
+    scene.Player.Hold(scene.Brick);
+
+    Assert.True(scene.Start(null, BlockFacing.NORTH));
+  }
+
   #endregion
 
   #region Fixture
@@ -335,7 +360,7 @@ public class ControlRoutingTests
       TestBlocks.Configure(new Block(), "test:brick", 51)
     );
 
-    public Scene(bool withBody = true, bool takes = false)
+    public Scene(bool withBody = true, bool takes = false, bool attaches = false)
     {
       var router = new ControlRouter()
         .On("anvil", held => held == null, c => Ran(c, "anvil"))
@@ -347,7 +372,9 @@ public class ControlRoutingTests
       if (withBody)
         router.OnBody(c => Ran(c, "body"));
       PrincipalBlock = TestBlocks.Configure(
-        takes ? new TakingBlock(router) : new RoutedBlock(router),
+        takes ? new TakingBlock(router)
+        : attaches ? new AttachingBlock(router)
+        : new RoutedBlock(router),
         "test:routed",
         50
       );
@@ -464,6 +491,19 @@ public class ControlRoutingTests
       IPlayer byPlayer,
       BlockPos clickedCell
     ) => true;
+  }
+
+  private sealed class AttachingBlock(ControlRouter router)
+    : RoutedBlock(router),
+      IFillerInteractionTarget
+  {
+    public bool AttachesHeldBlock(
+      IWorldAccessor world,
+      Block held,
+      BlockPos principal,
+      BlockPos clickedCell,
+      BlockFacing face
+    ) => held.Code.Path == "brick" && face == BlockFacing.UP;
   }
 
   private sealed class RoutedPrincipal : BlockEntity, IControlStates
