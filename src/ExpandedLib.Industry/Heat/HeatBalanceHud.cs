@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using ExpandedLib.Blocks;
 using Vintagestory.API.Config;
 
 namespace ExpandedLib.Industry.Heat;
@@ -38,39 +39,57 @@ public static class HeatBalanceHud {
     float thresholdTemp,
     in HeatBalanceLedgerKeys keys,
     Func<float, string> temp
+  ) => AppendLedger(null, sb, hb, internalTemp, thresholdTemp, keys, temp);
+
+  /// <summary>Appends the shared ledger lines to <paramref name="sb"/> as
+  /// <see cref="AppendLedger(StringBuilder, in HeatBalance, float, float, in HeatBalanceLedgerKeys, Func{float, string})"/>
+  /// does, leaving out each line whose key <paramref name="block"/>'s <c>infoLines</c> do not declare.</summary>
+  /// <param name="block">The block whose entity writes the info; null writes every line.</param>
+  /// <param name="temp">Formats a temperature for display.</param>
+  /// <param name="thresholdTemp">Temperature the machine must hold to keep working.</param>
+  public static void AppendLedger(
+    Vintagestory.API.Common.Block? block,
+    StringBuilder sb,
+    in HeatBalance hb,
+    float internalTemp,
+    float thresholdTemp,
+    in HeatBalanceLedgerKeys keys,
+    Func<float, string> temp
   ) {
-    sb.AppendLine(Lang.Get(keys.Temp, temp(internalTemp)));
+    bool Writes(string key) => block is null || InfoLines.Writes(block, key);
 
-    sb.AppendLine(
-      Lang.Get(
-        internalTemp >= thresholdTemp ? keys.HeatOk : keys.HeatStall,
-        temp(thresholdTemp)
-      )
-    );
+    if (Writes(keys.Temp))
+      sb.AppendLine(Lang.Get(keys.Temp, temp(internalTemp)));
 
-    sb.AppendLine(
-      Lang.Get(
-        keys.HeatIn,
-        temp(hb.TIn),
-        (int)Math.Round(hb.FuelFrac * 100f),
-        temp(hb.PreheatGain)
-      )
-    );
+    string heat = internalTemp >= thresholdTemp ? keys.HeatOk : keys.HeatStall;
+    if (Writes(heat))
+      sb.AppendLine(Lang.Get(heat, temp(thresholdTemp)));
 
-    sb.AppendLine(
-      Lang.Get(
-        keys.HeatLoss,
-        temp(hb.TLoss),
-        temp(hb.ChargeLoss),
-        temp(hb.AmbientLoss)
-      )
-    );
+    if (Writes(keys.HeatIn))
+      sb.AppendLine(
+        Lang.Get(
+          keys.HeatIn,
+          temp(hb.TIn),
+          (int)Math.Round(hb.FuelFrac * 100f),
+          temp(hb.PreheatGain)
+        )
+      );
+
+    if (Writes(keys.HeatLoss))
+      sb.AppendLine(
+        Lang.Get(
+          keys.HeatLoss,
+          temp(hb.TLoss),
+          temp(hb.ChargeLoss),
+          temp(hb.AmbientLoss)
+        )
+      );
 
     string blastKey =
       !hb.BlastSupplied ? keys.BlastNone
       : hb.IsHotBlast ? keys.BlastHot
       : keys.BlastCold;
-    if (blastKey.Length > 0)
+    if (blastKey.Length > 0 && Writes(blastKey))
       sb.AppendLine(Lang.Get(blastKey, temp(hb.BlastTemp)));
   }
 }
