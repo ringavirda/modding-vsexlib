@@ -51,7 +51,10 @@ public static class WorkProgress {
     out string step
   ) {
     kindCode = step = "";
-    if (route is null || !route.StartsWith(MachinePrefix, System.StringComparison.Ordinal))
+    if (
+      route is null
+      || !route.StartsWith(MachinePrefix, System.StringComparison.Ordinal)
+    )
       return false;
     string rest = route[MachinePrefix.Length..];
     int cut = rest.LastIndexOf(':');
