@@ -1,0 +1,49 @@
+{
+  "setup": "parity-text-help",
+  "description": "A completed burdenmaker offers its gate the one help row, read by key: the same rows in the harness and the live runner.",
+  "mods": [
+    "burdenmaker"
+  ],
+  "layout": {
+    "legend": {
+      "B": {
+        "id": "bm",
+        "code": "burdenmaker:burdenmaker-red-n",
+        "complete": "all"
+      },
+      "c": {
+        "cells": "bm"
+      }
+    },
+    "layers": {
+      "2": [
+        "ccc",
+        "..."
+      ],
+      "1": [
+        "ccc",
+        "cBc"
+      ]
+    },
+    "origin": [
+      0,
+      -1
+    ]
+  },
+  "steps": [
+    {
+      "expect": {
+        "at": {
+          "of": "bm"
+        },
+        "help": [
+          {
+            "lang": "burdenmaker:burdenmaker-help-gate"
+          }
+        ]
+      }
+    }
+  ],
+  "seconds": 6,
+  "record": {}
+}
