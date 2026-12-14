@@ -53,6 +53,9 @@ see the git history.
 
 ### Fixed
 
+- **A filler port no longer seeds a mechanical network** (ExpandedLib.Industry): `BEBehaviorMPFillerPort` declares no discovery face and couples by `tryConnect` on its face, so axles laid after it take their direction from the source, as beside a vanilla consumer. `AxisSigns` reads a port's `PortFacing` for its face.
+- **A pipe's flow change no longer redraws its chunk** (ExpandedLib.Industry): `BlockEntityPipe.OnNetworkUpdate` syncs with `MarkDirty()`; the client still redraws on a cap change.
+- **`DrawnCell` fails on an undeclared texture key** (ExpandedLib.Testing): a draw asking a block or item that declares textures for a key it does not declare throws, as the game draws that face white.
 - **A machine tool's tool and chips slots sync** to the client when they change, as its work slot does.
 - **A machine tool piece no longer blanks its chunk** (ExpandedLib.Industry): the mounted piece's item mesh is built through `ExChunkMesh.OfItem`, on the block atlas.
 - **The test draw layer requeues a chunk like the engine** (ExpandedLib.Testing): `DrawnCell` and the client twin throw `RetryTesselationException` for a pooled mesh with a face off the block atlas, and an item's own textures answer on a stand-in item atlas.
