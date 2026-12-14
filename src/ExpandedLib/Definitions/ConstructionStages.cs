@@ -13,6 +13,7 @@ public sealed class ConstructionStages {
   private float? _brokenDropsRatio;
   private string[]? _brokenDropsLost;
   private bool? _gatesProduction;
+  private JObject? _paidTextures;
 
   /// <summary>Appends one build stage configured through <paramref name="configure"/>. Stage order
   /// is the build order.</summary>
@@ -21,12 +22,17 @@ public sealed class ConstructionStages {
   /// <see cref="ConstructionStage.RequireMetalNails"/> take the metal an earlier paid stage stored,
   /// so the first paid stage asking for metal picks the construction's one metal.</remarks>
   public ConstructionStages Stage(Action<ConstructionStage> configure) {
-    var stage = new ConstructionStage(_stages.Count == 0 ? [] : [.. _stored]);
+    var stage = new ConstructionStage(
+      _stages.Count == 0 ? [] : [.. _stored],
+      _stages.Count
+    );
     configure(stage);
     JObject built = stage.Build();
     if (_stages.Count > 0 && built["requireStacks"] is JArray required)
       foreach (JToken ingredient in required)
-        if ((string?)ingredient["storeWildCard"] is { } key)
+        if (
+          (string?)(ingredient["storeAs"] ?? ingredient["storeWildCard"]) is { } key
+        )
           _stored.Add(key);
     _stages.Add(built);
     return this;
@@ -55,6 +61,19 @@ public sealed class ConstructionStages {
     return this;
   }
 
+  /// <summary>Binds <paramref name="textureCode"/>, a code the block's shape draws, to
+  /// <paramref name="texture"/>, the name of another texture of the block with <c>{key}</c>
+  /// placeholders filled from the variants the stages stored (<c>storeWildCard</c>): the bound faces
+  /// draw in the variant the player paid. Writes the top-level <c>paidTextures</c>.</summary>
+  /// <remarks>A filled name the block does not list as a texture, or a key not stored yet, draws the
+  /// code's own texture. A second call with the same code replaces the first.</remarks>
+  /// <param name="textureCode">The texture code the shape's faces use, such as <c>common</c>.</param>
+  /// <param name="texture">The block texture to draw, such as <c>common-{brick}</c>.</param>
+  public ConstructionStages PaidTexture(string textureCode, string texture) {
+    (_paidTextures ??= new JObject())[textureCode] = texture;
+    return this;
+  }
+
   internal JObject Build() {
     var properties = new JObject { ["stages"] = _stages };
     if (_brokenDropsRatio.HasValue)
@@ -63,6 +82,8 @@ public sealed class ConstructionStages {
       properties["brokenDropsLost"] = new JArray(_brokenDropsLost);
     if (_gatesProduction.HasValue)
       properties["gatesProduction"] = _gatesProduction.Value;
+    if (_paidTextures != null)
+      properties["paidTextures"] = _paidTextures;
     return properties;
   }
 }
@@ -74,14 +95,21 @@ public sealed class ConstructionStage {
   private readonly IReadOnlyCollection<string> _stored;
   private JArray? _requireStacks;
   private JArray? _returnStacks;
+  private readonly int? _index;
 
   /// <summary>A stage that follows no paid stage storing a key.</summary>
   public ConstructionStage()
     : this([]) { }
 
-  // stored: the storeWildCard keys earlier paid stages of the construction store.
-  internal ConstructionStage(IReadOnlyCollection<string> stored) =>
+  // stored: the keys (storeAs, else storeWildCard) earlier paid stages of the construction store.
+  // index: the stage's place in its construction, named by an error; null for a stage built alone.
+  internal ConstructionStage(
+    IReadOnlyCollection<string> stored,
+    int? index = null
+  ) {
     _stored = stored;
+    _index = index;
+  }
 
   /// <summary>The shape elements this stage reveals. Sets <c>addElements</c>.</summary>
   public ConstructionStage AddElements(params string[] elements) {
@@ -123,41 +151,30 @@ public sealed class ConstructionStage {
     return this;
   }
 
-  /// <summary>Makes this stage a tool stage: the player holds <paramref name="tool"/> in the main hand
-  /// and right-click, and the stage is built at the last of <paramref name="hits"/> swings, which take
-  /// the materials; each step wears its tool at its last swing. The first call sets <c>tool</c>,
-  /// <c>hits</c>, <c>animation</c> and <c>sound</c>; each later call appends a step to <c>steps</c>,
-  /// paid after the earlier ones, so the stage is built at the last swing of the last call.</summary>
+  /// <summary>Makes this stage a tool stage: a click with <paramref name="tool"/> in the main hand pays
+  /// it, takes the materials and wears the tool once. Sets <c>tool</c>, <c>offHandTool</c> and
+  /// <c>sound</c>.</summary>
   /// <param name="tool">Item code the main-hand stack must match, wildcards allowed.</param>
-  /// <param name="hits">Finished swings the stage takes, 1 or more.</param>
-  /// <param name="animation">Entity animation code played at each swing; null for the tool's default.</param>
-  /// <param name="sound">Asset path of the sound played at each strike; null for the tool's default.</param>
-  /// <exception cref="ArgumentOutOfRangeException"><paramref name="hits"/> is below 1.</exception>
+  /// <param name="offHand">Item code the off-hand stack must match, wildcards allowed; null for the
+  /// default, any hammer when <paramref name="tool"/> is a chisel and nothing otherwise.</param>
+  /// <param name="sound">Asset path of the sound played when the stage is paid; null for the tool's
+  /// default.</param>
+  /// <exception cref="InvalidOperationException">The stage already names a tool.</exception>
   public ConstructionStage Tool(
     string tool,
-    int hits = ExConstructionStage.DefaultHits,
-    string? animation = null,
+    string? offHand = null,
     string? sound = null
   ) {
-    if (hits < 1)
-      throw new ArgumentOutOfRangeException(
-        nameof(hits),
-        hits,
-        "A tool stage takes at least one hit."
+    if (_stage["tool"] != null)
+      throw new InvalidOperationException(
+        $"{(_index is { } at ? $"Stage {at}" : "A stage")} names one tool; "
+          + $"'{(string?)_stage["tool"]}' is set and '{tool}' follows."
       );
-    var step = new JObject { ["tool"] = tool, ["hits"] = hits };
-    if (animation != null)
-      step["animation"] = animation;
+    _stage["tool"] = tool;
+    if (offHand != null)
+      _stage["offHandTool"] = offHand;
     if (sound != null)
-      step["sound"] = sound;
-    if (_stage["tool"] == null) {
-      foreach (JProperty property in step.Properties())
-        _stage[property.Name] = property.Value;
-    } else {
-      if (_stage["steps"] is not JArray steps)
-        _stage["steps"] = steps = new JArray();
-      steps.Add(step);
-    }
+      _stage["sound"] = sound;
     return this;
   }
 
@@ -166,10 +183,27 @@ public sealed class ConstructionStage {
   public ConstructionStage Require(
     string code,
     int quantity,
+    string? name,
+    string type,
+    string? storeWildCard,
+    string[]? allowedVariants
+  ) =>
+    Require(code, quantity, name, type, storeWildCard, allowedVariants, null);
+
+  /// <summary>Requires <paramref name="quantity"/> of an ingredient to advance this stage.
+  /// Accumulates across calls.</summary>
+  /// <param name="storeAs">The key the variant read from the paid stack's
+  /// <paramref name="storeWildCard"/> group is stored under for later <c>{key}</c> stages and
+  /// drops. Needed when that group and the key differ, as when a block's own variant group has the
+  /// paid item's group name; null stores it under <paramref name="storeWildCard"/>.</param>
+  public ConstructionStage Require(
+    string code,
+    int quantity,
     string? name = null,
     string type = "item",
     string? storeWildCard = null,
-    string[]? allowedVariants = null
+    string[]? allowedVariants = null,
+    string? storeAs = null
   ) {
     var ingredient = new JObject {
       ["type"] = type,
@@ -182,6 +216,8 @@ public sealed class ConstructionStage {
       ingredient["allowedVariants"] = new JArray(allowedVariants);
     if (storeWildCard != null)
       ingredient["storeWildCard"] = storeWildCard;
+    if (storeAs != null)
+      ingredient["storeAs"] = storeAs;
 
     _requireStacks ??= new JArray();
     _requireStacks.Add(ingredient);
