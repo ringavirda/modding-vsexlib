@@ -47,15 +47,29 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     IPlayer player,
     BlockSelection selection
   ) {
+    var (clear, refuse, _) = Evaluate(world, held, player, selection);
+    return (clear, refuse);
+  }
+
+  private static (
+    IReadOnlyList<BlockPos> Clear,
+    IReadOnlyList<BlockPos> Refuse,
+    string? Reason
+  ) Evaluate(
+    IWorldAccessor world,
+    Block held,
+    IPlayer player,
+    BlockSelection selection
+  ) {
     List<BlockPos> clear = [];
     List<BlockPos> refuse = [];
     if (held is not IMegablockFootprint start)
-      return (clear, refuse);
+      return (clear, refuse, null);
 
     BlockSelection placing = PlacingSelection(world, held, selection);
     Block? placed = start.PlacedBlock(world, player, placing);
     if (placed is not IMegablockFootprint mega)
-      return (clear, refuse);
+      return (clear, refuse, null);
 
     List<FillerCell> cells = mega.ReservedCellsAt(world, placing.Position);
     List<BlockPos> refusing = StructureFillers.Refusing(world, cells);
@@ -76,7 +90,16 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       refuse.AddRange(clear);
       clear.Clear();
     }
-    return (clear, refuse);
+    if (refuse.Count == 0)
+      return (clear, refuse, null);
+    bool taken = refuse.Exists(pos =>
+      world.BlockAccessor.GetBlock(pos) is BlockStructureFiller
+    );
+    return (
+      clear,
+      refuse,
+      taken ? ExlibLang.MegablockRefusedTaken : ExlibLang.MegablockRefusedRoom
+    );
   }
 
   /// <summary>What the footprint of <paramref name="held"/> aimed at <paramref name="selection"/> depends on
@@ -110,7 +133,8 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
   /// <param name="held">The block item held.</param>
   /// <param name="player">The player aiming; the placed variant is chosen for it.</param>
   /// <param name="selection">The block looked at; null when none.</param>
-  /// <returns>The variant placed, the cell it stands in, whether a footprint cell refuses it and its ports; null
+  /// <returns>The variant placed, the cell it stands in, whether a footprint cell refuses it with the lang key of
+  /// the reason (a filler of another structure on a cell, else no room) and its ports; null
   /// when nothing is selected, <paramref name="held"/> is not an <see cref="IMegablockFootprint"/> or it
   /// places no block.</returns>
   internal static ShapeAim? Aim(
@@ -124,11 +148,12 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     BlockSelection placing = PlacingSelection(world, held, selection);
     if (start.PlacedBlock(world, player, placing) is not { } placed)
       return null;
-    bool refused = Footprint(world, held, player, selection).Refuse.Count > 0;
+    var (_, refuse, reason) = Evaluate(world, held, player, selection);
     return new ShapeAim(
       placed,
       placing.Position,
-      refused,
+      refuse.Count > 0,
+      reason,
       Ports(world.BlockAccessor, placed, placing.Position)
     );
   }
@@ -262,10 +287,12 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
 }
 
 /// <summary>What a shape preview draws: the variant placed, the cell it stands in, whether a footprint cell refuses
-/// it, and the ports of the variant with whether each joins.</summary>
+/// it with the lang key that names why (set whenever refused), and the ports of the variant with whether each
+/// joins.</summary>
 internal readonly record struct ShapeAim(
   Block Placed,
   BlockPos Cell,
   bool Refused,
+  string? Reason,
   IReadOnlyList<(BlockFacing Face, bool Joined)> Ports
 );
