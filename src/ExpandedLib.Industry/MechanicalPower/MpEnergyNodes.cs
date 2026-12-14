@@ -119,8 +119,13 @@ public interface IMpEnergyMeshes {
   /// keeps it and marks itself dirty.</summary>
   void SetMeshStrain(BlockFacing face, float strain);
 
+  /// <summary>Torque (N*m) at which the mesh on <paramref name="face"/> strips at once, whatever its strain; zero or
+  /// less to use <see cref="IMpEnergySegment.UltimateNm"/>. 0 by default.</summary>
+  float MeshUltimateNm(BlockFacing face) => 0f;
+
   /// <summary>Called each step while the mesh on <paramref name="face"/> is at strain 1 or its joint carries at least
-  /// <see cref="IMpEnergySegment.UltimateNm"/>, and shaft failure is on; the block entity strips the mesh.</summary>
+  /// its <see cref="MeshUltimateNm"/>, or the segment's <see cref="IMpEnergySegment.UltimateNm"/> when that is 0,
+  /// and shaft failure is on; the block entity strips the mesh.</summary>
   void Strip(BlockFacing face);
 }
 
