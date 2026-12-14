@@ -44,7 +44,12 @@ public static class ExRecipeProfiles {
     bool changed = ExRecipeCosts.Reconcile(live, profile.Defaults());
     changed |= ExRecipeCosts.EnsureNormalExtracted(api, live);
     foreach (var (level, factor) in profile.DerivedLevels)
-      changed |= ExRecipeCosts.EnsureScaledLevel(live, level, factor, profile.Scales);
+      changed |= ExRecipeCosts.EnsureScaledLevel(
+        live,
+        level,
+        factor,
+        profile.Scales
+      );
 
     // The catalogue is server-authoritative; the client never writes it.
     if (changed && api.Side == EnumAppSide.Server)

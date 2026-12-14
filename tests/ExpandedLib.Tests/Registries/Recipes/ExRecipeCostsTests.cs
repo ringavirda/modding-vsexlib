@@ -136,7 +136,9 @@ public class ExRecipeCostsTests {
   public void A_scaled_profile_copies_a_rejected_code_at_its_normal_count_but_scales_returned_stacks() {
     var normal = Grid(("part", 5), ("plate", 5));
     normal.ReturnedStacks = new() { ["part"] = 3, ["plate"] = 3 };
-    normal.Stages = new() { ["0"] = new() { ["part"] = 5, ["plate"] = 5 } };
+    normal.Stages = new() {
+      ["0"] = new() { ["part"] = 5, ["plate"] = 5 },
+    };
     var cat = new Dictionary<string, RecipeCostEntry> {
       ["x"] = new() {
         Type = "grid",
@@ -345,14 +347,11 @@ public class ExRecipeCostsTests {
   [Fact]
   public void Normal_is_extracted_from_every_block_an_rcc_row_matches() {
     var world = new TestWorld();
-    var brick = new JObject {
-      ["stages"] = new JArray { Stage("brick", 4) },
-    };
-    var plank = new JObject {
-      ["stages"] = new JArray { Stage("plank", 8) },
-    };
+    var brick = new JObject { ["stages"] = new JArray { Stage("brick", 4) } };
+    var plank = new JObject { ["stages"] = new JArray { Stage("plank", 8) } };
     world.World.Blocks.Returns(
-      new List<Block> {
+      new List<Block>
+      {
         RccBlock("iiex:floor-brick-n", brick),
         RccBlock("iiex:floor-plank-n", plank),
       }
