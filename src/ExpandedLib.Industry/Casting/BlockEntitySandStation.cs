@@ -1168,7 +1168,10 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   /// <summary>Names the temperature the metal came in at against the pattern's minimum, and a misrun when it came in
   /// below. Nothing before a pour or for a pattern with no minimum.</summary>
   private void AppendPourInfo(StringBuilder dsc) {
-    if (_fillTemperature is not { } poured || Spec is not { MinPourTemp: > 0f } spec)
+    if (
+      _fillTemperature is not { } poured
+      || Spec is not { MinPourTemp: > 0f } spec
+    )
       return;
     dsc.AppendLine(
       Lang.Get(

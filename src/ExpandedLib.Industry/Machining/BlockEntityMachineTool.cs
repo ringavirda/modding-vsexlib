@@ -56,6 +56,7 @@ public abstract class BlockEntityMachineTool
   private bool _running;
   private bool _cutting;
   private bool _driven;
+
   // Speed in rad/s, unsigned, and spare torque in N*m of the drive at the last cut tick; 0 on a still drive.
   private float _driveRadS;
   private float _driveNm;
@@ -1011,11 +1012,19 @@ public abstract class BlockEntityMachineTool
           _running ? "exlib:machine-tool-info-cutting"
           : kind.Feed == MachineFeed.Held ? "exlib:machine-tool-info-held"
           : "exlib:machine-tool-info-stopped"
-        ) + (job.Strokes is null ? "" : job.Teeth is null ? "-strokes" : "-teeth"),
+        )
+          + (
+            job.Strokes is null ? ""
+            : job.Teeth is null ? "-strokes"
+            : "-teeth"
+          ),
         job.Strokes is int strokes
-          ? [
+          ?
+          [
             NameOf("exlib:machine-step-", step.Step),
-            job.Teeth is int teeth ? StrokesDone * teeth / strokes : StrokesDone,
+            job.Teeth is int teeth
+              ? StrokesDone * teeth / strokes
+              : StrokesDone,
             job.Teeth ?? strokes,
           ]
           : [NameOf("exlib:machine-step-", step.Step), (int)(Progress * 100d)]
@@ -1042,7 +1051,9 @@ public abstract class BlockEntityMachineTool
   /// <returns>The line, or null when the drive stood at the last cut tick, the block names no kind, or the block's
   /// <c>infoLines</c> do not declare the line's key.</returns>
   internal string? DriveLine() =>
-    _driven && Kind is not null && InfoLines.Writes(this, ExlibLang.MachineToolInfoDrive)
+    _driven
+    && Kind is not null
+    && InfoLines.Writes(this, ExlibLang.MachineToolInfoDrive)
       ? Lang.Get(
         ExlibLang.MachineToolInfoDrive,
         ExMeasure.Speed(_driveRadS),
