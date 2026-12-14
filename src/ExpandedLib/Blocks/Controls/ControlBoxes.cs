@@ -906,6 +906,24 @@ public static class ControlBoxes {
     return pairs;
   }
 
+  /// <summary>The cells of <paramref name="principal"/> placed at <paramref name="pos"/> that its
+  /// <c>fillerOffsets</c> rows with boxes give, turned to the placed orientation.</summary>
+  /// <returns>New positions in <paramref name="pos"/>'s dimension; empty for a block that is no filler host.</returns>
+  internal static List<BlockPos> RowCellsOf(Block principal, BlockPos pos) {
+    var cells = new List<BlockPos>();
+    if (principal is not IFillerHost host)
+      return cells;
+    int angle = ((host.StructureAngle % 360) + 360) % 360;
+    foreach ((int X, int Y, int Z) north in TableOf(principal, host).North.Keys) {
+      Vec3i turned = ExOrientation.RotateOffset(
+        new Vec3i(north.X, north.Y, north.Z),
+        angle
+      );
+      cells.Add(pos.AddCopy(turned.X, turned.Y, turned.Z));
+    }
+    return cells;
+  }
+
   #endregion
 
   #region Principal cell
