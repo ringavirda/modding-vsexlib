@@ -54,13 +54,15 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
     ExBlockNames.AddVariantQualifier("refractory", "exlib:refractory-");
   }
 
-  /// <summary>Registers the three network types this module ships, each with its defaults.</summary>
+  /// <summary>Registers the three network types this module ships, each with its defaults, and the machining job source of
+  /// the process text.</summary>
   public void Start(ICoreAPI api) {
     InstallMachineSound();
     RegisterNetworkTypes(api.ModLoader.GetModSystem<BlockNetworkModSystem>());
 #if GAME_GE_1_22
     BillSources.Register("exlib:machining", new MachiningBillSource());
 #endif
+    ProcessText.Shared.Register(new MachiningJobTextSource());
   }
 
   /// <summary>Routes the core library's one-shots (a held step's strike, a hand-assembly action, a

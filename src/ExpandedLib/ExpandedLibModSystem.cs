@@ -61,6 +61,13 @@ public class ExpandedLibModSystem : ModSystem {
     );
 #endif
 
+    ProcessText.Shared.Register(new ProcessJobTextSource());
+    ProcessText.Shared.Register(new ConstructionTextSource());
+#if GAME_GE_1_22
+    ProcessText.Shared.Register(new CraftSequenceTextSource());
+    ProcessText.Shared.Register(new RecipeDiagramTextSource());
+#endif
+
     if (api is ICoreServerAPI sapi)
       NoSnowCells.Attach(sapi);
   }
@@ -82,6 +89,9 @@ public class ExpandedLibModSystem : ModSystem {
         Machines.RecipeDiagram.HideStationRecipes(api.World)
       );
 #endif
+    if (ExWorldState.ResetsOnLoad(api))
+      ProcessText.Shared.Build(api.World);
+    ProcessTextInfo.Attach(api, ProcessText.Shared);
     Assembling.CollectibleBehaviorCapHelp.Attach(api);
     ItemViewsPass.Run(api);
   }

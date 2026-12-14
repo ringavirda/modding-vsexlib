@@ -2,14 +2,19 @@
 abstract ExpandedLib.Helpers.StreamRenderer.BindStreamTexture(Vintagestory.API.Client.IRenderAPI! render) -> bool
 abstract ExpandedLib.Helpers.StreamRenderer.ConfigureShader(Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.Client.IRenderAPI! render) -> void
 abstract ExpandedLib.Helpers.StreamRenderer.RenderOrder.get -> double
+const ExpandedLib.Catalogues.ConstructionTextSource.SourceId = "exlib:construction" -> string!
 const ExpandedLib.Catalogues.CraftSequenceLoader.CataloguePath = "config/craftsequences/" -> string!
 const ExpandedLib.Catalogues.CraftSequenceSet.CurrentSchema = 1 -> int
+const ExpandedLib.Catalogues.CraftSequenceTextSource.SourceId = "exlib:craftsequences" -> string!
 const ExpandedLib.Catalogues.CraftStep.DefaultSeconds = 1 -> float
 const ExpandedLib.Catalogues.CraftStep.Vice = "vice" -> string!
 const ExpandedLib.Catalogues.CraftToolDefault.DefaultStrike = 0.3 -> float
 const ExpandedLib.Catalogues.CraftToolDefault.DefaultStroke = 1.05 -> float
 const ExpandedLib.Catalogues.MachineTool.KindedSchema = 2 -> int
 const ExpandedLib.Catalogues.ProcessJobSet.CurrentSchema = 3 -> int
+const ExpandedLib.Catalogues.ProcessJobTextSource.SourceId = "exlib:processjobs" -> string!
+const ExpandedLib.Catalogues.ProcessText.NamedRoutes = 2 -> int
+const ExpandedLib.Catalogues.RecipeDiagramTextSource.SourceId = "exlib:recipediagrams" -> string!
 const ExpandedLib.ExlibLang.BlockhelpCrowbarBreakout = "exlib:blockhelp-crowbar-breakout" -> string!
 const ExpandedLib.ExlibLang.CommandMoltenDenied = "exlib:command-molten-denied" -> string!
 const ExpandedLib.ExlibLang.CommandMoltenDesc = "exlib:command-molten-desc" -> string!
@@ -257,6 +262,10 @@ ExpandedLib.Blocks.ICellCollision
 ExpandedLib.Blocks.ICellCollision.CollisionAt(Vintagestory.API.MathTools.Vec3i! northOffset, int angle) -> Vintagestory.API.MathTools.Cuboidf![]?
 ExpandedLib.Blocks.IControlStates
 ExpandedLib.Blocks.IControlStates.StateOf(string! controlId) -> ExpandedLib.Blocks.ControlState?
+ExpandedLib.Catalogues.ConstructionTextSource
+ExpandedLib.Catalogues.ConstructionTextSource.ConstructionTextSource() -> void
+ExpandedLib.Catalogues.ConstructionTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.ConstructionTextSource.Id.get -> string!
 ExpandedLib.Catalogues.CraftByproduct
 ExpandedLib.Catalogues.CraftByproduct.Code.get -> string!
 ExpandedLib.Catalogues.CraftByproduct.Code.init -> void
@@ -295,6 +304,10 @@ ExpandedLib.Catalogues.CraftSequenceSet.Sequences.get -> ExpandedLib.Catalogues.
 ExpandedLib.Catalogues.CraftSequenceSet.Sequences.init -> void
 ExpandedLib.Catalogues.CraftSequenceSet.Tools.get -> ExpandedLib.Catalogues.CraftToolDefault![]?
 ExpandedLib.Catalogues.CraftSequenceSet.Tools.init -> void
+ExpandedLib.Catalogues.CraftSequenceTextSource
+ExpandedLib.Catalogues.CraftSequenceTextSource.CraftSequenceTextSource(ExpandedLib.Catalogues.CraftSequenceRegistry? sequences = null) -> void
+ExpandedLib.Catalogues.CraftSequenceTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.CraftSequenceTextSource.Id.get -> string!
 ExpandedLib.Catalogues.CraftStep
 ExpandedLib.Catalogues.CraftStep.Animation.get -> string?
 ExpandedLib.Catalogues.CraftStep.Animation.init -> void
@@ -326,6 +339,12 @@ ExpandedLib.Catalogues.CraftToolDefault.Stroke.get -> float
 ExpandedLib.Catalogues.CraftToolDefault.Stroke.init -> void
 ExpandedLib.Catalogues.CraftToolDefault.Tool.get -> string!
 ExpandedLib.Catalogues.CraftToolDefault.Tool.init -> void
+ExpandedLib.Catalogues.IProcessTextSource
+ExpandedLib.Catalogues.IProcessTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.IProcessTextSource.Id.get -> string!
+ExpandedLib.Catalogues.IProgressReader
+ExpandedLib.Catalogues.IProgressReader.Claims(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
+ExpandedLib.Catalogues.IProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
 ExpandedLib.Catalogues.MachineToolSpec
 ExpandedLib.Catalogues.MachineToolSpec.Kind.get -> string?
 ExpandedLib.Catalogues.MachineToolSpec.Kind.init -> void
@@ -336,11 +355,85 @@ ExpandedLib.Catalogues.MachineToolSpec.SpentCount.get -> int
 ExpandedLib.Catalogues.MachineToolSpec.SpentCount.init -> void
 ExpandedLib.Catalogues.MachineToolSpec.Tier.get -> int
 ExpandedLib.Catalogues.MachineToolSpec.Tier.init -> void
+ExpandedLib.Catalogues.ProcessDetail
+ExpandedLib.Catalogues.ProcessDetail.Args.get -> string![]!
+ExpandedLib.Catalogues.ProcessDetail.Args.init -> void
+ExpandedLib.Catalogues.ProcessDetail.Key.get -> string!
+ExpandedLib.Catalogues.ProcessDetail.Key.init -> void
+ExpandedLib.Catalogues.ProcessDetail.ProcessDetail(string! Key, params string![]! Args) -> void
+ExpandedLib.Catalogues.ProcessEdge
+ExpandedLib.Catalogues.ProcessEdge.Details.get -> ExpandedLib.Catalogues.ProcessDetail![]!
+ExpandedLib.Catalogues.ProcessEdge.Details.init -> void
+ExpandedLib.Catalogues.ProcessEdge.Hand.get -> bool
+ExpandedLib.Catalogues.ProcessEdge.Hand.init -> void
+ExpandedLib.Catalogues.ProcessEdge.Input.get -> string!
+ExpandedLib.Catalogues.ProcessEdge.Input.init -> void
+ExpandedLib.Catalogues.ProcessEdge.InputCount.get -> int
+ExpandedLib.Catalogues.ProcessEdge.InputCount.init -> void
+ExpandedLib.Catalogues.ProcessEdge.Into.get -> string?
+ExpandedLib.Catalogues.ProcessEdge.Into.init -> void
+ExpandedLib.Catalogues.ProcessEdge.Output.get -> string!
+ExpandedLib.Catalogues.ProcessEdge.Output.init -> void
+ExpandedLib.Catalogues.ProcessEdge.OutputCount.get -> int
+ExpandedLib.Catalogues.ProcessEdge.OutputCount.init -> void
+ExpandedLib.Catalogues.ProcessEdge.Process.get -> string!
+ExpandedLib.Catalogues.ProcessEdge.Process.init -> void
+ExpandedLib.Catalogues.ProcessEdge.ProcessEdge(string! Input, int InputCount, string! Output, int OutputCount, string! Source, string! Process, string? Station, bool Hand, ExpandedLib.Catalogues.ProcessDetail![]! Details, string? Into = null) -> void
+ExpandedLib.Catalogues.ProcessEdge.Source.get -> string!
+ExpandedLib.Catalogues.ProcessEdge.Source.init -> void
+ExpandedLib.Catalogues.ProcessEdge.Station.get -> string?
+ExpandedLib.Catalogues.ProcessEdge.Station.init -> void
 ExpandedLib.Catalogues.ProcessJob.ProcessJob(string! Input, string! Output, int Count, float? Stage, string? Family, float MinTorque, int MinTier = 0, float Seconds = 1, int Strokes = 1, int InputCount = 1) -> void
 ExpandedLib.Catalogues.ProcessJob.InputCount.get -> int
 ExpandedLib.Catalogues.ProcessJob.InputCount.init -> void
 ExpandedLib.Catalogues.ProcessJob.Strokes.get -> int
 ExpandedLib.Catalogues.ProcessJob.Strokes.init -> void
+ExpandedLib.Catalogues.ProcessJobTextSource
+ExpandedLib.Catalogues.ProcessJobTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.ProcessJobTextSource.Id.get -> string!
+ExpandedLib.Catalogues.ProcessJobTextSource.ProcessJobTextSource(ExpandedLib.Catalogues.ProcessJobRegistry? jobs = null) -> void
+ExpandedLib.Catalogues.ProcessText
+ExpandedLib.Catalogues.ProcessText.Build(Vintagestory.API.Common.IWorldAccessor! world) -> void
+ExpandedLib.Catalogues.ProcessText.Clear() -> void
+ExpandedLib.Catalogues.ProcessText.Edges.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.ProcessText.EdgesFor(string! code) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.ProcessText.Lines(Vintagestory.API.Common.ItemStack! stack, ExpandedLib.Catalogues.ProcessWords! words) -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Catalogues.ProcessText.MadeFrom(string! code, ExpandedLib.Catalogues.ProcessWords! words) -> string?
+ExpandedLib.Catalogues.ProcessText.Names(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
+ExpandedLib.Catalogues.ProcessText.ProcessText() -> void
+ExpandedLib.Catalogues.ProcessText.ProgressOf(Vintagestory.API.Common.ItemStack! stack) -> ExpandedLib.Catalogues.ProgressState?
+ExpandedLib.Catalogues.ProcessText.ProperNouns.get -> System.Collections.Generic.ISet<string!>!
+ExpandedLib.Catalogues.ProcessText.Register(ExpandedLib.Catalogues.IProcessTextSource! source) -> void
+ExpandedLib.Catalogues.ProcessText.RegisterReader(ExpandedLib.Catalogues.IProgressReader! reader) -> void
+ExpandedLib.Catalogues.ProcessText.UsedFor(string! code, ExpandedLib.Catalogues.ProcessWords! words) -> string?
+ExpandedLib.Catalogues.ProcessTextInfo
+ExpandedLib.Catalogues.ProcessTextInfo.ProcessTextInfo(Vintagestory.API.Common.CollectibleObject! collObj) -> void
+ExpandedLib.Catalogues.ProcessWords
+ExpandedLib.Catalogues.ProcessWords.ItemName.get -> System.Func<string!, string!>!
+ExpandedLib.Catalogues.ProcessWords.ItemName.init -> void
+ExpandedLib.Catalogues.ProcessWords.ProcessWords(System.Func<string!, object![]!, string!>! Say, System.Func<string!, string!>! ItemName, System.Func<Vintagestory.API.Common.ItemStack!, string!>! StackName) -> void
+ExpandedLib.Catalogues.ProcessWords.Say.get -> System.Func<string!, object![]!, string!>!
+ExpandedLib.Catalogues.ProcessWords.Say.init -> void
+ExpandedLib.Catalogues.ProcessWords.StackName.get -> System.Func<Vintagestory.API.Common.ItemStack!, string!>!
+ExpandedLib.Catalogues.ProcessWords.StackName.init -> void
+ExpandedLib.Catalogues.ProgressState
+ExpandedLib.Catalogues.ProgressState.Done.get -> int
+ExpandedLib.Catalogues.ProgressState.Done.init -> void
+ExpandedLib.Catalogues.ProgressState.NextText.get -> string!
+ExpandedLib.Catalogues.ProgressState.NextText.init -> void
+ExpandedLib.Catalogues.ProgressState.NextTool.get -> string?
+ExpandedLib.Catalogues.ProgressState.NextTool.init -> void
+ExpandedLib.Catalogues.ProgressState.Output.get -> string!
+ExpandedLib.Catalogues.ProgressState.Output.init -> void
+ExpandedLib.Catalogues.ProgressState.ProgressState(string! Output, int Done, int Total, string! UnitKey, string! NextText, string? NextTool = null) -> void
+ExpandedLib.Catalogues.ProgressState.Total.get -> int
+ExpandedLib.Catalogues.ProgressState.Total.init -> void
+ExpandedLib.Catalogues.ProgressState.UnitKey.get -> string!
+ExpandedLib.Catalogues.ProgressState.UnitKey.init -> void
+ExpandedLib.Catalogues.RecipeDiagramTextSource
+ExpandedLib.Catalogues.RecipeDiagramTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.RecipeDiagramTextSource.Id.get -> string!
+ExpandedLib.Catalogues.RecipeDiagramTextSource.RecipeDiagramTextSource() -> void
 ExpandedLib.Checks.GatheredSources
 ExpandedLib.Checks.GatheredSources.Source
 ExpandedLib.Checks.GatheredSources.Source.How.get -> string!
@@ -501,6 +594,10 @@ ExpandedLib.Helpers.ScrollingMeshRenderer.RenderRange.get -> int
 ExpandedLib.Helpers.ScrollingMeshRenderer.ScrollingMeshRenderer(Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Client.MeshData! mesh, Vintagestory.API.Common.AssetLocation! texture, ExpandedLib.Helpers.ScrollAxis axis) -> void
 ExpandedLib.Helpers.ScrollingMeshRenderer.Speed -> float
 ExpandedLib.Helpers.ScrollingMeshRenderer.Visible -> bool
+override ExpandedLib.Catalogues.ProcessTextInfo.GetHeldItemInfo(Vintagestory.API.Common.ItemSlot! inSlot, System.Text.StringBuilder! dsc, Vintagestory.API.Common.IWorldAccessor! world, bool withDebugInfo) -> void
+static ExpandedLib.Catalogues.ProcessText.Shared.get -> ExpandedLib.Catalogues.ProcessText!
+static ExpandedLib.Catalogues.ProcessText.StationKey(string! machine) -> string!
+static ExpandedLib.Catalogues.ProcessWords.Of(Vintagestory.API.Common.IWorldAccessor! world) -> ExpandedLib.Catalogues.ProcessWords!
 static ExpandedLib.DevTools.RecordingProviders.Add(Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.DevTools.IRecordingEntryProvider! provider) -> void
 static ExpandedLib.DevTools.RecordingProviders.Add(Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.DevTools.IRecordingHeaderProvider! provider) -> void
 static ExpandedLib.Helpers.ScrollingMeshRenderer.Advance(float phase, float speed, float deltaTime) -> float
