@@ -188,6 +188,7 @@ ExpandedLib.Blocks.ConstructedAnimator.ConstructedAnimator(Vintagestory.API.Comm
 ExpandedLib.Blocks.ConstructedAnimator.Initialize(System.Action? repose = null) -> void
 ExpandedLib.Blocks.ConstructedAnimator.JointElements.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Blocks.ConstructedAnimator.JointElements.init -> void
+ExpandedLib.Blocks.ConstructedAnimator.WarmStages(int stagesPerTick = 1) -> void
 ExpandedLib.Blocks.ControlBox
 ExpandedLib.Blocks.ControlBox.Box.get -> Vintagestory.API.MathTools.Cuboidf!
 ExpandedLib.Blocks.ControlBox.Box.init -> void
