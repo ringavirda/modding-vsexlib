@@ -56,6 +56,10 @@ public abstract class BlockEntityMachineTool
   private bool _running;
   private bool _cutting;
   private bool _driven;
+
+  // Speed in rad/s, unsigned, and spare torque in N*m of the drive at the last cut tick; 0 on a still drive.
+  private float _driveRadS;
+  private float _driveNm;
   private readonly Dictionary<string, long> _holds = [];
   private string? _piece;
   private string? _step;
@@ -177,6 +181,8 @@ public abstract class BlockEntityMachineTool
       .Bool("toolRunning", () => _running, v => _running = v)
       .Bool("toolCutting", () => _cutting, v => _cutting = v)
       .Bool("toolDriven", () => _driven, v => _driven = v)
+      .Float("toolDriveRadS", () => _driveRadS, v => _driveRadS = v)
+      .Float("toolDriveNm", () => _driveNm, v => _driveNm = v)
       .String("toolPiece", () => _piece, v => _piece = v)
       .String("toolStep", () => _step, v => _step = v)
       .String("toolDiagram", () => _diagram, v => _diagram = v)
@@ -701,12 +707,19 @@ public abstract class BlockEntityMachineTool
   private void OnCutTick(float dt) {
     if (Kind is not { } kind)
       return;
-    if (Inventory[WorkSlot].Empty) {
-      bool driven = ReadDrive().SpeedRadS != 0f;
-      if (driven != _driven) {
-        _driven = driven;
-        MarkDirty();
-      }
+    MpRunReading drive = ReadDrive();
+    bool driven = drive.SpeedRadS != 0f;
+    float driveRadS = MathF.Abs(drive.SpeedRadS);
+    float driveNm = driven ? drive.AvailableTorqueNm : 0f;
+    if (
+      driven != _driven
+      || MathF.Round(Rpm(driveRadS)) != MathF.Round(Rpm(_driveRadS))
+      || MathF.Round(driveNm) != MathF.Round(_driveNm)
+    ) {
+      _driven = driven;
+      _driveRadS = driveRadS;
+      _driveNm = driveNm;
+      MarkDirty();
     }
     if (!BeforeCut(dt)) {
       ForgetAngle();
@@ -944,6 +957,7 @@ public abstract class BlockEntityMachineTool
   }
 
   /// <summary>The block-info line for the mounted piece: the step and its percent, or its stroke count on a stroke job, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
+  /// A machine not cutting is judged against the drive of the last cut tick: a still or missing drive reads as no drive.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
   /// when none is fitted, and the feed control held on a held kind.</summary>
   /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands, or the
@@ -976,12 +990,12 @@ public abstract class BlockEntityMachineTool
 
     MachineCutVerdict verdict = _running
       ? _verdict
-      : Evaluate(job, kind, step, 1f);
+      : Evaluate(job, kind, step, _driven ? 1f : 0f);
     return verdict switch {
       MachineCutVerdict.NoTool => ("exlib:machine-tool-info-notool", []),
       MachineCutVerdict.WrongTool => (
         "exlib:machine-tool-info-wrongtool",
-        [step.Tooling]
+        [NameOf("exlib:machine-tool-kind-", step.Tooling)]
       ),
       MachineCutVerdict.TierShort => (
         "exlib:machine-tool-info-tier",
@@ -998,11 +1012,19 @@ public abstract class BlockEntityMachineTool
           _running ? "exlib:machine-tool-info-cutting"
           : kind.Feed == MachineFeed.Held ? "exlib:machine-tool-info-held"
           : "exlib:machine-tool-info-stopped"
-        ) + (job.Strokes is null ? "" : job.Teeth is null ? "-strokes" : "-teeth"),
+        )
+          + (
+            job.Strokes is null ? ""
+            : job.Teeth is null ? "-strokes"
+            : "-teeth"
+          ),
         job.Strokes is int strokes
-          ? [
+          ?
+          [
             NameOf("exlib:machine-step-", step.Step),
-            job.Teeth is int teeth ? StrokesDone * teeth / strokes : StrokesDone,
+            job.Teeth is int teeth
+              ? StrokesDone * teeth / strokes
+              : StrokesDone,
             job.Teeth ?? strokes,
           ]
           : [NameOf("exlib:machine-step-", step.Step), (int)(Progress * 100d)]
@@ -1024,11 +1046,31 @@ public abstract class BlockEntityMachineTool
     return wants;
   }
 
+  /// <summary>The block-info line of the drive at the last cut tick: its speed and the torque the rest of the run
+  /// has to spare.</summary>
+  /// <returns>The line, or null when the drive stood at the last cut tick, the block names no kind, or the block's
+  /// <c>infoLines</c> do not declare the line's key.</returns>
+  internal string? DriveLine() =>
+    _driven
+    && Kind is not null
+    && InfoLines.Writes(this, ExlibLang.MachineToolInfoDrive)
+      ? Lang.Get(
+        ExlibLang.MachineToolInfoDrive,
+        ExMeasure.Speed(_driveRadS),
+        MathF.Round(_driveNm)
+      )
+      : null;
+
+  private static float Rpm(float radPerSecond) => radPerSecond * 30f / MathF.PI;
+
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc) {
     base.GetBlockInfo(forPlayer, dsc);
     string? line = InfoLine();
     if (line != null)
       dsc.AppendLine(line);
+    string? drive = DriveLine();
+    if (drive != null)
+      dsc.AppendLine(drive);
   }
 
   #endregion

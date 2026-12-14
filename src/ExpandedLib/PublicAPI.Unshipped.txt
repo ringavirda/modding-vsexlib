@@ -896,6 +896,7 @@ const ExpandedLib.ExlibLang.MachineStepTurn = "exlib:machine-step-turn" -> strin
 const ExpandedLib.ExlibLang.MachineToolInfoChips = "exlib:machine-tool-info-chips" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoCutting = "exlib:machine-tool-info-cutting" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoDone = "exlib:machine-tool-info-done" -> string!
+const ExpandedLib.ExlibLang.MachineToolInfoDrive = "exlib:machine-tool-info-drive" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoElsewhere = "exlib:machine-tool-info-elsewhere" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoNodrive = "exlib:machine-tool-info-nodrive" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoNofixture = "exlib:machine-tool-info-nofixture" -> string!
@@ -930,6 +931,9 @@ const ExpandedLib.ExlibLang.SandstationFeedleft = "exlib:sandstation-feedleft" -
 const ExpandedLib.ExlibLang.SandstationFeedright = "exlib:sandstation-feedright" -> string!
 const ExpandedLib.ExlibLang.SandstationLeftunjoined = "exlib:sandstation-leftunjoined" -> string!
 const ExpandedLib.ExlibLang.SandstationRightunjoined = "exlib:sandstation-rightunjoined" -> string!
+const ExpandedLib.ExlibLang.SandstationMinpour = "exlib:sandstation-minpour" -> string!
+const ExpandedLib.ExlibLang.SandstationPoured = "exlib:sandstation-poured" -> string!
+const ExpandedLib.ExlibLang.SandstationMisrun = "exlib:sandstation-misrun" -> string!
 const ExpandedLib.ExlibLang.MetalstateLiquid = "exlib:metalstate-liquid" -> string!
 const ExpandedLib.ExlibLang.MetalstateHardened = "exlib:metalstate-hardened" -> string!
 virtual ExpandedLib.Networks.BlockNetworkNode.GetTurnedRotations(string! orientation, string? turn, out float rotX, out float rotY, out float rotZ) -> void
