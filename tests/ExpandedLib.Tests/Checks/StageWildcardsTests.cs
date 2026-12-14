@@ -310,7 +310,8 @@ public class StageWildcardsTests {
             .Create(Domain, "placedbed")
             .EntityBehavior(
               "ExRightClickConstructable",
-              new JObject {
+              new JObject
+              {
                 ["placedKeys"] = new JArray("rock"),
                 ["stages"] = new JArray(
                   new JObject { ["requireStacks"] = JArray.Parse(stage0) }
