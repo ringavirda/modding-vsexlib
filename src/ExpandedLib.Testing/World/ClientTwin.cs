@@ -348,7 +348,12 @@ public sealed partial class TestWorld {
     TextureAtlasPosition standIn = new DrawTextures()["atlas"];
     drawAtlas.Size.Returns(new DrawTextures().AtlasSize);
     drawAtlas.UnknownTexturePosition.Returns(standIn);
-    drawAtlas[Arg.Any<AssetLocation>()].Returns(standIn);
+    drawAtlas[Arg.Any<AssetLocation>()]
+      .Returns(ci =>
+      {
+        DrawTesselator.Textures.Record(ci.Arg<AssetLocation>().ToShortString());
+        return standIn;
+      });
     drawAtlas
       .GetOrInsertTexture(
         Arg.Any<AssetLocation>(),
