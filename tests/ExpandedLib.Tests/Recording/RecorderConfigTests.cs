@@ -333,10 +333,12 @@ public sealed class RecorderConfigTests : IDisposable
   [Fact]
   public void The_switch_turned_off_mid_recording_is_written_and_the_recording_still_saves()
   {
-    BeginServerFed();
     bool before = ExlibValues.AllowPlayRecorder;
     var server = new ExConfigRegister<ExlibConfig>("recordercfg.json", Section);
     var client = new ExConfigRegister<ExlibConfig>("recordercfg.json", Section);
+    server.Set("AllowPlayRecorder", "true");
+    client.ImportJson(server.ExportJson());
+    BeginServerFed();
     try
     {
       ExlibValues.Edit(c => c.AllowPlayRecorder = false);
