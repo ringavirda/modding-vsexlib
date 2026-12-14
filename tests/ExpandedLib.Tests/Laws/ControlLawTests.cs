@@ -167,6 +167,44 @@ public class ControlLawTests
     );
   }
 
+  // Fails when the law stops checking that a door's Within names another door of the table.
+  [Fact]
+  [PlantedDefect(typeof(ControlLaw), nameof(ControlLaw.Run))]
+  public void A_door_within_a_control_that_is_not_another_door_is_named()
+  {
+    var cell = new CellBoxes(
+      [Slab],
+      [Slab, Dial],
+      [new ControlBox("dial", Dial)],
+      [
+        Hatch("hatch") with { Within = "dial" },
+        Hatch("flap") with { Within = "flap" },
+        Hatch("wicket") with { Within = "hatch" },
+      ]
+    );
+
+    BlockLaws.Law law = Run(
+      Machine(
+        "nested",
+        cell,
+        Table(
+          ("hatch", "door", []),
+          ("flap", "door", []),
+          ("wicket", "door", []),
+          ("dial", "hud", [])
+        )
+      )
+    );
+
+    AssertFindings(
+      Sides(
+        "nested",
+        "has a door within a control that is not another door: hatch within dial, flap within flap"
+      ),
+      law
+    );
+  }
+
   // Fails when the law stops asking whether a table row has a control box or a door.
   [Fact]
   [PlantedDefect(typeof(ControlLaw), nameof(ControlLaw.Run))]
