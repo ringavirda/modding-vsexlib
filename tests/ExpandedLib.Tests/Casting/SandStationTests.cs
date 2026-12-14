@@ -133,6 +133,19 @@ public class SandStationTests : IDisposable {
     Assert.Equal(3, scene.Entity.Pressed);
   }
 
+  // Fails when the refusal names no pattern, or the one being pressed instead of the one in the sand.
+  [Fact]
+  public void Pressing_another_pattern_is_refused_naming_the_pressed_one() {
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", pieces: 3));
+
+    scene.Interact(scene.PatternStack("column", pieces: 3));
+
+    Assert.Equal("exlib-sandstation-pressotherpattern", scene.LastError);
+    Assert.Equal(["test:pattern-row"], scene.LastErrorArgs);
+    Assert.Equal(1, scene.Entity.Pressed);
+  }
+
   // Fails when the cup is not turned to the block's facing: e, s and w keep the north cup.
   [Theory]
   [InlineData("n", 0.5, 0.9, 0.5, 0.1)]
