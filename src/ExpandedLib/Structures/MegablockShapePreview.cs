@@ -1,14 +1,24 @@
+using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Assembling;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+#endif
 
 namespace ExpandedLib.Structures;
 
 /// <summary>Draws the held <see cref="BlockFilledMegastructure"/> as it will stand, translucent at the placing cell, with a ring on each port. The held tick feeds it through <see cref="Update"/>; it draws only while its block is held.</summary>
 internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
-  : IRenderer {
+  : IRenderer
+#if GAME_GE_1_22
+    ,
+    IPlacingProjection
+#endif
+{
   private ProjectionDrawing? _drawing;
   private ShapeAim? _aim;
 
@@ -25,14 +35,45 @@ internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
       player.CurrentBlockSelection
     );
 
+  private bool Holds(IPlayer? player) =>
+    ReferenceEquals(
+      player?.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible,
+      block
+    );
+
+#if GAME_GE_1_22
+  public JObject? Drawn()
+  {
+    if (!Holds(capi.World.Player) || _aim is not { } aim)
+      return null;
+    var cells = new List<BlockPos> { aim.Cell };
+    if (aim.Placed is BlockFilledMegastructure mega)
+      cells.AddRange(
+        mega.ReservedCellsAt(capi.World, aim.Cell)
+          .Select(cell => cell.Pos)
+          .Where(pos => !pos.Equals(aim.Cell))
+      );
+    return new JObject
+    {
+      ["projection"] = "megablock",
+      ["code"] = aim.Placed.Code?.ToString(),
+      ["abs"] = PlacingProjections.Cell(aim.Cell),
+      ["state"] = PlacingProjections.State(aim.Refused),
+      ["cells"] = PlacingProjections.Cells(cells),
+      ["ports"] = new JArray(
+        aim.Ports.Select(port => new JObject
+        {
+          ["face"] = port.Face.Code,
+          ["joined"] = port.Joined,
+        })
+      ),
+    };
+  }
+#endif
+
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
     IClientPlayer? player = capi.World.Player;
-    if (
-      !ReferenceEquals(
-        player?.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible,
-        block
-      )
-    ) {
+    if (!Holds(player)) {
       _aim = null;
       return;
     }
