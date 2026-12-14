@@ -17,9 +17,8 @@ namespace ExpandedLib.Industry.Metals;
 
 /// <summary>
 /// Carries a stack's <see cref="Grades"/> grade onto what is crafted from it, scales durability, mining
-/// speed and attack power by the ladder's factors where durability is above 1, and adds the info line.
-/// Before 1.22 the behaviour hooks for durability, mining speed and attack power do not exist, so
-/// there only the grade carry and the info line apply.
+/// speed and attack power by the ladder's factors, and adds the info line. Before 1.22 only the carry and
+/// the info line apply.
 /// </summary>
 [CollectibleBehaviorRegister("graded")]
 public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)

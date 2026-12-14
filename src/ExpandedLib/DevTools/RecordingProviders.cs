@@ -1,4 +1,5 @@
 #if GAME_GE_1_22
+using System.ComponentModel;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,6 +11,7 @@ namespace ExpandedLib.DevTools;
 /// <summary>The recording providers of each API. A mod adds its providers from its mod system's StartServerSide
 /// and StartClientSide; a recording that starts later reads them, one already running keeps the set it began
 /// with.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class RecordingProviders
 {
   private sealed class Lists
