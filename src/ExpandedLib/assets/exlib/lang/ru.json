@@ -305,5 +305,18 @@
   "progress-next-tool": "Далее: {0} ({1})",
   "progress-unit-steps": "шагов",
   "progress-unit-passes": "проходов",
-  "progress-unit-strokes": "ударов"
+  "progress-unit-strokes": "ударов",
+  "processtext-machine-shear": "ножницы",
+  "processtext-machine-nailcutter": "гвоздильная машина",
+  "processtext-machine-riveter": "высадочная машина",
+  "processtext-machine-boltcutter": "болторез",
+  "processtext-machine-lathe": "токарный станок",
+  "processtext-machine-shaper": "поперечно-строгальный станок",
+  "processtext-machine-drillpress": "сверлильный станок",
+  "processtext-machine-planer": "продольно-строгальный станок",
+  "processtext-machine-boringmachine": "расточной станок",
+  "processtext-machine-workbench-vice": "тиски верстака",
+  "processtext-machine-workbench": "верстак",
+  "processtext-machine-castanvil-horn": "рог чугунной наковальни",
+  "processtext-job-shear": "режется"
 }

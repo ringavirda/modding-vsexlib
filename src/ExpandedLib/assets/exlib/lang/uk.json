@@ -305,5 +305,18 @@
   "progress-next-tool": "Далі: {0} ({1})",
   "progress-unit-steps": "кроків",
   "progress-unit-passes": "проходів",
-  "progress-unit-strokes": "ударів"
+  "progress-unit-strokes": "ударів",
+  "processtext-machine-shear": "ножиці",
+  "processtext-machine-nailcutter": "цвяхова машина",
+  "processtext-machine-riveter": "висадкова машина",
+  "processtext-machine-boltcutter": "болторіз",
+  "processtext-machine-lathe": "токарний верстат",
+  "processtext-machine-shaper": "поперечно-стругальний верстат",
+  "processtext-machine-drillpress": "свердлильний верстат",
+  "processtext-machine-planer": "поздовжньо-стругальний верстат",
+  "processtext-machine-boringmachine": "розточувальний верстат",
+  "processtext-machine-workbench-vice": "лещата верстака",
+  "processtext-machine-workbench": "верстак",
+  "processtext-machine-castanvil-horn": "ріг чавунного ковадла",
+  "processtext-job-shear": "ріжеться"
 }
