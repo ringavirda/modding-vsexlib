@@ -559,6 +559,8 @@ public static class ItemViews {
     bool longHeld = kind is ItemViewKind.Longtool or ItemViewKind.Tool;
     bool isLong = allowLong && IsLong(kind, box.Extents());
     Lay slotLay = Lay.Of(box, longHeld, tip);
+    if (kind is ItemViewKind.Bulk or ItemViewKind.Lump && tip == null)
+      slotLay = Upright(slotLay, reference, guiRotation);
     Lay lay = LongLay(kind, box, tip);
     double[,] slotTurn = Turn(slotLay, reference, out _);
     ModelTransform hand;
@@ -977,6 +979,54 @@ public static class ItemViews {
     Vec3d near = box.Nearest(grip, out double distance);
     return distance > reference.OffDrawn + 1e-6 ? near : grip;
   }
+
+  /// <summary>The lay turned over, by the fewest axis flips, so that the shape's +Y points up in the slot and, where the
+  /// ground view stands the shape on its Y axis, on the ground.</summary>
+  /// <param name="lay">The unoriented lay of a bulk or lump box.</param>
+  /// <param name="reference">The reference the slot view follows.</param>
+  /// <param name="guiRotation">The declared slot rotation, or null.</param>
+  /// <returns>The lay itself when no flip puts +Y up in both views.</returns>
+  internal static Lay Upright(
+    Lay lay,
+    HandReference reference,
+    Vec3d? guiRotation
+  ) {
+    int[][] flips =
+    [
+      [],
+      [1],
+      [0],
+      [2],
+      [0, 1],
+      [1, 2],
+      [0, 2],
+      [0, 1, 2],
+    ];
+    foreach (int[] flip in flips) {
+      Lay candidate = lay;
+      foreach (int k in flip)
+        candidate = candidate.Flip(k);
+      if (GuiUp(candidate, reference, guiRotation) && GroundUp(candidate))
+        return candidate;
+    }
+    return lay;
+  }
+
+  // Whether the shape's +Y points up on screen in the slot view, whose pixel rows grow downward.
+  private static bool GuiUp(
+    Lay lay,
+    HandReference reference,
+    Vec3d? guiRotation
+  ) =>
+    (
+      guiRotation != null
+        ? Rotation(guiRotation)
+        : Mul(Rotation(reference.GuiRotation), Turn(lay, reference, out _))
+    )[1, 1] < 0;
+
+  // Whether the ground view, which stands the lay's shortest axis up, leaves +Y up; true when that axis is not Y.
+  private static bool GroundUp(Lay lay) =>
+    Math.Abs(lay.Axes[2].Y) < 0.5 || lay.Axes[2].Y > 0;
 
   private static Vec3d BulkGrip(Lay lay, ViewBox box) =>
     box.Nearest(
