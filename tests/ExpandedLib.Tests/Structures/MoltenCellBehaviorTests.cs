@@ -397,9 +397,9 @@ public class MoltenCellBehaviorTests {
     HostedCell(w, pos).PushMetalRaw(60, Iron, 1300f, w.World);
     var fresh = (BlockEntityStructureFiller)w.Reload(pos)!;
 
-    fresh.SetHostedBehaviors(
-      [new FillerBehavior(CellClass, null, Props("{ \"capacity\": 200 }"))]
-    );
+    fresh.SetHostedBehaviors([
+      new FillerBehavior(CellClass, null, Props("{ \"capacity\": 200 }")),
+    ]);
 
     Assert.Equal(0, fresh.GetBehavior<BEBehaviorMoltenCell>()!.CellAmount);
   }

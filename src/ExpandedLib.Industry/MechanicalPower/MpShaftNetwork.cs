@@ -1236,7 +1236,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   /// <returns>False when the tree holds no readable run, or when node <paramref name="key"/> already turns in this run,
   /// which keeps its live speed.</returns>
   public bool TryRestoreRun(NodeKey key, ITreeAttribute host) {
-    if (Store.Nodes.ContainsKey(key) || !MpShaftSave.TryReadRun(host, out var run))
+    if (
+      Store.Nodes.ContainsKey(key) || !MpShaftSave.TryReadRun(host, out var run)
+    )
       return false;
     RestoreState(key, run);
     return true;
