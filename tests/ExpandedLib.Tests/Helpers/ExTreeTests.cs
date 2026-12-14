@@ -1,3 +1,4 @@
+using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
@@ -63,6 +64,56 @@ public class ExTreeTests {
     Assert.Equal(3, read!.StackSize);
     Assert.Null(tree.GetResolvedStack("absent", world.World));
     Assert.Empty(world.Log.Warnings);
+  }
+
+  #endregion
+
+  #region Saved codes
+
+  // Fails when a code naming no item or block is handed back (mutant: ResolvedCodeOrDropped returns code
+  // without asking the world).
+  [Fact]
+  public void A_saved_code_naming_nothing_reads_as_null_and_is_logged() {
+    using var world = new TestWorld();
+    world.Log.Expect(EnumLogType.Warning, "under band");
+
+    Assert.Null("game:ore-gone".ResolvedCodeOrDropped(world.World, "band"));
+  }
+
+  // Fails when a code naming a block is dropped (mutant: the GetBlock half of the check removed).
+  [Fact]
+  public void A_saved_code_naming_an_item_or_a_block_reads_back() {
+    using var world = new TestWorld();
+    world.RegisterItem("game:coke");
+    world.Register(TestBlocks.Configure(new Block(), "game:clay-blue", 77));
+
+    Assert.Equal(
+      "game:coke",
+      "game:coke".ResolvedCodeOrDropped(world.World, "band")
+    );
+    Assert.Equal(
+      "game:clay-blue",
+      "game:clay-blue".ResolvedCodeOrDropped(world.World, "band")
+    );
+    Assert.Empty(world.Log.Warnings);
+  }
+
+  // Fails when the filter asks the world for every entry and logs a dropped code once per entry (mutant: the
+  // cache lookup in CodeFilter removed).
+  [Fact]
+  public void A_code_filter_logs_a_dropped_code_once_however_many_entries_carry_it() {
+    using var world = new TestWorld();
+    world.RegisterItem("game:coke");
+    world.Log.Expect(EnumLogType.Warning, "game:ore-gone");
+    System.Func<string?, bool> keep = ExTree.CodeFilter(world.World, "band");
+
+    Assert.Equal(
+      [true, false, true, false, false],
+      new[] { "game:coke", "game:ore-gone", "game:coke", "game:ore-gone", "" }
+        .Select(keep)
+        .ToArray()
+    );
+    Assert.Single(world.Log.Warnings);
   }
 
   #endregion
