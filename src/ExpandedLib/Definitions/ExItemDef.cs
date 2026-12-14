@@ -130,7 +130,9 @@ public sealed class ExItemDef : IExDef {
   /// a shape <c>base</c>.</summary>
   /// <param name="shapeKeys">The texture keys a shape declares, by its <c>base</c> reference; empty
   /// when the shape is unknown.</param>
-  internal void SpreadAllTexture(System.Func<string, IEnumerable<string>> shapeKeys) {
+  internal void SpreadAllTexture(
+    System.Func<string, IEnumerable<string>> shapeKeys
+  ) {
     if (
       !_spreadAll
       || (string?)_root["shape"]?["base"] is not { } shape
