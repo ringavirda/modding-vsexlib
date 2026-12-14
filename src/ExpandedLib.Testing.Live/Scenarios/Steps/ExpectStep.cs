@@ -16,7 +16,7 @@ using Vintagestory.GameContent;
 namespace ExpandedLib.Testing.Live;
 
 /// <summary><c>expect</c>: the readings the setup model parses (<c>block</c>, <c>member</c>,
-/// <c>tree</c>, <c>network</c>, <c>info</c>), a footprint, two cells in one network, a hotbar slot and the player's health.</summary>
+/// <c>tree</c>, <c>network</c>, <c>info</c>), a footprint, two cells in one network, a hotbar slot, the player's health, help rows, the last refusal and a held item's info.</summary>
 internal sealed class ExpectStep : ScenarioStep {
   public override string Kind => "expect";
 
@@ -47,6 +47,12 @@ internal sealed class ExpectStep : ScenarioStep {
       report.Value = Footprint(ctx, o);
     else if (o["info"] != null)
       report.Value = Info(ctx, step, o);
+    else if (SetupTextExpect.IsHelp(o))
+      report.Value = Help(ctx, step, o);
+    else if (SetupTextExpect.IsRefusal(o))
+      report.Value = Refusal(o);
+    else if (SetupTextExpect.IsItemInfo(o))
+      report.Value = ItemInfo(ctx, o);
     else if (o["same"] != null)
       report.Value = Same(ctx, step, o);
     else if (SetupSlotExpect.Is(o))
@@ -130,6 +136,75 @@ internal sealed class ExpectStep : ScenarioStep {
       ?? throw new StepFailure(
         $"no info line of {be.GetType().Name} at {FailureDetail.Cell(local)} matches {SetupInfoExpect.Describe(info)}; it reads: {string.Join(" | ", lines)}."
       );
+  }
+
+  private static string Help(ScenarioContext ctx, SetupStep step, JObject o) {
+    ScenarioPlayer player =
+      ctx.Player
+      ?? throw new StepFailure(
+        "\"expect\" of help needs the scenario player.",
+        Suspect.Scenario
+      );
+    BlockPos local = ctx.Position(step, o["at"], "at");
+    BlockPos at = ctx.Setup.Absolute(local);
+    BlockSelection selection;
+    try {
+      selection =
+        o["control"] == null
+          ? new BlockSelection {
+            Position = at,
+            Face = BlockFacing.UP,
+            HitPosition = new Vec3d(0.5, 0.5, 0.5),
+          }
+          : ControlAim.Selection(
+            ctx.World.BlockAccessor,
+            at,
+            (string)o["control"]!,
+            null
+          );
+    } catch (ArgumentException e) {
+      throw new StepFailure(e.Message, Suspect.Scenario);
+    }
+    IReadOnlyList<string> offered = SetupTextExpect.Offered(
+      ctx.World.BlockAccessor.GetBlock(at)
+        .GetPlacedBlockInteractionHelp(ctx.World, selection, player.Player),
+      selection
+    );
+    if (SetupTextExpect.HelpMismatch(o, offered) is { } mismatch)
+      throw new StepFailure(
+        $"the block at {FailureDetail.Cell(local)} {mismatch}."
+      );
+    return string.Join(", ", offered);
+  }
+
+  private static string Refusal(JObject o) {
+    IReadOnlyList<(string Code, string? Message)> refused =
+      ScenarioRefusals.Since;
+    if (SetupTextExpect.RefusalMismatch(o, refused) is { } mismatch)
+      throw new StepFailure($"the player {mismatch}.");
+    return refused[^1].Code;
+  }
+
+  private static string ItemInfo(ScenarioContext ctx, JObject o) {
+    ScenarioPlayer player =
+      ctx.Player
+      ?? throw new StepFailure(
+        "\"expect\" of item info needs the scenario player.",
+        Suspect.Scenario
+      );
+    IInventory hotbar = player.Player.InventoryManager.GetHotbarInventory();
+    int slot = o["slot"] is { } named
+      ? (int)named
+      : player.Player.InventoryManager.ActiveHotbarSlotNumber;
+    ItemSlot held = hotbar[slot];
+    if (held.Empty)
+      throw new StepFailure($"hotbar slot {slot} is empty.");
+    var text = new StringBuilder();
+    held.Itemstack.Collectible.GetHeldItemInfo(held, text, ctx.World, false);
+    string[] lines = SetupInfoExpect.Lines(text.ToString());
+    if (SetupTextExpect.ItemInfoMismatch(o, lines) is { } mismatch)
+      throw new StepFailure($"hotbar slot {slot} {mismatch}.");
+    return $"slot {slot}: {string.Join(" | ", lines)}";
   }
 
   private static string Slot(ScenarioContext ctx, JObject o) {
