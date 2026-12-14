@@ -368,10 +368,12 @@ public sealed class ExOrientableRig {
   }
 
   /// <summary>What the held block's shape preview draws with the player looking <paramref name="lookDirection"/>
-  /// at <see cref="Pos"/>'s <paramref name="selectedFace"/>, as <see cref="PlaceLooking"/> aims.</summary>
+  /// at <paramref name="at"/> (<see cref="Pos"/> when null) on <paramref name="selectedFace"/>, as
+  /// <see cref="PlaceLooking"/> aims.</summary>
   internal ShapeAim? ShapeAimLooking(
     string lookDirection,
-    string selectedFace = "up"
+    string selectedFace = "up",
+    BlockPos? at = null
   ) {
     BlockFacing look = BlockFacing.FromCode(lookDirection)!;
     IPlayer player = PlayerAt(
@@ -384,7 +386,7 @@ public sealed class ExOrientableRig {
       _placer,
       player,
       new BlockSelection {
-        Position = Pos.Copy(),
+        Position = (at ?? Pos).Copy(),
         Face = BlockFacing.FromCode(selectedFace)!,
         HitPosition = new Vec3d(0.5, 0.5, 0.5),
       }
