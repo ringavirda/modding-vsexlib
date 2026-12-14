@@ -27,7 +27,7 @@ public sealed class ToggleAnimator {
   /// <summary>The wrapped animation utility, or null off-client or before <see cref="Initialize"/>.</summary>
   public BlockEntityAnimationUtil? AnimUtil => _animatable?.animUtil;
 
-  /// <summary>Resolves the animatable behavior, runs the initial build and applies the first pose, on the client only.</summary>
+  /// <summary>Resolves the animatable behavior, runs the initial build and applies the first pose, which runs after the build with no clip running, on the client only.</summary>
   public void Initialize(Action repose) {
     _repose = repose;
     _animatable = _be.GetBehavior<BEBehaviorAnimatable>();
@@ -38,7 +38,7 @@ public sealed class ToggleAnimator {
     _repose?.Invoke();
   }
 
-  /// <summary>(Re)builds the animator through the build delegate and re-evaluates the ready-guard.</summary>
+  /// <summary>(Re)builds the animator through the build delegate, re-evaluates the ready-guard and drops every clip the animation utility lists as running. Does not re-pose: the caller starts the clips its state wants.</summary>
   public void Rebuild() {
     if (_be.Api is not ICoreClientAPI || _animatable == null)
       return;
@@ -46,6 +46,8 @@ public sealed class ToggleAnimator {
     _build(_animatable);
     // A failed shape resolve leaves animUtil.animator null; posing against it NREs inside vanilla.
     _ready = _animatable.animUtil.animator != null;
+    // The renderer has read the util's drawing state; clearing earlier would hide the block until the repose.
+    _animatable.animUtil.activeAnimationsByAnimCode.Clear();
   }
 
   /// <summary>Runs <paramref name="pose"/> against the animation utility only on a client with a live animator.</summary>
