@@ -3,10 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
+using ExpandedLib.Structures;
 using ExpandedLib.Recording;
 using ExpandedLib.DevTools;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
+using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Xunit;
@@ -181,6 +183,64 @@ public sealed class RecorderProjectionTests : IDisposable
     Assert.EndsWith("hoop-test", (string?)entries[0]["code"]);
     Assert.Equal("[[1,5,5]]", Flat(entries[0]["cells"]));
     Assert.Equal("[[2,5,5]]", Flat(entries[1]["refusedCells"]));
+  }
+
+  private sealed class Tinted : Block, IMegablockFootprint
+  {
+    public Block? PlacedBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection blockSel
+    ) => this;
+
+    public List<FillerCell> ReservedCellsAt(
+      IWorldAccessor world,
+      BlockPos pos
+    ) => [new FillerCell(pos.AddCopy(1, 0, 0), false, null)];
+
+    public bool HasRoomAt(IWorldAccessor world, BlockPos pos) => true;
+
+    public bool PreviewsPlacedShape => false;
+  }
+
+  // Fails when the tint-only preview drops the refusal reason: the refused entry has no line.
+  [Fact]
+  public void A_refused_tint_preview_names_its_reason()
+  {
+    _rig.StartClient();
+    _rig.World.Mods.Register(_rig.System);
+    TestPlayer player = _rig.World.Player();
+    var held = TestBlocks.Configure(new Tinted(), "test:tinted", 1);
+    _rig.World.Register(held);
+    _rig.World.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    var at = new BlockPos(1, 5, 5);
+    _rig.World.Place(
+      at.AddCopy(1, 0, 0),
+      TestBlocks.Configure(new Block(), "test:stone", 2)
+    );
+    player.Hold(new ItemStack(held));
+    player.Player.CurrentBlockSelection.Returns(
+      new BlockSelection { Position = at, Face = BlockFacing.UP }
+    );
+    var behavior = new CollectibleBehaviorMegablockPreview(held);
+    _rig.System.Start("all", false);
+
+    behavior.Preview(_rig.World.ClientApi, player.Player);
+    Tick();
+
+    JObject entry = Assert.Single(Written());
+
+    Assert.Equal("refused", (string?)entry["state"]);
+    Assert.Equal(
+      Vintagestory.API.Config.Lang.Get(ExlibLang.MegablockRefusedRoom),
+      (string?)entry["line"]
+    );
   }
 
   private static string Flat(JToken? token) =>

@@ -25,8 +25,8 @@ public sealed partial class TestWorld {
   /// <remarks>Read at each call, so it may change between two twins; set it before standing any twin
   /// whose <c>Initialize</c> or <c>FromTreeAttributes</c> tesselates. Shapes are read from the
   /// client assets the world names (<see cref="ClientAssets"/>) and need a game install. Texture
-  /// sources answer every key with one rectangle; the keys asked are on
-  /// <see cref="DrawnCell.TextureKeys"/>.</remarks>
+  /// sources answer every key with one rectangle, on the item atlas for an item's own textures and
+  /// on the block atlas otherwise; the keys asked are on <see cref="DrawnCell.TextureKeys"/>.</remarks>
   public bool ClientTesselates { get; set; }
 
   internal DrawTesselator DrawTesselator =>

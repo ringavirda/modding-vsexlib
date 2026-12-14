@@ -7,8 +7,8 @@ using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Industry.MechanicalPower;
 
-/// <summary>What the torque path last measured at one shaft segment, as a block entity shows it.</summary>
-/// <param name="TorqueNm">Largest torque a joint of the segment carried, N*m, zero or more.</param>
+/// <summary>What the torque path last measured at one shaft segment, as a block entity shows it: the torque is the peak over the last 3 s window.</summary>
+/// <param name="TorqueNm">Largest torque a joint of the segment carried at any step of the last window, N*m, zero or more.</param>
 /// <param name="RatingNm">The segment's working torque, N*m.</param>
 /// <param name="Strain">Permanent set as a fraction of failure, 0 to 1.</param>
 /// <param name="SpeedRadS">Segment speed in rad/s, signed.</param>
@@ -55,7 +55,7 @@ public readonly record struct MpSegmentReading(
   }
 }
 
-/// <summary>Decides when a segment's reading is worth writing: past 2 % of rating in torque or 1 % in strain from the last one written, and at most once a second.</summary>
+/// <summary>Decides when a segment's reading is worth writing, and with which torque: every 3 s the torque is the peak sampled over those 3 s, written when it is past 2 % of rating from the last one written or the strain is past 1 % from it.</summary>
 internal sealed class MpReadingGate {
   /// <summary>Torque change, as a fraction of rating, that earns a write.</summary>
   public const float TorqueFraction = 0.02f;
@@ -63,34 +63,59 @@ internal sealed class MpReadingGate {
   /// <summary>Strain change that earns a write.</summary>
   public const float StrainStep = 0.01f;
 
-  /// <summary>Least time between two writes of one segment, seconds.</summary>
-  public const float MinIntervalS = 1f;
+  /// <summary>Length of the window the torque peak is held over, and least time between two writes of one segment, seconds.</summary>
+  public const float WindowS = 3f;
 
-  private readonly Dictionary<
-    NodeKey,
-    (MpSegmentReading Reading, float TimeS)
-  > _written = [];
+  private struct Slot {
+    public MpSegmentReading Written;
+    public float WindowStartS;
+    public float PeakNm;
+  }
 
-  /// <summary>True, and the reading is remembered, when <paramref name="reading"/> of <paramref name="key"/> should be written at <paramref name="nowS"/> (seconds on any steady clock). A segment never written is admitted once.</summary>
-  public bool TryAdmit(NodeKey key, MpSegmentReading reading, float nowS) {
-    if (_written.TryGetValue(key, out var last)) {
-      if (nowS - last.TimeS < MinIntervalS)
-        return false;
-      bool torque =
-        MathF.Abs(reading.TorqueNm - last.Reading.TorqueNm)
-        > TorqueFraction * reading.RatingNm;
-      bool strain =
-        MathF.Abs(reading.Strain - last.Reading.Strain) > StrainStep;
-      if (!torque && !strain)
-        return false;
+  private readonly Dictionary<NodeKey, Slot> _slots = [];
+
+  /// <summary>True when <paramref name="reading"/> of <paramref name="key"/>, sampled at <paramref name="nowS"/> (seconds on any steady clock), closes a window whose peak should be written. A segment never written is admitted at once with the sample as it is.</summary>
+  /// <param name="admitted">The reading to write: <paramref name="reading"/> with its torque replaced by the peak of the window just closed; default when false is returned.</param>
+  public bool TryAdmit(
+    NodeKey key,
+    MpSegmentReading reading,
+    float nowS,
+    out MpSegmentReading admitted
+  ) {
+    admitted = default;
+    if (!_slots.TryGetValue(key, out var slot)) {
+      _slots[key] = new Slot {
+        Written = reading,
+        WindowStartS = nowS,
+        PeakNm = reading.TorqueNm,
+      };
+      admitted = reading;
+      return true;
     }
-    _written[key] = (reading, nowS);
-    return true;
+    slot.PeakNm = MathF.Max(slot.PeakNm, reading.TorqueNm);
+    if (nowS - slot.WindowStartS < WindowS) {
+      _slots[key] = slot;
+      return false;
+    }
+    var candidate = reading with { TorqueNm = slot.PeakNm };
+    slot.WindowStartS = nowS;
+    slot.PeakNm = reading.TorqueNm;
+    bool torque =
+      MathF.Abs(candidate.TorqueNm - slot.Written.TorqueNm)
+      > TorqueFraction * candidate.RatingNm;
+    bool strain =
+      MathF.Abs(candidate.Strain - slot.Written.Strain) > StrainStep;
+    if (torque || strain) {
+      slot.Written = candidate;
+      admitted = candidate;
+    }
+    _slots[key] = slot;
+    return torque || strain;
   }
 
   /// <summary>Forgets every segment not in <paramref name="keys"/>, so one placed there again is admitted as never written.</summary>
   public void Retain(IReadOnlySet<NodeKey> keys) {
-    foreach (var key in _written.Keys.Where(k => !keys.Contains(k)).ToList())
-      _written.Remove(key);
+    foreach (var key in _slots.Keys.Where(k => !keys.Contains(k)).ToList())
+      _slots.Remove(key);
   }
 }
