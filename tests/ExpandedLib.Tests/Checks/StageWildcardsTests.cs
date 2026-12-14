@@ -302,6 +302,46 @@ public class StageWildcardsTests {
     );
   }
 
+  private static IReadOnlyList<string> PlacedFindings(string stage0) =>
+    StageWildcardsCheck
+      .Run(
+        new StubSource([
+          ExBlockDef
+            .Create(Domain, "placedbed")
+            .EntityBehavior(
+              "ExRightClickConstructable",
+              new JObject {
+                ["placedKeys"] = new JArray("rock"),
+                ["stages"] = new JArray(
+                  new JObject { ["requireStacks"] = JArray.Parse(stage0) }
+                ),
+              }
+            ),
+        ]),
+        Domain
+      )
+      .Errors;
+
+  // Fails when rule (e) for stage 0 reads only stage 1's keys: {rock} is then stored by no earlier stage.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_e_a_stage_0_placeholder_the_placement_stores_is_not_reported() =>
+    Assert.Empty(
+      PlacedFindings(
+        """[{ "type": "block", "code": "game:sand-{rock}", "quantity": 1 }]"""
+      )
+    );
+
+  // Fails when rule (f) reads only stage 1's keys: stage 0 key rock is then reported.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_f_a_stage_0_key_the_placement_stores_is_not_reported() =>
+    Assert.Empty(
+      PlacedFindings(
+        """[{ "type": "block", "code": "game:sand-*", "storeWildCard": "rock", "allowedVariants": ["granite"], "quantity": 1 }]"""
+      )
+    );
+
   // Fails when rule (b) reads storeAs: wood is no group of the pipe, so the report names no span.
   [Fact]
   [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
