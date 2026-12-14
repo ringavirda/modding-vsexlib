@@ -239,6 +239,7 @@
   "machine-step-slot": "довбання",
   "machine-step-drill": "свердління",
   "game:ingameerror-exlib-sandstation-toohot": "Зачекайте, поки відливка охолоне до {0}, перш ніж вибивати її!",
+  "game:ingameerror-exlib-sandstation-handfull": "Звільніть руку, перш ніж вибивати відливку",
   "game:ingameerror-exlib-sandstation-badpattern": "Ця модель не має відбитка для формування.",
   "game:ingameerror-exlib-sandstation-pressfull": "У цій станції вже відбито все, що вона вміщує.",
   "game:ingameerror-exlib-sandstation-pressotherpattern": "Ця модель не та, що відбита тут: {0}.",

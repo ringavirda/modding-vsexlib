@@ -911,6 +911,7 @@ override ExpandedLib.WorldGen.SeamWorldGen.ExecuteOrder() -> double
 override ExpandedLib.WorldGen.SeamWorldGen.GeneratePartial(Vintagestory.API.Server.IServerChunk![]! chunks, int chunkX, int chunkZ, int chunkdX, int chunkdZ) -> void
 override ExpandedLib.WorldGen.SeamWorldGen.initWorldGen() -> void
 override ExpandedLib.WorldGen.SeamWorldGen.StartServerSide(Vintagestory.API.Server.ICoreServerAPI! api) -> void
+const ExpandedLib.ExlibLang.IngameerrorExlibSandstationHandfull = "game:ingameerror-exlib-sandstation-handfull" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibSandstationToohot = "game:ingameerror-exlib-sandstation-toohot" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibSandstationBadpattern = "game:ingameerror-exlib-sandstation-badpattern" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibSandstationPressfull = "game:ingameerror-exlib-sandstation-pressfull" -> string!
