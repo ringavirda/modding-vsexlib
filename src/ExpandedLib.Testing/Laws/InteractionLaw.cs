@@ -302,9 +302,9 @@ public static class InteractionLaw {
     /// top face.</summary>
     public string? Control { get; init; }
 
-    /// <summary>The seconds the click is held; <see cref="BlockLaws.EntityCase.UseSeconds"/> unless it
-    /// pays a construction stage by holding its tool.</summary>
-    public float Seconds { get; init; } = BlockLaws.EntityCase.UseSeconds;
+    /// <summary>The item held in the off hand, with its count: the first item of the construction
+    /// stage's off-hand tool line; null for none.</summary>
+    public (CollectibleObject Item, int Count)? OffHand { get; init; }
 
     /// <summary>What the click is, for a finding.</summary>
     public string Describe() {
@@ -491,11 +491,22 @@ public static class InteractionLaw {
             && (
               holdsTool
                 ? o.Help.ActionLangCode != HoldToBuild
+                  && o.Help.ActionLangCode != OffHandTool
                 : o.Help.ActionLangCode == help.ActionLangCode
             )
             && KeysOf(o.Help) == keys
           )
           .ToArray();
+        ItemStack? offHand = holdsTool
+          ? helps
+            .Where(o =>
+              o.Help.ActionLangCode == OffHandTool
+              && ControlOf(o.Selection) == control
+              && KeysOf(o.Help) == keys
+            )
+            .Select(o => Named(o.Help, o.Selection).FirstOrDefault())
+            .FirstOrDefault(x => x != null)
+          : null;
         foreach (ItemStack stack in named)
           clicks.Add(
             new Click(
@@ -507,9 +518,10 @@ public static class InteractionLaw {
             ) {
               On = on,
               Control = control,
-              Seconds = holdsTool
-                ? HoldToBuildSeconds
-                : BlockLaws.EntityCase.UseSeconds,
+              OffHand =
+                offHand == null
+                  ? null
+                  : (offHand.Collectible, Math.Max(1, offHand.StackSize)),
               Carried =
               [
                 .. alongside
@@ -539,6 +551,9 @@ public static class InteractionLaw {
   /// <summary>The help line of a construction stage paid by holding its tool.</summary>
   private const string HoldToBuild = "exlib:rcc-hold-tool";
 
+  /// <summary>The help line of a construction stage's off-hand tool.</summary>
+  private const string OffHandTool = "exlib:rcc-offhand-tool";
+
   /// <summary>The id of the selection box <paramref name="selection"/> aims at; null on games without selection box ids.</summary>
   private static string? ControlOf(BlockSelection selection) =>
 #if GAME_GE_1_22
@@ -546,9 +561,6 @@ public static class InteractionLaw {
 #else
     null;
 #endif
-
-  /// <summary>Seconds a hold-to-build click lasts: long enough for any tool step to finish its hits.</summary>
-  private const float HoldToBuildSeconds = 30f;
 
   /// <summary>The click on the principal's cell that <paramref name="help"/> advertises: its keys and
   /// the first item it names, an empty hand for none, aimed with <paramref name="selection"/>.</summary>
@@ -699,6 +711,9 @@ public static class InteractionLaw {
             click.Carried[i - 1].Count
           )
           : null;
+    player.HoldOffHand(
+      click.OffHand is { } off ? FreshIn(world, off.Item, off.Count) : null
+    );
     Hold(player, click.Keys);
     foreach (object heard in Listeners(world, player))
       heard.ClearReceivedCalls();
@@ -719,9 +734,10 @@ public static class InteractionLaw {
       player.Player,
       click.Describe(),
       judged,
-      click.Seconds
+      BlockLaws.EntityCase.UseSeconds
     );
     Hold(player, Keys.None);
+    player.HoldOffHand(null);
     return taken;
   }
 
