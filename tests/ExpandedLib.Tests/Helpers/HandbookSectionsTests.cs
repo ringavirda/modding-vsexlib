@@ -693,7 +693,7 @@ public class HandbookSectionsTests : IDisposable
     Assert.StartsWith(Stack + "[1,", page[bill + 2]);
   }
 
-  // Fails when the game: guard is dropped: a game: block that is built from stages then lists an
+  // Fails when a bill with no work still gets a section: a game: block built from stages then lists an
   // Erecting line on its page.
   [Fact]
   public void A_game_item_has_no_bill_section()

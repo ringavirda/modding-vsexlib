@@ -13,21 +13,18 @@ namespace ExpandedLib.Helpers;
 /// each thing the work takes, under the department that does it.</summary>
 internal static class HandbookBill
 {
-  private const string GameDomain = "game:";
   private const int MaxShown = 12;
 
   /// <summary>The department heading lines and the bill lines of one of
   /// <paramref name="collectible"/>, in <see cref="BillDepartment"/> order. Null for a
-  /// <c>game:</c> collectible and for one whose bill holds no work and no machine product: a leaf,
-  /// gathered, or made by no known edge.</summary>
+  /// collectible whose bill holds no work and no machine product: a <c>game:</c> code, a gathered
+  /// one, or one made by no known edge.</summary>
   public static HandbookSection? Section(
     IWorldAccessor world,
     CollectibleObject collectible
   )
   {
     string code = collectible.Code.ToString();
-    if (false)
-      return null;
     IReadOnlyList<BillLine> bill = Bill.Expand(world, code, 1);
     if (
       !bill.Any(l =>
