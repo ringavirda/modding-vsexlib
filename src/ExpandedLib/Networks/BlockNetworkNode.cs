@@ -57,6 +57,9 @@ public abstract class BlockNetworkNode
 
     if (api.Side == EnumAppSide.Server)
       NetworkSystem = api.ModLoader.GetModSystem<BlockNetworkModSystem>();
+
+    if (api is ICoreClientAPI capi && this is IMegablockFootprint)
+      CollectibleBehaviorMegablockPreview.Attach(this, capi);
   }
 
   /// <summary>Adds this block's <see cref="Type"/> to <see cref="AllowedOrientations"/> when this
@@ -180,6 +183,14 @@ public abstract class BlockNetworkNode
         blockSel.Position,
         ref failureCode
       )
+    ) {
+      _tempOrientationsStore.TryRemove((world, blockSel.Position), out _);
+      return false;
+    }
+
+    if (
+      block != null
+      && !block.CanPlaceBlock(world, byPlayer, blockSel, ref failureCode)
     ) {
       _tempOrientationsStore.TryRemove((world, blockSel.Position), out _);
       return false;
