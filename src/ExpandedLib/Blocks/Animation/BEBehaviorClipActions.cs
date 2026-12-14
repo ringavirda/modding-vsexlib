@@ -58,6 +58,47 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
   private AnimatorBase? _posed;
   private MoverRenderer? _mover;
 
+  /// <summary>The action each clip group is in: the group, the clip it plays, the pose it plays it in (<c>Frame</c> for a
+  /// targeted clip), the
+  /// target fraction last set for that clip (null when none) and the rate last set for it, 0 when none.</summary>
+  /// <returns>One row per group with an active clip, then one per clip with a target and no active group;
+  /// empty before any clip is chosen or targeted.</returns>
+  internal IReadOnlyList<(
+    string Group,
+    string Clip,
+    string Pose,
+    float? Target,
+    float Rate
+  )> Poses() =>
+    [
+      .. _active.Select(a =>
+        (
+          a.Key,
+          a.Value.Clip,
+          a.Value.Pose.ToString(),
+          _targets.TryGetValue(a.Value.Clip, out float target)
+            ? (float?)target
+            : null,
+          _rates.GetValueOrDefault(a.Value.Clip)
+        )
+      ),
+      .. _targets
+        .Where(t =>
+          !_active.Values.Any(a =>
+            string.Equals(a.Clip, t.Key, StringComparison.OrdinalIgnoreCase)
+          )
+        )
+        .Select(t =>
+          (
+            GroupOf(_resolved.GetValueOrDefault(t.Key), t.Key),
+            t.Key,
+            "Frame",
+            (float?)t.Value,
+            _rates.GetValueOrDefault(t.Key)
+          )
+        ),
+    ];
+
   /// <summary>Sets how far a clip is shown, which the clip then moves to at its action's
   /// <see cref="ClipAction.Seconds"/>, or at the clip's frames over 30 a second when no action
   /// declares it.</summary>
