@@ -69,6 +69,14 @@ public class FillerFacesTests {
   }
 
   [Fact]
+  public void A_box_lying_in_the_next_cell_does_not_make_the_face_solid() {
+    var boxes = new[] { Box(0, 0, 0, 1, 0.5f, 1), Box(1, 0, 0, 2, 1, 1) };
+
+    Assert.False(FillerFaces.Covers(boxes, BlockFacing.EAST));
+    Assert.True(FillerFaces.Covers(boxes, BlockFacing.DOWN));
+  }
+
+  [Fact]
   public void A_filler_answers_from_its_collision_boxes() {
     var filler = Filler(Box(0, 0, 0, 1, 0.5f, 1));
     var ba = Substitute.For<IBlockAccessor>();
