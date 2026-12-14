@@ -14,8 +14,11 @@ public class ControlHoldTests
   private static string? Stored(TrackScene scene) =>
     scene.Player.Entity.Controls.HandUsingBlockSel?.SelectionBoxId;
 
-  private static void Latch(TrackScene scene, int northX, string id) =>
+  private static void Latch(TrackScene scene, int northX, string id)
+  {
+    scene.Player.Entity.Controls.HandUse = EnumHandInteract.BlockInteract;
     scene.Player.Entity.Controls.HandUsingBlockSel = scene.Sel(northX, id);
+  }
 
   #region Admits
 
@@ -237,6 +240,24 @@ public class ControlHoldTests
     Assert.Equal(
       "turret",
       ControlHold.Latched(scene.Server, scene.Player.Player, sel)
+    );
+  }
+
+  // Fails when a stored selection is read while the hand is in a held-item use.
+  [Fact]
+  public void A_stale_latch_is_ignored_outside_a_block_interaction()
+  {
+    using var scene = new TrackScene();
+    Latch(scene, 0, "mouth");
+    scene.Player.Entity.Controls.HandUse = EnumHandInteract.HeldItemInteract;
+
+    Assert.Equal(
+      "bed",
+      ControlHold.Latched(
+        scene.Server,
+        scene.Player.Player,
+        scene.Sel(0, "bed")
+      )
     );
   }
 
