@@ -53,9 +53,8 @@ internal sealed class ConstructionBillSource : IBillSource
                 ing
               )
             );
-        foreach (ExConstructionToolStep step in stage.ToolSteps)
-          if (!string.IsNullOrEmpty(step.Tool))
-            inputs.Add(new BillInput(step.Tool, 1, BillUse.Kept));
+        if (!string.IsNullOrEmpty(stage.Tool))
+          inputs.Add(new BillInput(stage.Tool, 1, BillUse.Kept));
       }
       if (structure != null)
         inputs.AddRange(Cells(structure, block.Code));
