@@ -282,7 +282,7 @@ ExpandedLib.Catalogues.CraftSequenceRegistry.Sequences(string? machine) -> Syste
 ExpandedLib.Catalogues.CraftSequenceRegistry.ToolDefault(string? toolCode) -> ExpandedLib.Catalogues.CraftToolDefault?
 ExpandedLib.Catalogues.CraftSequenceRegistry.Tools.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.CraftToolDefault!>!
 ExpandedLib.Catalogues.CraftSequenceSet
-ExpandedLib.Catalogues.CraftSequenceSet.CraftSequenceSet(int Schema, string! Machine, ExpandedLib.Catalogues.CraftSequence![]! Sequences, ExpandedLib.Catalogues.CraftToolDefault![]? Tools = null) -> void
+ExpandedLib.Catalogues.CraftSequenceSet.CraftSequenceSet(int Schema, string! Machine, ExpandedLib.Catalogues.CraftSequence![]! Sequences, ExpandedLib.Catalogues.CraftToolDefault![]? Tools = null, ExpandedLib.Catalogues.CraftPlaceDefault![]? Places = null) -> void
 ExpandedLib.Catalogues.CraftSequenceSet.Machine.get -> string!
 ExpandedLib.Catalogues.CraftSequenceSet.Machine.init -> void
 ExpandedLib.Catalogues.CraftSequenceSet.Schema.get -> int
@@ -1159,7 +1159,9 @@ static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFac
 *REMOVED*const ExpandedLib.ExlibLang.PipeInfoFlow = "exlib:pipe-info-flow" -> string!
 ExpandedLib.Structures.IFillerInteractionTarget.TakesHeldBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.MathTools.BlockPos! clickedCell) -> bool
 ExpandedLib.Blocks.ExConstructionStage.Optional -> bool
+ExpandedLib.Blocks.ExConstructionStage.OpensPorts -> bool
 ExpandedLib.Definitions.ConstructionStage.Optional() -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Definitions.ConstructionStage.OpensPorts() -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Helpers.ExNotice
 static ExpandedLib.Helpers.ExNotice.Send(Vintagestory.API.Server.IServerPlayer! player, string! code, string! text) -> void
 static ExpandedLib.Helpers.ExNotice.Show(Vintagestory.API.Client.ICoreClientAPI! capi, string! code, string! text) -> void
@@ -1190,3 +1192,16 @@ ExpandedLib.Structures.BlockEntityStructureFiller.AttachFaces.set -> void
 ExpandedLib.Structures.BlockEntityStructureFiller.AttachesAt(Vintagestory.API.MathTools.BlockFacing! face) -> bool
 ExpandedLib.Structures.FillerLayoutBuilder.AttachOn(char symbol, params Vintagestory.API.MathTools.BlockFacing![]! faces) -> ExpandedLib.Structures.FillerLayoutBuilder!
 static ExpandedLib.Structures.StructureFootprint.WithAttachFaces(this System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.FillerCellSpec>! cells, System.Func<ExpandedLib.Structures.FillerCellSpec, Vintagestory.API.MathTools.BlockFacing!, bool>! attaches) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.FillerCellSpec>!
+ExpandedLib.Networks.INetworkMember.DrawnConnectorAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
+virtual ExpandedLib.Networks.BEBehaviorNetworkMember.DrawnConnectorAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
+ExpandedLib.Catalogues.CraftPlaceDefault
+ExpandedLib.Catalogues.CraftPlaceDefault.CraftPlaceDefault(string! Material, string! Sound) -> void
+ExpandedLib.Catalogues.CraftPlaceDefault.Material.get -> string!
+ExpandedLib.Catalogues.CraftPlaceDefault.Material.init -> void
+ExpandedLib.Catalogues.CraftPlaceDefault.Sound.get -> string!
+ExpandedLib.Catalogues.CraftPlaceDefault.Sound.init -> void
+ExpandedLib.Catalogues.CraftSequenceRegistry.DefinePlace(ExpandedLib.Catalogues.CraftPlaceDefault! place) -> void
+ExpandedLib.Catalogues.CraftSequenceRegistry.PlaceDefault(string? materialCode) -> ExpandedLib.Catalogues.CraftPlaceDefault?
+ExpandedLib.Catalogues.CraftSequenceRegistry.Places.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.CraftPlaceDefault!>!
+ExpandedLib.Catalogues.CraftSequenceSet.Places.get -> ExpandedLib.Catalogues.CraftPlaceDefault![]?
+ExpandedLib.Catalogues.CraftSequenceSet.Places.init -> void
