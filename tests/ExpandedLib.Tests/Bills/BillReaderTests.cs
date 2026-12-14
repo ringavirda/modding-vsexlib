@@ -1,0 +1,412 @@
+#if GAME_GE_1_22
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ExpandedLib.Bills;
+using ExpandedLib.Catalogues;
+using ExpandedLib.Checks;
+using ExpandedLib.Machines;
+using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+using Vintagestory.GameContent;
+using Xunit;
+
+namespace ExpandedLib.Tests;
+
+/// <summary>The core readers' edges, read through the expansion over stub recipes and blocks.</summary>
+[Collection("WorldState")]
+public class BillReaderTests : IDisposable
+{
+  private const string Iron = "game:ingot-iron";
+
+  private readonly TestWorld _world = new();
+  private int _blockId = 6100;
+
+  public BillReaderTests()
+  {
+    BillSources.ResetForWorld();
+    BillSources.Register("exlib:grid", new GridBillSource());
+    BillSources.Register("exlib:construction", new ConstructionBillSource());
+    BillSources.Register("exlib:process", new ProcessBillSource());
+    CraftSequenceRegistry.Shared.Clear();
+  }
+
+  public void Dispose()
+  {
+    BillSources.ResetForWorld();
+    ExlibChecks.ClearDeclarations();
+    ProcessJobRegistry.Shared.Clear();
+    ProcessRouteRegistry.Shared.Clear();
+    CraftSequenceRegistry.Shared.Clear();
+  }
+
+  private Item Item(string code) => _world.RegisterItem(code);
+
+  private static CraftingRecipeIngredient Ingredient(
+    Item item,
+    int quantity,
+    bool tool = false
+  ) =>
+    new()
+    {
+      Type = EnumItemClass.Item,
+      Code = item.Code,
+      Quantity = quantity,
+      IsTool = tool,
+      ResolvedItemStack = new ItemStack(item, quantity),
+    };
+
+  private GridRecipe Recipe(
+    CollectibleObject product,
+    int count,
+    string name,
+    JObject? attributes = null,
+    params CraftingRecipeIngredient[] ingredients
+  ) =>
+    new()
+    {
+      Name = new AssetLocation(name),
+      Width = 3,
+      Height = 1,
+      Output = new CraftingRecipeIngredient
+      {
+        Type = product is Block ? EnumItemClass.Block : EnumItemClass.Item,
+        Code = product.Code,
+        ResolvedItemStack = new ItemStack(product, count),
+      },
+      ResolvedIngredients = ingredients,
+      Attributes = new JsonObject(attributes ?? []),
+    };
+
+  private IReadOnlyList<BillLine> Bill(string code, int count) =>
+    ExpandedLib.Bills.Bill.Expand(_world.World, code, count);
+
+  private static BillLine One(
+    IEnumerable<BillLine> bill,
+    BillLineKind kind,
+    string code
+  ) => Assert.Single(bill, l => l.Kind == kind && l.Code == code);
+
+  // Fails when the grid reader reads every quantity as 1: the iron reads 2, not 6.
+  [Fact]
+  public void A_grid_recipe_sums_its_cells_and_keeps_its_tool()
+  {
+    Item plate = Item("t:plate");
+    Item iron = Item(Iron);
+    Item hammer = Item("game:hammer-iron");
+    _world.World.GridRecipes.Add(
+      Recipe(
+        plate,
+        2,
+        "t:plate",
+        null,
+        Ingredient(iron, 3),
+        Ingredient(hammer, 1, tool: true)
+      )
+    );
+
+    IReadOnlyList<BillLine> bill = Bill("t:plate", 3);
+
+    Assert.Equal(2, One(bill, BillLineKind.Work, "t:plate").Count);
+    Assert.Equal(1, One(bill, BillLineKind.Leftover, "t:plate").Count);
+    Assert.Equal(6, One(bill, BillLineKind.Store, Iron).Count);
+    BillLine kept = One(bill, BillLineKind.Kept, "game:hammer-iron");
+    Assert.Equal(1, kept.Count);
+  }
+
+  // Fails when a diagram the recipe spends is kept: it then reads Kept, not 3 spent.
+  [Fact]
+  public void A_diagram_is_kept_unless_the_recipe_spends_it()
+  {
+    Item part = Item("t:part");
+    Item iron = Item(Iron);
+    Item diagram = Item("game:diagram-part");
+    _world.World.GridRecipes.Add(
+      Recipe(
+        part,
+        1,
+        "t:part",
+        new JObject { ["diagram"] = "game:diagram-part" },
+        Ingredient(iron, 1)
+      )
+    );
+
+    Assert.Equal(
+      1,
+      One(Bill("t:part", 3), BillLineKind.Kept, "game:diagram-part").Count
+    );
+
+    _world.World.GridRecipes.Clear();
+    _world.World.GridRecipes.Add(
+      Recipe(
+        part,
+        1,
+        "t:part",
+        new JObject { ["diagram"] = "game:diagram-part", ["consumeDiagram"] = true },
+        Ingredient(iron, 1)
+      )
+    );
+    BillSources.Register("exlib:grid", new GridBillSource());
+
+    Assert.Equal(
+      3,
+      One(Bill("t:part", 3), BillLineKind.Store, "game:diagram-part").Count
+    );
+    Assert.NotNull(diagram);
+  }
+
+  // Fails when the liquid a recipe drains is left off the bill.
+  [Fact]
+  public void A_liquid_bill_adds_its_litres_to_stores()
+  {
+    Item part = Item("t:pickled");
+    Item iron = Item(Iron);
+    _world.World.GridRecipes.Add(
+      Recipe(
+        part,
+        1,
+        "t:pickled",
+        new JObject
+        {
+          ["liquidContainerProps"] = new JObject
+          {
+            ["requiresContent"] = new JObject { ["code"] = "game:waterportion" },
+            ["requiresLitres"] = 2.5,
+          },
+        },
+        Ingredient(iron, 1)
+      )
+    );
+
+    Assert.Equal(
+      5,
+      One(Bill("t:pickled", 2), BillLineKind.Store, "game:waterportion").Count
+    );
+  }
+
+  // Fails when a sequence's step tools are consumed or its machine is lost.
+  [Fact]
+  public void A_sequenced_recipe_keeps_its_step_tools_at_its_machine()
+  {
+    Item part = Item("t:bent");
+    Item iron = Item(Iron);
+    _world.World.GridRecipes.Add(
+      Recipe(part, 1, "t:bent", null, Ingredient(iron, 1))
+    );
+    CraftSequenceRegistry.Shared.Contribute(
+      new CraftSequenceSet(
+        CraftSequenceSet.CurrentSchema,
+        "tvicebench",
+        [
+          new CraftSequence(
+            "t:bent",
+            [new CraftStep("game:hammer-*", "game:tongs-*", 1f, null, null, null)],
+            []
+          ),
+        ]
+      )
+    );
+
+    IReadOnlyList<BillLine> bill = Bill("t:bent", 4);
+
+    Assert.Equal(
+      ("tvicebench", BillDepartment.Bench),
+      (
+        One(bill, BillLineKind.Work, "t:bent").Text,
+        One(bill, BillLineKind.Work, "t:bent").Department
+      )
+    );
+    Assert.Equal(1, One(bill, BillLineKind.Kept, "game:hammer-*").Count);
+    Assert.Equal(1, One(bill, BillLineKind.Kept, "game:tongs-*").Count);
+  }
+
+  private Block Built(string code, JObject stages, JObject? attributes = null)
+  {
+    Block block = TestBlocks.Configure(new Block(), code, _blockId++);
+    block.BlockEntityBehaviors =
+    [
+      new BlockEntityBehaviorType
+      {
+        Name = "ExRightClickConstructable",
+        properties = new JsonObject(stages),
+      },
+    ];
+    if (attributes != null)
+      block.Attributes = new JsonObject(attributes);
+    _world.Register(block);
+    return block;
+  }
+
+  private static JObject Stage(params (string Code, int Quantity)[] stacks) =>
+    new()
+    {
+      ["requireStacks"] = new JArray(
+        stacks.Select(s => new JObject
+        {
+          ["type"] = "item",
+          ["code"] = s.Code,
+          ["quantity"] = s.Quantity,
+        })
+      ),
+    };
+
+  // Fails when the frame's recipe or a stage is left off, or a tool step is consumed: iron reads 2 + 4 + 3.
+  [Fact]
+  public void A_stage_built_block_reads_its_frame_and_every_stage()
+  {
+    Item iron = Item(Iron);
+    Block press = Built(
+      "t:press",
+      new JObject
+      {
+        ["stages"] = new JArray(
+          Stage((Iron, 4)),
+          new JObject(Stage((Iron, 3), ("game:plate-{metal}", 2)))
+          {
+            ["tool"] = "hammer",
+          }
+        ),
+      }
+    );
+    _world.World.GridRecipes.Add(
+      Recipe(press, 1, "t:press", null, Ingredient(iron, 2))
+    );
+
+    IReadOnlyList<BillLine> bill = Bill("t:press", 1);
+
+    Assert.Equal(BillDepartment.Erecting, One(bill, BillLineKind.Work, "t:press").Department);
+    Assert.Equal(9, One(bill, BillLineKind.Store, Iron).Count);
+    Assert.Equal(2, One(bill, BillLineKind.Any, "game:plate-*").Count);
+    Assert.Equal(1, One(bill, BillLineKind.Kept, "hammer").Count);
+  }
+
+  // Fails when a cell's block is counted once instead of for each offset, or the air is listed.
+  [Fact]
+  public void A_structure_reads_each_cell_for_its_offset_count()
+  {
+    Item iron = Item(Iron);
+    var offsets = new JArray(
+      new[] { 1, 1, 1, 2 }.Select(
+        (w, i) => new JObject { ["x"] = i, ["y"] = 0, ["z"] = 0, ["w"] = w }
+      )
+    );
+    Block furnace = Built(
+      "t:furnace",
+      new JObject { ["stages"] = new JArray(Stage((Iron, 1))) },
+      new JObject
+      {
+        ["multiblockStructure"] = new JObject
+        {
+          ["blockNumbers"] = new JObject
+          {
+            ["game:brick-fire"] = 1,
+            ["game:air"] = 2,
+          },
+          ["offsets"] = offsets,
+        },
+      }
+    );
+    Assert.Equal(
+      3,
+      One(Bill("t:furnace", 1), BillLineKind.Store, "game:brick-fire").Count
+    );
+    Assert.DoesNotContain(Bill("t:furnace", 1), l => l.Code == "game:air");
+    Assert.NotNull(iron);
+    Assert.NotNull(furnace);
+  }
+
+  // Fails when voxels are divided by a constant or the ingot read is rounded down: 84 voxels read 2 ingots.
+  [Fact]
+  public void A_smithing_recipe_reads_ingots_by_the_handbook_voxel_count()
+  {
+    var ingot = new ItemIngot
+    {
+      Code = new AssetLocation(Iron),
+      ItemId = 7001,
+    };
+    _world.Register(ingot);
+    var voxels = new bool[16, 6, 16];
+    for (int i = 0; i < 84; i++)
+      voxels[i % 16, i / 16 % 6, i / 96] = true;
+    var recipe = new SmithingRecipe
+    {
+      Voxels = voxels,
+      Ingredients = [Ingredient(ingot, 1)],
+      Output = new JsonItemStack
+      {
+        Type = EnumItemClass.Item,
+        Code = new AssetLocation("t:pin"),
+      },
+    };
+
+    BillEdge edge = Assert.IsType<BillEdge>(GridBillSource.Smithing(recipe));
+
+    Assert.Equal(BillDepartment.Smithy, edge.Department);
+    Assert.Equal((Iron, 2d), (edge.Inputs[0].Code, edge.Inputs[0].Quantity));
+  }
+
+  // Fails when a job's yield is read as 1 or its machine is consumed: 3 pieces from jobs of 2 read 2 jobs, 1 left.
+  [Fact]
+  public void A_process_job_rounds_up_and_keeps_its_machine()
+  {
+    ExlibChecks.Runs("t", "tshear", "t:shear");
+    ProcessJobRegistry.Shared.Contribute(
+      new ProcessJobSet(
+        ProcessJobSet.CurrentSchema,
+        "tshear",
+        [new ProcessJob(Iron, "t:bar", 2, null, null, 0f)]
+      )
+    );
+
+    IReadOnlyList<BillLine> bill = Bill("t:bar", 3);
+
+    Assert.Equal(2, One(bill, BillLineKind.Work, "t:bar").Count);
+    Assert.Equal(1, One(bill, BillLineKind.Leftover, "t:bar").Count);
+    Assert.Equal(2, One(bill, BillLineKind.Store, Iron).Count);
+    Assert.Equal(1, One(bill, BillLineKind.Kept, "t:shear").Count);
+  }
+
+  // Fails when a stop takes the thinnest stop or the thickest one: the mid stop takes the thick one.
+  [Fact]
+  public void A_route_stop_takes_one_of_the_next_thicker_stop()
+  {
+    ExlibChecks.Runs("t", "tshear", "t:shear");
+    ProcessRouteRegistry.Shared.Contribute(
+      new ProcessRoute(
+        ProcessRoute.CurrentSchema,
+        "tfamily",
+        null,
+        [
+          new ProcessStage(3f, null, ["tshear"], Iron),
+          new ProcessStage(2f, null, ["tshear"], "t:mid"),
+          new ProcessStage(1f, null, ["tshear"], "t:thin"),
+        ]
+      )
+    );
+
+    IReadOnlyList<BillLine> bill = Bill("t:thin", 5);
+
+    Assert.Equal(5, One(bill, BillLineKind.Work, "t:thin").Count);
+    Assert.Equal(5, One(bill, BillLineKind.Work, "t:mid").Count);
+    Assert.Equal(5, One(bill, BillLineKind.Store, Iron).Count);
+  }
+
+  // Fails when a machine's declared product is expanded as a recipe instead of read as made by its machine.
+  [Fact]
+  public void A_declared_product_reads_made_by_its_machine()
+  {
+    Item burden = Item("t:burden");
+    Item stick = Item("game:stick");
+    ExlibChecks.Produces("t", "t:burden", "the floor", "t:floor", "game:stick");
+
+    IReadOnlyList<BillLine> bill = Bill("t:burden", 4);
+
+    BillLine line = One(bill, BillLineKind.MadeBy, "t:burden");
+    Assert.Equal(("t:floor", 4d), (line.Text, line.Count));
+    Assert.NotNull(burden);
+    Assert.NotNull(stick);
+  }
+}
+#endif
