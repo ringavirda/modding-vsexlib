@@ -469,6 +469,7 @@ public class SandStationTests : IDisposable {
     scene.Entity.ToTreeAttributes(tree);
 
     var loaded = SandStationScene.Build(feedSides: true);
+    loaded.PatternStack("row");
     loaded.Entity.FromTreeAttributes(tree, loaded.World.World);
 
     Assert.Equal(FeedSide.Right, loaded.Entity.FeedSide);
