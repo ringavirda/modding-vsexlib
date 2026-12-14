@@ -11,7 +11,7 @@ namespace ExpandedLib.Testing;
 
 /// <summary>Two network members face to face agree on whether they join: the walk from each
 /// (<see cref="BlockNetworkModSystem.GetConnectedNeighbors"/>, which asks both members through
-/// <c>IsValidNetworkNeighbour</c>) reaches the other, or neither does. Each face a port declares
+/// <c>JoinsAcross</c>) reaches the other, or neither does. Each face a port declares
 /// couples to some member (<see cref="RunPorts"/>).</summary>
 public static class NetworkLaw {
   internal const string Name = "network";

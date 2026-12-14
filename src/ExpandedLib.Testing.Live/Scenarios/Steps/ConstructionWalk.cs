@@ -58,12 +58,6 @@ internal static class ConstructionWalk {
     }
   }
 
-  /// <summary>As <see cref="SetupConstruction.HoldSeconds"/>.</summary>
-  public static double HoldSeconds(
-    ExConstructionToolStep step,
-    ItemStack? tool
-  ) => SetupConstruction.HoldSeconds(step, tool);
-
   private static string HandText(ItemStack? tool) =>
     tool == null
       ? "tool broke"
@@ -84,44 +78,43 @@ internal static class ConstructionWalk {
     bool Answered,
     string Left,
     ItemStack? Tool,
-    ItemStack? ToolLeft
+    ItemStack? ToolLeft,
+    ItemStack? OffHand
   );
 
-  /// <summary>Pays stage <paramref name="stage"/> of <paramref name="rcc"/> with one click per tool step,
-  /// holding each step's tool for the seconds its hits take, and a single plain click when the stage
-  /// names no tool; stops as soon as the stage is built.</summary>
+  /// <summary>Pays stage <paramref name="stage"/> of <paramref name="rcc"/> with one click, the stage's
+  /// tool in the main hand when it names one and its off-hand tool, or a hammer for a chisel, in the
+  /// off hand.</summary>
   /// <param name="label">Names the stage for the pack when a tool cannot be had.</param>
   /// <param name="supply">The stage's materials, put in the hotbar for every click.</param>
-  /// <param name="click">Makes one click with the supply, the tool in the main hand and the seconds held.</param>
+  /// <param name="click">Makes one click with the supply, the main-hand tool and the off-hand tool.</param>
   /// <returns>The last click made.</returns>
-  /// <exception cref="StepFailure">A step's tool is not in the pack and not loaded.</exception>
+  /// <exception cref="StepFailure">The stage's tool is not in the pack and not loaded.</exception>
   internal static StagePayment Pay(
     ScenarioContext ctx,
     ExRightClickConstruction rcc,
     int stage,
     string label,
     List<ItemStack> supply,
-    System.Func<List<ItemStack>, ItemStack?, double, StageClick> click
+    System.Func<List<ItemStack>, ItemStack?, ItemStack?, StageClick> click
   ) {
-    ExConstructionToolStep[] steps = rcc.Stages[stage].ToolSteps;
-    ItemStack? tool = null;
-    StageClick last = new(false, "", null);
-    for (int step = 0; step < Math.Max(1, steps.Length); step++) {
-      tool = PackLedger.Tool(
-        ctx,
-        label,
-        steps.Length == 0 ? null : steps[step].Tool
-      );
-      last = click(
-        supply,
-        tool,
-        steps.Length == 0 ? 0 : HoldSeconds(steps[step], tool)
-      );
-      PackLedger.Give(ctx, last.ToolLeft);
-      if (rcc.CurrentCompletedStage == stage)
-        break;
-    }
-    return new StagePayment(last.Answered, last.Left, tool, last.ToolLeft);
+    ItemStack? tool = PackLedger.Tool(ctx, label, rcc.Stages[stage].Tool);
+    ItemStack? offHand = PackLedger.OffHand(
+      ctx,
+      label,
+      rcc.Stages[stage],
+      tool
+    );
+    StageClick last = click(supply, tool, offHand);
+    PackLedger.Give(ctx, last.ToolLeft);
+    PackLedger.Give(ctx, offHand);
+    return new StagePayment(
+      last.Answered,
+      last.Left,
+      tool,
+      last.ToolLeft,
+      offHand
+    );
   }
 
   /// <summary>Builds the construction of the block at plot-local <paramref name="cell"/> up to the stage
@@ -161,13 +154,13 @@ internal static class ConstructionWalk {
         stage,
         $"stage {stage} of {FailureDetail.Cell(cell)}",
         supply,
-        (stacks, tool, seconds) => {
+        (stacks, tool, offHand) => {
           bool answered = player.Construct(
             at,
             BlockFacing.SOUTH,
             stacks,
             tool,
-            seconds,
+            offHand,
             out string left,
             out ItemStack? toolLeft
           );
@@ -179,9 +172,15 @@ internal static class ConstructionWalk {
           $"stage {stage} was not built: OnBlockInteractStart answered {paid.Answered} with {given} in the hotbar"
             + (
               paid.Tool == null
-                ? "."
-                : $" and {paid.Tool.Collectible.Code} in the main hand."
+                ? ""
+                : $" and {paid.Tool.Collectible.Code} in the main hand"
             )
+            + (
+              paid.OffHand == null
+                ? ""
+                : $" and {paid.OffHand.Collectible.Code} in the off hand"
+            )
+            + "."
         );
       built.Add(
         $"stage {stage} (hotbar after: {paid.Left}"

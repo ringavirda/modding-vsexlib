@@ -264,8 +264,10 @@ public sealed class TestPlayer {
   /// <exception cref="ArgumentException">The game's off-hand slot refuses the stack (its storage flags
   /// lack Offhand); the slot is left as it was.</exception>
   public void HoldOffHand(ItemStack? stack) {
+#if GAME_GE_1_22
     if (SetupOffHand.Refusal(stack) is { } refusal)
       throw new ArgumentException(refusal, nameof(stack));
+#endif
     OffHandSlot.Itemstack = stack;
   }
 

@@ -56,6 +56,18 @@ internal sealed class DrawTesselator : ITesselatorAPI
     System.Func<AssetLocation, UnloadableShape?> shapeOf
   ) => _shapeOf = shapeOf;
 
+  /// <summary>A tesselator that answers every shape the blocks name with the one shape in
+  /// <paramref name="shapeJson"/>, read from the text.</summary>
+  internal static ITesselatorAPI OfShapeJson(string shapeJson)
+  {
+    var shape = Newtonsoft.Json.JsonConvert.DeserializeObject<UnloadableShape>(
+      shapeJson
+    )!;
+    shape.ResolveReferences(new RecordingLogger(), "draw tesselator shape");
+    shape.Loaded = true;
+    return new DrawTesselator(_ => shape);
+  }
+
   internal DrawTextures Textures { get; } = new();
 
   public void TesselateBlock(Block block, out MeshData modeldata) =>

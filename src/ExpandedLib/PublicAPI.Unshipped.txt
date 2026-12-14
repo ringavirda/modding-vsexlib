@@ -2,7 +2,6 @@
 abstract ExpandedLib.Helpers.StreamRenderer.BindStreamTexture(Vintagestory.API.Client.IRenderAPI! render) -> bool
 abstract ExpandedLib.Helpers.StreamRenderer.ConfigureShader(Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.Client.IRenderAPI! render) -> void
 abstract ExpandedLib.Helpers.StreamRenderer.RenderOrder.get -> double
-const ExpandedLib.Blocks.ExConstructionStage.DefaultHits = 2 -> int
 const ExpandedLib.Catalogues.CraftSequenceLoader.CataloguePath = "config/craftsequences/" -> string!
 const ExpandedLib.Catalogues.CraftSequenceSet.CurrentSchema = 1 -> int
 const ExpandedLib.Catalogues.CraftStep.DefaultSeconds = 1 -> float
@@ -21,6 +20,24 @@ const ExpandedLib.ExlibLang.CommandMoltenSink = "exlib:command-molten-sink" -> s
 const ExpandedLib.ExlibLang.CommandMoltenTarget = "exlib:command-molten-target" -> string!
 const ExpandedLib.ExlibLang.CommandMoltenUnits = "exlib:command-molten-units" -> string!
 const ExpandedLib.ExlibLang.CommandMoltenUnknown = "exlib:command-molten-unknown" -> string!
+const ExpandedLib.ExlibLang.CommandRecordChoiceAll = "exlib:command-record-choice-all" -> string!
+const ExpandedLib.ExlibLang.CommandRecordChoiceTouched = "exlib:command-record-choice-touched" -> string!
+const ExpandedLib.ExlibLang.CommandRecordDesc = "exlib:command-record-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordFailed = "exlib:command-record-failed" -> string!
+const ExpandedLib.ExlibLang.CommandRecordMarkDesc = "exlib:command-record-mark-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordMarked = "exlib:command-record-marked" -> string!
+const ExpandedLib.ExlibLang.CommandRecordNone = "exlib:command-record-none" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOff = "exlib:command-record-off" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOtherClient = "exlib:command-record-other-client" -> string!
+const ExpandedLib.ExlibLang.CommandRecordOtherServer = "exlib:command-record-other-server" -> string!
+const ExpandedLib.ExlibLang.CommandRecordPlayer = "exlib:command-record-player" -> string!
+const ExpandedLib.ExlibLang.CommandRecordPrompt = "exlib:command-record-prompt" -> string!
+const ExpandedLib.ExlibLang.CommandRecordRunning = "exlib:command-record-running" -> string!
+const ExpandedLib.ExlibLang.CommandRecordSaved = "exlib:command-record-saved" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartDesc = "exlib:command-record-start-desc" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartedAll = "exlib:command-record-started-all" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStartedTouched = "exlib:command-record-started-touched" -> string!
+const ExpandedLib.ExlibLang.CommandRecordStopDesc = "exlib:command-record-stop-desc" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplace = "exlib:handbook-builtinplace" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceNone = "exlib:handbook-builtinplace-none" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceStage = "exlib:handbook-builtinplace-stage" -> string!
@@ -40,11 +57,13 @@ const ExpandedLib.ExlibLang.HandbookOperatingRight = "exlib:handbook-operating-r
 const ExpandedLib.ExlibLang.HandbookPartof = "exlib:handbook-partof" -> string!
 const ExpandedLib.ExlibLang.HandbookPartofLine = "exlib:handbook-partof-line" -> string!
 const ExpandedLib.ExlibLang.HandbookPartofStandsin = "exlib:handbook-partof-standsin" -> string!
+const ExpandedLib.ExlibLang.IngameerrorConstructionMissingoffhand = "exlib:ingameerror-construction-missingoffhand" -> string!
 const ExpandedLib.ExlibLang.IngameerrorConstructionMissingtool = "exlib:ingameerror-construction-missingtool" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibMoltenbarliquid = "game:ingameerror-exlib-moltenbarliquid" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibMoltenliquidbreak = "game:ingameerror-exlib-moltenliquidbreak" -> string!
 const ExpandedLib.ExlibLang.PlacefailureExlibMpshaftJam = "game:placefailure-exlib-mpshaft-jam" -> string!
 const ExpandedLib.ExlibLang.RccHoldTool = "exlib:rcc-hold-tool" -> string!
+const ExpandedLib.ExlibLang.RccOffhandTool = "exlib:rcc-offhand-tool" -> string!
 const ExpandedLib.Helpers.GameTime.MachineSecondsPerHour = 120 -> int
 const ExpandedLib.Machines.CraftSequenceRun.StepWearAttribute = "stepWear" -> string!
 const ExpandedLib.Machines.HandGrid.Size = 3 -> int
@@ -194,42 +213,24 @@ ExpandedLib.Blocks.DoorLeaf.Opening.get -> Vintagestory.API.MathTools.Cuboidf![]
 ExpandedLib.Blocks.DoorLeaf.Opening.init -> void
 ExpandedLib.Blocks.DoorLeaf.Shut.get -> Vintagestory.API.MathTools.Cuboidf![]!
 ExpandedLib.Blocks.DoorLeaf.Shut.init -> void
-ExpandedLib.Blocks.ExConstructionStage.Animation -> string?
-ExpandedLib.Blocks.ExConstructionStage.Hits -> int
+ExpandedLib.Blocks.ExConstructionIngredient.StoreAs -> string?
+ExpandedLib.Blocks.ExConstructionStage.OffHandTool -> string?
 ExpandedLib.Blocks.ExConstructionStage.ReturnStacks -> ExpandedLib.Blocks.ExConstructionIngredient![]?
 ExpandedLib.Blocks.ExConstructionStage.Sound -> string?
-ExpandedLib.Blocks.ExConstructionStage.Steps -> ExpandedLib.Blocks.ExConstructionToolStep![]?
 ExpandedLib.Blocks.ExConstructionStage.Tool -> string?
-ExpandedLib.Blocks.ExConstructionToolStep
-ExpandedLib.Blocks.ExConstructionToolStep.Animation -> string?
-ExpandedLib.Blocks.ExConstructionToolStep.ExConstructionToolStep() -> void
-ExpandedLib.Blocks.ExConstructionToolStep.Hits -> int
-ExpandedLib.Blocks.ExConstructionToolStep.Sound -> string?
-ExpandedLib.Blocks.ExConstructionToolStep.Tool -> string?
 ExpandedLib.Blocks.ExRightClickConstructable.EntityDrawsShape.get -> bool
 ExpandedLib.Blocks.ExRightClickConstructable.EntityDrawsShape.set -> void
 ExpandedLib.Blocks.ExRightClickConstructable.GetWreckDrops(float ratio, System.Random! rand) -> Vintagestory.API.Common.ItemStack![]!
 ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> bool
 ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractStep(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> bool
 ExpandedLib.Blocks.ExRightClickConstructable.OnBlockInteractStop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref Vintagestory.API.Common.EnumHandling handling) -> void
+ExpandedLib.Blocks.ExRightClickConstructable.PaidTextureSource(Vintagestory.API.Client.ITesselatorAPI! tesselator, out string! paidKey) -> Vintagestory.API.Client.ITexPositionSource!
 ExpandedLib.Blocks.ExRightClickConstructable.StateOf(string! controlId) -> ExpandedLib.Blocks.ControlState?
 ExpandedLib.Blocks.ExRightClickConstruction.AppendStageInfo(Vintagestory.API.Common.IWorldAccessor! world, System.Text.StringBuilder! dsc) -> void
-ExpandedLib.Blocks.ExRightClickConstruction.BeginHold(Vintagestory.API.Common.EntityAgent! byEntity) -> bool
-ExpandedLib.Blocks.ExRightClickConstruction.Holding.get -> bool
-ExpandedLib.Blocks.ExRightClickConstruction.IsHolding(Vintagestory.API.Common.EntityAgent! byEntity) -> bool
-ExpandedLib.Blocks.ExRightClickConstruction.NeedsTool(Vintagestory.API.Common.EntityAgent! byEntity) -> bool
-ExpandedLib.Blocks.ExRightClickConstruction.StepHold(float secondsUsed, Vintagestory.API.Common.EntityAgent! byEntity) -> ExpandedLib.Blocks.StageHoldProgress
-ExpandedLib.Blocks.ExRightClickConstruction.StepsPaid.get -> int
-ExpandedLib.Blocks.ExRightClickConstruction.StopHold(Vintagestory.API.Common.EntityAgent! byEntity) -> void
 ExpandedLib.Blocks.ICellCollision
 ExpandedLib.Blocks.ICellCollision.CollisionAt(Vintagestory.API.MathTools.Vec3i! northOffset, int angle) -> Vintagestory.API.MathTools.Cuboidf![]?
 ExpandedLib.Blocks.IControlStates
 ExpandedLib.Blocks.IControlStates.StateOf(string! controlId) -> ExpandedLib.Blocks.ControlState?
-ExpandedLib.Blocks.StageHoldProgress
-ExpandedLib.Blocks.StageHoldProgress.Built = 3 -> ExpandedLib.Blocks.StageHoldProgress
-ExpandedLib.Blocks.StageHoldProgress.Idle = 0 -> ExpandedLib.Blocks.StageHoldProgress
-ExpandedLib.Blocks.StageHoldProgress.Stepped = 2 -> ExpandedLib.Blocks.StageHoldProgress
-ExpandedLib.Blocks.StageHoldProgress.Working = 1 -> ExpandedLib.Blocks.StageHoldProgress
 ExpandedLib.Catalogues.CraftByproduct
 ExpandedLib.Catalogues.CraftByproduct.Code.get -> string!
 ExpandedLib.Catalogues.CraftByproduct.Code.init -> void
@@ -323,9 +324,13 @@ ExpandedLib.Checks.GatheredSources.Source.Pattern.init -> void
 ExpandedLib.Checks.GatheredSources.Source.Source(Vintagestory.API.Common.EnumItemClass Type, string! Pattern, string! How) -> void
 ExpandedLib.Checks.GatheredSources.Source.Type.get -> Vintagestory.API.Common.EnumItemClass
 ExpandedLib.Checks.GatheredSources.Source.Type.init -> void
+*REMOVED*ExpandedLib.Definitions.ConstructionStage.Require(string! code, int quantity, string? name = null, string! type = "item", string? storeWildCard = null, string![]? allowedVariants = null) -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Definitions.ConstructionStage.Require(string! code, int quantity, string? name = null, string! type = "item", string? storeWildCard = null, string![]? allowedVariants = null, string? storeAs = null) -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Definitions.ConstructionStage.Require(string! code, int quantity, string? name, string! type, string? storeWildCard, string![]? allowedVariants) -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Definitions.ConstructionStage.Returns(string! code, int quantity) -> ExpandedLib.Definitions.ConstructionStage!
-ExpandedLib.Definitions.ConstructionStage.Tool(string! tool, int hits = 2, string? animation = null, string? sound = null) -> ExpandedLib.Definitions.ConstructionStage!
+ExpandedLib.Definitions.ConstructionStage.Tool(string! tool, string? offHand = null, string? sound = null) -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Definitions.ConstructionStages.BrokenDropsLost(params string![]! codes) -> ExpandedLib.Definitions.ConstructionStages!
+ExpandedLib.Definitions.ConstructionStages.PaidTexture(string! textureCode, string! texture) -> ExpandedLib.Definitions.ConstructionStages!
 ExpandedLib.Definitions.ExBlockDef.ClipAction(ExpandedLib.Blocks.ClipAction! action) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.ClipActionByType(string! wildcard, ExpandedLib.Blocks.ClipAction! action) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.Controls(params ExpandedLib.Blocks.BlockControl![]! controls) -> ExpandedLib.Definitions.ExBlockDef!
@@ -338,6 +343,8 @@ ExpandedLib.Definitions.ExItemDef.HiddenInHand() -> ExpandedLib.Definitions.ExIt
 ExpandedLib.Definitions.ExItemDef.Views(ExpandedLib.Helpers.ItemViewKind kind, string? tip = null, Vintagestory.API.MathTools.Vec3d? guiRotation = null, (Vintagestory.API.MathTools.Vec3d! Right, Vintagestory.API.MathTools.Vec3d! Left)? grips = null) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.ExItemDef.Views(ExpandedLib.Helpers.ItemViewKind kind, string? tip, Vintagestory.API.MathTools.Vec3d? guiRotation) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Definitions.GridRecipeBuilder.Diagram(string! code, bool consume = false) -> ExpandedLib.Definitions.GridRecipeBuilder!
+ExpandedLib.ExlibConfig.AllowPlayRecorder.get -> bool
+ExpandedLib.ExlibConfig.AllowPlayRecorder.set -> void
 ExpandedLib.ExlibConfig.FastForwardBudgetMs.get -> int
 ExpandedLib.ExlibConfig.FastForwardBudgetMs.set -> void
 ExpandedLib.ExlibConfig.FastForwardExactSeconds.get -> int
@@ -644,6 +651,7 @@ static ExpandedLib.Checks.ExlibChecks.Gathered(string! domain, string! pattern, 
 static ExpandedLib.Checks.ExlibChecks.Produces(string! domain, string! code, string! source, string! at, params string![]! from) -> void
 static ExpandedLib.Checks.ExlibChecks.Runs(string! domain, string! machine, string! blockCode) -> void
 static ExpandedLib.Checks.GatheredSources.All.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Checks.GatheredSources.Source!>!
+static ExpandedLib.ExlibValues.AllowPlayRecorder.get -> bool
 static ExpandedLib.ExlibValues.FastForwardBudgetMs.get -> int
 static ExpandedLib.ExlibValues.FastForwardExactSeconds.get -> int
 static ExpandedLib.ExlibValues.MoltenBarCells.get -> int
@@ -710,6 +718,7 @@ virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.FastForwardMode.get 
 virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.GameStepHours.get -> double
 virtual ExpandedLib.Structures.BlockEntityMultiblockMachine.MaxGameHoursPerTick.get -> double
 virtual ExpandedLib.Structures.BlockFilledMegastructure.PlacedBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> Vintagestory.API.Common.Block?
+virtual ExpandedLib.Structures.BlockFilledMegastructure.PreviewsPlacedShape.get -> bool
 ~override ExpandedLib.Networks.BlockNetworkNode.GetInterface<T>(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> T
 ~override ExpandedLib.Structures.BlockFilledMegastructure.GetInterface<T>(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> T
 ExpandedLib.Structures.IFillerNeighbourTarget
@@ -1052,6 +1061,7 @@ static ExpandedLib.Bills.BillSources.Register(string! key, ExpandedLib.Bills.IBi
 static ExpandedLib.Bills.BillSources.RegisterMelt(string! moltenCode, ExpandedLib.Bills.IBillMelt! melt) -> void
 static ExpandedLib.Bills.Bill.Expand(Vintagestory.API.Common.IWorldAccessor! world, string! code, int count) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillLine!>!
 static ExpandedLib.Bills.Bill.Invalidate() -> void
+static ExpandedLib.Helpers.ScrollingMeshRenderer.UvOnly(Vintagestory.API.Client.MeshData! mesh) -> Vintagestory.API.Client.MeshData!
 ExpandedLib.Definitions.ExBlockDef.ParticleTexture(string! key) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.ParticleTexture(string! key, string! baseTexture) -> ExpandedLib.Definitions.ExBlockDef!
 ExpandedLib.Definitions.ExBlockDef.SoundsFromMaterial() -> ExpandedLib.Definitions.ExBlockDef!
@@ -1098,6 +1108,7 @@ ExpandedLib.Assembling.HandFitMesh.Frame.get -> float[]?
 ExpandedLib.Assembling.HandFitMesh.Frame.init -> void
 ExpandedLib.Helpers.ExCellFrames
 static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFacing! from, Vintagestory.API.MathTools.BlockFacing! to) -> float[]!
+ExpandedLib.Structures.IFillerInteractionTarget.TakesHeldBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.MathTools.BlockPos! clickedCell) -> bool
 ExpandedLib.Blocks.ExConstructionStage.Optional -> bool
 ExpandedLib.Definitions.ConstructionStage.Optional() -> ExpandedLib.Definitions.ConstructionStage!
 ExpandedLib.Helpers.ExNotice

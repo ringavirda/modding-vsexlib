@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Blocks;
+using ExpandedLib.Helpers;
+using ExpandedLib.Networks;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
@@ -145,6 +147,47 @@ public sealed class ExOrientableRig {
     );
     return rig;
   }
+
+  /// <summary>A <see cref="PortedBlock"/> in the four sides with no footprint, opted in to the shape preview.</summary>
+  public static ExOrientableRig PortedMegablock() {
+    var attributes = new JsonObject(
+      Newtonsoft.Json.Linq.JToken.Parse("""{"fillerOffsets":[]}""")
+    );
+    ExOrientableRig rig = WithVariants(
+      "exlib:ported",
+      "side",
+      ["n", "e", "s", "w"],
+      newBlock: () => new PortedBlock { Attributes = attributes }
+    );
+    rig.World.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    return rig;
+  }
+
+  /// <summary>An opted-in megablock that is a "test" network member with a connector on the face its side names
+  /// and the face opposite.</summary>
+  private sealed class PortedBlock : BlockFilledMegastructure, INetworkMember {
+    public override bool PreviewsPlacedShape => true;
+
+    public string NetworkType => "test";
+
+    public bool HasConnectorAt(
+      IBlockAccessor world,
+      BlockPos pos,
+      BlockFacing face
+    ) {
+      BlockFacing? port = ExOrientation.FacingFromSide(Variant["side"]);
+      return face == port || face == port?.Opposite;
+    }
+  }
+
+  /// <summary>The held block of the rig.</summary>
+  public Block Held => _placer;
 
   /// <summary>A <see cref="TurningMegablock"/> in the four sides declaring <c>ExOrientable</c> in network mode,
   /// whose own placement turns it; <see cref="PlaceLooking"/> places through the block's
@@ -313,6 +356,30 @@ public sealed class ExOrientableRig {
       Pos.Z + 0.5 - (look.Normali.Z * 5)
     );
     return CollectibleBehaviorMegablockPreview.Footprint(
+      World.World,
+      _placer,
+      player,
+      new BlockSelection {
+        Position = Pos.Copy(),
+        Face = BlockFacing.FromCode(selectedFace)!,
+        HitPosition = new Vec3d(0.5, 0.5, 0.5),
+      }
+    );
+  }
+
+  /// <summary>What the held block's shape preview draws with the player looking <paramref name="lookDirection"/>
+  /// at <see cref="Pos"/>'s <paramref name="selectedFace"/>, as <see cref="PlaceLooking"/> aims.</summary>
+  internal ShapeAim? ShapeAimLooking(
+    string lookDirection,
+    string selectedFace = "up"
+  ) {
+    BlockFacing look = BlockFacing.FromCode(lookDirection)!;
+    IPlayer player = PlayerAt(
+      Pos.X + 0.5 - (look.Normali.X * 5),
+      Pos.Y + 0.5 - (look.Normali.Y * 5),
+      Pos.Z + 0.5 - (look.Normali.Z * 5)
+    );
+    return CollectibleBehaviorMegablockPreview.Aim(
       World.World,
       _placer,
       player,

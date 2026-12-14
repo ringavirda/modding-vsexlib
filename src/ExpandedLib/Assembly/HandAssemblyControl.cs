@@ -5,6 +5,7 @@ using ExpandedLib.Catalogues;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -18,6 +19,7 @@ internal sealed class HandAssemblyControl {
   private const string TakeOffKey = "takeoff";
   private const string CapKey = "cap";
   private const string FitKey = "fit";
+  private const string TakenKey = "taken";
 
   private readonly IClientNetworkChannel _channel;
   private readonly Action<string, string[]> _refuse;
@@ -53,36 +55,22 @@ internal sealed class HandAssemblyControl {
   /// <summary>The held part's assembly spec; null when no part is held.</summary>
   public HandAssemblySpec? Spec { get; private set; }
 
-  /// <summary>The HUD line of the fixed piece the wrench in the main hand is aimed at and would take off: what a survival take-off gives besides the piece, read from the records the block entities hold.</summary>
+  /// <summary>The fitted part the aim would take off; null when the aim is not on one.</summary>
+  internal HandFitRemoval? FitRemoval => _fitRemoval;
+
+  /// <summary>The HUD line of the fixed piece the wrench in the main hand is aimed at when its take-off keeps the fasteners back, read from the records the block entities hold.</summary>
   /// <param name="world">The world read.</param>
-  /// <param name="player">The local player; creative says nothing comes back.</param>
+  /// <param name="player">The local player.</param>
   /// <param name="get">Translates a lang key with its arguments; <c>Lang.Get</c> in the game.</param>
-  /// <returns>The line; null when no fixed piece is aimed with the wrench.</returns>
+  /// <returns>The line; null when no fixed piece is aimed with the wrench, when the aim is on a fitted part, or when the take-off keeps nothing back.</returns>
   public string? TakeOffLine(
     IWorldAccessor world,
     IPlayer? player,
     System.Func<string, object[], string> get
   ) {
-    if (_takeOff == null || player == null)
+    if (_takeOff == null || player == null || _fitRemoval != null)
       return null;
     IBlockAccessor accessor = world.BlockAccessor;
-    if (_fitRemoval is { Parts.Count: > 0 } removal) {
-      var returns = HandAssemblyServer.Grouped(removal.Parts.Skip(1)).ToList();
-      if (removal.Fasteners > 0 && _takeOffSpec != null)
-        returns.Add(
-          (
-            HandAssemblyServer.FastenerName(world, _takeOffSpec.Fastener),
-            removal.Fasteners
-          )
-        );
-      return HandAssemblyHud.TakeOffLine(
-        get,
-        removal.Parts[0].GetName(),
-        returns,
-        false,
-        HandAssemblyGate.IsCreative(player)
-      );
-    }
     (IReadOnlyList<ItemStack> stacks, bool anyFree) =
       HandAssemblyServer.TakeOffReturns(accessor, _takeOff);
     return HandAssemblyHud.TakeOffLine(
@@ -175,6 +163,12 @@ internal sealed class HandAssemblyControl {
     _slot = player.InventoryManager.ActiveHotbarSlotNumber;
 
     if (
+      selection != null
+      && !player.Entity.Controls.Sneak
+      && BlockStructureFiller.TakesHeld(world, player, selection.Position)
+    )
+      _target = TakenKey;
+    else if (
       main.Itemstack?.Block is { } part
       && HandAssemblySpec.Of(part) is { } spec
     ) {
@@ -231,7 +225,7 @@ internal sealed class HandAssemblyControl {
       : Spec != null && Shown is { } shown && IsShort(player, shown);
   }
 
-  /// <summary>Takes a right-button press: the first of a press steps the shown placement, or with sneak sends the fix, take-off or cap; a repeat of the same press does nothing. A press without sneak on an aimed cap is not hand assembly's.</summary>
+  /// <summary>Takes a right-button press: the first of a press steps the shown placement, or with sneak sends the fix, take-off or cap; a repeat of the same press does nothing. A press without sneak on an aimed cap is not hand assembly's, nor is a press without sneak on a cell whose block or filler principal takes the held stack (<see cref="IFillerInteractionTarget.TakesHeldBlock"/>).</summary>
   /// <param name="world">The world read.</param>
   /// <param name="player">The local player.</param>
   /// <param name="selection">The block aimed at; null for none.</param>

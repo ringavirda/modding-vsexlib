@@ -37,6 +37,7 @@ public class LayoutWildcardsTests {
   [InlineData("*:@(air|hearthmetal-.*)")]
   [InlineData("game:refractorybricks-good-tier*")]
   [InlineData("*:@(air|coalpile)")]
+  [InlineData("*:@(air|stackfoot[a-z]*-fire)")]
   public void The_regex_form_and_a_glob_outside_an_alternation_pass(string code) {
     Assert.Empty(Cell(code).Findings);
   }

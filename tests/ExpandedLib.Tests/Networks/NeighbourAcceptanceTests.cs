@@ -98,6 +98,31 @@ public class NeighbourAcceptanceTests {
     );
   }
 
+  [Fact]
+  public void A_block_not_yet_placed_is_refused_through_the_block_passed() {
+    var w = NewWorld();
+    var accepting = TestBlocks.Configure(new JointNode(), "test:accepting", 1);
+    var refusing = TestBlocks.Configure(
+      new JointNode { Refuses = accepting },
+      "test:refusing",
+      2
+    );
+    w.Place(RefusingPos, refusing);
+    w.AddNode(RefusingPos, "test");
+
+    Assert.False(
+      BlockNetworkModSystem.JoinsAcross(
+        w.Accessor,
+        AcceptingPos,
+        accepting,
+        accepting,
+        refusing,
+        RefusingPos,
+        BlockFacing.SOUTH
+      )
+    );
+  }
+
   /// <summary>A north-south node that refuses the one block named in <see cref="Refuses"/>.</summary>
   private sealed class JointNode : BlockNetworkNode {
     public Block? Refuses { get; init; }

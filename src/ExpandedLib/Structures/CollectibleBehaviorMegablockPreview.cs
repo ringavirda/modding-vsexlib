@@ -1,12 +1,17 @@
 using System.Collections.Generic;
+using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
+using ExpandedLib.Networks;
 using ExpandedLib.Registries;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+#endif
 
 namespace ExpandedLib.Structures;
 
@@ -100,6 +105,71 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     return selection.Face?.Code + "|" + placed?.Code;
   }
 
+  /// <summary>What the shape preview of <paramref name="held"/> aimed at <paramref name="selection"/> draws.</summary>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="held">The block item held.</param>
+  /// <param name="player">The player aiming; the placed variant is chosen for it.</param>
+  /// <param name="selection">The block looked at; null when none.</param>
+  /// <returns>The variant placed, the cell it stands in, whether a footprint cell refuses it and its ports; null
+  /// when nothing is selected, <paramref name="held"/> is not a <see cref="BlockFilledMegastructure"/> or it
+  /// places no block.</returns>
+  internal static ShapeAim? Aim(
+    IWorldAccessor world,
+    Block held,
+    IPlayer player,
+    BlockSelection? selection
+  ) {
+    if (selection == null || held is not BlockFilledMegastructure start)
+      return null;
+    BlockSelection placing = PlacingSelection(world, held, selection);
+    if (start.PlacedBlock(world, player, placing) is not { } placed)
+      return null;
+    bool refused = Footprint(world, held, player, selection).Refuse.Count > 0;
+    return new ShapeAim(
+      placed,
+      placing.Position,
+      refused,
+      Ports(world.BlockAccessor, placed, placing.Position)
+    );
+  }
+
+  /// <summary>The faces of <paramref name="placed"/> standing at <paramref name="cell"/> that carry a network
+  /// connector, in <see cref="BlockFacing.ALLFACES"/> order, with whether the cell across joins it. A sealed face
+  /// shows open.</summary>
+  /// <param name="world">The world read for the cells across; the cell itself may be empty.</param>
+  /// <param name="placed">The block that will stand at <paramref name="cell"/>.</param>
+  /// <param name="cell">The placing cell.</param>
+  /// <returns>Empty when <paramref name="placed"/> is not an <see cref="INetworkMember"/>.</returns>
+  internal static IReadOnlyList<(BlockFacing Face, bool Joined)> Ports(
+    IBlockAccessor world,
+    Block placed,
+    BlockPos cell
+  ) {
+    List<(BlockFacing, bool)> ports = [];
+    if (placed is not INetworkMember member)
+      return ports;
+    foreach (BlockFacing face in BlockFacing.ALLFACES) {
+      if (!member.HasConnectorAt(world, cell, face))
+        continue;
+      BlockPos across = cell.AddCopy(face);
+      ports.Add(
+        (
+          face,
+          BlockNetworkModSystem.JoinsAcross(
+            world,
+            cell,
+            member,
+            placed,
+            world.GetBlock(across),
+            across,
+            face
+          )
+        )
+      );
+    }
+    return ports;
+  }
+
   /// <summary>The selection a placement of <paramref name="held"/> is made with: the aimed cell when its block
   /// is replaceable by <paramref name="held"/>, else the cell across the face, with <c>DidOffset</c> set.</summary>
   private static BlockSelection PlacingSelection(
@@ -139,15 +209,32 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     );
   }
 
-  /// <summary>Gives <paramref name="block"/> the behaviour when it has none and registers its held tick. Client
-  /// side only; run from the block's <c>OnLoaded</c>.</summary>
+  /// <summary>Readies the held-block preview of <paramref name="block"/>: none for a block with a hand-assembly
+  /// spec, which previews through hand assembly. Otherwise gives the block the behaviour when it has none and
+  /// registers its held tick, which drives the footprint tint; a block with
+  /// <see cref="BlockFilledMegastructure.PreviewsPlacedShape"/> gets a <see cref="MegablockShapePreview"/>
+  /// renderer that the tick drives instead. Client side only; run from the block's <c>OnLoaded</c>.</summary>
   internal static void Attach(Block block, ICoreClientAPI capi) {
+    if (HandAssemblySpec.Of(block) != null)
+      return;
     var behavior =
       block.GetCollectibleBehavior<CollectibleBehaviorMegablockPreview>(false);
     if (behavior == null) {
       behavior = new CollectibleBehaviorMegablockPreview(block);
       behavior.Initialize(new JsonObject(new JObject()));
       block.CollectibleBehaviors = [.. block.CollectibleBehaviors, behavior];
+    }
+    MegablockShapePreview? shape = null;
+    if (block is BlockFilledMegastructure { PreviewsPlacedShape: true }) {
+      shape = new MegablockShapePreview(capi, block);
+#if GAME_GE_1_22
+      PlacingProjections.Register(capi, shape);
+#endif
+      capi.Event.RegisterRenderer(
+        shape,
+        HandAssemblyClient.Stage,
+        "exlib:megablock-shape"
+      );
     }
     capi.Event.RegisterGameTickListener(
       _ => {
@@ -157,10 +244,23 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
             player.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible,
             block
           )
-        )
-          behavior.Preview(capi, player);
+        ) {
+          if (shape != null)
+            shape.Update(player);
+          else
+            behavior.Preview(capi, player);
+        }
       },
       50
     );
   }
 }
+
+/// <summary>What a shape preview draws: the variant placed, the cell it stands in, whether a footprint cell refuses
+/// it, and the ports of the variant with whether each joins.</summary>
+internal readonly record struct ShapeAim(
+  Block Placed,
+  BlockPos Cell,
+  bool Refused,
+  IReadOnlyList<(BlockFacing Face, bool Joined)> Ports
+);

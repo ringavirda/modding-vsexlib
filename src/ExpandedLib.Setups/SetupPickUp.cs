@@ -76,6 +76,7 @@ internal static class SetupPickUp {
       ? null
       : $"the active hotbar slot holds {held.Collectible.Code} x{held.StackSize}; \"pickup\" takes into an empty hand.";
 
+#if GAME_GE_1_22
   /// <summary>Why a pick is too hot to hold: above <c>GlobalConstants.TooHotToTouchTemperature</c>, its
   /// collectible not <c>allowHotCrafting</c>, and the off hand not <c>heatResistant</c>.</summary>
   /// <param name="world">The world whose calendar the stack's temperature is read against.</param>
@@ -86,7 +87,8 @@ internal static class SetupPickUp {
     IWorldAccessor world,
     ItemStack picked,
     ItemStack? offHand
-  ) {
+  )
+  {
     if (picked.Collectible.Attributes?.IsTrue("allowHotCrafting") == true)
       return null;
     float t = picked.Collectible.GetTemperature(world, picked);
@@ -96,4 +98,5 @@ internal static class SetupPickUp {
       return null;
     return $"{picked.Collectible.Code} x{picked.StackSize} is {Math.Round(t).ToString(CultureInfo.InvariantCulture)} C, too hot to hold; \"pickup\" needs a heatResistant offHand, such as tongs.";
   }
+#endif
 }

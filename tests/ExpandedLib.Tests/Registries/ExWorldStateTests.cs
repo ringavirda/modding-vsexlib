@@ -41,6 +41,8 @@ public class ExWorldStateTests {
       "the version _view was built at, compared before every use",
     ["ExpandedLib.Catalogues.CraftSequenceLoader._instance._skipped"] =
       "zeroed by every Load before it counts",
+    ["ExpandedLib.Blocks.PaidTextures.None.<Drawn>k__BackingField"] =
+      "the empty drawn set of no paid variant, shared and never written",
     ["ExpandedLib.Blocks.PersistScan._cache"] =
       "per-type binders, a pure function of the loaded types",
     ["ExpandedLib.Assembling.HandAssemblyServer._keepRecords"] =
@@ -86,6 +88,10 @@ public class ExWorldStateTests {
       "the machine a station's match is marked with, set and restored around that match",
     ["ExpandedLib.Machines.CraftSequenceGate._diagram"] =
       "the diagram a station's match is marked with, set and restored around that match",
+    ["ExpandedLib.Config.ExConfigChanges.Changed"] =
+      "the handlers of the recordings running, each removed by its own Detach or Close",
+    ["ExpandedLib.Recording.RecorderClientSettings.Table"] =
+      "the settings keys a recording reads, constant",
     ["ExpandedLib.Catalogues.ProcessRouteLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessRouteLoader.StageKeys"] = SchemaKeys,
     ["ExpandedLib.Definitions.KnownRootKeys.<Block>k__BackingField"] =

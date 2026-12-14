@@ -108,6 +108,10 @@
       <HintPath>$(GamePath)/Lib/0Harmony.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="SkiaSharp">
+      <HintPath>$(GamePath)/Lib/SkiaSharp.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="protobuf-net">
       <HintPath>$(GamePath)/Lib/protobuf-net.dll</HintPath>
       <Private>False</Private>

@@ -4,6 +4,7 @@ using ExpandedLib.Assembling;
 using ExpandedLib.Helpers;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
+using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -34,6 +35,12 @@ public class HandFitTakeOffTests {
     Assert.Equal(3, scene.Carried(scene.Shaft));
     Assert.Equal(10, scene.Carried(scene.Bolt));
     Assert.Equal(1, scene.Record.Joint!.StackSize);
+    Assert.NotNull(scene.Player.ServerPlayer);
+    Assert.Empty(
+      scene
+        .Player.ServerPlayer.ReceivedCalls()
+        .Where(c => c.GetMethodInfo().Name == "SendMessage")
+    );
 
     Assert.Null(scene.TakeOff());
 
@@ -41,7 +48,7 @@ public class HandFitTakeOffTests {
     Assert.Equal(11, scene.Carried(scene.Bolt));
   }
 
-  // Fails when the client tests for IHandFitCellTarget: a click on the fitted part then shows the piece's take-off line.
+  // Fails when the client tests for IHandFitCellTarget (the aim then has no fitted part), or the control shows the piece's line on a fitted part's aim.
   [Fact]
   public void The_client_aims_a_part_fitted_through_IHandFitTarget() {
     var scene = TakeOffScene.Fitted();
@@ -50,22 +57,17 @@ public class HandFitTakeOffTests {
 
     control.Refresh(scene.World.World, scene.Player.Player, TakeOffScene.Aim);
 
-    string? line = control.TakeOffLine(
-      scene.World.World,
-      scene.Player.Player,
-      English
-    );
+    Assert.NotNull(control.FitRemoval);
     Assert.Equal(
-      HandAssemblyHud.TakeOffLine(
-        English,
-        new ItemStack(scene.Shaft).GetName(),
-        [(HandAssemblyServer.FastenerName(scene.World.World, "test:bolt"), 2)],
-        false,
-        false
-      ),
-      line
+      new ItemStack(scene.Shaft).GetName(),
+      control.FitRemoval!.Parts[0].GetName()
     );
     Assert.False(control.Short);
+    scene.Record.Joint = null;
+    scene.Record.JointFree = true;
+    Assert.Null(
+      control.TakeOffLine(scene.World.World, scene.Player.Player, English)
+    );
   }
 
   // Fails when the aim drops the part once its own tool is not in the hand: the spec's take-off tool held then aims the piece with no shortfall.
@@ -79,10 +81,7 @@ public class HandFitTakeOffTests {
     control.Refresh(scene.World.World, scene.Player.Player, TakeOffScene.Aim);
 
     Assert.True(control.Short);
-    Assert.Contains(
-      new ItemStack(scene.Shaft).GetName(),
-      control.TakeOffLine(scene.World.World, scene.Player.Player, English)
-    );
+    Assert.NotNull(control.FitRemoval);
   }
 
   // Fails when FitCell logs the principal's block as it stood before the fit.
