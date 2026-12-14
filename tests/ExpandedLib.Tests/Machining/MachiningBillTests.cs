@@ -33,7 +33,6 @@ public class MachiningBillTests : IDisposable
             "t:lathe",
             4f,
             0f,
-            false,
             [],
             [
               new MachineKindStep(
