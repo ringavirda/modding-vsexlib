@@ -6,6 +6,7 @@ using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -117,6 +118,51 @@ public sealed class RecorderTouchedOnlyTests : System.IDisposable
       "game:rock-far",
       ((JObject)schematic["BlockCodes"]!).Values().Select(v => (string?)v)
     );
+  }
+
+  // Fails when RecorderSchematic reads from 8 under the start: the cell 12 under is then never read.
+  [Fact]
+  public void A_cell_twelve_under_the_start_is_in_the_schematic()
+  {
+    var deep = new BlockPos(101, 52, 200);
+    _rig.Put(deep, "game:rock-deep", 770);
+    _rig.Begin("all");
+
+    var schematic = (JObject)StopAndRead()["schematic"]!;
+
+    Assert.Contains(
+      "game:rock-deep",
+      ((JObject)schematic["BlockCodes"]!).Values().Select(v => (string?)v)
+    );
+  }
+
+  // Fails when the cell beside the clicked face is read after the placement: the schematic then holds the new block.
+  [Fact]
+  public void A_cell_a_held_use_replaces_is_in_the_schematic_as_it_stood_before()
+  {
+    var far = new BlockPos(150, 64, 200);
+    var above = new BlockPos(150, 65, 200);
+    _rig.Put(far, "game:rock-far", 760);
+    _rig.Put(above, "game:rock-old", 771);
+    _rig.Begin("touched");
+    _rig.Player.CurrentBlockSelection.Returns(RecorderRig.Sel(far));
+
+    _rig.World.Api.Event.HandInteract += Raise.Event<HandInteractDelegate>(
+      _rig.Player,
+      EnumHandInteractNw.StartHeldItemUse,
+      0f,
+      EnumHandling.PassThrough
+    );
+    _rig.Put(above, "game:rock-new", 772);
+    _rig.RaisePlaced(above);
+
+    var schematic = (JObject)StopAndRead()["schematic"]!;
+    var codes = ((JObject)schematic["BlockCodes"]!)
+      .Values()
+      .Select(v => (string?)v)
+      .ToArray();
+    Assert.Contains("game:rock-old", codes);
+    Assert.DoesNotContain("game:rock-new", codes);
   }
 
   [Fact]
