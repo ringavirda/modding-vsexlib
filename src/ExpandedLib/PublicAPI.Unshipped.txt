@@ -1126,3 +1126,4 @@ ExpandedLib.Catalogues.CraftStep.Draws.get -> string?
 ExpandedLib.Catalogues.CraftStep.Draws.init -> void
 ExpandedLib.Catalogues.CraftStep.Uses.get -> string![]!
 ExpandedLib.Catalogues.CraftStep.Uses.init -> void
+static ExpandedLib.Helpers.ExMeasure.GaugeAtm(float absoluteAtm) -> float
