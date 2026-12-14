@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
 using ExpandedLib.Structures;
 using Vintagestory.API.Common;
@@ -693,6 +694,39 @@ public static class ControlBoxes {
     BlockEntityStructureFiller? filler,
     out (Cuboidf[] Collision, Cuboidf[] Selection) boxes
   ) {
+    try {
+      return ComposeFiller(accessor, pos, filler, out boxes);
+    } catch (System.Exception error) {
+      Failed(error, accessor.GetBlock(pos), pos);
+      boxes = default;
+      return false;
+    }
+  }
+
+  private static readonly ConcurrentDictionary<
+    (string Code, int X, int Y, int Z),
+    byte
+  > Reported = new();
+
+  /// <summary>Logs a box path that threw once per block and position. The box paths run off the main thread (sound
+  /// reverb scan, physics), where an exception ends the client.</summary>
+  private static void Failed(System.Exception error, Block? block, BlockPos pos) {
+    string code = block?.Code?.ToString() ?? "";
+    if (Reported.TryAdd((code, pos.X, pos.Y, pos.Z), 0))
+      ExDefinitions.Logger?.Error(
+        "Boxes of {0} at {1} failed, its plain boxes stand in: {2}",
+        code,
+        pos,
+        error
+      );
+  }
+
+  private static bool ComposeFiller(
+    IBlockAccessor accessor,
+    BlockPos pos,
+    BlockEntityStructureFiller? filler,
+    out (Cuboidf[] Collision, Cuboidf[] Selection) boxes
+  ) {
     boxes = default;
     if (
       !FindCell(
@@ -732,6 +766,21 @@ public static class ControlBoxes {
   /// </summary>
   /// <returns>False when <see cref="TryFiller"/> is.</returns>
   internal static bool TryFillerParticles(
+    IBlockAccessor accessor,
+    BlockPos pos,
+    BlockEntityStructureFiller? filler,
+    out Cuboidf[] boxes
+  ) {
+    try {
+      return ComposeParticles(accessor, pos, filler, out boxes);
+    } catch (System.Exception error) {
+      Failed(error, accessor.GetBlock(pos), pos);
+      boxes = [];
+      return false;
+    }
+  }
+
+  private static bool ComposeParticles(
     IBlockAccessor accessor,
     BlockPos pos,
     BlockEntityStructureFiller? filler,
@@ -989,11 +1038,16 @@ public static class ControlBoxes {
     IBlockAccessor accessor,
     BlockPos pos
   ) {
-    PlacedCell? cell = PlacedFor(block, out int angle);
-    if (cell == null)
+    try {
+      PlacedCell? cell = PlacedFor(block, out int angle);
+      if (cell == null)
+        return null;
+      return EntityCollision(accessor, pos, new Vec3i(0, 0, 0), angle)
+        ?? cell.At(accessor, pos).Collision;
+    } catch (System.Exception error) {
+      Failed(error, block, pos);
       return null;
-    return EntityCollision(accessor, pos, new Vec3i(0, 0, 0), angle)
-      ?? cell.At(accessor, pos).Collision;
+    }
   }
 
   /// <summary>The particle collision boxes of <paramref name="block"/>'s own cell: its
@@ -1021,17 +1075,25 @@ public static class ControlBoxes {
     BlockPos pos
   )
   {
-    PlacedCell? cell = PlacedFor(block, out int angle);
-    if (cell == null)
+    try
+    {
+      PlacedCell? cell = PlacedFor(block, out int angle);
+      if (cell == null)
+        return null;
+      return WithTracked(
+        cell.At(accessor, pos).Selection,
+        block,
+        accessor.GetBlockEntity(pos),
+        new Vec3i(0, 0, 0),
+        angle,
+        true
+      );
+    }
+    catch (System.Exception error)
+    {
+      Failed(error, block, pos);
       return null;
-    return WithTracked(
-      cell.At(accessor, pos).Selection,
-      block,
-      accessor.GetBlockEntity(pos),
-      new Vec3i(0, 0, 0),
-      angle,
-      true
-    );
+    }
   }
 #endif
 
