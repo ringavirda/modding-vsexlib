@@ -9,9 +9,9 @@ namespace ExpandedLib.Structures;
 
 /// <summary>Lets the ray walk select <see cref="ReachBox"/>es where they stand. In the carrying cell its
 /// reach boxes are passed over; in a cell <see cref="FreeCellReach"/> lists as reached, the reach boxes of
-/// each carrying cell are tried against the cell's own hit: the nearer wins, the cell's own on a tie, and a
-/// reach hit reports the carrying cell's position, block, box index and id. A selection walk only; the
-/// collide walk is left as it is.</summary>
+/// each carrying cell, and the part inside the cell of each of its other boxes that overlaps it, are tried
+/// against the cell's own hit: the nearer wins, the cell's own on a tie, and a reach hit reports the
+/// carrying cell's position, block, box index and id. A selection walk only.</summary>
 [HarmonyPatch]
 internal static class FreeCellRayPatch
 {
@@ -33,6 +33,9 @@ internal static class FreeCellRayPatch
 
   [ThreadStatic]
   private static BlockPos? _owner;
+
+  [ThreadStatic]
+  private static Cuboidf? _piece;
 
   [HarmonyPatch(
     typeof(AABBIntersectionTest),
@@ -136,11 +139,9 @@ internal static class FreeCellRayPatch
       for (int i = 0; i < boxes.Length; i++)
       {
         if (
-          boxes[i] is not ReachBox reach
-          || reach.Reach.X != pos.X - at.X
-          || reach.Reach.Y != pos.InternalY - at.Y
-          || reach.Reach.Z != pos.Z - at.Z
-          || !Hits(test, boxes[i], owner, out BlockFacing face)
+          PieceIn(boxes[i], pos.X - at.X, pos.InternalY - at.Y, pos.Z - at.Z)
+            is not { } piece
+          || !Hits(test, piece, owner, out BlockFacing face)
         )
           continue;
         double dist = _hit!.SquareDistanceTo(test.ray.origin);
@@ -157,6 +158,28 @@ internal static class FreeCellRayPatch
     pos.Set(won.X, won.Y % BlockPos.DimensionBoundary, won.Z);
     BlockIntersected(test) = wonBlock;
     result = true;
+  }
+
+  // A reach box answers only the cell it names, whole; any other box answers the part of it inside the cell
+  // at (x, y, z) from the carrying cell, none when it does not overlap it.
+  private static Cuboidf? PieceIn(Cuboidf box, int x, int y, int z)
+  {
+    if (box is ReachBox reach)
+      return reach.Reach.X == x && reach.Reach.Y == y && reach.Reach.Z == z
+        ? box
+        : null;
+    Cuboidf piece = _piece ??= new Cuboidf();
+    piece.Set(
+      Math.Max(box.X1, x),
+      Math.Max(box.Y1, y),
+      Math.Max(box.Z1, z),
+      Math.Min(box.X2, x + 1),
+      Math.Min(box.Y2, y + 1),
+      Math.Min(box.Z2, z + 1)
+    );
+    return piece.X1 < piece.X2 && piece.Y1 < piece.Y2 && piece.Z1 < piece.Z2
+      ? piece
+      : null;
   }
 
   private static bool Hits(
