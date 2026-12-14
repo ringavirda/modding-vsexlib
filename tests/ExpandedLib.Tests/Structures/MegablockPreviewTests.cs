@@ -4,6 +4,7 @@ using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Xunit;
@@ -478,15 +479,39 @@ public class MegablockPreviewTests {
     public bool HasRoomAt(IWorldAccessor world, BlockPos pos) => true;
 
     public bool PreviewsPlacedShape => false;
+
+    public bool Claims;
+
+    public bool ClaimsAim(
+      IWorldAccessor world,
+      IPlayer player,
+      BlockSelection selection
+    ) => Claims;
   }
 
   private static (
     System.Collections.Generic.IReadOnlyList<BlockPos> Clear,
     System.Collections.Generic.IReadOnlyList<BlockPos> Refuse
-  ) FootprintOf(Block held, TestWorld world) =>
+  ) FootprintFor(
+    Block held,
+    TestWorld world,
+    IPlayer player,
+    BlockSelection selection
+  ) =>
     CollectibleBehaviorMegablockPreview.Footprint(
       world.World,
       held,
+      player,
+      selection
+    );
+
+  private static (
+    System.Collections.Generic.IReadOnlyList<BlockPos> Clear,
+    System.Collections.Generic.IReadOnlyList<BlockPos> Refuse
+  ) FootprintOf(Block held, TestWorld world) =>
+    FootprintFor(
+      held,
+      world,
       world.Player().Player,
       new BlockSelection {
         Position = Origin.Copy(),
@@ -520,6 +545,102 @@ public class MegablockPreviewTests {
     Assert.Equal(["0,0,0", "1,0,0"], Of(clear));
   }
 
+  // Fails when Footprint, AimKey or Aim ignore ClaimsAim: a held block whose click acts on the aimed block
+  // still previews a placement there.
+  [Fact]
+  public void A_held_block_whose_click_claims_the_aim_previews_nothing() {
+    var world = new TestWorld();
+    var held = TestBlocks.Configure(new Footed(), "test:footed", 1);
+    world.Register(held);
+    world.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    var player = world.Player().Player;
+    var selection = new BlockSelection {
+      Position = Origin.Copy(),
+      Face = BlockFacing.UP,
+      HitPosition = new Vec3d(0.5, 1, 0.5),
+    };
+    string open = CollectibleBehaviorMegablockPreview.AimKey(
+      world.World,
+      held,
+      player,
+      selection
+    );
+    Assert.NotEmpty(FootprintOf(held, world).Clear);
+    Assert.NotNull(
+      CollectibleBehaviorMegablockPreview.Aim(
+        world.World,
+        held,
+        player,
+        selection
+      )
+    );
+
+    held.Claims = true;
+
+    var (clear, refuse) = FootprintOf(held, world);
+    Assert.Empty(clear);
+    Assert.Empty(refuse);
+    Assert.Null(
+      CollectibleBehaviorMegablockPreview.Aim(
+        world.World,
+        held,
+        player,
+        selection
+      )
+    );
+    Assert.NotEqual(
+      open,
+      CollectibleBehaviorMegablockPreview.AimKey(
+        world.World,
+        held,
+        player,
+        selection
+      )
+    );
+  }
+
+  // Fails when Claimed ignores Shift: a sneaking player's click places the block first, yet the preview
+  // stays hidden over a block the held block claims.
+  [Fact]
+  public void A_sneaking_player_previews_the_placement_over_a_claimed_aim() {
+    var world = new TestWorld();
+    var held = TestBlocks.Configure(new Footed(), "test:footed", 1);
+    held.Claims = true;
+    world.Register(held);
+    world.Register(
+      TestBlocks.Configure(
+        new BlockStructureFiller(),
+        StructureFillers.FillerCode.ToString(),
+        90
+      )
+    );
+    var player = world.Player();
+    var selection = new BlockSelection {
+      Position = Origin.Copy(),
+      Face = BlockFacing.UP,
+      HitPosition = new Vec3d(0.5, 1, 0.5),
+    };
+    Assert.Empty(FootprintFor(held, world, player.Player, selection).Clear);
+
+    player.Entity.Controls.ShiftKey = true;
+
+    Assert.NotEmpty(FootprintFor(held, world, player.Player, selection).Clear);
+    Assert.NotNull(
+      CollectibleBehaviorMegablockPreview.Aim(
+        world.World,
+        held,
+        player.Player,
+        selection
+      )
+    );
+  }
+
   // Fails when a block that implements neither interface is read for a footprint.
   [Fact]
   public void A_plain_block_previews_nothing() {
@@ -531,5 +652,130 @@ public class MegablockPreviewTests {
 
     Assert.Empty(clear);
     Assert.Empty(refuse);
+  }
+
+  private sealed class Host(bool pose) : Block, IFillerInteractionTarget {
+    public Block? Parked;
+    public BlockPos? ParkedCell;
+    public string? Refusal;
+
+    public bool OnFillerInteractStart(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => true;
+
+    public bool OnFillerInteractStep(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) => true;
+
+    public void OnFillerInteractStop(
+      float secondsUsed,
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection principalSel,
+      BlockPos clickedCell
+    ) { }
+
+    public WorldInteraction[] GetFillerInteractionHelp(
+      IWorldAccessor world,
+      BlockSelection principalSel,
+      IPlayer forPlayer,
+      BlockPos clickedCell
+    ) => [];
+
+    public bool TakesHeldBlock(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockPos clickedCell
+    ) => true;
+
+    public (Block Placed, BlockPos Cell, string? Refusal)? ParkedPose(
+      IWorldAccessor world,
+      IPlayer byPlayer,
+      BlockSelection aimed
+    ) => pose ? (Parked!, ParkedCell!, Refusal) : null;
+  }
+
+  private static (ExOrientableRig Rig, Host Host) HostRig(bool pose) {
+    var rig = ExOrientableRig.Megablock(Footprint);
+    var host = (Host)
+      TestBlocks.Configure(new Host(pose), "test:takinghost", 94);
+    host.Parked = rig.Held;
+    host.ParkedCell = Origin.AddCopy(0, 0, 3);
+    rig.World.Register(host);
+    rig.World.Place(Origin, host);
+    return (rig, host);
+  }
+
+  // Fails when the TakesHeld check is dropped: the preview stands on the cell across the aimed face, not in
+  // the pose the host parks the block in.
+  [Fact]
+  public void A_block_the_aimed_host_takes_previews_in_the_hosts_parked_pose() {
+    var (rig, host) = HostRig(pose: true);
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+    var (clear, refuse) = rig.PreviewLooking("north");
+
+    Assert.Equal(host.ParkedCell, aim.Cell);
+    Assert.Same(host.Parked, aim.Placed);
+    Assert.False(aim.Refused);
+    Assert.Equal(["0,0,3"], Of(clear));
+    Assert.Empty(refuse);
+  }
+
+  // Fails when a host that takes the block but names no pose falls back to a free placement across the face.
+  [Fact]
+  public void A_host_that_names_no_pose_draws_nothing() {
+    var (rig, _) = HostRig(pose: false);
+
+    Assert.Null(rig.ShapeAimLooking("north"));
+    var (clear, refuse) = rig.PreviewLooking("north");
+    Assert.Empty(clear);
+    Assert.Empty(refuse);
+  }
+
+  // Fails when the key leaves the parked cell out: the redrawn ghost would stay where the aim was before.
+  [Fact]
+  public void The_aim_key_of_a_taking_host_follows_its_pose() {
+    var (rig, host) = HostRig(pose: true);
+    string before = rig.AimKeyLooking("north");
+
+    host.ParkedCell = Origin.AddCopy(0, 0, 4);
+
+    Assert.NotEqual(before, rig.AimKeyLooking("north"));
+  }
+
+  // Fails when Taken ignores Shift: a sneaking player's click places the block first, yet the ghost stays
+  // in the host's pose.
+  [Fact]
+  public void A_sneaking_player_previews_the_free_placement_over_a_taking_host() {
+    var (rig, host) = HostRig(pose: true);
+    rig.Sneaking = true;
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+
+    Assert.NotEqual(host.ParkedCell, aim.Cell);
+    Assert.DoesNotContain("0,0,3", Of(rig.PreviewLooking("north").Clear));
+  }
+
+  // Fails when the pose's refusal is dropped: the ghost shows a fit where the click is refused.
+  [Fact]
+  public void A_pose_that_carries_a_refusal_previews_refused_with_its_reason() {
+    var (rig, host) = HostRig(pose: true);
+    host.Refusal = "game:ingameerror-iiex-ladlewet";
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+    var (clear, refuse) = rig.PreviewLooking("north");
+
+    Assert.True(aim.Refused);
+    Assert.Equal(host.Refusal, aim.Reason);
+    Assert.Empty(clear);
+    Assert.Equal(["0,0,3"], Of(refuse));
   }
 }

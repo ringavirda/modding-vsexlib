@@ -490,9 +490,89 @@ public static class ControlBoxes {
     out (Cuboidf[] Collision, Cuboidf[] Selection) boxes
   ) {
     boxes = default;
-    if (filler?.Principal is not { } principalPos)
+    if (
+      !FindCell(
+        accessor,
+        pos,
+        filler,
+        out Block? principal,
+        out BlockPos? principalPos,
+        out Vec3i? north,
+        out int angle,
+        out PlacedCell? placed
+      )
+    )
       return false;
-    Block? principal = accessor.GetBlock(principalPos);
+
+    (Cuboidf[] collision, Cuboidf[] selection) = placed!.At(
+      accessor,
+      principalPos!
+    );
+    boxes = (
+      EntityCollision(accessor, principalPos!, north!, angle) ?? collision,
+      WithTracked(
+        selection,
+        principal!,
+        accessor.GetBlockEntity(principalPos!),
+        north!,
+        angle
+      )
+    );
+    return true;
+  }
+
+  /// <summary>
+  /// The particle collision boxes of the filler at <paramref name="pos"/>: its row's
+  /// <see cref="CellBoxes.ParticleCollision"/> turned to the placed orientation, else the cell's composed
+  /// collision.
+  /// </summary>
+  /// <returns>False when <see cref="TryFiller"/> is.</returns>
+  internal static bool TryFillerParticles(
+    IBlockAccessor accessor,
+    BlockPos pos,
+    BlockEntityStructureFiller? filler,
+    out Cuboidf[] boxes
+  ) {
+    boxes = [];
+    if (
+      !FindCell(
+        accessor,
+        pos,
+        filler,
+        out _,
+        out BlockPos? principalPos,
+        out Vec3i? north,
+        out int angle,
+        out PlacedCell? placed
+      )
+    )
+      return false;
+    boxes =
+      placed!.Boxes.ParticleCollision
+      ?? EntityCollision(accessor, principalPos!, north!, angle)
+      ?? placed.At(accessor, principalPos!).Collision;
+    return true;
+  }
+
+  private static bool FindCell(
+    IBlockAccessor accessor,
+    BlockPos pos,
+    BlockEntityStructureFiller? filler,
+    out Block? principal,
+    out BlockPos? principalPos,
+    out Vec3i? north,
+    out int angle,
+    out PlacedCell? placed
+  ) {
+    principal = null;
+    principalPos = null;
+    north = null;
+    angle = 0;
+    placed = null;
+    if (filler?.Principal is not { } pp)
+      return false;
+    principalPos = pp;
+    principal = accessor.GetBlock(pp);
     if (
       principal == null
       || principal.Id == 0
@@ -500,11 +580,11 @@ public static class ControlBoxes {
     )
       return false;
 
-    int angle = ((host.StructureAngle % 360) + 360) % 360;
-    Vec3i north = ExOrientation.RotateOffset(
-      pos.X - principalPos.X,
-      pos.Y - principalPos.Y,
-      pos.Z - principalPos.Z,
+    angle = ((host.StructureAngle % 360) + 360) % 360;
+    north = ExOrientation.RotateOffset(
+      pos.X - pp.X,
+      pos.Y - pp.Y,
+      pos.Z - pp.Z,
       (360 - angle) % 360
     );
     RowTable table = TableOf(principal, host);
@@ -513,24 +593,10 @@ public static class ControlBoxes {
     )
       return false;
 
-    PlacedCell placed = table.Turned.GetOrAdd(
+    placed = table.Turned.GetOrAdd(
       (north.X, north.Y, north.Z, angle),
       static (_, a) => new PlacedCell(a.row.Turned(a.angle), a.KeepEmpty),
       (row, angle, table.KeepEmpty)
-    );
-    (Cuboidf[] collision, Cuboidf[] selection) = placed.At(
-      accessor,
-      principalPos
-    );
-    boxes = (
-      EntityCollision(accessor, principalPos, north, angle) ?? collision,
-      WithTracked(
-        selection,
-        principal,
-        accessor.GetBlockEntity(principalPos),
-        north,
-        angle
-      )
     );
     return true;
   }
@@ -604,6 +670,19 @@ public static class ControlBoxes {
       return null;
     return EntityCollision(accessor, pos, new Vec3i(0, 0, 0), angle)
       ?? cell.At(accessor, pos).Collision;
+  }
+
+  /// <summary>The particle collision boxes of <paramref name="block"/>'s own cell: its
+  /// <c>principalCell</c>'s <see cref="CellBoxes.ParticleCollision"/> turned to the placed orientation, else
+  /// <see cref="Collision"/>.</summary>
+  /// <returns>Null when the block has no <c>principalCell</c>.</returns>
+  public static Cuboidf[]? ParticleCollision(
+    Block block,
+    IBlockAccessor accessor,
+    BlockPos pos
+  ) {
+    PlacedCell? cell = PlacedFor(block, out _);
+    return cell?.Boxes.ParticleCollision ?? Collision(block, accessor, pos);
   }
 
 #if GAME_GE_1_22
