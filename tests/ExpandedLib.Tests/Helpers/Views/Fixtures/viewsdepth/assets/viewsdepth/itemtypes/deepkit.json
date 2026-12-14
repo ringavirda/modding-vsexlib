@@ -1,0 +1,12 @@
+{
+  "code": "deepkit",
+  "class": "Item",
+  "shape": {
+    "base": "viewsdepth:item/deepkit"
+  },
+  "attributes": {
+    "itemViews": {
+      "kind": "bulk"
+    }
+  }
+}
