@@ -195,7 +195,7 @@
   "machine-tool-info-nojob": "{0}: тут немає роботи",
   "machine-tool-info-done": "{0}: готово, можна забрати",
   "machine-tool-info-notool": "Інструмент не встановлено",
-  "machine-tool-info-wrongtool": "Потрібен інструмент виду {0}",
+  "machine-tool-info-wrongtool": "Потрібен інструмент: {0}",
   "machine-tool-info-tier": "Потрібен інструмент гартування {0}",
   "machine-tool-info-nofixture": "Потрібно {0}",
   "machine-tool-info-chips": "Слот стружки повний",

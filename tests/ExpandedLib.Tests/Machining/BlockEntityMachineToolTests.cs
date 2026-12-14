@@ -787,6 +787,20 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Contains("machine-tool-info-nodrive", host.InfoLine());
   }
 
+  // Fails when a machine not cutting is judged as if its drive turned (mutant: InfoEntry evaluates at speed 1 again),
+  // or the tick reads the drive only with the work slot empty.
+  [Fact]
+  public void A_released_machine_on_a_still_drive_reads_no_drive() {
+    Host host = Machine(HeldLathe);
+    Second();
+    Assert.Contains("machine-tool-info-held", host.InfoLine());
+
+    host.Drive = new MpRunReading(0f, 1000f);
+    Second();
+
+    Assert.Contains("machine-tool-info-nodrive", host.InfoLine());
+  }
+
   [Fact]
   public void The_tool_verdicts_reach_the_block_info() {
     Host noTool = Machine(tool: false);
@@ -806,6 +820,7 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Contains("machine-tool-info-wrongtool", wrong.InfoLine());
 
     Host stopped = Machine();
+    Second();
     Assert.Contains("machine-tool-info-stopped", stopped.InfoLine());
 
     Host cutting = Machine();

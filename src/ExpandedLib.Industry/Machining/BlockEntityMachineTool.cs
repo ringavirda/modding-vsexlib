@@ -701,12 +701,10 @@ public abstract class BlockEntityMachineTool
   private void OnCutTick(float dt) {
     if (Kind is not { } kind)
       return;
-    if (Inventory[WorkSlot].Empty) {
-      bool driven = ReadDrive().SpeedRadS != 0f;
-      if (driven != _driven) {
-        _driven = driven;
-        MarkDirty();
-      }
+    bool driven = ReadDrive().SpeedRadS != 0f;
+    if (driven != _driven) {
+      _driven = driven;
+      MarkDirty();
     }
     if (!BeforeCut(dt)) {
       ForgetAngle();
@@ -944,6 +942,7 @@ public abstract class BlockEntityMachineTool
   }
 
   /// <summary>The block-info line for the mounted piece: the step and its percent, or its stroke count on a stroke job, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
+  /// A machine not cutting is judged against the drive of the last cut tick: a still or missing drive reads as no drive.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
   /// when none is fitted, and the feed control held on a held kind.</summary>
   /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands, or the
@@ -976,12 +975,12 @@ public abstract class BlockEntityMachineTool
 
     MachineCutVerdict verdict = _running
       ? _verdict
-      : Evaluate(job, kind, step, 1f);
+      : Evaluate(job, kind, step, _driven ? 1f : 0f);
     return verdict switch {
       MachineCutVerdict.NoTool => ("exlib:machine-tool-info-notool", []),
       MachineCutVerdict.WrongTool => (
         "exlib:machine-tool-info-wrongtool",
-        [step.Tooling]
+        [NameOf("exlib:machine-tool-kind-", step.Tooling)]
       ),
       MachineCutVerdict.TierShort => (
         "exlib:machine-tool-info-tier",

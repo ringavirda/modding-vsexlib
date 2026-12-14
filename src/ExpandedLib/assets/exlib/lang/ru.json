@@ -195,7 +195,7 @@
   "machine-tool-info-nojob": "{0}: здесь нет работы",
   "machine-tool-info-done": "{0}: готово, можно забрать",
   "machine-tool-info-notool": "Инструмент не установлен",
-  "machine-tool-info-wrongtool": "Нужен инструмент вида {0}",
+  "machine-tool-info-wrongtool": "Нужен инструмент: {0}",
   "machine-tool-info-tier": "Нужен инструмент закалки {0}",
   "machine-tool-info-nofixture": "Нужно {0}",
   "machine-tool-info-chips": "Слот стружки полон",
