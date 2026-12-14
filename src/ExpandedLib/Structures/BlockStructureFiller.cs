@@ -448,6 +448,21 @@ public partial class BlockStructureFiller
     )
       return false;
 
+    // A face the principal's structure takes the held block on, whatever the cell attaches.
+    if (
+      hasPrincipal
+      && held?.Block != null
+      && pb is IFillerInteractionTarget attacher
+      && attacher.AttachesHeldBlock(
+        world,
+        held.Block,
+        pp,
+        blockSel.Position,
+        blockSel.Face
+      )
+    )
+      return false;
+
     // Unhandled, non-buildable cell: swallow the click. A sneak click is not swallowed: the engine
     // places the held block next.
     if (placingBlock)
