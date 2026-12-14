@@ -224,6 +224,7 @@
   "machine-step-slot": "slotting",
   "machine-step-drill": "drilling",
   "game:ingameerror-exlib-sandstation-toohot": "Wait for the cast to cool to {0} before shaking it out!",
+  "game:ingameerror-exlib-sandstation-handfull": "Empty the hand before shaking out the cast",
   "game:ingameerror-exlib-sandstation-badpattern": "This pattern carries no mold to press.",
   "game:ingameerror-exlib-sandstation-pressfull": "All the pieces this station takes are already pressed.",
   "game:ingameerror-exlib-sandstation-pressotherpattern": "That pattern is not the one pressed in this station: {0}.",
