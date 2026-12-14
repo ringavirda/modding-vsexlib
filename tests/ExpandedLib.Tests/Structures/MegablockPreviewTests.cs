@@ -289,6 +289,30 @@ public class MegablockPreviewTests {
       }
   }
 
+  // Fails when StandingOf matches the first code part: a block of another type in the same family, aimed, is
+  // told as part of another structure while its footprint is clear.
+  [Fact]
+  public void A_block_of_another_type_in_the_family_previews_its_footprint() {
+    var rig = ExOrientableRig.Megablock(Footprint);
+    rig.World.Place(
+      Origin,
+      TestBlocks.Configure(
+        new BlockFilledMegastructure(),
+        "exlib:mega-other-e",
+        95,
+        ("side", "e")
+      )
+    );
+
+    ShapeAim aim = rig.ShapeAimLooking("north")!.Value;
+    var (clear, refuse) = rig.PreviewLooking("north");
+
+    Assert.False(aim.Refused);
+    Assert.Null(aim.Reason);
+    Assert.Empty(refuse);
+    Assert.Equal(["0,1,0", "0,2,0", "1,1,0"], Of(clear));
+  }
+
   // Fails when a refusal from a room check that blames no cell carries no reason.
   [Fact]
   public void A_room_check_that_blames_no_cell_refuses_with_the_room_reason() {
