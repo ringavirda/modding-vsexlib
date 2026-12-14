@@ -801,6 +801,27 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Contains("machine-tool-info-nodrive", host.InfoLine());
   }
 
+  // Fails when a turning drive gives no drive line or a still one keeps it, or the synced reading is signed or
+  // stale (mutant: OnCutTick stores the speed and torque only when the drive starts or stops).
+  [Fact]
+  public void A_turning_drive_reads_its_speed_and_spare_torque() {
+    Host host = Machine();
+    host.Drive = new MpRunReading(-10f, 1000f);
+    Second();
+    Assert.Contains("machine-tool-info-drive", host.DriveLine());
+
+    host.Drive = new MpRunReading(-12f, 640f);
+    Second();
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+    Assert.Equal(12f, tree.GetFloat("toolDriveRadS"));
+    Assert.Equal(640f, tree.GetFloat("toolDriveNm"));
+
+    host.Drive = new MpRunReading(0f, 1000f);
+    Second();
+    Assert.Null(host.DriveLine());
+  }
+
   [Fact]
   public void The_tool_verdicts_reach_the_block_info() {
     Host noTool = Machine(tool: false);
