@@ -1276,3 +1276,9 @@ virtual ExpandedLib.Structures.BlockFilledMegastructure.ClaimsAim(Vintagestory.A
 ExpandedLib.Definitions.MultiblockLayoutBuilder.FreeTurn(char symbol, char about) -> ExpandedLib.Definitions.MultiblockLayoutBuilder!
 ExpandedLib.Structures.BlockEntityMultiblockStructure.MissingCell.TurnedTo.get -> string?
 ExpandedLib.Structures.BlockEntityMultiblockStructure.MissingCell.TurnedTo.init -> void
+const ExpandedLib.Blocks.InfoLines.AttributeKey = "infoLines" -> string!
+static ExpandedLib.Blocks.InfoLines.Of(Vintagestory.API.Common.Block! block) -> System.Collections.Generic.IReadOnlyList<string!>?
+static ExpandedLib.Blocks.InfoLines.Of(Vintagestory.API.Common.BlockEntity! entity) -> System.Collections.Generic.IReadOnlyList<string!>?
+static ExpandedLib.Blocks.InfoLines.Writes(Vintagestory.API.Common.Block! block, string! key) -> bool
+static ExpandedLib.Blocks.InfoLines.Writes(Vintagestory.API.Common.BlockEntity! entity, string! key) -> bool
+ExpandedLib.Blocks.InfoLines

@@ -266,7 +266,7 @@ public class HelpLawTests
   [InlineData("The job's diagram in off hand", "HT8")]
   [InlineData("Needs the lever", "HT8")]
   public void Each_text_row_names_only_its_own_input(string text, string row) =>
-    Assert.Equal([row], HelpLaw.TextRows(text, Tools));
+    Assert.Equal([row], HelpLaw.TextFindings(text, Tools));
 
   // Fails when the exempt parenthesis is read as text: counted in HT1, a bracket for HT5, "hold"
   // for HT6, "off hand" for HT8.
@@ -276,15 +276,21 @@ public class HelpLawTests
   [InlineData("Fit the part")]
   public void The_exempt_parenthesis_and_a_clean_line_break_no_text_row(
     string text
-  ) => Assert.Empty(HelpLaw.TextRows(text, Tools));
+  ) => Assert.Empty(HelpLaw.TextFindings(text, Tools));
 
   // Fails when a parenthesis naming no tool word is exempted.
   [Fact]
   public void An_off_hand_parenthesis_naming_no_tool_is_a_bracket() =>
     Assert.Equal(
       ["HT5"],
-      HelpLaw.TextRows("Fit it (bucket in off hand)", Tools)
+      HelpLaw.TextFindings("Fit it (bucket in off hand)", Tools)
     );
+
+  // Fails when the HT8 row is dropped from the public rows, which every help key of a mod is read through.
+  [Fact]
+  [PlantedDefect(typeof(HelpLaw), nameof(HelpLaw.TextFindings))]
+  public void Text_findings_name_ht8() =>
+    Assert.Equal(["HT8"], HelpLaw.TextFindings("Needs a key", Tools));
 
   // Fails when HI1 is dropped, or reads a line whose stacks could show the tool.
   [Fact]
