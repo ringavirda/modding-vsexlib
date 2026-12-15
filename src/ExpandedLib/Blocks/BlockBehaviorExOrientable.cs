@@ -1,6 +1,7 @@
 using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Registries;
+using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -97,7 +98,9 @@ public partial class BlockBehaviorExOrientable : BlockBehavior {
 
     handling = EnumHandling.PreventDefault;
 
-    Block? oriented = OrientedBlock(world, byPlayer, blockSel);
+    Block? oriented = block is IMegablockFootprint footprint
+      ? footprint.PlacedBlock(world, byPlayer, blockSel)
+      : OrientedBlock(world, byPlayer, blockSel);
 
     // A missing state is an authoring mistake: refuse the placement rather than dereference null.
     if (oriented == null) {
