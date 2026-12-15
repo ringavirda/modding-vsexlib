@@ -52,7 +52,8 @@ public class ControlReachTests
     string code,
     CellBoxes cell,
     JArray table,
-    CellBoxes? principal = null
+    CellBoxes? principal = null,
+    IReadOnlyList<CellReach>? reaches = null
   )
   {
     ExBlockDef def = ExBlockDef
@@ -68,7 +69,10 @@ public class ControlReachTests
           SelectionBoxes: cell.Selection,
           Controls: cell.Controls,
           Doors: cell.Doors
-        ),
+        )
+        {
+          Reaches = reaches,
+        },
       ])
       .Attribute("controls", table);
     if (principal != null)
@@ -254,7 +258,7 @@ public class ControlReachTests
 
   // Fails when a cell's boxes are not moved to its offset before the rays are cast.
   [Fact]
-  public void A_control_in_a_filler_cell_is_hidden_by_a_box_of_the_principal_cell()
+  public void A_control_in_a_filler_cell_is_reached_past_a_wide_box_of_the_principal_cell()
   {
     var cover = new ControlBox(
       "cover",
@@ -267,17 +271,16 @@ public class ControlReachTests
     var principal = new CellBoxes([Slab], null, [cover]);
     var cell = new CellBoxes([Slab], null, [inner]);
 
-    string[] found = Unreached(
-      Machine(
-        "spanned",
-        cell,
-        Table(("cover", "valve", 0), ("inner", "valve", 0)),
-        principal
+    Assert.Empty(
+      Unreached(
+        Machine(
+          "spanned",
+          cell,
+          Table(("cover", "valve", 0), ("inner", "valve", 0)),
+          principal
+        )
       )
     );
-
-    Assert.NotEmpty(found);
-    Assert.All(found, f => Assert.Contains("control inner in (1, 0, 0)", f));
   }
 
   // Fails when a control with a clear face is named.
@@ -292,6 +295,57 @@ public class ControlReachTests
 
     Assert.Empty(
       Unreached(Machine("clear", cell, Table(("dial", "valve", 0))))
+    );
+  }
+
+  // Fails when a ray is tried against every box of the block, not only the boxes of the cell it is in.
+  [Fact]
+  public void A_control_hanging_out_of_its_cell_in_front_of_another_cells_body_is_named()
+  {
+    var knob = new ControlBox(
+      "knob",
+      new Cuboidf(-0.8f, 0.3f, 1f, -0.2f, 0.7f, 1.3f)
+    );
+    var cell = new CellBoxes(null, null, [knob]);
+    var principal = new CellBoxes([new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)]);
+
+    string[] found = Unreached(
+      Machine("hanging", cell, Table(("knob", "valve", 0)), principal)
+    );
+
+    Assert.NotEmpty(found);
+    Assert.All(found, f => Assert.Contains("control knob in (1, 0, 0)", f));
+    Assert.All(found, f => Assert.Contains("body in principal", f));
+  }
+
+  // Fails when a reach box is tried in the cell that carries it, not in the free cell it stands in.
+  [Fact]
+  public void A_control_carried_over_a_free_cell_is_reached_through_that_cell()
+  {
+    var wheel = new ControlBox(
+      "wheel",
+      new Cuboidf(0.2f, 0.3f, 0.3f, 0.8f, 0.7f, 0.7f)
+    );
+    var cap = new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f);
+    var principal = new CellBoxes([cap], null, null)
+    {
+      Reaches =
+      [
+        new CellReach(new Vec3i(2, 0, 0), new CellBoxes([], null, [wheel])),
+      ],
+    };
+    var cell = new CellBoxes([cap]);
+
+    Assert.Empty(
+      Unreached(
+        Machine(
+          "carried",
+          cell,
+          Table(("wheel", "valve", 0)),
+          principal,
+          [new CellReach(new Vec3i(2, 0, 0), new CellBoxes([cap]))]
+        )
+      )
     );
   }
 }
