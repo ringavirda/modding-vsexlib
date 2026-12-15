@@ -265,6 +265,21 @@ public sealed partial class SetupScene : IDisposable
       JToken body = step.Body;
       if (LackOf(step) is { } lacks)
         throw Fail(step.Path, $"\"{step.Kind}\" is refused: {lacks}.");
+      if (body is JObject && body["eye"] != null)
+      {
+        if (Model.Aim != "ray")
+          throw Fail(
+            step.Path,
+            "\"eye\" aims a ray and needs \"aim\": \"ray\"."
+          );
+        if (body["face"] != null)
+          throw Fail(
+            step.Path,
+            "\"eye\" and \"face\" are both aims: the ray from the eye enters by the side it meets."
+          );
+        if (step.Kind == "expect" && body["info"] == null)
+          throw Fail(step.Path, "\"eye\" aims an expect only with \"info\".");
+      }
       switch (step.Kind)
       {
         case "power":
