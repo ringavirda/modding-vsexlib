@@ -142,7 +142,7 @@ ExpandedLib.Industry.Casting.MoldSpec.Fill.get -> ExpandedLib.Industry.Casting.F
 ExpandedLib.Industry.Casting.MoldSpec.Fill.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.MinPourTemp.get -> float
 ExpandedLib.Industry.Casting.MoldSpec.MinPourTemp.init -> void
-ExpandedLib.Industry.Casting.MoldSpec.MoldSpec(int Schema, string! Station, string! Shape, int Pieces, int Capacity, Vintagestory.API.MathTools.Cuboidf![]! Cavity, ExpandedLib.Industry.Casting.FillOrder Fill, Vintagestory.API.Common.JsonItemStack! Output, float MinPourTemp, ExpandedLib.Industry.Casting.MouldKind Mould = ExpandedLib.Industry.Casting.MouldKind.Open, int Share = 0, string? Core = null, Vintagestory.API.MathTools.Cuboidf![]![]? PieceBoxes = null) -> void
+ExpandedLib.Industry.Casting.MoldSpec.MoldSpec(int Schema, string! Station, string! Shape, int Pieces, int Capacity, Vintagestory.API.MathTools.Cuboidf![]! Cavity, ExpandedLib.Industry.Casting.FillOrder Fill, Vintagestory.API.Common.JsonItemStack! Output, float MinPourTemp, ExpandedLib.Industry.Casting.MouldKind Mould = ExpandedLib.Industry.Casting.MouldKind.Open, int Share = 0, string? Core = null, Vintagestory.API.MathTools.Cuboidf![]![]? PieceBoxes = null, float Exposure = 0) -> void -> void
 ExpandedLib.Industry.Casting.MoldSpec.Mould.get -> ExpandedLib.Industry.Casting.MouldKind
 ExpandedLib.Industry.Casting.MoldSpec.Mould.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.Output.get -> Vintagestory.API.Common.JsonItemStack!
@@ -985,6 +985,8 @@ virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.AddOverlay(Vintagest
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSurfaces.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedMetalCode.get -> string?
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedShown.get -> bool
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedFill.get -> float
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSurfacesOf(int face) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedTemperature.get -> float
 const ExpandedLib.Industry.Materials.Roles.KilnFuel = "kilnfuel" -> string!
 ExpandedLib.Industry.Casting.LaunderFace
@@ -1062,7 +1064,6 @@ ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.get -> float[]?
 ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.init -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySense
 ExpandedLib.Industry.MechanicalPower.IMpEnergySense.SenseAt(byte slot, Vintagestory.API.MathTools.BlockFacing! face) -> int
-
 ExpandedLib.Industry.Machining.MachiningJob.Across.get -> float?
 ExpandedLib.Industry.Machining.MachiningJob.Across.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Cuts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningCut!>!
@@ -1107,11 +1108,10 @@ ExpandedLib.Industry.MechanicalPower.BeltProjection.Dispose() -> void
 ExpandedLib.Industry.MechanicalPower.BeltProjection.OnRenderFrame(float deltaTime, Vintagestory.API.Client.EnumRenderStage stage) -> void
 ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderOrder.get -> double
 ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderRange.get -> int
-
 static ExpandedLib.Industry.MechanicalPower.MPAnim.FaceSign(Vintagestory.API.MathTools.BlockFacing! face) -> int
 static ExpandedLib.Industry.Helpers.ExSoundLoop.PitchForSpeed(float speed, float nominal, float basePitch) -> float
 static ExpandedLib.Industry.MechanicalPower.MpRun.DemandNm(ExpandedLib.Networks.BlockNetworkModSystem? system, Vintagestory.API.MathTools.BlockPos! pos) -> float
-static ExpandedLib.Industry.Helpers.ExParticles.FireSmoke(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air) -> void
+static ExpandedLib.Industry.Helpers.ExParticles.FireSmoke(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air, Vintagestory.API.MathTools.Vec3f? blow = null) -> void
 static ExpandedLib.Industry.Helpers.ExParticles.FireSparks(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air, Vintagestory.API.MathTools.Vec3f? blow = null) -> void
 static readonly ExpandedLib.Industry.Helpers.ExParticles.CoalSmoke -> int
 static readonly ExpandedLib.Industry.Helpers.ExParticles.Ember -> int
@@ -1133,3 +1133,22 @@ ExpandedLib.Industry.MechanicalPower.MpMesh.Strain.get -> float
 ExpandedLib.Industry.MechanicalPower.MpMesh.Strain.set -> void
 ExpandedLib.Industry.MechanicalPower.MpMesh.To.get -> ExpandedLib.Networks.NodeKey
 ExpandedLib.Industry.MechanicalPower.MpMesh.WornOut.get -> bool
+ExpandedLib.Industry.Casting.MoldSpec.Exposure.get -> float
+ExpandedLib.Industry.Casting.MoldSpec.Exposure.init -> void
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.CooldownSpeed.get -> float
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SetExposure(float surfaceOverVolume, ExpandedLib.Industry.Molten.CoolingContact contact) -> void
+ExpandedLib.Industry.Molten.CoolingContact
+ExpandedLib.Industry.Molten.CoolingContact.Lined = 0 -> ExpandedLib.Industry.Molten.CoolingContact
+ExpandedLib.Industry.Molten.CoolingContact.Sand = 1 -> ExpandedLib.Industry.Molten.CoolingContact
+ExpandedLib.Industry.Molten.MoltenCooling
+const ExpandedLib.Industry.Molten.MoltenCooling.UnitsPerVoxel = 2.5 -> float
+static ExpandedLib.Industry.Molten.MoltenCooling.Factor(ExpandedLib.Industry.Molten.CoolingContact contact) -> float
+static ExpandedLib.Industry.Molten.MoltenCooling.HoursToCool(float rate, float from, float to) -> double
+static ExpandedLib.Industry.Molten.MoltenCooling.OpenVessel(float units, float floorArea, float wallPerimeter) -> float
+static ExpandedLib.Industry.Molten.MoltenCooling.Rate(float surfaceOverVolume, ExpandedLib.Industry.Molten.CoolingContact contact = ExpandedLib.Industry.Molten.CoolingContact.Lined) -> float
+static ExpandedLib.Industry.Molten.MoltenCooling.ShakeoutReady(string! moltenItem, float temperature, bool hardened) -> bool
+ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.get -> bool?
+ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.set -> void
+static ExpandedLib.Industry.Metals.MetalRegistry.ShakeoutAtGateOf(Vintagestory.API.Common.AssetLocation! moltenItem) -> bool
+static ExpandedLib.Industry.Casting.SandStationLogic.FeedFilling(ExpandedLib.Industry.Casting.MoldSpec? spec, int pressed, float amount) -> bool
+static ExpandedLib.Industry.Casting.SandStationLogic.MetalStateKey(float temperature, float meltingPoint, bool hardened, bool shakeoutReady = false) -> string!
