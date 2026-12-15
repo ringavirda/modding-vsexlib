@@ -40,6 +40,9 @@ public enum SandStationAction {
 
   /// <summary>The metal is still liquid; the shake-out is refused.</summary>
   TooHot,
+
+  /// <summary>The cast is ready to shake out but the hand holds something; the shake-out is refused until the hand is empty.</summary>
+  HandFull,
 }
 
 /// <summary>What pressing a pattern into a station that already holds an impression comes to.</summary>
@@ -87,7 +90,7 @@ public static class SandStationLogic {
         return isHardened
           ? SandStationAction.Harvest
           : SandStationAction.TooHot;
-      return SandStationAction.None;
+      return isHardened ? SandStationAction.HandFull : SandStationAction.None;
     }
 
     if (holdingSand && closedImpression)

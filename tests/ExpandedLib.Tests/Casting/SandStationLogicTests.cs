@@ -41,6 +41,32 @@ public class SandStationLogicTests {
     );
   }
 
+  // Fails when a ready cast clicked with a full hand is ignored (None) instead of refused, or a cast not yet ready is refused as full-handed.
+  [Theory]
+  [InlineData(true, false, true, SandStationAction.HandFull)]
+  [InlineData(false, true, true, SandStationAction.HandFull)]
+  [InlineData(false, false, true, SandStationAction.HandFull)]
+  [InlineData(true, false, false, SandStationAction.None)]
+  public void A_ready_cast_clicked_with_a_full_hand_is_refused_and_a_hot_one_is_not(
+    bool sand,
+    bool pattern,
+    bool hardened,
+    SandStationAction expected
+  ) {
+    Assert.Equal(
+      expected,
+      SandStationLogic.Decide(
+        sand,
+        pattern,
+        emptyHand: false,
+        SandStationLevel.Full,
+        true,
+        true,
+        hardened
+      )
+    );
+  }
+
   [Fact]
   public void Metal_present_blocks_ramming_and_imprinting() {
     // Holding sand or a pattern does nothing while metal is in the station.
@@ -65,7 +91,7 @@ public class SandStationLogicTests {
         SandStationLevel.Full,
         true,
         true,
-        true
+        false
       )
     );
   }
