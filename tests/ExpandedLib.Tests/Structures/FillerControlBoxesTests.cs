@@ -104,6 +104,11 @@ public class FillerControlBoxesTests {
         "selectionBoxes": []
       },
       {
+        "x": 9, "y": 0, "z": 0,
+        "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1 }],
+        "particleCollisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 0.5, "y2": 0.25, "z2": 0.25 }]
+      },
+      {
         "x": 0, "y": 1, "z": 0,
         "collisionBoxes": [
           { "x1": 0.0, "y1": 0.25, "z1": 0.25, "x2": 0.375, "y2": 0.75, "z2": 0.75 },
@@ -391,6 +396,61 @@ public class FillerControlBoxesTests {
     AssertBox(DoorOpen, leaf);
     AssertBox(DoorBody, selection[1]);
 #endif
+  }
+
+  #endregion
+
+  #region Particles
+
+  // Fails when the filler answers its row's particle boxes with base, or turns them not at all.
+  [Theory]
+  [InlineData(0)]
+  [InlineData(90)]
+  [InlineData(180)]
+  public void A_row_with_particle_boxes_answers_them_turned(int angle) {
+    var scene = new Scene(angle);
+    BlockPos pos = scene.Cell(9, 0, 0);
+
+    Cuboidf[] particles = scene.Filler.GetParticleCollisionBoxes(
+      scene.Accessor,
+      pos
+    );
+
+    AssertBox(
+      ExOrientation.RotateBoxes(
+        [new Cuboidf(0f, 0f, 0f, 0.5f, 0.25f, 0.25f)],
+        angle
+      )[0],
+      Assert.Single(particles)
+    );
+  }
+
+  // Fails when a row without particle boxes answers nothing or the filler type's full cube.
+  [Fact]
+  public void A_row_without_particle_boxes_answers_its_collision() {
+    var scene = new Scene();
+    BlockPos pos = scene.Cell(1, 0, 0);
+
+    Cuboidf[] particles = scene.Filler.GetParticleCollisionBoxes(
+      scene.Accessor,
+      pos
+    );
+
+    AssertBox(PanelCollision, Assert.Single(particles));
+  }
+
+  // Fails when a cell with no row answers anything but the filler type's boxes.
+  [Fact]
+  public void A_cell_without_a_row_answers_the_filler_type() {
+    var scene = new Scene();
+    BlockPos pos = scene.Cell(20, 0, 0);
+
+    Cuboidf[] particles = scene.Filler.GetParticleCollisionBoxes(
+      scene.Accessor,
+      pos
+    );
+
+    AssertBox(Full, Assert.Single(particles));
   }
 
   #endregion
