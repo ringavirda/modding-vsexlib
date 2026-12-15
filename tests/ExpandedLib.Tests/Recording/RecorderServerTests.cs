@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.DevTools;
+using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -153,6 +154,55 @@ public sealed class RecorderServerTests : IDisposable
       new[] { 102, 63, 201 },
       action["selection"]!["abs"]!.Select(v => (int)v)
     );
+  }
+
+  private sealed class Lifted : BlockFilledMegastructure
+  {
+    public override int PlacingLift(IWorldAccessor world, BlockPos placing) => 1;
+  }
+
+  // Fails when the step is written at the aimed cell (mutant: ServerRecording.Place reads sel.Position, not the landed cell): the setup it makes then places nothing.
+  [Fact]
+  public void A_lifted_block_is_recorded_in_the_cell_it_landed_in()
+  {
+    Begin();
+    var aimed = new BlockPos(102, 63, 201);
+    var landed = new BlockPos(102, 64, 201);
+    Block block = TestBlocks.Configure(new Lifted(), "iiex:ladle", 950);
+    _world.Place(landed, block);
+
+    _world.Api.Event.DidPlaceBlock += Raise.Event<BlockPlacedDelegate>(
+      _player,
+      0,
+      Sel(aimed),
+      new ItemStack(block)
+    );
+
+    JObject action = Last("action");
+    Assert.Equal(
+      """{"place":{"code":"iiex:ladle","at":[2,0,1]}}""",
+      action["step"]!.ToString(Newtonsoft.Json.Formatting.None)
+    );
+    Assert.Equal("iiex:ladle", (string?)action["result"]!["block"]);
+  }
+
+  // Fails when the stamps follow the world's clock (mutant: RecordingClock.Read answers the world's ElapsedMilliseconds), which a paused game stops.
+  [Fact]
+  public void Entries_are_stamped_while_the_world_clock_stands_still()
+  {
+    _world.Api.ObjectCache.Remove("exlib:recordingclock");
+    Begin();
+    var at = new BlockPos(102, 63, 201);
+    Put(at, "iiex:anvil-iron");
+    RaisePlaced(Sel(at));
+    long first = (long)Last("action")["t"]!;
+
+    System.Threading.Thread.Sleep(60);
+    RaisePlaced(Sel(at));
+    long second = (long)Last("action")["t"]!;
+
+    Assert.Equal(0, _world.Api.World.ElapsedMilliseconds);
+    Assert.True(second - first >= 50, $"{first} then {second}");
   }
 
   [Fact]
@@ -539,7 +589,7 @@ public sealed class RecorderServerTests : IDisposable
       "Play recording server half failed: clock"
     );
     Begin("all");
-    _world.Api.World.ElapsedMilliseconds.Returns<long>(_ =>
+    _world.Api.ObjectCache["exlib:recordingclock"] = (Func<long>)(() =>
       throw new InvalidOperationException("clock")
     );
 

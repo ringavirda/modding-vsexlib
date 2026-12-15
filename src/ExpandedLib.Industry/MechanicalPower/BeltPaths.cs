@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using ExpandedLib.Assembling;
+using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -28,7 +30,7 @@ public interface IBeltPathOwner {
 /// <summary>
 /// The server's record of every strung belt's cells. An owner <see cref="Claim"/>s its path when strung and
 /// <see cref="Release"/>s it when taken back or unloaded; owners in a loaded chunk column claim again. A block a
-/// player places in a claimed cell that meets the strap or its loop tells the owner.
+/// player places or fixes by hand in a claimed cell that meets the strap or its loop tells the owner.
 /// </summary>
 public sealed class BeltPaths {
   private const string CacheKey = "exlib:beltpaths";
@@ -48,13 +50,14 @@ public sealed class BeltPaths {
     _api = api;
   }
 
-  /// <summary>Creates the record, subscribes it to the placed-block and chunk-column-loaded events, and keeps it
+  /// <summary>Creates the record, subscribes it to the placed-block and chunk-column-loaded events and to the cells hand assembly fills, and keeps it
   /// where <see cref="Of"/> finds it.</summary>
   /// <param name="api">The server API.</param>
   public static BeltPaths Start(ICoreServerAPI api) {
     var paths = new BeltPaths(api);
     api.ObjectCache[CacheKey] = paths;
     api.Event.DidPlaceBlock += paths.OnPlaced;
+    HandAssemblyEvents.OnFilled(api, (_, cell) => paths.Placed(cell));
     api.Event.ChunkColumnLoaded += paths.OnChunkColumnLoaded;
     return paths;
   }
@@ -132,7 +135,16 @@ public sealed class BeltPaths {
     BlockSelection blockSel,
     ItemStack withItemStack
   ) {
-    BlockPos pos = blockSel.Position;
+    Placed(
+      IMegablockFootprint.Landed(
+        _api.World,
+        withItemStack?.Block,
+        blockSel.Position
+      )
+    );
+  }
+
+  private void Placed(BlockPos pos) {
     if (
       _cells.TryGetValue(pos, out BlockPos? key)
       && _claims[key] is { } claim
