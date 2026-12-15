@@ -133,7 +133,12 @@ internal static class FreeCellRayPatch
       Block block = tester.GetBlock(owner);
       if (filter?.Invoke(owner, block) == false)
         continue;
-      Cuboidf[]? boxes = tester.GetBlockIntersectionBoxes(owner);
+      Cuboidf[]? boxes = ControlBoxes.Guarded(
+        block,
+        owner,
+        () => tester.GetBlockIntersectionBoxes(owner),
+        null
+      );
       if (boxes == null)
         continue;
       for (int i = 0; i < boxes.Length; i++)
