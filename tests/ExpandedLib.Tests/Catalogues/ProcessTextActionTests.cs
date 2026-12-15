@@ -251,6 +251,19 @@ public sealed class ProcessTextActionTests {
       Lines([Edge("t:bend", Shear, input: "t:diagram")], stackCode: "t:diagram")
     );
 
+  // Fails when two machines giving the same outputs print two lines with the outputs twice (mutant: the merge of
+  // equal output lists removed from ProcessText.Actions).
+  [Fact]
+  public void Two_actions_with_the_same_outputs_are_one_line_and_an_or() =>
+    Assert.Equal(
+      [
+        "Turn at the lathe: square bar",
+        "Or drill at the drilling machine",
+        "Cut at the shear: half",
+      ],
+      Lines([Edge("t:bar", Lathe), Edge("t:bar", Drill), Edge("t:half", Shear)])
+    );
+
   // Fails when a hand edge beside a machine edge of the same output is a line of its own with the output again.
   [Fact]
   public void A_hand_route_follows_its_machine_as_an_or_line() =>

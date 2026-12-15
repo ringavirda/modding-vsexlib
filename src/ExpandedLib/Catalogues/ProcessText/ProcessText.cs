@@ -392,6 +392,23 @@ public sealed class ProcessText {
       if (!held.Contains(or))
         held.Add(or);
     }
+    for (int i = 0; i < groups.Count; i++)
+      for (int j = groups.Count - 1; j > i; j--) {
+        if (
+          groups[i].Outputs.Count == 0
+          || !groups[i].Outputs.SequenceEqual(groups[j].Outputs)
+        )
+          continue;
+        groups[i]
+          .Or.Add(
+            words.Say(
+              ExlibLang.ProcesstextActionOr,
+              [LowerFirst(groups[j].Action)]
+            )
+          );
+        groups[i].Or.AddRange(groups[j].Or);
+        groups.RemoveAt(j);
+      }
     List<(string Text, bool Note)> lines = [];
     foreach ((string action, List<string> outputs, List<string> or) in groups) {
       lines.Add(
