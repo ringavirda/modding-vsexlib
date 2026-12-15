@@ -464,9 +464,11 @@ public class SandStationDrawTests : IDisposable {
     Assert.Equal(0f, feed.FillRatio);
   }
 
-  private static (SandStationScene Scene, Client Client, MoltenSurfaceRenderer Feed) Standing(
-    out SandStationScene.LaunderCell canal
-  ) {
+  private static (
+    SandStationScene Scene,
+    Client Client,
+    MoltenSurfaceRenderer Feed
+  ) Standing(out SandStationScene.LaunderCell canal) {
     var (scene, client) = Impressed(share: 10, make: () => new FeedStation());
     canal = scene.Launder(30, 1250f);
     scene.Entity.Initialize(client.Api);

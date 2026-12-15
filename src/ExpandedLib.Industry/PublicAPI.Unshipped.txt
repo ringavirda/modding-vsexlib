@@ -1005,7 +1005,14 @@ ExpandedLib.Industry.Casting.LaunderFace
 ExpandedLib.Industry.Casting.LaunderFace.Facing.get -> Vintagestory.API.MathTools.BlockFacing!
 ExpandedLib.Industry.Casting.LaunderFace.Facing.init -> void
 ExpandedLib.Industry.Casting.LaunderFace.LaunderFace() -> void
-ExpandedLib.Industry.Casting.LaunderFace.LaunderFace(Vintagestory.API.MathTools.Vec3i! Offset, Vintagestory.API.MathTools.BlockFacing! Facing) -> void
+ExpandedLib.Industry.Casting.LaunderFace.LaunderFace(Vintagestory.API.MathTools.Vec3i! Offset, Vintagestory.API.MathTools.BlockFacing! Facing, ExpandedLib.Industry.Casting.FeedSide? Side = null) -> void
+ExpandedLib.Industry.Casting.LaunderFace.Side.get -> ExpandedLib.Industry.Casting.FeedSide?
+ExpandedLib.Industry.Casting.LaunderFace.Side.init -> void
+ExpandedLib.Industry.Casting.FeedSide
+ExpandedLib.Industry.Casting.FeedSide.Left = 0 -> ExpandedLib.Industry.Casting.FeedSide
+ExpandedLib.Industry.Casting.FeedSide.Right = 1 -> ExpandedLib.Industry.Casting.FeedSide
+ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSide.get -> ExpandedLib.Industry.Casting.FeedSide
+static ExpandedLib.Industry.Casting.SandStationLogic.SidedFilling(string! shapeRef, ExpandedLib.Industry.Casting.FeedSide side, System.Func<string!, bool>! exists, System.Action<string!>? warnMissing = null) -> string!
 ExpandedLib.Industry.Casting.LaunderFace.Offset.get -> Vintagestory.API.MathTools.Vec3i!
 ExpandedLib.Industry.Casting.LaunderFace.Offset.init -> void
 static ExpandedLib.Industry.Casting.BlockEntitySandStation.LaunderFacesOf(Vintagestory.API.Common.Block! block) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.LaunderFace>!
