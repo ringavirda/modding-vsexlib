@@ -98,7 +98,11 @@ public static class PlacementLaw {
               continue;
             }
             landed = true;
-            Block down = world.GetBlock(at);
+            Block down = world.GetBlock(
+              held is ExpandedLib.Structures.IMegablockFootprint mega
+                ? at.UpCopy(mega.PlacingLift(world.World, at))
+                : at
+            );
             if (
               down.Id == 0
               || BlockLaws.TypeOf(down) != BlockLaws.TypeOf(held)
