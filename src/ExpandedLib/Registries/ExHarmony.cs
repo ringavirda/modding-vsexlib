@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Vintagestory.API.Common;
@@ -105,6 +106,20 @@ public static class ExHarmony {
       }
       UnpatchUnheldLocked(id);
     }
+  }
+
+  /// <summary>The Harmony ids holding patches now: every id with a <see cref="PatchOnce(string, Assembly)"/>
+  /// hold and every id with an applied category.</summary>
+  /// <returns>A snapshot, ordinal-sorted, without repeats; empty when nothing is applied.</returns>
+  internal static IReadOnlyCollection<string> HeldIds() {
+    lock (UncategorizedPatched)
+      return
+      [
+        .. UncategorizedPatched
+          .Keys.Concat(AppliedCategories.Select(c => c[..c.IndexOf("::")]))
+          .Distinct()
+          .Order(StringComparer.Ordinal),
+      ];
   }
 
   /// <summary>Unpatches everything under <paramref name="id"/>, categories included, unless a

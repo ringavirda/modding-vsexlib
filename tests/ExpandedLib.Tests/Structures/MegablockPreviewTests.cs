@@ -2,10 +2,15 @@ using System.Linq;
 using ExpandedLib.Networks;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Xunit;
+#if GAME_GE_1_22
+using ExpandedLib.Recording;
+using ExpandedLib.DevTools;
+#endif
 
 namespace ExpandedLib.Tests;
 
@@ -246,6 +251,62 @@ public class MegablockPreviewTests {
       apart
     );
   }
+
+#if GAME_GE_1_22
+  // Fails when Attach does not register the shape preview with the recorder, the drawn cells leave out the
+  // footprint, a refused footprint reads as fitting, or a preview whose block is not held is read.
+  [Fact]
+  public void The_shape_preview_tells_the_recorder_what_it_draws_while_held()
+  {
+    var rig = ExOrientableRig.PortedMegablock();
+    var recorder = new PlayRecorderModSystem();
+    rig.World.Mods.Register(recorder);
+    rig.World.ClientApi.ModLoader.Returns(rig.World.Mods);
+
+    CollectibleBehaviorMegablockPreview.Attach(rig.Held, rig.World.ClientApi);
+
+    Assert.IsType<MegablockShapePreview>(
+      Assert.Single(PlacingProjections.Of(rig.World.ClientApi))
+    );
+
+    rig = ExOrientableRig.Megablock(Footprint);
+    var shape = new MegablockShapePreview(rig.World.ClientApi, rig.Held);
+    TestPlayer player = rig.World.Player();
+    player.Entity.Pos.SetPos(Origin.X + 0.5, Origin.Y + 0.5, Origin.Z + 5.5);
+    player.Entity.LocalEyePos = new Vec3d(0, 0, 0);
+    player.Player.CurrentBlockSelection.Returns(
+      new BlockSelection
+      {
+        Position = Origin.Copy(),
+        Face = BlockFacing.UP,
+        HitPosition = new Vec3d(0.5, 0.5, 0.5),
+      }
+    );
+    rig.World.ClientApi.World.Player.InventoryManager.ActiveHotbarSlot.Returns(
+      new DummySlot(new ItemStack(rig.Held))
+    );
+    IBlockAccessor blocks = rig.World.World.BlockAccessor;
+    rig.World.ClientApi.World.BlockAccessor.Returns(blocks);
+    shape.Update(player.Player);
+
+    JObject drawn = shape.Drawn()!;
+
+    Assert.Equal("megablock", (string?)drawn["projection"]);
+    Assert.Equal("fits", (string?)drawn["state"]);
+    Assert.Equal(3, ((JArray)drawn["cells"]!).Count);
+
+    rig.Occupy(Origin.UpCopy());
+    shape.Update(player.Player);
+
+    Assert.Equal("refused", (string?)shape.Drawn()!["state"]);
+
+    rig.World.ClientApi.World.Player.InventoryManager.ActiveHotbarSlot.Returns(
+      new DummySlot()
+    );
+
+    Assert.Null(shape.Drawn());
+  }
+#endif
 
   // Fails when the renderer branch is dropped (no renderer for the opted-in block) or made unconditional (the
   // plain megablock gets one).
