@@ -87,12 +87,12 @@ public static class MoltenChisel {
     }
 
     if (world.Side == EnumAppSide.Server) {
-      ItemStack? recovered = target.ChiselOut();
-      if (
-        recovered != null
-        && !byPlayer.InventoryManager.TryGiveItemstack(recovered)
-      )
-        world.SpawnItemEntity(recovered, pos.ToVec3d().Add(0.5, yOffset, 0.5));
+      foreach (ItemStack recovered in target.ChiselOutAll())
+        if (!byPlayer.InventoryManager.TryGiveItemstack(recovered))
+          world.SpawnItemEntity(
+            recovered,
+            pos.ToVec3d().Add(0.5, yOffset, 0.5)
+          );
 
       ItemSlot? slot = byPlayer.InventoryManager.ActiveHotbarSlot;
       if (
