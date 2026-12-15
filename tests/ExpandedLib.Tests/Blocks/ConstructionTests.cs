@@ -327,11 +327,9 @@ public class ConstructionTests {
     );
   }
 
-  // Fails when the payment plays nothing, or plays the sound once per slot paid from: a stage paid
-  // with a block from two slots plays that block's place sound once.
-  [Fact]
-  public void A_stage_paid_with_a_block_plays_its_place_sound_once_at_the_block() {
-    var world = new TestWorld();
+  // A stub block entity at (3, 4, 5) whose second stage takes two planks, paid by a survival player
+  // holding one in each of two slots; returns the player after the payment.
+  internal static TestPlayer PayPlanks(TestWorld world) {
     var plank = TestBlocks.Configure(new Block(), "game:plank-oak", 6001);
     plank.Sounds = new BlockSounds();
 #if GAME_GE_1_22
@@ -374,6 +372,16 @@ public class ConstructionTests {
     );
 
     Assert.Equal(1, behavior.CurrentCompletedStage);
+    return payer;
+  }
+
+  // Fails when the payment plays nothing, or plays the sound once per slot paid from: a stage paid
+  // with a block from two slots plays that block's place sound once.
+  [Fact]
+  public void A_stage_paid_with_a_block_plays_its_place_sound_once_at_the_block() {
+    var world = new TestWorld();
+    TestPlayer payer = PayPlanks(world);
+
     world
       .World.Received(1)
       .PlaySoundAt(
