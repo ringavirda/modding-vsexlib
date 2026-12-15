@@ -3,6 +3,9 @@ using System.Linq;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Industry.Machining;
 using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Xunit;
 
 namespace ExpandedLib.Tests.Machining;
@@ -58,6 +61,58 @@ public sealed class MachiningJobTextSourceTests {
     text.Build(world.World);
     return text;
   }
+
+  private static Block Machine(int id, string code, string kind) =>
+    new() {
+      Code = new AssetLocation(code),
+      BlockId = id,
+      Attributes = new JsonObject(
+        JToken.Parse(
+          "{ \"" + MachineKind.AttributeKey + "\": \"" + kind + "\" }"
+        )
+      ),
+    };
+
+  private static string[] RegisteredOnly(bool output, bool block, string kind) {
+    var jobs = new MachiningJobRegistry();
+    jobs.Contribute(MachiningTestData.Set(Job([])));
+    using var world = new TestWorld();
+    world.Register(
+      new Item { Code = new AssetLocation("t:casting"), ItemId = 9401 }
+    );
+    if (output)
+      world.Register(
+        new Item { Code = new AssetLocation("t:bored"), ItemId = 9402 }
+      );
+    if (block)
+      world.Register(Machine(9403, "t:machine-block", kind));
+    var text = new ProcessText();
+    text.Register(
+      new MachiningJobTextSource(
+        jobs,
+        Kinds("t:lathe", "t:boringmill"),
+        new CraftSequenceRegistry(),
+        registeredOnly: true
+      )
+    );
+    text.Build(world.World);
+    return [.. text.EdgesFor("t:casting").Select(e => e.Station!)];
+  }
+
+  // Fails when a kind no block of the world names is offered (mutant: the kind filter removed).
+  [Fact]
+  public void A_kind_no_block_names_is_not_offered() {
+    Assert.Equal(
+      ["exlib:processtext-machine-lathe"],
+      RegisteredOnly(output: true, block: true, "t:lathe")
+    );
+    Assert.Empty(RegisteredOnly(output: true, block: false, "t:lathe"));
+  }
+
+  // Fails when a job whose output is no collectible of the world is offered (mutant: the job filter removed).
+  [Fact]
+  public void A_job_with_a_missing_output_is_not_offered() =>
+    Assert.Empty(RegisteredOnly(output: false, block: true, "t:lathe"));
 
   // Fails when a job offered at several kinds names only the first: the second kind's edge is missing.
   [Fact]
@@ -142,5 +197,12 @@ public sealed class MachiningJobTextSourceTests {
       line
     );
     Assert.Single(text.EdgesFor("t:casting"), e => e.Hand);
+    ProcessEdge hand = text.EdgesFor("t:casting").Single(e => e.Hand);
+    Assert.Equal("exlib:processtext-action-craft-workbench-vice", hand.Action);
+    Assert.Equal([3], hand.ActionArgs);
+    Assert.Equal(
+      "exlib:processtext-action-step-bore-lathe",
+      text.EdgesFor("t:casting").Single(e => !e.Hand).Action
+    );
   }
 }

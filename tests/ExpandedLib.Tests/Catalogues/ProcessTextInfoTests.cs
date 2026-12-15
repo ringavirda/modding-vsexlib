@@ -58,7 +58,11 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
   }
 
   private static ProcessEdge Edge(string input, string output) =>
-    FakeTextSource.Edge(input, output);
+    FakeTextSource.Edge(
+      input,
+      output,
+      action: "exlib:processtext-action-job-shear"
+    );
 
   private static string Tooltip(Item item, TestWorld world) {
     var text = new StringBuilder();
@@ -71,7 +75,7 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
     return text.ToString();
   }
 
-  // Fails when a stack with progress also prints Made from, or one without progress prints the progress pair.
+  // Fails when a stack with progress also prints its action lines, or one without progress prints the progress pair.
   [Fact]
   public void Progress_hides_made_from() {
     using var world = new TestWorld();
@@ -80,8 +84,8 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
     ProcessText.Shared.Register(
       new FakeTextSource(
         "a",
-        Edge("t:blank", "t:part"),
-        Edge("t:blank", "t:plain")
+        Edge("t:part", "t:blank"),
+        Edge("t:plain", "t:blank")
       )
     );
     ProcessText.Shared.RegisterReader(new Half("t:part"));
@@ -93,8 +97,8 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
 
     Assert.Contains("exlib:progress-unfinished", worked);
     Assert.Contains("exlib:progress-next", worked);
-    Assert.DoesNotContain("exlib:processtext-madefrom", worked);
-    Assert.Contains("exlib:processtext-madefrom", untouched);
+    Assert.DoesNotContain("exlib:processtext-action-line", worked);
+    Assert.Contains("exlib:processtext-action-line", untouched);
     Assert.DoesNotContain("exlib:progress-unfinished", untouched);
   }
 
@@ -105,7 +109,7 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
     Item item = Add(world, "t:part", 9101);
     item.CollectibleBehaviors = [new Kept(item)];
     ProcessText.Shared.Register(
-      new FakeTextSource("a", Edge("t:blank", "t:part"))
+      new FakeTextSource("a", Edge("t:part", "t:blank"))
     );
     ProcessText.Shared.Build(world.World);
     ProcessTextInfo.Attach(world.Api, ProcessText.Shared);
@@ -113,7 +117,7 @@ public sealed class ProcessTextInfoTests : System.IDisposable {
     string tooltip = Tooltip(item, world);
 
     int lines = tooltip.IndexOf(
-      "exlib:processtext-madefrom",
+      "exlib:processtext-action-line",
       System.StringComparison.Ordinal
     );
     Assert.True(lines >= 0);
