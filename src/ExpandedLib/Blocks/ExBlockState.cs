@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ExpandedLib.Helpers;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -110,7 +111,8 @@ public sealed class ExBlockState {
         )
     );
 
-  /// <summary>An item stack; also carries the collectible id mapping both ways.</summary>
+  /// <summary>An item stack; also carries the collectible id mapping both ways. A saved stack whose block or item
+  /// no longer exists reads as null and is logged.</summary>
   public ExBlockState Stack(
     string key,
     Func<ItemStack?> get,
@@ -123,9 +125,7 @@ public sealed class ExBlockState {
           t.SetItemstack(key, v);
       },
       (t, world) => {
-        ItemStack? s = t.GetItemstack(key);
-        s?.ResolveBlockOrItem(world);
-        set(s);
+        set(t.GetResolvedStack(key, world));
       },
       get,
       set
