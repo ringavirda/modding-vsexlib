@@ -557,7 +557,9 @@ public class SandStationTests : IDisposable {
       .Service.Received()
       .Get(
         "exlib:sandstation-readypieces",
-        Arg.Is<object[]>(a => a.Length == 4 && (int)a[1] == 3 && (int)a[3] == 75)
+        Arg.Is<object[]>(a =>
+          a.Length == 4 && (int)a[1] == 3 && (int)a[3] == 75
+        )
       );
     TestLang
       .Service.Received()

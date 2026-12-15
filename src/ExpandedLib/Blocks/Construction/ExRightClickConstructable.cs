@@ -52,6 +52,23 @@ public class ExRightClickConstructable
   /// <summary>The construction state behind this behavior: its stages and stored variants.</summary>
   internal ExRightClickConstruction Construction => rcc;
 
+  /// <summary>The variant stored under <paramref name="key"/>, by a paid stage's wildcard or by
+  /// <see cref="StoreVariant"/>.</summary>
+  /// <param name="key">The stored name, as a stage's <c>storeAs</c> or <c>storeWildCard</c>.</param>
+  /// <returns>Null when nothing is stored under <paramref name="key"/>.</returns>
+  public string? StoredVariant(string key) =>
+    rcc.StoredWildCards.GetValueOrDefault(key);
+
+  /// <summary>Stores <paramref name="value"/> under <paramref name="key"/> as a paid stage's wildcard
+  /// would: later stages' <c>{key}</c> placeholders, the refund and the paid textures read it. Replaces
+  /// any value stored before. The caller marks the block entity dirty.</summary>
+  /// <param name="key">The stored name, as a stage's <c>storeAs</c> or <c>storeWildCard</c>.</param>
+  /// <param name="value">The variant, e.g. a brick colour.</param>
+  public void StoreVariant(string key, string value) {
+    rcc.StoredWildCards[key] = value;
+    RefreshPaidTextures();
+  }
+
   /// <summary>Raised with the new <see cref="shape"/> whenever a stage changes the set of built
   /// elements. Saving the state raises nothing.</summary>
   public event Action<CompositeShape>? OnShapeChanged;
