@@ -373,13 +373,33 @@ public static class ExSounds {
     float range = 16f,
     float pitch = 1f
   ) {
-    if (api is not ICoreClientAPI capi)
-      return null;
-    return capi.World.LoadSound(
+    return api is ICoreClientAPI capi
+      ? CreateLoop(
+        capi,
+        new Vec3d(pos.X + 0.5, pos.Y + 0.5, pos.Z + 0.5),
+        sound,
+        volume,
+        range,
+        pitch
+      )
+      : null;
+  }
+
+  /// <summary>Creates the loop of <see cref="CreateLoop(ICoreAPI, BlockPos, AssetLocation, float, float, float)"/>
+  /// at a world point.</summary>
+  internal static ILoadedSound? CreateLoop(
+    ICoreClientAPI capi,
+    Vec3d point,
+    AssetLocation sound,
+    float volume,
+    float range,
+    float pitch
+  ) =>
+    capi.World.LoadSound(
       new SoundParams {
         Location = sound,
         ShouldLoop = true,
-        Position = new Vec3f(pos.X + 0.5f, pos.Y + 0.5f, pos.Z + 0.5f),
+        Position = new Vec3f((float)point.X, (float)point.Y, (float)point.Z),
         DisposeOnFinish = false,
         Volume = volume * MachineVolume,
         Range = range,
@@ -388,7 +408,6 @@ public static class ExSounds {
         SoundType = EnumSoundType.Sound,
       }
     );
-  }
 
   /// <summary>Plays a quiet splash ~30% of the time, so a spill is audible without a roar.</summary>
   public static void SplashSound(IWorldAccessor world, BlockPos pos) =>
