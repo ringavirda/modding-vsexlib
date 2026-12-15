@@ -53,6 +53,7 @@ see the git history.
 
 ### Fixed
 
+- **A held fast-forward group takes no cursor share** (ExpandedLib): a listener call credits `min(dt, 2 s)` only to a group that is not frozen, not lagging and not past a skipped interval, so a sleep or time add no longer leaves part of its calendar covered by neither a live tick nor the replay.
 - **A filler port no longer seeds a mechanical network** (ExpandedLib.Industry): `BEBehaviorMPFillerPort` declares no discovery face and couples by `tryConnect` on its face, so axles laid after it take their direction from the source, as beside a vanilla consumer. `AxisSigns` reads a port's `PortFacing` for its face.
 - **A pipe's flow change no longer redraws its chunk** (ExpandedLib.Industry): `BlockEntityPipe.OnNetworkUpdate` syncs with `MarkDirty()`; the client still redraws on a cap change.
 - **`DrawnCell` fails on an undeclared texture key** (ExpandedLib.Testing): a draw asking a block or item that declares textures for a key it does not declare throws, as the game draws that face white.
