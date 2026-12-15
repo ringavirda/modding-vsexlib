@@ -54,6 +54,8 @@ public class ExpandedLibModSystem : ModSystem {
     // Turns a sequenced recipe away from every grid but its machine's, on both sides.
     Machines.CraftSequenceGate.Register(api.Event);
 
+    Bills.BillSources.RegisterCore();
+
     Vintagestory.ServerMods.DepositGeneratorRegistry.RegisterDepositGenerator<WorldGen.SeamDepositGenerator>(
       WorldGen.SeamDepositGenerator.Code
     );
