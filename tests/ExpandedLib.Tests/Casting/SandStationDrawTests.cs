@@ -464,6 +464,79 @@ public class SandStationDrawTests : IDisposable {
     Assert.Equal(0f, feed.FillRatio);
   }
 
+  private static (SandStationScene Scene, Client Client, MoltenSurfaceRenderer Feed) Standing(
+    out SandStationScene.LaunderCell canal
+  ) {
+    var (scene, client) = Impressed(share: 10, make: () => new FeedStation());
+    canal = scene.Launder(30, 1250f);
+    scene.Entity.Initialize(client.Api);
+    return (
+      scene,
+      client,
+      Assert.IsType<MoltenSurfaceRenderer>(client.Renderers[^1])
+    );
+  }
+
+  // Fails when the runner box draws nothing of the metal standing in the canal across its face: the inlet stays dark
+  // beside a lit canal, or keeps drawing once the canal has drained.
+  [Fact]
+  public void The_runner_box_shows_the_canals_standing_metal_while_it_holds_metal() {
+    var (scene, _, feed) = Standing(out SandStationScene.LaunderCell canal);
+
+    Assert.Equal(1f, feed.FillRatio);
+    Assert.Equal(1250f, feed.Temperature);
+    Assert.Equal(
+      SandStationScene.Metal,
+      feed.MetalStack!.Collectible.Code.ToString()
+    );
+    Assert.Equal(0, scene.Molten.CellAmount);
+
+    canal.CellAmount = 0;
+    Redraw(scene.Entity);
+    Assert.Equal(0f, feed.FillRatio);
+  }
+
+  // Fails when the standing metal is drawn at the pour's temperature or from the pour's metal instead of the canal's.
+  [Fact]
+  public void The_standing_metal_glows_at_the_canals_temperature_not_the_stations() {
+    var (scene, _, feed) = Standing(out SandStationScene.LaunderCell canal);
+
+    canal.CellTemperature = 900f;
+    Redraw(scene.Entity);
+
+    Assert.Equal(900f, feed.Temperature);
+  }
+
+  // Fails when a plated canal arm keeps feeding the flask or keeps lighting the inlet: the plate closes the joint.
+  [Fact]
+  public void A_plated_canal_arm_feeds_nothing_and_draws_no_standing_metal() {
+    var (scene, _, feed) = Standing(out SandStationScene.LaunderCell canal);
+    canal.Plated = true;
+
+    scene.Tick();
+    Redraw(scene.Entity);
+
+    Assert.Equal(30, canal.CellAmount);
+    Assert.Equal(0, scene.Molten.CellAmount);
+    Assert.Equal(0f, feed.FillRatio);
+  }
+
+  // Fails when the standing metal of one face's canal is drawn on every face: the box with no canal across it lights.
+  [Fact]
+  public void Each_face_draws_the_metal_standing_in_its_own_canal() {
+    var scene = SandStationScene.Build(
+      make: () => new RunStation(),
+      launderFaces: """[{ "z": -4, "turns": 2 }]"""
+    );
+    Assert.True(scene.Interact(scene.PatternStack("plate", 100)));
+    var client = new Client(scene);
+    scene.Launder(500, 1250f, BlockFacing.NORTH, new Vec3i(0, 0, -4));
+    scene.Tick();
+    scene.Entity.Initialize(client.Api);
+
+    Assert.Equal([0f, 0f, 0f, 1f, 1f, 1f], Ratios(client));
+  }
+
   // Fails when removing the block leaves its renderers registered.
   [Fact]
   public void Removing_the_block_unregisters_its_renderers() {
