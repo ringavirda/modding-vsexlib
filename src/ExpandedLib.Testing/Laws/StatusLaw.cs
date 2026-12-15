@@ -7,6 +7,7 @@ using ExpandedLib.Checks;
 using ExpandedLib.Industry.Casting;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Testing;
 
@@ -117,32 +118,67 @@ public static partial class StatusLaw {
           continue;
         if (step.Placed(player, "fresh") is not { } fresh)
           continue;
-        Judge(world, block, step, "fresh", fresh, findings, describes: true);
+        Judge(
+          world,
+          block,
+          step.Entity,
+          "fresh",
+          fresh,
+          findings,
+          describes: true
+        );
         if (block.EntityClass == null)
           continue;
         if (!step.Tick(judged: false))
           continue;
         if (step.Placed(player, "ticked") is { } ticked)
-          Judge(world, block, step, "ticked", ticked, findings, false);
+          Judge(world, block, step.Entity, "ticked", ticked, findings, false);
         if (!step.Reload(judged: false) || step.Entity == null)
           continue;
         if (step.Placed(player, "reloaded") is { } reloaded)
-          Judge(world, block, step, "reloaded", reloaded, findings, false);
+          Judge(
+            world,
+            block,
+            step.Entity,
+            "reloaded",
+            reloaded,
+            findings,
+            false
+          );
         if (
           !step.SetPersistedInt(RammedSandKey, RammedSandLevel, judged: false)
         )
           continue;
         if (step.Placed(player, "rammed") is { } rammed)
-          Judge(world, block, step, "rammed", rammed, findings, false);
+          Judge(world, block, step.Entity, "rammed", rammed, findings, false);
       }
     }
     return new BlockLaws.Law(Name, blocks, cases, findings);
   }
 
+  /// <summary>Reads <see cref="Block.GetPlacedBlockInfo"/> of each block entity now in
+  /// <paramref name="world"/> for <paramref name="player"/>, the state a setup has brought it to,
+  /// and judges it as <see cref="Run"/> does.</summary>
+  /// <exception cref="Exception">A block's info read throws.</exception>
+  /// <param name="world">A world holding a setup's placed blocks.</param>
+  /// <param name="player">The player the info is read for.</param>
+  /// <returns>The findings, one per line, each naming the block's code and prefixed
+  /// <c>in setup</c>; empty when every state holds.</returns>
+  public static IReadOnlyList<string> Read(TestWorld world, IPlayer player) {
+    var findings = new List<string>();
+    foreach ((BlockPos at, BlockEntity entity) in world.BlockEntities.ToArray()) {
+      Block block = world.World.BlockAccessor.GetBlock(at);
+      string? text = block.GetPlacedBlockInfo(world.World, at, player);
+      if (text != null)
+        Judge(world, block, entity, "in setup", text, findings, false);
+    }
+    return findings;
+  }
+
   private static void Judge(
     TestWorld world,
     Block block,
-    BlockLaws.EntityCase step,
+    BlockEntity? entity,
     string when,
     string text,
     List<string> findings,
@@ -154,7 +190,7 @@ public static partial class StatusLaw {
     if (describes && Description(block) is { } description)
       if (text.Contains(description, StringComparison.Ordinal))
         findings.Add($"{block.Code} {when} prints its description");
-    List<string> construction = ConstructionLines(world, step);
+    List<string> construction = ConstructionLines(world, entity);
     foreach (string line in lines)
       if (Visible(line).Length > MaxWidth)
         findings.Add(
@@ -219,10 +255,11 @@ public static partial class StatusLaw {
 
   private static List<string> ConstructionLines(
     TestWorld world,
-    BlockLaws.EntityCase step
+    BlockEntity? entity
   ) {
     var text = new System.Text.StringBuilder();
-    step.Entity?.GetBehavior<ExRightClickConstructable>()
+    entity
+      ?.GetBehavior<ExRightClickConstructable>()
       ?.Construction.AppendStageInfo(world.World, text);
     return Lines(text.ToString());
   }
