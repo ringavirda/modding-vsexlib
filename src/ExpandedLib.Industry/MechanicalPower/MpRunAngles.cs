@@ -11,7 +11,8 @@ namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>
 /// The angle of each "mpshaft" run on a client, kept per run anchor and advanced between server packets at the
-/// last speed sent, and the channel the server sends them on.
+/// last speed sent, and the channel the server sends them on. The client's state advances once a frame in the
+/// Before stage at <see cref="AdvanceOrder"/>, ahead of every part posed from it.
 /// </summary>
 internal sealed class MpRunAngles {
   internal const string ChannelName = "exlibMpTurn";
@@ -25,6 +26,9 @@ internal sealed class MpRunAngles {
 
   /// <summary>Milliseconds without a packet after which a run counts as stopped.</summary>
   internal const long SilenceMs = 10_000;
+
+  /// <summary>The Before-stage render order of the advance; a renderer that reads the angles orders above it.</summary>
+  internal const double AdvanceOrder = -1;
 
   private static Action<MpRunAnglePacket>? _serverSend;
 
@@ -73,9 +77,22 @@ internal sealed class MpRunAngles {
   internal static void Send(MpRunAnglePacket packet) =>
     _serverSend?.Invoke(packet);
 
-  /// <summary>The state of one client, made on first use and kept in the client's object cache.</summary>
+  /// <summary>The state of one client, made on first use, when its advance is registered, and kept in the client's
+  /// object cache.</summary>
   internal static MpRunAngles For(ICoreClientAPI api) =>
-    ObjectCacheUtil.GetOrCreate(api, CacheKey, () => new MpRunAngles());
+    ObjectCacheUtil.GetOrCreate(
+      api,
+      CacheKey,
+      () => {
+        var angles = new MpRunAngles();
+        api.Event.RegisterRenderer(
+          new Advancer(api, angles),
+          EnumRenderStage.Before,
+          "exlibmprunangles"
+        );
+        return angles;
+      }
+    );
 
   /// <summary>Takes a packet: a run not seen before starts at its angle, a known one is told its server angle and speed.</summary>
   /// <param name="packet">Parallel arrays, one entry per run.</param>
@@ -114,4 +131,16 @@ internal sealed class MpRunAngles {
   /// <summary>The run anchored at <paramref name="anchor"/>, or false when no packet has named it.</summary>
   internal bool TryGet(NodeKey anchor, out Run run) =>
     _runs.TryGetValue(anchor, out run!);
+
+  internal sealed class Advancer(ICoreClientAPI capi, MpRunAngles angles)
+    : IRenderer {
+    public double RenderOrder => AdvanceOrder;
+
+    public int RenderRange => 0;
+
+    public void OnRenderFrame(float deltaTime, EnumRenderStage stage) =>
+      angles.Advance(deltaTime, capi.ElapsedMilliseconds);
+
+    public void Dispose() => capi.ObjectCache.Remove(CacheKey);
+  }
 }
