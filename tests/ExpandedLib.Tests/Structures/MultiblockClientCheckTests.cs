@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Helpers;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using NSubstitute;
@@ -71,15 +72,18 @@ public class MultiblockClientCheckTests {
   [Fact]
   public void Completing_it_says_so_and_clears_the_outline() {
     var (world, machine, wall, wallId) = Broken(new BlockPos(9100, 10, 0));
+    var notices = new ExNoticeModSystem();
+    world.Mods.Register(notices);
+    world.ClientApi.ModLoader.Returns(world.Mods);
+    ((ICoreAPI)world.ClientApi).ModLoader.Returns(world.Mods);
     IPlayer player = world.Player().Player;
     machine.Interact(player);
     world.Accessor.SetBlock(wallId, wall);
 
     machine.Interact(player);
 
-    world
-      .ClientApi.Received(1)
-      .TriggerIngameError(machine, "complete", "complete");
+    Assert.Equal("complete", notices.Line.TextAt(0));
+    Assert.Equal("complete", notices.Line.Code);
     Assert.Empty(Outlines(world)[^1]);
   }
 

@@ -58,15 +58,21 @@ public readonly record struct ControlHit(string? Id, IReadOnlyList<string> Ids) 
     BlockSelection? sel = player?.CurrentBlockSelection;
     if (sel?.Position == null)
       return Body;
-    bool onStructure =
-      sel.Position.Equals(principalPos)
-      || (
-        world.BlockAccessor.GetBlockEntity(sel.Position)
-          is BlockEntityStructureFiller { Principal: { } linked }
-        && linked.Equals(principalPos)
-      );
+    bool onStructure = OnStructure(world, principalPos, sel.Position);
     return onStructure
       ? Of(principal, world.BlockAccessor.GetBlockEntity(principalPos), sel)
       : Body;
   }
+
+  internal static bool OnStructure(
+    IWorldAccessor world,
+    BlockPos principalPos,
+    BlockPos pos
+  ) =>
+    pos.Equals(principalPos)
+    || (
+      world.BlockAccessor.GetBlockEntity(pos)
+        is BlockEntityStructureFiller { Principal: { } linked }
+      && linked.Equals(principalPos)
+    );
 }
