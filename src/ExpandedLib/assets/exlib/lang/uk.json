@@ -346,7 +346,7 @@
   "processtext-action-built": "Входить до",
   "processtext-action-diagram": "У сітці",
   "processtext-action-job-shear": "Ріжте на ножицях",
-  "processtext-action-craft-workbench-vice": "Працюйте на лещатах верстака, {p0:немає кроків|# крок|# кроки|# кроки|# кроки|# кроків}",
+  "processtext-action-craft-workbench-vice": "Працюйте на лещатах, {p0:немає кроків|# крок|# кроки|# кроки|# кроки|# кроків}",
   "processtext-action-craft-workbench": "Працюйте на верстаку, {p0:немає кроків|# крок|# кроки|# кроки|# кроки|# кроків}",
   "processtext-action-craft-castanvil-horn": "Працюйте на розі чавунного ковадла, {p0:немає кроків|# крок|# кроки|# кроки|# кроки|# кроків}",
   "processtext-action-step-turn-lathe": "Точіть на токарному верстаті",

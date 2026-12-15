@@ -55,7 +55,11 @@ public sealed class ProcessText {
 
   private readonly List<IProcessTextSource> _sources = [];
   private readonly List<IProgressReader> _readers = [];
-  private readonly List<(string Input, string Output, System.Func<ItemStack, bool> Takes)> _gates = [];
+  private readonly List<(
+    string Input,
+    string Output,
+    System.Func<ItemStack, bool> Takes
+  )> _gates = [];
   private IWorldAccessor? _world;
   private List<ProcessEdge>? _edges;
 
@@ -80,8 +84,11 @@ public sealed class ProcessText {
   /// <param name="input">Full code of the edge's input, compared ignoring case.</param>
   /// <param name="output">Full code of the edge's output, compared ignoring case.</param>
   /// <param name="takes">Asked with the stack the tooltip is of.</param>
-  public void Gate(string input, string output, System.Func<ItemStack, bool> takes) =>
-    _gates.Add((input, output, takes));
+  public void Gate(
+    string input,
+    string output,
+    System.Func<ItemStack, bool> takes
+  ) => _gates.Add((input, output, takes));
 
   /// <summary>Adds <paramref name="reader"/>; the first reader that claims and reads a stack answers for it.
   /// A reader already registered is ignored.</summary>
@@ -350,6 +357,12 @@ public sealed class ProcessText {
     ];
     bool Pair(ProcessEdge a, ProcessEdge b) =>
       Same(a.Input, b.Input) && Same(a.Output, b.Output);
+    edges.RemoveAll(b =>
+      b.Action == ExlibLang.ProcesstextActionBuilt
+      && edges.Any(m =>
+        m.Action != ExlibLang.ProcesstextActionBuilt && Pair(m, b)
+      )
+    );
     var groups =
       new List<(string Action, List<string> Outputs, List<string> Or)>();
     foreach (ProcessEdge edge in edges) {
@@ -472,6 +485,8 @@ public sealed class ProcessText {
       && Match(words[^(tail + 1)], held[^(tail + 1)])
     )
       tail++;
+    if (head > 0 && words[head].StartsWith('('))
+      head = 0;
     return LowerName(
       string.Join(' ', words.Skip(head).Take(words.Length - head - tail))
     );
@@ -484,11 +499,23 @@ public sealed class ProcessText {
         ' ',
         name.Split(' ')
           .Select(w =>
-            w.Length > 1 && char.IsLower(w[1]) && !ProperNouns.Contains(w)
-              ? char.ToLowerInvariant(w[0]) + w[1..]
+            IsTitleCase(w) && !ProperNouns.Contains(w)
+              ? w[..Lead(w)]
+                + char.ToLowerInvariant(w[Lead(w)])
+                + w[(Lead(w) + 1)..]
               : w
           )
       );
+
+  private static int Lead(string word) =>
+    word.Length - word.TrimStart('(').Length;
+
+  private static bool IsTitleCase(string word) {
+    int at = Lead(word);
+    return word.Length > at + 1
+      && char.IsUpper(word[at])
+      && char.IsLower(word[at + 1]);
+  }
 
   private static string LowerFirst(string text) =>
     text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];

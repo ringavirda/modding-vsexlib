@@ -29,6 +29,7 @@ public sealed class ProcessTextActionTests {
     ["t:saddle"] = "Lathe saddle pattern",
     ["t:poppet"] = "Lathe poppet pattern",
     ["t:chuck"] = "Chuck pattern",
+    ["t:bend"] = "Lathe (Bend)",
     ["t:watt"] = "Watt Regulator",
   };
 
@@ -41,7 +42,8 @@ public sealed class ProcessTextActionTests {
     bool hand = false,
     System.Func<ItemStack, bool>? takes = null,
     bool handbookOnly = false,
-    string input = "t:bloom"
+    string input = "t:bloom",
+    bool fullName = false
   ) =>
     new(
       input,
@@ -57,7 +59,8 @@ public sealed class ProcessTextActionTests {
       action,
       args,
       takes,
-      handbookOnly
+      handbookOnly,
+      fullName
     );
 
   private static IReadOnlyList<string> Lines(
@@ -200,6 +203,52 @@ public sealed class ProcessTextActionTests {
         ],
         new() { ["t:note"] = "Joins no pile" }
       )
+    );
+
+  // Fails when a built line of another source than the construction one is ranked among the ordinary lines (mutant: the
+  // action test removed from ProcessText.Rank).
+  [Fact]
+  public void A_built_line_of_any_source_stands_last() =>
+    Assert.Equal(
+      ["Cut at the shear: plate", "Built into: engine lathe"],
+      Lines([
+        Edge("t:lathe", "exlib:processtext-action-built", "iiex:gridbuilds"),
+        Edge("t:plate", Shear, ProcessJobTextSource.SourceId),
+      ])
+    );
+
+  // Fails when an edge marked FullName drops the words its output shares with the stack (mutant: FullName ignored).
+  [Fact]
+  public void A_full_name_edge_keeps_the_shared_words() {
+    Assert.Equal(
+      ["Cut at the shear: wrought iron square bar"],
+      Lines([Edge("t:bar", Shear, fullName: true)])
+    );
+    Assert.Equal(
+      ["Cut at the shear: square bar"],
+      Lines([Edge("t:bar", Shear)])
+    );
+  }
+
+  // Fails when an item built into a product that an action of its own already gives says the build again (mutant: the
+  // removal of the built edge beside an action edge of the same output).
+  [Fact]
+  public void A_build_an_action_already_gives_is_not_said_twice() =>
+    Assert.Equal(
+      ["Work at the vice bench, 2 steps: square bar"],
+      Lines([
+        Edge("t:bar", "exlib:processtext-action-built", "iiex:gridbuilds"),
+        Edge("t:bar", Vice, args: [2]),
+      ])
+    );
+
+  // Fails when a name left with only its variant in brackets prints bare, or the variant keeps its capital (mutants: the
+  // reset of the shared head removed; the bracket skipped when lowering).
+  [Fact]
+  public void A_bracketed_variant_keeps_the_name_it_varies() =>
+    Assert.Equal(
+      ["Cut at the shear: lathe (bend)"],
+      Lines([Edge("t:bend", Shear, input: "t:diagram")], stackCode: "t:diagram")
     );
 
   // Fails when a hand edge beside a machine edge of the same output is a line of its own with the output again.
