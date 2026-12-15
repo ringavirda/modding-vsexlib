@@ -275,7 +275,8 @@ public sealed class ProcessTextSourcesTests
   // Fails when a staged job, which takes a piece at a gauge, is an action line of its input's tooltip (mutant:
   // HandbookOnly left false).
   [Fact]
-  public void A_staged_job_is_for_the_handbook_only() {
+  public void A_staged_job_is_for_the_handbook_only()
+  {
     using var world = new TestWorld();
     var jobs = new ProcessJobRegistry();
     jobs.Contribute(
@@ -289,7 +290,10 @@ public sealed class ProcessTextSourcesTests
       )
     );
 
-    ProcessEdge[] edges = [.. new ProcessJobTextSource(jobs).Edges(world.World)];
+    ProcessEdge[] edges =
+    [
+      .. new ProcessJobTextSource(jobs).Edges(world.World),
+    ];
 
     Assert.True(edges.Single(e => e.Input == "t:pile").HandbookOnly);
     Assert.False(edges.Single(e => e.Input == "t:bar").HandbookOnly);
