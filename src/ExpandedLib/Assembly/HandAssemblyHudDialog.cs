@@ -25,10 +25,18 @@ internal sealed class HandAssemblyHudDialog : HudElement {
 
   private readonly CairoFont _font = CairoFont.WhiteSmallText();
   private string _text = "";
+  private readonly string _name;
   private double _maxWidth;
 
-  public HandAssemblyHudDialog(ICoreClientAPI capi)
+  /// <summary>Creates the element, closed.</summary>
+  /// <param name="capi">The client API.</param>
+  /// <param name="name">The composer's name; elements that may be open together take different names.</param>
+  public HandAssemblyHudDialog(
+    ICoreClientAPI capi,
+    string name = "exlib-handassembly-hud"
+  )
     : base(capi) {
+    _name = name;
     Compose(HandAssemblyHud.Layout("", 0, MeasureUnscaled));
   }
 
@@ -53,7 +61,7 @@ internal sealed class HandAssemblyHudDialog : HudElement {
     dialog.BothSizing = ElementSizing.FitToChildren;
     dialog.WithChild(text);
     SingleComposer = capi
-      .Gui.CreateCompo("exlib-handassembly-hud", dialog)
+      .Gui.CreateCompo(_name, dialog)
       .AddDynamicText(
         string.Join("\n", layout.Lines),
         _font,
