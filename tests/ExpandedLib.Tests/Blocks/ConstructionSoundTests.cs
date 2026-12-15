@@ -11,19 +11,24 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>The sound of a paid construction stage: the material's place sound on a stage that takes
-/// material, its <see cref="CraftPlaceDefault"/> when it has none, the tool's default only on a stage
-/// that takes none.</summary>
+/// material, its <see cref="CraftPlaceDefault"/> when it has none, the tool's default when no material
+/// taken has either, and vanilla's build sound on a stage that names no tool.</summary>
 [Collection("Setups")]
 public class ConstructionSoundTests {
   private const string Anvil = "game:sounds/block/anvil";
   private const string Planks = "game:sounds/block/planks";
   private const string HammerHit = "game:sounds/effect/anvilhit";
+  private const string Build = "game:sounds/player/build";
 
   private sealed class StubBlockEntity : BlockEntity;
 
-  // A hammer stage after an empty stage 0, paying one test:rod and one plank when the arguments ask
-  // for them, clicked by a survival player holding a hammer; returns every sound the click played.
-  private static List<string> PayHammerStage(bool rod, bool plank) {
+  // A stage after an empty stage 0, naming the hammer unless tool is false, paying one test:rod and one
+  // plank as asked, clicked by a survival player holding a hammer; returns every sound the click played.
+  private static List<string> PayHammerStage(
+    bool rod,
+    bool plank,
+    bool tool = true
+  ) {
     using var world = new TestWorld();
     Item hammer = world.RegisterItem("game:hammer-iron");
     hammer.Tool = EnumTool.Hammer;
@@ -57,7 +62,8 @@ public class ConstructionSoundTests {
         new Definitions.ConstructionStages()
           .Stage(_ => { })
           .Stage(s => {
-            s.Tool("game:hammer-*");
+            if (tool)
+              s.Tool("game:hammer-*");
             if (plank)
               s.Require("game:plank-oak", 1, type: "block");
             if (rod)
@@ -122,13 +128,22 @@ public class ConstructionSoundTests {
     }
   }
 
-  // Fails when a stage taking material with no place sound and no fallback plays the tool's default:
-  // with nothing declared it is silent.
+  // Fails when a tool stage taking only material with no place sound and no fallback is silent
+  // instead of playing the tool's default.
   [Fact]
-  public void A_tool_stage_taking_a_part_with_no_sound_and_no_fallback_plays_nothing() {
+  public void A_tool_stage_taking_a_part_with_no_sound_and_no_fallback_plays_the_tools_default() {
     CraftSequenceRegistry.Shared.Clear();
 
-    Assert.Empty(PayHammerStage(rod: true, plank: false));
+    Assert.Equal([HammerHit], PayHammerStage(rod: true, plank: false));
+  }
+
+  // Fails when a stage naming no tool and taking only material with no place sound is silent instead
+  // of playing vanilla's build sound.
+  [Fact]
+  public void A_stage_without_a_tool_taking_a_part_with_no_sound_plays_the_build_sound() {
+    CraftSequenceRegistry.Shared.Clear();
+
+    Assert.Equal([Build], PayHammerStage(rod: true, plank: false, tool: false));
   }
 
   // Fails when a tool stage that takes no material stops playing the tool's default.
