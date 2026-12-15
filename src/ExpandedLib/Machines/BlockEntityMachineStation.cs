@@ -116,8 +116,14 @@ public abstract class BlockEntityMachineStation : BlockEntityContainer {
 
   #region The window
 
+  /// <summary>Calls of <see cref="ToggleWindow"/> on this side, counted on the server too though only
+  /// the client opens a window; the block laws read it as the server's sign that a click reached the
+  /// window.</summary>
+  internal int WindowToggles { get; private set; }
+
   /// <summary>Right-click entry point: toggles the window; a no-op on the server.</summary>
   public void ToggleWindow(IPlayer byPlayer) {
+    WindowToggles++;
     if (Api.Side == EnumAppSide.Client)
       ToggleDialog((ICoreClientAPI)Api, byPlayer);
   }
