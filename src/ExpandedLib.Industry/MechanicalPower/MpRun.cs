@@ -54,7 +54,7 @@ public static class MpRun {
     (system?.GetNetworkAt(key) as MpShaftNetwork)?.Read(key)
     ?? MpRunReading.None;
 
-  /// <summary>Writes the run at the node <paramref name="key"/> into <paramref name="host"/> as <paramref name="ownInertia"/>
+  /// <summary>Writes the run at the node <paramref name="key"/>, at the node's own speed, into <paramref name="host"/> as <paramref name="ownInertia"/>
   /// of it, for a flywheel's block entity to save with its own state; replaces an earlier entry. Server side.</summary>
   /// <param name="system">The network system; null writes nothing.</param>
   /// <param name="key">The flywheel's node on the run.</param>
@@ -70,13 +70,13 @@ public static class MpRun {
   ) {
     if (system?.GetNetworkAt(key) is not MpShaftNetwork run)
       return false;
-    run.SaveRun(host, ownInertia);
+    run.SaveRun(key, host, ownInertia);
     return true;
   }
 
   /// <summary>Takes the run <see cref="SaveRun"/> wrote into <paramref name="host"/> back into the run the node
-  /// <paramref name="key"/> has joined on load; the run starts at its saved speed when the node enters it at the next
-  /// step. Server side.</summary>
+  /// <paramref name="key"/> has joined on load; the node enters it at its saved speed at the next step, and rigidly
+  /// joined nodes meet at the momentum mean. Server side.</summary>
   /// <param name="system">The network system; null restores nothing.</param>
   /// <param name="key">The flywheel's node on the run.</param>
   /// <param name="host">The flywheel's tree.</param>
