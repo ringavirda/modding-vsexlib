@@ -11,7 +11,7 @@ namespace ExpandedLib.Industry.Molten;
 
 /// <summary>
 /// The crowbar interaction of every <see cref="IChiselableMolten"/> holder: a one-second hold breaks out
-/// the struck cell and the connected set cells of its metal, up to <see cref="ExlibValues.MoltenBarCells"/>.
+/// the struck cell and the set cells of its metal joined directly to it, up to <see cref="ExlibValues.MoltenBarCells"/>.
 /// A holder's block calls <see cref="Start"/>, <see cref="Step"/> and <see cref="Stop"/> from its interact overrides.
 /// </summary>
 public static class MoltenBar
@@ -95,10 +95,11 @@ public static class MoltenBar
   }
 
   /// <summary>The positions one use breaks out from <paramref name="start"/>: the cell itself, then the
-  /// connected cells of the same metal whose <see cref="IChiselableMolten.CanBreakOut"/> holds, nearest
-  /// first, at most <paramref name="limit"/> in all. The walk crosses a face only where both cells have a
-  /// connector, as the network does, and a cell of another metal or without set content ends it there.
-  /// A holder that is no <see cref="IMoltenCell"/> breaks out alone.</summary>
+  /// cells of the same metal joined directly to it whose <see cref="IChiselableMolten.CanBreakOut"/> holds,
+  /// at most <paramref name="limit"/> in all. A cell joined only to a joined cell is never reached. The
+  /// walk crosses a face only where both cells have a connector, as the network does, and a cell of another
+  /// metal or without set content is skipped. A holder that is no <see cref="IMoltenCell"/> breaks out
+  /// alone.</summary>
   public static IReadOnlyList<BlockPos> Stretch(
     IBlockAccessor accessor,
     BlockPos start,
@@ -106,35 +107,25 @@ public static class MoltenBar
   )
   {
     List<BlockPos> found = [start.Copy()];
-    if (accessor.GetBlockEntity(start) is not IMoltenCell origin)
+    if (
+      accessor.GetBlockEntity(start) is not IMoltenCell origin
+      || accessor.GetBlock(start) is not BlockNetworkNode node
+    )
       return found;
 
-    HashSet<BlockPos> seen = [start.Copy()];
-    Queue<BlockPos> queue = new();
-    queue.Enqueue(start.Copy());
-    while (queue.Count > 0 && found.Count < limit)
+    foreach (BlockFacing face in BlockFacing.ALLFACES)
     {
-      BlockPos cur = queue.Dequeue();
-      if (accessor.GetBlock(cur) is not BlockNetworkNode node)
+      if (found.Count >= limit)
+        break;
+      BlockPos npos = start.AddCopy(face);
+      if (
+        !MoltenNetwork.JointOpen(accessor, start, node, face, npos)
+        || accessor.GetBlockEntity(npos)
+          is not (IMoltenCell cell and IChiselableMolten { CanBreakOut: true })
+        || cell.CellMetalType != origin.CellMetalType
+      )
         continue;
-      foreach (BlockFacing face in BlockFacing.ALLFACES)
-      {
-        BlockPos npos = cur.AddCopy(face);
-        if (
-          found.Count >= limit
-          || !seen.Add(npos)
-          || !MoltenNetwork.JointOpen(accessor, cur, node, face, npos)
-          || accessor.GetBlockEntity(npos)
-            is not (
-              IMoltenCell cell
-              and IChiselableMolten { CanBreakOut: true }
-            )
-          || cell.CellMetalType != origin.CellMetalType
-        )
-          continue;
-        found.Add(npos);
-        queue.Enqueue(npos);
-      }
+      found.Add(npos);
     }
     return found;
   }
