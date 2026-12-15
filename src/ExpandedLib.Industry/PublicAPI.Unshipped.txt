@@ -1241,3 +1241,5 @@ ExpandedLib.Industry.Machining.MachineProgressReader
 ExpandedLib.Industry.Machining.MachineProgressReader.Claims(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
 ExpandedLib.Industry.Machining.MachineProgressReader.MachineProgressReader(ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.MachineKindRegistry? kinds = null) -> void
 ExpandedLib.Industry.Machining.MachineProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
+static ExpandedLib.Industry.MechanicalPower.MpRun.SaveRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host, float ownInertia) -> bool
+static ExpandedLib.Industry.MechanicalPower.MpRun.TryRestoreRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host) -> bool
