@@ -224,6 +224,7 @@
   "machine-step-slot": "долбление",
   "machine-step-drill": "сверление",
   "game:ingameerror-exlib-sandstation-toohot": "Дождитесь, пока отливка остынет до {0}, прежде чем выбивать её!",
+  "game:ingameerror-exlib-sandstation-handfull": "Освободите руку, прежде чем выбивать отливку",
   "game:ingameerror-exlib-sandstation-badpattern": "У этой модели нет отпечатка для формовки.",
   "game:ingameerror-exlib-sandstation-pressfull": "В этой станции уже отпечатано всё, что она вмещает.",
   "game:ingameerror-exlib-sandstation-pressotherpattern": "Эта модель не та, что отпечатана здесь: {0}.",

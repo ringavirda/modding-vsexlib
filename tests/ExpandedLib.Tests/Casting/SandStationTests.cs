@@ -372,6 +372,21 @@ public class SandStationTests : IDisposable {
     Assert.Empty(scene.Harvested);
   }
 
+  // Fails when the HandFull branch of the interaction switch is removed: a held item on a ready cast does nothing and says nothing.
+  [Fact]
+  public void A_ready_cast_clicked_with_a_full_hand_is_refused_with_the_empty_hand_line() {
+    var scene = SandStationScene.Build();
+    scene.Interact(scene.PatternStack("row", units: 40));
+    scene.Pour(40, 1300f);
+    scene.CoolToHardened();
+
+    Assert.True(scene.Interact(scene.SandStack()));
+
+    Assert.Equal("exlib-sandstation-handfull", scene.LastError);
+    Assert.Empty(scene.Harvested);
+    Assert.Equal(40, scene.Molten.CellAmount);
+  }
+
   // Fails when the gate is not enforced for a gated metal, or an ungated metal shakes out above its hardened threshold.
   [Theory]
   [InlineData(true, 750f, false)]
