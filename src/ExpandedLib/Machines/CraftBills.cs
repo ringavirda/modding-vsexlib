@@ -211,24 +211,64 @@ internal static class CraftBills
     return got;
   }
 
+  /// <summary>The place of <paramref name="input"/> among the inputs of <paramref name="order"/> that share its
+  /// name, in slot order.</summary>
+  /// <param name="order">The order laid; null when the caller has none, which reads as the first.</param>
+  /// <param name="input">An input of the order.</param>
+  /// <returns>The index from 0.</returns>
+  public static int Ordinal(CraftOrder? order, CraftInput input) =>
+    order == null
+      ? 0
+      : Math.Max(
+        0,
+        order.Inputs.Where(i => i.Name == input.Name).ToList().IndexOf(input)
+      );
+
+  /// <summary>The pick <paramref name="with"/> makes for <paramref name="input"/>: the entry of its name, or
+  /// when that is an array the one at <paramref name="ordinal"/>.</summary>
+  /// <param name="with">The step's <c>with</c> picks; null for none.</param>
+  /// <param name="input">The slot being laid.</param>
+  /// <param name="ordinal">The input's place among those of its name, from 0.</param>
+  /// <returns>The pick, or null when the input has none.</returns>
+  /// <exception cref="InvalidOperationException">The pick is an array with no entry at the ordinal.</exception>
+  public static JToken? Pick(JObject? with, CraftInput input, int ordinal) =>
+    with?[input.Name] is JArray list
+      ? ordinal < list.Count
+        ? list[ordinal]
+        : throw new InvalidOperationException(
+          $"with {input.Name}: lists {list.Count} picks, and the order has an input {input.Name} number {ordinal + 1}."
+        )
+      : with?[input.Name];
+
   /// <summary>The stack that fills <paramref name="input"/>: the collectible
   /// <paramref name="with"/> names under the input's name, else the ingredient's own item when it
   /// is exact, else the first loaded collectible the ingredient takes.</summary>
   /// <param name="world">The world whose registered items and blocks are searched.</param>
   /// <param name="input">The slot to fill.</param>
-  /// <param name="with">The step's <c>with</c> picks, by input name; null for none.</param>
+  /// <param name="with">The step's <c>with</c> picks, by input name; null for none. A pick is a code or an
+  /// object whose <c>code</c> is one, or an array of those, one for each input of the name; the other keys of
+  /// an object are the caller's to apply.</param>
+  /// <param name="ordinal">The input's place among the order's inputs of its name, from 0; see
+  /// <see cref="Ordinal"/>.</param>
   /// <returns>A stack of the ingredient's quantity.</returns>
   /// <exception cref="InvalidOperationException">A pick names nothing registered or an item the
   /// slot does not take.</exception>
   public static ItemStack Laid(
     IWorldAccessor world,
     CraftInput input,
-    JObject? with
+    JObject? with,
+    int ordinal = 0
   )
   {
     CraftingRecipeIngredient ingredient = input.Ingredient;
     ItemStack stack;
-    if (with?[input.Name] is JValue { Value: string picked })
+    if (
+      Pick(with, input, ordinal) is { } pick
+      && (
+        pick is JValue { Value: string } ? (string?)pick : (string?)pick["code"]
+      )
+        is { } picked
+    )
     {
       var code = new AssetLocation(picked);
       CollectibleObject chosen =
