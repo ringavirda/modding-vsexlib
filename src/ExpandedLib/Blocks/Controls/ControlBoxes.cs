@@ -230,7 +230,7 @@ public static class ControlBoxes {
     return null;
   }
 
-  private static bool HasExtras(BlockEntity? principal) {
+  internal static bool HasExtras(BlockEntity? principal) {
     if (principal is IControlBoxSource)
       return true;
     foreach (BlockEntityBehavior behavior in principal?.Behaviors ?? [])
@@ -360,12 +360,25 @@ public static class ControlBoxes {
     Block principal,
     BlockEntity? entity,
     Vec3i north,
-    int angle
+    int angle,
+    bool principalCell = false
   ) {
     bool extras = HasExtras(entity);
     if (!extras && !HasTracked(principal))
       return selection;
     var all = new List<Cuboidf>(selection);
+#if GAME_GE_1_22
+    if (principalCell)
+      foreach (
+        (Vec3i reach, Cuboidf piece, string id) in ExtraReaches(
+          principal,
+          entity,
+          angle,
+          false
+        )
+      )
+        all.Add(Reaching(WithId(piece, id), reach));
+#endif
     foreach (BlockControl control in BlockControls.Of(principal)) {
       if (
         (control.Track == null && !extras)
@@ -383,6 +396,100 @@ public static class ControlBoxes {
             all.Add(WithId(part, control.Id));
     }
     return [.. all];
+  }
+
+  /// <summary>The cells a box in blocks overlaps, as offsets from the cell its frame starts in; none for an
+  /// empty box.</summary>
+  internal static IEnumerable<Vec3i> CellsOf(Cuboidf box) {
+    for (
+      int x = (int)System.Math.Floor(box.X1);
+      x < System.Math.Ceiling(box.X2);
+      x++
+    )
+      for (
+        int y = (int)System.Math.Floor(box.Y1);
+        y < System.Math.Ceiling(box.Y2);
+        y++
+      )
+        for (
+          int z = (int)System.Math.Floor(box.Z1);
+          z < System.Math.Ceiling(box.Z2);
+          z++
+        )
+          yield return new Vec3i(x, y, z);
+  }
+
+  /// <summary>Whether <paramref name="box"/> is a <see cref="ReachBox"/>; always false before 1.22.</summary>
+  internal static bool IsReach(Cuboidf box) {
+#if GAME_GE_1_22
+    return box is ReachBox;
+#else
+    return false;
+#endif
+  }
+
+  /// <summary>The cells of <paramref name="principal"/> that serve their own part of the extra boxes: its own
+  /// and each <c>fillerOffsets</c> row with boxes, as north-frame offsets.</summary>
+  private static HashSet<(int, int, int)> StructureCells(Block principal) {
+    var cells = new HashSet<(int, int, int)> { (0, 0, 0) };
+    if (principal is IFillerHost host)
+      foreach ((int, int, int) key in TableOf(principal, host).North.Keys)
+        cells.Add(key);
+    return cells;
+  }
+
+#if GAME_GE_1_22
+  /// <summary>The pieces of the entity's <see cref="IControlBoxSource"/> boxes that lie over cells the
+  /// structure holds no boxes in, each as the part in one such cell, turned to the placed frame, with the
+  /// control id and the cell's offset from the principal in the placed frame.</summary>
+  /// <param name="every">Whether a Hidden control's pieces are listed too.</param>
+  private static List<(Vec3i Reach, Cuboidf Piece, string Id)> ExtraReaches(
+    Block principal,
+    BlockEntity? entity,
+    int angle,
+    bool every
+  )
+  {
+    var found = new List<(Vec3i, Cuboidf, string)>();
+    if (!HasExtras(entity))
+      return found;
+    HashSet<(int, int, int)> held = StructureCells(principal);
+    foreach (BlockControl control in BlockControls.Of(principal))
+    {
+      if (!every && StateOf(entity, control.Id) == ControlState.Hidden)
+        continue;
+      foreach (Cuboidf extra in ExtrasOf(entity, control.Id))
+      foreach (Vec3i cell in CellsOf(extra))
+        if (
+          !held.Contains((cell.X, cell.Y, cell.Z))
+          && ClipToCell(extra, cell, angle) is { } piece
+        )
+          found.Add(
+            (ExOrientation.RotateOffset(cell, angle), piece, control.Id)
+          );
+    }
+    return found;
+  }
+#endif
+
+  /// <summary>The cells outside the structure that its entity's <see cref="IControlBoxSource"/> boxes reach
+  /// into, whatever the control states.</summary>
+  /// <returns>One pair per piece, the principal cell and the reached cell, both world positions in
+  /// <paramref name="pos"/>'s dimension; new positions. Empty before 1.22.</returns>
+  internal static List<(BlockPos Owner, BlockPos Reached)> ExtraReachesOf(
+    Block principal,
+    BlockEntity? entity,
+    BlockPos pos
+  ) {
+    var pairs = new List<(BlockPos, BlockPos)>();
+#if GAME_GE_1_22
+    PlacedFor(principal, out int angle);
+    foreach (
+      (Vec3i reach, _, _) in ExtraReaches(principal, entity, angle, true)
+    )
+      pairs.Add((pos.Copy(), pos.AddCopy(reach.X, reach.Y, reach.Z)));
+#endif
+    return pairs;
   }
 
   /// <summary>
@@ -904,7 +1011,8 @@ public static class ControlBoxes {
       block,
       accessor.GetBlockEntity(pos),
       new Vec3i(0, 0, 0),
-      angle
+      angle,
+      true
     );
   }
 #endif
