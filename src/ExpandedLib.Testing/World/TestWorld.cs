@@ -1075,6 +1075,10 @@ public sealed partial class TestWorld : IDisposable {
           ci.ArgAt<int>(3)
         )
       );
+    a.GetBlock(Arg.Any<int>())
+      .Returns(ci =>
+        _blocksById.TryGetValue(ci.Arg<int>(), out var b) ? b : Air
+      );
     a.GetMostSolidBlock(Arg.Any<BlockPos>())
       .Returns(ci =>
         ReadBlock(ci.Arg<BlockPos>(), BlockLayersAccess.MostSolid)
