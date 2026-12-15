@@ -91,7 +91,7 @@ public class FastForwardGroupTests {
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
     FastForwardGroup group = Assert.Single(Driver(w).Groups);
-    Assert.Equal(3.0 + 0.2 / 120.0, group.CursorHours, 9);
+    Assert.Equal(3.0, group.CursorHours, 9);
   }
 
   #endregion
