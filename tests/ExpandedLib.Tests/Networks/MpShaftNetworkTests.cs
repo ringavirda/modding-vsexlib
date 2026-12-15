@@ -406,5 +406,20 @@ public class MpShaftNetworkTests {
     Assert.Equal(0f, stale.Speed);
   }
 
+  // Fails when a saved run is taken into a run whose node already turns, so a chunk reload drags the live speed.
+  [Fact]
+  public void Restore_LeavesANodeAlreadyTurningAtItsLiveSpeed() {
+    var w = new TestWorld();
+    var net = Wire(w, (Cell(0), new FlywheelNode { Inertia = 10f }));
+    net.RestoreState(new MpShaftRunState(3f, 10f));
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    var tree = new TreeAttribute();
+    MpShaftSave.WriteRun(tree, new MpShaftRunState(9f, 10f));
+
+    Assert.False(net.TryRestoreRun(Key(0), tree));
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    Assert.Equal(3f, net.Speed, 2);
+  }
+
   #endregion
 }
