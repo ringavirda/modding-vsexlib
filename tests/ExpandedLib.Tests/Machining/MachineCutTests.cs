@@ -10,7 +10,6 @@ public class MachineCutTests {
     "test:lathe",
     10f,
     0f,
-    false,
     [],
     [new MachineKindStep("turn", CutMotion.Rotary, 822f, "cutter", null, null)]
   );
