@@ -30,6 +30,14 @@ public interface IMegablockFootprint {
   /// <returns>A new list of world positions; empty when the block reserves none.</returns>
   List<FillerCell> ReservedCellsAt(IWorldAccessor world, BlockPos pos);
 
+  /// <summary>How many cells above the placing cell the principal stands, so that a block whose principal is not
+  /// in its bottom row is placed by that row: the aimed cell is the centre of the bottom row, whatever the
+  /// block's lowest filler is. The preview and the placement both read it.</summary>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="placing">The placing cell, already offset across the aimed face.</param>
+  /// <returns>Cells, 0 or more; 0 by default, where the principal stands in the placing cell.</returns>
+  int PlacingLift(IWorldAccessor world, BlockPos placing) => 0;
+
   /// <summary>Whether a principal at <paramref name="pos"/> finds room for its fillers.</summary>
   /// <param name="world">The world the placement is in; read only.</param>
   /// <param name="pos">The principal cell, in world coordinates.</param>
