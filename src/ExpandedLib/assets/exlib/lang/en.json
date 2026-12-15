@@ -351,6 +351,7 @@
   "processtext-action-craft-castanvil-horn": "Work at the cast anvil horn, {p0:no steps|# step|# steps}",
   "processtext-action-step-turn-lathe": "Turn at the lathe",
   "processtext-action-step-bore-boringmachine": "Bore at the boring machine",
+  "processtext-action-step-bore-lathe": "Bore at the lathe",
   "processtext-action-step-plane-planer": "Plane at the planer",
   "processtext-action-step-plane-shaper": "Plane at the shaper",
   "processtext-action-step-slot-planer": "Slot at the planer",

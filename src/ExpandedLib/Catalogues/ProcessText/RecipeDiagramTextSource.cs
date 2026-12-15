@@ -64,7 +64,8 @@ public sealed class RecipeDiagramTextSource : IProcessTextSource
         null,
         false,
         [],
-        Action: ExlibLang.ProcesstextActionDiagram
+        Action: ExlibLang.ProcesstextActionDiagram,
+        FullName: true
       );
     }
   }

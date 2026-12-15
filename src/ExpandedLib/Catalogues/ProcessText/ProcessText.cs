@@ -516,11 +516,17 @@ public sealed class ProcessText {
         ' ',
         name.Split(' ')
           .Select(w =>
-            IsTitleCase(w) && !ProperNouns.Contains(w)
-              ? w[..Lead(w)]
-                + char.ToLowerInvariant(w[Lead(w)])
-                + w[(Lead(w) + 1)..]
-              : w
+            string.Join(
+              '-',
+              w.Split('-')
+                .Select(part =>
+                  IsTitleCase(part) && !ProperNouns.Contains(part)
+                    ? part[..Lead(part)]
+                      + char.ToLowerInvariant(part[Lead(part)])
+                      + part[(Lead(part) + 1)..]
+                    : part
+                )
+            )
           )
       );
 

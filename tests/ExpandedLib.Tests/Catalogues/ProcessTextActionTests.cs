@@ -31,6 +31,7 @@ public sealed class ProcessTextActionTests {
     ["t:chuck"] = "Chuck pattern",
     ["t:bend"] = "Lathe (Bend)",
     ["t:watt"] = "Watt Regulator",
+    ["t:wall"] = "Through-Wall Box",
   };
 
   private static ProcessEdge Edge(
@@ -371,6 +372,15 @@ public sealed class ProcessTextActionTests {
       Lines([Edge("t:key", Shear), Edge("t:watt", Shear)], into: text)
     );
   }
+
+  // Fails when the part of a hyphenated name after the hyphen keeps its capital (mutant: LowerName splitting at spaces
+  // only).
+  [Fact]
+  public void The_parts_of_a_hyphenated_name_are_lowered() =>
+    Assert.Equal(
+      ["Cut at the shear: through-wall box"],
+      Lines([Edge("t:wall", Shear)])
+    );
 
   // Fails when a state with its own lines prints the unfinished and next lines.
   [Fact]

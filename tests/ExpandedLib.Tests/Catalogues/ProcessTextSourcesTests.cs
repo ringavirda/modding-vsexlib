@@ -314,7 +314,8 @@ public sealed class ProcessTextSourcesTests
     Assert.Equal([4], edge.ActionArgs);
   }
 
-  // Fails when a diagram has no edge of its own, or the handbook list reads it.
+  // Fails when a diagram has no edge of its own, the handbook list reads it, or the product prints by a part of its name
+  // (mutant: FullName dropped from the diagram edge).
   [Fact]
   public void A_diagram_takes_the_product_with_no_process_text()
   {
@@ -337,9 +338,11 @@ public sealed class ProcessTextSourcesTests
     Assert.Equal("t:saddle", edge.Output);
     Assert.Equal("", edge.Process);
     Assert.Equal("exlib:processtext-action-diagram", edge.Action);
+    Assert.True(edge.FullName);
   }
 
-  // Fails when an item of another domain is told it is built into the structure.
+  // Fails when an item of another domain is told it is built into the structure, or the structure prints by a part of its
+  // name (mutant: FullName dropped from the construction edge).
   [Fact]
   public void Only_an_item_of_the_blocks_domain_has_a_build_action()
   {
@@ -364,6 +367,7 @@ public sealed class ProcessTextSourcesTests
       "exlib:processtext-action-built",
       edges.Single(e => e.Input == "t:casting").Action
     );
+    Assert.True(edges.Single(e => e.Input == "t:casting").FullName);
     Assert.Null(edges.Single(e => e.Input == "game:brick").Action);
   }
 }

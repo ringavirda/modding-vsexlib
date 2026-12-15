@@ -351,6 +351,7 @@
   "processtext-action-craft-castanvil-horn": "Работайте на роге чугунной наковальни, {p0:нет шагов|# шаг|# шага|# шага|# шага|# шагов}",
   "processtext-action-step-turn-lathe": "Точите на токарном станке",
   "processtext-action-step-bore-boringmachine": "Растачивайте на расточном станке",
+  "processtext-action-step-bore-lathe": "Растачивайте на токарном станке",
   "processtext-action-step-plane-planer": "Строгайте на продольно-строгальном станке",
   "processtext-action-step-plane-shaper": "Строгайте на поперечно-строгальном станке",
   "processtext-action-step-slot-planer": "Прорезайте на продольно-строгальном станке",

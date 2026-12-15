@@ -59,7 +59,8 @@ public sealed class ConstructionTextSource : IProcessTextSource {
         ExlibLang.ProcesstextBuilding,
         new AssetLocation(code).Domain == domain
           ? ExlibLang.ProcesstextActionBuilt
-          : null
+          : null,
+        FullName: true
       );
   }
 }
