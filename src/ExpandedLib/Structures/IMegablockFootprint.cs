@@ -38,6 +38,22 @@ public interface IMegablockFootprint {
   /// <returns>Cells, 0 or more; 0 by default, where the principal stands in the placing cell.</returns>
   int PlacingLift(IWorldAccessor world, BlockPos placing) => 0;
 
+  /// <summary>The cell a block stands in once placed at <paramref name="placing"/>: the placing cell raised by
+  /// <see cref="PlacingLift"/> for a block that implements this interface, else the placing cell itself. The
+  /// placed-block event carries the placing cell, not this one.</summary>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="held">The block placed; null reads as an ordinary block.</param>
+  /// <param name="placing">The placing cell, already offset across the aimed face.</param>
+  /// <returns>A new position; <paramref name="placing"/> is not changed.</returns>
+  static BlockPos Landed(
+    IWorldAccessor world,
+    Block? held,
+    BlockPos placing
+  ) =>
+    held is IMegablockFootprint mega
+      ? placing.UpCopy(mega.PlacingLift(world, placing))
+      : placing.Copy();
+
   /// <summary>Whether a principal at <paramref name="pos"/> finds room for its fillers.</summary>
   /// <param name="world">The world the placement is in; read only.</param>
   /// <param name="pos">The principal cell, in world coordinates.</param>

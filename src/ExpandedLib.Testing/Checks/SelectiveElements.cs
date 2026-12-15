@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Definitions;
+using ExpandedLib.Helpers;
 using Newtonsoft.Json.Linq;
 
 namespace ExpandedLib.Testing;
@@ -125,6 +126,116 @@ public static class SelectiveElements {
           .Order(StringComparer.Ordinal),
       ]
     );
+  }
+
+  /// <summary>Judges the element paths a block entity composes at run time, in order, as the game matches
+  /// them: each is run through the game's selective matching over the shape's elements, and a path whose
+  /// element, or any element below it, is not drawn is a finding. A bare group name written before its
+  /// <c>/*</c> draws the group without its children, so the list <c>Vessel/Shell</c>, <c>Vessel/Shell/*</c>
+  /// is judged as the game takes it, bare first.</summary>
+  /// <param name="paths">The composed list, in the order the game reads it.</param>
+  /// <param name="shapeFile">The shape file the list is drawn from, a JSON object with an
+  /// <c>elements</c> array.</param>
+  /// <returns>One finding per path that names no element or leaves part of its subtree undrawn; empty when
+  /// every named subtree is drawn whole.</returns>
+  /// <exception cref="IOException">The shape file cannot be read.</exception>
+  /// <exception cref="Newtonsoft.Json.JsonReaderException">The shape file is not a JSON object.</exception>
+  public static IReadOnlyList<string> Composed(
+    IReadOnlyList<string> paths,
+    string shapeFile
+  ) {
+    JArray roots =
+      JObject.Parse(File.ReadAllText(shapeFile))["elements"] as JArray ?? [];
+    var drawn = new HashSet<string>(StringComparer.Ordinal);
+    string[] keep = [.. paths];
+    Draw(roots, keep, "", drawn);
+    var findings = new List<string>();
+    foreach (string path in paths) {
+      string[] core = path.Split('/');
+      if (core[^1] == "*")
+        core = core[..^1];
+      if (core.Length == 0)
+        continue;
+      var named = new List<string>();
+      Named(roots, core, 0, "", named);
+      if (named.Count == 0) {
+        findings.Add($"{path}: names no element");
+        continue;
+      }
+      string[] dropped =
+      [
+        .. named
+          .SelectMany(n => Subtree(roots, n.Split('/')))
+          .Where(n => !drawn.Contains(n))
+          .Distinct(StringComparer.Ordinal),
+      ];
+      if (dropped.Length > 0)
+        findings.Add(
+          $"{path}: the game does not draw {dropped.Length} of its elements, "
+            + $"first {dropped[0]}; write {string.Join('/', core)}/*"
+        );
+    }
+    return findings;
+  }
+
+  private static void Draw(
+    JArray level,
+    string[]? keep,
+    string prefix,
+    HashSet<string> drawn
+  ) {
+    foreach (JToken element in level) {
+      string name = (string?)element["name"] ?? "";
+      string[]? childKeep = null;
+      if (keep != null && !CollectibleViews.SelectiveMatch(name, keep, out childKeep))
+        continue;
+      string path = prefix + name;
+      drawn.Add(path);
+      Draw(element["children"] as JArray ?? [], childKeep, path + "/", drawn);
+    }
+  }
+
+  private static void Named(
+    JArray level,
+    string[] segments,
+    int at,
+    string prefix,
+    List<string> named
+  ) {
+    string segment = segments[at];
+    bool last = at == segments.Length - 1;
+    foreach (JToken element in level) {
+      string name = (string?)element["name"] ?? "";
+      bool match = segment.EndsWith('*')
+        ? name.StartsWith(segment[..^1], StringComparison.Ordinal)
+        : name == segment;
+      if (!match)
+        continue;
+      string path = prefix + name;
+      if (last)
+        named.Add(path);
+      else
+        Named(element["children"] as JArray ?? [], segments, at + 1, path + "/", named);
+    }
+  }
+
+  private static IEnumerable<string> Subtree(JArray roots, string[] path) {
+    JArray level = roots;
+    JToken? element = null;
+    foreach (string name in path) {
+      element = level.FirstOrDefault(e => (string?)e["name"] == name);
+      if (element == null)
+        yield break;
+      level = element["children"] as JArray ?? [];
+    }
+    var stack = new Stack<(JToken Element, string Path)>();
+    stack.Push((element!, string.Join('/', path)));
+    while (stack.Count > 0) {
+      (JToken current, string at) = stack.Pop();
+      yield return at;
+      foreach (JToken child in current["children"] as JArray ?? [])
+        stack.Push((child, at + "/" + (string?)child["name"]));
+    }
   }
 
   private static string? Verdict(

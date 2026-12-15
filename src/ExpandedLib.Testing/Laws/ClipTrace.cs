@@ -155,6 +155,75 @@ internal sealed class ClipTrace
     return (types, actions, timed);
   }
 
+  /// <summary>Compares each declared frame action's first frame with the shape drawn at rest: a framed clip
+  /// at its first frame is stopped, so the block shows the resting pose.</summary>
+  /// <param name="found">Receives a finding for each part whose first-frame pose differs from its resting
+  /// pose, keyed <c>&lt;shape base&gt; &lt;clip&gt;</c>.</param>
+  /// <returns>Blocktypes with a frame action, and frame actions judged.</returns>
+  internal (int Types, int Clips) Rests(
+    List<(string Code, ClipProblem Problem)> found
+  )
+  {
+    int types = 0,
+      clips = 0;
+    foreach (
+      IGrouping<string, Block> type in BlockLaws.Blocktypes(_world, _domain)
+    )
+    {
+      bool judged = false;
+      foreach (Block block in type)
+      {
+        ClipActions declared = ClipActions.Of(block);
+        if (declared.Declared.Count == 0)
+          continue;
+        ClipReference reference = ClipReference.Load(_world, block);
+        if (!declared.Declared.All(a => reference.HasClip(a.Clip)))
+          continue;
+        foreach (
+          ClipAction action in declared
+            .Resolve(reference.Shape)
+            .Where(a => a.Pose == ClipPose.Frame)
+        )
+        {
+          judged = true;
+          clips++;
+          string[] parts = [.. action.Parts!.Where(reference.HasPart)];
+          var first = reference.Pose(action.Clip, 0f, parts);
+          var rest = reference.Rest(parts);
+          foreach (string part in parts)
+            for (int c = 0; c < 6; c++)
+              if (Math.Abs(first[part][c] - rest[part][c]) > Tolerance(c))
+              {
+                found.Add(
+                  (
+                    block.Code.ToString(),
+                    new ClipProblem(
+                      ClipLaws.RestName,
+                      $"{block.Shape.Base} {action.Clip}",
+                      $"frame 0 puts '{part}' {Channels[c]} at {first[part][c]:0.###}, the resting pose at {rest[part][c]:0.###}"
+                    )
+                  )
+                );
+                break;
+              }
+        }
+      }
+      if (judged)
+        types++;
+    }
+    return (types, clips);
+  }
+
+  private static readonly string[] Channels =
+  [
+    "degrees X",
+    "degrees Y",
+    "degrees Z",
+    "X",
+    "Y",
+    "Z",
+  ];
+
   /// <summary>Compares the clips each variant's shape carries with the clips its actions name.</summary>
   /// <param name="found">Receives a finding for each clip no action drives and is not a static row, and for
   /// each action naming a clip the shape lacks.</param>
