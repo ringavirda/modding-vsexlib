@@ -319,7 +319,9 @@ public static class Bill
 
   /// <summary>Moves behind the others every edge of a code that takes something at least as many
   /// steps from a leaf as the code itself: a recipe that undoes another (a block split back into
-  /// its plates) never makes the code its own product is made from.</summary>
+  /// its plates) never makes the code its own product is made from. A stage-built block's edge and a
+  /// machine's declared product stay first: the frame recipe beside the stages is only their first
+  /// part.</summary>
   private static void Ground(Snapshot snapshot)
   {
     var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -376,28 +378,22 @@ public static class Bill
       }
     }
 
+    static bool Placed(BillEdge e) =>
+      e.Department is BillDepartment.Stores or BillDepartment.Erecting;
+
     foreach ((string code, List<BillEdge> edges) in snapshot.ByOutput.ToArray())
     {
-      int[] reach =
-      [
-        .. edges.Select(e =>
-          e.Department == BillDepartment.Stores ? -1 : Reach(e)
-        ),
-      ];
+      int[] reach = [.. edges.Select(e => Placed(e) ? -1 : Reach(e))];
       int own = int.MaxValue;
       for (int i = 0; i < edges.Count; i++)
-        if (edges[i].Department != BillDepartment.Stores)
+        if (!Placed(edges[i]))
           own = Math.Min(own, reach[i]);
       if (own == int.MaxValue)
         continue;
       snapshot.ByOutput[code] =
       [
-        .. edges.Where(
-          (e, i) => e.Department == BillDepartment.Stores || reach[i] <= own
-        ),
-        .. edges.Where(
-          (e, i) => e.Department != BillDepartment.Stores && reach[i] > own
-        ),
+        .. edges.Where((e, i) => Placed(e) || reach[i] <= own),
+        .. edges.Where((e, i) => !Placed(e) && reach[i] > own),
       ];
     }
   }

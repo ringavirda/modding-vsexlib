@@ -318,6 +318,30 @@ public class BillExpandTests : IDisposable
     );
   }
 
+  // Fails when a stage-built block's edge is moved behind the shallower frame recipe of the same
+  // block: the bill reads the frame alone and not the stage's plates.
+  [Fact]
+  public void A_stage_built_block_keeps_its_stages_before_its_shallower_frame_recipe()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:wheel",
+      1,
+      Edge("t:wheel", 1, [Take("t:part", 1)], BillDepartment.Erecting),
+      Edge("t:wheel", 1, [Take("game:brick", 6)]),
+      Edge("t:part", 1, [Take("game:ingot-iron", 1)])
+    );
+
+    Assert.Contains(
+      bill,
+      l =>
+        l.Kind == BillLineKind.Work
+        && l.Code == "t:wheel"
+        && l.Department == BillDepartment.Erecting
+    );
+    Assert.Contains(bill, l => l.Code == "game:ingot-iron");
+    Assert.DoesNotContain(bill, l => l.Code == "game:brick");
+  }
+
   // Fails when a declared product shadows the melt registered for its code: the molten code reads
   // as made by its furnace and the melt is never asked.
   [Fact]
