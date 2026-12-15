@@ -766,9 +766,7 @@ public class MpLinkSlipTests {
   private static readonly NodeKey LineKey = NodeKey.Centre(D);
 
   // A main at A spun to 20 rad/s and a standing line at D, then meshed 2:1 at 100 N*m by the wheel fitted last.
-  private static (TestWorld World, Cell Main, Cell Line) Meshed(
-    bool lineFirst
-  ) {
+  private static (TestWorld World, Cell Main, Cell Line) Meshed(bool lineFirst) {
     var w = NewWorld();
     var main = new Cell(100f) { Drive = 1000f };
     var line = new Cell(1000f);
@@ -798,9 +796,7 @@ public class MpLinkSlipTests {
   [Theory]
   [InlineData(false)]
   [InlineData(true)]
-  public void A_run_with_a_slipping_mesh_reads_its_turning_side(
-    bool lineFirst
-  ) {
+  public void A_run_with_a_slipping_mesh_reads_its_turning_side(bool lineFirst) {
     var (w, _, _) = Meshed(lineFirst);
 
     for (int i = 0; i < 25; i++)
@@ -838,15 +834,7 @@ public class MpLinkSlipTests {
     w
       .Accessor.GetBlockEntity(F)
       .GetBehavior<BEBehaviorMpMesh>()!
-      .Connect(
-        NodeKey.Centre(F),
-        NodeKey.Centre(H),
-        16,
-        32,
-        100f,
-        100f,
-        1f
-      );
+      .Connect(NodeKey.Centre(F), NodeKey.Centre(H), 16, 32, 100f, 100f, 1f);
 
   private static TreeAttribute SavedAt(TestWorld w, BlockPos pos) {
     var tree = new TreeAttribute();
