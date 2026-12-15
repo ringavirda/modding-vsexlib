@@ -233,6 +233,8 @@ internal sealed class HandAssemblyClient : IRenderer
   private void Display() {
     if (_control.CapFace != null)
       RebuildCap();
+    else if (_control.KeyFace != null)
+      RebuildKey();
     else if (_control.FitAt != null)
       RebuildFit();
     else if (
@@ -262,6 +264,20 @@ internal sealed class HandAssemblyClient : IRenderer
         _control.CapRefusal is { } refusal
           ? HandAssemblyServer.Line(null, refusal)
           : null,
+        spec.PerJoint,
+        HandAssemblyServer.FastenerName(_capi.World, spec.Fastener),
+        ExCarried.Count(Player!, spec.Fastener)
+      )
+    );
+  }
+
+  private void RebuildKey() {
+    HandAssemblySpec spec = _control.KeySpec!;
+    ItemStack? key = Player?.InventoryManager.ActiveHotbarSlot.Itemstack;
+    ShowHud(
+      HandAssemblyHud.KeyLine(
+        (text, args) => Lang.Get(text, args),
+        key?.GetName() ?? "",
         spec.PerJoint,
         HandAssemblyServer.FastenerName(_capi.World, spec.Fastener),
         ExCarried.Count(Player!, spec.Fastener)
