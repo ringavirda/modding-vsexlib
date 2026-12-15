@@ -458,12 +458,34 @@ public static class ExSounds {
     bool randomizePitch,
     float range,
     float volume
+  ) =>
+    EmitAt(
+      world,
+      pos.X + 0.5,
+      pos.Y + 0.5,
+      pos.Z + 0.5,
+      sound,
+      byPlayer,
+      randomizePitch,
+      range,
+      volume
+    );
+
+  /// <summary>Plays <paramref name="sound"/> at a world point the way <see cref="PlayAt"/> does;
+  /// the seam the core library's own one-shots go through.</summary>
+  internal static void EmitAt(
+    IWorldAccessor world,
+    double x,
+    double y,
+    double z,
+    AssetLocation sound,
+    IPlayer? byPlayer,
+    bool randomizePitch,
+    float range,
+    float volume
   ) {
     if (FastForward.Replaying)
       return;
-    double x = pos.X + 0.5,
-      y = pos.Y + 0.5,
-      z = pos.Z + 0.5;
     if (world.Side == EnumAppSide.Client) {
       PlayOnClient(world, x, y, z, sound, randomizePitch, range, volume);
       return;
