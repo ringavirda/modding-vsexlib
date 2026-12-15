@@ -142,6 +142,36 @@ public class ClipActionsBehaviorTests {
     Assert.True(cache.Contains("animutil-cliptrace:pacedoor"));
   }
 
+  // Fails when the fresh guard on the probe line is inverted.
+  [Fact]
+  public void A_fresh_animator_logs_one_clip_probe_and_a_held_one_none() {
+    using var world = NewWorld();
+    var (door, twin) = Stand(world, Driven());
+    twin.Frames(Dt, 1);
+    Assert.Single(Probes(world));
+
+    world.Log.Clear();
+    twin.Frames(Dt, 3);
+    Assert.Empty(Probes(world));
+
+    ExBlockDef otherDef = DoorDef("otherdoor", "pacedoor");
+    Block other = world.DefineBlock(
+      otherDef,
+      DefinitionCodes.Expand(otherDef).First()
+    );
+    world.Place(Here, other, door);
+    twin.Twin.Block = other;
+    twin.Frames(Dt, 1);
+    Assert.Single(Probes(world));
+  }
+
+  private static string[] Probes(TestWorld world) =>
+    [
+      .. world
+        .Log.Entries.Select(e => e.Message)
+        .Where(m => m.StartsWith("clip probe:", StringComparison.Ordinal)),
+    ];
+
   [Fact]
   public void The_animator_draws_with_the_blocks_full_rotation() {
     using var world = NewWorld();
