@@ -41,6 +41,8 @@ public class ExWorldStateTests {
       "the version _view was built at, compared before every use",
     ["ExpandedLib.Catalogues.CraftSequenceLoader._instance._skipped"] =
       "zeroed by every Load before it counts",
+    ["ExpandedLib.Blocks.PaidTextures.None.<Drawn>k__BackingField"] =
+      "the empty drawn set of no paid variant, shared and never written",
     ["ExpandedLib.Blocks.PersistScan._cache"] =
       "per-type binders, a pure function of the loaded types",
     ["ExpandedLib.Assembling.HandAssemblyServer._keepRecords"] =
