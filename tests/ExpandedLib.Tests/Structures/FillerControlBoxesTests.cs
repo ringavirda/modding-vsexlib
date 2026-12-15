@@ -427,6 +427,21 @@ public class FillerControlBoxesTests {
     );
   }
 
+  // Fails when a principal that throws reaches the caller (mutant: the try removed from TryFiller or TryFillerParticles).
+  [Fact]
+  public void A_principal_that_throws_leaves_the_fillers_plain_boxes() {
+    var scene = new Scene();
+    scene.Principal.CellCollision = (_, _) =>
+      throw new System.NullReferenceException();
+    BlockPos pos = scene.Cell(1, 0, 0, saved: [PanelBody]);
+
+    AssertBox(
+      PanelBody,
+      Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos))
+    );
+    Assert.NotNull(scene.Filler.GetParticleCollisionBoxes(scene.Accessor, pos));
+  }
+
   // Fails when the first answer is kept, so a later query returns it instead of the entity's current answer.
   [Fact]
   public void The_answer_is_read_at_every_query() {
