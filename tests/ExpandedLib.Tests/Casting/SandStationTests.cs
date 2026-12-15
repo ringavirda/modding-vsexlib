@@ -495,6 +495,64 @@ public class SandStationTests : IDisposable {
     );
   }
 
+  // Fails when a fill below the pattern's minimum reads as a good pour or a hot one as a misrun (mutant: the misrun
+  // pick in AppendPourInfo inverted), or the line drops the minimum (mutant: its {1} argument passed as the pour).
+  [Theory]
+  [InlineData(1000f, "exlib:sandstation-misrun")]
+  [InlineData(1400f, "exlib:sandstation-poured")]
+  public void The_pour_line_names_the_pour_against_the_pattern_minimum(
+    float temperature,
+    string key
+  ) {
+    TestLang.Init();
+    var scene = SandStationScene.Build();
+    ItemStack pattern = scene.PatternStack(
+      "row",
+      units: 25,
+      pieces: 4,
+      minPourTemp: 1300f
+    );
+    for (int i = 0; i < 4; i++)
+      scene.Interact(pattern);
+    scene.Launder(100, temperature);
+    scene.Tick().Tick();
+    TestLang.Service.ClearReceivedCalls();
+
+    scene.Entity.GetBlockInfo(scene.Player, new System.Text.StringBuilder());
+
+    TestLang
+      .Service.Received()
+      .Get(
+        key,
+        Arg.Is<object[]>(args =>
+          (string)args[1] == ExMeasure.Temperature(1300f)
+        )
+      );
+  }
+
+  // Fails when an impression waiting for metal does not name its pattern's minimum (mutant: the minpour line
+  // removed from the ready branch).
+  [Fact]
+  public void A_ready_impression_names_its_minimum_pour() {
+    TestLang.Init();
+    var scene = SandStationScene.Build();
+    Assert.True(
+      scene.Interact(scene.PatternStack("plate", 100, minPourTemp: 1300f))
+    );
+    TestLang.Service.ClearReceivedCalls();
+
+    scene.Entity.GetBlockInfo(scene.Player, new System.Text.StringBuilder());
+
+    TestLang
+      .Service.Received()
+      .Get(
+        "exlib:sandstation-minpour",
+        Arg.Is<object[]>(args =>
+          (string)args[0] == ExMeasure.Temperature(1300f)
+        )
+      );
+  }
+
   // Fails when cc_pattern is not persisted.
   [Fact]
   public void The_tree_round_trip_keeps_sand_pattern_and_pressed() {
