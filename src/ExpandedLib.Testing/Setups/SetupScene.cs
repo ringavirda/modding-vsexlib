@@ -102,6 +102,9 @@ public sealed partial class SetupScene : IDisposable
     NetworkTick = () => World.NetworkFire(_lineListeners);
   }
 
+  /// <summary>Called after each step and each second of the run, or null.</summary>
+  internal Action<SetupScene>? Observer { get; init; }
+
   /// <summary>The scene the file was built into.</summary>
   public Scene Scene { get; }
 
@@ -179,7 +182,8 @@ public sealed partial class SetupScene : IDisposable
     IReadOnlyList<string> modPaths,
     Action<TestWorld>? afterLoad,
     Action<TestWorld>? beforeLoad = null,
-    System.Func<string, SetupFileModel?>? stages = null
+    System.Func<string, SetupFileModel?>? stages = null,
+    Action<SetupScene>? observe = null
   )
   {
     ArgumentNullException.ThrowIfNull(file);
@@ -189,7 +193,7 @@ public sealed partial class SetupScene : IDisposable
         $"{file.Name} lists {file.Mods.Count} mods, {modPaths.Count} folders given.",
         nameof(modPaths)
       );
-    var scene = new SetupScene(file);
+    var scene = new SetupScene(file) { Observer = observe };
     scene.World.SpawnInitializesBeforeRegistering = true;
     try
     {
@@ -910,6 +914,7 @@ public sealed partial class SetupScene : IDisposable
       foreach (var (code, count) in step.Gives)
         _pack?.Give(code, count);
       GiveSpawns();
+      Observer?.Invoke(this);
     }
   }
 
