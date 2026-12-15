@@ -1164,6 +1164,13 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
           )
           : Lang.Get("exlib:sandstation-ready", PatternName, PressedCapacity)
       );
+      if (Spec is { MinPourTemp: > 0f } poured)
+        dsc.AppendLine(
+          Lang.Get(
+            ExlibLang.SandstationMinpour,
+            ExMeasure.Temperature(poured.MinPourTemp)
+          )
+        );
       AppendCoreInfo(dsc);
       return;
     }
@@ -1190,8 +1197,28 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         ExMeasure.Temperature(cell.CellTemperature)
       )
     );
+    AppendPourInfo(dsc);
     if (_coldBatches != 0)
       dsc.AppendLine(Lang.Get("exlib:sandstation-coldshut"));
+  }
+
+  /// <summary>Names the temperature the metal came in at against the pattern's minimum, and a misrun when it came in
+  /// below. Nothing before a pour or for a pattern with no minimum.</summary>
+  private void AppendPourInfo(StringBuilder dsc) {
+    if (
+      _fillTemperature is not { } poured
+      || Spec is not { MinPourTemp: > 0f } spec
+    )
+      return;
+    dsc.AppendLine(
+      Lang.Get(
+        SandStationLogic.IsMisrun(poured, spec.MinPourTemp)
+          ? ExlibLang.SandstationMisrun
+          : ExlibLang.SandstationPoured,
+        ExMeasure.Temperature(poured),
+        ExMeasure.Temperature(spec.MinPourTemp)
+      )
+    );
   }
 
   /// <summary>Names the core a cored pattern's pieces are cast round and, while some bedded pieces have none, those
