@@ -348,6 +348,193 @@ public class SandStationTests : IDisposable {
     Assert.Equal(70, station.Moved);
   }
 
+  // Fails when the twin is set on the left of the first face instead of the right, seen from the canal.
+  [Theory]
+  [InlineData("n", 1, 0)]
+  [InlineData("e", 0, 1)]
+  [InlineData("s", -1, 0)]
+  [InlineData("w", 0, -1)]
+  public void The_right_cell_is_on_the_right_seen_from_the_canal(
+    string side,
+    int x,
+    int z
+  ) {
+    var scene = SandStationScene.Build(side: side, feedSides: true);
+
+    IReadOnlyList<LaunderFace> faces = BlockEntitySandStation.LaunderFacesOf(
+      scene.Entity.Block
+    );
+
+    Assert.Equal([FeedSide.Left, FeedSide.Right], faces.Select(f => f.Side));
+    Assert.Equal(
+      (0, 0, 0),
+      (faces[0].Offset.X, faces[0].Offset.Y, faces[0].Offset.Z)
+    );
+    Assert.Equal(
+      (x, 0, z),
+      (faces[1].Offset.X, faces[1].Offset.Y, faces[1].Offset.Z)
+    );
+    Assert.Equal(faces[0].Facing, faces[1].Facing);
+  }
+
+  // Fails when launderCourse is not added to the first face, the twin and the declared faces alike.
+  [Fact]
+  public void A_launder_course_moves_every_face_down_a_course() {
+    var scene = SandStationScene.Build(
+      feedSides: true,
+      launderFaces: """[{ "z": -4, "turns": 2 }]""",
+      launderCourse: -1
+    );
+
+    Assert.Equal(
+      [-1, -1, -1],
+      BlockEntitySandStation
+        .LaunderFacesOf(scene.Entity.Block)
+        .Select(f => f.Offset.Y)
+    );
+  }
+
+  // Fails when the side is read as the right whenever a canal stands anywhere, not at the right cell alone.
+  [Fact]
+  public void The_side_follows_the_cell_the_canal_stands_at() {
+    var right = SandStationScene.Build(feedSides: true);
+    right.Launder(10, 1300f, BlockFacing.SOUTH, new Vec3i(1, 0, 0));
+    right.Interact(right.PatternStack("row"));
+
+    var left = SandStationScene.Build(feedSides: true);
+    left.Launder(10, 1300f);
+    left.Interact(left.PatternStack("row"));
+
+    Assert.Equal(FeedSide.Right, right.Entity.FeedSide);
+    Assert.Equal(FeedSide.Left, left.Entity.FeedSide);
+  }
+
+  // Fails when a canal at both cells, or at neither, gives the right.
+  [Fact]
+  public void Canals_at_both_cells_or_at_none_give_the_left() {
+    var both = SandStationScene.Build(feedSides: true);
+    both.Launder(10, 1300f);
+    both.Launder(10, 1300f, BlockFacing.SOUTH, new Vec3i(1, 0, 0));
+    both.Interact(both.PatternStack("row"));
+
+    var none = SandStationScene.Build(feedSides: true);
+    none.Interact(none.PatternStack("row"));
+
+    Assert.Equal(FeedSide.Left, both.Entity.FeedSide);
+    Assert.Equal(FeedSide.Left, none.Entity.FeedSide);
+  }
+
+  // Fails when a block without feedSides takes the right for a canal at a cell it does not declare.
+  [Fact]
+  public void A_block_without_feed_sides_records_the_left() {
+    var scene = SandStationScene.Build();
+    scene.Launder(10, 1300f, BlockFacing.SOUTH, new Vec3i(1, 0, 0));
+    scene.Interact(scene.PatternStack("row"));
+
+    Assert.Equal(FeedSide.Left, scene.Entity.FeedSide);
+    Assert.Single(scene.Entity.LaunderFaces);
+  }
+
+  // Fails when the pull drains the face of the other side, or both.
+  [Fact]
+  public void The_pour_comes_only_through_the_recorded_face() {
+    var scene = SandStationScene.Build(feedSides: true);
+    var rightCanal = scene.Launder(
+      30,
+      1300f,
+      BlockFacing.SOUTH,
+      new Vec3i(1, 0, 0)
+    );
+    scene.Interact(scene.PatternStack("row"));
+    var leftCanal = scene.Launder(40, 1300f);
+
+    scene.Tick();
+
+    Assert.Equal(30, scene.Molten.CellAmount);
+    Assert.Equal(0, rightCanal.CellAmount);
+    Assert.Equal(40, leftCanal.CellAmount);
+    Assert.Equal(
+      [FeedSide.Right],
+      scene.Entity.LaunderFaces.Select(f => f.Side)
+    );
+  }
+
+  // Fails when the side is left out of the persisted state.
+  [Fact]
+  public void The_side_survives_save_and_load() {
+    var scene = SandStationScene.Build(feedSides: true);
+    scene.Launder(10, 1300f, BlockFacing.SOUTH, new Vec3i(1, 0, 0));
+    scene.Interact(scene.PatternStack("row"));
+    var tree = new TreeAttribute();
+    scene.Entity.ToTreeAttributes(tree);
+
+    var loaded = SandStationScene.Build(feedSides: true);
+    loaded.PatternStack("row");
+    loaded.Entity.FromTreeAttributes(tree, loaded.World.World);
+
+    Assert.Equal(FeedSide.Right, loaded.Entity.FeedSide);
+  }
+
+  // Fails when the info line omits the side, or names the left canal when the right is the one not joined.
+  [Fact]
+  public void The_info_line_names_the_side_and_the_canal_not_joined() {
+    var scene = SandStationScene.Build(feedSides: true);
+    scene.Launder(10, 1300f);
+    scene.Interact(scene.PatternStack("row"));
+    scene.Launder(10, 1300f, BlockFacing.SOUTH, new Vec3i(1, 0, 0));
+
+    var info = new System.Text.StringBuilder();
+    scene.Entity.GetBlockInfo(scene.Player, info);
+
+    Assert.Contains("exlib:sandstation-feedleft", info.ToString());
+    Assert.Contains("exlib:sandstation-rightunjoined", info.ToString());
+    Assert.DoesNotContain("exlib:sandstation-leftunjoined", info.ToString());
+  }
+
+  // Fails when a lone canal at the recorded cell is named not joined.
+  [Fact]
+  public void A_lone_canal_names_no_canal_not_joined() {
+    var scene = SandStationScene.Build(feedSides: true);
+    scene.Launder(10, 1300f);
+    scene.Interact(scene.PatternStack("row"));
+
+    var info = new System.Text.StringBuilder();
+    scene.Entity.GetBlockInfo(scene.Player, info);
+
+    Assert.DoesNotContain("unjoined", info.ToString());
+  }
+
+  // Fails when the right filling is taken without asking whether the asset is there, or the left is drawn without a warning.
+  [Fact]
+  public void The_right_filling_falls_back_to_the_left_with_a_warning() {
+    List<string> warned = [];
+    string[] present = ["test:casting/row-right"];
+
+    string found = SandStationLogic.SidedFilling(
+      "test:casting/row",
+      FeedSide.Right,
+      present.Contains,
+      warned.Add
+    );
+    string missing = SandStationLogic.SidedFilling(
+      "test:casting/bar",
+      FeedSide.Right,
+      present.Contains,
+      warned.Add
+    );
+    string left = SandStationLogic.SidedFilling(
+      "test:casting/row",
+      FeedSide.Left,
+      present.Contains,
+      warned.Add
+    );
+
+    Assert.Equal("test:casting/row-right", found);
+    Assert.Equal("test:casting/bar", missing);
+    Assert.Equal("test:casting/row", left);
+    Assert.Equal(["test:casting/bar-right"], warned);
+  }
+
   // Fails when a block without a side variant is given a default launder face.
   [Fact]
   public void A_block_with_no_side_variant_takes_no_launder_feed() {
