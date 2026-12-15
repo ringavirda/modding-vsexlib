@@ -320,6 +320,70 @@ public class ConstructionTests {
     Assert.Equal("iron", StoredMetal(site.Behavior));
   }
 
+  // Fails when LateInit leaves a saved stage past the table's end: the chunk load reads the tree
+  // before Initialize, which then throws drawing a stage that is not there, and so does the save.
+  [Fact]
+  public void A_saved_stage_past_the_last_loads_as_built_and_saves() {
+    var world = new TestWorld();
+    var be = new StubBlockEntity {
+      Block = TestBlocks.Configure(new Block(), "stub:shortened", 5003),
+      Pos = new BlockPos(0, 0, 0, 0),
+    };
+    be.Initialize(world.Api);
+    var behavior = new ExRightClickConstructable(be);
+    var saved = new TreeAttribute();
+    saved.SetInt("currentStage", 9);
+
+    behavior.FromTreeAttributes(saved, world.World);
+    behavior.Initialize(
+      world.Api,
+      new JsonObject(
+        new Definitions.ConstructionStages()
+          .Stage(_ => { })
+          .Stage(s => s.AddElements("Frame"))
+          .Stage(s => s.AddElements("Rim"))
+          .Build()
+      )
+    );
+    var tree = new TreeAttribute();
+    behavior.ToTreeAttributes(tree);
+
+    Assert.Equal(2, behavior.CurrentCompletedStage);
+    Assert.True(behavior.IsComplete);
+    Assert.Equal(
+      ["Frame/*", "Rim/*"],
+      behavior.shape.SelectiveElements!.Order()
+    );
+    Assert.Equal(2, tree.GetInt("currentStage", -1));
+    world.Log.Expect(
+      EnumLogType.Warning,
+      "saved stage 9 is past the last stage 2"
+    );
+  }
+
+  // Fails when FromTreeAttributes keeps a stage outside the bound table: 9 then throws on the save,
+  // and -1 reads as no stage at all.
+  [Theory]
+  [InlineData(9, 3)]
+  [InlineData(-1, 0)]
+  public void A_tree_read_after_Initialize_keeps_the_stage_inside_the_table(
+    int stored,
+    int read
+  ) {
+    Site site = Metalwork();
+    var tree = new TreeAttribute();
+    tree.SetInt("currentStage", stored);
+
+    site.Behavior.FromTreeAttributes(tree, site.World.World);
+    var saved = new TreeAttribute();
+    site.Behavior.ToTreeAttributes(saved);
+
+    Assert.Equal(read, site.Behavior.CurrentCompletedStage);
+    Assert.Equal(read, saved.GetInt("currentStage", -2));
+    if (stored > read)
+      site.World.Log.Expect(EnumLogType.Warning, "past the last stage");
+  }
+
   // Fails when the behaviour writes other keys than the ones the game's construction reads.
   [Fact]
   public void The_tree_the_behaviour_writes_holds_the_games_keys() {
