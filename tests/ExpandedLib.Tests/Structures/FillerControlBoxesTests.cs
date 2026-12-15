@@ -46,7 +46,6 @@ public class FillerControlBoxesTests {
     1f
   );
   private static readonly Cuboidf DoorBody = new(0f, 0f, 0f, 1f, 0.25f, 1f);
-  private static readonly Cuboidf DoorSelect = new(0f, 0f, 0f, 1f, 1f, 1f);
   private static readonly Cuboidf DoorShut = new(0.75f, 0.25f, 0f, 1f, 1f, 1f);
   private static readonly Cuboidf DoorOpen = new(0f, 0.25f, 0.75f, 1f, 1f, 1f);
 
@@ -390,7 +389,7 @@ public class FillerControlBoxesTests {
     var leaf = Assert.IsType<CuboidfWithId>(selection[0]);
     Assert.Equal("hatch", leaf.Id);
     AssertBox(DoorOpen, leaf);
-    AssertBox(DoorSelect, selection[1]);
+    AssertBox(DoorBody, selection[1]);
 #endif
   }
 
@@ -413,7 +412,7 @@ public class FillerControlBoxesTests {
     );
 #if GAME_GE_1_22
     AssertBox(
-      DoorSelect,
+      DoorBody,
       Assert.Single(scene.Filler.GetSelectionBoxes(scene.Accessor, door))
     );
     AssertBox(

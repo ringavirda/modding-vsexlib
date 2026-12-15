@@ -131,8 +131,7 @@ public static class OccupiedLaw {
             findings.Add(
               $"{held.Code} placed {from.Where} with {cell} taken landed anyway"
             );
-        }
-        else if (world.GetBlock(taken).BlockId != solid.BlockId)
+        } else if (world.GetBlock(taken).BlockId != solid.BlockId)
           findings.Add(
             $"{held.Code} placed {from.Where} with {cell} taken was refused and replaced the "
               + "block there"
