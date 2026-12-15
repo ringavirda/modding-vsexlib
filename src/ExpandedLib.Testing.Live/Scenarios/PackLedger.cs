@@ -123,11 +123,11 @@ internal static class PackLedger {
         && ctx.Pack.Laid(ctx.World, input) is { } held
           ? held
           : CraftBills.Laid(
-              ctx.World,
-              input,
-              with,
-              CraftBills.Ordinal(order, input)
-            );
+            ctx.World,
+            input,
+            with,
+            CraftBills.Ordinal(order, input)
+          );
       if (order != null)
         laid = SetupTools.Filled(ctx.World, order, laid);
       if (
