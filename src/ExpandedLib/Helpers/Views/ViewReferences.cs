@@ -162,6 +162,10 @@ internal static class ViewReferences {
 
   internal const double SlotShiftY = 1;
 
+  /// <summary>The depth, in item sizes in front of the slot, at which the game draws the centre of a block whose
+  /// gui origin is its own centre.</summary>
+  internal const double SlotCentreDepth = 0.5;
+
   /// <summary>The spear's slot scale and the length in voxels of the spear it was authored on; a longtool's
   /// slot scale is this close-up scaled by the ratio of lengths.</summary>
   internal const double SpearSlotScale = 2.26;
