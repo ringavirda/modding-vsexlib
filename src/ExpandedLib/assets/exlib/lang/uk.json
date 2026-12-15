@@ -160,7 +160,7 @@
   "pipe-info-flow": "Пропускна здатність: {0} з {1} при {2}",
   "pipe-info-leaking": "Витік!",
   "pipe-info-overpressure": "Перевищення тиску!",
-  "pipe-info-pressure": "Тиск: {0}",
+  "pipe-info-pressure": "Тиск: {0}(н)",
   "pipe-info-status": "{0} з {1} при {2}",
   "pipe-medium-air": "Повітря",
   "pipe-medium-exhaust": "Вихлоп",
