@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -5,6 +6,7 @@ namespace ExpandedLib.Structures;
 
 /// <summary>Optional contract for a principal block whose filler cells give light, such as a furnace
 /// whose fire shows at the cells the fire fills. A principal without it leaves its filler cells dark.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IFillerLightSource {
   /// <summary>Called by <c>BlockStructureFiller.GetLightHsv</c> on both sides, whenever the game asks what a
   /// filler cell of this principal emits: on a light update and when the client builds a chunk mesh.</summary>

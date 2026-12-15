@@ -8,9 +8,8 @@ using Newtonsoft.Json.Linq;
 namespace ExpandedLib.Testing;
 
 /// <summary>
-/// Guards the form of an item or block name in English: sentence case with proper nouns from a
-/// list, no <c> - &lt;Metal&gt;</c>, the material word first or in a bracketed family, no digit outside
-/// a size or bundle form and no bare kind word. The rule is
+/// Guards the form of an item or block name in English: sentence case, the material word first or
+/// bracketed, no digit outside a size or bundle form. The rule is
 /// exdocs/exlib/design/mechanics/player-text.md, Item and block names.
 /// </summary>
 public static class NameForm {
