@@ -17,12 +17,12 @@ internal sealed class RecorderSchematic
   private readonly BlockPos min;
   private readonly BlockPos maxExclusive;
 
-  /// <summary>Reads the box from <paramref name="world"/>: x and z from -16 to +16 and y from -8 to +16
+  /// <summary>Reads the box from <paramref name="world"/>: x and z from -16 to +16 and y from -16 to +16
   /// around <paramref name="origin"/>.</summary>
   public RecorderSchematic(IServerWorldAccessor world, RecorderPos origin)
   {
     this.world = world;
-    min = new BlockPos(origin.X - 16, origin.Y - 8, origin.Z - 16);
+    min = new BlockPos(origin.X - 16, origin.Y - 16, origin.Z - 16);
     maxExclusive = new BlockPos(origin.X + 17, origin.Y + 17, origin.Z + 17);
     schematic.AddArea(world, min, maxExclusive);
   }
