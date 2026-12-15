@@ -68,6 +68,10 @@ public sealed record MachiningJob(
   /// <summary>Drive turns the cut takes, one stroke a turn, or null when the cut is counted by energy. 1 or more.</summary>
   public int? Strokes { get; init; }
 
+  /// <summary>Teeth the cut leaves on the piece, from the gear's drawing, or null for a job that cuts none. The strokes
+  /// are shared evenly over them in the progress text. 1 or more.</summary>
+  public int? Teeth { get; init; }
+
   /// <summary>The spans the cut leaves, in the order the tool cuts them. Empty when the job declares none.</summary>
   public IReadOnlyList<MachiningCut> Cuts { get; init; } = [];
 
