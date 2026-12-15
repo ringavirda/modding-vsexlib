@@ -9,6 +9,11 @@ see the git history.
 
 ### Added
 
+- **`IControlBoxSource`** (ExpandedLib): a principal's block entity or behaviour adds selection boxes to a control the block declares, such as a box over a part the entity holds; `ControlBoxes` clips them to each cell they cross and they never collide.
+- **`MachineKind.PieceControl` and `MachineMount.Box`** (ExpandedLib.Industry): a machine kind names the control the mounted piece's box joins, so the piece is taken out by clicking it; the box is the hull of the piece's shape under its mount's anchor, or the mount's own `box`. `BlockEntityMachineTool.ControlBoxesOf` answers it.
+- **`BlockEntityMachineTool.ProgressRate`** (ExpandedLib.Industry): the job's progress fraction gained per real second over the last cut tick, synced, so a client carries the progress between syncs.
+- **`BlockEntityMachineTool.OnJobDone`** (ExpandedLib.Industry): a virtual hook called on the server once a job's output is in the work slot, after its byproducts, the tool's wear and the piece, step and diagram state are settled.
+- **Optional last construction stage** (ExpandedLib): `ExConstructionStage.Optional` (JSON `optional`, `ConstructionStage.Optional()`) marks a last stage as a fitting; once the stages before it are built, the block info says nothing of it and the construction help offers nothing, and it is paid as any other stage. `IsComplete` stays false until it is. An optional stage 0 or one before the last is refused when the block loads.
 - **`ItemViewKind.Pile`** (ExpandedLib, ExpandedLib.Testing): a heap of small loose items such as rivets or bolts, chosen only by `attributes.itemViews.kind: "pile"` or `.Views(ItemViewKind.Pile)`, never by the drawn box. `ItemViews.Pile` lays it out in the game's nails-and-strips hold, top-down in the slot at the plate's span and resting on the ground at the plate's scale, and the view gates judge it in its own G3 band (0.2245 to 0.4248) and in the plate's bands on every other gate.
 - **Hand assembly candidates** (ExpandedLib): `ExBlockDef.HandAssembly(tool, fastener, perJoint)` declares a block as hand-assembled, and `HandAssemblyCandidates.Of` lists the placements a held part offers at an aim (network node tokens and turns, `ExOrientable` facings, or the block itself) ordered by the straight on the anchor, joints made, open ends, arms and look, with `HandAssemblyTarget`, `AssemblyCandidate`, `IHandAssemblyPart` and the `HandAssembly` behaviour.
 - **Hand assembly fix** (ExpandedLib): `HandAssemblyModSystem` carries a fix on the `exlib:assembly` channel; the server checks the part, range, claim, tool, loaded chunks, cell, candidate, network and fasteners, then takes the fasteners (hotbar, then backpack) and the part, places the candidate and records its joints on `BEBehaviorAssembled` (`Fixed`, `FastenerAt`, `SetFastener`, `Joint`). A survival placement of an opted-in block outside the handler is refused naming its tool; in creative the first candidate is placed fixed.
@@ -35,6 +40,7 @@ see the git history.
 
 ### Fixed
 
+- **A machine tool's tool and chips slots sync** to the client when they change, as its work slot does.
 - **A setup's `interact` leaves its cell as the player's looked-at block** in the harness and the live runner, so a
   later `call` of a block entity method that reads `CurrentBlockSelection` sees where the player clicked.
 - **A `[Persist]` member whose key is missing from a saved tree keeps its initializer** instead of loading as
