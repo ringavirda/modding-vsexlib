@@ -517,7 +517,7 @@ internal sealed class ClientRecording : IDisposable
       return;
     if (capi.World.Player?.CurrentBlockSelection?.Clone() is not { } sel)
       return;
-    if (observing)
+    if (observing || capi.IsGamePaused)
       return;
     observing = true;
     capi.Event.RegisterCallback(_ => Observe(sel), ShotDelayMs);
