@@ -13,6 +13,7 @@ namespace ExpandedLib.Industry.Machining;
 /// </summary>
 internal sealed class MountedPieceRenderer : IRenderer {
   private const string RefGroup = "machinepiece";
+  private const string CarrierGroup = "machinecarrier";
 
   private readonly ICoreClientAPI _capi;
   private readonly BlockEntityMachineTool _owner;
@@ -65,7 +66,8 @@ internal sealed class MountedPieceRenderer : IRenderer {
 
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
     if (
-      _owner.MountedDraw() is not var (piece, anchor, spindle, rotation)
+      _owner.MountedDraw()
+        is not var (piece, anchor, spindle, rotation, carrier)
       || _capi.World.Player?.Entity?.CameraPos is not { } camera
     )
       return;
@@ -100,6 +102,18 @@ internal sealed class MountedPieceRenderer : IRenderer {
     shader.ViewMatrix = render.CameraMatrixOriginf;
     shader.ProjectionMatrix = render.CurrentProjectionMatrix;
     render.RenderMultiTextureMesh(meshRef, "tex");
+    if (carrier is not null)
+      render.RenderMultiTextureMesh(
+        ExMeshCache.GetOrCreateRef(
+          _capi,
+          CarrierGroup,
+          carrier,
+          () =>
+            MachineToolRenderer.CarrierMesh(_capi, _capi.Tesselator, carrier)
+            ?? new MeshData()
+        ),
+        "tex"
+      );
     shader.Stop();
     render.GlEnableCullFace();
   }
