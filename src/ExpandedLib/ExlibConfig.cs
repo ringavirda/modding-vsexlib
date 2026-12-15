@@ -186,5 +186,9 @@ public class ExlibConfig : IExVersionedConfig {
   /// <c>EnumServerRunPhase.GameReady</c>, after every mod's <c>StartServerSide</c>, and logs the
   /// results.</summary>
   public bool RunChecksOnLoad { get; set; } = true;
+
+  /// <summary>Whether <c>/exmod record start</c> may begin a recording on this server; off, only
+  /// <c>.exmod record</c> (the client half alone) still starts one. Read at <c>start</c>.</summary>
+  public bool AllowPlayRecorder { get; set; } = true;
   #endregion
 }
