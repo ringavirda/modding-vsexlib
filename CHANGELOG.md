@@ -57,6 +57,7 @@ see the git history.
 
 ### Fixed
 
+- **A mesh fitted to a turning run joins it** (ExpandedLib.Industry): `MpMesh.CatchTorque` brings two runs at different speeds together at the mesh's rating instead of its ultimate, and every catch, a coupling's too, is held under the rating of the meshes on its path, so a wheel fitted between a turning line and a standing flywheel strips neither itself nor the wheel that drives it.
 - **A held fast-forward group takes no cursor share** (ExpandedLib): a listener call credits `min(dt, 2 s)` only to a group that is not frozen, not lagging and not past a skipped interval, so a sleep or time add no longer leaves part of its calendar covered by neither a live tick nor the replay.
 - **A filler port no longer seeds a mechanical network** (ExpandedLib.Industry): `BEBehaviorMPFillerPort` declares no discovery face and couples by `tryConnect` on its face, so axles laid after it take their direction from the source, as beside a vanilla consumer. `AxisSigns` reads a port's `PortFacing` for its face.
 - **A pipe's flow change no longer redraws its chunk** (ExpandedLib.Industry): `BlockEntityPipe.OnNetworkUpdate` syncs with `MarkDirty()`; the client still redraws on a cap change.

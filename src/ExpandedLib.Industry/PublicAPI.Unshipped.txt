@@ -1143,6 +1143,7 @@ ExpandedLib.Industry.MechanicalPower.MpMesh
 ExpandedLib.Industry.MechanicalPower.MpMesh.Advance(float dt, float hours, float slipPowerW) -> void
 ExpandedLib.Industry.MechanicalPower.MpMesh.Break() -> void
 ExpandedLib.Industry.MechanicalPower.MpMesh.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.CatchTorque(float relativeSpeed, float boundNm) -> float
 ExpandedLib.Industry.MechanicalPower.MpMesh.Carried(float torqueNm, bool fromDrives, float hours) -> void
 ExpandedLib.Industry.MechanicalPower.MpMesh.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.MpMesh.Engaged.get -> bool

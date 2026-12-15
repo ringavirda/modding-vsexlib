@@ -1083,7 +1083,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     _jointsStale = false;
   }
 
-  // The least rating on a link's path, at the link's own shafts; infinity when nothing on it is rated. Walks the rigid joints and locked links of the run on both sides, never past a slipping link.
+  // The least rating on a link's path, at the link's own shafts; infinity when nothing on it is rated. A locked mesh counts by its rating, a belt, coupling or clutch does not. Walks the rigid joints and locked links of the run on both sides, never past a slipping link.
   private float CatchBound(
     IBlockAccessor world,
     IMpEnergyLink link,
@@ -1101,11 +1101,13 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         boundNm = MathF.Min(boundNm, segment.RatingNm * n);
     }
     foreach (var joint in open) {
+      float meshNm = (joint.Link as MpMesh)?.RatingNm ?? -1f;
       foreach (
         var (key, rating) in new[]
         {
           (joint.Input, joint.InputRatingNm),
           (joint.Output, joint.OutputRatingNm),
+          (joint.Output, meshNm),
         }
       ) {
         if (rating <= 0f)
