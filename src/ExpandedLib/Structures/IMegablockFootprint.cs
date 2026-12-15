@@ -38,4 +38,18 @@ public interface IMegablockFootprint {
   /// <summary>Whether the held block's preview draws the block <see cref="PlacedBlock"/> returns, as it will
   /// stand, translucent at the placing cell, instead of tinting the footprint.</summary>
   bool PreviewsPlacedShape { get; }
+
+  /// <summary>Whether the click of the held block on <paramref name="selection"/> acts on the aimed block
+  /// instead of placing, so the preview shows nothing there. A sneaking player places first, so the preview is
+  /// not hidden for one.</summary>
+  /// <param name="world">The world the aim is in; read only.</param>
+  /// <param name="player">The player aiming.</param>
+  /// <param name="selection">The block looked at.</param>
+  /// <returns>True when the held block's own interaction claims the aim; false for a block whose click places
+  /// it, the default.</returns>
+  bool ClaimsAim(
+    IWorldAccessor world,
+    IPlayer player,
+    BlockSelection selection
+  ) => false;
 }
