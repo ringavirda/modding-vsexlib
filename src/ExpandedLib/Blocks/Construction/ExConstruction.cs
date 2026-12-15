@@ -552,10 +552,21 @@ public class ExRightClickConstruction {
     : null;
 
   /// <summary>The shape elements completed so far, as "elem/*" selectors for the tesselator.</summary>
-  public string[] getShapeElements() {
+  public string[] getShapeElements() =>
+    ShapeElementsThrough(Stages, CurrentCompletedStage);
+
+  /// <summary>The shape elements of <paramref name="stages"/> 0 to <paramref name="last"/>, as "elem/*" selectors
+  /// for the tesselator; a stage's removed elements leave what earlier stages added.</summary>
+  /// <param name="stages">The stages of a construction.</param>
+  /// <param name="last">The last stage counted, clamped to the stages.</param>
+  /// <returns>The selectors in no order; empty for no stages.</returns>
+  internal static string[] ShapeElementsThrough(
+    ExConstructionStage[] stages,
+    int last
+  ) {
     var set = new HashSet<string>();
-    for (int i = 0; i <= CurrentCompletedStage; i++) {
-      var stage = Stages[i];
+    for (int i = 0; i <= Math.Min(last, stages.Length - 1); i++) {
+      var stage = stages[i];
       if (stage.AddElements != null)
         foreach (var e in stage.AddElements)
           set.Add(e + "/*");
