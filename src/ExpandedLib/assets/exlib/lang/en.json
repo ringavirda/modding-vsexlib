@@ -194,6 +194,7 @@
   "bill-leftover": "Left over: {0}",
   "bill-any": "{0}, any kind",
   "bill-madeby": "Made at {0}",
+  "bill-hand": "by hand",
   "bill-noroute": "No known way to make this.",
   "handbook-drives": "Drives",
   "handbook-drivenby": "Driven by",
