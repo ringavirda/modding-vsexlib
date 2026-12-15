@@ -3,12 +3,13 @@ using ExpandedLib.Registries;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.Server;
 
 namespace ExpandedLib.Registries;
 
 /// <summary>
 /// Adds <c>.exmod network hi</c> and <c>.exmod network unhi</c>: toggles the coloured block-network
-/// highlight (see <see cref="NetworkHighlightModSystem"/>). Client-side.
+/// highlight (see <see cref="NetworkHighlightModSystem"/>). Client-side; requires <c>controlserver</c>.
 /// </summary>
 [SubCommandRegister(Side = EnumAppSide.Client)]
 internal sealed class NetworkSubCommand : IExSubCommand {
@@ -19,6 +20,7 @@ internal sealed class NetworkSubCommand : IExSubCommand {
 
     parent
       .BeginSubCommand("network")
+      .RequiresPrivilege(Privilege.controlserver)
       .WithDescription(Lang.Get("exlib:command-network-desc"))
       .BeginSubCommand("hi")
       .WithDescription(Lang.Get("exlib:command-network-hi-desc"))
