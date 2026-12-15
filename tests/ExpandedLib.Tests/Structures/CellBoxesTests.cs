@@ -768,6 +768,140 @@ public class CellBoxesTests {
 
   #endregion
 
+  #region Reaches
+
+  private const string ReachRow = $$"""
+    {
+      "collisionBoxes": [{{Box}}],
+      "reach": [
+        {
+          "x": 1, "y": 0, "z": 0,
+          "collisionBoxes": [{{Box}}],
+          "selectionBoxes": [{{Box}}],
+          "controls": [{ "id": "shaft", "box": {{Box}} }],
+          "reach": [{ "x": 2, "y": 0, "z": 0, "collisionBoxes": [{{Other}}] }]
+        },
+        { "x": 0, "y": 0, "z": 0, "collisionBoxes": [{{Other}}] },
+        { "x": 0, "y": 2, "z": -1, "collisionBoxes": [{{Other}}, {{Box}}] }
+      ]
+    }
+    """;
+
+  // Fails when Read keeps a (0, 0, 0) offset or a reach's own reach, or WriteTo does not write the key back.
+  [Fact]
+  public void Reaches_round_trip_without_the_zero_offset_or_a_nested_reach() {
+    CellBoxes boxes = ReadRow(ReachRow)!;
+    var written = new JObject();
+    boxes.WriteTo(written);
+    CellBoxes again = ReadRow(written.ToString())!;
+
+    foreach (CellBoxes read in new[] { boxes, again }) {
+      Assert.Equal(2, read.Reaches!.Count);
+      Assert.Equal(new Vec3i(1, 0, 0), read.Reaches[0].Offset);
+      Assert.Equal(new Vec3i(0, 2, -1), read.Reaches[1].Offset);
+      Assert.Null(read.Reaches[0].Boxes.Reaches);
+      Assert.Equal("shaft", Assert.Single(read.Reaches[0].Boxes.Controls!).Id);
+      Assert.Equal(2, read.Reaches[1].Boxes.Collision!.Length);
+    }
+    Assert.Null(ReadRow($$"""{ "collisionBoxes": [{{Box}}] }""")!.Reaches);
+  }
+
+  // Fails when Turned leaves a reach's offset as it was.
+  [Theory]
+  [InlineData(90)]
+  [InlineData(180)]
+  [InlineData(270)]
+  public void Turned_turns_the_reach_offset(int angle) {
+    CellBoxes boxes = ReadRow(ReachRow)!;
+
+    CellBoxes turned = boxes.Turned(angle);
+
+    Assert.Equal(
+      ExOrientation.RotateOffset(new Vec3i(1, 0, 0), angle),
+      turned.Reaches![0].Offset
+    );
+    Assert.Equal(
+      ExOrientation.RotateOffset(new Vec3i(0, 2, -1), angle),
+      turned.Reaches[1].Offset
+    );
+  }
+
+  // Fails when At leaves the reached boxes of another stage standing, or reads an unstaged cell as staged.
+  [Fact]
+  public void At_filters_the_reach_stages() {
+    CellBoxes boxes = ReadRow(
+      $$"""
+      {
+        "collisionBoxes": [{{Box}}],
+        "reach": [{ "x": 1, "y": 0, "z": 0, "collisionBoxes": [
+          { "x1": 0, "y1": 0, "z1": 0, "x2": 0.5, "y2": 0.5, "z2": 0.5, "stage": 2 }
+        ] }]
+      }
+      """
+    )!;
+
+    Assert.True(boxes.IsStaged);
+    Assert.Equal(2, boxes.LastChange);
+    Assert.Empty(boxes.At(1).Reaches![0].Boxes.Collision!);
+    Assert.Single(boxes.At(2).Reaches![0].Boxes.Collision!);
+    Assert.False(ReadRow(ReachRow)!.IsStaged);
+  }
+
+  // Fails when WithBoxes or the ExBlockDef writer drops the cell's reaches.
+  [Fact]
+  public void A_cell_spec_writes_its_reaches_as_a_reach_row() {
+    IReadOnlyList<FillerCellSpec> cells = StructureFootprint.Layout(f =>
+      f.Slice(0, "0##")
+    );
+    var withBoxes = cells.WithBoxes(
+      new Dictionary<(int, int, int), CellBoxes> {
+        [(0, 0, 1)] = ReadRow(ReachRow)!,
+      }
+    );
+
+    JObject json = ExBlockDef
+      .Create("test", "reaching")
+      .Class("ExFilledMegastructure")
+      .FillerOffsets(withBoxes)
+      .ToJson();
+    JToken row = json["attributes"]!["fillerOffsets"]!.Children().First();
+
+    Assert.Equal(2, withBoxes[0].Reaches!.Count);
+    Assert.Equal(2, ((JArray)row["reach"]!).Count);
+    Assert.Equal(1, (int)row["reach"]![0]!["x"]!);
+    Assert.Equal(-1, (int)row["reach"]![1]!["z"]!);
+  }
+
+#if GAME_GE_1_22
+  // Fails when Compose drops a reach, leaves its boxes in its own cell or loses the control id.
+  [Fact]
+  public void Compose_gives_each_reach_a_box_moved_into_the_reached_cell_with_its_id()
+  {
+    CellBoxes boxes = ReadRow(ReachRow)!;
+
+    (Cuboidf[] collision, Cuboidf[] selection) = ControlBoxes.Compose(
+      boxes,
+      _ => ControlState.Shown
+    );
+
+    ReachBox shaft = Assert.Single(
+      selection.OfType<ReachBox>(),
+      b => b.Id == "shaft"
+    );
+    Assert.Equal(new Vec3i(1, 0, 0), shaft.Reach);
+    AssertBox(new Cuboidf(1f, 0f, 0f, 1.5f, 0.5f, 0.5f), shaft);
+    Assert.Equal(4, collision.Length);
+    Assert.Equal(3, collision.OfType<ReachBox>().Count());
+    Assert.Contains(
+      collision.OfType<ReachBox>(),
+      b => b.Reach.Equals(new Vec3i(0, 2, -1)) && b.Z2 == -0.5f
+    );
+    Assert.Single(collision, b => b is not ReachBox);
+  }
+#endif
+
+  #endregion
+
   #region Helpers
 
   private static CellBoxes? ReadRow(string json) =>
