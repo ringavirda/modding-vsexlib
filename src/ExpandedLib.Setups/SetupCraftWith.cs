@@ -36,5 +36,6 @@ internal static class SetupCraftWith {
   /// <summary>The grade the pick for an input asks for.</summary>
   /// <param name="pick">The input's pick from <see cref="Pick"/>.</param>
   /// <returns>The grade, or null when the pick names none.</returns>
-  public static int? Grade(JToken? pick) => pick is JObject o ? (int?)o["grade"] : null;
+  public static int? Grade(JToken? pick) =>
+    pick is JObject o ? (int?)o["grade"] : null;
 }
