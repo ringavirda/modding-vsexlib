@@ -426,6 +426,27 @@ public class SandStationFeedTests : IDisposable {
     Assert.Equal(5f, View.HeightOf(Assert.Single(view.Pieces)), 0.02f);
   }
 
+  // Fails when a riser holds a level before the metal reaches its foot, or stands at a level other than the metal's, held
+  // to the riser's top.
+  [Fact]
+  public void A_riser_has_no_level_until_the_metal_reaches_its_foot() {
+    var (view, _) = Closed();
+    var spec = (MoldSpec)
+      ReflectionHelpers.GetProperty(view.Scene.Entity, "Spec")!;
+    const int Sprue = 0;
+    const int Riser = 2;
+
+    float?[] low = MoldFeedRun.Levels(spec, 1, 50, 0);
+    Assert.Null(low[Riser]);
+    Assert.Equal(4f, low[Sprue]!.Value, 0.02f);
+
+    float?[] reached = MoldFeedRun.Levels(spec, 1, 100, 0);
+    Assert.Equal(8f, reached[Riser]!.Value, 0.02f);
+
+    float?[] topped = MoldFeedRun.Levels(spec, 1, 120, 0);
+    Assert.Equal(9f, topped[Riser]!.Value, 0.02f);
+  }
+
   // Fails when the metal runs out from the first tap though it comes in at the second.
   [Fact]
   public void The_run_starts_at_the_tap_the_metal_comes_in_at() {
