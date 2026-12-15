@@ -293,7 +293,7 @@ public static class Bill
           g => g.OrderBy(e => e.Department).ToList(),
           StringComparer.Ordinal
         );
-      return _snapshot = new Snapshot(
+      var snapshot = new Snapshot(
         world,
         byOutput,
         [
@@ -302,6 +302,93 @@ public static class Bill
             .Select(c => c.Code.ToString()),
         ]
       );
+      Ground(snapshot);
+      return _snapshot = snapshot;
+    }
+  }
+
+  /// <summary>Moves behind the others every edge of a code that takes something at least as many
+  /// steps from a leaf as the code itself: a recipe that undoes another (a block split back into
+  /// its plates) never makes the code its own product is made from.</summary>
+  private static void Ground(Snapshot snapshot)
+  {
+    var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
+    var leaves = new Dictionary<string, bool>(StringComparer.Ordinal);
+    var depth = new Dictionary<string, int>(StringComparer.Ordinal);
+
+    string Take(string code)
+    {
+      if (!resolved.TryGetValue(code, out string? made))
+        resolved[code] = made = Resolve(snapshot, code);
+      return made;
+    }
+
+    bool Leaf(string code)
+    {
+      if (!leaves.TryGetValue(code, out bool leaf))
+        leaves[code] = leaf =
+          code.StartsWith('*')
+          || code.StartsWith(GameDomain, StringComparison.Ordinal)
+          || IsGathered(code)
+          || BillSources.MeltOf(code) != null;
+      return leaf;
+    }
+
+    int Steps(string code) =>
+      Leaf(code) ? 0 : depth.GetValueOrDefault(code, int.MaxValue);
+
+    int Reach(BillEdge edge)
+    {
+      if (edge.Department == BillDepartment.Stores)
+        return -1;
+      int worst = 0;
+      foreach (BillInput input in edge.Inputs)
+        if (input.Quantity > 0 && input.Use != BillUse.Kept)
+          worst = Math.Max(worst, Steps(Take(input.Code)));
+      return worst;
+    }
+
+    for (bool changed = true; changed; )
+    {
+      changed = false;
+      foreach ((string code, List<BillEdge> edges) in snapshot.ByOutput)
+      foreach (BillEdge edge in edges)
+      {
+        int reach = Reach(edge);
+        if (
+          reach != int.MaxValue
+          && reach + 1 < depth.GetValueOrDefault(code, int.MaxValue)
+        )
+        {
+          depth[code] = reach + 1;
+          changed = true;
+        }
+      }
+    }
+
+    foreach ((string code, List<BillEdge> edges) in snapshot.ByOutput.ToArray())
+    {
+      int[] reach =
+      [
+        .. edges.Select(e =>
+          e.Department == BillDepartment.Stores ? -1 : Reach(e)
+        ),
+      ];
+      int own = int.MaxValue;
+      for (int i = 0; i < edges.Count; i++)
+        if (edges[i].Department != BillDepartment.Stores)
+          own = Math.Min(own, reach[i]);
+      if (own == int.MaxValue)
+        continue;
+      snapshot.ByOutput[code] =
+      [
+        .. edges.Where(
+          (e, i) => e.Department == BillDepartment.Stores || reach[i] <= own
+        ),
+        .. edges.Where(
+          (e, i) => e.Department != BillDepartment.Stores && reach[i] > own
+        ),
+      ];
     }
   }
 

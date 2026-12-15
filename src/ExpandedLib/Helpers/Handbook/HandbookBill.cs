@@ -73,6 +73,7 @@ internal static class HandbookBill
         line.Kind is BillLineKind.Work or BillLineKind.MadeBy
         && line.Text.Length > 0
         && line.Text != GridBillSource.HandStation
+        && BillSources.BlockOf(line.Text).Contains(':')
         && Stacks(world, BillSources.BlockOf(line.Text)).Length == 0
       )
         dropped.Add(line.Text);
@@ -180,14 +181,17 @@ internal static class HandbookBill
       ? $"{counted}, " + Lang.Get(ExlibLang.BillMadeby, station)
       : counted;
 
-  /// <summary>The name of the first block <paramref name="station"/> (a code, a wildcard
-  /// pattern or a key registered by <see cref="BillSources.RegisterStation"/>) matches; "by hand" for the hand station, which is no block; null, logged once,
-  /// when it matches none.</summary>
+  /// <summary>The name of the first block <paramref name="station"/> (a code, a wildcard or a key
+  /// of <see cref="BillSources.RegisterStation"/>) matches; "by hand" for the hand station; the text
+  /// itself when it has no domain; null, logged once, when a code matches none.</summary>
   private static string? StationName(IWorldAccessor world, string station)
   {
     if (station == GridBillSource.HandStation)
       return Lang.Get(ExlibLang.BillHand);
-    ItemStack[] stacks = Stacks(world, BillSources.BlockOf(station));
+    string block = BillSources.BlockOf(station);
+    if (!block.Contains(':'))
+      return block;
+    ItemStack[] stacks = Stacks(world, block);
     if (stacks.Length > 0)
       return stacks[0].GetName();
     LogUnmatched(world, station);
