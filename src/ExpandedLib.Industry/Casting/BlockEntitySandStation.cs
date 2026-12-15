@@ -67,6 +67,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     int Face,
     MoltenSurfaceRenderer Surface
   )> _feedRenderers = [];
+  private readonly List<(
+    int Feed,
+    Cuboidf Box,
+    MoltenSurfaceRenderer Surface
+  )> _cutRenderers = [];
 
   private BEBehaviorMoltenCell? Cell => GetBehavior<BEBehaviorMoltenCell>();
 
@@ -152,7 +157,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         out MoldSpec? spec,
         out _
       )
-      ? spec
+      ? spec!.ForSide(_feedSide)
       : null;
   }
 
@@ -702,9 +707,9 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
     if (Api.Side == EnumAppSide.Server) {
       _patternCode = pattern.Collectible.Code.ToString();
-      _spec = spec;
       _pressed = 1;
       _feedSide = SideOfCanal();
+      _spec = spec.ForSide(_feedSide);
       _sand = SandStationLogic.SandAfterImprint(
         _sand,
         spec.Mould == MouldKind.Closed
@@ -947,6 +952,9 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     ITesselatorAPI tesselator
   ) { }
 
+  /// <summary>The height in voxels the mould is parted at now, so that no sand stands over it and the metal is drawn cut off there; null, the default, while the sand is whole.</summary>
+  protected internal virtual float? PartedAt => null;
+
   private float RotationY => (Block.Shape?.rotateY ?? 0f) * GameMath.DEG2RAD;
 
   private void RebuildRenderer(ICoreClientAPI capi) {
@@ -961,13 +969,19 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         RotationY,
         boxes,
         spec.Cavity[0].Y1 / 16f,
-        spec.Cavity[0].Y2 - spec.Cavity[0].Y1
+        DrawnTop(spec) - spec.Cavity[0].Y1
       );
       capi.Event.RegisterRenderer(renderer, EnumRenderStage.Opaque);
       _pieceRenderers.Add(renderer);
     }
     UpdateRenderer();
   }
+
+  // An open pour's head stands over its pieces up to the sand's top; under a cope it stands in the sprue and risers.
+  private static float DrawnTop(MoldSpec spec) =>
+    spec.Mould == MouldKind.Open
+      ? MoldFeedRun.Top(spec)
+      : spec.Cavity[0].Y2;
 
   /// <summary>Creates the renderer of one pressed piece's metal: every box of the piece is drawn at once as one surface.</summary>
   internal static MoltenSurfaceRenderer BuildImpressionRenderer(
@@ -989,6 +1003,9 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     foreach ((_, MoltenSurfaceRenderer surface) in _feedRenderers)
       surface.Dispose();
     _feedRenderers.Clear();
+    foreach ((_, _, MoltenSurfaceRenderer surface) in _cutRenderers)
+      surface.Dispose();
+    _cutRenderers.Clear();
   }
 
   private string? _feedShapeRef;
@@ -996,6 +1013,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private void RebuildFeedRenderer(ICoreClientAPI capi) {
     DisposeFeedRenderers();
     _feedShapeRef = FillingShapeRef;
+    if (Spec is { Feeds.Count: > 0 } spec) {
+      BuildCutRenderers(capi, spec);
+      UpdateFeedRenderer();
+      return;
+    }
     for (int face = 0; face < Math.Max(1, LaunderFaces.Count); face++)
       foreach (Cuboidf surface in FeedSurfacesOf(face)) {
         MoltenSurfaceRenderer renderer = BuildFeedRenderer(
@@ -1008,6 +1030,68 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         _feedRenderers.Add((face, renderer));
       }
     UpdateFeedRenderer();
+  }
+
+  // Index of a cut that is the pouring box over a closed pour, which is none of the spec's feeds.
+  private const int PouringBox = -1;
+
+  private void BuildCutRenderers(ICoreClientAPI capi, MoldSpec spec) {
+    void Add(int feed, Cuboidf box) {
+      MoltenSurfaceRenderer renderer = BuildFeedRenderer(
+        capi,
+        Pos,
+        RotationY,
+        [box]
+      );
+      capi.Event.RegisterRenderer(renderer, EnumRenderStage.Opaque);
+      _cutRenderers.Add((feed, box, renderer));
+    }
+
+    if (spec.Mould == MouldKind.Closed)
+      foreach (Cuboidf box in FeedSurfacesOf(0))
+        Add(PouringBox, box);
+    for (int i = 0; i < spec.Feeds.Count; i++)
+      foreach (Cuboidf box in spec.Feeds[i].Boxes)
+        Add(i, box);
+  }
+
+  // The first launder face with a canal across it, or the first face for a carried pour.
+  private int PouredFace() =>
+    Enumerable
+      .Range(0, LaunderFaces.Count)
+      .FirstOrDefault(face => (_joinedFaces & (1 << face)) != 0);
+
+  private void UpdateCutRenderers(MoldSpec spec) {
+    int amount = Cell?.CellAmount ?? 0;
+    float?[] levels = MoldFeedRun.Levels(spec, _pressed, amount, PouredFace());
+    bool closed = spec.Mould == MouldKind.Closed;
+    float? parted = closed ? PartedAt : null;
+    ItemStack? metal = CellMetal();
+    foreach (
+      (int feed, Cuboidf box, MoltenSurfaceRenderer surface) in _cutRenderers
+    ) {
+      float? level =
+        feed != PouringBox ? levels[feed]
+        : amount > 0 ? MoldFeedRun.StreamLevel(box)
+        : null;
+      if (parted is { } cut)
+        level = box.Y1 < cut && level is { } high ? Math.Min(high, cut) : null;
+      else if (
+        closed
+        && feed != PouringBox
+        && spec.Feeds[feed].Kind
+          is not (MoldFeedKind.Sprue or MoldFeedKind.Riser)
+      )
+        level = null;
+      ShowFeed(
+        surface,
+        level is { } stands
+          ? GameMath.Clamp((stands - box.Y1) / (box.Y2 - box.Y1), 0f, 1f)
+          : 0f,
+        metal,
+        Cell?.CellTemperature ?? 0f
+      );
+    }
   }
 
   /// <summary>Creates the renderer that draws <paramref name="surfaces"/> as one metal surface, all at the height of the first.</summary>
@@ -1050,6 +1134,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     Cell?.CellTemperature ?? 0f;
 
   private void UpdateFeedRenderer() {
+    if (_cutRenderers.Count > 0) {
+      if (Spec is { } laid)
+        UpdateCutRenderers(laid);
+      return;
+    }
     bool pouring = FeedShown;
     ItemStack? poured = MetalStack(FeedMetalCode);
     float pouredFill = FeedFill;
@@ -1127,12 +1216,21 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       )
     );
     ItemStack? metal = CellMetal();
+    int pressed = Math.Max(1, _pressed);
+    bool headed = cell.CellAmount > pressed * spec.UnitsPerPiece;
+    float floor = spec.Cavity[0].Y1;
+    float top = DrawnTop(spec);
     for (int i = 0; i < _pieceRenderers.Count; i++) {
       MoltenSurfaceRenderer renderer = _pieceRenderers[i];
+      float level =
+        headed
+          ? MoldFeedRun.Level(spec, pressed, cell.CellAmount, fills)
+        : i < fills.Length ? MoldFeedRun.PieceLevel(spec, fills[i])
+        : floor;
+      if (spec.Mould == MouldKind.Closed && PartedAt is { } parted)
+        level = Math.Min(level, parted);
       renderer.FillRatio = GameMath.Clamp(
-        i < fills.Length
-          ? fills[i] / (float)Math.Max(1, spec.UnitsPerPiece)
-          : 0f,
+        (level - floor) / (top - floor),
         0f,
         1f
       );
