@@ -18,6 +18,21 @@ namespace ExpandedLib.Tests.Scenarios.Live;
 public class ScenarioPlayerConstructionTests {
   private sealed class StubBlockEntity : BlockEntity;
 
+  private sealed class StubHost : Block, ExpandedLib.Structures.IFillerHost {
+    public JsonObject? FillerOffsets =>
+      new(
+        new JArray
+        {
+          new JObject
+          {
+            ["x"] = 1,
+            ["y"] = 0,
+            ["z"] = 0,
+          },
+        }
+      );
+  }
+
   private static ExConstructionIngredient Ingredient(
     string code,
     int quantity,
@@ -320,7 +335,69 @@ public class ScenarioPlayerConstructionTests {
         .ToList()
     );
 
-    Assert.Contains("no selection box at stage 0", e.Message);
+    Assert.Equal(
+      "stage 1 of [0, 0, 0] cannot be paid: no cell of it has a selection box at stage 0.",
+      e.Message
+    );
+  }
+
+  // Fails when the walk gates on the principal's own selection box, so a principal that selects
+  // nowhere is refused, or when it clicks the principal for a stage a filler cell can be clicked for.
+  [Fact]
+  public void A_construction_walk_pays_a_stage_through_a_filler_when_the_principal_has_no_selection_box() {
+    var fixture = new LiveFixture();
+    var principal = TestBlocks.Configure(new StubHost(), "stub:bare", 5104);
+    principal.SelectionBoxes = [];
+    var filler = TestBlocks.Configure(new Block(), "stub:barecell", 5105);
+    fixture.Test.Place(new BlockPos(100, 50, 100), principal);
+    fixture.Test.Place(new BlockPos(101, 50, 100), filler);
+    fixture.Context.Player = (ScenarioPlayer)
+      System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(
+        typeof(ScenarioPlayer)
+      );
+    var entity = new StubBlockEntity {
+      Block = principal,
+      Pos = new BlockPos(100, 50, 100, 0),
+    };
+    entity.Initialize(fixture.Test.Api);
+    var behavior = new ExRightClickConstructable(entity);
+    behavior.Initialize(
+      fixture.Test.Api,
+      new JsonObject(
+        new JObject {
+          ["stages"] = new JArray { new JObject(), new JObject() },
+        }
+      )
+    );
+    var clicked = new List<BlockPos>();
+
+    ConstructionWalk
+      .Walk(
+        fixture.Context,
+        new BlockPos(0, 0, 0),
+        behavior,
+        null,
+        null,
+        new StepReport(),
+        (
+          BlockPos at,
+          IReadOnlyList<ItemStack> supply,
+          ItemStack? tool,
+          ItemStack? offHand,
+          out string left,
+          out ItemStack? toolLeft
+        ) => {
+          clicked.Add(at.Copy());
+          behavior.Construction.CurrentCompletedStage++;
+          left = "";
+          toolLeft = null;
+          return true;
+        }
+      )
+      .ToList();
+
+    Assert.Equal(1, behavior.Construction.CurrentCompletedStage);
+    Assert.Equal([new BlockPos(101, 50, 100)], clicked);
   }
 
   /// <summary>Fails when the off-hand tool is not passed to the click (null for the off hand in Pay), so a
