@@ -16,11 +16,9 @@ using CraftingRecipe = Vintagestory.API.Common.GridRecipe;
 namespace ExpandedLib.Industry.Metals;
 
 /// <summary>
-/// Carries a stack's <see cref="Grades"/> grade onto what is crafted from it, scales durability, mining
-/// speed and attack power, and adds the info line. A ladder with an anchor moves each stat of a member
-/// toward the member's anchor twin by the grade's <see cref="GradeStep.Toward"/> share; a stat whose twin
-/// is lower, or a member with no twin, takes the grade's factor instead. Before 1.22 only the carry and the
-/// info line apply.
+/// Carries a stack's <see cref="Grades"/> grade onto what is crafted from it, moves durability, mining speed and
+/// attack power toward the ladder's anchor twin or by its factors, and adds the info line. Before 1.22 only the carry
+/// and the info line apply.
 /// </summary>
 [CollectibleBehaviorRegister("graded")]
 public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
