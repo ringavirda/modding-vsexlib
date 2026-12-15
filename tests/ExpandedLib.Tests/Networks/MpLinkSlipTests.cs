@@ -761,4 +761,182 @@ public class MpLinkSlipTests {
     double lost = 0.5 * (1.0 * 2.0 / 3.0) * dw * dw;
     Assert.Equal(lost, link.JoulesSlipped, lost * 0.05);
   }
+
+  private static readonly NodeKey MainKey = NodeKey.Centre(A);
+  private static readonly NodeKey LineKey = NodeKey.Centre(D);
+
+  // A main at A spun to 20 rad/s and a standing line at D, then meshed 2:1 at 100 N*m by the wheel fitted last.
+  private static (TestWorld World, Cell Main, Cell Line) Meshed(bool lineFirst) {
+    var w = NewWorld();
+    var main = new Cell(100f) { Drive = 1000f };
+    var line = new Cell(1000f);
+    if (lineFirst)
+      Put(w, D, line, new CellMember(line, "n"));
+    Put(w, A, main, new CellMember(main, "w"));
+    if (!lineFirst)
+      Put(w, D, line, new CellMember(line, "n"));
+    var onMain = new BEBehaviorMpMesh(main);
+    var onLine = new BEBehaviorMpMesh(line);
+    main.Behaviors.Add(onMain);
+    line.Behaviors.Add(onLine);
+    for (int i = 0; i < 10; i++) {
+      Tick(w);
+      ((MpShaftNetwork)w.NetworkAt(D)!).OnTick(w.Accessor, 0.2f, w.Networks);
+    }
+    main.Drive = 0f;
+    if (lineFirst)
+      onMain.Connect(MainKey, LineKey, 16, 32, 100f, 100f, 1f);
+    else
+      onLine.Connect(LineKey, MainKey, 32, 16, 100f, 100f, 1f);
+    return (w, main, line);
+  }
+
+  // Fails when the run's speed is read off its first group (mutant: MpShaftNetwork.FastestGroup answers 0): in one
+  // of the two orders the first group is the standing line, and the turning main reads as stopped.
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void A_run_with_a_slipping_mesh_reads_its_turning_side(bool lineFirst) {
+    var (w, _, _) = Meshed(lineFirst);
+
+    for (int i = 0; i < 25; i++)
+      Tick(w);
+
+    float main = SpeedAt(w, A);
+    float line = SpeedAt(w, D);
+    string read =
+      $"main {main}, line {line}, run {Run(w).Speed}, groups {Run(w).Store.GroupCount}, group 0 {Run(w).Store.Speed(0)}";
+    Assert.True(Run(w).Store.GroupCount == 2, read);
+    Assert.True(main > 5f && MathF.Abs(line) < 2f, read);
+    Assert.True(MathF.Abs(Run(w).Speed - main) < 1e-3f, read);
+    Assert.Equal(main, Assert.IsType<MpShaftRunState>(Run(w).State).Speed, 3);
+  }
+
+  // Flywheels at A on the shaft F and at G on the shaft H, with a 2:1 mesh from F to H that slips at 100 N*m.
+  private static TestWorld TwoWheels(out Cell main, bool mesh = true) {
+    var w = NewWorld();
+    main = new Cell(100f);
+    var mainShaft = new Cell(50f);
+    var lineShaft = new Cell(10f);
+    var line = new Cell(1000f);
+    Put(w, A, main, new CellMember(main, "e"));
+    Put(w, F, mainShaft, new CellMember(mainShaft, "w"));
+    Put(w, H, lineShaft, new CellMember(lineShaft, "s"));
+    Put(w, G, line, new CellMember(line, "n"));
+    mainShaft.Behaviors.Add(new BEBehaviorMpMesh(mainShaft));
+    lineShaft.Behaviors.Add(new BEBehaviorMpMesh(lineShaft));
+    if (mesh)
+      MeshShafts(w);
+    return w;
+  }
+
+  private static void MeshShafts(TestWorld w) =>
+    w
+      .Accessor.GetBlockEntity(F)
+      .GetBehavior<BEBehaviorMpMesh>()!
+      .Connect(NodeKey.Centre(F), NodeKey.Centre(H), 16, 32, 100f, 100f, 1f);
+
+  private static TreeAttribute SavedAt(TestWorld w, BlockPos pos) {
+    var tree = new TreeAttribute();
+    Assert.True(MpRun.SaveRun(w.Networks, NodeKey.Centre(pos), tree, 1f));
+    return tree;
+  }
+
+  // The same four cells from the trees their flywheels saved, after one step; a null tree is a wheel that saved none.
+  private static TestWorld Reloaded(TreeAttribute main, TreeAttribute? line) {
+    var w = TwoWheels(out _);
+    Assert.True(MpRun.TryRestoreRun(w.Networks, NodeKey.Centre(A), main));
+    if (line != null)
+      Assert.True(MpRun.TryRestoreRun(w.Networks, NodeKey.Centre(G), line));
+    Tick(w);
+    return w;
+  }
+
+  // Fails when a flywheel saves the run's speed for its own (mutant: SaveRun writes Speed), or the mesh locks on load
+  // (mutant: BuildJoints without JoinRestored).
+  [Fact]
+  public void Wheels_on_either_side_of_a_slipping_mesh_reload_at_their_own_speeds() {
+    var w = TwoWheels(out Cell driver, mesh: false);
+    driver.Drive = 2000f;
+    for (int i = 0; i < 10; i++)
+      Tick(w);
+    driver.Drive = 0f;
+    MeshShafts(w);
+    for (int i = 0; i < 10; i++)
+      Tick(w);
+    float main = SpeedAt(w, A);
+    float line = SpeedAt(w, G);
+    Assert.True(main > 10f && line < 0f && line > -1f, $"{main}, {line}");
+
+    var loaded = Reloaded(SavedAt(w, A), SavedAt(w, G));
+
+    Assert.Equal(main, SpeedAt(loaded, A), 0.3f);
+    Assert.Equal(line, SpeedAt(loaded, G), 0.1f);
+    Assert.Equal(main, SpeedAt(loaded, F), 0.3f);
+    Assert.Equal(2, Run(loaded).Store.GroupCount);
+  }
+
+  // Fails when the shafts that save nothing drag each side by their own share before the mesh is judged, so a run saved
+  // locked slips on every load (mutant: JoinRestored leaves the unsaved nodes their inertia).
+  [Fact]
+  public void A_run_saved_with_its_mesh_locked_reloads_locked() {
+    var w = TwoWheels(out Cell driver);
+    driver.Drive = 100f;
+    for (int i = 0; i < 25; i++)
+      Tick(w);
+    Assert.Equal(1, Run(w).Store.GroupCount);
+    float main = SpeedAt(w, A);
+    Assert.True(main > 0.5f, $"{main}");
+
+    var loaded = Reloaded(SavedAt(w, A), SavedAt(w, G));
+
+    Assert.Equal(1, Run(loaded).Store.GroupCount);
+    Assert.Equal(main, SpeedAt(loaded, A), 0.02f * main);
+    Assert.Equal(-main / 2f, SpeedAt(loaded, G), 0.02f * main);
+  }
+
+  // Fails when a side that saved no speed counts as standing, so its mesh slips on load (mutant: JoinRestored adds no
+  // link to _catching).
+  [Fact]
+  public void A_side_that_saved_no_speed_joins_the_saved_one_on_load() {
+    var tree = new TreeAttribute();
+    MpShaftSave.WriteRun(tree, new MpShaftRunState(10f, 100f));
+
+    var loaded = Reloaded(tree, null);
+
+    Assert.Equal(1, Run(loaded).Store.GroupCount);
+    Assert.Equal(-SpeedAt(loaded, A) / 2f, SpeedAt(loaded, G), 3);
+    Assert.True(SpeedAt(loaded, A) > 1f);
+  }
+
+  // Fails when the restore waiting for a node is passed over for the run's mean (mutant: SaveRun drops the _pending
+  // look), so a save before the first step after a load loses each side's own speed.
+  [Fact]
+  public void A_save_before_the_first_step_writes_the_speed_waiting_for_the_wheel() {
+    var w = TwoWheels(out _);
+    Run(w).RestoreState(NodeKey.Centre(A), new MpShaftRunState(8f, 100f));
+    Run(w).RestoreState(NodeKey.Centre(G), new MpShaftRunState(-1f, 1000f));
+
+    Assert.True(MpShaftSave.TryReadRun(SavedAt(w, A), out var main));
+    Assert.True(MpShaftSave.TryReadRun(SavedAt(w, G), out var line));
+
+    Assert.Equal(8f, main.Speed, 4);
+    Assert.Equal(-1f, line.Speed, 4);
+  }
+
+  // Fails when a run saved at 0 by a build that wrote its first group's speed does not start at rest, or stays there
+  // under drive.
+  [Fact]
+  public void A_run_saved_at_rest_by_an_older_build_starts_at_rest_and_spins_up() {
+    var tree = new TreeAttribute();
+    MpShaftSave.WriteRun(tree, new MpShaftRunState(0f, 100f));
+    var w = Reloaded(tree, tree);
+    Assert.Equal(0f, SpeedAt(w, A));
+
+    ((Cell)w.Accessor.GetBlockEntity(A)).Drive = 100f;
+    for (int i = 0; i < 25; i++)
+      Tick(w);
+
+    Assert.True(SpeedAt(w, A) > 0.5f, $"{SpeedAt(w, A)}");
+  }
 }
