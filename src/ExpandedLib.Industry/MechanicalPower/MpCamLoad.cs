@@ -20,6 +20,10 @@ public readonly record struct MpCamLoad(
   /// <summary>Torque during a lift (N*m): the lift's energy over its arc; 0 when the arc is 0 or less.</summary>
   public float PeakTorque => LiftArc > 0f ? EnergyJ / LiftArc : 0f;
 
+  /// <summary>Torque one lift demands (N*m): the lift's energy over its arc, the same at every speed. The value a
+  /// <see cref="IMpEnergyReadingLoad"/> built on this load declares.</summary>
+  public float LiftTorque => PeakTorque;
+
   /// <summary>Torque averaged over a whole turn (N*m): <c>energy * lifts / 2 pi</c>. Applies no
   /// guard: a load outside the documented ranges returns the formula's value.</summary>
   public float MeanTorque() => (float)(EnergyJ * LiftsPerTurn / Turn);
