@@ -51,8 +51,8 @@ public class ExRightClickConstructable
   /// <summary>The construction state behind this behavior: its stages and stored variants.</summary>
   internal ExRightClickConstruction Construction => rcc;
 
-  /// <summary>Raised with the new <see cref="shape"/> whenever a stage is built or the state is
-  /// saved.</summary>
+  /// <summary>Raised with the new <see cref="shape"/> whenever a stage changes the set of built
+  /// elements. Saving the state raises nothing.</summary>
   public event Action<CompositeShape>? OnShapeChanged;
 
   /// <summary>Whether the next stage is paid in materials only, with no tool, and one of them takes
@@ -139,9 +139,9 @@ public class ExRightClickConstructable
     ].RequireStacks;
     if (required == null)
       return true;
-    var ingredients = new List<(CraftingRecipeIngredient, string?, string?)>();
+    var ingredients = new List<(ExConstructionIngredient, string?, string?)>();
     foreach (ExConstructionIngredient ingredient in required) {
-      if (ingredient.StoreWildCard == null)
+      if (ingredient.StoreWildCard == null && !ingredient.IsAnyOf)
         continue;
       ExConstructionIngredient filled = ingredient.Clone();
       foreach ((string key, string value) in rcc.StoredWildCards)
@@ -259,7 +259,8 @@ public class ExRightClickConstructable
     rcc.ToTreeAttributes(tree);
     RefreshPaidTextures();
     base.ToTreeAttributes(tree);
-    UpdateShape();
+    if (Api?.Side != EnumAppSide.Client)
+      UpdateShape();
   }
 
   /// <summary>Adds the mesh of the block's shape with the built stages' elements to the chunk and
@@ -455,11 +456,16 @@ public class ExRightClickConstructable
   }
 
   private void UpdateShape() {
+    string[] elements = rcc.getShapeElements();
+    bool unchanged = (shape.SelectiveElements ?? [])
+      .ToHashSet()
+      .SetEquals(elements);
     shape = new CompositeShape {
       Base = Block.Shape.Base,
       rotateY = Block.Shape.rotateY,
-      SelectiveElements = rcc.getShapeElements(),
+      SelectiveElements = elements,
     };
-    OnShapeChanged?.Invoke(shape);
+    if (!unchanged)
+      OnShapeChanged?.Invoke(shape);
   }
 }
