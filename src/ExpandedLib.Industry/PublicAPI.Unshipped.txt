@@ -20,10 +20,10 @@ const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.DefaultRatedNm = 
 const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.DefaultRatio = 3f -> float
 const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.NmPerVanillaUnit = 7000f -> float
 const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.RadSPerVanillaUnit = 5f -> float
-const ExpandedLib.Industry.MechanicalPower.BeltMesh.CrownLift = 0.00625 -> float
-const ExpandedLib.Industry.MechanicalPower.BeltMesh.SegmentsPerTurn = 16 -> int
+const ExpandedLib.Industry.MechanicalPower.BeltMesh.SegmentsPerTurn = 48 -> int
 const ExpandedLib.Industry.MechanicalPower.BeltMesh.StrapThickness = 0.015625 -> float
 const ExpandedLib.Industry.MechanicalPower.BeltMesh.StrapWidth = 0.25 -> float
+const ExpandedLib.Industry.MechanicalPower.BeltMesh.TileLength = 0.25 -> float
 const ExpandedLib.Industry.MechanicalPower.BeltPath.Blocked = "exlib-belt-blocked" -> string!
 const ExpandedLib.Industry.MechanicalPower.BeltPath.CrossBelt = "exlib-belt-crossbelt" -> string!
 const ExpandedLib.Industry.MechanicalPower.BeltPath.NotParallel = "exlib-belt-notparallel" -> string!
@@ -808,9 +808,8 @@ static ExpandedLib.Industry.Machining.MachiningJobRegistry.Contributors.get -> E
 static ExpandedLib.Industry.Machining.MachiningJobRegistry.Shared.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
 static ExpandedLib.Industry.Machining.MachiningJobs.Resolve(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.CollectibleObject?>! collectibles, ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.CuttingMaterialRegistry? materials = null) -> System.Collections.Generic.List<string!>!
 static ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.FullCapNm(ExpandedLib.Industry.MechanicalPower.MpShaftSize size) -> float
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.Build(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, int driverSize, int drivenSize) -> Vintagestory.API.Client.MeshData!
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.RimRadius(int size) -> float
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.WrapAngles(int driverSize, int drivenSize, float centreDistance) -> (float Driver, float Driven)
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.Build(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim, bool crossed = false) -> Vintagestory.API.Client.MeshData!
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.WrapAngles(float driverRim, float drivenRim, float centreDistance, bool crossed = false) -> (float Driver, float Driven)
 static ExpandedLib.Industry.MechanicalPower.BeltPath.Check(Vintagestory.API.Common.IBlockAccessor! accessor, ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b, System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockPos!>! claimed, System.Func<Vintagestory.API.MathTools.BlockPos!, bool>? claimedElsewhere = null) -> string?
 static ExpandedLib.Industry.MechanicalPower.BeltPath.CrossedCells(ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>!
 static ExpandedLib.Industry.MechanicalPower.BeltPath.Footprint(ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>!
@@ -1019,7 +1018,41 @@ ExpandedLib.Industry.Casting.MoldSpec.BoxesPerPiece.get -> Vintagestory.API.Math
 ExpandedLib.Industry.Casting.MoldSpec.PressedBoxes(int pressed) -> Vintagestory.API.MathTools.Cuboidf![]!
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.get -> System.Collections.Generic.List<string!>?
 ExpandedLib.Industry.Metals.MetalDef.OffHandForms.set -> void
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim, bool crossed = false) -> float
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.Drive(System.Func<float>? angleRad, float travelPerRad) -> void
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.Phase.get -> float
+static ExpandedLib.Industry.MechanicalPower.BeltRenderer.Travel(float phase, float fromRad, float toRad, float travelPerRad) -> float
 ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.get -> float[]?
 ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.init -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySense
 ExpandedLib.Industry.MechanicalPower.IMpEnergySense.SenseAt(byte slot, Vintagestory.API.MathTools.BlockFacing! face) -> int
+ExpandedLib.Industry.MechanicalPower.BeltAim
+ExpandedLib.Industry.MechanicalPower.BeltAim.Held.get -> Vintagestory.API.MathTools.BlockPos!
+ExpandedLib.Industry.MechanicalPower.BeltAim.Held.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim.Line.get -> string!
+ExpandedLib.Industry.MechanicalPower.BeltAim.Line.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim.Strap.get -> ExpandedLib.Industry.MechanicalPower.BeltStrap?
+ExpandedLib.Industry.MechanicalPower.BeltAim.Strap.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim.BeltAim() -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim.BeltAim(Vintagestory.API.MathTools.BlockPos! Held, ExpandedLib.Industry.MechanicalPower.BeltStrap? Strap, string! Line) -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap
+ExpandedLib.Industry.MechanicalPower.BeltStrap.Crossed.get -> bool
+ExpandedLib.Industry.MechanicalPower.BeltStrap.Crossed.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.From.get -> ExpandedLib.Industry.MechanicalPower.BeltPulley
+ExpandedLib.Industry.MechanicalPower.BeltStrap.From.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.FromRim.get -> float
+ExpandedLib.Industry.MechanicalPower.BeltStrap.FromRim.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.Refused.get -> bool
+ExpandedLib.Industry.MechanicalPower.BeltStrap.Refused.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.To.get -> ExpandedLib.Industry.MechanicalPower.BeltPulley
+ExpandedLib.Industry.MechanicalPower.BeltStrap.To.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.ToRim.get -> float
+ExpandedLib.Industry.MechanicalPower.BeltStrap.ToRim.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.BeltStrap(ExpandedLib.Industry.MechanicalPower.BeltPulley From, ExpandedLib.Industry.MechanicalPower.BeltPulley To, float FromRim, float ToRim, bool Crossed, bool Refused) -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.BeltStrap() -> void
+ExpandedLib.Industry.MechanicalPower.BeltProjection
+ExpandedLib.Industry.MechanicalPower.BeltProjection.BeltProjection(Vintagestory.API.Client.ICoreClientAPI! capi, System.Func<Vintagestory.API.Client.IClientPlayer!, ExpandedLib.Industry.MechanicalPower.BeltAim?>! aim) -> void
+ExpandedLib.Industry.MechanicalPower.BeltProjection.Dispose() -> void
+ExpandedLib.Industry.MechanicalPower.BeltProjection.OnRenderFrame(float deltaTime, Vintagestory.API.Client.EnumRenderStage stage) -> void
+ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderOrder.get -> double
+ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderRange.get -> int
