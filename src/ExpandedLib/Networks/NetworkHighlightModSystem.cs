@@ -19,9 +19,9 @@ internal class NetworkHighlightRequest {
 }
 
 /// <summary>
-/// Server-driven visualisation of every <see cref="BlockNetwork"/>: each network's blocks are
-/// highlighted with transparent coloured cubes, one colour per network. Toggled per-player with
-/// <c>.exmod network hi|unhi</c>.
+/// Server-driven visualisation of every <see cref="BlockNetwork"/>, one transparent colour per network.
+/// Toggled per-player with <c>.exmod network hi|unhi</c>; the server drops a request to switch it on
+/// from a player without <c>controlserver</c>.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public class NetworkHighlightModSystem : ModSystem {
@@ -69,7 +69,10 @@ public class NetworkHighlightModSystem : ModSystem {
       _lastPushed.Remove(player.PlayerUID);
   }
 
+  // The view shows every network in the world, so only switching it on needs the privilege.
   private void OnRequest(IServerPlayer player, NetworkHighlightRequest msg) {
+    if (msg.Enable && !player.HasPrivilege(Privilege.controlserver))
+      return;
     if (msg.Enable) {
       var (positions, colors, signature) = BuildHighlightData();
       _lastPushed[player.PlayerUID] = signature;
