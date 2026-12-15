@@ -184,6 +184,24 @@ public class MoltenBarTests
     }
   }
 
+  private sealed class TwoDropHolder : BlockEntity, IChiselableMolten
+  {
+    public bool HasChiselableContent => true;
+    public bool CanChiselOut => true;
+    public bool CanBreakOut => true;
+    public string? ChiselBlockedError => null;
+
+    public ItemStack? ChiselOut() => Drops()[0];
+
+    public IReadOnlyList<ItemStack> ChiselOutAll() => Drops();
+
+    private IReadOnlyList<ItemStack> Drops() =>
+      [
+        new ItemStack(Api.World.GetItem(new AssetLocation("game:metalbit-iron")), 2),
+        new ItemStack(Api.World.GetItem(new AssetLocation("game:metalbit-copper")), 3),
+      ];
+  }
+
   private sealed class ChiselOnlyHolder : BlockEntity, IChiselableMolten
   {
     public bool HasChiselableContent => true;
@@ -461,6 +479,70 @@ public class MoltenBarTests
       set[0].Itemstacks.Select(s => s.Collectible.Code.ToString())
     );
     Assert.Empty(liquid);
+  }
+
+  // Fails when BreakOut calls ChiselOut: one of the holder's two drops is lost.
+  [Fact]
+  public void Bar_GivesBothDropsOfAHolderOfTwo()
+  {
+    var rig = new Rig();
+    var holder = new TwoDropHolder();
+    rig.World.Place(rig.At(0), BarNode.Make(91, BlockFacing.EAST), holder);
+    rig.World.Attach(holder);
+
+    rig.Use(0);
+
+    Assert.Equal(
+      ["game:metalbit-iron", "game:metalbit-copper"],
+      rig.World.Spawns.Select(s => s.Item1.Collectible.Code.ToString())
+    );
+  }
+
+  // Fails when TryChisel calls ChiselOut: one of the holder's two drops is lost.
+  [Fact]
+  public void Chisel_GivesBothDropsOfAHolderOfTwo()
+  {
+    var rig = new Rig();
+    var holder = new TwoDropHolder();
+    rig.World.Place(rig.At(0), BarNode.Make(92, BlockFacing.EAST), holder);
+    rig.World.Attach(holder);
+    rig.Player.Hold(
+      new ItemStack(
+        new Item
+        {
+          Code = new AssetLocation("game:chisel-iron"),
+          Tool = EnumTool.Chisel,
+        }
+      )
+    );
+    rig.Player.HoldOffHand(
+      new ItemStack(
+        new Item
+        {
+          Code = new AssetLocation("game:hammer-iron"),
+          Tool = EnumTool.Hammer,
+          StorageFlags = EnumItemStorageFlags.General | EnumItemStorageFlags.Offhand,
+        }
+      )
+    );
+
+    ChiselOutcome outcome = MoltenChisel.TryChisel(
+      rig.World.World,
+      rig.Player.Player,
+      rig.At(0),
+      holder,
+      new AssetLocation("game:sounds/block/chisel"),
+      damageChisel: false
+    );
+
+    Assert.Equal(ChiselOutcome.Chiseled, outcome);
+    var got = rig
+      .Player.Hotbar.Select(sl => sl.Itemstack)
+      .Concat(rig.World.Spawns.Select(s => (ItemStack?)s.Item1))
+      .Where(st => st?.Collectible.Code.Path.StartsWith("metalbit") == true)
+      .Select(st => st!.Collectible.Code.ToString())
+      .Order();
+    Assert.Equal(["game:metalbit-copper", "game:metalbit-iron"], got);
   }
 
   // Fails when a holder that is no IMoltenCell walks like one: its neighbour (a set canal cell) clears too.
