@@ -393,11 +393,15 @@ public class ExRightClickConstruction {
     return tools.Count == 0 ? pattern : new ItemStack(tools[0]).GetName();
   }
 
+  // An ingredient not yet resolved has no match type, so its code decides.
+  internal static bool IsPattern(ExConstructionIngredient ing) =>
+    ing.MatchesByPattern || ing.Code.Path.Contains('*');
+
   internal static string IngredientName(
     IWorldAccessor world,
     ExConstructionIngredient ing
   ) {
-    if (!ing.MatchesByPattern)
+    if (!IsPattern(ing))
       return ing.ResolvedItemStack.GetName();
     if (ing.Name != null)
       return Lang.Get(ing.Name);
@@ -447,7 +451,7 @@ public class ExRightClickConstruction {
       ExConstructionIngredient ing = required.Clone();
       foreach (var wc in StoredWildCards)
         ing.FillPlaceHolder(wc.Key, wc.Value);
-      string name = ing.MatchesByPattern
+      string name = IsPattern(ing)
         ? IngredientName(world, ing)
         : ExactName(world, ing);
       dsc.AppendLine(
