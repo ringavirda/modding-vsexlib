@@ -294,7 +294,10 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     if (Api is ICoreClientAPI capi) {
       MarkDirty(true);
       RebuildRenderer(capi);
-      UpdateFeedRenderer();
+      if (FillingShapeRef == _feedShapeRef)
+        UpdateFeedRenderer();
+      else
+        RebuildFeedRenderer(capi);
     }
   }
 
@@ -390,6 +393,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       || src.Solidified
       || src.Sealed
       || src.CellAmount <= 0
+      || src.IsPlatedAt(face.Facing.Opposite)
     )
       return;
 
@@ -565,6 +569,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
           "exlib-sandstation-toohot",
           ExMeasure.Temperature(ExlibValues.SandShakeoutTemperature)
         );
+      case SandStationAction.HandFull:
+        return Refuse(byPlayer, "exlib-sandstation-handfull");
       default:
         return false;
     }
@@ -774,6 +780,44 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   protected internal virtual IReadOnlyList<Cuboidf> FeedSurfacesOf(int face) =>
     face == 0 ? FeedSurfaces : [];
 
+  /// <summary>The boxes of the top-level elements of the filling shape drawn now whose names start with <paramref name="prefix"/>, in voxels of the shape's frame facing north.</summary>
+  /// <param name="prefix">Start of the element names to take.</param>
+  /// <param name="except">Start of element names to leave out of those <paramref name="prefix"/> matches; null leaves none out.</param>
+  /// <returns>One box per element in the shape's order; empty when no filling is drawn, its shape is missing, or no element matches.</returns>
+  protected internal IReadOnlyList<Cuboidf> FillingBoxes(
+    string prefix,
+    string? except = null
+  ) {
+    if (FillingShapeRef is not { } shapeRef)
+      return [];
+    var loc = new AssetLocation(shapeRef);
+    if (
+      ExMeshCache.LoadShape(
+        Api,
+        new AssetLocation(loc.Domain, "shapes/" + loc.Path + ".json")
+      )
+      is not { Elements: { } elements }
+    )
+      return [];
+    return
+    [
+      .. elements
+        .Where(e =>
+          e.Name is { } name
+          && name.StartsWith(prefix)
+          && (except is null || !name.StartsWith(except))
+        )
+        .Select(e => new Cuboidf(
+          (float)e.From[0],
+          (float)e.From[1],
+          (float)e.From[2],
+          (float)e.To[0],
+          (float)e.To[1],
+          (float)e.To[2]
+        )),
+    ];
+  }
+
   private bool RunnerBoxDrawn(int face) =>
     RunnerBoxPrefix(face) is null || (_joinedFaces & (1 << face)) != 0;
 
@@ -828,8 +872,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     _feedRenderers.Clear();
   }
 
+  private string? _feedShapeRef;
+
   private void RebuildFeedRenderer(ICoreClientAPI capi) {
     DisposeFeedRenderers();
+    _feedShapeRef = FillingShapeRef;
     for (int face = 0; face < Math.Max(1, LaunderFaces.Count); face++)
       foreach (Cuboidf surface in FeedSurfacesOf(face)) {
         MoltenSurfaceRenderer renderer = BuildFeedRenderer(
@@ -869,7 +916,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   private ItemStack? CellMetal() => MetalStack(Cell?.CellMetalType);
 
-  /// <summary>Whether the feed's metal surface is drawn; while the pour fills the pressed pieces by default, and not once they are full.</summary>
+  /// <summary>Whether the pour's metal surface is drawn; while the pour fills the pressed pieces by default, and not once they are full. When it is not, a runner box draws the metal standing in the molten cell across its launder face, at that cell's temperature.</summary>
   protected internal virtual bool FeedShown =>
     SandStationLogic.FeedFilling(Spec, Pressed, Cell?.CellAmount ?? 0);
 
@@ -884,12 +931,20 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     Cell?.CellTemperature ?? 0f;
 
   private void UpdateFeedRenderer() {
-    ItemStack? metal = MetalStack(FeedMetalCode);
-    float fill = FeedFill;
-    float temperature = FeedTemperature;
+    bool pouring = FeedShown;
+    ItemStack? poured = MetalStack(FeedMetalCode);
+    float pouredFill = FeedFill;
+    float pouredTemperature = FeedTemperature;
     foreach (int face in _feedRenderers.Select(f => f.Face).Distinct()) {
       var surfaces = _feedRenderers.Where(f => f.Face == face).ToList();
-      float faceFill = RunnerBoxDrawn(face) ? fill : 0f;
+      IMoltenCell? standing = pouring ? null : StandingAcross(face);
+      float faceFill =
+        !RunnerBoxDrawn(face) ? 0f
+        : standing != null ? 1f
+        : pouredFill;
+      ItemStack? metal =
+        standing != null ? MetalStack(standing.CellMetalType) : poured;
+      float temperature = standing?.CellTemperature ?? pouredTemperature;
       for (int k = 0; k < surfaces.Count; k++)
         ShowFeed(
           surfaces[k].Surface,
@@ -899,6 +954,21 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         );
     }
   }
+
+  private IMoltenCell? StandingAcross(int face) =>
+    face < LaunderFaces.Count
+    && this.BlockEntityAt<BlockEntity>(
+      Pos.AddCopy(
+          LaunderFaces[face].Offset.X,
+          LaunderFaces[face].Offset.Y,
+          LaunderFaces[face].Offset.Z
+        )
+        .Add(LaunderFaces[face].Facing)
+    )
+      is IMoltenCell { CellAmount: > 0 } across
+    && !across.IsPlatedAt(LaunderFaces[face].Facing.Opposite)
+      ? across
+      : null;
 
   /// <summary>Draws the feed's metal surface while <paramref name="shown"/> and hides it otherwise.</summary>
   internal static void ShowFeed(
