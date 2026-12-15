@@ -1254,3 +1254,6 @@ ExpandedLib.Industry.Machining.MachineProgressReader.MachineProgressReader(Expan
 ExpandedLib.Industry.Machining.MachineProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
 static ExpandedLib.Industry.MechanicalPower.MpRun.SaveRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host, float ownInertia) -> bool
 static ExpandedLib.Industry.MechanicalPower.MpRun.TryRestoreRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host) -> bool
+ExpandedLib.Industry.Molten.IMoltenCell.Pushed.get -> bool
+static ExpandedLib.Industry.Molten.MoltenMetal.Displaces(string! pusher, string! pushed) -> bool
+static ExpandedLib.Industry.Molten.MoltenMetal.IsSlag(string! metalType) -> bool

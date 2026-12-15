@@ -54,6 +54,11 @@ public interface IMoltenCell {
   /// connection's rate (exdocs exlib/design/mechanics/molten-network.md, section 3).</summary>
   int Fall => 0;
 
+  /// <summary>True while this cell has been offered metal it refused because it holds the other
+  /// material of a slag and metal pair; the network then hands this cell's whole charge on as if
+  /// slag or metal were arriving from upstream. False by default.</summary>
+  bool Pushed => false;
+
   /// <summary>Whether a plate closes this cell's joint at <paramref name="face"/>, so a station beside it at that face draws nothing from it; false by default.</summary>
   /// <param name="face">The horizontal face of this cell, looking at the station.</param>
   bool IsPlatedAt(BlockFacing face) => false;

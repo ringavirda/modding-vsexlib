@@ -228,6 +228,8 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
     foreach (var c in cells)
       c.Cell.EnsureMetalStack(world);
 
+    var pushed = FindPushed(blockAccessor, cells, distFromStart, distToMold);
+
     int defaultFlow = ExlibValues.MoltenFlowRate;
     var shares = new Dictionary<BlockPos, Dictionary<BlockPos, int>>();
     foreach (var a in cells) {
@@ -237,6 +239,9 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
         || blockAccessor.GetBlock(a.Pos) is not BlockNetworkNode aNode
       )
         continue;
+
+      if (pushed.Contains(a.Pos))
+        PushCharge(blockAccessor, a, distFromStart, distToMold, world);
 
       // ALLFACES, not HORIZONTALS: vertical neighbours also exchange metal; the connector test gates
       // every face at both ends.
@@ -250,6 +255,21 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
           continue;
         var b = (Pos: npos, Cell: bCell);
         if (b.Cell.Sealed || b.Cell.Solidified)
+          continue;
+        // A pushed cell gives only through PushCharge, and takes only from a cell that feeds it.
+        if (
+          pushed.Count > 0
+          && (
+            (
+              pushed.Contains(a.Pos)
+              && !Feeds(blockAccessor, b, a, face.Opposite, distFromStart, distToMold)
+            )
+            || (
+              pushed.Contains(b.Pos)
+              && !Feeds(blockAccessor, a, b, face, distFromStart, distToMold)
+            )
+          )
+        )
           continue;
         var rules = EdgeRules(a.Cell.FlowRules, b.Cell.FlowRules);
         int maxFlow = rules?.FlowRate ?? defaultFlow;
@@ -310,6 +330,171 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
     // Thermal pass: cool / solidify each cell.
     foreach (var c in cells)
       c.Cell.UpdateThermal(world);
+  }
+
+  /// <summary>Whether <paramref name="a"/> feeds <paramref name="b"/> across the joint at
+  /// <paramref name="face"/> of <paramref name="a"/>: both cells neither sealed nor solidified, and
+  /// the metal of <paramref name="a"/> runs on into <paramref name="b"/>. A cell above feeds the one
+  /// below unless the edge is horizontal-only; on a horizontal edge the cell of smaller fall feeds,
+  /// else the cell farther from an open mold when both are drawn toward one at different distances,
+  /// else the cell nearer the source. Equal distances, or no source, feed nothing.</summary>
+  private bool Feeds(
+    IBlockAccessor blockAccessor,
+    (BlockPos Pos, IMoltenCell Cell) a,
+    (BlockPos Pos, IMoltenCell Cell) b,
+    BlockFacing face,
+    Dictionary<BlockPos, int> distFromStart,
+    Dictionary<BlockPos, int> distToMold
+  ) {
+    if (
+      a.Cell.Sealed
+      || a.Cell.Solidified
+      || b.Cell.Sealed
+      || b.Cell.Solidified
+      || blockAccessor.GetBlock(a.Pos) is not BlockNetworkNode aNode
+      || !JointOpen(blockAccessor, a.Pos, aNode, face, b.Pos)
+    )
+      return false;
+    if (face.Axis == EnumAxis.Y)
+      return face == BlockFacing.DOWN
+        && EdgeRules(a.Cell.FlowRules, b.Cell.FlowRules)?.HorizontalOnly
+          != true;
+    if (a.Cell.Fall != b.Cell.Fall)
+      return a.Cell.Fall < b.Cell.Fall;
+    if (
+      distToMold.TryGetValue(a.Pos, out int aToMold)
+      && distToMold.TryGetValue(b.Pos, out int bToMold)
+      && aToMold != bToMold
+    )
+      return aToMold > bToMold;
+    return DistanceOf(distFromStart, a.Pos) < DistanceOf(distFromStart, b.Pos);
+  }
+
+  /// <summary>The positions of the cells to be pushed this tick: those holding liquid metal that a
+  /// feeding neighbour of the other material of a slag and metal pair would give to if the cell stood
+  /// empty, or that report <see cref="IMoltenCell.Pushed"/>. A level edge into a cell that is neither
+  /// a drain fitting nor conveying gives only above <see cref="ExlibValues.MoltenMinFlowAmount"/>.
+  /// Empty without both slag and another metal in the network and without an offer.</summary>
+  private HashSet<BlockPos> FindPushed(
+    IBlockAccessor blockAccessor,
+    List<(BlockPos Pos, IMoltenCell Cell)> cells,
+    Dictionary<BlockPos, int> distFromStart,
+    Dictionary<BlockPos, int> distToMold
+  ) {
+    var pushed = new HashSet<BlockPos>();
+    string slag = MoltenMetal.SlagCode;
+    bool hasSlag = false,
+      hasMetal = false,
+      offered = false;
+    foreach (var c in cells) {
+      if (c.Cell.CellAmount <= 0)
+        continue;
+      if (c.Cell.CellMetalType == slag)
+        hasSlag = true;
+      else
+        hasMetal = true;
+      offered |= c.Cell.Pushed;
+    }
+    if (!offered && !(hasSlag && hasMetal))
+      return pushed;
+
+    foreach (var b in cells) {
+      if (b.Cell.CellAmount <= 0 || b.Cell.Sealed || b.Cell.Solidified)
+        continue;
+      if (b.Cell.Pushed) {
+        pushed.Add(b.Pos);
+        continue;
+      }
+      foreach (var face in BlockFacing.ALLFACES) {
+        BlockPos apos = b.Pos.AddCopy(face);
+        if (
+          !Nodes.Contains(apos)
+          || blockAccessor.GetBlockEntity(apos) is not IMoltenCell aCell
+          || aCell.CellAmount <= 0
+          || !MoltenMetal.Displaces(aCell.CellMetalType, b.Cell.CellMetalType, slag)
+        )
+          continue;
+        var a = (Pos: apos, Cell: aCell);
+        if (!Feeds(blockAccessor, a, b, face.Opposite, distFromStart, distToMold))
+          continue;
+        bool level = face.Axis != EnumAxis.Y && aCell.Fall == b.Cell.Fall;
+        int keep =
+          level
+          && !b.Cell.AcceptsSubMinimumFlow
+          && EdgeRules(aCell.FlowRules, b.Cell.FlowRules)?.Conveys != true
+            ? ExlibValues.MoltenMinFlowAmount
+            : 0;
+        if (aCell.CellAmount > keep) {
+          pushed.Add(b.Pos);
+          break;
+        }
+      }
+    }
+    return pushed;
+  }
+
+  /// <summary>Hands the whole charge of the pushed cell <paramref name="giver"/> on to the
+  /// neighbours it feeds that are empty or hold its metal and have room: evenly, each at most the
+  /// edge's rate and its room, what one cannot take going to the others, odd units to the earlier
+  /// in flow order. What no neighbour takes stays.</summary>
+  private void PushCharge(
+    IBlockAccessor blockAccessor,
+    (BlockPos Pos, IMoltenCell Cell) giver,
+    Dictionary<BlockPos, int> distFromStart,
+    Dictionary<BlockPos, int> distToMold,
+    IWorldAccessor world
+  ) {
+    var arms = new List<(BlockPos Pos, IMoltenCell Cell)>();
+    foreach (var face in BlockFacing.ALLFACES) {
+      BlockPos npos = giver.Pos.AddCopy(face);
+      if (
+        !Nodes.Contains(npos)
+        || blockAccessor.GetBlockEntity(npos) is not IMoltenCell x
+        || x.CellAmount >= x.MaxUnitCapacity
+        || (x.CellAmount > 0 && x.CellMetalType != giver.Cell.CellMetalType)
+      )
+        continue;
+      var arm = (Pos: npos, Cell: x);
+      if (Feeds(blockAccessor, giver, arm, face, distFromStart, distToMold))
+        arms.Add(arm);
+    }
+    if (arms.Count == 0)
+      return;
+    arms.Sort((p, q) => CompareFlowOrder(p, q, distFromStart));
+
+    var demand = new int[arms.Count];
+    for (int i = 0; i < arms.Count; i++) {
+      var x = arms[i].Cell;
+      int maxFlow =
+        EdgeRules(giver.Cell.FlowRules, x.FlowRules)?.FlowRate
+        ?? ExlibValues.MoltenFlowRate;
+      demand[i] = Math.Max(0, Math.Min(x.MaxUnitCapacity - x.CellAmount, maxFlow));
+    }
+    var given = new int[arms.Count];
+    var byDemand = Enumerable
+      .Range(0, arms.Count)
+      .OrderBy(i => demand[i])
+      .ToArray();
+    int total = Math.Min(giver.Cell.CellAmount, demand.Sum());
+    int remaining = total;
+    for (int k = 0; k < byDemand.Length; k++) {
+      int share = remaining / (byDemand.Length - k);
+      if (demand[byDemand[k]] <= share) {
+        given[byDemand[k]] = demand[byDemand[k]];
+        remaining -= given[byDemand[k]];
+        continue;
+      }
+      for (; k < byDemand.Length; k++)
+        given[byDemand[k]] = share;
+    }
+    int left = total - given.Sum();
+    for (int i = 0; i < arms.Count && left > 0; i++) {
+      int more = Math.Min(demand[i] - given[i], left);
+      given[i] += more;
+      left -= more;
+    }
+    for (int i = 0; i < arms.Count; i++)
+      Transfer(giver, arms[i], given[i], world);
   }
 
   /// <summary>The level neighbours <paramref name="giver"/> pushes on to: farther than it from the
