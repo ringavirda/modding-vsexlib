@@ -40,19 +40,20 @@ public class PipeLeakTests {
   public void Two_open_ends_lose_twice_the_gas_of_one() {
     var one = NewWorld(openEnds: 1);
     var two = NewWorld(openEnds: 2);
-    PipeNetwork oneRun = Fill(one, ExlibValues.LitresPerPipe, "Steam");
-    PipeNetwork twoRun = Fill(two, ExlibValues.LitresPerPipe, "Steam");
+    float charged = 4f * ExlibValues.LitresPerPipe;
+    PipeNetwork oneRun = Fill(one, charged, "Steam");
+    PipeNetwork twoRun = Fill(two, charged, "Steam");
 
     one.Tick();
     two.Tick();
 
     Assert.Equal(
-      ExlibValues.LitresPerPipe - ExlibValues.GasLeakRate,
+      charged - 4f * ExlibValues.GasLeakRate,
       oneRun.State!.Volume,
       3
     );
     Assert.Equal(
-      ExlibValues.LitresPerPipe - 2f * ExlibValues.GasLeakRate,
+      charged - 2f * 4f * ExlibValues.GasLeakRate,
       twoRun.State!.Volume,
       3
     );
@@ -60,14 +61,14 @@ public class PipeLeakTests {
 
   // Fails when the gas loss ignores the run's pressure.
   [Fact]
-  public void A_run_at_half_an_atmosphere_loses_half_the_gas() {
+  public void A_run_at_two_atmospheres_loses_twice_the_gas() {
     var w = NewWorld(openEnds: 1);
-    float half = ExlibValues.LitresPerPipe / 2f;
-    PipeNetwork run = Fill(w, half, "Steam");
+    float charged = 2f * ExlibValues.LitresPerPipe;
+    PipeNetwork run = Fill(w, charged, "Steam");
 
     w.Tick();
 
-    Assert.Equal(half - ExlibValues.GasLeakRate / 2f, run.State!.Volume, 3);
+    Assert.Equal(charged - 2f * ExlibValues.GasLeakRate, run.State!.Volume, 3);
   }
 
   // Fails when the gas loss ignores the tick's dt.
@@ -100,11 +101,36 @@ public class PipeLeakTests {
     Assert.Null(run.State);
   }
 
-  // Fails when the floor compares the volume, not the pressure, or stands at 0.02 atm.
+  // Fails when the floor compares the volume, not the pressure, or stands above 1.005 atm abs.
   [Fact]
   public void A_leaking_gas_run_over_the_floor_keeps_its_air() {
     var w = NewWorld(openEnds: 1);
-    PipeNetwork run = Fill(w, 0.3f, "Air");
+    PipeNetwork run = Fill(w, 1.5f * ExlibValues.LitresPerPipe, "Air");
+
+    w.Tick();
+
+    Assert.True(run.State!.Volume > 0f);
+  }
+
+  // Fails when the floor stands at 0.005 atm abs: the run keeps the 0.88 atm it leaked down to.
+  [Theory]
+  [InlineData("Air")]
+  [InlineData("Steam")]
+  public void An_unfed_open_run_leaks_down_to_ambient_and_empties(string medium) {
+    var w = NewWorld(openEnds: 1);
+    PipeNetwork run = Fill(w, 1.2f * ExlibValues.LitresPerPipe, medium);
+
+    w.Tick();
+
+    Assert.Equal(0f, run.State!.Volume);
+  }
+
+  // Fails when the floor ignores a producer that fed the run this tick.
+  [Fact]
+  public void A_fed_open_run_under_ambient_keeps_its_air() {
+    var w = NewWorld(openEnds: 1);
+    PipeNetwork run = Fill(w, 1.2f * ExlibValues.LitresPerPipe, "Air");
+    run.TryProduceGas(1f, 20f, "Air", w.Accessor, maxOutputPressure: 2f);
 
     w.Tick();
 

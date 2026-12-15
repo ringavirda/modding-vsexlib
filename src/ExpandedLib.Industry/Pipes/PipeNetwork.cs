@@ -89,8 +89,9 @@ public class PipeNetwork : BlockNetwork {
   private const float FlowSmoothingAlpha = 0.3f;
   private const float EmptyClearDelaySeconds = 3f;
 
-  // A leaking gas run under this pressure (atm) empties, so its HUD and particles stop.
-  private const float GasLeakFloorAtm = 0.005f;
+  // A leaking gas run no producer fed this tick under this pressure (atm abs) is at ambient and
+  // empties, so its HUD and particles stop.
+  private const float GasLeakFloorAtm = 1.005f;
 
   // In-game day stamp for evaporation; -1 until the first tick, unloaded time is uncharged.
   private double _lastEvapDays = -1;
@@ -479,7 +480,12 @@ public class PipeNetwork : BlockNetwork {
       return;
     }
 
-    int origCount = Math.Max(1, original.Nodes.Count);
+    int origCount = Math.Max(
+      1,
+      origPipe.State.MaxVolume > 0f
+        ? (int)MathF.Round(origPipe.State.MaxVolume / ExlibValues.LitresPerPipe)
+        : original.Nodes.Count
+    );
     float maxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
     bool liquid = origPipe.State.IsLiquid;
     // Fragment volume is proportional to node share, capped at the burst ceiling for gas.
@@ -523,6 +529,7 @@ public class PipeNetwork : BlockNetwork {
     float ventedThrough = _ventedThroughAccum;
     _consumedAccum += ventedThrough;
     float instantFlow = Math.Max(_producedAccum, _consumedAccum);
+    bool fed = _producedAccum > 0f || ventedThrough > 0f;
     _producedAccum = 0f;
     _consumedAccum = 0f;
     _ventedThroughAccum = 0f;
@@ -542,6 +549,7 @@ public class PipeNetwork : BlockNetwork {
     var pass = new TickPass {
       Liquid = state.IsLiquid,
       VentedThrough = ventedThrough,
+      Fed = fed,
     };
 
     RecomputePressureAndFlow(state, pass);
@@ -796,8 +804,9 @@ public class PipeNetwork : BlockNetwork {
         );
         state.Volume -= lost;
         if (
-          PipeNetworkState.ComputeGasPressure(state.Volume, state.MaxVolume)
-          < GasLeakFloorAtm
+          !pass.Fed
+          && PipeNetworkState.ComputeGasPressure(state.Volume, state.MaxVolume)
+            < GasLeakFloorAtm
         ) {
           state.Volume = 0f;
           state.Pressure = 0f;
@@ -916,6 +925,7 @@ public class PipeNetwork : BlockNetwork {
     public int TotalLeaks;
     public int VentCount;
     public float VentedThrough;
+    public bool Fed;
     public float GasLeakFrac;
     public float WaterLeakFrac;
 
