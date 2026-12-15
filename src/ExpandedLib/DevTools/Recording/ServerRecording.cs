@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
+using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -78,7 +79,7 @@ internal sealed class ServerRecording
 
   private readonly ICoreServerAPI api;
   private readonly IServerNetworkChannel channel;
-  private readonly long startMs;
+  private readonly RecordingClock clock;
   private readonly DateTime startUtc = DateTime.UtcNow;
   private readonly RecorderSchematic schematic;
   private readonly ConcurrentQueue<QueuedLog> logs = new();
@@ -134,7 +135,7 @@ internal sealed class ServerRecording
     Id = Guid.NewGuid().ToString("N");
     logsServer = player.HasPrivilege(Privilege.controlserver);
     Origin = Absolute(player.Entity.Pos.AsBlockPos);
-    startMs = api.World.ElapsedMilliseconds;
+    clock = new RecordingClock(api);
     schematic = new RecorderSchematic(api.World, Origin);
     sink = new Sink(this);
     sessions = new RecordingSessions(api, [], sink);
@@ -429,8 +430,8 @@ internal sealed class ServerRecording
     SendFields("damage", fields, Now, timer);
   }
 
-  /// <summary>The time since the recording began, in milliseconds.</summary>
-  public long Now => api.World.ElapsedMilliseconds - startMs;
+  /// <summary>The time since the recording began, in milliseconds, on a clock that a paused game does not stop.</summary>
+  public long Now => clock.Now;
 
   /// <summary>Writes a <c>command</c> entry for a server command the player ran.</summary>
   /// <param name="t">When it was run, as <see cref="Now"/> gave it.</param>
@@ -572,7 +573,7 @@ internal sealed class ServerRecording
       new QueuedLog(
         type,
         Format(message, args),
-        api.World.ElapsedMilliseconds - startMs
+        Now
       )
     );
   }
@@ -661,11 +662,11 @@ internal sealed class ServerRecording
     }
   }
 
-  public void Place(BlockSelection sel)
+  public void Place(BlockSelection sel, Block? held)
   {
     Close();
     var timer = Stopwatch.StartNew();
-    BlockPos pos = sel.Position;
+    BlockPos pos = IMegablockFootprint.Landed(api.World, held, sel.Position);
     Block block = api.World.BlockAccessor.GetBlock(pos);
     JObject step = RecorderSteps.Place(
       Absolute(pos),
@@ -919,7 +920,7 @@ internal sealed class ServerRecording
   }
 
   private JObject Entry(string kind) =>
-    new() { ["kind"] = kind, ["t"] = api.World.ElapsedMilliseconds - startMs };
+    new() { ["kind"] = kind, ["t"] = Now };
 
   private void Send(JObject entry, Stopwatch timer) =>
     Send(entry, timer.Elapsed);
