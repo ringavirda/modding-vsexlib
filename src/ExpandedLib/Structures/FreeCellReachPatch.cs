@@ -100,8 +100,14 @@ internal static class FreeCellReachPatch {
               | BindingFlags.DeclaredOnly
           )
         )
-        .Where(m => !m.IsAbstract && Names.Contains(m.Name) && m.GetParameters().Length >= 2)
-        .Where(m => m.GetParameters()[0].ParameterType == typeof(IWorldAccessor))
+        .Where(m =>
+          !m.IsAbstract
+          && Names.Contains(m.Name)
+          && m.GetParameters().Length >= 2
+        )
+        .Where(m =>
+          m.GetParameters()[0].ParameterType == typeof(IWorldAccessor)
+        )
         .Where(m => m.GetParameters()[1].ParameterType == typeof(BlockPos))
         .Cast<MethodBase>();
 
