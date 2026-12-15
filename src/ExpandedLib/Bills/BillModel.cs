@@ -123,7 +123,17 @@ public interface IBillMelt
 {
   /// <summary>The melt of <paramref name="units"/> of <paramref name="moltenCode"/>, called once
   /// per expansion with every Foundry line's units summed.</summary>
-  BillMeltResult Melt(IWorldAccessor world, string moltenCode, double units);
+  /// <param name="world">The world the bill is read in.</param>
+  /// <param name="moltenCode">The molten code the bill needs.</param>
+  /// <param name="units">The units of every parent's need, summed.</param>
+  /// <param name="pours">The units one craft of each parent edge takes, one entry for each edge that
+  /// names the code; never empty.</param>
+  BillMeltResult Melt(
+    IWorldAccessor world,
+    string moltenCode,
+    double units,
+    IReadOnlyList<double> pours
+  );
 }
 
 /// <summary>One line of an expanded bill.</summary>

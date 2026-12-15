@@ -430,5 +430,93 @@ public class BillReaderTests : IDisposable
     Assert.NotNull(burden);
     Assert.NotNull(stick);
   }
+
+  // Fails when a declared product with no block reads as no route: the text of its source is the
+  // station.
+  [Fact]
+  public void A_declared_product_with_no_block_reads_made_by_its_source_text()
+  {
+    Item burden = Item("t:burden");
+    ExlibChecks.Produces("t", "t:burden", "the floor");
+
+    BillLine line = One(Bill("t:burden", 2), BillLineKind.MadeBy, "t:burden");
+
+    Assert.Equal(("the floor", 2d), (line.Text, line.Count));
+    Assert.NotNull(burden);
+  }
+
+  private static JObject Structure(
+    (string Selector, int Number)[] numbers,
+    params (int Number, int Y)[] cells
+  ) =>
+    new()
+    {
+      ["multiblockStructure"] = new JObject
+      {
+        ["blockNumbers"] = new JObject(
+          numbers.Select(n => new JProperty(n.Selector, n.Number))
+        ),
+        ["offsets"] = new JArray(
+          cells.Select(
+            (c, i) =>
+              new JObject
+              {
+                ["x"] = i,
+                ["y"] = c.Y,
+                ["z"] = 0,
+                ["w"] = c.Number,
+              }
+          )
+        ),
+      },
+    };
+
+  // Fails when the filler a structure places for itself is listed as a cell to build.
+  [Fact]
+  public void A_structures_filler_cells_are_not_listed()
+  {
+    Built(
+      "t:kiln",
+      new JObject(),
+      Structure(
+        [("game:brick-fire", 1), ("exlib:structurefiller", 2)],
+        (1, 0),
+        (2, 1),
+        (2, 2)
+      )
+    );
+
+    IReadOnlyList<BillLine> bill = Bill("t:kiln", 1);
+
+    Assert.Equal(1, One(bill, BillLineKind.Store, "game:brick-fire").Count);
+    Assert.DoesNotContain(bill, l => l.Code == "exlib:structurefiller");
+  }
+
+  // Fails when two structures that name each other both count the cells: the part above the
+  // hearth's own origin is counted by the structure built on it, so the hearth reads no top and the
+  // bill of the hearth meets no cycle.
+  [Fact]
+  public void Two_structures_naming_each_other_count_the_shared_part_once()
+  {
+    Built(
+      "t:hearth",
+      new JObject(),
+      Structure([("t:top", 1), ("game:brick-fire", 2)], (1, 1), (2, 0), (2, 0))
+    );
+    Built(
+      "t:top",
+      new JObject(),
+      Structure([("t:hearth", 1), ("game:brick-fire", 2)], (1, 0), (2, 1))
+    );
+
+    IReadOnlyList<BillLine> hearth = Bill("t:hearth", 1);
+    IReadOnlyList<BillLine> top = Bill("t:top", 1);
+
+    Assert.DoesNotContain(hearth, l => l.Code == "t:top");
+    Assert.DoesNotContain(hearth, l => l.Kind == BillLineKind.NoRoute);
+    Assert.Equal(2, One(hearth, BillLineKind.Store, "game:brick-fire").Count);
+    Assert.Equal(1, One(top, BillLineKind.Work, "t:hearth").Count);
+    Assert.DoesNotContain(top, l => l.Kind == BillLineKind.NoRoute);
+  }
 }
 #endif

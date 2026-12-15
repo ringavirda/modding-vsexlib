@@ -855,6 +855,32 @@ public class HandbookSectionsTests : IDisposable
     Assert.DoesNotContain("t:bench-key", line);
   }
 
+  // Fails when the text of a source that names no block is looked up as a block: the line reads no
+  // station.
+  [Fact]
+  public void A_made_by_line_with_no_block_prints_its_source_text()
+  {
+    Item burden = _world.RegisterItem("t:burden");
+    BillSources.Register(
+      "t:made",
+      new Pour(
+        new BillEdge(
+          "t:burden",
+          1,
+          BillDepartment.Stores,
+          [],
+          [],
+          "the floor",
+          "machine product"
+        )
+      )
+    );
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(burden));
+
+    Assert.Contains(page, l => l.Contains("the floor"));
+  }
+
   private static double IronNeed(IEnumerable<BillLine> bill) =>
     bill.Single(l => l.Kind == BillLineKind.Store && l.Code == Iron).Count;
 

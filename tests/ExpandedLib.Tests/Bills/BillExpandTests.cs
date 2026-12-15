@@ -27,14 +27,17 @@ public class BillExpandTests : IDisposable
   private sealed class FakeMelt : IBillMelt
   {
     public readonly List<double> Asked = [];
+    public readonly List<double[]> Poured = [];
 
     public BillMeltResult Melt(
       IWorldAccessor world,
       string moltenCode,
-      double units
+      double units,
+      IReadOnlyList<double> pours
     )
     {
       Asked.Add(units);
+      Poured.Add([.. pours]);
       return new BillMeltResult(
         [
           new BillLine(
@@ -274,6 +277,45 @@ public class BillExpandTests : IDisposable
     Assert.Equal([250d], melt.Asked);
     Assert.Equal(3, Assert.Single(bill, l => l.Code == "game:coke").Count);
     Assert.Single(bill, l => l.Department == BillDepartment.Cupola);
+  }
+
+  // Fails when the melt is told the summed units in place of each edge's own pour: 100 and 150 read
+  // one pour of 250.
+  [Fact]
+  public void A_melt_is_told_the_pour_of_each_edge_beside_the_sum()
+  {
+    var melt = new FakeMelt();
+    BillSources.RegisterMelt("t:molten", melt);
+
+    Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:c1", 1), Take("t:c2", 1)]),
+      Edge("t:c1", 1, [Take("t:molten", 100)], BillDepartment.Foundry),
+      Edge("t:c2", 1, [Take("t:molten", 150)], BillDepartment.Foundry)
+    );
+
+    Assert.Equal([100d, 150d], Assert.Single(melt.Poured).Order());
+  }
+
+  // Fails when an edge that undoes another is tried first: a block split back into plates, listed
+  // before the plates' smithing, reads the block as made of itself and the plates as no route.
+  [Fact]
+  public void A_reversal_edge_listed_first_does_not_make_its_own_source_no_route()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:block",
+      1,
+      Edge("t:plate", 4, [Take("t:block", 1)]),
+      Edge("t:plate", 1, [Take("game:ingot-iron", 1)]),
+      Edge("t:block", 1, [Take("t:plate", 4)])
+    );
+
+    Assert.DoesNotContain(bill, l => l.Kind == BillLineKind.NoRoute);
+    Assert.Equal(
+      4,
+      Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
+    );
   }
 
   // Fails when a declared product shadows the melt registered for its code: the molten code reads

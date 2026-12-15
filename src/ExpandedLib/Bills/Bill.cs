@@ -75,7 +75,12 @@ public static class Bill
 
     foreach (Node melt in melts)
     {
-      BillMeltResult result = melt.Melt!.Melt(world, melt.Code, melt.Need);
+      BillMeltResult result = melt.Melt!.Melt(
+        world,
+        melt.Code,
+        melt.Need,
+        melt.Pours
+      );
       lines.AddRange(result.Lines);
       foreach (BillInput input in result.Stores)
         Stock(stores, BillLineKind.Store, input.Code, input.Quantity, "");
@@ -183,7 +188,12 @@ public static class Bill
           )
         );
     for (int i = 0; i < node.Children.Count; i++)
-      nodes[node.Children[i].Key].Need += crafts * node.Children[i].Quantity;
+    {
+      Node child = nodes[node.Children[i].Key];
+      child.Need += crafts * node.Children[i].Quantity;
+      if (child.Kind == NodeKind.Melt)
+        child.Pours.Add(node.Children[i].Quantity);
+    }
   }
 
   private static string Visit(
@@ -416,6 +426,7 @@ public static class Bill
     public IBillMelt? Melt;
     public string Text = "";
     public double Need;
+    public List<double> Pours = [];
     public int Parents;
     public List<(string Key, double Quantity)> Children = [];
   }

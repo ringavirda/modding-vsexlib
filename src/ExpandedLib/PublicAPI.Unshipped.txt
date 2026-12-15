@@ -1223,7 +1223,7 @@ ExpandedLib.Bills.BillMeltResult.Stores.get -> System.Collections.Generic.IReadO
 ExpandedLib.Bills.BillMeltResult.Stores.init -> void
 ExpandedLib.Bills.BillMeltResult.BillMeltResult(System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillLine!>! Lines, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Stores) -> void
 ExpandedLib.Bills.IBillMelt
-ExpandedLib.Bills.IBillMelt.Melt(Vintagestory.API.Common.IWorldAccessor! world, string! moltenCode, double units) -> ExpandedLib.Bills.BillMeltResult!
+ExpandedLib.Bills.IBillMelt.Melt(Vintagestory.API.Common.IWorldAccessor! world, string! moltenCode, double units, System.Collections.Generic.IReadOnlyList<double>! pours) -> ExpandedLib.Bills.BillMeltResult!
 ExpandedLib.Bills.BillNote
 ExpandedLib.Bills.BillNote.Key.get -> string!
 ExpandedLib.Bills.BillNote.Key.init -> void
