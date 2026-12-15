@@ -24,6 +24,9 @@ internal sealed class PlayRecorderModSystem : ModSystem
   /// sets it.</summary>
   internal static Func<bool> Allowed { get; set; } = static () => true;
 
+  /// <summary>Where recordings read the garbage collector; replaced in tests.</summary>
+  internal IGcSource GcSource { get; set; } = new RuntimeGcSource();
+
   #region Server
   private ICoreServerAPI? _serverApi;
   private IServerNetworkChannel? _serverChannel;
@@ -67,7 +70,8 @@ internal sealed class PlayRecorderModSystem : ModSystem
         _serverApi!,
         _serverChannel!,
         player,
-        choice
+        choice,
+        GcSource
       );
       recording.Ended += () => Drop(player);
       lock (_recordingsGate)
@@ -480,7 +484,8 @@ internal sealed class PlayRecorderModSystem : ModSystem
       Folder,
       choice,
       withServer ? recordingId : null,
-      withServer ? serverHeader ?? [] : null
+      withServer ? serverHeader ?? [] : null,
+      GcSource
     );
     ClientRecording started = _clientRecording;
     started.Failed += Fail;
