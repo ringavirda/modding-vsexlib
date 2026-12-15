@@ -139,7 +139,7 @@ internal static class MoldFeedRun {
     ];
     var order = new List<int>();
     if (inlets.Length > 0)
-      order.Add(inlets[0]);
+      order.Add(inlets[tap < inlets.Length ? tap : 0]);
     for (int k = 0; k < order.Count; k++) {
       if (feeds[order[k]].Kind == MoldFeedKind.Gate)
         continue;
