@@ -105,6 +105,11 @@ internal static class HandbookBill
     string counted = Counted(line, name);
     string text = line.Kind switch
     {
+      BillLineKind.Work when line.Notes is { Count: > 0 } => Noted(
+        world,
+        line,
+        name
+      ),
       BillLineKind.Work => Work(world, line, counted),
       BillLineKind.Leftover => Lang.Get(ExlibLang.BillLeftover, counted),
       BillLineKind.Any => Lang.Get(ExlibLang.BillAny, counted),
@@ -133,6 +138,27 @@ internal static class HandbookBill
           seconds.ToString("0.#", CultureInfo.InvariantCulture)
         );
     return text;
+  }
+
+  private static string Noted(IWorldAccessor world, BillLine line, string name)
+  {
+    string station =
+      line.Text.Length > 0 ? StationName(world, line.Text) ?? "" : "";
+    return name
+      + string.Concat(
+        line.Notes!.Select(note =>
+          ", "
+          + Lang.Get(
+            note.Key,
+            [
+              .. note.Figures.Select(f =>
+                f.ToString("0.##", CultureInfo.InvariantCulture)
+              ),
+              station,
+            ]
+          )
+        )
+      );
   }
 
   private static string Counted(BillLine line, string name) =>

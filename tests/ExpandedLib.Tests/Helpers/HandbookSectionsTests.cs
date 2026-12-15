@@ -782,6 +782,46 @@ public class HandbookSectionsTests : IDisposable
     Assert.Contains("exlib:bill-hand", page[2]);
   }
 
+  private sealed class Pour(BillEdge edge) : IBillSource
+  {
+    public IEnumerable<BillEdge> Edges(IWorldAccessor world) => [edge];
+  }
+
+  // Fails when a Work line's notes are ignored on the page: it reads its count and station, not the
+  // phrases of the edge for 3 pieces to a pour.
+  [Fact]
+  public void A_work_line_with_notes_reads_them_with_its_station_in_place_of_its_count()
+  {
+    Item cast = _world.RegisterItem("t:cast");
+    _world.RegisterItem("t:flask");
+    BillSources.Register(
+      "t:pour",
+      new Pour(
+        new BillEdge(
+          "t:cast",
+          3,
+          BillDepartment.Foundry,
+          [],
+          [],
+          "t:flask",
+          "pour",
+          Describe: crafts =>
+            [
+              new BillNote("t:pours", [crafts, 3]),
+              new BillNote("t:units", [40]),
+            ]
+        )
+      )
+    );
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(cast));
+
+    string line = Assert.Single(page, l => l.Contains("t:pours"));
+    Assert.Contains("t:pours[1,3,", line);
+    Assert.Contains("t:units[40,", line);
+    Assert.DoesNotContain(Stack, line);
+  }
+
   private static double IronNeed(IEnumerable<BillLine> bill) =>
     bill.Single(l => l.Kind == BillLineKind.Store && l.Code == Iron).Count;
 

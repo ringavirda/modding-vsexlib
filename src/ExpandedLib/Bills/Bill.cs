@@ -147,7 +147,8 @@ public static class Bill
         BillLineKind.Work,
         edge.Output,
         crafts,
-        edge.Station
+        edge.Station,
+        edge.Describe?.Invoke(crafts)
       )
     );
     if (crafts * yield > node.Need)
@@ -211,6 +212,15 @@ public static class Bill
       return code;
     }
     BillEdge? edge = snapshot.ByOutput.GetValueOrDefault(code)?[0];
+    if (
+      edge is { Department: BillDepartment.Stores }
+      && BillSources.MeltOf(code) is { } declared
+    )
+    {
+      node.Melt = declared;
+      node.Kind = NodeKind.Melt;
+      return code;
+    }
     if (edge is { Department: BillDepartment.Stores })
     {
       node.Kind = NodeKind.MadeBy;
