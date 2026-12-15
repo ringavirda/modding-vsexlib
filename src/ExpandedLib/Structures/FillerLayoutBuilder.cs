@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Definitions;
 using Vintagestory.API.MathTools;
 
@@ -10,7 +11,8 @@ internal readonly record struct FillerGlyph(
   IReadOnlyList<FillerBehaviorSpec>? Hosted = null,
   IReadOnlyList<Cuboidf>? Boxes = null,
   string? PortFace = null,
-  string? PortNetwork = null
+  string? PortNetwork = null,
+  string? AttachFaces = null
 );
 
 /// <summary>Authors a mega-block <c>fillerOffsets</c> footprint from ASCII diagrams, drawn as layers, slices or faces.</summary>
@@ -46,6 +48,21 @@ public sealed class FillerLayoutBuilder {
   /// overriding the default <c>'+'</c> mapping.</summary>
   public FillerLayoutBuilder Attach(char symbol) {
     _legend.Map(symbol, new FillerGlyph(AllowAttach: true));
+    return this;
+  }
+
+  /// <summary>Registers a character as a filler other blocks may attach to on <paramref name="faces"/> only.
+  /// The letters are in the north frame; an empty array means no face attaches.</summary>
+  /// <param name="symbol">The legend character.</param>
+  /// <param name="faces">The faces of the cell that take an attached block.</param>
+  public FillerLayoutBuilder AttachOn(char symbol, params BlockFacing[] faces) {
+    _legend.Map(
+      symbol,
+      new FillerGlyph(
+        AllowAttach: false,
+        AttachFaces: string.Concat(faces.Select(f => f.Code[0]))
+      )
+    );
     return this;
   }
 
@@ -140,7 +157,9 @@ public sealed class FillerLayoutBuilder {
           glyph.Boxes,
           glyph.PortFace,
           glyph.PortNetwork
-        )
+        ) {
+          AttachFaces = glyph.AttachFaces,
+        }
       );
     }
     StructureFootprint.Validate(cells);

@@ -15,7 +15,7 @@ namespace ExpandedLib.Tests;
 /// <summary>Pins the <c>tree</c> and <c>networks</c> entries: an Expanded block entity's tree is sampled once in ten
 /// passes and written by path on change, and a network in the box is sampled on the tenth pass and written on its
 /// first reading, past a threshold, and when it is gone. Fails when the sampler reads a block entity of another
-/// domain, every pass or never, writes an unchanged tree, loses the old or new side of a path, or when a network row
+/// domain, every pass or never, writes an unchanged tree, leaves an action's own change out of its entry, loses the old or new side of a path, or when a network row
 /// is written on every sample, under the threshold or floor, or for a network outside the box.</summary>
 public sealed class RecorderTreeAndNetworkTests : System.IDisposable
 {
@@ -194,6 +194,22 @@ public sealed class RecorderTreeAndNetworkTests : System.IDisposable
 
     _rig.Pass(10);
 
+    Assert.Empty(Of("tree"));
+  }
+
+  [Fact]
+  public void An_action_at_the_block_entity_names_its_changes()
+  {
+    TreeEntity be = Tree(A, "exlib:wheel");
+    _rig.Begin();
+    be.Notch = 4;
+    _rig.RaisePlaced(A);
+
+    JToken change = Assert.Single(_rig.Last("action")["result"]!["changes"]!);
+    Assert.Equal("notch", (string?)change["path"]);
+    Assert.Equal(0, (int)change["old"]!);
+    Assert.Equal(4, (int)change["new"]!);
+    _rig.Pass(10);
     Assert.Empty(Of("tree"));
   }
 
