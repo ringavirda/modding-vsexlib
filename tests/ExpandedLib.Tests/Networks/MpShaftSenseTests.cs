@@ -180,6 +180,48 @@ public class MpShaftSenseTests {
     }
   }
 
+  // Fails when Read leaves DrawnSense at +1, or takes it from the speed, which is 0 at rest.
+  [Fact]
+  public void The_drawn_sense_reads_at_rest() {
+    var w = NewWorld();
+    var junction = new Junction();
+    junction.Senses[BlockFacing.SOUTH] = -1;
+    using (w) {
+      Put(w, A, new Cell(), "e");
+      Put(w, J, junction, "ws");
+      Put(w, B, new Cell(), "n");
+      Tick(w, A, 2);
+      var run = Run(w, A);
+
+      var before = run.Read(NodeKey.Centre(J));
+      var past = run.Read(NodeKey.Centre(B));
+
+      Assert.Equal(0f, past.SpeedRadS);
+      Assert.Equal(0f, past.DrawnSpeedRadS);
+      Assert.Equal(1, before.DrawnSense);
+      Assert.Equal(-1, past.DrawnSense);
+      Assert.Equal(1, MpRunReading.None.DrawnSense);
+    }
+  }
+
+  // Fails when DrawnAngleRad is AngleRad as solved, or negates it where the run is not reversed.
+  [Fact]
+  public void The_drawn_angle_is_the_angle_a_client_draws() {
+    var (w, _) = Branch();
+    using (w) {
+      Tick(w, A, 6);
+      var run = Run(w, A);
+
+      var before = run.Read(NodeKey.Centre(J));
+      var past = run.Read(NodeKey.Centre(B));
+
+      Assert.True(past.AngleRad > 0d);
+      Assert.Equal(before.AngleRad, before.DrawnAngleRad);
+      Assert.Equal(-past.AngleRad, past.DrawnAngleRad);
+      Assert.Equal(past.DrawnSpeedRadS < 0f, past.DrawnAngleRad < 0d);
+    }
+  }
+
   // Fails when BuildJoints leaves _anchorTopology as it was, so a rebuilt store with the same topology count keeps the old senses.
   [Fact]
   public void The_sense_reverses_with_the_through_end() {
