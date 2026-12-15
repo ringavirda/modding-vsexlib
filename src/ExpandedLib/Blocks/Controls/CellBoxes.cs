@@ -39,8 +39,8 @@ public sealed record DoorLeaf(
 /// </summary>
 /// <param name="Collision">Cell units 0..1 (a principal cell may pass them), north frame. Null is the
 /// full cube; an empty array is no collision.</param>
-/// <param name="Selection">Null selects from the collision boxes and door leaves; an empty array leaves
-/// the cell unselectable.</param>
+/// <param name="Selection">Null selects one box over the collision boxes and shut door leaves, none when there
+/// are neither; an empty array leaves the cell unselectable.</param>
 /// <param name="Controls">Null is none.</param>
 /// <param name="Doors">Null is none.</param>
 public sealed record CellBoxes(
