@@ -372,6 +372,44 @@ public class ClipLawsTests(ITestOutputHelper output)
     );
   }
 
+  // Fails when the rest law is not run: a framed clip whose first frame is a quarter turn off the drawn shape is stopped at that frame and shown unturned.
+  [Fact]
+  [PlantedDefect(typeof(ClipLaws), nameof(ClipLaws.Run))]
+  public void A_framed_clip_whose_first_frame_is_not_the_resting_pose_is_found()
+  {
+    BlockLaws.Result result = Run(Leaf("raiseddoor", "test-door", "raised"));
+
+    Assert.Equal(
+      [
+        "cliptrace:raised open | frame 0 puts 'leaf' degrees Y at 45, the resting pose at 0 | cliptrace:raiseddoor",
+      ],
+      result[ClipLaws.RestName].Findings
+    );
+  }
+
+  // Fails when a known row under the rest law does not accept its finding.
+  [Fact]
+  [PlantedDefect(typeof(ClipLaws), nameof(ClipLaws.Run))]
+  public void A_known_row_names_why_a_first_frame_is_not_the_resting_pose()
+  {
+    string file = Exceptions(
+      """{"known": {"clip rest": {"cliptrace:raised open": "drawn open"}}}"""
+    );
+    try
+    {
+      BlockLaws.Result result = Run(
+        file,
+        Leaf("raiseddoor", "test-door", "raised")
+      );
+
+      Assert.Empty(result[ClipLaws.RestName].Findings);
+    }
+    finally
+    {
+      File.Delete(file);
+    }
+  }
+
   [Fact]
   [PlantedDefect(typeof(ClipLaws), nameof(ClipLaws.Run))]
   public void An_unused_known_row_is_a_finding()

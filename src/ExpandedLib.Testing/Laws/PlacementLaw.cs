@@ -152,9 +152,7 @@ public static class PlacementLaw {
   /// <summary>The cell <paramref name="held"/> stands in after <see cref="PlaceAt"/> aimed at
   /// <paramref name="at"/>: its principal, raised by the block's placing lift.</summary>
   internal static BlockPos Landed(TestWorld world, Block held, BlockPos at) =>
-    held is IMegablockFootprint mega
-      ? at.UpCopy(mega.PlacingLift(world.World, at))
-      : at;
+    IMegablockFootprint.Landed(world.World, held, at);
 
   /// <summary>Places <paramref name="held"/> as <paramref name="player"/> would from
   /// <paramref name="eye"/>, a step from <paramref name="at"/>, aimed at the centre of
