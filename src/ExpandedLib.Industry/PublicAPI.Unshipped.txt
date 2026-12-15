@@ -400,6 +400,8 @@ ExpandedLib.Industry.Machining.MachiningJob.RemovedKg.get -> float
 ExpandedLib.Industry.Machining.MachiningJob.ResolvedMaterial.get -> string?
 ExpandedLib.Industry.Machining.MachiningJob.Step.get -> string!
 ExpandedLib.Industry.Machining.MachiningJob.Step.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Strokes.get -> int?
+ExpandedLib.Industry.Machining.MachiningJob.Strokes.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Wear.get -> int
 ExpandedLib.Industry.Machining.MachiningJob.Wear.init -> void
 ExpandedLib.Industry.Machining.MachiningJobRegistry
@@ -944,6 +946,7 @@ ExpandedLib.Industry.Machining.MachineMount.Equals(ExpandedLib.Industry.Machinin
 override ExpandedLib.Industry.Machining.MachineMount.GetHashCode() -> int
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.StandingNm.get -> float
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Stop() -> void
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.StrokesDone.get -> int
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.TryStart() -> bool
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.Verdict.get -> ExpandedLib.Industry.Machining.MachineCutVerdict
 ExpandedLib.Industry.Machining.BlockEntityMachineTool.InfoLine() -> string?
