@@ -93,4 +93,25 @@ public class HandAssemblyLanguageTests : IDisposable {
           == "uk:game:placefailure-" + HandAssemblyServer.Fixed
     );
   }
+
+  // Fails when the tool's name in a key refusal is worded in the server's language.
+  [Fact]
+  public void A_key_refusal_names_the_tool_in_the_players_language() {
+    var scene = Scene.Standing(["we"]);
+    scene.FixedPipe(new BlockPos(64, 16, 64, 0), "we");
+    scene.Pipe(new BlockPos(65, 16, 64, 0), "we");
+    scene.Player.Hold(new ItemStack(scene.Bolt, 10));
+    scene.Player.ServerPlayer!.LanguageCode.Returns(Locale);
+    scene.Player.HoldOffHand(null);
+
+    AssemblyResult? result = HandAssemblyServer.Key(
+      scene.World.World,
+      scene.Player.Player,
+      new BlockPos(64, 16, 64, 0),
+      BlockFacing.EAST
+    );
+
+    Assert.Equal(HandAssemblyServer.NeedsTool, result!.Code);
+    Assert.Equal("uk:exlib:handassembly-tool-wrench", result.Args[0]);
+  }
 }
