@@ -9,6 +9,7 @@ const ExpandedLib.Industry.Casting.MoldSpec.AttributeKey = "mold" -> string!
 const ExpandedLib.Industry.Casting.MoldSpec.CurrentSchema = 1 -> int
 const ExpandedLib.Industry.Creative.BlockCreativeMpEnergy.Code = "exlib:creativempenergy" -> string!
 const ExpandedLib.Industry.Forming.StockFormSet.CurrentSchema = 1 -> int
+const ExpandedLib.Industry.Helpers.ExParticles.MaxPlumeQuadSize = 0.5f -> float
 const ExpandedLib.Industry.Machining.CuttingMaterialSet.CurrentSchema = 1 -> int
 const ExpandedLib.Industry.Machining.MachineKind.AttributeKey = "machinekind" -> string!
 const ExpandedLib.Industry.Machining.MachineKindSet.CurrentSchema = 1 -> int
