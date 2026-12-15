@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Blocks;
+using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
@@ -435,11 +436,47 @@ public class FillerControlBoxesTests {
       throw new System.NullReferenceException();
     BlockPos pos = scene.Cell(1, 0, 0, saved: [PanelBody]);
 
-    AssertBox(
-      PanelBody,
-      Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos))
+    ExpectBoxFailure(() => {
+      AssertBox(
+        PanelBody,
+        Assert.Single(scene.Filler.GetCollisionBoxes(scene.Accessor, pos))
+      );
+      Assert.NotNull(
+        scene.Filler.GetParticleCollisionBoxes(scene.Accessor, pos)
+      );
+    });
+  }
+
+  // The box guard writes to ExDefinitions.Logger, which other tests leave set; a test that makes it log takes a
+  // logger of its own for the call.
+  private static void ExpectBoxFailure(System.Action act) {
+    ILogger? before = ExDefinitions.Logger;
+    var logger = new RecordingLogger();
+    logger.Expect(EnumLogType.Error, "stand-in boxes answer");
+    ExDefinitions.Logger = logger;
+    try {
+      act();
+    } finally {
+      ExDefinitions.Logger = before;
+    }
+  }
+
+  // Fails when a query that throws reaches the caller (mutant: the catch removed from ControlBoxes.Guarded).
+  [Fact]
+  public void A_guarded_query_that_throws_answers_its_fallback() {
+    Cuboidf[] fallback = [new Cuboidf(0f, 0f, 0f, 1f, 0.5f, 1f)];
+
+    Cuboidf[]? boxes = null;
+    ExpectBoxFailure(() =>
+      boxes = ControlBoxes.Guarded<Cuboidf[]>(
+        null,
+        new BlockPos(1, 2, 3),
+        () => throw new System.ArgumentOutOfRangeException(),
+        fallback
+      )
     );
-    Assert.NotNull(scene.Filler.GetParticleCollisionBoxes(scene.Accessor, pos));
+
+    Assert.Same(fallback, boxes);
   }
 
   // Fails when the first answer is kept, so a later query returns it instead of the entity's current answer.
