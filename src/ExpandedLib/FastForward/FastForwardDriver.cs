@@ -249,7 +249,7 @@ internal sealed class FastForwardDriver {
       Rebuild();
   }
 
-  /// <summary>Rebuilds the groups when the epoch rose, moves each unfrozen group's cursor on by <paramref name="dt"/> machine seconds, at most two, and never past the present, then replays what is left of each group's gap within the call's budget and marks <see cref="FastForwardGroup.Lagging"/> each group whose gap is still more than one machine second.</summary>
+  /// <summary>Rebuilds the groups when the epoch rose, moves the cursor of each group that is not frozen, not <see cref="FastForwardGroup.Lagging"/> and not held by a skipped interval on by <paramref name="dt"/> machine seconds, at most two, and never past the present (a held group's live ticks stood aside, so the replay covers its interval), then replays what is left of each group's gap within the call's budget and marks <see cref="FastForwardGroup.Lagging"/> each group whose gap is still more than one machine second.</summary>
   /// <param name="accessor">The accessor the networks step through.</param>
   /// <param name="dt">Seconds since the previous call.</param>
   internal void Advance(IBlockAccessor accessor, float dt) {
@@ -263,8 +263,9 @@ internal sealed class FastForwardDriver {
     double now = NowHours();
     double share =
       Math.Min(dt, MaxStepSeconds) / GameTime.MachineSecondsPerHour;
+    bool skipped = Skipped();
     foreach (FastForwardGroup group in _groups) {
-      if (group.Frozen)
+      if (group.Frozen || group.Lagging || skipped)
         continue;
       SetCursor(group, Math.Min(group.CursorHours + share, now));
     }

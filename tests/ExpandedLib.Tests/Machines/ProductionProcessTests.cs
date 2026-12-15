@@ -236,9 +236,9 @@ public class ProductionProcessTests {
 
     world.Networks.ListenerTick(world.Accessor, 0.2f);
 
-    Assert.Equal(119, machine.ProductionTicks);
+    Assert.Equal(120, machine.ProductionTicks);
     Assert.Equal(
-      0.8 / GameTime.MachineSecondsPerHour,
+      0.0,
       world.Calendar.TotalHours - ProcessOf(machine).LastTickHours,
       6
     );
