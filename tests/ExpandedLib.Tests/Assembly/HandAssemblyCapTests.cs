@@ -753,9 +753,9 @@ public class HandAssemblyCapTests
     Assert.Null(scene.Record.CapAt(BlockFacing.NORTH));
   }
 
-  // Fails when creative takes the cap and fasteners back.
+  // Fails when creative takes the cap off without giving it, or gives the fasteners with it.
   [Fact]
-  public void Cap_CreativeTakeOffReturnsNothing()
+  public void Cap_CreativeTakeOffReturnsTheCapAndNoFasteners()
   {
     var scene = CapScene.Standing(bolts: 10);
     Assert.Null(scene.Fit(BlockFacing.NORTH));
@@ -764,7 +764,7 @@ public class HandAssemblyCapTests
     Assert.Null(scene.Click(BlockFacing.NORTH));
 
     Assert.Equal(6, scene.Carried(scene.Bolt));
-    Assert.Equal(1, scene.Carried(scene.CastCap));
+    Assert.Equal(2, scene.Carried(scene.CastCap));
     Assert.Null(scene.Record.CapAt(BlockFacing.NORTH));
   }
 

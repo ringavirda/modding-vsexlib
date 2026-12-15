@@ -62,6 +62,11 @@ public class BEBehaviorTurningParts(BlockEntity blockentity)
   /// <returns>0 on the server, before the first packet that names the run, and for a slot with no run.</returns>
   public float AngleRad(byte slot) => (float)Wrap(NodeAngle(slot));
 
+  /// <summary>The angle of the run holding the node at <paramref name="slot"/> as this node turns, in rad, signed and unwrapped: the angle the cell is drawn at, before it is folded for <see cref="AngleRad"/>.</summary>
+  /// <param name="slot">The node's slot in this cell.</param>
+  /// <returns>0 on the server, before the first packet that names the run, and for a slot with no run.</returns>
+  public double NodeAngleRad(byte slot) => NodeAngle(slot);
+
   internal double NodeAngle(byte slot) {
     if (
       Api is not ICoreClientAPI capi
