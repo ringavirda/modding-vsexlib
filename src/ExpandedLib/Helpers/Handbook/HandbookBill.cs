@@ -1,7 +1,9 @@
 #if GAME_GE_1_22
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ExpandedLib.Bills;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -14,6 +16,8 @@ namespace ExpandedLib.Helpers;
 internal static class HandbookBill
 {
   private const int MaxShown = 12;
+
+  private static readonly HashSet<string> Unmatched = new(StringComparer.Ordinal);
 
   /// <summary>The department heading lines and the bill lines of one of
   /// <paramref name="collectible"/>, in <see cref="BillDepartment"/> order. Null for a
@@ -38,7 +42,8 @@ internal static class HandbookBill
     {
       lines.Add([new TextPart(Lang.Get(Heading(department.Key)))]);
       foreach (BillLine line in department)
-        lines.Add([Part(world, line)]);
+        if (Part(world, line) is { } part)
+          lines.Add([part]);
     }
     return new HandbookSection(ExlibLang.HandbookBill, [.. lines]);
   }
@@ -57,18 +62,22 @@ internal static class HandbookBill
       _ => ExlibLang.BillDeptKept,
     };
 
-  private static StackPart Part(IWorldAccessor world, BillLine line)
+  private static StackPart? Part(IWorldAccessor world, BillLine line)
   {
     ItemStack[] stacks = Stacks(world, line.Code);
-    string name = stacks.Length > 0 ? stacks[0].GetName() : line.Code;
+    if (stacks.Length == 0)
+    {
+      LogUnmatched(world, line.Code);
+      return null;
+    }
+    string name = stacks[0].GetName();
     string counted = Counted(line, name);
     string text = line.Kind switch
     {
       BillLineKind.Work => Work(world, line, counted),
       BillLineKind.Leftover => Lang.Get(ExlibLang.BillLeftover, counted),
       BillLineKind.Any => Lang.Get(ExlibLang.BillAny, counted),
-      BillLineKind.MadeBy => $"{counted}, "
-        + Lang.Get(ExlibLang.BillMadeby, StationName(world, line.Text)),
+      BillLineKind.MadeBy => MadeBy(world, line, counted),
       BillLineKind.NoRoute => $"{name}: " + Lang.Get(ExlibLang.BillNoroute),
       _ => counted,
     };
@@ -82,8 +91,8 @@ internal static class HandbookBill
   )
   {
     string text = counted;
-    if (line.Text.Length > 0)
-      text += ", " + StationName(world, line.Text);
+    if (line.Text.Length > 0 && StationName(world, line.Text) is { } station)
+      text += ", " + station;
     double seconds = Bill.Seconds(world, line.Code);
     if (seconds > 0)
       text +=
@@ -105,32 +114,73 @@ internal static class HandbookBill
         )
         .Trim();
 
-  private static string StationName(IWorldAccessor world, string station)
+  private static string MadeBy(
+    IWorldAccessor world,
+    BillLine line,
+    string counted
+  ) =>
+    StationName(world, line.Text) is { } station
+      ? $"{counted}, " + Lang.Get(ExlibLang.BillMadeby, station)
+      : counted;
+
+  /// <summary>The name of the first block <paramref name="station"/> (a code or a wildcard
+  /// pattern) matches; null, logged once, when it matches none.</summary>
+  private static string? StationName(IWorldAccessor world, string station)
   {
-    CollectibleObject? block = world.GetBlock(new AssetLocation(station));
-    return block == null || block.Code == null
-      ? station
-      : new ItemStack(block).GetName();
+    ItemStack[] stacks = Stacks(world, station);
+    if (stacks.Length > 0)
+      return stacks[0].GetName();
+    LogUnmatched(world, station);
+    return null;
+  }
+
+  private static void LogUnmatched(IWorldAccessor world, string code)
+  {
+    bool first;
+    lock (Unmatched)
+      first = Unmatched.Add(code);
+    if (first)
+      world.Logger.Warning(
+        "Handbook bill: '{0}' matches no collectible; the line leaves it out.",
+        code
+      );
   }
 
   private static ItemStack[] Stacks(IWorldAccessor world, string code)
   {
-    var at = new AssetLocation(code);
-    if (!code.Contains('*'))
+    if (!code.Contains('*') && !code.Contains("@("))
     {
+      var at = new AssetLocation(code);
       CollectibleObject? found =
         (CollectibleObject?)world.GetItem(at) ?? world.GetBlock(at);
       return found == null || found.Code == null ? [] : [new ItemStack(found)];
     }
+    System.Func<AssetLocation, bool> matches = Matcher(code);
     return
     [
       .. world
-        .Collectibles.Where(c =>
-          c?.Code != null && WildcardUtil.Match(at, c.Code)
-        )
+        .Collectibles.Where(c => c?.Code != null && matches(c.Code))
         .Take(MaxShown)
         .Select(c => new ItemStack(c)),
     ];
+  }
+
+  /// <summary>The test a code written as a wildcard (<c>domain:path-*</c>) or as the game's
+  /// regular expression form (<c>domain:@(path-a|path-b)</c>, or <c>@(domain:a|domain:b)</c>
+  /// for the whole code) applies to a collectible's code.</summary>
+  private static System.Func<AssetLocation, bool> Matcher(string code)
+  {
+    int at = code.IndexOf("@(", StringComparison.Ordinal);
+    if (at < 0)
+    {
+      var wildcard = new AssetLocation(code);
+      return c => WildcardUtil.Match(wildcard, c);
+    }
+    var expression = new Regex("^" + code[(at + 1)..] + "$");
+    if (at == 0)
+      return c => expression.IsMatch(c.ToString());
+    string domain = code[..(at - 1)];
+    return c => (domain == "*" || c.Domain == domain) && expression.IsMatch(c.Path);
   }
 }
 #endif
