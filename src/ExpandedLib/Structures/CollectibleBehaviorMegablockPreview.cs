@@ -263,8 +263,8 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
     player.Entity?.Controls.ShiftKey != true
     && BlockStructureFiller.TakesHeld(world, player, selection.Position);
 
-  /// <summary>Whether the aimed cell is the principal or a filler of a standing structure of the held block.
-  /// Such an aim is refused whichever own cell or face is aimed.</summary>
+  /// <summary>Whether the aimed cell is the principal or a filler of a standing structure of the held block's
+  /// type, whatever its turn. Such an aim is refused whichever own cell or face is aimed.</summary>
   private static bool StandingOf(
     IWorldAccessor world,
     Block held,
@@ -280,7 +280,17 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       aimed = accessor.GetBlock(principalPos);
     return aimed is IMegablockFootprint
       && aimed.Code.Domain == held.Code.Domain
-      && aimed.FirstCodePart() == held.FirstCodePart();
+      && TypeOf(aimed) == TypeOf(held);
+  }
+
+  /// <summary>The block's code path without its trailing variant segment, which is the orientation: two blocks
+  /// of one type differ only in the turn.</summary>
+  private static string TypeOf(Block block) {
+    string path = block.Code.Path;
+    int dash = path.LastIndexOf('-');
+    return dash >= 0 && block.Variant.Values.Contains(path[(dash + 1)..])
+      ? path[..dash]
+      : path;
   }
 
   /// <summary>The selection a placement of <paramref name="held"/> is made with: the aimed cell when its block
