@@ -33,6 +33,19 @@ public class GradeLadderLoaderTests {
     Assert.Equal(["test:*-iron"], ladder.Members);
   }
 
+  // Fails when the anchor or a step's toward is not read from the file.
+  [Fact]
+  public void A_ladder_anchor_and_the_steps_toward_are_read() {
+    GradeLadders registry = Load(
+      """{ "code": "iron", "anchor": "meteoriciron", "grades": [ { "grade": 1, "name": "n", "durability": 1, "speed": 1, "attack": 1 }, { "grade": 2, "name": "m", "durability": 1.1, "speed": 1, "attack": 1, "toward": 0.5 } ], "members": [ "a:b" ] }"""
+    );
+
+    GradeLadder ladder = Assert.Single(registry.All);
+    Assert.Equal("meteoriciron", ladder.Anchor);
+    Assert.Equal(0f, ladder.Step(1).Toward);
+    Assert.Equal(0.5f, ladder.Step(2).Toward);
+  }
+
   // Fails when Resolve matches blocks too: a block coded like a member joins the ladder.
   [Fact]
   public void Members_resolve_items_only() {
@@ -127,6 +140,21 @@ public class GradeLadderLoaderTests {
     "members",
     """{ "code": "x", "grades": [ { "grade": 1, "name": "n", "durability": 1, "speed": 1, "attack": 1 } ], "members": [] }""",
     "members"
+  )]
+  [InlineData(
+    "toward range",
+    """{ "code": "x", "anchor": "y", "grades": [ { "grade": 1, "name": "n", "durability": 1, "speed": 1, "attack": 1, "toward": 1.5 } ], "members": [ "a:b" ] }""",
+    "'toward' from 0 to 1"
+  )]
+  [InlineData(
+    "toward without anchor",
+    """{ "code": "x", "grades": [ { "grade": 1, "name": "n", "durability": 1, "speed": 1, "attack": 1, "toward": 0.5 } ], "members": [ "a:b" ] }""",
+    "names no 'anchor'"
+  )]
+  [InlineData(
+    "empty anchor",
+    """{ "code": "x", "anchor": " ", "grades": [ { "grade": 1, "name": "n", "durability": 1, "speed": 1, "attack": 1 } ], "members": [ "a:b" ] }""",
+    "empty 'anchor'"
   )]
   [InlineData("syntax", "not json", "not readable as JSON")]
   // Fails when its guard is removed: each row is rejected by one guard only and leaves the registry empty.
