@@ -708,13 +708,35 @@ public static class ControlBoxes {
     byte
   > Reported = new();
 
-  /// <summary>Logs a box path that threw once per block and position. The box paths run off the main thread (sound
-  /// reverb scan, physics), where an exception ends the client.</summary>
+  /// <summary>Runs a box query and answers <paramref name="fallback"/> in its place when it throws, logging the
+  /// failure once per block and position. Box queries run off the main thread (physics, the sound reverb scan, the
+  /// ray walk), where an exception ends the client, while the main thread changes the state they read.</summary>
+  /// <typeparam name="T">What the query answers.</typeparam>
+  /// <param name="block">The block whose boxes are asked, named in the log line; null names none.</param>
+  /// <param name="pos">The block's position, in the log line and the once-only key.</param>
+  /// <param name="compose">The query; runs on the caller's thread.</param>
+  /// <param name="fallback">The answer when <paramref name="compose"/> throws.</param>
+  /// <returns><paramref name="compose"/>'s answer, or <paramref name="fallback"/> when it threw.</returns>
+  public static T Guarded<T>(
+    Block? block,
+    BlockPos pos,
+    System.Func<T> compose,
+    T fallback
+  ) {
+    try {
+      return compose();
+    } catch (System.Exception error) {
+      Failed(error, block, pos);
+      return fallback;
+    }
+  }
+
+  /// <summary>Logs a box path that threw once per block and position.</summary>
   private static void Failed(System.Exception error, Block? block, BlockPos pos) {
     string code = block?.Code?.ToString() ?? "";
     if (Reported.TryAdd((code, pos.X, pos.Y, pos.Z), 0))
       ExDefinitions.Logger?.Error(
-        "Boxes of {0} at {1} failed, its plain boxes stand in: {2}",
+        "Boxes of {0} at {1} failed, stand-in boxes answer: {2}",
         code,
         pos,
         error
@@ -1059,9 +1081,14 @@ public static class ControlBoxes {
     IBlockAccessor accessor,
     BlockPos pos
   ) {
-    PlacedCell? cell = PlacedFor(block, out _);
-    return cell?.BoxesAt(accessor, pos).ParticleCollision
-      ?? Collision(block, accessor, pos);
+    try {
+      PlacedCell? cell = PlacedFor(block, out _);
+      if (cell?.BoxesAt(accessor, pos).ParticleCollision is { } particles)
+        return particles;
+    } catch (System.Exception error) {
+      Failed(error, block, pos);
+    }
+    return Collision(block, accessor, pos);
   }
 
 #if GAME_GE_1_22

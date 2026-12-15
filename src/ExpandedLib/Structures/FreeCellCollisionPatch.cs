@@ -84,9 +84,7 @@ internal static class FreeCellCollisionPatch
     {
       owner.SetAndCorrectDimension(at.X, at.Y, at.Z);
       Block block = blockAccessor.GetBlock(owner, BlockLayersAccess.MostSolid);
-      foreach (
-        Cuboidf box in block.GetCollisionBoxes(blockAccessor, owner) ?? []
-      )
+      foreach (Cuboidf box in OwnerBoxes(block, blockAccessor, owner))
         if (
           box is ReachBox
           && (
@@ -134,11 +132,25 @@ internal static class FreeCellCollisionPatch
     {
       owner.SetAndCorrectDimension(at.X, at.Y, at.Z);
       Block block = accessor.GetBlock(owner, BlockLayersAccess.MostSolid);
-      foreach (Cuboidf box in block.GetCollisionBoxes(accessor, owner) ?? [])
+      foreach (Cuboidf box in OwnerBoxes(block, accessor, owner))
         if (box is ReachBox)
           tester.CollisionBoxList.Add(box, at.X, at.Y, at.Z, block);
     }
   }
+
+  /// <summary>The collision boxes of the carrying cell at <paramref name="owner"/>; none, logged once, when its
+  /// block throws.</summary>
+  private static Cuboidf[] OwnerBoxes(
+    Block block,
+    IBlockAccessor accessor,
+    BlockPos owner
+  ) =>
+    ControlBoxes.Guarded(
+      block,
+      owner,
+      () => block.GetCollisionBoxes(accessor, owner) ?? [],
+      []
+    );
 
   /// <summary>Each carrying cell outside the inclusive range <paramref name="min"/>..<paramref name="max"/>
   /// (x, internal y, z) that reaches into a cell of it, once.</summary>
