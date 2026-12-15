@@ -1,10 +1,12 @@
 #if GAME_GE_1_22
+using System.ComponentModel;
 using System;
 using Newtonsoft.Json.Linq;
 
 namespace ExpandedLib.DevTools;
 
 /// <summary>Where a session writes its entries. Safe from any thread.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IRecordingSink
 {
   /// <summary>Writes one entry. The sink takes <paramref name="fields"/> over: it puts <c>kind</c> and <c>t</c>
