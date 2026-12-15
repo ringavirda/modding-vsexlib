@@ -49,12 +49,31 @@ public class FireParticlesTests {
       )
     );
 
+  // The forge's stroke from air 1 decays by 0.97 a 50 ms tick until 0.15: 63 ticks of 250 x air^3 sparks.
+  private static float StrokeMean() {
+    double sum = 0;
+    int ticks = 0;
+    for (double air = 1; air > 0.15; air *= 0.97) {
+      sum += 250 * air * air * air;
+      ticks++;
+    }
+    return (float)(sum / ticks);
+  }
+
   // Fails when the air is ignored (mutant: the clamped air held at 1).
   [Fact]
   public void Blown_sparks_follow_the_cube_of_the_air() {
-    Assert.Equal(250f, Sparks(1f).MinQuantity, 3);
-    Assert.Equal(31.25f, Sparks(0.5f).MinQuantity, 3);
+    Assert.Equal(8f, Sparks(0.5f).MinQuantity / Sparks(0.25f).MinQuantity, 3);
     Assert.Equal(0f, Sparks(0.5f).AddQuantity, 3);
+  }
+
+  // Fails when a held air throws the stroke's peak (mutant: the stroke's mean share left out, 250 at full air).
+  [Fact]
+  public void A_held_air_throws_the_mean_of_a_bellows_stroke_not_its_peak() {
+    float full = Sparks(1f).MinQuantity;
+
+    Assert.Equal(StrokeMean(), full, 1);
+    Assert.InRange(full, 40f, 50f);
   }
 
   // Fails when the air is ignored (mutant: the clamped air held at 1).
