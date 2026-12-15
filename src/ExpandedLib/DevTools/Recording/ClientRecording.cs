@@ -99,11 +99,7 @@ internal sealed class ClientRecording : IDisposable
     public void Write(string kind, JObject fields, long started = 0)
     {
       RecordingSessions.CheckWrite(kind, fields);
-      var entry = new JObject
-      {
-        ["kind"] = kind,
-        ["t"] = owner.Now,
-      };
+      var entry = new JObject { ["kind"] = kind, ["t"] = owner.Now };
       foreach (JProperty field in fields.Properties())
         entry[field.Name] = field.Value;
       entry["costMs"] = Math.Round(
@@ -134,6 +130,7 @@ internal sealed class ClientRecording : IDisposable
   private int shotFiles;
   private int tickets;
   private readonly Measure ticks = new();
+  private readonly RecorderStalls stalls;
   private readonly Measure frames = new();
   private readonly FrameRenderer renderer;
   private readonly long listenerId;
@@ -169,10 +166,12 @@ internal sealed class ClientRecording : IDisposable
     string folder,
     string choice,
     string? recordingId,
-    JObject? serverHeader
+    JObject? serverHeader,
+    IGcSource? gc = null
   )
   {
     this.capi = capi;
+    stalls = new RecorderStalls(gc ?? new RuntimeGcSource());
     this.shots = shots;
     this.folder = folder;
     this.serverHeader = serverHeader;
@@ -509,8 +508,16 @@ internal sealed class ClientRecording : IDisposable
   private void OnTick(float dt)
   {
     ticks.Add(dt * 1000.0);
+    JObject? stall = stalls.Take(dt * 1000.0);
     if (!open)
       return;
+    if (stall != null)
+    {
+      var entry = Entry("stall");
+      foreach (JProperty field in stall.Properties())
+        entry[field.Name] = field.Value;
+      Add(entry, Stopwatch.StartNew());
+    }
     try
     {
       using var scope = new WorkScope(this);
@@ -961,8 +968,7 @@ internal sealed class ClientRecording : IDisposable
     }
   }
 
-  private JObject Entry(string kind) =>
-    new() { ["kind"] = kind, ["t"] = Now };
+  private JObject Entry(string kind) => new() { ["kind"] = kind, ["t"] = Now };
 
   private void Add(JObject entry, Stopwatch timer)
   {
