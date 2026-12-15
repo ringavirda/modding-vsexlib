@@ -1,3 +1,5 @@
+using System.Linq;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
@@ -14,9 +16,13 @@ namespace ExpandedLib.Tests;
 /// and the push/drain/soak/thermal contract, melt-point classification, recovery, and the save
 /// round-trip. The fixture melts iron at 1500 C: liquid above 1200, hardened below 450.
 /// </summary>
+[Collection("MetalRegistry")] // MoltenMetal.SlagCode reads the process-wide registry
 public class MoltenCellBehaviorTests {
+  public MoltenCellBehaviorTests() => MetalRegistry.Clear();
+
   private const string Iron = "game:ingot-iron";
   private const string Steel = "game:ingot-steel";
+  private const string Slag = "game:ingot-slag";
   private const float IronMelt = 1500f;
 
   #region Fixture
@@ -26,6 +32,8 @@ public class MoltenCellBehaviorTests {
     world.RegisterItem(Iron, IronMelt);
     world.RegisterItem(Steel, IronMelt);
     world.RegisterItem("game:metalbit-iron");
+    world.RegisterItem(Slag, 720f);
+    world.RegisterItem("game:metalbit-slag");
     return world;
   }
 
@@ -322,7 +330,118 @@ public class MoltenCellBehaviorTests {
 
   #endregion
 
+  #region Slag over metal
+
+  // Fails when SoundAmount follows CellAmount: the iron run in after the slag raises it to 50.
+  [Fact]
+  public void A_cell_remembers_the_iron_standing_when_slag_first_came() {
+    var w = NewWorld();
+    var cell = NewCell(w, "{ \"capacity\": 100 }");
+    cell.RunIn(30, Iron, 1500f, w.World);
+    cell.RunIn(20, Slag, 1400f, w.World);
+    cell.RunIn(20, Iron, 1500f, w.World);
+
+    Assert.Equal(50, cell.CellAmount);
+    Assert.Equal(20, cell.SlagAmount);
+    Assert.Equal(70, cell.HeldAmount);
+    Assert.Equal(30, cell.SoundAmount);
+    Assert.Equal(Slag, cell.SurfaceMetal);
+  }
+
+  // Fails when the sound count is taken from what stood when the slag alone lay there: 40 not 0.
+  [Fact]
+  public void Iron_run_under_slag_alone_leaves_nothing_sound() {
+    var w = NewWorld();
+    var cell = NewCell(w, "{ \"capacity\": 100 }");
+    cell.RunIn(40, Slag, 1400f, w.World);
+    Assert.Equal(0, cell.SoundAmount);
+    cell.RunIn(30, Iron, 1500f, w.World);
+
+    Assert.Equal(Iron, cell.CellMetalType);
+    Assert.Equal(30, cell.CellAmount);
+    Assert.Equal(40, cell.SlagAmount);
+    Assert.Equal(0, cell.SoundAmount);
+  }
+
+  // Fails when PushMetalRaw calls RunIn: the slag lies on the iron.
+  [Fact]
+  public void PushMetalRaw_still_refuses_the_other_material() {
+    var w = NewWorld();
+    var cell = NewCell(w, "{ \"capacity\": 100 }");
+    cell.PushMetalRaw(40, Iron, 1500f, w.World);
+
+    Assert.Equal(0, cell.PushMetalRaw(20, Slag, 1400f, w.World));
+    Assert.Equal(0, cell.SlagAmount);
+    Assert.Equal(40, cell.HeldAmount);
+  }
+
+  // Fails when DrainMetal takes the slag with the iron: 50 drawn at once, or the slag lost.
+  [Fact]
+  public void Draining_gives_the_iron_first_then_the_slag() {
+    var w = NewWorld();
+    var cell = NewCell(w, "{ \"capacity\": 100 }");
+    cell.RunIn(30, Iron, 1500f, w.World);
+    cell.RunIn(20, Slag, 1400f, w.World);
+
+    Assert.Equal(30, cell.DrainMetal(50));
+    Assert.Equal(Slag, cell.CellMetalType);
+    Assert.Equal(20, cell.CellAmount);
+    Assert.Equal(0, cell.SlagAmount);
+    Assert.Equal(20, cell.DrainMetal(50));
+    Assert.True(cell.IsCellEmpty);
+  }
+
+  // Fails when the recovery or the clear leaves the slag out: one drop, or slag left standing.
+  [Fact]
+  public void Recovery_and_clearing_cover_the_slag_too() {
+    var w = NewWorld();
+    var cell = NewCell(w, "{ \"capacity\": 100 }");
+    cell.RunIn(30, Iron, 1500f, w.World);
+    cell.RunIn(20, Slag, 1400f, w.World);
+
+    var drops = cell.GetRecoveryDrops(w.World);
+    Assert.Equal(
+      ["game:metalbit-iron", "game:metalbit-slag"],
+      drops.Select(d => d.Collectible.Code.ToString())
+    );
+    Assert.Equal([6, 4], drops.Select(d => d.StackSize));
+    cell.ClearContents();
+    Assert.Equal(0, cell.SlagAmount);
+    Assert.Equal(0, cell.HeldAmount);
+  }
+
+  #endregion
+
   #region Serialization
+
+  // Fails when the slag keys are not written: the restored cell holds the iron alone.
+  [Fact]
+  public void Slag_and_the_sound_count_round_trip_and_an_old_tree_reads_none() {
+    var w = NewWorld();
+    var cell = NewCell(w, "{ \"capacity\": 100 }");
+    cell.RunIn(30, Iron, 1500f, w.World);
+    cell.RunIn(20, Slag, 1400f, w.World);
+    cell.RunIn(10, Iron, 1500f, w.World);
+
+    var tree = new TreeAttribute();
+    cell.ToTreeAttributes(tree);
+    var restored = NewCell(w, "{ \"capacity\": 100 }");
+    restored.FromTreeAttributes(tree, w.World);
+    Assert.Equal(20, restored.SlagAmount);
+    Assert.Equal(40, restored.CellAmount);
+    Assert.Equal(30, restored.SoundAmount);
+
+    var plain = new TreeAttribute();
+    plain.SetInt("mc_amount", 40);
+    plain.SetString("mc_type", Iron);
+    var old = NewCell(w, "{ \"capacity\": 100 }");
+    old.FromTreeAttributes(plain, w.World);
+    Assert.Equal(0, old.SlagAmount);
+    Assert.Equal(40, old.SoundAmount);
+    var written = new TreeAttribute();
+    old.ToTreeAttributes(written);
+    Assert.False(written.HasAttribute("mc_slag"));
+  }
 
   [Fact]
   public void State_round_trips_through_the_save_tree() {
