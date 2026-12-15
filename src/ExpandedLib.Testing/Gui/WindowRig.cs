@@ -284,7 +284,12 @@ public sealed class WindowRig : IDisposable {
     svc.LanguageCode.Returns("en");
     string Translate(string key, object[] args) =>
       Lookup(key) is { } text
-        ? (args.Length == 0 ? text : string.Format(text, args))
+        ? (
+          args.Length == 0 ? text
+          : text.Contains("{p", StringComparison.Ordinal)
+            ? PluralFormatter.Instance.Apply(text, args)
+          : string.Format(text, args)
+        )
         : key;
     svc.Get(Arg.Any<string>(), Arg.Any<object[]>())
       .Returns(ci => Translate(ci.Arg<string>(), ci.Arg<object[]>()));
@@ -569,6 +574,13 @@ public sealed class WindowRig : IDisposable {
     _frame.MoveTo(x + 1, y + size / 2);
     _frame.ShowText(label);
     _frame.Restore();
+  }
+
+  /// <summary>The game's own formatter, for entries with a <c>{p#:...}</c> plural.</summary>
+  private sealed class PluralFormatter() : TranslationService("en", null!) {
+    public static readonly PluralFormatter Instance = new();
+
+    public string Apply(string text, object[] args) => Format(text, args);
   }
 
   private sealed class ScreenBounds : ElementBounds {
