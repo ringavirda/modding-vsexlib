@@ -1,0 +1,133 @@
+#if GAME_GE_1_22
+using System.Collections.Generic;
+using ExpandedLib.Catalogues;
+using Vintagestory.API.Common;
+
+namespace ExpandedLib.Bills;
+
+/// <summary>The department a line of a bill belongs to, in the order the work happens. Stores and
+/// Kept close the bill.</summary>
+public enum BillDepartment
+{
+  Erecting,
+  Bench,
+  MachineShop,
+  Mill,
+  Smithy,
+  Foundry,
+  Cupola,
+  Stores,
+  Kept,
+}
+
+/// <summary>Whether a craft spends an input or only uses it.</summary>
+public enum BillUse
+{
+  /// <summary>Used up by each craft.</summary>
+  Consumed,
+
+  /// <summary>A pattern, tool, diagram, fixture or machine: listed once whatever the batch.</summary>
+  Kept,
+}
+
+/// <summary>What a line of a bill says.</summary>
+public enum BillLineKind
+{
+  /// <summary>Crafts, pours or jobs of a code made by an edge.</summary>
+  Work,
+
+  /// <summary>A leaf taken from stores.</summary>
+  Store,
+
+  /// <summary>An input used and kept, counted once.</summary>
+  Kept,
+
+  /// <summary>A surplus a batch leaves, or a byproduct it yields.</summary>
+  Leftover,
+
+  /// <summary>A wildcard leaf: any code the pattern matches.</summary>
+  Any,
+
+  /// <summary>A code only a machine's declared product makes.</summary>
+  MadeBy,
+
+  /// <summary>A code no edge makes, or a code met again on its own path.</summary>
+  NoRoute,
+}
+
+/// <summary>One thing an edge takes or yields.</summary>
+/// <param name="Code">A collectible code, possibly a wildcard, or the code of a molten metal.</param>
+/// <param name="Quantity">Items; litres for a liquid; units for a molten code. Above 0, or the
+/// input is skipped.</param>
+/// <param name="Use">Whether a craft spends it.</param>
+/// <param name="Ingredient">The recipe ingredient it was read from, or null.</param>
+public sealed record BillInput(
+  string Code,
+  double Quantity,
+  BillUse Use = BillUse.Consumed,
+  CraftingRecipeIngredient? Ingredient = null
+);
+
+/// <summary>One way to make a code.</summary>
+/// <param name="Output">The code made.</param>
+/// <param name="Yield">What one craft makes; 0 or less reads as 1.</param>
+/// <param name="Department">Where the work is done. An edge in <see cref="BillDepartment.Stores"/>
+/// is a machine's declared product: its code is a leaf reading <see cref="BillLineKind.MadeBy"/>.</param>
+/// <param name="Inputs">What one craft takes.</param>
+/// <param name="Byproducts">What one craft also yields, credited as left-overs.</param>
+/// <param name="Station">The block or machine name the work is done at; for a declared product, the
+/// declaring source's own text.</param>
+/// <param name="Source">The reader's name for the edge, e.g. <c>grid</c>.</param>
+/// <param name="Seconds">Seconds one craft takes at rated speed; 0 when unknown.</param>
+/// <param name="Grid">The grid recipe behind the edge, or null.</param>
+/// <param name="Sequence">The craft sequence of the grid recipe, or null.</param>
+public sealed record BillEdge(
+  string Output,
+  int Yield,
+  BillDepartment Department,
+  IReadOnlyList<BillInput> Inputs,
+  IReadOnlyList<BillInput> Byproducts,
+  string Station,
+  string Source,
+  double Seconds = 0,
+  GridRecipe? Grid = null,
+  CraftSequence? Sequence = null
+);
+
+/// <summary>A reader of one kind of edge.</summary>
+public interface IBillSource
+{
+  /// <summary>Every edge the loaded world offers, quantities as loaded.</summary>
+  IEnumerable<BillEdge> Edges(IWorldAccessor world);
+}
+
+/// <summary>What melting a molten code costs.</summary>
+/// <param name="Lines">The lines of the melt, in the Cupola department or another.</param>
+/// <param name="Stores">The leaves the melt takes from stores, summed into the bill's Stores.</param>
+public sealed record BillMeltResult(
+  IReadOnlyList<BillLine> Lines,
+  IReadOnlyList<BillInput> Stores
+);
+
+/// <summary>Turns the molten units a bill's Foundry asks for into the work that makes them.</summary>
+public interface IBillMelt
+{
+  /// <summary>The melt of <paramref name="units"/> of <paramref name="moltenCode"/>, called once
+  /// per expansion with every Foundry line's units summed.</summary>
+  BillMeltResult Melt(IWorldAccessor world, string moltenCode, double units);
+}
+
+/// <summary>One line of an expanded bill.</summary>
+/// <param name="Department">The department it is listed under.</param>
+/// <param name="Kind">What it says.</param>
+/// <param name="Code">The collectible code, or the pattern of an Any line.</param>
+/// <param name="Count">Crafts for Work; items, litres or units for the rest.</param>
+/// <param name="Text">The station of a Work line, the declaring block of a MadeBy line; else empty.</param>
+public sealed record BillLine(
+  BillDepartment Department,
+  BillLineKind Kind,
+  string Code,
+  double Count,
+  string Text
+);
+#endif
