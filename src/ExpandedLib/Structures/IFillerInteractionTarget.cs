@@ -51,6 +51,24 @@ public interface IFillerInteractionTarget {
     BlockPos clickedCell
   ) => false;
 
+  /// <summary>Asked when a player holding a placeable block clicks a footprint cell on a face its filler does not
+  /// attach, before the click is swallowed. True lets the engine place the held block against that face, for a
+  /// block this principal's structure takes there and no other. False (the default) leaves the face to the
+  /// cell's <c>attachFaces</c>.</summary>
+  /// <param name="world">World the click happens in.</param>
+  /// <param name="held">The block the player holds.</param>
+  /// <param name="principal">Position of this principal.</param>
+  /// <param name="clickedCell">Position of the footprint cell that was clicked.</param>
+  /// <param name="face">The face of the clicked cell the click lands on.</param>
+  /// <returns>True when the held block attaches to that face of the cell.</returns>
+  bool AttachesHeldBlock(
+    IWorldAccessor world,
+    Block held,
+    BlockPos principal,
+    BlockPos clickedCell,
+    BlockFacing face
+  ) => false;
+
   /// <summary>Where and as what the held block stands once this principal takes it at <paramref name="aimed"/>;
   /// the placement preview draws that block there instead of across the aimed face. Asked on the client only
   /// when <see cref="TakesHeldBlock"/> answers true for the aimed cell.</summary>
