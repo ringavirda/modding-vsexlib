@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Checks;
 using Vintagestory.API.Common;
@@ -438,10 +439,32 @@ public static class CraftWalk
   }
 
   private static bool Matches(string pattern, CollectibleObject c) =>
-    WildcardUtil.Match(new AssetLocation(pattern), c.Code);
+    AnyOf(pattern) is { } whole
+      ? whole.IsMatch(c.Code.ToString())
+      : WildcardUtil.Match(new AssetLocation(pattern), c.Code);
 
   private static bool Waits(WalkNeed need, Dictionary<string, int> reached) =>
-    !need.Codes.Any(reached.ContainsKey);
+    AnyOf(need.Label) is { } whole
+      ? !reached.Keys.Any(whole.IsMatch)
+      : !need.Codes.Any(reached.ContainsKey);
+
+  /// <summary>The regex an any-of code (<c>@(game:a|game:b.*)</c>) is over the whole
+  /// <c>domain:path</c> code; null for any other code, and one that matches nothing for an
+  /// any-of whose pattern is not a regex.</summary>
+  internal static Regex? AnyOf(string code)
+  {
+    if (!code.StartsWith("@(", StringComparison.Ordinal))
+      return null;
+    string body = code.EndsWith(')') ? code[2..^1] : code[2..];
+    try
+    {
+      return new Regex($"^(?:{body})$", RegexOptions.CultureInvariant);
+    }
+    catch (ArgumentException)
+    {
+      return new Regex("(?!)");
+    }
+  }
 
   private static bool Ready(WalkEdge edge, Dictionary<string, int> reached) =>
     edge.Needs.All(n => !Waits(n, reached));
