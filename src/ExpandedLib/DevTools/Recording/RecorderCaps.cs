@@ -55,7 +55,7 @@ internal sealed class RecorderCaps
   public Budget Nearby { get; } = new(64, 5000);
 
   /// <summary>Path changes of the <c>tree</c> entries.</summary>
-  public Budget Trees { get; } = new(64, 10000);
+  public Budget Trees { get; } = new(64, 40000);
 
   /// <summary>Rows of the <c>items</c> entries.</summary>
   public Budget Items { get; } = new(64, 5000);
