@@ -51,6 +51,8 @@ public class MoltenBarTests
       bool set = true,
       float temperature = 1000f,
       bool hardened = false,
+      int y = 0,
+      int z = 0,
       params BlockFacing[] faces
     )
     {
@@ -64,7 +66,7 @@ public class MoltenBarTests
       };
       BlockFacing[] open =
         faces.Length > 0 ? faces : [BlockFacing.WEST, BlockFacing.EAST];
-      World.Place(new BlockPos(x, 0, 0), BarNode.Make(++_ids, open), cell);
+      World.Place(new BlockPos(x, y, z), BarNode.Make(++_ids, open), cell);
       World.Attach(cell);
       Cells.Add(cell);
       return cell;
@@ -267,10 +269,26 @@ public class MoltenBarTests
     );
   }
 
-  // Fails when the stretch ignores MoltenBarCells: ten set cells all clear. Struck mid-run, the eight nearest
-  // go, so the two end cells stay.
+  // Fails when the stretch walks on from the joined cells: the neighbour's neighbour clears too. Struck at
+  // the end of a run of ten, two cells go.
   [Fact]
-  public void Bar_StopsAtLimit()
+  public void Bar_EndCellClearsTwo()
+  {
+    var rig = new Rig();
+    for (int x = 0; x < 10; x++)
+      rig.Put(x);
+
+    rig.Use(0);
+
+    Assert.Equal(
+      [0, 0, 12, 12, 12, 12, 12, 12, 12, 12],
+      rig.Cells.Select(c => c.CellAmount)
+    );
+  }
+
+  // Fails when the stretch walks on from the joined cells: the cells two away on either side clear too.
+  [Fact]
+  public void Bar_MiddleCellClearsThree()
   {
     var rig = new Rig();
     for (int x = 0; x < 10; x++)
@@ -279,9 +297,29 @@ public class MoltenBarTests
     rig.Use(4);
 
     Assert.Equal(
-      [12, 0, 0, 0, 0, 0, 0, 0, 0, 12],
+      [12, 12, 12, 0, 0, 0, 12, 12, 12, 12],
       rig.Cells.Select(c => c.CellAmount)
     );
+  }
+
+  // Fails when the stretch ignores MoltenBarCells: the struck junction of a cross clears with all four
+  // arms, five cells.
+  [Fact]
+  public void Bar_CrossClearsThree()
+  {
+    var rig = new Rig();
+    BlockFacing[] all = BlockFacing.HORIZONTALS;
+    BarCell hub = rig.Put(5, y: 0, z: 0, faces: all);
+    rig.Put(4, faces: [BlockFacing.EAST]);
+    rig.Put(6, faces: [BlockFacing.WEST]);
+    rig.Put(5, z: 1, faces: [BlockFacing.NORTH]);
+    rig.Put(5, z: -1, faces: [BlockFacing.SOUTH]);
+
+    rig.Use(5);
+
+    Assert.Equal(0, hub.CellAmount);
+    Assert.Equal(3, rig.Cells.Count(c => c.CellAmount == 0));
+    Assert.Equal(2, rig.Cells.Count(c => c.CellAmount == 12));
   }
 
   // Fails when the stretch drops its metal test: the copper skull and the iron beyond it clear with the run.
@@ -336,7 +374,7 @@ public class MoltenBarTests
     for (int x = 0; x < 3; x++)
       rig.Put(x);
 
-    rig.Use(0);
+    rig.Use(1);
 
     Assert.Equal(Durability - 3, rig.Remaining);
   }
