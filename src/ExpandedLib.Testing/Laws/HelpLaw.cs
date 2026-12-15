@@ -79,7 +79,7 @@ public static partial class HelpLaw
   /// no code, tree, drop or hand and gives the player nothing but an ingame error; and the same
   /// line on a part or a box with no id. A refused empty-hand click that changes nothing exempts a
   /// control, so a control that takes a held item only is not asked for a line. Lines are
-  /// de-duplicated per control, action and face; the rotate line of a network node is not judged. Each line offered, of either button, is also read as text (rows HT1 to HT7: at most 32 visible characters, no comma, "or", digit, bracket, key word, "when", "while" or "if") and as an icon (HI1 to HI3: no tool word where its stacks could show the tool, no stack's name in the words). A line may end in one exempt parenthesis, "(hold)" or "(tool in off hand)", which none of these rows but HI3 read.</remarks>
+  /// de-duplicated per control, action and face; the rotate line of a network node is not judged. Each line offered, of either button, is also read as text (rows HT1 to HT8: at most 32 visible characters, no comma, "or", digit, bracket, key word, "when", "while" or "if", and no requirement word outside the one exempt parenthesis) and as an icon (HI1 to HI3: no tool word where its stacks could show the tool, no stack's name in the words). A line may end in one exempt parenthesis, "(hold)" or "(tool in off hand)", which none of these rows but HI3 read.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and exlib's structure
   /// filler (<see cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are judged.</param>
@@ -180,7 +180,7 @@ public static partial class HelpLaw
     foreach (WorldInteraction line in read.Values)
     {
       string visible = Visible(line.ActionLangCode);
-      foreach (string row in TextRows(visible, tools))
+      foreach (string row in TextFindings(visible, tools))
         findings.Add(
           $"{block.Code} help line \"{line.ActionLangCode}\" reads \"{visible}\" and breaks {row}"
         );
@@ -321,7 +321,7 @@ public static partial class HelpLaw
 
   private static string Body(
     string visible,
-    HashSet<string> tools,
+    IReadOnlySet<string> tools,
     out string? offHandTool
   )
   {
@@ -339,11 +339,16 @@ public static partial class HelpLaw
     return m.Groups["body"].Value;
   }
 
-  /// <summary>The text rows a help line's visible text breaks.</summary>
+  /// <summary>The text rows a help line's visible text breaks: HT1 at most 32 characters, HT2 no
+  /// comma, HT3 no "or", HT4 no digit, HT5 no bracket, HT6 no key word, HT7 no "when", "while" or
+  /// "if", HT8 no requirement word outside brackets.</summary>
   /// <param name="visible">The line's en text with VTML tags removed.</param>
   /// <param name="tools">The lowercased tool words; an off-hand parenthesis names one.</param>
   /// <returns>The ids HT1 to HT8 of the rows broken, none for a clean line.</returns>
-  internal static List<string> TextRows(string visible, HashSet<string> tools)
+  public static List<string> TextFindings(
+    string visible,
+    IReadOnlySet<string> tools
+  )
   {
     string body = Body(visible, tools, out _);
     var rows = new List<string>();
