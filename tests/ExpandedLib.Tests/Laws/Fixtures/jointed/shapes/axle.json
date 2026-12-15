@@ -1,0 +1,32 @@
+{
+  "textureWidth": 16,
+  "textureHeight": 16,
+  "textures": {
+    "all": "block/stone"
+  },
+  "elements": [
+    {
+      "name": "axle",
+      "from": [0, 7, 7],
+      "to": [16, 9, 9],
+      "rotationOrigin": [8, 8, 8],
+      "faces": {},
+      "children": [
+        { "name": "west", "from": [0, 0, 0], "to": [4, 2, 1], "faces": {} },
+        { "name": "east", "from": [12, 0, 0], "to": [16, 2, 1], "faces": {} }
+      ]
+    }
+  ],
+  "animations": [
+    {
+      "name": "open",
+      "code": "open",
+      "quantityFrames": 31,
+      "onAnimationEnd": "Hold",
+      "onActivityStopped": "Stop",
+      "keyframes": [
+        { "frame": 0, "elements": { "axle": { "rotationX": 0, "rotationY": 0, "rotationZ": 0 } } }
+      ]
+    }
+  ]
+}
