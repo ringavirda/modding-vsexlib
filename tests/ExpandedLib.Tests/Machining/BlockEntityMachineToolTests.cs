@@ -780,6 +780,30 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Null(Machine(piece: "").InfoLine());
   }
 
+  // Fails when an empty driven machine names the wrong wants or keeps them once the drive stands (mutants: the tick
+  // skips the empty slot's drive read; WaitsFor ignores the drive, the fitted tool or the feed).
+  [Fact]
+  public void An_empty_machine_on_a_turning_drive_names_what_it_waits_for() {
+    Host bare = Machine(tool: false, piece: "");
+    Host held = Machine(kind: HeldLathe, piece: "");
+    Second();
+
+    Assert.Equal(
+      ["exlib:machine-tool-wait-piece", "exlib:machine-tool-wait-tool"],
+      bare.WaitsFor()
+    );
+    Assert.Equal(
+      ["exlib:machine-tool-wait-piece", "exlib:machine-tool-wait-hold"],
+      held.WaitsFor()
+    );
+    Assert.Contains("machine-tool-info-empty", bare.InfoLine());
+
+    bare.Drive = new MpRunReading(0f, 1000f);
+    Second();
+    Assert.Null(bare.WaitsFor());
+    Assert.Null(bare.InfoLine());
+  }
+
   [Fact]
   public void A_job_with_a_fixture_cuts_only_with_it_in_place() {
     Host host = Machine(FixtureLathe, jobs: Job(fixture: "test:fixture"));
