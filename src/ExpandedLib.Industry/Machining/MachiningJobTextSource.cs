@@ -45,9 +45,11 @@ public sealed class MachiningJobTextSource(
           "exlib:processtext-step-" + job.Step,
           ProcessText.StationKey(machine),
           false,
-          []
+          [],
+          Action: ProcessText.ActionKey("step-" + job.Step, machine)
         );
-      if (job.Hand is { } hand)
+      if (job.Hand is { } hand) {
+        CraftSequence? sequence = craft.Sequence(hand.Machine, hand.Recipe);
         yield return new ProcessEdge(
           job.Input,
           1,
@@ -57,16 +59,21 @@ public sealed class MachiningJobTextSource(
           ExlibLang.ProcesstextCraft,
           ProcessText.StationKey(hand.Machine),
           true,
-          craft.Sequence(hand.Machine, hand.Recipe) is { } sequence
-            ?
+          sequence is null
+            ? []
+            :
             [
               new ProcessDetail(
                 ExlibLang.ProcesstextSteps,
                 sequence.Steps.Length.ToString()
               ),
-            ]
-            : []
+            ],
+          Action: sequence is null
+            ? null
+            : ProcessText.ActionKey("craft", hand.Machine),
+          ActionArgs: sequence is null ? null : [sequence.Steps.Length]
         );
+      }
     }
   }
 }

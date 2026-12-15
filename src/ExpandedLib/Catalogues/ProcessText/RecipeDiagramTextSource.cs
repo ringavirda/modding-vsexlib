@@ -11,6 +11,7 @@ namespace ExpandedLib.Catalogues;
 /// product. A recipe of one kind of ingredient is carved, of several assembled; the diagram is named, and
 /// said to be kept or spent as <see cref="RecipeDiagram.Consumes"/> says.
 /// </summary>
+/// <remarks>A second edge, with no process text, takes the diagram itself to the product for the diagram's tooltip.</remarks>
 public sealed class RecipeDiagramTextSource : IProcessTextSource
 {
   /// <summary>The source's <see cref="Id"/>.</summary>
@@ -52,6 +53,18 @@ public sealed class RecipeDiagramTextSource : IProcessTextSource
             "item:" + diagram
           ),
         ]
+      );
+      yield return new ProcessEdge(
+        diagram,
+        1,
+        product.Code,
+        product.Count,
+        SourceId,
+        "",
+        null,
+        false,
+        [],
+        Action: ExlibLang.ProcesstextActionDiagram
       );
     }
   }

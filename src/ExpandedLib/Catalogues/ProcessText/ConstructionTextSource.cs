@@ -12,6 +12,7 @@ namespace ExpandedLib.Catalogues;
 /// over the stages, to the block, printed as <c>building the &lt;structure&gt;</c> on the material's side.
 /// A wildcard or stored-placeholder requirement is left out.
 /// </summary>
+/// <remarks>An item of another domain than the block's has no action line.</remarks>
 public sealed class ConstructionTextSource : IProcessTextSource {
   /// <summary>The source's <see cref="Id"/>.</summary>
   public const string SourceId = "exlib:construction";
@@ -43,6 +44,7 @@ public sealed class ConstructionTextSource : IProcessTextSource {
         else
           bill[at] = (code, bill[at].Count + need.Quantity);
       }
+    string domain = block.Code.Domain;
     foreach ((string code, int count) in bill)
       yield return new ProcessEdge(
         code,
@@ -54,7 +56,10 @@ public sealed class ConstructionTextSource : IProcessTextSource {
         null,
         false,
         [],
-        ExlibLang.ProcesstextBuilding
+        ExlibLang.ProcesstextBuilding,
+        new AssetLocation(code).Domain == domain
+          ? ExlibLang.ProcesstextActionBuilt
+          : null
       );
   }
 }

@@ -7,8 +7,8 @@ namespace ExpandedLib.Catalogues;
 
 /// <summary>
 /// The process text generator: reads <see cref="ProcessEdge"/>s from registered
-/// <see cref="IProcessTextSource"/>s once per world and prints a collectible's <c>Made from</c> and
-/// <c>Used for</c> lines and a part-worked stack's progress pair.
+/// <see cref="IProcessTextSource"/>s once per world and prints a collectible's action lines, a part-worked
+/// stack's progress lines, and the handbook's <c>Created by</c> and <c>Ingredient for</c> lists.
 /// </summary>
 public sealed class ProcessText {
   /// <summary>The process-wide generator, filled by each mod's <c>Start</c> and built at <c>AssetsFinalize</c>.</summary>
@@ -16,6 +16,33 @@ public sealed class ProcessText {
 
   /// <summary>Routes a line names before it says how many more there are.</summary>
   public const int NamedRoutes = 2;
+
+  /// <summary>Action lines a tooltip prints, the last of them the count of the rest when there are more.</summary>
+  public const int ActionLines = 3;
+
+  /// <summary>Outputs an action line names before it says how many more there are.</summary>
+  public const int NamedOutputs = 2;
+
+  /// <summary>The lang key of an action: <c>exlib:processtext-action-</c>, the verb and the machine key.
+  /// A mod that declares data for a machine supplies the key.</summary>
+  /// <param name="verb">The kind of action, such as <c>job</c>, <c>craft</c> or <c>step-turn</c>.</param>
+  /// <param name="machine">The machine key; a domain prefix is dropped.</param>
+  public static string ActionKey(string verb, string machine) =>
+    "exlib:processtext-action-"
+    + verb
+    + "-"
+    + machine[(machine.IndexOf(':') + 1)..];
+
+  private static readonly string[] RankedSources =
+  [
+    ProcessJobTextSource.SourceId,
+    "exlib:machiningjobs",
+    "exlib:craftsequences",
+    "exlib:recipediagrams",
+  ];
+
+  private const int NoteRank = 90;
+  private const int BuildsRank = 99;
 
   /// <summary>The lang key of a machine's name as a process line says it: <c>exlib:processtext-machine-</c>
   /// and the machine key. A mod that declares data for a machine supplies the key.</summary>
@@ -87,17 +114,21 @@ public sealed class ProcessText {
     return null;
   }
 
-  /// <summary>The lines of <paramref name="stack"/>'s tooltip: the progress pair for a part-worked stack,
-  /// else <c>Made from</c> and <c>Used for</c> where it has routes.</summary>
-  /// <returns>Zero to two translated lines.</returns>
+  /// <summary>The lines of <paramref name="stack"/>'s tooltip: the lines of its progress state when it is
+  /// part worked, else the action lines of what it can be used for.</summary>
+  /// <remarks>Action lines come from the edges that take the stack's collectible in, whose
+  /// <see cref="ProcessEdge.Action"/> is set, that are not <see cref="ProcessEdge.HandbookOnly"/> and whose
+  /// <see cref="ProcessEdge.Takes"/> accepts the stack. Sources not named below come first in registration
+  /// order, then shear jobs, machining jobs, craft sequences, diagram recipes, notes (edges that make
+  /// nothing) and builds. Edges of one action make one line, naming two outputs and counting the rest;
+  /// outputs that print the same name count once. A hand edge beside a machine edge of the same input and
+  /// output adds an <c>Or</c> line after the machine's. Past <see cref="ActionLines"/> lines the third is
+  /// the count of the rest.</remarks>
+  /// <returns>Zero to <see cref="ActionLines"/> translated lines, or the progress lines.</returns>
   public IReadOnlyList<string> Lines(ItemStack stack, ProcessWords words) {
     if (ProgressOf(stack) is { } state)
-      return Progress(stack, state, words);
-    string code = stack.Collectible.Code.ToString();
-    return
-    [
-      .. new[] { MadeFrom(code, words), UsedFor(code, words) }.OfType<string>(),
-    ];
+      return state.Lines ?? Progress(stack, state, words);
+    return Actions(stack, words);
   }
 
   /// <summary>The <c>Made from</c> line of <paramref name="code"/>.</summary>
@@ -144,11 +175,19 @@ public sealed class ProcessText {
   private List<(ProcessEdge Edge, List<ProcessEdge> Hand)> MadeRoutes(
     string code
   ) =>
-    Routes(EdgesFor(code).Where(e => Same(e.Output, code) && e.Into == null));
+    Routes(
+      EdgesFor(code)
+        .Where(e =>
+          e.Process.Length > 0 && Same(e.Output, code) && e.Into == null
+        )
+    );
 
   private List<(ProcessEdge Edge, List<ProcessEdge> Hand)> UsedRoutes(
     string code
-  ) => Routes(EdgesFor(code).Where(e => Same(e.Input, code)));
+  ) =>
+    Routes(
+      EdgesFor(code).Where(e => e.Process.Length > 0 && Same(e.Input, code))
+    );
 
   private System.Func<ProcessEdge, string, string> MadeBody(
     ProcessWords words
@@ -279,6 +318,155 @@ public sealed class ProcessText {
       : words.Say(ExlibLang.ProcesstextCount, [count, name]);
   }
 
+  private List<string> Actions(ItemStack stack, ProcessWords words) {
+    string code = stack.Collectible.Code.ToString();
+    string own = words.StackName(stack);
+    List<ProcessEdge> edges =
+    [
+      .. Edges
+        .Where(e =>
+          e.Action != null
+          && !e.HandbookOnly
+          && Same(e.Input, code)
+          && (e.Takes?.Invoke(stack) ?? true)
+        )
+        .OrderBy(Rank),
+    ];
+    bool Pair(ProcessEdge a, ProcessEdge b) =>
+      Same(a.Input, b.Input) && Same(a.Output, b.Output);
+    var groups =
+      new List<(string Action, List<string> Outputs, List<string> Or)>();
+    foreach (ProcessEdge edge in edges) {
+      if (edge.Hand && edges.Any(m => !m.Hand && Pair(m, edge)))
+        continue;
+      string action = words.Say(edge.Action!, edge.ActionArgs ?? []);
+      int at = groups.FindIndex(g => g.Action == action);
+      if (at < 0) {
+        groups.Add((action, [], []));
+        at = groups.Count - 1;
+      }
+      string output =
+        edge.Output.Length == 0 ? "" : OutputText(words, edge, own);
+      if (output.Length > 0 && !groups[at].Outputs.Contains(output))
+        groups[at].Outputs.Add(output);
+    }
+    foreach (ProcessEdge hand in edges.Where(e => e.Hand)) {
+      ProcessEdge? twin = edges.FirstOrDefault(m => !m.Hand && Pair(m, hand));
+      if (twin == null)
+        continue;
+      string twinAction = words.Say(twin.Action!, twin.ActionArgs ?? []);
+      string or = words.Say(
+        ExlibLang.ProcesstextActionOr,
+        [LowerFirst(words.Say(hand.Action!, hand.ActionArgs ?? []))]
+      );
+      List<string> held = groups.First(g => g.Action == twinAction).Or;
+      if (!held.Contains(or))
+        held.Add(or);
+    }
+    List<string> lines = [];
+    foreach ((string action, List<string> outputs, List<string> or) in groups) {
+      lines.Add(
+        outputs.Count == 0
+          ? action
+          : words.Say(
+            ExlibLang.ProcesstextActionLine,
+            [action, OutputList(words, outputs)]
+          )
+      );
+      lines.AddRange(or);
+    }
+    if (lines.Count <= ActionLines)
+      return lines;
+    return
+    [
+      .. lines.Take(ActionLines - 1),
+      words.Say(
+        ExlibLang.ProcesstextActionMore,
+        [lines.Count - ActionLines + 1]
+      ),
+    ];
+  }
+
+  private static int Rank(ProcessEdge edge) {
+    if (edge.Source == ConstructionTextSource.SourceId)
+      return BuildsRank;
+    if (edge.Output.Length == 0)
+      return NoteRank;
+    int at = Array.IndexOf(RankedSources, edge.Source);
+    return at < 0 ? 0 : at + 1;
+  }
+
+  private string OutputText(ProcessWords words, ProcessEdge edge, string own) {
+    var location = new AssetLocation(edge.Output);
+    string? keyed = words.SayIf?.Invoke(
+      location.Domain + ":itemcount-" + location.Path,
+      [edge.OutputCount]
+    );
+    if (keyed != null)
+      return keyed;
+    string name = ShortName(words.ItemName(edge.Output), own);
+    return edge.OutputCount <= 1
+      ? name
+      : words.Say(ExlibLang.ProcesstextTimes, [edge.OutputCount, name]);
+  }
+
+  private static string OutputList(ProcessWords words, List<string> outputs) =>
+    outputs.Count switch {
+      1 => outputs[0],
+      NamedOutputs => words.Say(
+        ExlibLang.ProcesstextListAnd,
+        [outputs[0], outputs[1]]
+      ),
+      _ => words.Say(
+        ExlibLang.ProcesstextListMore,
+        [outputs[0], outputs[1], outputs.Count - NamedOutputs]
+      ),
+    };
+
+  private string ShortName(string name, string own) {
+    string[] words = name.Split(' ');
+    string[] held = own.Split(' ');
+    static bool Match(string a, string b) =>
+      string.Equals(
+        a.Trim('(', ')', ','),
+        b.Trim('(', ')', ','),
+        StringComparison.OrdinalIgnoreCase
+      );
+    int head = 0;
+    while (
+      head < words.Length - 1
+      && head < held.Length
+      && Match(words[head], held[head])
+    )
+      head++;
+    int tail = 0;
+    while (
+      head + tail < words.Length - 1
+      && tail < held.Length - head
+      && Match(words[^(tail + 1)], held[^(tail + 1)])
+    )
+      tail++;
+    return LowerName(
+      string.Join(' ', words.Skip(head).Take(words.Length - head - tail))
+    );
+  }
+
+  private string LowerName(string name) =>
+    ProperNouns.Contains(name)
+      ? name
+      : string.Join(
+        ' ',
+        name.Split(' ')
+          .Select(w =>
+            w.Length > 1 && char.IsLower(w[1]) && !ProperNouns.Contains(w)
+              ? char.ToLowerInvariant(w[0]) + w[1..]
+              : w
+          )
+      );
+
+  private static string LowerFirst(string text) =>
+    text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
+
   private IReadOnlyList<string> Progress(
     ItemStack stack,
     ProgressState state,
@@ -340,7 +528,7 @@ public sealed class ProcessText {
         if (Same(edge.Input, edge.Output))
           continue;
         string key =
-          $"{edge.Input}|{edge.Output}|{edge.Station}|{edge.Process}|{edge.Into}".ToLowerInvariant();
+          $"{edge.Input}|{edge.Output}|{edge.Station}|{edge.Process}|{edge.Into}|{edge.Action}".ToLowerInvariant();
         if (seen.TryGetValue(key, out int held)) {
           if (edge.Hand && !edges[held].Hand)
             edges[held] = edge;

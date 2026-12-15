@@ -8,6 +8,7 @@ namespace ExpandedLib.Catalogues;
 /// <see cref="ProcessJob.Count"/> of its output, at the machine the job is filed under. The verb is the
 /// lang key <c>exlib:processtext-job-</c> and the machine key, which the mod that declares the jobs supplies.
 /// </summary>
+/// <remarks>The action is <see cref="ProcessText.ActionKey"/> of <c>job</c> and the machine.</remarks>
 /// <param name="jobs">The jobs read; <see cref="ProcessJobRegistry.Shared"/> when null.</param>
 public sealed class ProcessJobTextSource(ProcessJobRegistry? jobs = null)
   : IProcessTextSource {
@@ -31,7 +32,8 @@ public sealed class ProcessJobTextSource(ProcessJobRegistry? jobs = null)
           "exlib:processtext-job-" + machine,
           ProcessText.StationKey(machine),
           false,
-          []
+          [],
+          Action: ProcessText.ActionKey("job", machine)
         );
   }
 }
