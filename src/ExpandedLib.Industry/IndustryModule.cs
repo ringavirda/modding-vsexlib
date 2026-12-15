@@ -1,3 +1,6 @@
+#if GAME_GE_1_22
+using ExpandedLib.Bills;
+#endif
 using ExpandedLib.Catalogues;
 using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
@@ -57,6 +60,9 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
   public void Start(ICoreAPI api) {
     InstallMachineSound();
     RegisterNetworkTypes(api.ModLoader.GetModSystem<BlockNetworkModSystem>());
+#if GAME_GE_1_22
+    BillSources.Register("exlib:machining", new MachiningBillSource());
+#endif
     ProcessText.Shared.Register(new MachiningJobTextSource());
   }
 
