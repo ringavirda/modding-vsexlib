@@ -6,6 +6,7 @@ using ExpandedLib.Checks;
 using ExpandedLib.Definitions;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -97,6 +98,53 @@ public sealed class ObtainabilityCheckTests : IDisposable {
             )
         ).Item("stub:gear").Item("stub:axle").Output(EnumItemClass.Item, "stub:axle"))
     );
+
+  private LoadedStubGame RigRequiring(string code) =>
+    new(
+      Asking(("item", "stub:gear"))
+        .Definition(
+          ExBlockDef
+            .Create("stub", "rig")
+            .EntityBehavior(
+              "ExRightClickConstructable",
+              JObject.Parse(
+                $$"""
+                { "stages": [ { "requireStacks": [
+                  { "type": "item", "code": {{JsonConvert.ToString(code)}} }
+                ] } ] }
+                """
+              )
+            )
+        )
+    );
+
+  // Fails when Makes stops reading an any-of code as a regex over the whole code: one alternative
+  // made is obtainable, none made is reported.
+  [Fact]
+  [PlantedDefect(typeof(ObtainabilityCheck), nameof(ObtainabilityCheck.Run))]
+  public void An_any_of_require_is_made_when_one_alternative_is_made() {
+    string anyOf = Definitions.ConstructionStage.AnyOfCode(
+      "game:ingot-iron",
+      "game:plate-*"
+    );
+    Assert.Empty(
+      Findings(
+        RigRequiring(anyOf)
+          .Item("stub:gear")
+          .Item("game:ingot-iron")
+          .Output(EnumItemClass.Item, "stub:gear")
+      )
+    );
+    Assert.Contains(
+      $"stub:blocktypes/rig.json: {anyOf} (item, ConstructionRequire): nothing makes it",
+      Findings(
+        RigRequiring(anyOf)
+          .Item("stub:gear")
+          .Item("game:ingot-copper")
+          .Output(EnumItemClass.Item, "stub:gear")
+      )
+    );
+  }
 
   // Fails when a source stops counting: a recipe output, a smelted, crushed or ground stack, a
   // kiln firing, another type's drop, a world source, or a wildcard ingredient one made code meets.
