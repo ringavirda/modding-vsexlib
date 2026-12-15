@@ -78,4 +78,60 @@ public class BeltRendererTests {
 
     AssertUnlit(shader);
   }
+
+  // Fails when the drawn strap keeps its first UV offset while the drive angle turns (mutant: Advance does not
+  // write Phase, or Drive's angle is never read).
+  [Fact]
+  public void A_belt_in_a_megablock_scrolls_with_its_shafts_angle() {
+    var (api, _) = GlowLeftOn();
+    var renderer = new BeltRenderer(
+      api,
+      new BlockPos(0, 0, 0),
+      new AssetLocation("game:block/leather/plain")
+    );
+    MeshData mesh = BeltMesh.Build(
+      EnumAxis.X,
+      new BeltAnchor(new Vec3f(4f, 3f, 12f), 2f),
+      new BeltAnchor(new Vec3f(4f, 9f, 12f), 1f)
+    );
+    renderer.SetMesh(mesh);
+    float v0 = mesh.Uv[1];
+    float angle = 0f;
+    renderer.Drive(() => angle, 2f);
+    MeshData? sent = null;
+    api.Render.When(r => r.UpdateMesh(Arg.Any<MeshRef>(), Arg.Any<MeshData>()))
+      .Do(c => sent = c.Arg<MeshData>());
+
+    renderer.OnRenderFrame(0.016f, EnumRenderStage.Opaque);
+    angle = 0.1f;
+    renderer.OnRenderFrame(0.016f, EnumRenderStage.Opaque);
+
+    Assert.Equal(0.2f, renderer.Phase, Tolerance);
+    Assert.NotNull(sent);
+    Assert.Equal(v0 - 0.2f, sent!.Uv[1], Tolerance);
+  }
+
+  // Fails when the block's rotation is not applied about the cell centre (mutant: the BlockRotationDeg branch removed).
+  [Fact]
+  public void A_belt_in_a_megablock_turns_with_the_blocks_rotation() {
+    var (api, shader) = GlowLeftOn();
+    var renderer = new BeltRenderer(
+      api,
+      new BlockPos(0, 0, 0),
+      new AssetLocation("game:block/leather/plain")
+    ) {
+      BlockRotationDeg = new Vec3f(0f, 90f, 0f),
+    };
+    renderer.SetMesh(new MeshData(4, 6, false, true, true, true));
+    float[]? model = null;
+    shader.ModelMatrix = Arg.Do<float[]>(m => model = (float[])m.Clone());
+
+    renderer.OnRenderFrame(0.016f, EnumRenderStage.Opaque);
+
+    // The cell's origin corner after a quarter turn about its centre: (0, 0, 0) lands on (0, 0, 1).
+    Assert.NotNull(model);
+    Assert.Equal(0f, model![12], Tolerance);
+    Assert.Equal(0f, model[13], Tolerance);
+    Assert.Equal(1f, model[14], Tolerance);
+  }
 }
