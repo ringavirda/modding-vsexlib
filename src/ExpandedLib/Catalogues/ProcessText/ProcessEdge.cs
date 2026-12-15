@@ -17,6 +17,7 @@ namespace ExpandedLib.Catalogues;
 /// <param name="ActionArgs">Arguments of <paramref name="Action"/>; null for none.</param>
 /// <param name="Takes">Whether a stack of <paramref name="Input"/> can take the action; null for always.</param>
 /// <param name="HandbookOnly">True for an edge the tooltip lines skip and the handbook list keeps.</param>
+/// <param name="FullName">True for an edge whose output prints by its whole name; false drops the words at either end that the input's name shares.</param>
 public sealed record ProcessEdge(
   string Input,
   int InputCount,
@@ -31,5 +32,6 @@ public sealed record ProcessEdge(
   string? Action = null,
   object[]? ActionArgs = null,
   System.Func<ItemStack, bool>? Takes = null,
-  bool HandbookOnly = false
+  bool HandbookOnly = false,
+  bool FullName = false
 );

@@ -409,7 +409,10 @@ public sealed class ProcessText {
   }
 
   private static int Rank(ProcessEdge edge) {
-    if (edge.Source == ConstructionTextSource.SourceId)
+    if (
+      edge.Source == ConstructionTextSource.SourceId
+      || edge.Action == ExlibLang.ProcesstextActionBuilt
+    )
       return BuildsRank;
     if (edge.Output.Length == 0)
       return NoteRank;
@@ -425,7 +428,9 @@ public sealed class ProcessText {
     );
     if (keyed != null)
       return keyed;
-    string name = ShortName(words.ItemName(edge.Output), own);
+    string name = edge.FullName
+      ? LowerName(words.ItemName(edge.Output))
+      : ShortName(words.ItemName(edge.Output), own);
     return edge.OutputCount <= 1
       ? name
       : words.Say(ExlibLang.ProcesstextTimes, [edge.OutputCount, name]);

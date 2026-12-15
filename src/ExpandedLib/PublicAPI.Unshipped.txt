@@ -368,6 +368,8 @@ ExpandedLib.Catalogues.ProcessEdge.Action.get -> string?
 ExpandedLib.Catalogues.ProcessEdge.Action.init -> void
 ExpandedLib.Catalogues.ProcessEdge.ActionArgs.get -> object![]?
 ExpandedLib.Catalogues.ProcessEdge.ActionArgs.init -> void
+ExpandedLib.Catalogues.ProcessEdge.FullName.get -> bool
+ExpandedLib.Catalogues.ProcessEdge.FullName.init -> void
 ExpandedLib.Catalogues.ProcessEdge.Hand.get -> bool
 ExpandedLib.Catalogues.ProcessEdge.Hand.init -> void
 ExpandedLib.Catalogues.ProcessEdge.HandbookOnly.get -> bool
@@ -384,7 +386,7 @@ ExpandedLib.Catalogues.ProcessEdge.OutputCount.get -> int
 ExpandedLib.Catalogues.ProcessEdge.OutputCount.init -> void
 ExpandedLib.Catalogues.ProcessEdge.Process.get -> string!
 ExpandedLib.Catalogues.ProcessEdge.Process.init -> void
-ExpandedLib.Catalogues.ProcessEdge.ProcessEdge(string! Input, int InputCount, string! Output, int OutputCount, string! Source, string! Process, string? Station, bool Hand, ExpandedLib.Catalogues.ProcessDetail![]! Details, string? Into = null, string? Action = null, object![]? ActionArgs = null, System.Func<Vintagestory.API.Common.ItemStack!, bool>? Takes = null, bool HandbookOnly = false) -> void
+ExpandedLib.Catalogues.ProcessEdge.ProcessEdge(string! Input, int InputCount, string! Output, int OutputCount, string! Source, string! Process, string? Station, bool Hand, ExpandedLib.Catalogues.ProcessDetail![]! Details, string? Into = null, string? Action = null, object![]? ActionArgs = null, System.Func<Vintagestory.API.Common.ItemStack!, bool>? Takes = null, bool HandbookOnly = false, bool FullName = false) -> void
 ExpandedLib.Catalogues.ProcessEdge.Source.get -> string!
 ExpandedLib.Catalogues.ProcessEdge.Source.init -> void
 ExpandedLib.Catalogues.ProcessEdge.Station.get -> string?
