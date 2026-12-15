@@ -45,7 +45,12 @@ public sealed record DoorLeaf(
   Cuboidf[] Open,
   Cuboidf[] Opening,
   bool OpenCollides
-);
+) {
+  /// <summary>The id of the door this one is set in, or null for none. While that door is not
+  /// <see cref="ControlState.Shown"/> (shut) these leaves neither select nor collide, whatever this door's
+  /// own state.</summary>
+  public string? Within { get; init; }
+}
 
 /// <summary>
 /// The boxes of one cell as data: collision, selection, controls and doors, read from a
@@ -229,7 +234,9 @@ public sealed record CellBoxes(
           ReadArray(node["open"]),
           ReadArray(node["opening"]),
           node["openCollides"].AsBool(false)
-        )
+        ) {
+          Within = node["within"].AsString(),
+        }
       );
 
     (Cuboidf[] Boxes, StageSpan[] Spans)? particles = row[
@@ -247,7 +254,8 @@ public sealed record CellBoxes(
 
   /// <summary>Writes the box keys into <paramref name="row"/> in the keys <see cref="Read"/> takes: a
   /// single collision box as <c>collisionBox</c>, several or none as <c>collisionBoxes</c>; no key for a
-  /// null collision, selection or particle collision, or an empty controls or doors list. A box that does
+  /// null collision, selection or particle collision, an empty controls or doors list, or a door's null
+  /// <see cref="DoorLeaf.Within"/>. A box that does
   /// not stand at every stage carries <c>stage</c> and <c>until</c>, each only when it is not the default.</summary>
   public void WriteTo(JObject row) {
     if (Collision is { Length: 1 })
@@ -270,12 +278,17 @@ public sealed record CellBoxes(
       );
     if (Doors is { Count: > 0 })
       row["doors"] = new JArray(
-        Doors.Select(d => new JObject {
-          ["control"] = d.Control,
-          ["opening"] = Corners(d.Opening),
-          ["open"] = Corners(d.Open),
-          ["shut"] = Corners(d.Shut),
-          ["openCollides"] = d.OpenCollides,
+        Doors.Select(d => {
+          var door = new JObject {
+            ["control"] = d.Control,
+            ["opening"] = Corners(d.Opening),
+            ["open"] = Corners(d.Open),
+            ["shut"] = Corners(d.Shut),
+            ["openCollides"] = d.OpenCollides,
+          };
+          if (d.Within != null)
+            door["within"] = d.Within;
+          return door;
         })
       );
   }
