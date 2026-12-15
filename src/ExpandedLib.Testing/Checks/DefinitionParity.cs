@@ -88,6 +88,7 @@ public static class DefinitionParity {
           Y: (int)c["y"]!,
           Z: (int)c["z"]!,
           Attach: (bool?)c["allowAttach"] ?? false,
+          Faces: (string?)c["attachFaces"],
           Behaviors: c["behaviors"] is JArray b
             ? Normalize(null, b)
             : new JArray()
@@ -105,6 +106,8 @@ public static class DefinitionParity {
           ["y"] = c.Y,
           ["z"] = c.Z,
           ["allowAttach"] = c.Attach,
+          ["attachFaces"] =
+            c.Faces == null ? null : new string([.. c.Faces.Order()]),
           ["behaviors"] = c.Behaviors,
         }
       );
