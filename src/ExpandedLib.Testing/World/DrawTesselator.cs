@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -66,6 +67,31 @@ internal sealed class DrawTextures : ITexPositionSource
   }
 }
 
+/// <summary>A collectible's texture source in the draw layer: answers like the <see cref="DrawTextures"/> it
+/// wraps, and records a key the collectible does not declare, which the game draws as a white face and logs as a
+/// missing mapping. A collectible declares the keys of its own textures, of the textures of its own shape (the game
+/// adds those to the collectible when it loads) and <c>all</c>; one declaring no textures at all is not checked, as a
+/// fixture that never loaded them.</summary>
+internal sealed class DeclaredTextures(
+  DrawTextures inner,
+  AssetLocation owner,
+  System.Func<string, bool>? declares,
+  List<string> undeclared
+) : ITexPositionSource
+{
+  public Size2i AtlasSize => inner.AtlasSize;
+
+  public TextureAtlasPosition this[string textureCode]
+  {
+    get
+    {
+      if (declares != null && !declares(textureCode))
+        undeclared.Add($"{owner} draws texture key '{textureCode}'");
+      return inner[textureCode];
+    }
+  }
+}
+
 /// <summary>The game's own <see cref="ShapeTesselator"/>, built with no client, behind the
 /// <see cref="ITesselatorAPI"/> a block entity's <c>OnTesselation</c> receives. A call that would
 /// build the game's texture source or voxelize a texture is answered with the draw layer's texture
@@ -94,22 +120,31 @@ internal sealed class DrawTesselator : ITesselatorAPI
 
   internal DrawTextures Textures { get; } = new();
 
+  /// <summary>One line per texture key a draw asked of a collectible that does not declare it.</summary>
+  internal List<string> Undeclared { get; } = [];
+
   internal DrawTextures ItemTextures =>
     _itemTextures ??= Textures.OnItemAtlas();
 
   private DrawTextures? _itemTextures;
 
   public void TesselateBlock(Block block, out MeshData modeldata) =>
-    Composite("block", block.Code, block.Shape, out modeldata, Textures);
+    Composite(
+      "block",
+      block.Code,
+      block.Shape,
+      out modeldata,
+      Declared(block)
+    );
 
   public void TesselateItem(Item item, out MeshData modeldata) =>
-    Composite("item", item.Code, item.Shape, out modeldata, ItemTextures);
+    Composite("item", item.Code, item.Shape, out modeldata, Declared(item));
 
   public void TesselateItem(
     Item item,
     CompositeShape forShape,
     out MeshData modeldata
-  ) => Composite("item", item.Code, forShape, out modeldata, ItemTextures);
+  ) => Composite("item", item.Code, forShape, out modeldata, Declared(item));
 
   public void TesselateItem(
     Item item,
@@ -160,7 +195,7 @@ internal sealed class DrawTesselator : ITesselatorAPI
       "collectible shape",
       shape,
       out modeldata,
-      textureSourceCollectible is Item ? ItemTextures : Textures,
+      Declared(textureSourceCollectible),
       meshRotationDeg,
       0,
       0,
@@ -237,19 +272,19 @@ internal sealed class DrawTesselator : ITesselatorAPI
     Block block,
     int altTextureNumber = 0,
     bool returnNullWhenMissing = false
-  ) => Textures;
+  ) => Declared(block);
 
   [Obsolete("Use GetTextureSource instead")]
   public ITexPositionSource GetTexSource(
     Block block,
     int altTextureNumber = 0,
     bool returnNullWhenMissing = false
-  ) => Textures;
+  ) => Declared(block);
 
   public ITexPositionSource GetTextureSource(
     Item item,
     bool returnNullWhenMissing = false
-  ) => ItemTextures;
+  ) => Declared(item);
 
   public ITexPositionSource GetTextureSource(
     Entity entity,
@@ -257,6 +292,53 @@ internal sealed class DrawTesselator : ITesselatorAPI
     int altTextureNumber = 0,
     bool returnNullWhenMissing = false
   ) => Textures;
+
+  private ITexPositionSource Declared(CollectibleObject collectible)
+  {
+    (IDictionary<string, CompositeTexture>? own, AssetLocation code) = collectible switch
+    {
+      Item item => (item.Textures, item.Code),
+      Block block => (block.Textures, block.Code),
+      _ => (null, collectible.Code),
+    };
+    DrawTextures atlas = collectible is Item ? ItemTextures : Textures;
+    if (own is not { Count: > 0 })
+      return new DeclaredTextures(atlas, code, null, Undeclared);
+    var shapes = new List<AssetLocation>();
+    foreach (
+      CompositeShape? shape in new[]
+      {
+        (collectible as Block)?.Shape ?? (collectible as Item)?.Shape,
+        (collectible as Block)?.ShapeInventory,
+      }
+    )
+      if (shape?.Base != null)
+      {
+        shapes.Add(shape.Base);
+        shapes.AddRange(shape.Overlays?.Select(o => o.Base) ?? []);
+      }
+    return new DeclaredTextures(
+      atlas,
+      code,
+      key =>
+        key == "all"
+        || own.ContainsKey(key)
+        || shapes.Any(s => ShapeDeclares(s, key)),
+      Undeclared
+    );
+  }
+
+  private bool ShapeDeclares(AssetLocation shape, string key)
+  {
+    try
+    {
+      return _shapeOf(shape)?.Textures?.ContainsKey(key) == true;
+    }
+    catch (FileNotFoundException)
+    {
+      return false;
+    }
+  }
 
   private void Composite(
     string type,
