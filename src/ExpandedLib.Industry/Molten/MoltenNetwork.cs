@@ -296,6 +296,15 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
         if (CompareFlowOrder(a, b, distFromStart) >= 0)
           continue;
 
+        if (
+          a.Cell.Fall == b.Cell.Fall
+          && (
+            a.Cell.HoldsBack(face, b.Cell.CellAmount)
+            || b.Cell.HoldsBack(face.Opposite, a.Cell.CellAmount)
+          )
+        )
+          continue;
+
         int? share = null;
         if (DistanceOf(distFromStart, b.Pos) < DistanceOf(distFromStart, a.Pos)) {
           if (

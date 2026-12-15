@@ -59,6 +59,14 @@ public interface IMoltenCell {
   /// slag or metal were arriving from upstream. False by default.</summary>
   bool Pushed => false;
 
+  /// <summary>True while this cell, emptied by a push toward <paramref name="side"/>, stays empty on
+  /// that side: the network moves no metal across a level connection when either cell holds back
+  /// toward the other. A cell ends it once any metal enters it or the neighbour holds more than the
+  /// push left in it. False by default.</summary>
+  /// <param name="side">The horizontal face of this cell, looking at the neighbour.</param>
+  /// <param name="neighbourAmount">Units held by the neighbour at <paramref name="side"/>.</param>
+  bool HoldsBack(BlockFacing side, int neighbourAmount) => false;
+
   /// <summary>Whether a plate closes this cell's joint at <paramref name="face"/>, so a station beside it at that face draws nothing from it; false by default.</summary>
   /// <param name="face">The horizontal face of this cell, looking at the station.</param>
   bool IsPlatedAt(BlockFacing face) => false;
