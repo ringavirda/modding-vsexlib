@@ -86,6 +86,42 @@ public class PipeLeakTests {
     );
   }
 
+  // Fails when the floor clause is deleted: 0.073 L stays.
+  [Fact]
+  public void A_leaking_gas_run_under_the_floor_empties_and_clears() {
+    var w = NewWorld(openEnds: 1);
+    PipeNetwork run = Fill(w, 0.1f, "Air");
+
+    w.Tick();
+    Assert.Equal(0f, run.State!.Volume);
+
+    w.Networks.ServerTick(w.Accessor, 3f);
+    w.Networks.ServerTick(w.Accessor, 1f);
+    Assert.Null(run.State);
+  }
+
+  // Fails when the floor compares the volume, not the pressure, or stands at 0.02 atm.
+  [Fact]
+  public void A_leaking_gas_run_over_the_floor_keeps_its_air() {
+    var w = NewWorld(openEnds: 1);
+    PipeNetwork run = Fill(w, 0.3f, "Air");
+
+    w.Tick();
+
+    Assert.True(run.State!.Volume > 0f);
+  }
+
+  // Fails when the floor clause moves out of the open-end block.
+  [Fact]
+  public void A_closed_gas_run_under_the_floor_keeps_its_air() {
+    var w = NewWorld(openEnds: 0);
+    PipeNetwork run = Fill(w, 0.1f, "Air");
+
+    w.Tick();
+
+    Assert.Equal(0.1f, run.State!.Volume, 4);
+  }
+
   #endregion
 
   #region Water
