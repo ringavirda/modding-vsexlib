@@ -1310,6 +1310,7 @@ public sealed class ExBlockDef : IExDef {
       ) {
         CollisionStages = cell.CollisionStages?.ToArray(),
         SelectionStages = cell.SelectionStages?.ToArray(),
+        Reaches = cell.Reaches,
       }.WriteTo(entry);
       if (cell.AllowAttach)
         entry["allowAttach"] = true;
