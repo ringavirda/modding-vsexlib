@@ -15,7 +15,7 @@ namespace ExpandedLib.Bills;
 internal sealed class GridBillSource : IBillSource
 {
   private const string GameDomain = "game";
-  private const string HandStation = "hand";
+  internal const string HandStation = "hand";
   private const double DefaultIngotVoxels = 42;
 
   public IEnumerable<BillEdge> Edges(IWorldAccessor world)
