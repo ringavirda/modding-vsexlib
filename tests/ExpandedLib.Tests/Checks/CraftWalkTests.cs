@@ -10,6 +10,7 @@ using ExpandedLib.Industry.Machining;
 using ExpandedLib.Machines;
 using ExpandedLib.Testing;
 using ExpandedLib.Tests.Machining;
+using NSubstitute;
 using Vintagestory.API.Common;
 using Xunit;
 using Xunit.Abstractions;
@@ -754,6 +755,37 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
       "walk:a | the sequence of bench draws walk:ghost, which no loaded item or block is",
       Assert.Single(result.Findings)
     );
+  }
+
+  // Fails when a shape no loaded asset is passes the walk (mutant: the check skipped).
+  [Fact]
+  public void Missing_step_shape_is_named()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    StepFields(""", "shape": "walk:item/worked/ghost" """);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Equal(
+      "walk:a | the sequence of bench shapes walk:item/worked/ghost, which no loaded asset is",
+      Assert.Single(result.Findings)
+    );
+  }
+
+  // Fails when a shape that is a loaded asset is reported.
+  [Fact]
+  public void A_step_shape_that_is_loaded_passes()
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    var shape = new AssetLocation("walk:shapes/item/worked/there.json");
+    IAsset asset = Substitute.For<IAsset>();
+    asset.Location.Returns(shape);
+    ((Vintagestory.Common.AssetManager)world.Api.Assets).Add(shape, asset);
+    StepFields(""", "shape": "walk:item/worked/there" """);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.Empty(result.Findings);
   }
 
   // Fails when a chips code that matches no loaded collectible passes the walk.
