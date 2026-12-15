@@ -621,6 +621,12 @@ public sealed partial class SetupScene : IDisposable
     List<ItemStack> supply
   )
   {
+    BlockPos click =
+      SetupConstruction.ClickCell(World.Accessor, pos)
+      ?? throw Fail(
+        where,
+        $"stage {stage} of {Describe(pos)} cannot be paid: no cell of it has a selection box at stage {rcc.CurrentCompletedStage}."
+      );
     ItemStack? tool = null;
     string? drawn = null;
     if (rcc.Stages[stage].Tool is { } pattern)
@@ -655,7 +661,7 @@ public sealed partial class SetupScene : IDisposable
       Draw(where, offDrawn, 1);
     bool answered = ClickStage(
       where,
-      pos,
+      click,
       supply,
       tool,
       offHand,
