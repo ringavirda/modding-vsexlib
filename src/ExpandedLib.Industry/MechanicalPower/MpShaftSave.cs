@@ -4,7 +4,7 @@ using Vintagestory.API.Datastructures;
 namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>The state of one rigid "mpshaft" run as a flywheel saves it.</summary>
-/// <param name="Speed">Reference speed of the run in rad/s, signed.</param>
+/// <param name="Speed">Speed in rad/s, signed: the flywheel node's own in a save, the reference speed of the fastest rigid part in a run's state.</param>
 /// <param name="Inertia">Inertia in kg*m^2 the saving block entity stands for; the weight its speed carries when runs meet again on load.</param>
 internal sealed record MpShaftRunState(float Speed, float Inertia);
 
