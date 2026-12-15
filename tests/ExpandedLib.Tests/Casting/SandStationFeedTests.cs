@@ -75,8 +75,7 @@ public class SandStationFeedTests : IDisposable {
       mould: mould,
       cavityJson: cavity
     );
-    var entry = (JObject)
-      stack.Item.Attributes.Token["mold"]!["stations"]![0]!;
+    var entry = (JObject)stack.Item.Attributes.Token["mold"]!["stations"]![0]!;
     entry["feeds"] = JArray.Parse(feeds);
     if (right != null)
       entry["right"] = right;
@@ -293,24 +292,15 @@ public class SandStationFeedTests : IDisposable {
     scene.Pour(200, 1300f);
     view.Sync();
     Assert.Equal(2, view.Pieces.Length);
-    Assert.All(
-      view.Pieces,
-      p => Assert.Equal(12f, View.HeightOf(p), 0.02f)
-    );
+    Assert.All(view.Pieces, p => Assert.Equal(12f, View.HeightOf(p), 0.02f));
 
     scene.Pour(50, 1300f);
     view.Sync();
-    Assert.All(
-      view.Pieces,
-      p => Assert.Equal(13f, View.HeightOf(p), 0.02f)
-    );
+    Assert.All(view.Pieces, p => Assert.Equal(13f, View.HeightOf(p), 0.02f));
 
     scene.Pour(50, 1300f);
     view.Sync();
-    Assert.All(
-      view.Pieces,
-      p => Assert.Equal(14f, View.HeightOf(p), 0.02f)
-    );
+    Assert.All(view.Pieces, p => Assert.Equal(14f, View.HeightOf(p), 0.02f));
   }
 
   // Fails when a pour fed at the right cell keeps the left filling's count, pieces or cuts, or a loaded station forgets
@@ -471,8 +461,7 @@ public class SandStationFeedTests : IDisposable {
   )]
   public void A_malformed_feed_is_refused(string feeds, string fault) {
     var scene = SandStationScene.Build();
-    JsonObject mold = Pattern(scene, feeds, LeftCavity)
-      .Item.Attributes["mold"];
+    JsonObject mold = Pattern(scene, feeds, LeftCavity).Item.Attributes["mold"];
 
     Assert.False(MoldSpec.TryParseAll(mold, out _, out string? error));
     Assert.Contains(fault, error);
@@ -482,8 +471,9 @@ public class SandStationFeedTests : IDisposable {
   public void A_right_entry_may_change_only_how_the_pour_is_laid() {
     var scene = SandStationScene.Build();
     JsonObject Mold(JObject right) =>
-      Pattern(scene, LeftFeeds, LeftCavity, right: right)
-        .Item.Attributes["mold"];
+      Pattern(scene, LeftFeeds, LeftCavity, right: right).Item.Attributes[
+        "mold"
+      ];
 
     Assert.False(
       MoldSpec.TryParseAll(

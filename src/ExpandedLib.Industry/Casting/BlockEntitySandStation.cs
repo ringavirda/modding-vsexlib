@@ -979,9 +979,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   // An open pour's head stands over its pieces up to the sand's top; under a cope it stands in the sprue and risers.
   private static float DrawnTop(MoldSpec spec) =>
-    spec.Mould == MouldKind.Open
-      ? MoldFeedRun.Top(spec)
-      : spec.Cavity[0].Y2;
+    spec.Mould == MouldKind.Open ? MoldFeedRun.Top(spec) : spec.Cavity[0].Y2;
 
   /// <summary>Creates the renderer of one pressed piece's metal: every box of the piece is drawn at once as one surface.</summary>
   internal static MoltenSurfaceRenderer BuildImpressionRenderer(
@@ -1223,8 +1221,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     for (int i = 0; i < _pieceRenderers.Count; i++) {
       MoltenSurfaceRenderer renderer = _pieceRenderers[i];
       float level =
-        headed
-          ? MoldFeedRun.Level(spec, pressed, cell.CellAmount, fills)
+        headed ? MoldFeedRun.Level(spec, pressed, cell.CellAmount, fills)
         : i < fills.Length ? MoldFeedRun.PieceLevel(spec, fills[i])
         : floor;
       if (spec.Mould == MouldKind.Closed && PartedAt is { } parted)

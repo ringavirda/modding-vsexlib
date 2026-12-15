@@ -80,7 +80,14 @@ public sealed record MoldFeed(MoldFeedKind Kind, Cuboidf[] Boxes, int Into = 0) 
         new MoldFeed(
           known,
           [
-            .. boxes.Select(b => new Cuboidf(b[0], b[1], b[2], b[3], b[4], b[5])),
+            .. boxes.Select(b => new Cuboidf(
+              b[0],
+              b[1],
+              b[2],
+              b[3],
+              b[4],
+              b[5]
+            )),
           ],
           into
         )
