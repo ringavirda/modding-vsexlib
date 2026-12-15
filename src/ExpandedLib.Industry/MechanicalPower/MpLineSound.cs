@@ -9,9 +9,14 @@ namespace ExpandedLib.Industry.MechanicalPower;
 /// whatever the line's length.</param>
 /// <param name="Range">Audible distance from the nearest point of the line, blocks.</param>
 /// <param name="NominalRadS">Shaft speed in rad/s at which the clip plays as recorded, above 0.</param>
+/// <param name="BasePitch">Pitch of the clip at the nominal speed, 1 = as recorded.</param>
+/// <param name="LowPass">The game's low-pass value of the clip, 0 to 1, 1 for none
+/// (<see cref="Helpers.ExSoundLoop.LowPass"/>).</param>
 public sealed record MpLineSound(
   AssetLocation Clip,
   float Volume,
   float Range,
-  float NominalRadS
+  float NominalRadS,
+  float BasePitch = 1f,
+  float LowPass = 1f
 );

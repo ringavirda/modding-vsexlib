@@ -1273,12 +1273,21 @@ ExpandedLib.Industry.Helpers.SoundRank.Wheel = 4 -> ExpandedLib.Industry.Helpers
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.SoundAsLine(ExpandedLib.Industry.MechanicalPower.MpLineSound! sound, Vintagestory.API.MathTools.EnumAxis axis, byte slot = 0) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.SpeedRadS(byte slot) -> float
 ExpandedLib.Industry.MechanicalPower.MpLineSound
+ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.init -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.get -> Vintagestory.API.Common.AssetLocation!
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.init -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.MpLineSound(Vintagestory.API.Common.AssetLocation! Clip, float Volume, float Range, float NominalRadS) -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.MpLineSound(Vintagestory.API.Common.AssetLocation! Clip, float Volume, float Range, float NominalRadS, float BasePitch = 1, float LowPass = 1) -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.init -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.get -> float
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.init -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.get -> float
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.init -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.get -> float
+ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.init -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.get -> float
+ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.init -> void
+static ExpandedLib.Industry.Helpers.ExSoundLoop.LowPassForHz(float cutoffHz) -> float

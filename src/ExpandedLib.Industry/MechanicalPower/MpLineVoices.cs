@@ -121,7 +121,11 @@ internal sealed class MpLineVoices {
   }
 
   private static ExSoundLoop New(MpLineSound sound) =>
-    new(sound.Clip, sound.Volume, sound.Range) { Rank = SoundRank.Line };
+    new(sound.Clip, sound.Volume, sound.Range) {
+      Rank = SoundRank.Line,
+      BasePitch = sound.BasePitch,
+      LowPass = sound.LowPass,
+    };
 
   // A run is named by its least cell, so a shaft added at that end names it anew; its voice plays on.
   private ExSoundLoop? Renamed(

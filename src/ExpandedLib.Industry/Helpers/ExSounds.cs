@@ -393,7 +393,8 @@ public static class ExSounds {
     AssetLocation sound,
     float volume,
     float range,
-    float pitch
+    float pitch,
+    float lowPass = 1f
   ) =>
     capi.World.LoadSound(
       new SoundParams {
@@ -404,6 +405,7 @@ public static class ExSounds {
         Volume = volume * MachineVolume,
         Range = range,
         Pitch = pitch,
+        LowPassFilter = lowPass,
         RelativePosition = false,
         SoundType = EnumSoundType.Sound,
       }

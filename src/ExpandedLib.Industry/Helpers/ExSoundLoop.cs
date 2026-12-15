@@ -62,6 +62,15 @@ public sealed class ExSoundLoop : IDisposable {
   /// null, the default, for a loop outside the cap, which always plays and is not counted.</summary>
   public SoundRank? Rank { get; init; }
 
+  /// <summary>Pitch of a followed loop at the nominal speed, 1 = as recorded; <see cref="Follow(ICoreAPI, Vec3d, float, float)"/>
+  /// moves the pitch round it with the speed, within 0.6 to 1.4 times it.</summary>
+  public float BasePitch { get; init; } = 1f;
+
+  /// <summary>Low-pass of the loop as the game's <c>SoundParams.LowPassFilter</c> takes it, 0 to 1: the share of its
+  /// gain left at 5 kHz, 1 for none. Set when the loop is first loaded; <see cref="LowPassForHz"/> gives it for a
+  /// cutoff.</summary>
+  public float LowPass { get; init; } = 1f;
+
   /// <summary>True once <see cref="Dispose"/> has run.</summary>
   public bool IsDisposed { get; private set; }
 
@@ -73,6 +82,15 @@ public sealed class ExSoundLoop : IDisposable {
 
   /// <summary>The world point the loop sounds from; null before it was first asked to play.</summary>
   internal Vec3d? Point { get; private set; }
+
+  /// <summary>The <see cref="LowPass"/> that cuts the highs like a first-order low-pass at
+  /// <paramref name="cutoffHz"/>: the game hands the value to OpenAL as the filter's gain at its 5 kHz reference, so
+  /// this is that filter's gain at 5 kHz.</summary>
+  /// <param name="cutoffHz">The cutoff in Hz, above 0.</param>
+  public static float LowPassForHz(float cutoffHz) {
+    float ratio = 5000f / cutoffHz;
+    return 1f / MathF.Sqrt(1f + ratio * ratio);
+  }
 
   /// <summary>The pitch a machine's hum takes at <paramref name="speed"/>: <paramref name="basePitch"/>
   /// times the speed's size over <paramref name="nominal"/>, held within 0.6 to 1.4. A zero speed
@@ -133,7 +151,7 @@ public sealed class ExSoundLoop : IDisposable {
     bool first = _followedMs < 0;
     float dt = first ? 0f : Math.Max(0, now - _followedMs) / 1000f;
     _followedMs = now;
-    float pitch = PitchForSpeed(speed, nominal, 1f);
+    float pitch = BasePitch * PitchForSpeed(speed, nominal, 1f);
     if (first)
       _share = 0f;
     if (_share == 0f) {
@@ -199,7 +217,8 @@ public sealed class ExSoundLoop : IDisposable {
         _sound,
         Volume * _share,
         Range,
-        Pitch
+        Pitch,
+        LowPass
       );
       _appliedVolume = Volume * _share * ExSounds.MachineVolume;
       _appliedPitch = Pitch;
