@@ -73,7 +73,7 @@ internal static class HandbookBill
         line.Kind is BillLineKind.Work or BillLineKind.MadeBy
         && line.Text.Length > 0
         && line.Text != GridBillSource.HandStation
-        && Stacks(world, line.Text).Length == 0
+        && Stacks(world, BillSources.BlockOf(line.Text)).Length == 0
       )
         dropped.Add(line.Text);
     return dropped;
@@ -180,14 +180,14 @@ internal static class HandbookBill
       ? $"{counted}, " + Lang.Get(ExlibLang.BillMadeby, station)
       : counted;
 
-  /// <summary>The name of the first block <paramref name="station"/> (a code or a wildcard
-  /// pattern) matches; "by hand" for the hand station, which is no block; null, logged once,
+  /// <summary>The name of the first block <paramref name="station"/> (a code, a wildcard
+  /// pattern or a key registered by <see cref="BillSources.RegisterStation"/>) matches; "by hand" for the hand station, which is no block; null, logged once,
   /// when it matches none.</summary>
   private static string? StationName(IWorldAccessor world, string station)
   {
     if (station == GridBillSource.HandStation)
       return Lang.Get(ExlibLang.BillHand);
-    ItemStack[] stacks = Stacks(world, station);
+    ItemStack[] stacks = Stacks(world, BillSources.BlockOf(station));
     if (stacks.Length > 0)
       return stacks[0].GetName();
     LogUnmatched(world, station);

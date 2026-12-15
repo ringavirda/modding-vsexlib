@@ -1248,6 +1248,7 @@ ExpandedLib.Bills.Bill
 ExpandedLib.Bills.BillSources
 static ExpandedLib.Bills.BillSources.Register(string! key, ExpandedLib.Bills.IBillSource! source) -> void
 static ExpandedLib.Bills.BillSources.RegisterMelt(string! moltenCode, ExpandedLib.Bills.IBillMelt! melt) -> void
+static ExpandedLib.Bills.BillSources.RegisterStation(string! station, string! blockCode) -> void
 static ExpandedLib.Bills.Bill.Expand(Vintagestory.API.Common.IWorldAccessor! world, string! code, int count) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillLine!>!
 static ExpandedLib.Bills.Bill.Invalidate() -> void
 static ExpandedLib.Helpers.ScrollingMeshRenderer.UvOnly(Vintagestory.API.Client.MeshData! mesh) -> Vintagestory.API.Client.MeshData!

@@ -12,6 +12,7 @@ public static class BillSources
   private static readonly object Gate = new();
   private static readonly List<(string Key, IBillSource Source)> Sources = [];
   private static readonly Dictionary<string, IBillMelt> Melts = new();
+  private static readonly Dictionary<string, string> Stations = new();
 
   /// <summary>Registers a reader under <paramref name="key"/>; one already under the key is
   /// replaced in place. Readers are asked in registration order, which breaks a tie between two
@@ -38,6 +39,17 @@ public static class BillSources
     Bill.Invalidate();
   }
 
+  /// <summary>Registers the block a station key stands for: a reader names the station of an edge by
+  /// a machine key that is no block code, and the handbook prints the block's name. One already
+  /// registered for the key is replaced.</summary>
+  /// <param name="station">The station an edge carries.</param>
+  /// <param name="blockCode">A block code or a wildcard of codes; the first match is named.</param>
+  public static void RegisterStation(string station, string blockCode)
+  {
+    lock (Gate)
+      Stations[station] = blockCode;
+  }
+
   /// <summary>Registers exlib's own readers: the grid, construction and process sources.</summary>
   internal static void RegisterCore()
   {
@@ -55,6 +67,12 @@ public static class BillSources
     return [.. sources.SelectMany(s => s.Source.Edges(world))];
   }
 
+  internal static string BlockOf(string station)
+  {
+    lock (Gate)
+      return Stations.GetValueOrDefault(station, station);
+  }
+
   internal static IBillMelt? MeltOf(string moltenCode)
   {
     lock (Gate)
@@ -67,6 +85,7 @@ public static class BillSources
     {
       Sources.Clear();
       Melts.Clear();
+      Stations.Clear();
     }
     Bill.Invalidate();
   }

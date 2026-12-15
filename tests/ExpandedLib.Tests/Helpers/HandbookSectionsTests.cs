@@ -822,6 +822,39 @@ public class HandbookSectionsTests : IDisposable
     Assert.DoesNotContain(Stack, line);
   }
 
+  // Fails when a station key is printed as itself: a Work line at "t:bench-key" names the block the
+  // key is registered for.
+  [Fact]
+  public void A_station_key_prints_the_name_of_its_registered_block()
+  {
+    Item made = _world.RegisterItem("t:made");
+    Item bench = _world.RegisterItem("t:bench");
+    BillSources.RegisterStation("t:bench-key", "t:bench");
+    BillSources.Register(
+      "t:work",
+      new Pour(
+        new BillEdge(
+          "t:made",
+          1,
+          BillDepartment.Bench,
+          [],
+          [],
+          "t:bench-key",
+          "work"
+        )
+      )
+    );
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(made));
+
+    string line = Assert.Single(
+      page,
+      l => l.Contains(new ItemStack(made).GetName()) && l.Contains(',')
+    );
+    Assert.Contains(new ItemStack(bench).GetName(), line);
+    Assert.DoesNotContain("t:bench-key", line);
+  }
+
   private static double IronNeed(IEnumerable<BillLine> bill) =>
     bill.Single(l => l.Kind == BillLineKind.Store && l.Code == Iron).Count;
 
