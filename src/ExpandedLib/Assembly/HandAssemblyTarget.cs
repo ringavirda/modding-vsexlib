@@ -1,4 +1,8 @@
+using System.Linq;
+using ExpandedLib.Blocks;
+using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -23,7 +27,7 @@ public readonly record struct HandAssemblyTarget(
     Block part
   ) {
     BlockPos aimed = selection.Position;
-    BlockPos cell = world.GetBlock(aimed).IsReplacableBy(part)
+    BlockPos cell = Replaces(world, aimed, part)
       ? aimed.Copy()
       : aimed.AddCopy(selection.Face);
     BlockFacing anchor = selection.Face.Opposite;
@@ -33,5 +37,24 @@ public readonly record struct HandAssemblyTarget(
       anchor,
       HandAssemblyCandidates.OffersCrossing(world, cell, anchor, part)
     );
+  }
+
+  private static bool Replaces(IBlockAccessor world, BlockPos aimed, Block part) {
+    if (BlockStructureFiller.ReplaceableBy(world, aimed, part))
+      return true;
+    return world.GetBlock(aimed) is BlockStructureFiller
+      && part is BlockNetworkNode node
+      && node.AllowedOrientations.Values.SelectMany(tokens => tokens)
+        .Distinct()
+        .Any(token =>
+          world.GetBlock(
+            part.WithVariant(
+              BlockBehaviorExOrientable.OrientationVariant,
+              token
+            )
+          )
+            is { } variant
+          && BlockStructureFiller.ReplaceableBy(world, aimed, variant)
+        );
   }
 }
