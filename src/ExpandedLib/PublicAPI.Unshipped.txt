@@ -1195,6 +1195,7 @@ ExpandedLib.Assembling.HandFitMesh.Frame.init -> void
 ExpandedLib.Helpers.ExCellFrames
 static ExpandedLib.Helpers.ExCellFrames.Turn(Vintagestory.API.MathTools.BlockFacing! from, Vintagestory.API.MathTools.BlockFacing! to) -> float[]!
 *REMOVED*const ExpandedLib.ExlibLang.PipeInfoFlow = "exlib:pipe-info-flow" -> string!
+ExpandedLib.Structures.IFillerInteractionTarget.AttachesHeldBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.Block! held, Vintagestory.API.MathTools.BlockPos! principal, Vintagestory.API.MathTools.BlockPos! clickedCell, Vintagestory.API.MathTools.BlockFacing! face) -> bool
 ExpandedLib.Structures.IFillerInteractionTarget.TakesHeldBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.MathTools.BlockPos! clickedCell) -> bool
 ExpandedLib.Blocks.ExConstructionStage.Optional -> bool
 ExpandedLib.Blocks.ExConstructionStage.OpensPorts -> bool
