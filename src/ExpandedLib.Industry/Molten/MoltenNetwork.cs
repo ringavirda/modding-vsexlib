@@ -341,12 +341,10 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
       c.Cell.UpdateThermal(world);
   }
 
-  /// <summary>Whether <paramref name="a"/> feeds <paramref name="b"/> across the joint at
-  /// <paramref name="face"/> of <paramref name="a"/>: both cells neither sealed nor solidified, and
-  /// the metal of <paramref name="a"/> runs on into <paramref name="b"/>. A cell above feeds the one
-  /// below unless the edge is horizontal-only; on a horizontal edge the cell of smaller fall feeds,
-  /// else the cell farther from an open mold when both are drawn toward one at different distances,
-  /// else the cell nearer the source. Equal distances, or no source, feed nothing.</summary>
+  /// <summary>Whether <paramref name="a"/> feeds <paramref name="b"/> across <paramref name="face"/> of
+  /// <paramref name="a"/>: neither cell sealed or solidified and the metal of <paramref name="a"/> runs on
+  /// into <paramref name="b"/>. A cell above feeds the one below unless the edge is horizontal-only; there the smaller
+  /// fall feeds, else the cell farther from an open mold, else the one nearer the source; a tie feeds nothing.</summary>
   private bool Feeds(
     IBlockAccessor blockAccessor,
     (BlockPos Pos, IMoltenCell Cell) a,

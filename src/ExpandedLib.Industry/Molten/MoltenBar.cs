@@ -94,12 +94,10 @@ public static class MoltenBar
     BreakOut(world, byPlayer, blockSel.Position);
   }
 
-  /// <summary>The positions one use breaks out from <paramref name="start"/>: the cell itself, then the
-  /// cells of the same metal joined directly to it whose <see cref="IChiselableMolten.CanBreakOut"/> holds,
-  /// at most <paramref name="limit"/> in all. A cell joined only to a joined cell is never reached. The
-  /// walk crosses a face only where both cells have a connector, as the network does, and a cell of another
-  /// metal or without set content is skipped. A holder that is no <see cref="IMoltenCell"/> breaks out
-  /// alone.</summary>
+  /// <summary>The positions one use breaks out from <paramref name="start"/>: the cell itself, then cells of
+  /// the same metal joined directly to it whose <see cref="IChiselableMolten.CanBreakOut"/> holds, at most
+  /// <paramref name="limit"/> in all. The walk crosses a face only where both cells have a connector; a cell of
+  /// another metal or without set content is skipped. A holder that is no <see cref="IMoltenCell"/> breaks out alone.</summary>
   public static IReadOnlyList<BlockPos> Stretch(
     IBlockAccessor accessor,
     BlockPos start,

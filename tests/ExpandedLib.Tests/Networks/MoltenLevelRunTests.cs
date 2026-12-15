@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using ExpandedLib.Industry.Casting;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -14,7 +15,10 @@ namespace ExpandedLib.Tests;
 /// Covers a level run on <see cref="MoltenNetwork"/>: it hands a pour onward leaving a 10 unit skin,
 /// a run with fall drains clean, and cells at one distance level by half. Runs lie along +X.
 /// </summary>
+[Collection("MetalRegistry")] // MoltenMetal.SlagCode reads the process-wide registry
 public class MoltenLevelRunTests {
+  public MoltenLevelRunTests() => MetalRegistry.Clear();
+
   #region Fixtures
 
   private const string Iron = "game:ingot-iron";

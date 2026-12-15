@@ -1,4 +1,5 @@
 using System.Linq;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
@@ -15,7 +16,10 @@ namespace ExpandedLib.Tests;
 /// and the push/drain/soak/thermal contract, melt-point classification, recovery, and the save
 /// round-trip. The fixture melts iron at 1500 C: liquid above 1200, hardened below 450.
 /// </summary>
+[Collection("MetalRegistry")] // MoltenMetal.SlagCode reads the process-wide registry
 public class MoltenCellBehaviorTests {
+  public MoltenCellBehaviorTests() => MetalRegistry.Clear();
+
   private const string Iron = "game:ingot-iron";
   private const string Steel = "game:ingot-steel";
   private const string Slag = "game:ingot-slag";

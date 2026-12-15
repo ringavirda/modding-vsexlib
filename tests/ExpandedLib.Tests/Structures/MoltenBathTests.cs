@@ -1,3 +1,4 @@
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using Xunit;
 
@@ -8,7 +9,10 @@ namespace ExpandedLib.Tests;
 /// going under a metal that arrives after it, drawing the metal only. Runs against slag code
 /// "game:ingot-slag" so a catalogue registered by another test cannot move it.
 /// </summary>
+[Collection("MetalRegistry")] // MoltenMetal.SlagCode reads the process-wide registry
 public class MoltenBathTests {
+  public MoltenBathTests() => MetalRegistry.Clear();
+
   private const string Iron = "game:ingot-iron";
   private const string Copper = "game:ingot-copper";
   private const string Slag = "game:ingot-slag";

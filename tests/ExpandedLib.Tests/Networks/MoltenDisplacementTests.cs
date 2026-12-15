@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -13,7 +14,10 @@ namespace ExpandedLib.Tests;
 /// Covers slag and one metal in a molten canal: a cell keeps one material, and the material coming
 /// from upstream pushes the other on. Every test checks the totals of both materials each tick.
 /// </summary>
+[Collection("MetalRegistry")] // MoltenMetal.SlagCode reads the process-wide registry
 public class MoltenDisplacementTests {
+  public MoltenDisplacementTests() => MetalRegistry.Clear();
+
   #region Fixtures
 
   private const string Iron = "game:ingot-iron";
