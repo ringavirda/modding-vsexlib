@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Helpers;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -148,11 +149,8 @@ public class BEBehaviorAssembled(BlockEntity blockentity)
     foreach (string key in FaceKeys()) {
       if (tree.GetBool(FreeKey + key[JointKey.Length..]))
         _free.Add(key);
-      ItemStack? stack = tree.GetItemstack(key);
-      if (stack == null)
-        continue;
-      stack.ResolveBlockOrItem(worldAccessForResolve);
-      _fasteners[key] = stack;
+      if (tree.GetResolvedStack(key, worldAccessForResolve) is { } stack)
+        _fasteners[key] = stack;
     }
     ReadFaces(tree, worldAccessForResolve, CapKey, _caps);
     ReadFaces(tree, worldAccessForResolve, CapFastenerKey, _capFasteners);
@@ -166,12 +164,8 @@ public class BEBehaviorAssembled(BlockEntity blockentity)
   ) {
     into.Clear();
     foreach (BlockFacing face in BlockFacing.ALLFACES) {
-      ItemStack? stack = tree.GetItemstack(prefix + face.Code);
-      if (stack == null)
-        continue;
-      if (!stack.ResolveBlockOrItem(world))
-        continue;
-      into[face.Code] = stack;
+      if (tree.GetResolvedStack(prefix + face.Code, world) is { } stack)
+        into[face.Code] = stack;
     }
   }
 

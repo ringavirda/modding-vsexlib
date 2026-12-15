@@ -330,6 +330,22 @@ public sealed class MachineAnchorDrawTests : IDisposable
     Assert.False(MachineToolRenderer.TakesRenderer(Kind));
   }
 
+  // Fails when an unresolved piece is read for its code (mutant: the Collectible test dropped from FindMount).
+  [Fact]
+  public void An_unresolved_piece_is_drawn_nowhere()
+  {
+    Kind = KindWith(
+      "table",
+      new MachineSpindle(EnumAxis.X, new Vector3(0f, 18.5f, 8f), 90f)
+    );
+    DrawHost host = Stand(_blank);
+    Assert.NotNull(host.MountedDraw());
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = new ItemStack();
+
+    Assert.Null(host.MountedDraw());
+  }
+
   // Fails when MountedDraw drops the carrier of the mount that matched the piece.
   [Fact]
   public void A_mount_that_names_a_carrier_returns_it_with_the_piece()
