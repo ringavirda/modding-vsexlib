@@ -492,9 +492,8 @@ public class BillReaderTests : IDisposable
     Assert.DoesNotContain(bill, l => l.Code == "exlib:structurefiller");
   }
 
-  // Fails when two structures that name each other both count the cells: the part above the
-  // hearth's own origin is counted by the structure built on it, so the hearth reads no top and the
-  // bill of the hearth meets no cycle.
+  // Fails when two structures naming each other both count the part above the hearth's origin:
+  // the hearth then reads its top and the bill of the hearth meets a cycle.
   [Fact]
   public void Two_structures_naming_each_other_count_the_shared_part_once()
   {
