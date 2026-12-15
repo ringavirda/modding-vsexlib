@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -36,9 +37,17 @@ public class SetupStatusTests : IDisposable
       Directory.Delete(_folder, recursive: true);
   }
 
-  private void Run(bool status, int lines) =>
+  private SetupCaseRow Row => (SetupCaseRow)SetupCases.In(_folder).Single()[0];
+
+  private void Run(
+    bool status,
+    int lines,
+    IReadOnlyDictionary<string, string>? known = null,
+    string? infoKeys = null,
+    string text = ""
+  ) =>
     SetupCases.Run(
-      (SetupCaseRow)SetupCases.In(_folder).Single()[0],
+      Row,
       new SetupRunOptions
       {
         ModFolder = _ => SetupCaseTests.BoxPath,
@@ -54,9 +63,13 @@ public class SetupStatusTests : IDisposable
           var at = new BlockPos(9, 9, 9);
           w.Accessor.SetBlock(block.BlockId, at);
           block.OnBlockPlaced(w.World, at, new ItemStack(block));
-          ((PrintsLines)w.World.BlockAccessor.GetBlockEntity(at)).Count = lines;
+          var be = (PrintsLines)w.World.BlockAccessor.GetBlockEntity(at);
+          be.Count = lines;
+          be.Text = text;
         },
         Status = status,
+        StatusKnown = known,
+        InfoKeys = infoKeys,
       }
     );
 
@@ -84,12 +97,87 @@ public class SetupStatusTests : IDisposable
   public void A_block_entity_of_six_lines_passes() =>
     Run(status: true, lines: 6);
 
+  // Fails when StatusKnown is ignored: the excused finding fails the case.
+  [Fact]
+  public void Known_finding_does_not_fail_the_case()
+  {
+    string finding = "test:status in setup prints 7 status lines, over 6";
+    var known = new Dictionary<string, string>
+    {
+      [$"{Row.Setup}: {finding}"] = "F7 machine tools",
+    };
+
+    Run(status: true, lines: 7, known: known);
+
+    var other = new Dictionary<string, string>
+    {
+      [$"another: {finding}"] = "F7 machine tools",
+    };
+    Assert.Throws<InvalidOperationException>(() =>
+      Run(status: true, lines: 7, known: other)
+    );
+  }
+
+  // Fails when the golden is not compared: a different key set passes.
+  [Fact]
+  public void Info_keys_golden_differs_fails()
+  {
+    string folder = Path.Combine(_folder, "infokeys");
+    Directory.CreateDirectory(folder);
+    File.WriteAllText(
+      Path.Combine(folder, Row.Setup + ".json"),
+      "{\n  \"test:status\": [\n    \"test:a\"\n  ]\n}\n"
+    );
+
+    Run(status: true, lines: 0, infoKeys: folder, text: "test:a");
+    InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+      () =>
+        Run(status: true, lines: 0, infoKeys: folder, text: "test:b")
+    );
+
+    Assert.Contains("info keys differ", error.Message);
+  }
+
+  // Fails when a case with no golden file fails, or a case writes the file when not asked.
+  [Fact]
+  public void A_case_with_no_golden_checks_nothing()
+  {
+    string folder = Path.Combine(_folder, "infokeys");
+
+    Run(status: true, lines: 0, infoKeys: folder, text: "test:a");
+
+    Assert.False(Directory.Exists(folder));
+  }
+
+  // Fails when the write path writes anything but the sorted keys by block code.
+  [Fact]
+  public void Settle_writes_the_sorted_keys_by_block_code()
+  {
+    string folder = Path.Combine(_folder, "written");
+    var printed = new SortedDictionary<string, SortedSet<string>>
+    {
+      ["test:b"] = ["test:y", "test:x"],
+      ["test:a"] = ["test:z"],
+    };
+
+    SetupInfoKeys.Settle(folder, Row, printed, write: true);
+
+    Assert.Equal(
+      "{\n  \"test:a\": [\n    \"test:z\"\n  ],\n  \"test:b\": [\n    \"test:x\",\n    \"test:y\"\n  ]\n}\n",
+      File.ReadAllText(Path.Combine(folder, Row.Setup + ".json"))
+        .ReplaceLineEndings("\n")
+    );
+  }
+
   private sealed class PrintsLines : BlockEntity
   {
     public int Count;
+    public string Text = "";
 
     public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
     {
+      if (Text.Length > 0)
+        dsc.AppendLine(Text);
       for (int i = 0; i < Count; i++)
         dsc.AppendLine($"status {i}");
     }
