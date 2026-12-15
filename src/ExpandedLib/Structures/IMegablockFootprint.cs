@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.ComponentModel;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -8,6 +9,7 @@ namespace ExpandedLib.Structures;
 /// item is held. A block that implements it is previewed by <see cref="CollectibleBehaviorMegablockPreview"/>;
 /// <see cref="BlockFilledMegastructure"/> implements it, and a <see cref="Networks.BlockNetworkNode"/> that
 /// implements it attaches the preview itself when it loads on the client.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IMegablockFootprint {
   /// <summary>The variant a placement of this block by <paramref name="byPlayer"/> puts down.</summary>
   /// <param name="world">The world the placement is in; read only.</param>
