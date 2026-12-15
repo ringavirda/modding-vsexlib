@@ -11,6 +11,7 @@ using ExpandedLib.Registries;
 using ExpandedLib.Structures;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Util;
@@ -255,8 +256,9 @@ public class ExRightClickConstructable
   /// <param name="byPlayer">The player who clicked; pays from their hotbar.</param>
   /// <param name="blockSel">The clicked cell, passed to <see cref="OnAttemptConstruct"/>.</param>
   /// <param name="handling">Set to <see cref="EnumHandling.PreventDefault"/>.</param>
-  /// <returns>False when <see cref="OnAttemptConstruct"/> refused, or the stage names a tool and
-  /// was not paid; otherwise true, whether or not a stage was built.</returns>
+  /// <returns>False when <see cref="OnAttemptConstruct"/> refused, an interactable entity stands where
+  /// the stage's new collision boxes would be (vanilla's <c>entityintersecting</c>, shown to a client
+  /// player), or the stage names a tool and was not paid; otherwise true, whether or not a stage was built.</returns>
   public bool OnBlockInteractStart(
     IWorldAccessor world,
     IPlayer byPlayer,
@@ -265,6 +267,8 @@ public class ExRightClickConstructable
   ) {
     handling = EnumHandling.PreventDefault;
     if (OnAttemptConstruct != null && !OnAttemptConstruct(byPlayer, blockSel))
+      return false;
+    if (EntityInTheWay())
       return false;
     bool tooled = rcc.NextStageNamesTool;
     bool opens = rcc.NextStageOpensPorts && Api.Side == EnumAppSide.Server;
@@ -284,6 +288,37 @@ public class ExRightClickConstructable
       return true;
     }
     return !tooled;
+  }
+
+  private bool EntityInTheWay() {
+    int from = rcc.CurrentCompletedStage;
+    if (from >= rcc.Stages.Length - 1)
+      return false;
+    foreach (
+      (BlockPos cell, Cuboidf[] boxes) in ControlBoxes.ArrivingCollision(
+        Blockentity.Block,
+        Pos,
+        from,
+        from + 1
+      )
+    ) {
+      if (
+        Api.World.GetIntersectingEntities(
+          cell,
+          boxes,
+          e => e.IsInteractable
+        ).Length == 0
+      )
+        continue;
+      if (Api is ICoreClientAPI capi)
+        capi.TriggerIngameError(
+          this,
+          "entityintersecting",
+          Lang.Get("placefailure-entityintersecting")
+        );
+      return true;
+    }
+    return false;
   }
 
   /// <summary>Ends the interaction after the click: no stage is paid over time.</summary>
