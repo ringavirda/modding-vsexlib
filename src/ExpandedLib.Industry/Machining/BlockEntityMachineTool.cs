@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
@@ -14,6 +15,7 @@ using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
+using Vintagestory.GameContent;
 
 namespace ExpandedLib.Industry.Machining;
 
@@ -214,41 +216,55 @@ public abstract class BlockEntityMachineTool
     _pieceRenderer = null;
   }
 
-  /// <summary>The mounted piece, its anchor, its kind's spindle, the block's rotation and the carrier drawn with the
-  /// piece, for the renderer that turns them.</summary>
-  /// <returns>Null when the work slot is empty, no anchor applies or the kind declares no spindle. The carrier is the
-  /// shape location of the matching <see cref="MachineMount.Carrier"/>, null when the mount names none or the anchor
-  /// came from a step.</returns>
+  /// <summary>The mounted piece, its anchor, its kind's spindle, the block's rotation, the carrier drawn with the
+  /// piece and the mount's own rotation, for the renderer that places them.</summary>
+  /// <returns>Null when the work slot is empty, no anchor applies or the kind takes no renderer. The spindle is null for
+  /// a kind that declares none. The carrier is the shape location of the matching <see cref="MachineMount.Carrier"/>,
+  /// null when the mount names none or the anchor came from a step. The turn is the mount's
+  /// <see cref="MachineMount.Rotation"/>, zero when the anchor came from a step.</returns>
   internal (
     ItemStack Piece,
     MachineAnchor Anchor,
-    MachineSpindle Spindle,
+    MachineSpindle? Spindle,
     Vec3f Rotation,
-    string? Carrier
+    string? Carrier,
+    Vector3 Turn
   )? MountedDraw() {
     if (
-      Kind?.Spindle is not { } spindle
+      !MachineToolRenderer.TakesRenderer(Kind)
       || Inventory[WorkSlot].Itemstack is not { } piece
-      || FindMount(piece) is not var (anchor, carrier)
+      || FindMount(piece) is not var (anchor, carrier, turn)
     )
       return null;
     CompositeShape? shape = Block?.Shape;
     return (
       piece,
       anchor,
-      spindle,
+      Kind!.Spindle,
       new Vec3f(
         shape?.rotateX ?? 0f,
         shape?.rotateY ?? 0f,
         shape?.rotateZ ?? 0f
       ),
-      carrier
+      carrier,
+      turn
     );
   }
 
+  /// <summary>The pose a clip gives the machine shape's element <paramref name="element"/>, for a piece mounted at an
+  /// anchor whose <see cref="MachineAnchor.Parent"/> it is. Reads the machine's animator; client side, each frame.</summary>
+  /// <param name="element">Shape element name.</param>
+  /// <returns>A column-major 4x4 matrix in blocks that takes a point of the element at rest to where the clip poses it;
+  /// null when the machine has no animator or the shape has no such element, which leaves the piece at rest.</returns>
+  protected internal virtual float[]? ParentPose(string element) =>
+    GetBehavior<BEBehaviorAnimatable>()?.animUtil?.animator is { } animator
+      ? MachineToolRenderer.ElementDelta(animator, element)
+      : null;
+
   /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block. The piece after a cut is
   /// drawn at the anchor of the step whose job yields it. Adds nothing when the work slot
-  /// is empty, no anchor applies or the kind declares a spindle, whose piece a block-entity renderer draws.</summary>
+  /// is empty, no anchor applies or the kind takes the block-entity renderer (a spindle or a parented anchor), which
+  /// draws its piece.</summary>
   /// <returns>The behaviours' answer: true leaves the block's own mesh out of the chunk while an animator draws it.</returns>
   public override bool OnTesselation(
     ITerrainMeshPool mesher,
@@ -259,7 +275,7 @@ public abstract class BlockEntityMachineTool
       Api is ICoreClientAPI capi
       && MachineToolRenderer.DrawsInChunk(Kind)
       && Inventory[WorkSlot].Itemstack is { } piece
-      && FindMount(piece) is var (anchor, carrier)
+      && FindMount(piece) is var (anchor, carrier, turn)
     ) {
       CompositeShape? rotation = Block?.Shape;
       float[] transform = MachineAnchors.Compose(
@@ -268,7 +284,11 @@ public abstract class BlockEntityMachineTool
           rotation?.rotateX ?? 0f,
           rotation?.rotateY ?? 0f,
           rotation?.rotateZ ?? 0f
-        )
+        ),
+        null,
+        0f,
+        null,
+        turn
       );
       MachineToolRenderer.AddPiece(capi, mesher, tesselator, piece, transform);
       MachineToolRenderer.AddCarrier(
@@ -282,10 +302,12 @@ public abstract class BlockEntityMachineTool
     return skip;
   }
 
-  /// <summary>The anchor the piece is drawn at and the carrier its mount names: the piece's mount first, then the
-  /// current step's anchor, then the anchor of the step whose job yields the piece.</summary>
-  /// <returns>Null when no anchor applies. The carrier is null when the anchor came from a step.</returns>
-  private (MachineAnchor Anchor, string? Carrier)? FindMount(ItemStack piece) {
+  /// <summary>The anchor the piece is drawn at, the carrier its mount names and the mount's rotation: the piece's mount
+  /// first, then the current step's anchor, then the anchor of the step whose job yields the piece.</summary>
+  /// <returns>Null when no anchor applies. The carrier is null and the turn zero when the anchor came from a step.</returns>
+  private (MachineAnchor Anchor, string? Carrier, Vector3 Turn)? FindMount(
+    ItemStack piece
+  ) {
     if (Kind is not { } kind)
       return null;
     string code = piece.Collectible.Code.ToString();
@@ -305,7 +327,7 @@ public abstract class BlockEntityMachineTool
         }
     foreach (MachineAnchor anchor in kind.Anchors)
       if (string.Equals(anchor.Name, name, StringComparison.OrdinalIgnoreCase))
-        return (anchor, mount?.Carrier);
+        return (anchor, mount?.Carrier, mount?.Rotation ?? Vector3.Zero);
     return null;
   }
 

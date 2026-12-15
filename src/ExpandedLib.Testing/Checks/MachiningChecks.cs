@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Industry.Machining;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Testing;
@@ -27,6 +28,110 @@ public static class MachiningChecks
     "scraper",
     "handdrill",
   ];
+
+  /// <summary>Every anchor that names a parent element names one that a clip of the machine's shape animates, so a piece
+  /// mounted there follows it.</summary>
+  /// <param name="world">The loaded world whose blocks name the kinds.</param>
+  /// <param name="kinds">The kinds read; <see cref="MachineKindRegistry.Shared"/> when null.</param>
+  /// <param name="shapeFile">Resolves a shape base such as <c>mymod:block/lathe</c> to its file; null reads
+  /// <c>game:</c> shapes from the game install and other domains from <see cref="RepoPaths.Assets"/>.</param>
+  /// <returns>One finding per kind, mount and shape whose anchor's parent is no element of the shape, or is one that no
+  /// animation keyframe moves, itself or through an ancestor; one per kind with such a mount that no loaded block names or
+  /// whose block has no shape file.</returns>
+  public static IReadOnlyList<string> Riding(
+    TestWorld world,
+    MachineKindRegistry? kinds = null,
+    System.Func<string, string>? shapeFile = null
+  )
+  {
+    kinds ??= MachineKindRegistry.Shared;
+    shapeFile ??= GameShapeFile;
+    var findings = new List<string>();
+    foreach (MachineKind kind in kinds.All)
+    {
+      List<(MachineMount Mount, string Parent)> riders =
+      [
+        .. kind
+          .Mounts.Select(m =>
+            (
+              Mount: m,
+              Parent: kind.Anchors.FirstOrDefault(a =>
+                a.Name == m.Anchor
+              )?.Parent
+            )
+          )
+          .Where(r => r.Parent is not null)
+          .Select(r => (r.Mount, r.Parent!)),
+      ];
+      if (riders.Count == 0)
+        continue;
+      List<string> shapes =
+      [
+        .. world
+          .World.Blocks.Where(b => MachineKind.Of(b, kinds) == kind)
+          .Select(b => b.Shape?.Base?.ToString())
+          .OfType<string>()
+          .Distinct(),
+      ];
+      if (shapes.Count == 0)
+        findings.Add(
+          $"{kind.Code}: no loaded block with a shape names the kind, so its mounts' parents cannot be read"
+        );
+      foreach (string shape in shapes)
+      {
+        string path = shapeFile(shape);
+        if (!File.Exists(path))
+        {
+          findings.Add($"{kind.Code}: the shape file {path} is missing");
+          continue;
+        }
+        JObject body = JObject.Parse(File.ReadAllText(path));
+        HashSet<string> animated =
+        [
+          .. body["animations"]
+            ?.SelectMany(a => a["keyframes"] ?? new JArray())
+            .SelectMany(k => k["elements"]?.Children<JProperty>() ?? [])
+            .Select(p => p.Name)
+            ?? [],
+        ];
+        foreach ((MachineMount mount, string parent) in riders)
+          switch (Animates(body["elements"], parent, animated, false))
+          {
+            case null:
+              findings.Add(
+                $"{kind.Code}: {mount.Item} rides '{parent}' at anchor '{mount.Anchor}', which {shape} has no element of"
+              );
+              break;
+            case false:
+              findings.Add(
+                $"{kind.Code}: {mount.Item} rides '{parent}' at anchor '{mount.Anchor}', which no clip of {shape} moves"
+              );
+              break;
+          }
+      }
+    }
+    return findings;
+  }
+
+  // Whether the element is moved by a keyframe, itself or through an ancestor; null when no element has the name.
+  private static bool? Animates(
+    JToken? elements,
+    string name,
+    HashSet<string> animated,
+    bool above
+  )
+  {
+    foreach (JToken el in elements ?? new JArray())
+    {
+      string? own = (string?)el["name"];
+      bool moved = above || (own is not null && animated.Contains(own));
+      if (own == name)
+        return moved;
+      if (Animates(el["children"], name, animated, moved) is { } found)
+        return found;
+    }
+    return null;
+  }
 
   /// <summary>Every job's step is offered by a machine kind, or the job names a hand route.</summary>
   /// <param name="jobs">The jobs read; <see cref="MachiningJobRegistry.Shared"/> when null.</param>
