@@ -44,6 +44,25 @@ public static class ExParticles {
   // The air above which the forge throws its blown sparks and smoke; at or below it a fire shows the coal pile's.
   private const float BlownAir = 0.15f;
 
+  // The forge multiplies its stroke's air by this each 50 ms client tick (BEForge.OnClientTick).
+  private const float ForgeAirDecayPerTick = 0.97f;
+
+  // A held air throws the mean of one bellows stroke's decay, not its first tick's peak: the stroke's sparks,
+  // 250 x air^3 a 50 ms tick from air 1 until it falls to BlownAir, spread over its ticks. About 0.18.
+  private static readonly float HeldSparkShare = StrokeSparkShare();
+
+  private static float StrokeSparkShare() {
+    float air = 1f;
+    float sparks = 0f;
+    int ticks = 0;
+    while (air > BlownAir) {
+      sparks += air * air * air;
+      air *= ForgeAirDecayPerTick;
+      ticks++;
+    }
+    return sparks / ticks;
+  }
+
   /// <summary>Builds a <see cref="SimpleParticleProperties"/> from the given bounds, velocity and
   /// timing and spawns it.</summary>
   public static void Spawn(
@@ -505,8 +524,9 @@ public static class ExParticles {
 
   /// <summary>Ember sparks off a burning fuel bed in the box from <paramref name="minPos"/> to
   /// <paramref name="maxPos"/>, after the game's forge: a still fire throws the burning coal pile's few
-  /// sparks every way; blown above 0.15, the forge's <c>250 x air^3</c> sparks rise at 1 to 4 m/s,
-  /// thrown along <paramref name="blow"/>. Quantities are one 50 ms forge tick's; nothing while replaying.</summary>
+  /// sparks every way; blown above 0.15, the forge's sparks rise at 1 to 4 m/s, thrown along
+  /// <paramref name="blow"/>. The air is held, so a blown call throws <c>250 x air^3</c> scaled to the mean tick of a
+  /// bellows stroke's decay rather than its peak. Quantities are one 50 ms forge tick's; nothing while replaying.</summary>
   /// <param name="world">The world the particles spawn in.</param>
   /// <param name="minPos">Low corner of the spawn box, world coordinates.</param>
   /// <param name="maxPos">High corner of the spawn box, world coordinates.</param>
@@ -527,8 +547,8 @@ public static class ExParticles {
     SpawnFire(
       world,
       new SimpleParticleProperties(
-        blown ? a * a * a * 250f : 0.2f,
-        blown ? a * a * a * 250f : 1f,
+        blown ? a * a * a * 250f * HeldSparkShare : 0.2f,
+        blown ? a * a * a * 250f * HeldSparkShare : 1f,
         Ember,
         minPos,
         maxPos,
