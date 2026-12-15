@@ -34,4 +34,9 @@ public sealed class RecipeProfile {
   /// <summary>Levels filled by scaling <c>normal</c>: level name to factor.</summary>
   public IReadOnlyDictionary<string, double> DerivedLevels { get; init; } =
     new Dictionary<string, double> { ["cheap"] = 0.5 };
+
+  /// <summary>Whether a derived level scales the ingredient code (grid) or requirement name, falling back to
+  /// its code (RCC stage), it is given; false keeps the normal count. Null scales every one. Returned stack counts
+  /// are scaled whatever it answers.</summary>
+  public System.Func<string, bool>? Scales { get; init; }
 }
