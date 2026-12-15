@@ -131,7 +131,7 @@ public static class MoltenBar
   }
 
   /// <summary>Breaks out the <see cref="Stretch"/> from <paramref name="pos"/> on the server: each
-  /// holder's <see cref="IChiselableMolten.ChiselOut"/> drop spawns at its cell and the bar loses 1
+  /// holder's <see cref="IChiselableMolten.ChiselOutAll"/> drops spawn at its cell and the bar loses 1
   /// durability per cell outside Creative mode, the stretch stopping early if the bar breaks.</summary>
   /// <returns>The cells cleared; 0 on the client or when the struck cell has no set content.</returns>
   public static int BreakOut(
@@ -164,7 +164,7 @@ public static class MoltenBar
         is not IChiselableMolten { CanBreakOut: true } target
       )
         continue;
-      if (target.ChiselOut() is { } drop)
+      foreach (ItemStack drop in target.ChiselOutAll())
         world.SpawnItemEntity(drop, cell.ToVec3d().Add(0.5, yOffset, 0.5));
       cleared++;
       if (creative || slot?.Itemstack == null)
