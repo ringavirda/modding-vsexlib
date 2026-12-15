@@ -34,6 +34,12 @@ internal sealed class HandAssemblyCapGhost : IDisposable {
     return uploaded;
   }
 
+  /// <summary>Whether <see cref="Of"/> has answered that the end <paramref name="face"/> of
+  /// <paramref name="piece"/> has no ghost; false for an end not asked for yet. Meshes nothing.</summary>
+  public bool HasNone(Block piece, BlockFacing face) =>
+    _kept.TryGetValue((piece.Id, face.Index), out MultiTextureMeshRef? kept)
+    && kept == null;
+
   /// <summary>Disposes every uploaded ghost.</summary>
   public void Dispose() {
     foreach (MultiTextureMeshRef? kept in _kept.Values)
