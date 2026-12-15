@@ -12,11 +12,13 @@ namespace ExpandedLib.Industry.MechanicalPower;
 /// <param name="BasePitch">Pitch of the clip at the nominal speed, 1 = as recorded.</param>
 /// <param name="LowPass">The game's low-pass value of the clip, 0 to 1, 1 for none
 /// (<see cref="Helpers.ExSoundLoop.LowPass"/>).</param>
+/// <param name="Rank">The place of the line's voice under the cap on voices one player hears.</param>
 public sealed record MpLineSound(
   AssetLocation Clip,
   float Volume,
   float Range,
   float NominalRadS,
   float BasePitch = 1f,
-  float LowPass = 1f
+  float LowPass = 1f,
+  Helpers.SoundRank Rank = Helpers.SoundRank.Line
 );

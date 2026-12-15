@@ -85,7 +85,12 @@ public class LineVoiceTests
       .Select(a => (float)a[0]!)
       .Last();
 
-  private static List<ClientTwin> Line(TestWorld world, int cells, float speed)
+  private static List<ClientTwin> Line(
+    TestWorld world,
+    int cells,
+    float speed,
+    MpLineSound? sound = null
+  )
   {
     Block block = Define(world, "shaft", ShaftPart);
     var twins = new List<ClientTwin>();
@@ -93,7 +98,7 @@ public class LineVoiceTests
     {
       ClientTwin twin = Stand(world, block, At.AddCopy(0, 0, i));
       NameRun(twin, At);
-      Behavior(twin).SoundAsLine(Sound, EnumAxis.Z);
+      Behavior(twin).SoundAsLine(sound ?? Sound, EnumAxis.Z);
       twins.Add(twin);
     }
     Angles(world).Receive(Packet(At, 0, speed), 0);
@@ -142,9 +147,47 @@ public class LineVoiceTests
     Assert.False(loop.IsPlaying);
   }
 
+  // Fails when Follow drops the base pitch (the pitch at nominal would be 1) or the low-pass never reaches the loaded
+  // sound.
+  [Fact]
+  public void A_followed_loop_pitches_round_its_base_and_loads_with_its_low_pass()
+  {
+    using TestWorld world = NewWorld();
+    var ear = new Ear(world, Vec(10, 5, 20));
+    using var loop = new ExSoundLoop(Clip, 0.5f) { BasePitch = 0.5f, LowPass = 0.3f };
+
+    ear.Follow(loop, 2f, 4);
+    (SoundParams made, _) = Assert.Single(ear.Loaded);
+    Assert.Equal(0.5f, made.Pitch, 3);
+    Assert.Equal(0.3f, made.LowPassFilter, 3);
+
+    ear.Follow(loop, 2.4f, 20);
+    Assert.Equal(0.6f, loop.Pitch, 3);
+  }
+
   #endregion
 
   #region Line
+
+  // Fails when a line's voice is made without its sound's base pitch, low-pass or rank (mutant: MpLineVoices.New ranks
+  // every voice Line).
+  [Fact]
+  public void A_line_voice_takes_its_sounds_base_pitch_and_low_pass()
+  {
+    using TestWorld world = NewWorld();
+    var ear = new Ear(world, Vec(10, 5, 20));
+    Line(world, 3, 2f, new MpLineSound(Clip, 0.2f, 16f, 2f, 0.75f, 0.4f, SoundRank.Gears));
+
+    ear.Tick(20);
+
+    (SoundParams made, _) = Assert.Single(ear.Loaded);
+    Assert.Equal(0.4f, made.LowPassFilter, 3);
+    Assert.Equal(0.75f, made.Pitch, 3);
+    Assert.Equal(
+      SoundRank.Gears,
+      Assert.Single(MpLineVoices.For(ear.Capi).Voices).Rank
+    );
+  }
 
   // Fails when every cell sounds for itself, or the voice takes the line's first cell instead of the nearest point.
   [Fact]

@@ -122,7 +122,7 @@ internal sealed class MpLineVoices {
 
   private static ExSoundLoop New(MpLineSound sound) =>
     new(sound.Clip, sound.Volume, sound.Range) {
-      Rank = SoundRank.Line,
+      Rank = sound.Rank,
       BasePitch = sound.BasePitch,
       LowPass = sound.LowPass,
     };

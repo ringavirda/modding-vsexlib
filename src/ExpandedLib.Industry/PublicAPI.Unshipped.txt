@@ -1277,11 +1277,13 @@ ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.get -> float
 ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.init -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.get -> Vintagestory.API.Common.AssetLocation!
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.init -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.MpLineSound(Vintagestory.API.Common.AssetLocation! Clip, float Volume, float Range, float NominalRadS, float BasePitch = 1, float LowPass = 1) -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.MpLineSound(Vintagestory.API.Common.AssetLocation! Clip, float Volume, float Range, float NominalRadS, float BasePitch = 1, float LowPass = 1, ExpandedLib.Industry.Helpers.SoundRank Rank = ExpandedLib.Industry.Helpers.SoundRank.Line) -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.get -> float
 ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.init -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Rank.get -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Rank.init -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.get -> float
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.init -> void
 ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.get -> float
