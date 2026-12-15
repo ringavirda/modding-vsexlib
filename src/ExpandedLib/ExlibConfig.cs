@@ -81,6 +81,22 @@ public class ExlibConfig : IExVersionedConfig {
   /// none.</summary>
   public float MoltenCooldownDefault { get; set; } = 24f;
 
+  /// <summary>Cooling rate ( deg C per game hour) of a lined vessel's metal per unit of surface over volume
+  /// (1 per voxel): <c>MoltenCooling.Rate</c>. 6.67 puts a full shank ladle at 6.</summary>
+  [ExConfigRange(0.01, 1000)]
+  public float MoltenCoolingConstant { get; set; } = 6.67f;
+
+  /// <summary>Multiplier on <see cref="MoltenCoolingConstant"/> for metal lying in cold sand or on the
+  /// ground: flasks, the casting bed, puddles.</summary>
+  [ExConfigRange(1, 100)]
+  public float MoltenSandContact { get; set; } = 9f;
+
+  /// <summary>Temperature (C) at or under which a sand station gives up the casting of a metal that declares
+  /// <c>shakeoutAtGate</c> (cast iron: its structure is fixed under 727 C); other metals wait for their hardened
+  /// threshold.</summary>
+  [ExConfigRange(0, 2000)]
+  public float SandShakeoutTemperature { get; set; } = 700f;
+
   /// <summary>Fraction (0..1) of a spilled charge returned as metal bits when it is broken out of a puddle
   /// or heap on stone or brick.</summary>
   [ExConfigRange(0, 1)]
