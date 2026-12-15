@@ -99,7 +99,7 @@ internal static class MpShaftJoints {
     return joints;
   }
 
-  /// <summary>The links a placed cell holds: its block entity and the behaviours on it.</summary>
+  /// <summary>The links a placed cell holds: its block entity and the behaviours on it, and the links of each that is an <see cref="IMpEnergyLinkHolder"/>.</summary>
   public static IEnumerable<IMpEnergyLink> LinksOf(
     IBlockAccessor world,
     BlockPos pos
@@ -109,6 +109,15 @@ internal static class MpShaftJoints {
       yield return own;
     foreach (IMpEnergyLink link in be?.Behaviors.OfType<IMpEnergyLink>() ?? [])
       yield return link;
+    if (be is IMpEnergyLinkHolder ownHolder)
+      foreach (IMpEnergyLink link in ownHolder.Links)
+        yield return link;
+    foreach (
+      IMpEnergyLinkHolder holder in be?.Behaviors.OfType<IMpEnergyLinkHolder>()
+        ?? []
+    )
+      foreach (IMpEnergyLink link in holder.Links)
+        yield return link;
   }
 
   /// <summary>Adds <paramref name="joints"/> to <paramref name="store"/> in order, skipping those it already holds.</summary>

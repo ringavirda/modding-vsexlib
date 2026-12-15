@@ -64,6 +64,18 @@ public class HandAssemblyClientTests {
 
   #endregion
 
+  // Fails when a packed code is looked up whole, so the line is keyed on the code with its arguments in it.
+  [Fact]
+  public void A_packed_failure_code_is_split_into_its_key_and_arguments() {
+    (string key, object[] args) = HandAssemblyClient.Failure(
+      "iiex-shaft-supports|1|2",
+      ["x"]
+    );
+
+    Assert.Equal("iiex-shaft-supports", key);
+    Assert.Equal(["1", "2", "x"], args);
+  }
+
   #region Stepping
 
   // Fails when a step past the last placement does not return to the first.

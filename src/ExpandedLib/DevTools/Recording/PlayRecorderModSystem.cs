@@ -163,6 +163,15 @@ internal sealed class PlayRecorderModSystem : ModSystem
     };
   }
 
+  /// <summary>Writes a hand-assembly gesture in <paramref name="player"/>'s recording; nothing when the player is not recording.</summary>
+  internal void Assembled(
+    IServerPlayer player,
+    string gesture,
+    BlockPos cell,
+    string? code,
+    string result
+  ) => Of(player)?.Assembled(gesture, cell, code, result);
+
   private ServerRecording Running(IServerPlayer player) =>
     _recordings.TryGetValue(player.PlayerUID, out ServerRecording? recording)
       ? recording
