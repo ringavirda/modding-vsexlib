@@ -367,6 +367,11 @@ public class BillReaderTests : IDisposable
 
     Assert.Equal(BillDepartment.Smithy, edge.Department);
     Assert.Equal((Iron, 2d), (edge.Inputs[0].Code, edge.Inputs[0].Quantity));
+    Assert.Contains(
+      edge.Inputs,
+      i => i.Code == "game:hammer-*" && i.Use == BillUse.Kept
+    );
+    Assert.Equal(GridBillSource.AnvilStation, edge.Station);
   }
 
   // Fails when a job's yield is read as 1 or its machine is consumed: 3 pieces from jobs of 2 read 2 jobs, 1 left.
@@ -429,6 +434,30 @@ public class BillReaderTests : IDisposable
     Assert.Equal(("t:floor", 4d), (line.Text, line.Count));
     Assert.NotNull(burden);
     Assert.NotNull(stick);
+  }
+
+  // Fails when a product worked on a registered block reads made at that block: its line has no station.
+  [Fact]
+  public void A_declared_product_worked_on_a_registered_block_reads_no_station()
+  {
+    Item brick = Item("t:brick");
+    Item hooped = Item("t:hooped");
+    Item hoop = Item("t:hoop");
+    BillSources.RegisterWorkedBlock("t:brick");
+    ExlibChecks.Produces(
+      "t",
+      "t:hooped",
+      "a hoop on a brick",
+      "t:brick",
+      "t:hoop"
+    );
+
+    BillLine line = One(Bill("t:hooped", 3), BillLineKind.MadeBy, "t:hooped");
+
+    Assert.Equal(("", 3d), (line.Text, line.Count));
+    Assert.NotNull(brick);
+    Assert.NotNull(hooped);
+    Assert.NotNull(hoop);
   }
 
   // Fails when a declared product with no block reads as no route: the text of its source is the

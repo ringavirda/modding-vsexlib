@@ -881,6 +881,70 @@ public class HandbookSectionsTests : IDisposable
     Assert.Contains(page, l => l.Contains("the floor"));
   }
 
+  // Fails when the smithing site prints as the bare key "anvil": the line reads the anvil's lang entry.
+  [Fact]
+  public void The_smithing_and_clay_sites_print_their_lang_names()
+  {
+    Item made = _world.RegisterItem("t:made");
+    Item clay = _world.RegisterItem("t:clay");
+    foreach (
+      (string product, string site) in new[]
+      {
+        ("t:made", GridBillSource.AnvilStation),
+        ("t:clay", GridBillSource.ClayStation),
+      }
+    )
+      BillSources.Register(
+        "t:" + site,
+        new Pour(
+          new BillEdge(product, 1, BillDepartment.Smithy, [], [], site, "work")
+        )
+      );
+
+    string smithed = Assert.Single(
+      HandbookText.Lines(_world.ClientApi, new ItemStack(made)),
+      l => l.Contains("exlib:bill-anvil")
+    );
+    string formed = Assert.Single(
+      HandbookText.Lines(_world.ClientApi, new ItemStack(clay)),
+      l => l.Contains("exlib:bill-clayforming")
+    );
+    Assert.DoesNotContain(", anvil", smithed);
+    Assert.DoesNotContain(", clay forming", formed);
+  }
+
+  // Fails when two Any lines whose selectors print as one collectible are listed apart: the page
+  // reads the name once with the counts summed.
+  [Fact]
+  public void Any_lines_that_print_as_one_collectible_are_listed_once()
+  {
+    Item made = _world.RegisterItem("t:made");
+    _world.RegisterItem("t:brick-a");
+    _world.RegisterItem("t:brick-b");
+    BillSources.Register(
+      "t:made",
+      new Pour(
+        new BillEdge(
+          "t:made",
+          1,
+          BillDepartment.Bench,
+          [
+            new BillInput("t:brick-*", 5),
+            new BillInput("@(t:brick-a.*|t:brick-b.*)", 7),
+          ],
+          [],
+          GridBillSource.HandStation,
+          "work"
+        )
+      )
+    );
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(made));
+
+    string line = Assert.Single(page, l => l.Contains("exlib:bill-any"));
+    Assert.Contains(Stack + "[12,", line);
+  }
+
   private static double IronNeed(IEnumerable<BillLine> bill) =>
     bill.Single(l => l.Kind == BillLineKind.Store && l.Code == Iron).Count;
 

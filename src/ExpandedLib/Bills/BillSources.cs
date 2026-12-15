@@ -13,6 +13,7 @@ public static class BillSources
   private static readonly List<(string Key, IBillSource Source)> Sources = [];
   private static readonly Dictionary<string, IBillMelt> Melts = new();
   private static readonly Dictionary<string, string> Stations = new();
+  private static readonly HashSet<string> Worked = new();
 
   /// <summary>Registers a reader under <paramref name="key"/>; one already under the key is
   /// replaced in place. Readers are asked in registration order, which breaks a tie between two
@@ -50,6 +51,15 @@ public static class BillSources
       Stations[station] = blockCode;
   }
 
+  /// <summary>Registers a block a declared product is worked on rather than made at: the product's
+  /// made-by line names no station when the block it was declared at is <paramref name="blockCode"/>.</summary>
+  /// <param name="blockCode">The block code exactly as the declaration gives it.</param>
+  public static void RegisterWorkedBlock(string blockCode)
+  {
+    lock (Gate)
+      Worked.Add(blockCode);
+  }
+
   /// <summary>Registers exlib's own readers: the grid, construction and process sources.</summary>
   internal static void RegisterCore()
   {
@@ -73,6 +83,12 @@ public static class BillSources
       return Stations.GetValueOrDefault(station, station);
   }
 
+  internal static bool IsWorkedBlock(string blockCode)
+  {
+    lock (Gate)
+      return Worked.Contains(blockCode);
+  }
+
   internal static IBillMelt? MeltOf(string moltenCode)
   {
     lock (Gate)
@@ -86,6 +102,7 @@ public static class BillSources
       Sources.Clear();
       Melts.Clear();
       Stations.Clear();
+      Worked.Clear();
     }
     Bill.Invalidate();
   }

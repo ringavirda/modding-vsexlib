@@ -234,9 +234,11 @@ public static class Bill
     if (edge is { Department: BillDepartment.Stores })
     {
       node.Kind = NodeKind.MadeBy;
+      string? at = edge.Inputs.FirstOrDefault(i => i.Use == BillUse.Kept)?.Code;
       node.Text =
-        edge.Inputs.FirstOrDefault(i => i.Use == BillUse.Kept)?.Code
-        ?? edge.Station;
+        at == null ? edge.Station
+        : BillSources.IsWorkedBlock(at) ? ""
+        : at;
       return code;
     }
     if (edge == null)
