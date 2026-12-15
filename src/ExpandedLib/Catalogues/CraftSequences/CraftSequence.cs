@@ -22,6 +22,9 @@ namespace ExpandedLib.Catalogues;
 /// <param name="Uses">Patterns of the laid stacks the step works in, hidden once it is done; null for none.</param>
 /// <param name="Draws">Code the work is drawn as from this step's end until a later step names another. Drawing only.</param>
 /// <param name="Cuts">True when the step removes metal, so a station may draw chips.</param>
+/// <param name="Shape">Asset location of the shape the work shows from this step's end until a later step names
+/// another, as <c>iiex:item/worked/lathe-crossslide-1</c>; null for none. A sequence that names it cannot also name
+/// <see cref="Draws"/>. Drawing only.</param>
 public sealed record CraftStep(
   string? Tool,
   string? Offhand,
@@ -33,7 +36,8 @@ public sealed record CraftStep(
   int Hits = 0,
   string[]? Uses = null,
   string? Draws = null,
-  bool Cuts = false
+  bool Cuts = false,
+  string? Shape = null
 ) {
   /// <summary>The patterns of <see cref="CraftStep"/> parameter <c>Uses</c>; empty for none.</summary>
   public string[] Uses { get; init; } = Uses ?? [];
@@ -118,6 +122,13 @@ public sealed record CraftSequence(
   /// completed step does.</returns>
   public string? DrawnBefore(int reached) =>
     Steps.Take(Clamp(reached)).LastOrDefault(s => s.Draws != null)?.Draws;
+
+  /// <summary>The shape the work shows after the steps already done.</summary>
+  /// <param name="reached">Steps completed; clamped to 0 up to the step count.</param>
+  /// <returns><see cref="CraftStep.Shape"/> of the latest completed step that has one; null when no
+  /// completed step does.</returns>
+  public string? ShapeBefore(int reached) =>
+    Steps.Take(Clamp(reached)).LastOrDefault(s => s.Shape != null)?.Shape;
 
   /// <summary>How many steps already done removed metal without drawing a shape of their own.</summary>
   /// <param name="reached">Steps completed; clamped to 0 up to the step count.</param>
@@ -243,6 +254,11 @@ public sealed record CraftSequenceSet(
             $"{machine}: a step of '{recipe}' names a 'cuts' that is not true or false";
           return false;
         }
+        string? shape = Blank(stepNode["shape"].AsString(""));
+        if (stepNode["shape"].Exists && shape == null) {
+          error = $"{machine}: a step of '{recipe}' names a blank 'shape'";
+          return false;
+        }
         steps.Add(
           new CraftStep(
             Blank(stepNode["tool"].AsString("")),
@@ -255,7 +271,8 @@ public sealed record CraftSequenceSet(
             hits,
             uses,
             draws,
-            stepNode["cuts"].AsBool(false)
+            stepNode["cuts"].AsBool(false),
+            shape
           )
         );
       }
@@ -293,6 +310,14 @@ public sealed record CraftSequenceSet(
         [.. byproducts],
         chips
       );
+      if (
+        sequence.Steps.Any(s => s.Draws != null)
+        && sequence.Steps.Any(s => s.Shape != null)
+      ) {
+        error =
+          $"{machine}: the sequence of '{recipe}' names both 'draws' and 'shape'";
+        return false;
+      }
       if (sequence.Steps.Any(s => s.Cuts) && sequence.ChipsCode == null) {
         error =
           $"{machine}: a step of '{recipe}' cuts, but the sequence names no 'chips' and sheds no byproduct";
