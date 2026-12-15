@@ -53,6 +53,77 @@ public class PrincipalControlBoxesTests {
     }
     """;
 
+  private const string StagedCell = """
+    {
+      "collisionBoxes": [
+        { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.25, "z2": 1, "until": 2 },
+        { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.5, "z2": 1, "stage": 2 }
+      ],
+      "particleCollisionBoxes": [
+        { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.125, "z2": 1, "until": 2 }
+      ]
+    }
+    """;
+
+  // Fails when a principal with no construction reads as stage 0 instead of finished.
+  [Fact]
+  public void A_principal_without_a_construction_answers_finished() {
+    var scene = new MegaScene(StagedCell);
+    MegaBlock block = scene.Block;
+    var be = new StatesEntity { Pos = Pos, Block = block };
+    scene.Accessor.GetBlockEntity(Pos).Returns(be);
+
+    Assert.Equal(
+      0.5f,
+      Assert.Single(block.GetCollisionBoxes(scene.Accessor, Pos)).Y2,
+      4
+    );
+    Assert.Empty(ControlBoxes.ParticleCollision(block, scene.Accessor, Pos)!);
+    Assert.Equal(int.MaxValue, ControlBoxes.BuiltStage(be));
+    Assert.Equal(int.MaxValue, ControlBoxes.BuiltStage(null));
+  }
+
+  // Fails when the principal's own cell ignores the stage its construction has built.
+  [Fact]
+  public void A_principal_answers_the_stage_built() {
+    var scene = new MegaScene(StagedCell);
+    MegaBlock block = scene.Block;
+    var be = new StatesEntity { Pos = Pos, Block = block };
+    var rcc = new ExRightClickConstructable(be);
+    be.Behaviors.Add(rcc);
+    scene.Accessor.GetBlockEntity(Pos).Returns(be);
+    ExRightClickConstruction Built(int stage) =>
+      new() {
+        Stages =
+        [
+          .. Enumerable.Range(0, 4).Select(_ => new ExConstructionStage()),
+        ],
+        CurrentCompletedStage = stage,
+      };
+
+    ReflectionHelpers.SetField(rcc, "rcc", Built(1));
+    float early = Assert
+      .Single(block.GetCollisionBoxes(scene.Accessor, Pos))
+      .Y2;
+    Cuboidf[] earlyParticles = ControlBoxes.ParticleCollision(
+      block,
+      scene.Accessor,
+      Pos
+    )!;
+    ReflectionHelpers.SetField(rcc, "rcc", Built(2));
+    float late = Assert.Single(block.GetCollisionBoxes(scene.Accessor, Pos)).Y2;
+    Cuboidf[] lateParticles = ControlBoxes.ParticleCollision(
+      block,
+      scene.Accessor,
+      Pos
+    )!;
+
+    Assert.Equal(0.25f, early, 4);
+    Assert.Equal(0.125f, Assert.Single(earlyParticles).Y2, 4);
+    Assert.Equal(0.5f, late, 4);
+    Assert.Empty(lateParticles);
+  }
+
   // Fails when BlockFilledMegastructure's box overrides are removed.
   [Fact]
   public void A_megastructure_principal_answers_its_row() {
