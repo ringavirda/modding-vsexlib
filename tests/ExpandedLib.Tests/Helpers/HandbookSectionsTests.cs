@@ -782,6 +782,169 @@ public class HandbookSectionsTests : IDisposable
     Assert.Contains("exlib:bill-hand", page[2]);
   }
 
+  private sealed class Pour(BillEdge edge) : IBillSource
+  {
+    public IEnumerable<BillEdge> Edges(IWorldAccessor world) => [edge];
+  }
+
+  // Fails when a Work line's notes are ignored on the page: it reads its count and station, not the
+  // phrases of the edge for 3 pieces to a pour.
+  [Fact]
+  public void A_work_line_with_notes_reads_them_with_its_station_in_place_of_its_count()
+  {
+    Item cast = _world.RegisterItem("t:cast");
+    _world.RegisterItem("t:flask");
+    BillSources.Register(
+      "t:pour",
+      new Pour(
+        new BillEdge(
+          "t:cast",
+          3,
+          BillDepartment.Foundry,
+          [],
+          [],
+          "t:flask",
+          "pour",
+          Describe: crafts =>
+            [
+              new BillNote("t:pours", [crafts, 3]),
+              new BillNote("t:units", [40]),
+            ]
+        )
+      )
+    );
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(cast));
+
+    string line = Assert.Single(page, l => l.Contains("t:pours"));
+    Assert.Contains("t:pours[1,3,", line);
+    Assert.Contains("t:units[40,", line);
+    Assert.DoesNotContain(Stack, line);
+  }
+
+  // Fails when a station key is printed as itself: a Work line at "t:bench-key" names the block the
+  // key is registered for.
+  [Fact]
+  public void A_station_key_prints_the_name_of_its_registered_block()
+  {
+    Item made = _world.RegisterItem("t:made");
+    Item bench = _world.RegisterItem("t:bench");
+    BillSources.RegisterStation("t:bench-key", "t:bench");
+    BillSources.Register(
+      "t:work",
+      new Pour(
+        new BillEdge(
+          "t:made",
+          1,
+          BillDepartment.Bench,
+          [],
+          [],
+          "t:bench-key",
+          "work"
+        )
+      )
+    );
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(made));
+
+    string line = Assert.Single(
+      page,
+      l => l.Contains(new ItemStack(made).GetName()) && l.Contains(',')
+    );
+    Assert.Contains(new ItemStack(bench).GetName(), line);
+    Assert.DoesNotContain("t:bench-key", line);
+  }
+
+  // Fails when the text of a source that names no block is looked up as a block: the line reads no
+  // station.
+  [Fact]
+  public void A_made_by_line_with_no_block_prints_its_source_text()
+  {
+    Item burden = _world.RegisterItem("t:burden");
+    BillSources.Register(
+      "t:made",
+      new Pour(
+        new BillEdge(
+          "t:burden",
+          1,
+          BillDepartment.Stores,
+          [],
+          [],
+          "the floor",
+          "machine product"
+        )
+      )
+    );
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(burden));
+
+    Assert.Contains(page, l => l.Contains("the floor"));
+  }
+
+  // Fails when the smithing site prints as the bare key "anvil": the line reads the anvil's lang entry.
+  [Fact]
+  public void The_smithing_and_clay_sites_print_their_lang_names()
+  {
+    Item made = _world.RegisterItem("t:made");
+    Item clay = _world.RegisterItem("t:clay");
+    foreach (
+      (string product, string site) in new[]
+      {
+        ("t:made", GridBillSource.AnvilStation),
+        ("t:clay", GridBillSource.ClayStation),
+      }
+    )
+      BillSources.Register(
+        "t:" + site,
+        new Pour(
+          new BillEdge(product, 1, BillDepartment.Smithy, [], [], site, "work")
+        )
+      );
+
+    string smithed = Assert.Single(
+      HandbookText.Lines(_world.ClientApi, new ItemStack(made)),
+      l => l.Contains("exlib:bill-anvil")
+    );
+    string formed = Assert.Single(
+      HandbookText.Lines(_world.ClientApi, new ItemStack(clay)),
+      l => l.Contains("exlib:bill-clayforming")
+    );
+    Assert.DoesNotContain(", anvil", smithed);
+    Assert.DoesNotContain(", clay forming", formed);
+  }
+
+  // Fails when two Any lines whose selectors print as one collectible are listed apart: the page
+  // reads the name once with the counts summed.
+  [Fact]
+  public void Any_lines_that_print_as_one_collectible_are_listed_once()
+  {
+    Item made = _world.RegisterItem("t:made");
+    _world.RegisterItem("t:brick-a");
+    _world.RegisterItem("t:brick-b");
+    BillSources.Register(
+      "t:made",
+      new Pour(
+        new BillEdge(
+          "t:made",
+          1,
+          BillDepartment.Bench,
+          [
+            new BillInput("t:brick-*", 5),
+            new BillInput("@(t:brick-a.*|t:brick-b.*)", 7),
+          ],
+          [],
+          GridBillSource.HandStation,
+          "work"
+        )
+      )
+    );
+
+    string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(made));
+
+    string line = Assert.Single(page, l => l.Contains("exlib:bill-any"));
+    Assert.Contains(Stack + "[12,", line);
+  }
+
   private static double IronNeed(IEnumerable<BillLine> bill) =>
     bill.Single(l => l.Kind == BillLineKind.Store && l.Code == Iron).Count;
 
