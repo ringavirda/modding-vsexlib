@@ -11,8 +11,8 @@ using Vintagestory.GameContent;
 namespace ExpandedLib.Blocks;
 
 /// <summary>Draws the selection outline of a control as a whole: every box that shares the hit box's id
-/// across the principal's cell and its fillers, or the one body box that was hit. Available on 1.22
-/// only.</summary>
+/// across the principal's cell and its fillers, or the one box that was hit when it is a body box or a part's.
+/// Available on 1.22 only.</summary>
 public static class ControlOutline
 {
   /// <summary>
@@ -64,14 +64,14 @@ public static class ControlOutline
 
   /// <summary>
   /// The boxes to outline for a hit on box <paramref name="hitIndex"/> of <paramref name="hitPos"/>: those
-  /// of <see cref="Boxes(IBlockAccessor, BlockPos, string?)"/> when <paramref name="hitId"/> is set, else
-  /// that one body box alone.
+  /// of <see cref="Boxes(IBlockAccessor, BlockPos, string?)"/> when <paramref name="hitId"/> names a control
+  /// that is not a part, else that one box alone.
   /// </summary>
   /// <param name="accessor">The accessor the selection boxes are read through.</param>
   /// <param name="hitPos">The cell the player's selection landed on: the principal or one of its fillers.</param>
   /// <param name="hitId">The selection's box id, null for a body hit.</param>
   /// <param name="hitIndex">The selection's box index in the hit cell's selection boxes.</param>
-  /// <returns>Null when the principal's block has no <c>controls</c> table or is gone, or a body hit names
+  /// <returns>Null when the principal's block has no <c>controls</c> table or is gone, or the hit names
   /// no box of the hit cell; the caller then draws the hit cell's own selection boxes.</returns>
   public static Cuboidf[]? Boxes(
     IBlockAccessor accessor,
@@ -80,14 +80,18 @@ public static class ControlOutline
     int hitIndex
   )
   {
-    if (hitId != null)
-      return Boxes(accessor, hitPos, hitId);
     BlockPos principalPos = accessor.GetBlockEntity(hitPos)
       is BlockEntityStructureFiller { Principal: { } linked }
       ? linked
       : hitPos;
-    if (BlockControls.Of(accessor.GetBlock(principalPos)).Count == 0)
+    Block principal = accessor.GetBlock(principalPos);
+    if (BlockControls.Of(principal).Count == 0)
       return null;
+    if (
+      hitId != null
+      && BlockControls.Find(principal, hitId)?.Kind != BlockControls.PartKind
+    )
+      return Boxes(accessor, hitPos, hitId);
     Cuboidf[]? own = accessor
       .GetBlock(hitPos)
       .GetSelectionBoxes(accessor, hitPos);
