@@ -20,22 +20,32 @@ public sealed class MachiningJobTextSourceTests {
       new MachineKindSet(
         1,
         [
-          .. codes.Select(code =>
-            new MachineKind(
-              code,
-              1f,
-              0f,
-              [],
-              [new MachineKindStep("bore", CutMotion.Rotary, 100f, "bit", null, null)]
-            )
-          ),
+          .. codes.Select(code => new MachineKind(
+            code,
+            1f,
+            0f,
+            [],
+            [
+              new MachineKindStep(
+                "bore",
+                CutMotion.Rotary,
+                100f,
+                "bit",
+                null,
+                null
+              ),
+            ]
+          )),
         ]
       )
     );
     return registry;
   }
 
-  private static MachiningJob Job(string[] machines, MachiningHand? hand = null) =>
+  private static MachiningJob Job(
+    string[] machines,
+    MachiningHand? hand = null
+  ) =>
     MachiningTestData.Job("bore", "t:casting", "t:bored") with {
       Machines = machines,
       Hand = hand,
@@ -55,14 +65,24 @@ public sealed class MachiningJobTextSourceTests {
     var jobs = new MachiningJobRegistry();
     jobs.Contribute(MachiningTestData.Set(Job([])));
     ProcessText text = Built(
-      new MachiningJobTextSource(jobs, Kinds("t:lathe", "t:boringmill"), new CraftSequenceRegistry())
+      new MachiningJobTextSource(
+        jobs,
+        Kinds("t:lathe", "t:boringmill"),
+        new CraftSequenceRegistry()
+      )
     );
 
     Assert.Equal(
-      ["exlib:processtext-machine-lathe", "exlib:processtext-machine-boringmill"],
+      [
+        "exlib:processtext-machine-lathe",
+        "exlib:processtext-machine-boringmill",
+      ],
       text.EdgesFor("t:casting").Select(e => e.Station)
     );
-    Assert.Equal("exlib:processtext-step-bore", text.EdgesFor("t:casting")[0].Process);
+    Assert.Equal(
+      "exlib:processtext-step-bore",
+      text.EdgesFor("t:casting")[0].Process
+    );
   }
 
   // Fails when a job that names its kinds is also offered at every kind that has the step.
@@ -71,7 +91,11 @@ public sealed class MachiningJobTextSourceTests {
     var jobs = new MachiningJobRegistry();
     jobs.Contribute(MachiningTestData.Set(Job(["t:lathe"])));
     ProcessText text = Built(
-      new MachiningJobTextSource(jobs, Kinds("t:lathe", "t:boringmill"), new CraftSequenceRegistry())
+      new MachiningJobTextSource(
+        jobs,
+        Kinds("t:lathe", "t:boringmill"),
+        new CraftSequenceRegistry()
+      )
     );
 
     Assert.Equal(
@@ -85,17 +109,31 @@ public sealed class MachiningJobTextSourceTests {
   public void Hand_job_reads_at_the_vice() {
     var jobs = new MachiningJobRegistry();
     jobs.Contribute(
-      MachiningTestData.Set(Job(["t:lathe"], new MachiningHand("workbench-vice", "t:pulley (vice)")))
+      MachiningTestData.Set(
+        Job(["t:lathe"], new MachiningHand("workbench-vice", "t:pulley (vice)"))
+      )
     );
     var sequences = new CraftSequenceRegistry();
     sequences.Contribute(
       new CraftSequenceSet(
         CraftSequenceSet.CurrentSchema,
         "workbench-vice",
-        [new CraftSequence("t:pulley (vice)", [new CraftStep("game:file-*", null, 1f, null, null, null), new CraftStep("game:file-*", null, 1f, null, null, null), new CraftStep("game:file-*", null, 1f, null, null, null)], [])]
+        [
+          new CraftSequence(
+            "t:pulley (vice)",
+            [
+              new CraftStep("game:file-*", null, 1f, null, null, null),
+              new CraftStep("game:file-*", null, 1f, null, null, null),
+              new CraftStep("game:file-*", null, 1f, null, null, null),
+            ],
+            []
+          ),
+        ]
       )
     );
-    ProcessText text = Built(new MachiningJobTextSource(jobs, Kinds("t:lathe"), sequences));
+    ProcessText text = Built(
+      new MachiningJobTextSource(jobs, Kinds("t:lathe"), sequences)
+    );
 
     string line = text.UsedFor("t:casting", ProcessTextWords.Of(Names))!;
 
