@@ -351,9 +351,9 @@
   "processtext-action-craft-castanvil-horn": "Працюйте на розі чавунного ковадла, {p0:немає кроків|# крок|# кроки|# кроки|# кроки|# кроків}",
   "processtext-action-step-turn-lathe": "Точіть на токарному верстаті",
   "processtext-action-step-bore-boringmachine": "Розточуйте на розточувальному верстаті",
-  "processtext-action-step-plane-planer": "Стружіть на поздовжньо-стругальному верстаті",
-  "processtext-action-step-plane-shaper": "Стружіть на поперечно-стругальному верстаті",
-  "processtext-action-step-slot-planer": "Прорізайте на поздовжньо-стругальному верстаті",
-  "processtext-action-step-slot-shaper": "Прорізайте на поперечно-стругальному верстаті",
+  "processtext-action-step-plane-planer": "Стружіть на поздовжньому верстаті",
+  "processtext-action-step-plane-shaper": "Стружіть на поперечному верстаті",
+  "processtext-action-step-slot-planer": "Прорізайте на поздовжньому верстаті",
+  "processtext-action-step-slot-shaper": "Прорізайте на поперечному верстаті",
   "processtext-action-step-drill-drillpress": "Свердліть на свердлильному верстаті"
 }
