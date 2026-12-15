@@ -11,6 +11,7 @@ namespace ExpandedLib.Definitions;
 public sealed class ConstructionStages {
   private readonly JArray _stages = new();
   private readonly HashSet<string> _stored = new(StringComparer.Ordinal);
+  private readonly List<string> _placed = [];
   private float? _brokenDropsRatio;
   private string[]? _brokenDropsLost;
   private bool? _gatesProduction;
@@ -36,6 +37,17 @@ public sealed class ConstructionStages {
         )
           _stored.Add(key);
     _stages.Add(built);
+    return this;
+  }
+
+  /// <summary>Declares <paramref name="key"/> as a variant the placement stores through
+  /// <see cref="Blocks.ExRightClickConstructable.StoreVariant"/>, so every stage may take it as
+  /// <c>{key}</c> and the stage check reads it as stored before stage 1. Writes the top-level
+  /// <c>placedKeys</c>.</summary>
+  /// <param name="key">The stored key, such as <c>brick</c>.</param>
+  public ConstructionStages PlacedKey(string key) {
+    _placed.Add(key);
+    _stored.Add(key);
     return this;
   }
 
@@ -77,6 +89,8 @@ public sealed class ConstructionStages {
 
   internal JObject Build() {
     var properties = new JObject { ["stages"] = _stages };
+    if (_placed.Count > 0)
+      properties["placedKeys"] = new JArray(_placed);
     if (_brokenDropsRatio.HasValue)
       properties["brokenDropsRatio"] = _brokenDropsRatio.Value;
     if (_brokenDropsLost != null)
