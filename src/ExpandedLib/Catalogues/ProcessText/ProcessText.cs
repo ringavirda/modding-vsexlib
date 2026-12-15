@@ -55,6 +55,7 @@ public sealed class ProcessText {
 
   private readonly List<IProcessTextSource> _sources = [];
   private readonly List<IProgressReader> _readers = [];
+  private readonly List<(string Input, string Output, System.Func<ItemStack, bool> Takes)> _gates = [];
   private IWorldAccessor? _world;
   private List<ProcessEdge>? _edges;
 
@@ -72,6 +73,15 @@ public sealed class ProcessText {
     _sources.Add(source);
     _edges = null;
   }
+
+  /// <summary>Adds a condition on every action edge from <paramref name="input"/> to <paramref name="output"/>,
+  /// whichever source declared it: the stack's tooltip prints the edge only when <paramref name="takes"/> accepts
+  /// the stack, beside the edge's own <see cref="ProcessEdge.Takes"/>. Gates stack.</summary>
+  /// <param name="input">Full code of the edge's input, compared ignoring case.</param>
+  /// <param name="output">Full code of the edge's output, compared ignoring case.</param>
+  /// <param name="takes">Asked with the stack the tooltip is of.</param>
+  public void Gate(string input, string output, System.Func<ItemStack, bool> takes) =>
+    _gates.Add((input, output, takes));
 
   /// <summary>Adds <paramref name="reader"/>; the first reader that claims and reads a stack answers for it.
   /// A reader already registered is ignored.</summary>
@@ -122,8 +132,9 @@ public sealed class ProcessText {
   /// order, then shear jobs, machining jobs, craft sequences, diagram recipes, notes (edges that make
   /// nothing) and builds. Edges of one action make one line, naming two outputs and counting the rest;
   /// outputs that print the same name count once. A hand edge beside a machine edge of the same input and
-  /// output adds an <c>Or</c> line after the machine's. Past <see cref="ActionLines"/> lines the third is
-  /// the count of the rest.</remarks>
+  /// output adds an <c>Or</c> line after the machine's. Past <see cref="ActionLines"/> lines the last is
+  /// the count of the rest, and what stands before it is the notes, then the first lines in order; a note is
+  /// never the line that is dropped.</remarks>
   /// <returns>Zero to <see cref="ActionLines"/> translated lines, or the progress lines.</returns>
   public IReadOnlyList<string> Lines(ItemStack stack, ProcessWords words) {
     if (ProgressOf(stack) is { } state)
@@ -329,6 +340,11 @@ public sealed class ProcessText {
           && !e.HandbookOnly
           && Same(e.Input, code)
           && (e.Takes?.Invoke(stack) ?? true)
+          && _gates.All(g =>
+            !Same(g.Input, e.Input)
+            || !Same(g.Output, e.Output)
+            || g.Takes(stack)
+          )
         )
         .OrderBy(Rank),
     ];
@@ -363,28 +379,33 @@ public sealed class ProcessText {
       if (!held.Contains(or))
         held.Add(or);
     }
-    List<string> lines = [];
+    List<(string Text, bool Note)> lines = [];
     foreach ((string action, List<string> outputs, List<string> or) in groups) {
       lines.Add(
         outputs.Count == 0
-          ? action
-          : words.Say(
-            ExlibLang.ProcesstextActionLine,
-            [action, OutputList(words, outputs)]
+          ? (action, true)
+          : (
+            words.Say(
+              ExlibLang.ProcesstextActionLine,
+              [action, OutputList(words, outputs)]
+            ),
+            false
           )
       );
-      lines.AddRange(or);
+      lines.AddRange(or.Select(o => (o, false)));
     }
     if (lines.Count <= ActionLines)
-      return lines;
-    return
-    [
-      .. lines.Take(ActionLines - 1),
-      words.Say(
-        ExlibLang.ProcesstextActionMore,
-        [lines.Count - ActionLines + 1]
-      ),
-    ];
+      return [.. lines.Select(l => l.Text)];
+    int notes = Math.Min(lines.Count(l => l.Note), ActionLines - 1);
+    int plain = ActionLines - 1 - notes;
+    var kept = new List<string>();
+    foreach ((string text, bool note) in lines)
+      if (note ? notes-- > 0 : plain-- > 0)
+        kept.Add(text);
+    kept.Add(
+      words.Say(ExlibLang.ProcesstextActionMore, [lines.Count - kept.Count])
+    );
+    return kept;
   }
 
   private static int Rank(ProcessEdge edge) {

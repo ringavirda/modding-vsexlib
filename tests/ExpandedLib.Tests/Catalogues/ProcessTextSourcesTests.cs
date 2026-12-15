@@ -272,6 +272,29 @@ public sealed class ProcessTextSourcesTests
     Assert.Equal("exlib:processtext-action-job-shear", edge.Action);
   }
 
+  // Fails when a staged job, which takes a piece at a gauge, is an action line of its input's tooltip (mutant:
+  // HandbookOnly left false).
+  [Fact]
+  public void A_staged_job_is_for_the_handbook_only() {
+    using var world = new TestWorld();
+    var jobs = new ProcessJobRegistry();
+    jobs.Contribute(
+      new ProcessJobSet(
+        ProcessJobSet.CurrentSchema,
+        "shear",
+        [
+          new ProcessJob("t:pile", "t:bar", 4, 1.0f, "grooved", 0f),
+          new ProcessJob("t:bar", "t:half", 2, null, null, 0f),
+        ]
+      )
+    );
+
+    ProcessEdge[] edges = [.. new ProcessJobTextSource(jobs).Edges(world.World)];
+
+    Assert.True(edges.Single(e => e.Input == "t:pile").HandbookOnly);
+    Assert.False(edges.Single(e => e.Input == "t:bar").HandbookOnly);
+  }
+
   // Fails when the vice route's action drops its step count or names another station.
   [Fact]
   public void A_sequence_acts_with_its_step_count()

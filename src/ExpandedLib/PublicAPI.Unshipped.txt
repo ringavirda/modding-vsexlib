@@ -414,6 +414,7 @@ ExpandedLib.Catalogues.ProcessText.Clear() -> void
 ExpandedLib.Catalogues.ProcessText.CreatedBy(string! code, ExpandedLib.Catalogues.ProcessWords! words) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessListEntry!>!
 ExpandedLib.Catalogues.ProcessText.Edges.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessEdge!>!
 ExpandedLib.Catalogues.ProcessText.EdgesFor(string! code) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.ProcessText.Gate(string! input, string! output, System.Func<Vintagestory.API.Common.ItemStack!, bool>! takes) -> void
 ExpandedLib.Catalogues.ProcessText.IngredientFor(string! code, ExpandedLib.Catalogues.ProcessWords! words) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessListEntry!>!
 ExpandedLib.Catalogues.ProcessText.Lines(Vintagestory.API.Common.ItemStack! stack, ExpandedLib.Catalogues.ProcessWords! words) -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Catalogues.ProcessText.MadeFrom(string! code, ExpandedLib.Catalogues.ProcessWords! words) -> string?

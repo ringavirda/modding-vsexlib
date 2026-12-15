@@ -125,6 +125,39 @@ public sealed class ProcessTextActionTests {
       ])
     );
 
+  // Fails when the cut drops a note (mutant: the first two lines kept whatever they are) or counts the rest wrong.
+  [Fact]
+  public void A_note_survives_the_cut_and_an_ordinary_line_goes() =>
+    Assert.Equal(
+      [
+        "Cut at the shear: plate",
+        "Joins no pile",
+        "And 3 more: see the handbook",
+      ],
+      Lines(
+        [
+          Edge("t:plate", Shear),
+          Edge("t:half", Lathe),
+          Edge("t:bar", Drill),
+          Edge("t:small", Vice, args: [3]),
+          Edge("", "t:note", "iiex:notes"),
+        ],
+        new() { ["t:note"] = "Joins no pile" }
+      )
+    );
+
+  // Fails when a gate is not asked, or hides an edge of another pair (mutants: the gate ignored; the output not compared).
+  [Fact]
+  public void A_gate_hides_the_edge_of_its_pair_only() {
+    var text = new ProcessText();
+    text.Gate("t:bloom", "t:plate", _ => false);
+
+    Assert.Equal(
+      ["Turn at the lathe: half"],
+      Lines([Edge("t:plate", Shear), Edge("t:half", Lathe)], into: text)
+    );
+  }
+
   // Fails when lines follow the order of the edges, not a mod's source, the shear, then the craft sequence.
   [Fact]
   public void Lines_follow_the_source_order() =>
