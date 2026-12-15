@@ -55,15 +55,19 @@ public static class ExRecipeCosts {
   }
 
   /// <summary>Fills <paramref name="profile"/> for entries lacking costs by scaling their
-  /// <see cref="ProfileNormal"/> quantities by <paramref name="factor"/>, floored at 1. Ingredients,
+  /// <see cref="ProfileNormal"/> quantities by <paramref name="factor"/>, rounded half up and floored at 1.
+  /// A grid ingredient quantity or stage requirement whose code, or name, <paramref name="scales"/> rejects
+  /// is copied at its normal count; null scales every one. Returned stack counts are always scaled. Ingredients,
   /// stages and returned stacks are each filled only when that field is empty, so a pinned
   /// <see cref="RecipeProfileCost.ReturnedStacks"/> count survives and a catalogue saved before the
   /// field existed gains the scaled returned stacks.</summary>
   public static bool EnsureScaledLevel(
     IDictionary<string, RecipeCostEntry> catalogue,
     string profile,
-    double factor
+    double factor,
+    System.Func<string, bool>? scales = null
   ) {
+    scales ??= _ => true;
     bool changed = false;
     foreach (var entry in catalogue.Values) {
       if (!entry.Profiles.TryGetValue(ProfileNormal, out var normal))
@@ -81,13 +85,16 @@ public static class ExRecipeCosts {
         if (normal.Ingredients is { Count: > 0 })
           target.Ingredients = normal.Ingredients.ToDictionary(
             kv => kv.Key,
-            kv => Scale(kv.Value, factor)
+            kv => scales(kv.Key) ? Scale(kv.Value, factor) : kv.Value
           );
         if (normal.Stages is { Count: > 0 })
           target.Stages = normal.Stages.ToDictionary(
             s => s.Key,
             s =>
-              s.Value.ToDictionary(kv => kv.Key, kv => Scale(kv.Value, factor))
+              s.Value.ToDictionary(
+                kv => kv.Key,
+                kv => scales(kv.Key) ? Scale(kv.Value, factor) : kv.Value
+              )
           );
         filled = true;
       }
@@ -232,7 +239,7 @@ public static class ExRecipeCosts {
   }
 
   private static int Scale(int value, double factor) =>
-    Math.Max(1, (int)Math.Round(value * factor));
+    Math.Max(1, (int)Math.Round(value * factor, MidpointRounding.AwayFromZero));
 
   private static bool IsRcc(RecipeCostEntry entry) =>
     string.Equals(entry.Type, "rcc", StringComparison.OrdinalIgnoreCase);
@@ -381,24 +388,22 @@ public static class ExRecipeCosts {
     AssetLocation blockCode
   ) {
     var stages = new Dictionary<string, Dictionary<string, int>>();
-    var block = RccBlocksFor(api, blockCode).FirstOrDefault();
-    if (block == null)
-      return new RecipeProfileCost { Stages = stages };
-
-    var jstages = RccStages(block)!;
-    for (int i = 0; i < jstages.Count; i++) {
-      if (jstages[i]["requireStacks"] is not JArray reqs)
-        continue;
-      var map = new Dictionary<string, int>();
-      foreach (var req in reqs) {
-        string? name =
-          req["name"]?.Value<string>() ?? req["code"]?.Value<string>();
-        var qty = req["quantity"];
-        if (name != null && qty != null)
-          map[name] = qty.Value<int>();
+    foreach (var block in RccBlocksFor(api, blockCode)) {
+      var jstages = RccStages(block)!;
+      for (int i = 0; i < jstages.Count; i++) {
+        if (jstages[i]["requireStacks"] is not JArray reqs)
+          continue;
+        foreach (var req in reqs) {
+          string? name =
+            req["name"]?.Value<string>() ?? req["code"]?.Value<string>();
+          var qty = req["quantity"];
+          if (name == null || qty == null)
+            continue;
+          if (!stages.TryGetValue(i.ToString(), out var map))
+            stages[i.ToString()] = map = new();
+          map.TryAdd(name, qty.Value<int>());
+        }
       }
-      if (map.Count > 0)
-        stages[i.ToString()] = map;
     }
     return new RecipeProfileCost { Stages = stages };
   }
