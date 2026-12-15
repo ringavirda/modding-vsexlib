@@ -23,9 +23,9 @@ internal sealed class RecorderCells
   private const int Solid = BlockLayersAccess.SolidBlocks;
   private const int Fluid = BlockLayersAccess.Fluid;
   private const int Wide = 33;
-  private const int Tall = 25;
+  private const int Tall = 33;
   private const int Reach = 16;
-  private const int Below = 8;
+  private const int Below = 16;
 
   private readonly IBlockAccessor accessor;
   private readonly RecorderPos origin;
@@ -38,7 +38,7 @@ internal sealed class RecorderCells
   private readonly HashSet<(int, int, int)> holding = [];
   private readonly object gate = new();
 
-  /// <summary>Reads the box around <paramref name="origin"/>, x and z from -16 to +16 and y from -8 to +16, or
+  /// <summary>Reads the box around <paramref name="origin"/>, x and z from -16 to +16 and y from -16 to +16, or
   /// holds nothing yet when <paramref name="touchedOnly"/>. A chunk that is not loaded reads as air until it is
   /// rebaselined.</summary>
   /// <param name="solidSeen">Called with the cell and its block id for every solid layer cell this reads that
