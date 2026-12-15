@@ -263,6 +263,53 @@ public sealed partial class TestWorld {
     }
   }
 
+  /// <summary>Advances the client frame clock one frame of <paramref name="dt"/> seconds for
+  /// <paramref name="twin"/> alone: its due tick listeners fire, then in stage order, within a stage by
+  /// <see cref="IRenderer.RenderOrder"/> and in registration order on a tie, the renderers it registered that
+  /// are itself, one of its behaviours or fire under <see cref="StepClientFrames"/>, beside those of the
+  /// latter kind no twin registered.</summary>
+  internal void StepTwinFrame(BlockEntity twin, float dt) {
+    BlockEntity? outer = _initialising;
+    _initialising = twin;
+    try {
+      _clientClockMs += dt * 1000.0;
+      foreach (
+        ClientTick tick in _clientTicks
+          .Values.Where(t => ReferenceEquals(t.Owner, twin))
+          .ToList()
+      ) {
+        if (_clientClockMs - tick.LastMs < tick.IntervalMs)
+          continue;
+        float elapsed = (float)((_clientClockMs - tick.LastMs) / 1000.0);
+        tick.LastMs = _clientClockMs;
+        try {
+          tick.Callback(elapsed);
+        } catch (Exception e) when (tick.ErrorHandler != null) {
+          tick.ErrorHandler(e);
+        }
+      }
+      foreach (
+        (EnumRenderStage stage, IRenderer renderer, _) in _clientRenderers
+          .Where(r =>
+            r.Owner == null
+              ? FiresOnClient(r.Renderer)
+              : ReferenceEquals(r.Owner, twin)
+                && (
+                  FiresOnClient(r.Renderer)
+                  || ReferenceEquals(r.Renderer, twin)
+                  || twin.Behaviors.Any(b => ReferenceEquals(b, r.Renderer))
+                )
+          )
+          .OrderBy(r => r.Stage)
+          .ThenBy(r => r.Renderer.RenderOrder)
+          .ToList()
+      )
+        renderer.OnRenderFrame(dt, stage);
+    } finally {
+      _initialising = outer;
+    }
+  }
+
   private static bool FiresOnClient(IRenderer renderer) =>
     renderer is AnimationUtil
     || (renderer.GetType().Namespace ?? "").StartsWith(
