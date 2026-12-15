@@ -1073,6 +1073,71 @@ public class BlockLawsTests {
     );
   }
 
+  private static BlockLaws.Law ReadsDeclaring(
+    string text,
+    params string[] lines
+  ) =>
+    StatusLaw.Run(
+      Stand(
+        Entity("reads", "test-statustext")
+          .Attribute("info", text)
+          .Attribute("infoLines", new JArray(lines))
+      ),
+      "test"
+    );
+
+  // Fails when an instruction after a colon with no space is judged by the first word of the line only.
+  [Theory]
+  [InlineData("Charged:light it", true)]
+  [InlineData("Charged: light it", true)]
+  [InlineData("Heat: charge: add coke", true)]
+  [InlineData("Charge melts:settles at 1200 C", false)]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void Instruction_after_a_colon_is_a_finding(string text, bool named) =>
+    Assert.Equal(
+      named ? [$"test:reads fresh prints an instruction: {text}"] : [],
+      Fresh(Reads(text))
+    );
+
+  // Fails when the declared set is not read: a line outside it passes.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void Undeclared_key_is_a_finding() {
+    Assert.Empty(ReadsDeclaring("test:a\ntest:b", "test:a", "test:b").Findings);
+    Assert.Equal(
+      ["test:reads fresh prints a line outside its infoLines: test:b"],
+      Fresh(ReadsDeclaring("test:a\ntest:b", "test:a"))
+    );
+  }
+
+  // Fails when a block with no infoLines is judged against an empty set.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void A_block_with_no_infoLines_prints_any_key() =>
+    Assert.Empty(Reads("test:a\ntest:b").Findings);
+
+  // Fails when the law skips blocks with entities, or counts a block that declares.
+  [Fact]
+  [PlantedDefect(typeof(DeclaredLineLaw), nameof(DeclaredLineLaw.Run))]
+  public void Block_without_infoLines_is_named() {
+    BlockLaws.Law law = DeclaredLineLaw.Run(
+      Stand(
+        Entity("writes", "test-statustext"),
+        Entity("quiet", "test-plain"),
+        Entity("declared", "test-statustext")
+          .Attribute("infoLines", new JArray("test:a")),
+        ExBlockDef.Create("test", "inert")
+      ),
+      "test"
+    );
+
+    Assert.Equal(3, law.Blocks);
+    Assert.Equal(
+      ["test:writes writes block info and declares no infoLines"],
+      law.Findings
+    );
+  }
+
   // Fails when the law never reads an entity with its sand rammed, or the rammed read is not judged.
   [Fact]
   [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
