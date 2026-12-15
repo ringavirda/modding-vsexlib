@@ -70,20 +70,6 @@
       "problemMatcher": []
     },
     {
-      "label": "Test: 1.20 (legacy)",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-File",
-        "${workspaceFolder}/scripts/exmod.ps1",
-        "test",
-        "1.20"
-      ],
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
       "label": "Test: all versions (parallel)",
       "type": "process",
       "command": "pwsh",
@@ -130,7 +116,7 @@
     },
 
     // ----------------------------------------------------------------------------------------
-    // Legacy game versions (1.21 -> net8.0, 1.20 -> net7.0). `exmod stage -Version <x.y>` builds
+    // Legacy game version (1.21 -> net8.0). `exmod stage -Version <x.y>` builds
     // the mods for that series (opting into -p:Legacy=true itself) and stages them into
     // bin/Mods-<x.y>, so launch-prep for a legacy series is provisioning plus that one call.
     // ----------------------------------------------------------------------------------------
@@ -152,37 +138,11 @@
       "problemMatcher": []
     },
     {
-      "label": "provision-game (1.20)",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-File",
-        "${workspaceFolder}/scripts/exmod.ps1",
-        "provision",
-        "game",
-        "-Version",
-        "1.20.0",
-        "-Kind",
-        "client"
-      ],
-      "problemMatcher": []
-    },
-    {
       "label": "launch-prep (1.21)",
       "dependsOrder": "sequence",
       "dependsOn": [
         "provision-game (1.21)",
         "stage-mods (1.21)"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "launch-prep (1.20)",
-      "dependsOrder": "sequence",
-      "dependsOn": [
-        "provision-game (1.20)",
-        "stage-mods (1.20)"
       ],
       "problemMatcher": []
     },
@@ -197,20 +157,6 @@
         "stage",
         "-Version",
         "1.21"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "stage-mods (1.20)",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-File",
-        "${workspaceFolder}/scripts/exmod.ps1",
-        "stage",
-        "-Version",
-        "1.20"
       ],
       "problemMatcher": []
     }
