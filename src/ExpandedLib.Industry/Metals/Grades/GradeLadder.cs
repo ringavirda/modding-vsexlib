@@ -10,22 +10,30 @@ namespace ExpandedLib.Industry.Metals;
 /// <param name="Durability">Factor on the member's maximum durability; above 0.</param>
 /// <param name="Speed">Factor on the member's mining speed; above 0.</param>
 /// <param name="Attack">Factor on the member's attack power; above 0.</param>
+/// <param name="Toward">How far toward the ladder's anchor twin the member's durability, attack power and mining speeds
+/// move, 0 (the member's own value) to 1 (the twin's). Where a member has no twin, or the twin is lower for a stat,
+/// the factors apply instead.</param>
 public sealed record GradeStep(
   int Grade,
   string Name,
   float Durability,
   float Speed,
-  float Attack
+  float Attack,
+  float Toward = 0f
 );
 
 /// <summary>A numbered ladder of grades and the item codes it covers. A collectible belongs to at most one ladder.</summary>
 /// <param name="Code">The ladder's own code.</param>
 /// <param name="Steps">The rungs, numbered 1 to <see cref="Top"/> in order.</param>
 /// <param name="Members">Item codes or wildcards the ladder covers, as <c>domain:path</c> with <c>*</c> allowed.</param>
+/// <param name="Anchor">The metal whose items the steps move toward, or null. A member's twin is the item whose code has
+/// the ladder's <paramref name="Code"/> as a dash-separated path segment replaced by the anchor
+/// (<c>game:pickaxe-iron</c> to <c>game:pickaxe-meteoriciron</c>).</param>
 public sealed record GradeLadder(
   string Code,
   IReadOnlyList<GradeStep> Steps,
-  IReadOnlyList<string> Members
+  IReadOnlyList<string> Members,
+  string? Anchor = null
 ) {
   /// <summary>The highest grade number.</summary>
   public int Top => Steps.Count;
@@ -59,6 +67,7 @@ public sealed record GradeLadder(
       float durability = step["durability"].AsFloat(0f);
       float speed = step["speed"].AsFloat(0f);
       float attack = step["attack"].AsFloat(0f);
+      float toward = step["toward"].AsFloat(0f);
       if (grade != steps.Count + 1) {
         error =
           $"ladder '{code}': grades must be numbered 1, 2, 3 ... in order, found {grade} at position {steps.Count + 1}";
@@ -73,7 +82,11 @@ public sealed record GradeLadder(
           $"ladder '{code}': grade {grade} needs 'durability', 'speed' and 'attack', all above 0";
         return false;
       }
-      steps.Add(new GradeStep(grade, name, durability, speed, attack));
+      if (toward is < 0f or > 1f) {
+        error = $"ladder '{code}': grade {grade} needs 'toward' from 0 to 1";
+        return false;
+      }
+      steps.Add(new GradeStep(grade, name, durability, speed, attack, toward));
     }
     if (steps.Count == 0) {
       error = $"ladder '{code}' declares no grades";
@@ -89,8 +102,18 @@ public sealed record GradeLadder(
       return false;
     }
 
+    string? anchor = node["anchor"].AsString(null);
+    if (anchor != null && string.IsNullOrWhiteSpace(anchor)) {
+      error = $"ladder '{code}' names an empty 'anchor'";
+      return false;
+    }
+    if (anchor == null && steps.Any(s => s.Toward > 0f)) {
+      error = $"ladder '{code}' gives a 'toward' and names no 'anchor'";
+      return false;
+    }
+
     error = null;
-    ladder = new GradeLadder(code, steps, members);
+    ladder = new GradeLadder(code, steps, members, anchor);
     return true;
   }
 }
