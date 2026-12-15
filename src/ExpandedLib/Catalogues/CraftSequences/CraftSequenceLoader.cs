@@ -40,6 +40,7 @@ public sealed class CraftSequenceLoader
     "steps",
     "byproducts",
     "chips",
+    "teeth",
   ];
   private static readonly HashSet<string> StepKeys =
   [
