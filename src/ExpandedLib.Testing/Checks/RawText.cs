@@ -13,6 +13,7 @@ public static class RawText {
       "a code with a domain",
       new Regex(@"(?<![\p{L}\d])(?:iiex|exlib|game|survival|creative):[a-z]")
     ),
+    ("a bare station word", new Regex(@"(?:^|, )hand(?:,|$)")),
     ("an unfilled argument", new Regex(@"\{\d+\}")),
     (
       "a lang key",
