@@ -17,7 +17,9 @@ internal static class HandbookBill
 {
   private const int MaxShown = 12;
 
-  private static readonly HashSet<string> Unmatched = new(StringComparer.Ordinal);
+  private static readonly HashSet<string> Unmatched = new(
+    StringComparer.Ordinal
+  );
 
   /// <summary>The department heading lines and the bill lines of one of
   /// <paramref name="collectible"/>, in <see cref="BillDepartment"/> order. Null for a
@@ -46,6 +48,35 @@ internal static class HandbookBill
           lines.Add([part]);
     }
     return new HandbookSection(ExlibLang.HandbookBill, [.. lines]);
+  }
+
+  /// <summary>The codes of the bill lines and stations <see cref="Section"/> leaves out of
+  /// <paramref name="collectible"/>'s page because they match no collectible; empty when the page has
+  /// no bill.</summary>
+  internal static IReadOnlyList<string> Dropped(
+    IWorldAccessor world,
+    CollectibleObject collectible
+  )
+  {
+    IReadOnlyList<BillLine> bill = Bill.Expand(
+      world,
+      collectible.Code.ToString(),
+      1
+    );
+    if (!bill.Any(l => l.Kind is BillLineKind.Work or BillLineKind.MadeBy))
+      return [];
+    var dropped = new List<string>();
+    foreach (BillLine line in bill)
+      if (Stacks(world, line.Code).Length == 0)
+        dropped.Add(line.Code);
+      else if (
+        line.Kind is BillLineKind.Work or BillLineKind.MadeBy
+        && line.Text.Length > 0
+        && line.Text != GridBillSource.HandStation
+        && Stacks(world, line.Text).Length == 0
+      )
+        dropped.Add(line.Text);
+    return dropped;
   }
 
   private static string Heading(BillDepartment department) =>
@@ -124,9 +155,12 @@ internal static class HandbookBill
       : counted;
 
   /// <summary>The name of the first block <paramref name="station"/> (a code or a wildcard
-  /// pattern) matches; null, logged once, when it matches none.</summary>
+  /// pattern) matches; the word itself for the hand station, which is no block; null, logged once,
+  /// when it matches none.</summary>
   private static string? StationName(IWorldAccessor world, string station)
   {
+    if (station == GridBillSource.HandStation)
+      return station;
     ItemStack[] stacks = Stacks(world, station);
     if (stacks.Length > 0)
       return stacks[0].GetName();
@@ -180,7 +214,8 @@ internal static class HandbookBill
     if (at == 0)
       return c => expression.IsMatch(c.ToString());
     string domain = code[..(at - 1)];
-    return c => (domain == "*" || c.Domain == domain) && expression.IsMatch(c.Path);
+    return c =>
+      (domain == "*" || c.Domain == domain) && expression.IsMatch(c.Path);
   }
 }
 #endif

@@ -149,6 +149,28 @@ public class HandAssemblyToolNounTests : IDisposable {
     }
   }
 
+  // Fails when a pattern only a block matches reads back as the pattern, not the block's name.
+  [Fact]
+  public void ToolNoun_BlockOnlyToolReadsTheBlockName() {
+    var scene = Scene.Standing(["ns"]);
+    scene.World.Register(
+      TestBlocks.Configure(new Block(), "test:vise-iron", 901)
+    );
+    string key = "exlib:handassembly-tool-vise";
+    TestLang.Service.HasTranslation(key, Arg.Any<bool>()).Returns(false);
+    try {
+      string noun = HandAssemblyServer.ToolNoun(
+        scene.World.World,
+        "test:vise-*",
+        "en"
+      );
+
+      Assert.Equal("test:block-vise-iron", noun);
+    } finally {
+      TestLang.Service.HasTranslation(key, Arg.Any<bool>()).Returns(true);
+    }
+  }
+
   // Fails when the survival gate words its refusal with the tool's item name.
   [Fact]
   public void Gate_SurvivalRefusalNamesTheNoun() {
