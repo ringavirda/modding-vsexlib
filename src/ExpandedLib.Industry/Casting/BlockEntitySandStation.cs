@@ -53,6 +53,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   private bool _fedThisTick;
   private float? _fillTemperature;
+  private int _joinedFaces;
   private bool _cupHit;
   private MoldSpec? _spec;
   private MoltenSurfaceRenderer? _renderer;
@@ -291,6 +292,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   /// <inheritdoc/>
   protected override void DeclareState(ExBlockState state) {
+    state.Int("cc_joined", () => _joinedFaces, v => _joinedFaces = v);
     state.Tree(
       "cc_filltemp",
       tree => {
@@ -311,6 +313,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   #region Server tick: pull from the launder, cool
 
   private void OnServerTick(float dt) {
+    RefreshJoinedFaces();
     if (Cell is not { } cell)
       return;
 
@@ -343,6 +346,26 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       );
     _feedGap = 0f;
     _fedThisTick = true;
+  }
+
+  private bool FaceJoined(LaunderFace face) =>
+    this.BlockEntityAt<BlockEntity>(
+      Pos.AddCopy(face.Offset.X, face.Offset.Y, face.Offset.Z).Add(face.Facing)
+    )
+      is IMoltenCell;
+
+  private void RefreshJoinedFaces() {
+    int joined = 0;
+    int index = 0;
+    foreach (LaunderFace face in LaunderFaces) {
+      if (FaceJoined(face))
+        joined |= 1 << index;
+      index++;
+    }
+    if (joined == _joinedFaces)
+      return;
+    _joinedFaces = joined;
+    MarkDirty(true);
   }
 
   private void PullFromLaunder(BEBehaviorMoltenCell cell) {
@@ -715,6 +738,21 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       )
       : null;
 
+  /// <summary>The filling's top-level element-name prefix of the runner box that the launder face at <paramref name="face"/> (its index in <see cref="LaunderFaces"/>) feeds. The elements are drawn only while a molten cell stands across that face; null, the default, draws the face's box always.</summary>
+  /// <param name="face">Index in <see cref="LaunderFaces"/>.</param>
+  protected internal virtual string? RunnerBoxPrefix(int face) => null;
+
+  private string[] UnjoinedRunnerPrefixes() {
+    List<string> prefixes = [];
+    for (int i = 0; i < LaunderFaces.Count; i++)
+      if (
+        (_joinedFaces & (1 << i)) == 0
+        && RunnerBoxPrefix(i) is { } prefix
+      )
+        prefixes.Add(prefix);
+    return [.. prefixes];
+  }
+
   /// <summary>The surfaces of the feed (cup, runner notch and launder inlet) in the shape's frame, in voxels, <c>Y1</c> the sand floor under the metal and <c>Y2</c> the top of its bed; empty where the station draws none.</summary>
   protected internal virtual IReadOnlyList<Cuboidf> FeedSurfaces => [];
 
@@ -849,7 +887,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         && ExMeshCache.GetOrCreate(
           capi,
           Block,
-          SandStationLogic.FillingMeshKey(shapeRef, Pressed, CoredLimit),
+          SandStationLogic.FillingMeshKey(shapeRef, Pressed, CoredLimit)
+            + "|" + string.Join(",", UnjoinedRunnerPrefixes()),
           () => BuildFillingMesh(capi, tesselator, shapeRef)
         )
           is { } mesh
@@ -883,10 +922,22 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     )
       return null;
 
+    Shape drawn =
+      prune?.Invoke(shape)
+      ?? SandStationLogic.PrunedToPressed(shape, Pressed, CoredLimit);
+    string[] unjoined = UnjoinedRunnerPrefixes();
+    if (unjoined.Length > 0)
+      drawn = ExShapeElements.Without(
+        drawn,
+        [
+          .. (drawn.Elements ?? [])
+            .Select(e => e.Name ?? "")
+            .Where(n => unjoined.Any(n.StartsWith)),
+        ]
+      );
     tesselator.TesselateShape(
       "sandstation-filling",
-      prune?.Invoke(shape)
-        ?? SandStationLogic.PrunedToPressed(shape, Pressed, CoredLimit),
+      drawn,
       out MeshData mesh,
       capi.Tesselator.GetTextureSource(Block)
     );
