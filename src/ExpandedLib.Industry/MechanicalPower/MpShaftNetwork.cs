@@ -123,6 +123,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         Step = _steps,
         AngleRad = Store.NodeAngle(node),
         SettlingSpeedRadS = Store.NodeSettling(node),
+        LoadNm = Store.OpposingTorque(node),
       }
       : MpRunReading.None;
 
@@ -162,6 +163,29 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
         return MathF.Max(0f, SlipNm(link, SlipEnds(link).Delta));
     return 0f;
+  }
+
+  /// <summary>The largest torque a link with a port in the cell at <paramref name="pos"/> puts on the line that drives it after the last tick; while a link slips, the torque it slips at.</summary>
+  /// <param name="pos">The cell of a port of the link.</param>
+  /// <returns>N*m at the driving end's own speed, zero or more; 0 when the run holds no link at the cell.</returns>
+  public float DragNm(BlockPos pos) {
+    float drag = 0f;
+    foreach (var (edge, link) in _links)
+      if (
+        edge < _edgesSolved
+        && (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
+      ) {
+        float torque = Store.EdgeTorque(edge);
+        float ratio = Store.RatioOf(
+          Store.IndexOf(torque >= 0f ? link.From : link.To)
+        );
+        if (ratio != 0f)
+          drag = MathF.Max(drag, MathF.Abs(torque / ratio));
+      }
+    foreach (var link in _slipping.Keys)
+      if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
+        drag = MathF.Max(drag, SlipNm(link, SlipEnds(link).Delta));
+    return drag;
   }
 
   /// <summary>The torque a link with a port in the cell at <paramref name="pos"/> was asked to carry locked when it last started to slip over its <see cref="IMpEnergyLink.CapNm"/>; held until it stops slipping.</summary>

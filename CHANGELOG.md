@@ -9,6 +9,7 @@ see the git history.
 
 ### Added
 
+- **`MpRunReading.LoadNm` and `MpRun.DragNm`** (ExpandedLib.Industry): the run's reading holds the torque every node of its group opposes the drive with, at the node's own speed; `DragNm` answers the torque a link at a cell puts on the line that drives it, past its ratio.
 - **Grade ladder anchor** (ExpandedLib.Industry): a `config/gradeladders` file may name an `anchor` metal and give a grade `toward`, 0 to 1. `CollectibleBehaviorGrade` then moves a member's durability, attack power and per-material mining speed that share of the way to its twin's (the code with the ladder's metal replaced by the anchor); a stat whose twin is lower, or a member with no twin, takes the grade's factors. `GradeLadder.Anchor` and `GradeStep.Toward` carry them.
 - **Bill** (ExpandedLib, ExpandedLib.Industry): `Bill.Expand` turns a product into its whole bill by department from the readers registered with `BillSources`. Every product's handbook page lists its whole bill.
 - **Recorder `lightBy`** (ExpandedLib.DevTools): a client recording's `load` entry carries `lightBy`, the second's light changes counted by the hooked method, the first two callers outside the engine's common layer and Harmony, and the block code.
