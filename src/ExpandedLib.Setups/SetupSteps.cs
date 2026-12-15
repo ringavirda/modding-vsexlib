@@ -174,6 +174,10 @@ internal static class SetupSteps {
       "attribute",
       "player",
       "asm",
+      "help",
+      "refusal",
+      "iteminfo",
+      "held",
     ],
     ["fill"] = ["id", "code", "from", "to"],
     ["dig"] = ["id", "at", "from", "to"],
@@ -331,6 +335,8 @@ internal static class SetupSteps {
       SetupJson.String(o["code"], at.In("code"));
     if (kind == "break" && o["sneak"] != null)
       SetupJson.Bool(o["sneak"], at.In("sneak"));
+    if (kind == "expect" && SetupTextExpect.Is(o))
+      SetupTextExpect.Validate(o, at);
     if (kind == "expect" && SetupSlotExpect.Is(o))
       SetupSlotExpect.Validate(o, at);
     if (kind == "expect" && SetupPlayerExpect.Is(o))
@@ -418,6 +424,7 @@ internal static class SetupSteps {
       && o["drops"] == null
       && !SetupSlotExpect.Is(o)
       && !SetupPlayerExpect.Is(o)
+      && !SetupTextExpect.Is(o)
     )
       tests.Add(ReadingTests.Parse(o, at, scope));
     IReadOnlyList<SetupStep> steps =
