@@ -516,4 +516,177 @@ public class MpMeshLinkTests {
     Assert.Equal(A, back.FarCell);
     Assert.Equal(11f / 21f, back.Ratio, 0.0001f);
   }
+
+  // Fails when a mesh fitted to a turning run catches the standing one at more than its rating at the input shaft (mutant: MpMesh.CatchTorque answers the ultimate, or the rating untaken to the input).
+  [Theory]
+  [InlineData(16, 16, 100f)]
+  [InlineData(16, 32, 50f)]
+  public void A_fresh_fit_to_a_turning_run_brings_both_to_one_speed_at_its_rating(
+    int zFrom,
+    int zTo,
+    float catchNm
+  ) {
+    var w = NewWorld();
+    var near = new Cell(100f);
+    var far = new Cell(100f);
+    var held = new BEBehaviorMpMesh(near);
+    Put(w, A, near, new CellMember(near, ""), held);
+    Put(w, B, far, new CellMember(far, ""), new BEBehaviorMpMesh(far));
+    Run(w).RestoreState(NodeKey.Centre(A), new MpShaftRunState(10f, 100f));
+    Tick(w);
+    held.Connect(
+      NodeKey.Centre(A),
+      NodeKey.Centre(B),
+      zFrom,
+      zTo,
+      Rating,
+      Ultimate,
+      1f
+    );
+    Run(w).FailureOverride = true;
+
+    Tick(w);
+    float lost = 10f - MathF.Abs(DrawnAt(w, A));
+    for (int i = 0; i < 100; i++)
+      Tick(w);
+
+    float ratio = (float)zTo / zFrom;
+    Assert.Equal(catchNm * 0.2f / 100f, lost, 0.01f);
+    MpMesh mesh = Assert.Single(held.Meshes);
+    Assert.Equal(0f, mesh.Strain);
+    Assert.False(mesh.WornOut);
+    Assert.Equal(
+      10f / (1f + 1f / (ratio * ratio)),
+      MathF.Abs(DrawnAt(w, A)),
+      0.02f
+    );
+    Assert.Equal(-DrawnAt(w, A), DrawnAt(w, B) * ratio, 0.02f);
+  }
+
+  // Fails when a catch asks a mesh already carrying on its path for more than that mesh's rating (mutant: MpShaftNetwork.CatchBound leaves out the meshes).
+  [Fact]
+  public void A_fit_of_a_stronger_mesh_spares_the_weaker_one_on_its_path() {
+    var w = NewWorld();
+    var a = new Cell(1000f);
+    var b = new Cell(1f);
+    var c = new Cell(1000f);
+    var weak = new BEBehaviorMpMesh(a);
+    var strong = new BEBehaviorMpMesh(b);
+    Put(w, A, a, new CellMember(a, ""), weak);
+    Put(w, B, b, new CellMember(b, ""), strong);
+    Put(w, E, c, new CellMember(c, ""), new BEBehaviorMpMesh(c));
+    weak.Connect(
+      NodeKey.Centre(A),
+      NodeKey.Centre(B),
+      16,
+      16,
+      Rating,
+      Ultimate,
+      1f
+    );
+    Run(w).RestoreState(NodeKey.Centre(A), new MpShaftRunState(10f, 1000f));
+    for (int i = 0; i < 5; i++)
+      Tick(w);
+    float before = MathF.Abs(DrawnAt(w, A));
+    Assert.True(before > 9f);
+
+    strong.Connect(
+      NodeKey.Centre(B),
+      NodeKey.Centre(E),
+      16,
+      16,
+      50f * Rating,
+      50f * Ultimate,
+      1f
+    );
+    Run(w).FailureOverride = true;
+    float most = 0f;
+    float last = before;
+    for (int i = 0; i < 600; i++) {
+      w.AdvanceHours(0.2 / 60);
+      Tick(w);
+      float now = MathF.Abs(DrawnAt(w, A));
+      most = MathF.Max(most, (last - now) * 1000f / 0.2f);
+      last = now;
+    }
+
+    Assert.Equal(Rating, most, 1f);
+    Assert.Equal(0f, weak.Meshes.Single().Strain);
+    Assert.Equal(2, strong.Meshes.Count);
+    Assert.Equal(DrawnAt(w, A), DrawnAt(w, E), 0.02f);
+    Assert.Equal(before / 2f, last, 0.05f);
+  }
+
+  // Fails when a mesh that caught a run at its fit is spared for good (mutant: MpMesh.Carried no longer marks the mesh as having carried).
+  [Fact]
+  public void A_mesh_overloaded_after_its_catch_still_strips() {
+    var w = NewWorld();
+    var a = new Cell(100f);
+    var b = new Cell(100f);
+    var held = new BEBehaviorMpMesh(a);
+    Put(w, A, a, new CellMember(a, ""), held);
+    Put(w, B, b, new CellMember(b, ""), new BEBehaviorMpMesh(b));
+    Run(w).RestoreState(NodeKey.Centre(A), new MpShaftRunState(1f, 100f));
+    Tick(w);
+    held.Connect(
+      NodeKey.Centre(A),
+      NodeKey.Centre(B),
+      16,
+      16,
+      Rating,
+      Ultimate,
+      1f
+    );
+    for (int i = 0; i < 20; i++)
+      Tick(w);
+    Assert.False(held.Meshes.Single().WornOut);
+
+    Run(w).FailureOverride = true;
+    a.Drive = 2.2f * Ultimate;
+    Tick(w);
+
+    Assert.Empty(held.Meshes);
+  }
+
+  // Fails when a coupling thrown in catches through a mesh at more than the mesh's rating (mutant: MpShaftNetwork.CatchBound leaves out the meshes).
+  [Fact]
+  public void A_coupling_thrown_in_spares_a_mesh_on_its_path() {
+    var w = NewWorld();
+    var a = new Cell(1e5f);
+    var d = new Cell(1f);
+    var b = new Cell(1e5f);
+    var host = new Host();
+    var coupling = new BEBehaviorMpOverrun(host);
+    coupling.Connect(NodeKey.Port(F, 0), NodeKey.Port(F, 1));
+    coupling.Thrown = true;
+    var held = new BEBehaviorMpMesh(d);
+    Put(w, A, a, new CellMember(a, "es"));
+    Put(w, F, host, new FrameMember(host), coupling);
+    Put(w, D, d, new CellMember(d, "wn"), held);
+    Put(w, B, b, new CellMember(b, ""), new BEBehaviorMpMesh(b));
+    held.Connect(
+      NodeKey.Centre(D),
+      NodeKey.Centre(B),
+      16,
+      16,
+      10f * Rating,
+      10f * Ultimate,
+      1f
+    );
+    Run(w).RestoreState(NodeKey.Centre(A), new MpShaftRunState(2f, 1e5f));
+    for (int i = 0; i < 5; i++)
+      Tick(w);
+    Assert.Equal(0f, DrawnAt(w, B));
+
+    Run(w).FailureOverride = true;
+    coupling.Thrown = false;
+    for (int i = 0; i < 1000; i++) {
+      w.AdvanceHours(0.2 / 60);
+      Tick(w);
+    }
+
+    Assert.Equal(0f, Assert.Single(held.Meshes).Strain, 1e-4f);
+    Assert.Equal(1f, MathF.Abs(DrawnAt(w, A)), 0.02f);
+    Assert.Equal(1f, MathF.Abs(DrawnAt(w, B)), 0.02f);
+  }
 }
