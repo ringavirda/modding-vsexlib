@@ -94,7 +94,10 @@ public class StructureRigTests {
       .Create("exlib", "testclass")
       .Multiblock(m =>
         m.Number("exlib:testmega*", 1)
-          .Number("@(bandedbrick-(face|end)-[a-z0-9]+-(n|e)|bandedbrick-plain-[a-z0-9]+)", 2)
+          .Number(
+            "@(bandedbrick-(face|end)-[a-z0-9]+-(n|e)|bandedbrick-plain-[a-z0-9]+)",
+            2
+          )
           .At(0, 0, 0, 1)
           .At(1, 0, 0, 2)
       );

@@ -74,7 +74,9 @@ internal static class RecorderLoad
       new[] { method }
         .Concat(
           frames
-            .Where(f => !SkippedFrames.Any(s => f.StartsWith(s, StringComparison.Ordinal)))
+            .Where(f =>
+              !SkippedFrames.Any(s => f.StartsWith(s, StringComparison.Ordinal))
+            )
             .Take(2)
         )
         .Append(block)
@@ -117,7 +119,11 @@ internal static class RecorderLoad
             .Select(f => f.GetMethod())
             .Where(m => m?.DeclaringType != null)
             .Select(m => $"{m!.DeclaringType!.FullName}.{m.Name}"),
-          BlockCodeAt(__instance, update ? (int)__args[1] : -1, (BlockPos)__args[^1]),
+          BlockCodeAt(
+            __instance,
+            update ? (int)__args[1] : -1,
+            (BlockPos)__args[^1]
+          ),
           (BlockPos)__args[^1]
         )
       );
@@ -128,8 +134,16 @@ internal static class RecorderLoad
       try
       {
         if (id < 0)
-          id = (int)Traverse.Create(map).Method("UncheckedGetBlockId", pos.X, pos.Y, pos.Z).GetValue();
-        return Traverse.Create(map).Property("Blocks").GetValue<IList<Block>>()[id].Code.ToString();
+          id = (int)
+            Traverse
+              .Create(map)
+              .Method("UncheckedGetBlockId", pos.X, pos.Y, pos.Z)
+              .GetValue();
+        return Traverse
+          .Create(map)
+          .Property("Blocks")
+          .GetValue<IList<Block>>()[id]
+          .Code.ToString();
       }
       catch (Exception)
       {
