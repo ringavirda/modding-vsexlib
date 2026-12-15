@@ -639,6 +639,9 @@ ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AngleRad.get -> double
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AngleRad.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnAngleRad.get -> double
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSense.get -> int
+ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSense.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.MpRunReading() -> void
