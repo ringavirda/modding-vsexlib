@@ -2535,6 +2535,7 @@ public class BlockLawsTests {
         "multiblock",
         "megablock",
         "draw",
+        "drive",
         "control",
         "box purpose",
         "empty cell",
