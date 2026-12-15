@@ -22,7 +22,7 @@
     <CurrentGameVer Condition="'$(CurrentGameVer)' == ''"
       >1.22.0</CurrentGameVer>
     <AllGameTfms Condition="'$(AllGameTfms)' == ''"
-      >net7.0;net8.0;net10.0</AllGameTfms>
+      >net8.0;net10.0</AllGameTfms>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -48,11 +48,6 @@
     <GameVer>1.21.0</GameVer>
     <GameSlug>1.21</GameSlug>
     <GameInstallEnv>VINTAGE_STORY_121</GameInstallEnv>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(_GameTfm)' == 'net7.0'">
-    <GameVer>1.20.0</GameVer>
-    <GameSlug>1.20</GameSlug>
-    <GameInstallEnv>VINTAGE_STORY_120</GameInstallEnv>
   </PropertyGroup>
 
   <!--

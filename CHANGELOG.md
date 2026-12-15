@@ -48,6 +48,7 @@ see the git history.
 
 ### Changed
 
+- Game 1.20 is no longer a supported series: `exmod.json` lists 1.22 and 1.21, `AllGameTfms` drops net7.0 and the legacy CI matrix drops its 1.20 row. The 1.20 guards in the code stay.
 - **`PlacedDescriptionPatch`** (ExpandedLib): the placed-block info of every block of exlib and of any mod whose modinfo lists exlib no longer carries the block's description; the item tooltip alone carries it.
 - **Sand station state lines** (ExpandedLib): the `sandstation-needssand` and `sandstation-needspattern` lines read "No sand rammed" and "Sand rammed, no impression" in en, ru and uk, as states rather than instructions.
 - **`StatusLaw`** (ExpandedLib.Testing): reads a sand station's rammed-sand level and bars the word "ram" from a state line.
