@@ -752,6 +752,25 @@ public class HandAssemblyFixTests {
       return record;
     }
 
+    public BEBehaviorAssembled FixedPipe(
+      BlockPos pos,
+      string token,
+      string spec = SpecJson
+    ) {
+      Block block = TestBlocks.Configure(
+        new AsmPipe(token, [token], null, null),
+        $"test:fixed-{token}",
+        _nextId++,
+        ("orientation", token)
+      );
+      block.Attributes = new JsonObject(JToken.Parse(spec));
+      var entity = new BlockEntityAssembled();
+      var record = new BEBehaviorAssembled(entity) { Fixed = true };
+      entity.Behaviors.Add(record);
+      _world.Place(pos, block, entity);
+      return record;
+    }
+
     public void Bolts(int count) =>
       Player.Hotbar[1].Itemstack = new ItemStack(Bolt, count);
 
