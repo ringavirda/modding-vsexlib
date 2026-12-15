@@ -2,6 +2,7 @@
 // "ExRightClickConstructable", one implementation on every game version.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
@@ -30,6 +31,9 @@ public class ExRightClickConstructable
   private readonly ExRightClickConstruction rcc = new();
   private float brokenDropsRatio = 1f;
   private string[]? brokenDropsLost;
+  private IReadOnlyDictionary<string, string> paidBindings =
+    new Dictionary<string, string>();
+  private PaidTextures paid = PaidTextures.None;
 
   /// <summary>The block's shape with the elements of the stages built so far selected.</summary>
   public CompositeShape shape { get; protected set; }
@@ -86,7 +90,8 @@ public class ExRightClickConstructable
     OnAttemptConstruct = AdmitsOneMaterial;
   }
 
-  /// <summary>Reads <c>brokenDropsRatio</c>, <c>brokenDropsLost</c>, <c>gatesProduction</c> and <c>stages</c> from
+  /// <summary>Reads <c>brokenDropsRatio</c>, <c>brokenDropsLost</c>, <c>gatesProduction</c>,
+  /// <c>paidTextures</c> and <c>stages</c> from
   /// <paramref name="properties"/>.</summary>
   public override void Initialize(ICoreAPI api, JsonObject properties) {
     base.Initialize(api, properties);
@@ -95,6 +100,9 @@ public class ExRightClickConstructable
       ? properties["brokenDropsLost"].AsArray<string>([])
       : null;
     GatesProduction = properties["gatesProduction"].AsBool(true);
+    paidBindings =
+      properties["paidTextures"].AsObject<Dictionary<string, string>>(null)
+      ?? [];
     var stages = properties["stages"].AsObject<ExConstructionStage[]>(null);
     rcc.LateInit(
       stages,
@@ -102,8 +110,15 @@ public class ExRightClickConstructable
       () => Pos.ToVec3d().Add(0.5, 0.5, 0.5),
       "Block " + Block.Code
     );
+    RefreshPaidTextures();
     UpdateShape();
   }
+
+  private void RefreshPaidTextures() =>
+    paid =
+      paidBindings.Count == 0
+        ? PaidTextures.None
+        : PaidTextures.Of(paidBindings, rcc.StoredWildCards, Block);
 
   private bool AdmitsOneMaterial(IPlayer byPlayer, BlockSelection blockSel) {
     if (rcc.CurrentCompletedStage >= rcc.Stages.Length - 1)
@@ -118,7 +133,7 @@ public class ExRightClickConstructable
     ].RequireStacks;
     if (required == null)
       return true;
-    var ingredients = new List<(CraftingRecipeIngredient, string?)>();
+    var ingredients = new List<(CraftingRecipeIngredient, string?, string?)>();
     foreach (ExConstructionIngredient ingredient in required) {
       if (ingredient.StoreWildCard == null)
         continue;
@@ -126,7 +141,7 @@ public class ExRightClickConstructable
       foreach ((string key, string value) in rcc.StoredWildCards)
         filled.FillPlaceHolder(key, value);
       filled.Resolve(Api.World, "construction stage of " + Block.Code);
-      ingredients.Add((filled, filled.StoreWildCard));
+      ingredients.Add((filled, filled.StoreWildCard, filled.StoredKey));
     }
     if (
       ConstructionPayment.MixedVariant(
@@ -142,16 +157,15 @@ public class ExRightClickConstructable
 
   /// <summary>Pays the next stage from the player's hotbar when <see cref="OnAttemptConstruct"/>
   /// admits it, then updates <see cref="shape"/> and marks the block entity dirty. A stage that
-  /// names a tool is not paid here: the click starts the hold that
-  /// <see cref="OnBlockInteractStep"/> carries, and takes nothing. Always prevents the default
+  /// names a tool is paid by the click with the tool in hand, see
+  /// <see cref="ExRightClickConstruction.OnInteract"/>. Always prevents the default
   /// handling.</summary>
   /// <param name="world">The world the block is in; unused.</param>
   /// <param name="byPlayer">The player who clicked; pays from their hotbar.</param>
   /// <param name="blockSel">The clicked cell, passed to <see cref="OnAttemptConstruct"/>.</param>
   /// <param name="handling">Set to <see cref="EnumHandling.PreventDefault"/>.</param>
-  /// <returns>False when <see cref="OnAttemptConstruct"/> refused, or the stage names a tool the
-  /// main hand does not hold or a material the hotbar lacks; otherwise true, whether or
-  /// not a stage was built.</returns>
+  /// <returns>False when <see cref="OnAttemptConstruct"/> refused, or the stage names a tool and
+  /// was not paid; otherwise true, whether or not a stage was built.</returns>
   public bool OnBlockInteractStart(
     IWorldAccessor world,
     IPlayer byPlayer,
@@ -161,73 +175,48 @@ public class ExRightClickConstructable
     handling = EnumHandling.PreventDefault;
     if (OnAttemptConstruct != null && !OnAttemptConstruct(byPlayer, blockSel))
       return false;
-    if (rcc.NeedsTool(byPlayer.Entity))
-      return rcc.BeginHold(byPlayer.Entity);
+    bool tooled = rcc.NextStageNamesTool;
     if (rcc.OnInteract(byPlayer.Entity, byPlayer.Entity.RightHandItemSlot)) {
       UpdateShape();
       Blockentity.MarkDirty(true);
+      return true;
     }
-    return true;
+    return !tooled;
   }
 
-  /// <summary>Carries the hold of a tool stage one frame on; see
-  /// <see cref="ExRightClickConstruction.StepHold"/>. On the server the hit that completes the stage
-  /// pays it and updates <see cref="shape"/>.</summary>
-  /// <param name="secondsUsed">Seconds since the click began.</param>
+  /// <summary>Ends the interaction after the click: no stage is paid over time.</summary>
+  /// <param name="secondsUsed">Seconds since the click began; unused.</param>
   /// <param name="world">The world the block is in; unused.</param>
-  /// <param name="byPlayer">The holding player.</param>
-  /// <param name="blockSel">The held cell; unused.</param>
-  /// <param name="handling">Set to <see cref="EnumHandling.PreventDefault"/> while a hold is in
-  /// progress; left as it came otherwise.</param>
-  /// <returns>True while the swings continue; false once the stage is built or the hold cannot go
-  /// on.</returns>
+  /// <param name="byPlayer">The player; unused.</param>
+  /// <param name="blockSel">The clicked cell; unused.</param>
+  /// <param name="handling">Left as it came.</param>
+  /// <returns>False.</returns>
   public bool OnBlockInteractStep(
     float secondsUsed,
     IWorldAccessor world,
     IPlayer byPlayer,
     BlockSelection blockSel,
     ref EnumHandling handling
-  ) {
-    if (!rcc.IsHolding(byPlayer.Entity))
-      return false;
-    handling = EnumHandling.PreventDefault;
-    StageHoldProgress progress = rcc.StepHold(secondsUsed, byPlayer.Entity);
-    if (progress == StageHoldProgress.Built) {
-      UpdateShape();
-      Blockentity.MarkDirty(true);
-    } else if (
-        progress == StageHoldProgress.Stepped
-        && Api.Side == EnumAppSide.Server
-      )
-      Blockentity.MarkDirty();
-    return progress == StageHoldProgress.Working;
-  }
+  ) => false;
 
-  /// <summary>Ends the hold of a tool stage when the player lets go; the hits counted stay.</summary>
+  /// <summary>Does nothing; the click paid the stage.</summary>
   public void OnBlockInteractStop(
     float secondsUsed,
     IWorldAccessor world,
     IPlayer byPlayer,
     BlockSelection blockSel,
     ref EnumHandling handling
-  ) {
-    if (!rcc.IsHolding(byPlayer.Entity))
-      return;
-    handling = EnumHandling.PreventDefault;
-    rcc.StopHold(byPlayer.Entity);
-  }
+  ) { }
 
-  /// <summary>Ends the hold of a tool stage like <see cref="OnBlockInteractStop"/>.</summary>
+  /// <summary>Does nothing; the click paid the stage.</summary>
+  /// <returns>True.</returns>
   public bool OnBlockInteractCancel(
     float secondsUsed,
     IWorldAccessor world,
     IPlayer byPlayer,
     BlockSelection blockSel,
     ref EnumHandling handling
-  ) {
-    OnBlockInteractStop(secondsUsed, world, byPlayer, blockSel, ref handling);
-    return true;
-  }
+  ) => true;
 
   public override void FromTreeAttributes(
     ITreeAttribute tree,
@@ -235,6 +224,15 @@ public class ExRightClickConstructable
   ) {
     base.FromTreeAttributes(tree, world);
     rcc.FromTreeAttributes(tree);
+    RefreshPaidTextures();
+    if (
+      world.Side == EnumAppSide.Client
+      && Api != null
+      && !(shape.SelectiveElements ?? [])
+        .ToHashSet()
+        .SetEquals(rcc.getShapeElements())
+    )
+      UpdateShape();
     if (IsComplete && world.Side == EnumAppSide.Client)
       BlockBehaviorMultiblockStructure.DropPartOutline(world, Pos);
   }
@@ -253,6 +251,7 @@ public class ExRightClickConstructable
 
   public override void ToTreeAttributes(ITreeAttribute tree) {
     rcc.ToTreeAttributes(tree);
+    RefreshPaidTextures();
     base.ToTreeAttributes(tree);
     UpdateShape();
   }
@@ -260,7 +259,8 @@ public class ExRightClickConstructable
   /// <summary>Adds the mesh of the block's shape with the built stages' elements to the chunk and
   /// skips the block's own mesh. Adds nothing while <see cref="OnShapeChanged"/> has a subscriber (an
   /// animator draws the shape) or <see cref="EntityDrawsShape"/> is set; the block's own mesh is
-  /// still skipped. Always returns true.</summary>
+  /// still skipped. Codes bound in <c>paidTextures</c> draw in the paid variant (see
+  /// <see cref="PaidTextureSource"/>). Always returns true.</summary>
   public override bool OnTesselation(
     ITerrainMeshPool mesher,
     ITesselatorAPI tessThreadTesselator
@@ -272,29 +272,68 @@ public class ExRightClickConstructable
     )
       return true;
     string[]? built = shape.SelectiveElements;
+    PaidTextures now = paid;
     if (
       ExMeshCache.GetOrCreate(
         capi,
         Block,
-        "construction|" + string.Join(",", built ?? []),
-        () => BuildShape(tessThreadTesselator, built)
+        "construction|"
+          + string.Join(",", built ?? [])
+          + (now.Key.Length == 0 ? "" : "|" + now.Key),
+        () => BuildShape(tessThreadTesselator, built, now)
       ) is { } mesh
     )
       mesher.AddMeshData(mesh);
     return true;
   }
 
-  private MeshData? BuildShape(ITesselatorAPI tesselator, string[]? built) {
+  /// <summary>The texture source that draws this construction's shape with its paid faces, for an
+  /// entity that draws the shape itself (<see cref="EntityDrawsShape"/>). Call on the client, from
+  /// tesselation or the main thread.</summary>
+  /// <remarks>Each code named in the behaviour's <c>paidTextures</c> answers as its template filled
+  /// from <see cref="ExRightClickConstruction.StoredWildCards"/>, when that filled name is a texture
+  /// of the block; every other code answers as the block's own source.</remarks>
+  /// <param name="tesselator">The tesselator the shape is drawn with; its source for the block is
+  /// the one wrapped.</param>
+  /// <param name="paidKey">Appended to a mesh cache key so two parts drawn in different variants
+  /// do not share a mesh: empty when no code is bound now, else <c>code=texture</c> pairs ordered by
+  /// code, comma-joined. Taken from the same state as the returned source.</param>
+  /// <returns>The block's own source from <paramref name="tesselator"/> when no code is bound
+  /// now, else a source over it.</returns>
+  public ITexPositionSource PaidTextureSource(
+    ITesselatorAPI tesselator,
+    out string paidKey
+  ) {
+    PaidTextures now = paid;
+    paidKey = now.Key;
+    ITexPositionSource own = tesselator.GetTextureSource(Block);
+    return now.Key.Length == 0
+      ? own
+      : new PaidTextureSourceOver(own, now.Drawn);
+  }
+
+  private MeshData? BuildShape(
+    ITesselatorAPI tesselator,
+    string[]? built,
+    PaidTextures now
+  ) {
     if (
       ExMeshCache.LoadShape(Api, ExMeshCache.ShapePathOf(Block))
       is not { } loaded
     )
       return null;
-    tesselator.TesselateShape(
-      Block,
-      built == null ? loaded : ExShapeElements.Pruned(loaded, built),
-      out MeshData mesh
-    );
+    Shape pruned =
+      built == null ? loaded : ExShapeElements.Pruned(loaded, built);
+    MeshData mesh;
+    if (now.Key.Length == 0)
+      tesselator.TesselateShape(Block, pruned, out mesh);
+    else
+      tesselator.TesselateShape(
+        "block shape",
+        pruned,
+        out mesh,
+        new PaidTextureSourceOver(tesselator.GetTextureSource(Block), now.Drawn)
+      );
     ExMesh.RotateByShape(mesh, Block);
     return mesh;
   }
