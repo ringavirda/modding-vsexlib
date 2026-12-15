@@ -72,6 +72,19 @@ internal sealed partial class MpShaftStore {
     return MathF.Max(0f, MathF.Abs(active) - resist) / n;
   }
 
+  /// <summary>The torque the node's whole group opposes its drive with after the last <see cref="Step"/>, N*m at the node's own speed: the load, standing torque and mesh loss of every node of the group, the node's own included, each taken over its ratio. Zero for a node of ratio 0.</summary>
+  public float OpposingTorque(int node) {
+    float n = MathF.Abs(_ratio[node]);
+    if (n == 0f)
+      return 0f;
+    int g = _group[node];
+    float resist = 0f;
+    for (int i = 0; i < _nodes; i++)
+      if (_group[i] == g)
+        resist += MathF.Abs(_ratio[i]) * Opposing(i);
+    return resist / n;
+  }
+
   /// <summary>The largest torque any joint of the node carried, N*m at the node's own speed.</summary>
   public float NodeTorque(int node) => _nodeTorque[node];
 
