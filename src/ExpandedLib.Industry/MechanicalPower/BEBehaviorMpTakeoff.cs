@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text;
+using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
 using ExpandedLib.Registries;
 using Vintagestory.API.Client;
@@ -259,8 +260,7 @@ public class BEBehaviorMpTakeoff(BlockEntity blockentity)
     dsc.AppendLine(
       Lang.Get(
         "exlib:mp-takeoff-info-speed",
-        HeldSpeed.ToString("0.000"),
-        (HeldSpeed * RadSPerVanillaUnit).ToString("0.00")
+        ExMeasure.Speed(HeldSpeed * RadSPerVanillaUnit)
       )
     );
     if (Overrunning)

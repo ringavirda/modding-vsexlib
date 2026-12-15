@@ -120,7 +120,7 @@ public partial class BlockStructureFiller
   public MechanicalNetwork? GetNetwork(IWorldAccessor world, BlockPos pos) =>
     MpBehaviorAt(world.BlockAccessor, pos)?.Network;
 
-  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag.
+  // Not an attachment surface by default; a cell opts back in via its fillerOffsets "allowAttach" flag or "attachFaces" letters.
   public override bool CanAttachBlockAt(
     IBlockAccessor blockAccessor,
     Block block,
@@ -130,7 +130,7 @@ public partial class BlockStructureFiller
   ) {
     if (
       blockAccessor.GetBlockEntity(pos) is BlockEntityStructureFiller be
-      && be.AllowAttach
+      && be.AttachesAt(blockFace)
     )
       return base.CanAttachBlockAt(
         blockAccessor,
@@ -291,9 +291,8 @@ public partial class BlockStructureFiller
     IPlayer byPlayer,
     BlockSelection blockSel
   ) {
-    // A held placeable block skips the forward, except a liquid container, a flame (a block with
-    // BlockBehaviorCanIgnite), a block the principal says it takes at this cell (TakesHeldBlock) and a
-    // block the principal's next construction stage takes.
+    // A held placeable block skips the forward, except a liquid container, a flame, a block the
+    // principal takes here (TakesHeldBlock) and one its next construction stage takes.
     ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
     bool placingBlock =
       held?.Block != null && held.Collectible is not BlockLiquidContainerBase;
@@ -323,11 +322,11 @@ public partial class BlockStructureFiller
         return true;
     }
 
-    // Unhandled, allowAttach cell: let the engine do its normal placement.
+    // Unhandled, attach face: let the engine do its normal placement.
     if (
       world.BlockAccessor.GetBlockEntity(blockSel.Position)
         is BlockEntityStructureFiller be
-      && be.AllowAttach
+      && be.AttachesAt(blockSel.Face)
     )
       return false;
 

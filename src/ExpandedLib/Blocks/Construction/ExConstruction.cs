@@ -71,6 +71,25 @@ public class ExConstructionIngredient : CraftingRecipeIngredient {
 
   internal string? StoredKey => StoreAs ?? StoreWildCard;
 
+  /// <summary>Whether <see cref="CraftingRecipeIngredient.Code"/> is an any-of pattern: <c>@</c>
+  /// then a regex over the whole code with its domain, <c>@(game:a|game:b-.*)</c>, as vanilla's
+  /// <c>WildcardUtil</c> reads it. Such an ingredient is paid by any one code the pattern matches
+  /// and stores the paid code whole under <see cref="StoreAs"/>.</summary>
+  internal bool IsAnyOf => Code?.ToString().StartsWith('@') == true;
+
+  /// <summary>Whether <paramref name="stack"/> satisfies the ingredient, an any-of pattern
+  /// included.</summary>
+  internal bool Accepts(ItemStack stack, bool checkStackSize = true) =>
+    !IsAnyOf
+      ? base.SatisfiesAsIngredient(stack, checkStackSize)
+      : stack?.Collectible != null
+        && Type == stack.Class
+        && WildcardUtil.Match(
+          Code!.ToString(),
+          stack.Collectible.Code.ToString()
+        )
+        && (!checkStackSize || stack.StackSize >= Quantity);
+
 #if GAME_GE_1_22
   public override ExConstructionIngredient Clone()
   {
@@ -89,7 +108,13 @@ public class ExConstructionIngredient : CraftingRecipeIngredient {
     }
   }
 
-  internal bool MatchesByPattern => MatchingType != EnumRecipeMatchType.Exact;
+  public override bool SatisfiesAsIngredient(
+    ItemStack inputStack,
+    bool checkStackSize = true
+  ) => Accepts(inputStack, checkStackSize);
+
+  internal bool MatchesByPattern =>
+    IsAnyOf || MatchingType != EnumRecipeMatchType.Exact;
 #else
   // Base Clone() is non-virtual in the legacy API; hidden here with a derived-typed clone.
   public new ExConstructionIngredient Clone() {
@@ -99,7 +124,7 @@ public class ExConstructionIngredient : CraftingRecipeIngredient {
     return c;
   }
 
-  internal bool MatchesByPattern => IsWildCard;
+  internal bool MatchesByPattern => IsAnyOf || IsWildCard;
 #endif
 }
 
@@ -301,7 +326,7 @@ public class ExRightClickConstruction {
             api.World,
             $"Held stack check on {codeForErrorLogging}"
           ) || ingredient.MatchesByPattern
-        ) && ingredient.SatisfiesAsIngredient(held, false)
+        ) && ingredient.Accepts(held, false)
       )
         return true;
     }
@@ -531,8 +556,12 @@ public class ExRightClickConstruction {
             !StoredWildCards.TryGetValue(resolved.StoredKey, out string? stored)
           )
             continue;
-          resolved.Code.Path = resolved.Code.Path.Replace("*", stored);
-        }
+          if (resolved.IsAnyOf)
+            resolved.Code = new AssetLocation(stored);
+          else
+            resolved.Code.Path = resolved.Code.Path.Replace("*", stored);
+        } else if (resolved.IsAnyOf)
+          continue;
 
         if (
           resolved.Resolve(
@@ -605,9 +634,7 @@ public class ExRightClickConstruction {
         break;
       for (int k = 0; k < remaining.Count; k++) {
         var ing = remaining[k];
-        if (
-          !creativeInstant && ing.SatisfiesAsIngredient(slot.Itemstack, false)
-        ) {
+        if (!creativeInstant && ing.Accepts(slot.Itemstack, false)) {
           int num = Math.Min(ing.Quantity, slot.Itemstack.StackSize);
           toTake.Add(new KeyValuePair<ItemSlot, int>(slot, num));
           ing.Quantity -= num;
@@ -618,6 +645,9 @@ public class ExRightClickConstruction {
               newWildcards[ing.StoredKey!] = slot.Itemstack.Collectible.Variant[
                 ing.StoreWildCard
               ];
+            else if (ing.IsAnyOf && ing.StoreAs != null)
+              newWildcards[ing.StoreAs] =
+                slot.Itemstack.Collectible.Code.ToString();
           }
         } else if (creativeInstant && ing.StoreWildCard != null) {
           newWildcards["wood"] = "oak";
