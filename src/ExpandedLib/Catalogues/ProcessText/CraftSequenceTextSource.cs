@@ -12,8 +12,10 @@ namespace ExpandedLib.Catalogues;
 /// the sequence has. A recipe keyed to a diagram is left to <see cref="RecipeDiagramTextSource"/>.
 /// </summary>
 /// <param name="sequences">The sequences read; <see cref="CraftSequenceRegistry.Shared"/> when null.</param>
-public sealed class CraftSequenceTextSource(CraftSequenceRegistry? sequences = null)
-  : IProcessTextSource {
+public sealed class CraftSequenceTextSource(
+  CraftSequenceRegistry? sequences = null
+) : IProcessTextSource
+{
   /// <summary>The source's <see cref="Id"/>.</summary>
   public const string SourceId = "exlib:craftsequences";
 
@@ -21,21 +23,26 @@ public sealed class CraftSequenceTextSource(CraftSequenceRegistry? sequences = n
   public string Id => SourceId;
 
   /// <inheritdoc />
-  public IEnumerable<ProcessEdge> Edges(IWorldAccessor world) {
+  public IEnumerable<ProcessEdge> Edges(IWorldAccessor world)
+  {
     CraftSequenceRegistry registry = sequences ?? CraftSequenceRegistry.Shared;
     GridRecipe[] recipes = [.. world.GridRecipes];
     foreach (string machine in registry.Machines)
-      foreach (CraftSequence sequence in registry.Sequences(machine)) {
-        GridRecipe? recipe = recipes.FirstOrDefault(r =>
-          r.Name?.ToString() == sequence.Recipe && RecipeDiagram.Of(r) == null
-        );
-        if (recipe == null)
-          continue;
-        List<(string Code, int Count)> consumed = RecipeInputs.Consumed(recipe);
-        if (consumed.Count == 0 || RecipeInputs.Product(recipe) is not { } product)
-          continue;
-        yield return Edge(machine, sequence, consumed, product);
-      }
+    foreach (CraftSequence sequence in registry.Sequences(machine))
+    {
+      GridRecipe? recipe = recipes.FirstOrDefault(r =>
+        r.Name?.ToString() == sequence.Recipe && RecipeDiagram.Of(r) == null
+      );
+      if (recipe == null)
+        continue;
+      List<(string Code, int Count)> consumed = RecipeInputs.Consumed(recipe);
+      if (
+        consumed.Count == 0
+        || RecipeInputs.Product(recipe) is not { } product
+      )
+        continue;
+      yield return Edge(machine, sequence, consumed, product);
+    }
   }
 
   internal static ProcessEdge Edge(
