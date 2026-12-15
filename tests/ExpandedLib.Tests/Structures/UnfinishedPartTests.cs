@@ -179,6 +179,35 @@ public class UnfinishedPartTests {
     );
   }
 
+  // Fails when IncompleteBlockCount ignores UnfinishedReason for a part whose stages are all built.
+  [Fact]
+  public void A_reason_keeps_a_built_part_unfinished() {
+    var anchor = new BlockPos(11500, 10, 0);
+    var (_, machine, _) = Stand(anchor);
+    machine.ReasonAt = anchor;
+    machine.Reason = "band the courses";
+
+    var cell = Assert.Single(Missing(machine));
+    Assert.True(cell.Unfinished);
+    Assert.Equal(anchor, cell.At);
+    Assert.Equal(1, machine.IncompleteBlockCount());
+  }
+
+  // Fails when a reason of null still counts the cell, or the reason of one cell leaks to another.
+  [Fact]
+  public void A_part_with_no_reason_is_finished() {
+    var anchor = new BlockPos(11600, 10, 0);
+    var (_, machine, wall) = Stand(anchor);
+    machine.ReasonAt = wall;
+    machine.Reason = "wall only";
+
+    var cell = Assert.Single(Missing(machine));
+    Assert.Equal(wall, cell.At);
+
+    machine.Reason = null;
+    Assert.Empty(Missing(machine));
+  }
+
   // Fails when StageCount reads Stages.Length, counting the placing stage.
   [Fact]
   public void StageCount_ExcludesPlacing() {
