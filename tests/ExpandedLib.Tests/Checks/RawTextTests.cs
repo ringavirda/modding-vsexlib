@@ -10,6 +10,7 @@ public class RawTextTests {
   [Theory]
   [InlineData("Rolled by iiex:forming-shear-*", "a wildcard")]
   [InlineData("Made at iiex:forming-shear", "a code with a domain")]
+  [InlineData("Iron plate, hand, 3 s at rated speed", "a bare station word")]
   [InlineData("Needs {0} bars", "an unfilled argument")]
   [InlineData("Built with item-ingot-iron", "a lang key")]
   [InlineData("blockhelp-shear-use", "a lang key")]

@@ -155,12 +155,12 @@ internal static class HandbookBill
       : counted;
 
   /// <summary>The name of the first block <paramref name="station"/> (a code or a wildcard
-  /// pattern) matches; the word itself for the hand station, which is no block; null, logged once,
+  /// pattern) matches; "by hand" for the hand station, which is no block; null, logged once,
   /// when it matches none.</summary>
   private static string? StationName(IWorldAccessor world, string station)
   {
     if (station == GridBillSource.HandStation)
-      return station;
+      return Lang.Get(ExlibLang.BillHand);
     ItemStack[] stacks = Stacks(world, station);
     if (stacks.Length > 0)
       return stacks[0].GetName();
