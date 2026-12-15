@@ -53,6 +53,29 @@ public class PrincipalControlBoxesTests {
     }
     """;
 
+  private const string NestedDoorCell = """
+    {
+      "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 0.25, "z2": 1 }],
+      "doors": [
+        {
+          "control": "maindoor",
+          "shut": [{ "x1": 0, "y1": 0.25, "z1": 0.75, "x2": 1, "y2": 1, "z2": 0.875 }],
+          "open": [{ "x1": 0, "y1": 0.25, "z1": 0, "x2": 0.125, "y2": 1, "z2": 0.75 }],
+          "opening": [],
+          "openCollides": false
+        },
+        {
+          "control": "smalldoor",
+          "within": "maindoor",
+          "shut": [{ "x1": 0.25, "y1": 0.5, "z1": 0.875, "x2": 0.75, "y2": 0.75, "z2": 1 }],
+          "open": [{ "x1": 0.75, "y1": 0.5, "z1": 0.875, "x2": 0.875, "y2": 0.75, "z2": 1 }],
+          "opening": [],
+          "openCollides": false
+        }
+      ]
+    }
+    """;
+
   private const string StagedCell = """
     {
       "collisionBoxes": [
@@ -331,6 +354,38 @@ public class PrincipalControlBoxesTests {
 
     Assert.Equal(2, shut.Length);
     Assert.Single(open);
+  }
+
+  // Fails when Compose stands a door's leaves while the door it is set in is open.
+  [Fact]
+  public void A_door_within_an_open_door_neither_selects_nor_collides() {
+    var scene = new MegaScene(NestedDoorCell);
+    MegaBlock block = scene.Block;
+    IBlockAccessor accessor = scene.Accessor;
+    var be = new StatesEntity { Pos = Pos, Block = block };
+    accessor.GetBlockEntity(Pos).Returns(be);
+
+    Cuboidf[] shutCollision = block.GetCollisionBoxes(accessor, Pos);
+    Cuboidf[] shutSelection = block.GetSelectionBoxes(accessor, Pos);
+    be.States["smalldoor"] = ControlState.Open;
+    Cuboidf[] smallOpen = block.GetSelectionBoxes(accessor, Pos);
+    be.States["maindoor"] = ControlState.Open;
+    Cuboidf[] mainOpenCollision = block.GetCollisionBoxes(accessor, Pos);
+    Cuboidf[] mainOpenSelection = block.GetSelectionBoxes(accessor, Pos);
+
+    Assert.Equal(3, shutCollision.Length);
+    Assert.Equal(3, shutSelection.Length);
+    Assert.Equal(0.75f, shutSelection[1].X2, 4);
+    Assert.Equal(0.875f, smallOpen[1].X2, 4);
+    Assert.Single(mainOpenCollision);
+    Assert.Equal(2, mainOpenSelection.Length);
+    Assert.Equal(0.125f, mainOpenSelection[0].X2, 4);
+#if GAME_GE_1_22
+    Assert.DoesNotContain(
+      mainOpenSelection,
+      b => b is CuboidfWithId { Id: "smalldoor" }
+    );
+#endif
   }
 
   // Fails when the static pair ignores the block's StructureAngle.
