@@ -552,6 +552,7 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSense.get -> int
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.MeshFaces.get -> System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockFacing!>!
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.MeshStrain(Vintagestory.API.MathTools.BlockFacing! face) -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.MeshUltimateNm(Vintagestory.API.MathTools.BlockFacing! face) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.SetMeshStrain(Vintagestory.API.MathTools.BlockFacing! face, float strain) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.Strip(Vintagestory.API.MathTools.BlockFacing! face) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyRim
