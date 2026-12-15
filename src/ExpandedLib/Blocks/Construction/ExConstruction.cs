@@ -46,7 +46,7 @@ public class ExConstructionStage {
 
   /// <summary>Asset path of the sound played when the stage is paid with <see cref="Tool"/>; null for
   /// the material's place sound on a stage that takes material, and for the tool's
-  /// <see cref="CraftToolDefault"/> on one that takes none.</summary>
+  /// <see cref="CraftToolDefault"/> on one that takes none or none with a place sound.</summary>
   public string? Sound;
 
   /// <summary>A fitting the construction can do without: the block info and the help never ask for it,
@@ -294,9 +294,11 @@ public class ExRightClickConstruction {
   /// main-hand tool by one roll on the server and plays its sound. A creative player holding Ctrl
   /// needs no tool and no materials, wears nothing and plays nothing.</summary>
   /// <remarks>The sound is the stage's own; without one, a stage that takes material plays the place
-  /// sound of the first material that has one (its own, else its <see cref="CraftPlaceDefault"/>),
-  /// and a stage that takes none plays the tool's default sound. The off-hand tool is <see cref="ExConstructionStage.OffHandTool"/>; a stage whose tool is
-  /// a chisel and names none wants any hammer there. The off-hand tool wears nothing. On a client a
+  /// sound of the first material that has one (its own, else its <see cref="CraftPlaceDefault"/>).
+  /// A stage that takes none, or none with a place sound, plays the tool's default sound, and one
+  /// that names no tool plays vanilla's build sound. The off-hand tool is
+  /// <see cref="ExConstructionStage.OffHandTool"/>; a stage whose tool is a chisel and names none wants
+  /// any hammer there. The off-hand tool wears nothing. On a client a
   /// refusal shows the player the tool or the material that is missing; on the server it shows
   /// nothing.</remarks>
   /// <param name="byEntity">The player's entity.</param>
@@ -308,7 +310,6 @@ public class ExRightClickConstruction {
       return false;
     ExConstructionStage stage = Stages[CurrentCompletedStage + 1];
     bool instant = CreativeInstant(byEntity);
-    string? toolSound = null;
     if (!instant && stage.Tool != null) {
       if (!HoldsTool(stage.Tool, handslot)) {
         RefuseTool(byEntity, stage.Tool);
@@ -321,24 +322,22 @@ public class ExRightClickConstruction {
         RefuseOffHand(byEntity, stage.OffHandTool ?? HammerPattern);
         return false;
       }
-      toolSound =
-        stage.Sound
-        ?? (
-          stage.RequireStacks is { Length: > 0 }
-            ? null
-            : CraftSequenceRegistry
-              .Shared.ToolDefault(
-                handslot.Itemstack.Collectible.Code.ToString()
-              )
-              ?.Sound
-        );
     }
-    if (!TryConsumeIngredients(byEntity, handslot, toolSound == null))
+    if (!TryConsumeIngredients(byEntity, handslot, out List<ItemStack> taken))
       return false;
-    if (toolSound != null && positionForSound?.Invoke() is { } at)
+    if (
+      !instant
+      && PaidSound(
+        stage,
+        handslot.Itemstack?.Collectible.Code.ToString(),
+        taken
+      )
+        is { } sound
+      && positionForSound?.Invoke() is { } at
+    )
       MachineSound.Play(
         api.World,
-        new AssetLocation(toolSound),
+        sound,
         at.X,
         at.Y,
         at.Z,
@@ -646,8 +645,9 @@ public class ExRightClickConstruction {
   private bool TryConsumeIngredients(
     EntityAgent byEntity,
     ItemSlot handslot,
-    bool placeSound = true
+    out List<ItemStack> taken
   ) {
+    taken = [];
     var player = (byEntity as EntityPlayer)?.Player;
     if (player == null)
       return false;
@@ -732,17 +732,8 @@ public class ExRightClickConstruction {
       StoredWildCards[wc.Key] = wc.Value;
 
     if (!creativeInstant) {
-      bool soundPlayed = false;
       foreach (var take in toTake) {
-        if (
-          placeSound
-          && !soundPlayed
-          && PlaceSound(take.Key.Itemstack) is { } sound
-          && positionForSound?.Invoke() is { } at
-        ) {
-          soundPlayed = true;
-          MachineSound.Play(api.World, sound, at.X, at.Y, at.Z, player);
-        }
+        taken.Add(take.Key.Itemstack);
         take.Key.TakeOut(take.Value);
         take.Key.MarkDirty();
       }
@@ -750,7 +741,42 @@ public class ExRightClickConstruction {
     return true;
   }
 
-  private static AssetLocation? PlaceSound(ItemStack stack) {
+  /// <summary>The sound vanilla plays for a placed thing that names none of its own.</summary>
+  internal static readonly AssetLocation DefaultBuildSound = new(
+    "game:sounds/player/build"
+  );
+
+  /// <summary>The sound a paid stage plays: a tool stage's own <see cref="ExConstructionStage.Sound"/>;
+  /// else the first <see cref="PlaceSound"/> among <paramref name="taken"/>, which a tool stage paying
+  /// no <see cref="ExConstructionStage.RequireStacks"/> skips; else the held tool's
+  /// <see cref="CraftToolDefault.Sound"/>, or <see cref="DefaultBuildSound"/> on a stage naming no tool.</summary>
+  /// <param name="stage">The stage paid.</param>
+  /// <param name="toolCode">The main-hand item's full code; null for an empty hand.</param>
+  /// <param name="taken">The stacks the payment took, in the order taken.</param>
+  /// <returns>Null when the stage names a tool whose default has no sound or none matches, and no
+  /// material that counts has a place sound.</returns>
+  internal static AssetLocation? PaidSound(
+    ExConstructionStage stage,
+    string? toolCode,
+    IEnumerable<ItemStack> taken
+  ) {
+    if (stage.Tool != null && stage.Sound != null)
+      return new AssetLocation(stage.Sound);
+    if (stage.Tool == null || stage.RequireStacks is { Length: > 0 })
+      foreach (ItemStack stack in taken)
+        if (PlaceSound(stack) is { } placed)
+          return placed;
+    if (stage.Tool == null)
+      return DefaultBuildSound;
+    return
+      CraftSequenceRegistry.Shared.ToolDefault(toolCode)?.Sound is { } sound
+      ? new AssetLocation(sound)
+      : null;
+  }
+
+  /// <summary>The place sound of <paramref name="stack"/>: its block's, else its ground-storable
+  /// sound, else the <see cref="CraftPlaceDefault"/> its code matches; null when it has none.</summary>
+  internal static AssetLocation? PlaceSound(ItemStack stack) {
     AssetLocation? sound = null;
     if (stack.Block != null)
 #if GAME_GE_1_22
