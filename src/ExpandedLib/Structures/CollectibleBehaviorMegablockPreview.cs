@@ -308,7 +308,29 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       placing.Position = placing.Position.AddCopy(placing.Face);
       placing.DidOffset = true;
     }
-    return placing;
+    return Lifted(world, held, placing);
+  }
+
+  /// <summary>The selection with its position raised by <see cref="IMegablockFootprint.PlacingLift"/> of
+  /// <paramref name="held"/>.</summary>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="held">The block placed.</param>
+  /// <param name="placing">The placing selection, already offset across the aimed face.</param>
+  /// <returns><paramref name="placing"/> itself when the lift is 0 or <paramref name="held"/> is not an
+  /// <see cref="IMegablockFootprint"/>, else a copy.</returns>
+  internal static BlockSelection Lifted(
+    IWorldAccessor world,
+    Block held,
+    BlockSelection placing
+  ) {
+    int lift = held is IMegablockFootprint mega
+      ? mega.PlacingLift(world, placing.Position)
+      : 0;
+    if (lift <= 0)
+      return placing;
+    BlockSelection lifted = placing.Clone();
+    lifted.Position = placing.Position.UpCopy(lift);
+    return lifted;
   }
 
   /// <summary>Drives the preview of the held megablock from the held tick; built on the first call. Client side

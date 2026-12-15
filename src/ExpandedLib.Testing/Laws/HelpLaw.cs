@@ -509,7 +509,8 @@ public static partial class HelpLaw
           aim.Face,
           out _
         )
-        && world.GetBlock(target).BlockId == block.BlockId
+        && world.GetBlock(PlacementLaw.Landed(world, block, target)).BlockId
+          == block.BlockId
       );
   }
 
