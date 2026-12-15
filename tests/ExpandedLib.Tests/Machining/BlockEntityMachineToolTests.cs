@@ -1371,6 +1371,26 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Empty(host.ControlBoxesOf("chuck"));
   }
 
+  // Fails when a stack whose collectible did not resolve is read for its code (mutant: the Collectible test dropped
+  // from the work-slot guard in ControlBoxesOf).
+  [Fact]
+  public void An_unresolved_piece_has_no_box_and_no_throw() {
+    Host host = Chuck();
+    Assert.Single(host.ControlBoxesOf("chuck"));
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = new ItemStack();
+
+    Assert.Empty(host.ControlBoxesOf("chuck"));
+  }
+
+  // Fails when a machine that was never initialised throws for its piece control.
+  [Fact]
+  public void A_machine_not_yet_initialised_has_no_box() {
+    var host = new Host { KindIs = Chucked };
+
+    Assert.Empty(host.ControlBoxesOf("chuck"));
+  }
+
   // Fails when the mount's box is ignored for the hull.
   [Fact]
   public void A_mount_box_override_replaces_the_hull() {
