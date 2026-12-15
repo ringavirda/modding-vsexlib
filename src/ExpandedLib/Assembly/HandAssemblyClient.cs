@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
@@ -26,10 +27,16 @@ internal sealed class HandAssemblyClient : IRenderer {
   private readonly Dictionary<MeshData, MeshRef> _fitMeshes = [];
   private readonly ProjectionDrawing _drawing;
 
+  private readonly Func<string?> _otherLine;
   private bool _hudShown;
 
-  public HandAssemblyClient(ICoreClientAPI capi, IClientNetworkChannel channel) {
+  public HandAssemblyClient(
+    ICoreClientAPI capi,
+    IClientNetworkChannel channel,
+    Func<string?> otherLine
+  ) {
     _capi = capi;
+    _otherLine = otherLine;
     _drawing = new ProjectionDrawing(capi);
     _control = new HandAssemblyControl(channel, Show);
     _hud = new HandAssemblyHudDialog(capi);
@@ -99,9 +106,12 @@ internal sealed class HandAssemblyClient : IRenderer {
       ) is { } takeOff
     )
       ShowHud(takeOff);
-    else if (_control.Part == null || _control.Aim == null)
-      HideDisplay();
-    else
+    else if (_control.Part == null || _control.Aim == null) {
+      if (_otherLine() is { } other)
+        ShowHud(other);
+      else
+        HideDisplay();
+    } else
       Rebuild();
   }
 
