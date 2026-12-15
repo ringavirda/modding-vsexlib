@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.ComponentModel;
+using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -54,6 +55,9 @@ public interface IControlBoxSource {
   /// block's north frame from the principal cell's min corner. <see cref="ControlBoxes"/> adds them to that control's
   /// own boxes, clipped to each cell they cross, for selection only: they never collide. A Hidden control gets none.
   /// Read on physics threads through the box lookups, so it reads synced state; it must not block or mutate.</summary>
+  /// <remarks>The part over a cell the structure holds no boxes in is served through
+  /// <see cref="FreeCellReach"/>; the source calls <see cref="FreeCellReach.Refresh"/> each time it adds,
+  /// removes or moves a box.</remarks>
   /// <param name="controlId">The control's id.</param>
   /// <returns>The boxes, empty for an id this object adds none to.</returns>
   IReadOnlyList<Cuboidf> ControlBoxesOf(string controlId);
