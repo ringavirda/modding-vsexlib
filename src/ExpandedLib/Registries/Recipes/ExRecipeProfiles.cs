@@ -51,5 +51,8 @@ public static class ExRecipeProfiles {
       profile.SaveCatalogue();
 
     ExRecipeCosts.Apply(api, live, profile.GetLevel());
+#if GAME_GE_1_22
+    Bills.Bill.Invalidate();
+#endif
   }
 }
