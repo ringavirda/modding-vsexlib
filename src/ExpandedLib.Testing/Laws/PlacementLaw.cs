@@ -4,6 +4,7 @@ using System.Linq;
 using ExpandedLib.Assembling;
 using ExpandedLib.Checks;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -98,11 +99,7 @@ public static class PlacementLaw {
               continue;
             }
             landed = true;
-            Block down = world.GetBlock(
-              held is ExpandedLib.Structures.IMegablockFootprint mega
-                ? at.UpCopy(mega.PlacingLift(world.World, at))
-                : at
-            );
+            Block down = world.GetBlock(Landed(world, held, at));
             if (
               down.Id == 0
               || BlockLaws.TypeOf(down) != BlockLaws.TypeOf(held)
@@ -151,6 +148,13 @@ public static class PlacementLaw {
     }
     return new BlockLaws.Law(Name, blocks, cases, findings);
   }
+
+  /// <summary>The cell <paramref name="held"/> stands in after <see cref="PlaceAt"/> aimed at
+  /// <paramref name="at"/>: its principal, raised by the block's placing lift.</summary>
+  internal static BlockPos Landed(TestWorld world, Block held, BlockPos at) =>
+    held is IMegablockFootprint mega
+      ? at.UpCopy(mega.PlacingLift(world.World, at))
+      : at;
 
   /// <summary>Places <paramref name="held"/> as <paramref name="player"/> would from
   /// <paramref name="eye"/>, a step from <paramref name="at"/>, aimed at the centre of

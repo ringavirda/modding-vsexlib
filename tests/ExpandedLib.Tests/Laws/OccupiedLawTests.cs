@@ -29,6 +29,8 @@ public class OccupiedLawTests {
 
   private static void Prepare(TestWorld world) {
     world.RegisterClass("test-careless", typeof(Careless));
+    world.RegisterClass("test-lifted", typeof(Lifted));
+    world.RegisterClass("test-lifted-careless", typeof(LiftedCareless));
     world.RegisterNetwork("occupied", sys => new OccupiedNetwork(sys));
   }
 
@@ -134,6 +136,32 @@ public class OccupiedLawTests {
     );
   }
 
+  // Fails when the law reads the footprint at the aimed cell instead of the lifted one, so a megablock
+  // that stands one cell up is never judged and its taken cells go unplaced.
+  [Fact]
+  [PlantedDefect(typeof(OccupiedLaw), nameof(OccupiedLaw.Run))]
+  public void A_lifted_megablock_is_judged_at_its_lifted_cell() {
+    BlockLaws.Law law = Run(Mega("raised", "test-lifted"));
+    BlockLaws.Law flat = Run(Mega("press", "ExFilledMegastructure"));
+
+    Assert.Equal(1, law.Blocks);
+    Assert.Equal(flat.Cases, law.Cases);
+    Assert.Empty(law.Findings);
+  }
+
+  // Fails when the taken cell of a lifted megablock is set against the aimed cell, so a placement that
+  // lands over it goes unnamed.
+  [Fact]
+  [PlantedDefect(typeof(OccupiedLaw), nameof(OccupiedLaw.Run))]
+  public void A_lifted_block_that_lands_over_a_taken_cell_is_named() {
+    BlockLaws.Law law = Run(Mega("raisedcareless", "test-lifted-careless"));
+
+    Assert.Contains(
+      law.Findings,
+      f => f.Contains("with its cell at (1, 0, 0) taken landed anyway")
+    );
+  }
+
   // Fails when a hand-assembled block that lands clear of the taken cell, another facing stepping
   // aside, is named as one that landed anyway.
   [Fact]
@@ -164,6 +192,16 @@ public class OccupiedLawTests {
   }
 
   private sealed class Careless : BlockFilledMegastructure {
+    protected override bool HasRoom(IWorldAccessor world, BlockPos pos) => true;
+  }
+
+  private sealed class Lifted : BlockFilledMegastructure {
+    public override int PlacingLift(IWorldAccessor world, BlockPos placing) => 1;
+  }
+
+  private sealed class LiftedCareless : BlockFilledMegastructure {
+    public override int PlacingLift(IWorldAccessor world, BlockPos placing) => 1;
+
     protected override bool HasRoom(IWorldAccessor world, BlockPos pos) => true;
   }
 
