@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using ExpandedLib.Helpers;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Vintagestory.API.Client;
@@ -314,6 +315,41 @@ public class DrawnCellTests
     Assert.Equal(0, cell.Indices);
   }
 
+  private static void PieceItem(TestWorld world)
+  {
+    Item item = world.RegisterItem("drawfix:piece");
+    item.Shape = new CompositeShape
+    {
+      Base = new AssetLocation("drawfix:oneface"),
+    };
+  }
+
+  // Fails when the pool takes a face on the item atlas, or the bare item tesselation answers on the block atlas.
+  [Fact]
+  public void An_item_mesh_on_the_item_atlas_requeues_the_chunk()
+  {
+    using var world = DrawWorld();
+    PieceItem(world);
+    Place(world, "item-atlas");
+
+    Assert.Throws<RetryTesselationException>(() => Draw(world));
+  }
+
+  // Fails when ExChunkMesh.OfItem tesselates the item with its own texture source.
+  [Fact]
+  public void An_item_mesh_from_ExChunkMesh_is_drawn()
+  {
+    using var world = DrawWorld();
+    PieceItem(world);
+    Place(world, "item-chunk");
+
+    DrawnCell cell = Draw(world);
+
+    Assert.True(cell.SkipsBlockMesh);
+    Assert.Equal(4, cell.Vertices);
+    Assert.Contains("all", cell.TextureKeys);
+  }
+
   [Fact]
   public void Drawing_with_the_switch_off_is_refused()
   {
@@ -355,6 +391,19 @@ public class DrawnCellTests
               .Rotate(new Vec3f(0, 0, 0), 0, GameMath.PIHALF, 0)
           );
           return true;
+        case "item-atlas":
+          tessThreadTesselator.TesselateItem(Piece(), out MeshData bare);
+          mesher.AddMeshData(bare);
+          return true;
+        case "item-chunk":
+          mesher.AddMeshData(
+            ExChunkMesh.OfItem(
+              (ICoreClientAPI)Api,
+              tessThreadTesselator,
+              Piece()
+            )
+          );
+          return true;
         case "moved":
           float[] matrix = Mat4f.Create();
           Mat4f.Translate(matrix, matrix, 2, 0, 0);
@@ -364,6 +413,9 @@ public class DrawnCellTests
           return base.OnTesselation(mesher, tessThreadTesselator);
       }
     }
+
+    private Item Piece() =>
+      Api.World.GetItem(new AssetLocation("drawfix:piece"));
 
     private static MeshData Tesselate(ITesselatorAPI tess, Shape shape)
     {

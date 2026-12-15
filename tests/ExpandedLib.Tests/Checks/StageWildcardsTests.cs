@@ -276,6 +276,32 @@ public class StageWildcardsTests {
       f => f.Contains("(e)")
     );
 
+  // Fails when the check ignores placedKeys: {metal} is then stored by no earlier paid stage.
+  [Fact]
+  [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
+  public void Rule_e_a_key_the_placement_stores_is_not_reported() {
+    ExBlockDef placed = ExBlockDef
+      .Create(Domain, "placedrig")
+      .EntityBehavior(
+        "ExRightClickConstructable",
+        new JObject {
+          ["placedKeys"] = new JArray("metal"),
+          ["stages"] = new JArray(
+            new JObject(),
+            new JObject {
+              ["requireStacks"] = JArray.Parse(
+                """[{ "type": "item", "code": "game:metalplate-{metal}", "quantity": 1 }]"""
+              ),
+            }
+          ),
+        }
+      );
+
+    Assert.Empty(
+      StageWildcardsCheck.Run(new StubSource([placed]), Domain).Errors
+    );
+  }
+
   // Fails when rule (b) reads storeAs: wood is no group of the pipe, so the report names no span.
   [Fact]
   [PlantedDefect(typeof(StageWildcardsCheck), nameof(StageWildcardsCheck.Run))]
