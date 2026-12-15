@@ -277,7 +277,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
     int oldBlockId,
     BlockSelection blockSel,
     ItemStack withItemStack
-  ) => Of(byPlayer)?.Place(blockSel);
+  ) => Of(byPlayer)?.Place(blockSel, withItemStack?.Block);
 
   private void OnBreaking(
     IServerPlayer byPlayer,
