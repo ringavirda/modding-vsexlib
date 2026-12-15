@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 
 namespace ExpandedLib.Helpers;
@@ -33,6 +34,55 @@ internal static class ExWildcards {
       i = close + 1;
     }
     return sb.ToString();
+  }
+
+  /// <summary>The branches of the regex <paramref name="pattern"/> with its alternation groups,
+  /// <c>(a|b)</c> and <c>@(a|b)</c>, multiplied out in the order the pattern writes them. A group a
+  /// quantifier follows, a <c>(?</c> group and an unbalanced <c>(</c> are kept as written.</summary>
+  internal static IEnumerable<string> Alternatives(string pattern) {
+    int depth = 0;
+    int start = 0;
+    for (int i = 0; i <= pattern.Length; i++) {
+      if (i < pattern.Length && pattern[i] == '(')
+        depth++;
+      else if (i < pattern.Length && pattern[i] == ')')
+        depth--;
+      else if (i == pattern.Length || (pattern[i] == '|' && depth == 0)) {
+        foreach (string expanded in Expand(pattern[start..i]))
+          yield return expanded;
+        start = i + 1;
+      }
+    }
+  }
+
+  // One branch with no top-level |, expanded from its first expandable group on.
+  private static IEnumerable<string> Expand(string branch) {
+    for (
+      int open = branch.IndexOf('(');
+      open >= 0;
+      open = branch.IndexOf('(', open + 1)
+    ) {
+      int close = MatchingParen(branch, open);
+      if (close < 0)
+        break;
+      bool quantified =
+        close + 1 < branch.Length && "?*+{".IndexOf(branch[close + 1]) >= 0;
+      if (quantified || branch[open + 1] == '?') {
+        open = close;
+        continue;
+      }
+
+      int tag = open > 0 && branch[open - 1] == '@' ? open - 1 : open;
+      foreach (
+        string head in Alternatives(
+          branch.Substring(open + 1, close - open - 1)
+        )
+      )
+        foreach (string tail in Expand(branch[(close + 1)..]))
+          yield return branch[..tag] + head + tail;
+      yield break;
+    }
+    yield return branch;
   }
 
   // Index of the ) closing the ( at open, or -1 when unbalanced.
