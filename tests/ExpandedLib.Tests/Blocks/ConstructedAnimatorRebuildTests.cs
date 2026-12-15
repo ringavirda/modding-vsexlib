@@ -15,7 +15,7 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>The constructed and toggle animators on a client twin: a rebuild leaves no clip running
-/// except the ones the entity's pose starts after it.</summary>
+/// except the ones the entity's pose starts after it, and those go on from where they were.</summary>
 public class ConstructedAnimatorRebuildTests {
   private static readonly string Fixtures = Path.Combine(
     RepoPaths.Root,
@@ -25,6 +25,8 @@ public class ConstructedAnimatorRebuildTests {
     "Fixtures",
     "cliptrace"
   );
+
+  private const float Dt = 1f / 60f;
 
   private static readonly BlockPos Here = new(0, 64, 0);
 
@@ -37,11 +39,12 @@ public class ConstructedAnimatorRebuildTests {
 
   private static (ClipEntity Server, ClientTwin Twin) Stand(
     TestWorld world,
-    string entityClass
+    string entityClass,
+    string shape = "gatedoor"
   ) {
     ExBlockDef def = ExBlockDef
       .Create("cliptrace", entityClass)
-      .Shape("cliptrace:gatedoor")
+      .Shape("cliptrace:" + shape)
       .EntityClass(entityClass)
       .EntityBehavior("Animatable");
     Block block = world.DefineBlock(def, DefinitionCodes.Expand(def).First());
@@ -88,10 +91,44 @@ public class ConstructedAnimatorRebuildTests {
     Assert.Equal(["closed"], Running(twin));
   }
 
+  // Fails when a rebuild starts a running clip again from frame 0 at no weight, or leaves the new animator
+  // unposed until its first frame: either way the next frame draws the rest pose.
+  [Theory]
+  [InlineData("test-reposed")]
+  [InlineData("test-toggled")]
+  public void A_rebuild_mid_clip_draws_the_same_pose_and_goes_on_from_its_frame(
+    string entityClass
+  ) {
+    using var world = NewWorld();
+    var (server, twin) = Stand(world, entityClass, "fan");
+    Play(server, twin, "spin");
+    twin.Frames(Dt, 40);
+    AnimatorBase before = twin.Animator!;
+    RunningAnimation was = before.GetAnimationState("spin")!;
+    float frame = was.CurrentFrame;
+    float easing = was.EasingFactor;
+    float[] drawn = (float[])before.Matrices.Clone();
+    Assert.InRange(frame, 10f, 30f);
+
+    ((ClipEntity)twin.Twin).Redraw();
+
+    Assert.NotSame(before, twin.Animator);
+    RunningAnimation now = twin.Animator!.GetAnimationState("spin")!;
+    Assert.True(now.Active);
+    Assert.Equal(frame, now.CurrentFrame, 0.001f);
+    Assert.Equal(easing, now.EasingFactor, 0.001f);
+    float[] next = twin.Animator.Matrices;
+    Assert.Equal(drawn.Length, next.Length);
+    for (int i = 0; i < drawn.Length; i++)
+      Assert.Equal(drawn[i], next[i], 0.001f);
+    twin.Frames(Dt, 1);
+    Assert.InRange(now.CurrentFrame, frame + 0.1f, frame + 1f);
+  }
+
   private abstract class ClipEntity : BlockEntity {
     public string Clip { get; set; } = "";
 
-    protected abstract void Changed();
+    public abstract void Redraw();
 
     protected void Start(BlockEntityAnimationUtil util) {
       if (Clip != "")
@@ -115,7 +152,7 @@ public class ConstructedAnimatorRebuildTests {
         return;
       Clip = clip;
       if (Api is ICoreClientAPI)
-        Changed();
+        Redraw();
     }
   }
 
@@ -132,7 +169,7 @@ public class ConstructedAnimatorRebuildTests {
 
     private void Repose() => _animator?.Pose(Start);
 
-    protected override void Changed() => _animator?.Refresh();
+    public override void Redraw() => _animator?.Refresh();
   }
 
   private sealed class ToggledEntity : ClipEntity {
@@ -164,9 +201,6 @@ public class ConstructedAnimatorRebuildTests {
 
     private void Repose() => _toggle?.Pose(Start);
 
-    protected override void Changed() {
-      _toggle?.Rebuild();
-      Repose();
-    }
+    public override void Redraw() => _toggle?.Rebuild();
   }
 }
