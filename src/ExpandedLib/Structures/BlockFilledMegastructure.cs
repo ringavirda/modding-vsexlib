@@ -189,7 +189,7 @@ public class BlockFilledMegastructure
       blockPos,
       ReservedCells(world, blockPos)
     );
-    FreeCellReach.Track(world.BlockAccessor, blockPos);
+    CellSplitBlocks.Restand(world.BlockAccessor, blockPos);
     OnFootprintPlaced(world, blockPos);
   }
 
