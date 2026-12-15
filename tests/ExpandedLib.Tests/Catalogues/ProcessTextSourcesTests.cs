@@ -250,5 +250,121 @@ public sealed class ProcessTextSourcesTests
 
     Assert.Empty(edges);
   }
+
+  // Fails when the job's action is not the machine's job key.
+  [Fact]
+  public void A_job_acts_by_its_machine_key()
+  {
+    using var world = new TestWorld();
+    var jobs = new ProcessJobRegistry();
+    jobs.Contribute(
+      new ProcessJobSet(
+        ProcessJobSet.CurrentSchema,
+        "shear",
+        [new ProcessJob("t:strip", "t:nail", 2, null, null, 0f)]
+      )
+    );
+
+    ProcessEdge edge = new ProcessJobTextSource(jobs)
+      .Edges(world.World)
+      .Single();
+
+    Assert.Equal("exlib:processtext-action-job-shear", edge.Action);
+  }
+
+  // Fails when a staged job, which takes a piece at a gauge, is an action line of its input's tooltip (mutant:
+  // HandbookOnly left false).
+  [Fact]
+  public void A_staged_job_is_for_the_handbook_only() {
+    using var world = new TestWorld();
+    var jobs = new ProcessJobRegistry();
+    jobs.Contribute(
+      new ProcessJobSet(
+        ProcessJobSet.CurrentSchema,
+        "shear",
+        [
+          new ProcessJob("t:pile", "t:bar", 4, 1.0f, "grooved", 0f),
+          new ProcessJob("t:bar", "t:half", 2, null, null, 0f),
+        ]
+      )
+    );
+
+    ProcessEdge[] edges = [.. new ProcessJobTextSource(jobs).Edges(world.World)];
+
+    Assert.True(edges.Single(e => e.Input == "t:pile").HandbookOnly);
+    Assert.False(edges.Single(e => e.Input == "t:bar").HandbookOnly);
+  }
+
+  // Fails when the vice route's action drops its step count or names another station.
+  [Fact]
+  public void A_sequence_acts_with_its_step_count()
+  {
+    using var world = new TestWorld();
+    world.World.GridRecipes.Add(
+      Recipe("t:saddle (vice)", "t:saddle", 1, inputs: [("t:casting", 1)])
+    );
+
+    ProcessEdge edge = new CraftSequenceTextSource(
+      Sequences("workbench-vice", "t:saddle (vice)", 4)
+    )
+      .Edges(world.World)
+      .Single();
+
+    Assert.Equal("exlib:processtext-action-craft-workbench-vice", edge.Action);
+    Assert.Equal([4], edge.ActionArgs);
+  }
+
+  // Fails when a diagram has no edge of its own, or the handbook list reads it.
+  [Fact]
+  public void A_diagram_takes_the_product_with_no_process_text()
+  {
+    using var world = new TestWorld();
+    world.World.GridRecipes.Add(
+      Recipe(
+        "t:carve",
+        "t:saddle",
+        1,
+        "t:diagram-saddle",
+        false,
+        ("t:plank", 2)
+      )
+    );
+
+    ProcessEdge edge = new RecipeDiagramTextSource()
+      .Edges(world.World)
+      .Single(e => e.Input == "t:diagram-saddle");
+
+    Assert.Equal("t:saddle", edge.Output);
+    Assert.Equal("", edge.Process);
+    Assert.Equal("exlib:processtext-action-diagram", edge.Action);
+  }
+
+  // Fails when an item of another domain is told it is built into the structure.
+  [Fact]
+  public void Only_an_item_of_the_blocks_domain_has_a_build_action()
+  {
+    using var world = new TestWorld();
+    var properties = new Definitions.ConstructionStages()
+      .Stage(s => s.Require("t:casting", 1).Require("game:brick", 4))
+      .Build();
+    Block block = TestBlocks.Configure(new Block(), "t:lathe", 7001);
+    block.BlockEntityBehaviors =
+    [
+      new BlockEntityBehaviorType
+      {
+        Name = "ExRightClickConstructable",
+        properties = new JsonObject(properties),
+      },
+    ];
+    world.Register(block);
+
+    ProcessEdge[] edges = [.. new ConstructionTextSource().Edges(world.World)];
+
+    Assert.Equal(
+      "exlib:processtext-action-built",
+      edges.Single(e => e.Input == "t:casting").Action
+    );
+    Assert.Null(edges.Single(e => e.Input == "game:brick").Action);
+  }
 }
 #endif

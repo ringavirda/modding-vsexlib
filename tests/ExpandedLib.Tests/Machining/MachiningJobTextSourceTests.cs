@@ -142,5 +142,12 @@ public sealed class MachiningJobTextSourceTests {
       line
     );
     Assert.Single(text.EdgesFor("t:casting"), e => e.Hand);
+    ProcessEdge hand = text.EdgesFor("t:casting").Single(e => e.Hand);
+    Assert.Equal("exlib:processtext-action-craft-workbench-vice", hand.Action);
+    Assert.Equal([3], hand.ActionArgs);
+    Assert.Equal(
+      "exlib:processtext-action-step-bore-lathe",
+      text.EdgesFor("t:casting").Single(e => !e.Hand).Action
+    );
   }
 }
