@@ -70,7 +70,9 @@ internal static class BuiltStructure
       Cuboidf[] selection =
         world.GetBlock(cell).GetSelectionBoxes(world.Accessor, cell) ?? [];
       if (selection.Length == 0)
-        boxes.Add(new BoxAt(cell, 0, new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f), null));
+        boxes.Add(
+          new BoxAt(cell, 0, new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f), null)
+        );
       for (int i = 0; i < selection.Length; i++)
         boxes.Add(
           new BoxAt(cell, i, selection[i], (selection[i] as CuboidfWithId)?.Id)
