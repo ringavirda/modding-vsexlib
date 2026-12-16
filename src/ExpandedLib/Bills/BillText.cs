@@ -219,6 +219,7 @@ public static class BillText
       BillDepartment.Smithy => ExlibLang.BillDeptSmithy,
       BillDepartment.Foundry => ExlibLang.BillDeptFoundry,
       BillDepartment.Cupola => ExlibLang.BillDeptCupola,
+      BillDepartment.BlastFurnace => ExlibLang.BillDeptBlastfurnace,
       BillDepartment.Stores => ExlibLang.BillDeptStores,
       _ => ExlibLang.BillDeptKept,
     };

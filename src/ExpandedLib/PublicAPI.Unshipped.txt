@@ -1187,8 +1187,9 @@ ExpandedLib.Bills.BillDepartment.Mill = 3 -> ExpandedLib.Bills.BillDepartment
 ExpandedLib.Bills.BillDepartment.Smithy = 4 -> ExpandedLib.Bills.BillDepartment
 ExpandedLib.Bills.BillDepartment.Foundry = 5 -> ExpandedLib.Bills.BillDepartment
 ExpandedLib.Bills.BillDepartment.Cupola = 6 -> ExpandedLib.Bills.BillDepartment
-ExpandedLib.Bills.BillDepartment.Stores = 7 -> ExpandedLib.Bills.BillDepartment
-ExpandedLib.Bills.BillDepartment.Kept = 8 -> ExpandedLib.Bills.BillDepartment
+ExpandedLib.Bills.BillDepartment.BlastFurnace = 7 -> ExpandedLib.Bills.BillDepartment
+ExpandedLib.Bills.BillDepartment.Stores = 8 -> ExpandedLib.Bills.BillDepartment
+ExpandedLib.Bills.BillDepartment.Kept = 9 -> ExpandedLib.Bills.BillDepartment
 ExpandedLib.Bills.BillUse
 ExpandedLib.Bills.BillUse.Consumed = 0 -> ExpandedLib.Bills.BillUse
 ExpandedLib.Bills.BillUse.Kept = 1 -> ExpandedLib.Bills.BillUse
