@@ -263,6 +263,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       EmptyOrphanedPour();
 
     if (api is ICoreClientAPI capi) {
+      _drawnState = DrawnState;
       RebuildRenderer(capi);
       RebuildFeedRenderer(capi);
       RegisterGameTickListener(
@@ -319,13 +320,31 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     )
       DropImpression();
     if (Api is ICoreClientAPI capi) {
-      MarkDirty(true);
+      RedrawIfChanged();
       RebuildRenderer(capi);
       if (FillingShapeRef == _feedShapeRef)
         UpdateFeedRenderer();
       else
         RebuildFeedRenderer(capi);
     }
+  }
+
+  private string? _drawnState;
+
+  /// <summary>Everything the station's part of the chunk mesh is drawn from: the filling, its pressed and cored pieces, the joined taps and the construction stages built. A sync redraws the chunk only when it changed, so a derived class that draws more through <see cref="AddOverlay"/> adds what that depends on. The metal's amount and temperature are drawn by renderers and are no part of it.</summary>
+  protected internal virtual string DrawnState =>
+    $"{FillingShapeRef}|{Pressed}|{CoredLimit}|{_joinedFaces}|"
+    + string.Join(
+      ",",
+      GetBehavior<ExRightClickConstructable>()?.shape?.SelectiveElements ?? []
+    );
+
+  private void RedrawIfChanged() {
+    string state = DrawnState;
+    if (state == _drawnState)
+      return;
+    _drawnState = state;
+    MarkDirty(true);
   }
 
   // The impression of a pattern that no longer resolves cannot be pressed, poured or shaken out: the station

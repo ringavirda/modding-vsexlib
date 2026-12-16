@@ -9,6 +9,7 @@ using Newtonsoft.Json;
 using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -29,6 +30,19 @@ public class SandStationDrawTests : IDisposable {
   private sealed class TwinTapStation : BlockEntitySandStation {
     protected internal override string? TapPrefix(int face) =>
       face == 1 ? "Tap2" : null;
+  }
+
+  private sealed class CountedStation : BlockEntitySandStation {
+    public int Redraws;
+
+    public override void MarkDirty(
+      bool redrawOnClient = false,
+      IPlayer? skipPlayer = null
+    ) {
+      if (redrawOnClient)
+        Redraws++;
+      base.MarkDirty(redrawOnClient, skipPlayer);
+    }
   }
 
   private sealed class RunStation : BlockEntitySandStation {
@@ -187,6 +201,36 @@ public class SandStationDrawTests : IDisposable {
     Assert.Same(joined, Assert.Single(added.Distinct()));
   }
 
+  // Fails when a sync of cooling metal or a longer feed gap redraws the chunk (mutant: MarkDirty(true) on every sync),
+  // and when a newly seated piece does not (mutant: Pressed left out of DrawnState).
+  [Fact]
+  public void A_sync_redraws_only_when_the_mesh_changed() {
+    var scene = SandStationScene.Build(make: () => new CountedStation());
+    Assert.True(scene.Interact(scene.PatternStack("plate", pieces: 2)));
+    var station = (CountedStation)scene.Entity;
+    var tree = new TreeAttribute();
+    station.ToTreeAttributes(tree);
+    station.Initialize(new Client(scene).Api);
+    station.Redraws = 0;
+
+    for (int second = 1; second <= 20; second++) {
+      tree.SetInt("mc_amount", 50);
+      tree.SetString("mc_type", SandStationScene.Metal);
+      tree.SetFloat("mc_temp", 1300f - 7f * second);
+      tree.SetFloat("cc_feedgap", second);
+      station.FromTreeAttributes(tree, scene.World.World);
+    }
+    Assert.Equal(1300f - 140f, scene.Molten.CellTemperature);
+    Assert.Equal(0, station.Redraws);
+
+    tree.SetInt("cc_pressed", 2);
+    station.FromTreeAttributes(tree, scene.World.World);
+    Assert.Equal(1, station.Redraws);
+  }
+
+  // The fill ratio of a full piece of the 3-voxel cavity the plate pattern presses: its metal stands at the brim.
+  private const float FullRatio = (3f - MoldFeedRun.Freeboard) / 3f;
+
   private static MoltenSurfaceRenderer Surface(Client client) =>
     Assert.IsType<MoltenSurfaceRenderer>(Assert.Single(client.Renderers));
 
@@ -275,7 +319,7 @@ public class SandStationDrawTests : IDisposable {
     scene.Entity.Initialize(client.Api);
 
     MoltenSurfaceRenderer surface = Surface(client);
-    Assert.Equal(0.5f, surface.FillRatio, 0.001f);
+    Assert.Equal(0.5f * FullRatio, surface.FillRatio, 0.001f);
     Assert.Equal(1300f, surface.Temperature);
     Assert.Equal(
       SandStationScene.Metal,
@@ -317,8 +361,8 @@ public class SandStationDrawTests : IDisposable {
       .. client.Renderers.Cast<MoltenSurfaceRenderer>(),
     ];
     Assert.Equal(2, pieces.Length);
-    Assert.Equal(1f, pieces[0].FillRatio, 0.001f);
-    Assert.Equal(0.5f, pieces[1].FillRatio, 0.001f);
+    Assert.Equal(FullRatio, pieces[0].FillRatio, 0.001f);
+    Assert.Equal(0.5f * FullRatio, pieces[1].FillRatio, 0.001f);
   }
 
   private static RunStation RunScene(
@@ -426,7 +470,7 @@ public class SandStationDrawTests : IDisposable {
       xs.Select(x => x * 16f).Select(x => MathF.Round(x)).Distinct().Order()
     );
     Assert.DoesNotContain(xs, x => x * 16f > 3.5f && x * 16f < 5.5f);
-    Assert.Equal(0.5f, Surface(client).FillRatio, 0.001f);
+    Assert.Equal(0.5f * FullRatio, Surface(client).FillRatio, 0.001f);
   }
 
   // Fails when a pressed piece's boxes are cut to its bounds: the second press adds one quad and the first stays one quad.
