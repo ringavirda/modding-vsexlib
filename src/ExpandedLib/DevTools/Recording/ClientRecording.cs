@@ -209,6 +209,8 @@ internal sealed class ClientRecording : IDisposable
     capi.Event.InGameError += OnIngameError;
     capi.Event.ChunkDirty += OnChunkDirty;
     lightsSeen = RecorderLoad.LightChanges;
+    RecorderLoad.TakeLightBy();
+    RecorderLoad.Keying = true;
     capi.Logger.EntryAdded += OnLogged;
     capi.Logger.EntryAdded += OnCrash;
     if (recordingId == null)
@@ -489,6 +491,7 @@ internal sealed class ClientRecording : IDisposable
     capi.Event.ChatMessage -= OnChat;
     capi.Event.InGameError -= OnIngameError;
     capi.Event.ChunkDirty -= OnChunkDirty;
+    RecorderLoad.Keying = false;
     capi.Logger.EntryAdded -= OnLogged;
     capi.Logger.EntryAdded -= OnCrash;
     sessions.Dispose();
@@ -902,11 +905,16 @@ internal sealed class ClientRecording : IDisposable
     int redraws = Interlocked.Exchange(ref chunkRedraws, 0);
     long changed = lights - lightsSeen;
     lightsSeen = lights;
+    var by = RecorderLoad.TakeLightBy();
     loadFrom = now;
     if (changed == 0 && redraws == 0)
       return;
     var entry = Entry("load");
     entry["lightChanges"] = changed;
+    if (by.Count > 0)
+      entry["lightBy"] = new JObject(
+        by.Select(p => new JProperty(p.Key, p.Value))
+      );
     entry["chunkRedraws"] = redraws;
     Add(entry, timer);
   }
