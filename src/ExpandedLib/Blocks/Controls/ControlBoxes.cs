@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Helpers;
 using ExpandedLib.Structures;
@@ -30,6 +31,25 @@ public static class ControlBoxes {
     CellBoxes turned,
     System.Func<string, ControlState> state
   ) => Compose(turned, state, false);
+
+  /// <summary>
+  /// As <see cref="Compose(CellBoxes, System.Func{string, ControlState})"/> for the cell as it stands at
+  /// <paramref name="builtStage"/>: only the boxes and controls whose <see cref="StageSpan"/> holds it. A cell
+  /// with nothing standing composes no collision and no selection.
+  /// </summary>
+  /// <param name="builtStage">A construction's built stage, see <see cref="BuiltStage"/>.</param>
+  public static (Cuboidf[] Collision, Cuboidf[] Selection) Compose(
+    CellBoxes turned,
+    System.Func<string, ControlState> state,
+    int builtStage
+  ) => Compose(turned.At(builtStage), state, false);
+
+  /// <summary>The stage a principal's construction has built.</summary>
+  /// <returns><see cref="int.MaxValue"/> when <paramref name="principal"/> is null or has no construction,
+  /// so every box stands.</returns>
+  public static int BuiltStage(BlockEntity? principal) =>
+    principal?.GetBehavior<ExRightClickConstructable>()?.CurrentCompletedStage
+    ?? int.MaxValue;
 
   /// <summary>As the public Compose; <paramref name="keepEmpty"/> leaves an emptied selection empty instead
   /// of falling back to the collision body.</summary>
@@ -336,7 +356,8 @@ public static class ControlBoxes {
   /// <see cref="IControlBoxSource"/> boxes.
   /// </summary>
   /// <returns>Boxes in blocks relative to the principal's position, turned by the structure angle; empty when
-  /// the control is unknown or Hidden. The tracked and extra boxes are not clipped to the footprint.</returns>
+  /// the control is unknown or Hidden. The tracked and extra boxes are not clipped to the footprint. A fixed
+  /// control's pieces are those standing at the entity's <see cref="BuiltStage"/>.</returns>
   internal static Cuboidf[] BoxesOf(
     Block principal,
     BlockEntity? entity,
@@ -354,8 +375,9 @@ public static class ControlBoxes {
         angle
       );
 
+    int stage = BuiltStage(entity);
     var boxes = new List<Cuboidf>();
-    AddPieces(boxes, own?.Boxes, id, new Vec3i(0, 0, 0));
+    AddPieces(boxes, own?.Boxes, id, new Vec3i(0, 0, 0), stage);
     if (principal is IFillerHost host)
       foreach (
         KeyValuePair<(int, int, int), CellBoxes> row in TableOf(
@@ -369,7 +391,7 @@ public static class ControlBoxes {
           row.Key.Item3,
           angle
         );
-        AddPieces(boxes, row.Value.Turned(angle), id, off);
+        AddPieces(boxes, row.Value.Turned(angle), id, off, stage);
       }
     return
     [
@@ -405,10 +427,11 @@ public static class ControlBoxes {
     List<Cuboidf> into,
     CellBoxes? cell,
     string id,
-    Vec3i offset
+    Vec3i offset,
+    int stage
   ) {
     foreach (ControlBox control in cell?.Controls ?? [])
-      if (control.Id == id)
+      if (control.Id == id && control.Span.Holds(stage))
         into.Add(control.Box.Clone().Translate(offset.X, offset.Y, offset.Z));
   }
 
@@ -428,22 +451,56 @@ public static class ControlBoxes {
     > Turned = new();
   }
 
-  internal sealed class PlacedCell(CellBoxes boxes, bool keepEmpty) {
-    public readonly CellBoxes Boxes = boxes;
-    private readonly (Cuboidf[] Collision, Cuboidf[] Selection)? _static =
-      boxes.Controls is { Count: > 0 } || boxes.Doors is { Count: > 0 }
-        ? null
-        : Compose(boxes, _ => ControlState.Shown, keepEmpty);
+  internal sealed class PlacedCell {
+    private sealed class View(CellBoxes boxes, bool keepEmpty) {
+      public readonly CellBoxes Boxes = boxes;
+      public readonly (Cuboidf[] Collision, Cuboidf[] Selection)? Static =
+        boxes.Controls is { Count: > 0 } || boxes.Doors is { Count: > 0 }
+          ? null
+          : Compose(boxes, _ => ControlState.Shown, keepEmpty);
+
+      public (Cuboidf[] Collision, Cuboidf[] Selection) At(
+        BlockEntity? principal
+      ) => Static ?? Compose(Boxes, id => StateOf(principal, id), keepEmpty);
+    }
+
+    public readonly CellBoxes Boxes;
+    private readonly bool _keepEmpty;
+    private readonly bool _staged;
+    private readonly int _lastChange;
+    private readonly View _plain;
+    private readonly ConcurrentDictionary<int, View> _stages = new();
+
+    public PlacedCell(CellBoxes boxes, bool keepEmpty) {
+      Boxes = boxes;
+      _keepEmpty = keepEmpty;
+      _staged = boxes.IsStaged;
+      _lastChange = boxes.LastChange;
+      _plain = new View(boxes, keepEmpty);
+    }
+
+    private View ViewOf(BlockEntity? principal) =>
+      !_staged
+        ? _plain
+        : _stages.GetOrAdd(
+          System.Math.Min(BuiltStage(principal), _lastChange),
+          static (stage, a) => new View(a.Boxes.At(stage), a.KeepEmpty),
+          (Boxes, KeepEmpty: _keepEmpty)
+        );
 
     public (Cuboidf[] Collision, Cuboidf[] Selection) At(
       IBlockAccessor accessor,
       BlockPos principalPos
     ) {
-      if (_static is { } cached)
+      if (!_staged && _plain.Static is { } cached)
         return cached;
       BlockEntity? principalBe = accessor.GetBlockEntity(principalPos);
-      return Compose(Boxes, id => StateOf(principalBe, id), keepEmpty);
+      return ViewOf(principalBe).At(principalBe);
     }
+
+    /// <summary>The cell's boxes as they stand at the principal's built stage.</summary>
+    public CellBoxes BoxesAt(IBlockAccessor accessor, BlockPos principalPos) =>
+      _staged ? ViewOf(accessor.GetBlockEntity(principalPos)).Boxes : Boxes;
   }
 
   private static readonly ConditionalWeakTable<Block, RowTable> Tables = new();
@@ -548,7 +605,7 @@ public static class ControlBoxes {
     )
       return false;
     boxes =
-      placed!.Boxes.ParticleCollision
+      placed!.BoxesAt(accessor, principalPos!).ParticleCollision
       ?? EntityCollision(accessor, principalPos!, north!, angle)
       ?? placed.At(accessor, principalPos!).Collision;
     return true;
@@ -593,12 +650,68 @@ public static class ControlBoxes {
     )
       return false;
 
-    placed = table.Turned.GetOrAdd(
-      (north.X, north.Y, north.Z, angle),
+    placed = PlacedOf(table, (north.X, north.Y, north.Z), row, angle);
+    return true;
+  }
+
+  private static PlacedCell PlacedOf(
+    RowTable table,
+    (int, int, int) north,
+    CellBoxes row,
+    int angle
+  ) =>
+    table.Turned.GetOrAdd(
+      (north.Item1, north.Item2, north.Item3, angle),
       static (_, a) => new PlacedCell(a.row.Turned(a.angle), a.KeepEmpty),
       (row, angle, table.KeepEmpty)
     );
-    return true;
+
+  /// <summary>
+  /// The collision boxes that stand in each cell of <paramref name="principal"/> at <paramref name="to"/> and
+  /// did not at <paramref name="from"/>: its own cell and every filler cell of its <c>fillerOffsets</c>.
+  /// </summary>
+  /// <param name="principal">The principal's block, placed at <paramref name="principalPos"/>.</param>
+  /// <param name="principalPos">The principal's position.</param>
+  /// <param name="from">The built stage the construction stands at.</param>
+  /// <param name="to">The stage it is about to stand at.</param>
+  /// <returns>One entry per cell that gains a box, with its world position and the boxes in cell coordinates
+  /// turned to the placed orientation; empty when no cell gains one. Entity-answered collision is not
+  /// read.</returns>
+  internal static List<(BlockPos Cell, Cuboidf[] Boxes)> ArrivingCollision(
+    Block principal,
+    BlockPos principalPos,
+    int from,
+    int to
+  ) {
+    var arriving = new List<(BlockPos, Cuboidf[])>();
+    void Add(BlockPos cell, PlacedCell placed) {
+      Cuboidf[] before = placed.Boxes.At(from).Collision ?? [];
+      Cuboidf[] gained =
+      [
+        .. (placed.Boxes.At(to).Collision ?? []).Where(b =>
+          !before.Any(o => o.Equals(b))
+        ),
+      ];
+      if (gained.Length > 0)
+        arriving.Add((cell, gained));
+    }
+    if (PlacedFor(principal, out _) is { } own)
+      Add(principalPos, own);
+    if (principal is IFillerHost host) {
+      int angle = ((host.StructureAngle % 360) + 360) % 360;
+      RowTable table = TableOf(principal, host);
+      foreach (((int X, int Y, int Z) north, CellBoxes row) in table.North) {
+        Vec3i turned = ExOrientation.RotateOffset(
+          new Vec3i(north.X, north.Y, north.Z),
+          angle
+        );
+        Add(
+          principalPos.AddCopy(turned.X, turned.Y, turned.Z),
+          PlacedOf(table, north, row, angle)
+        );
+      }
+    }
+    return arriving;
   }
 
   #endregion
@@ -682,7 +795,8 @@ public static class ControlBoxes {
     BlockPos pos
   ) {
     PlacedCell? cell = PlacedFor(block, out _);
-    return cell?.Boxes.ParticleCollision ?? Collision(block, accessor, pos);
+    return cell?.BoxesAt(accessor, pos).ParticleCollision
+      ?? Collision(block, accessor, pos);
   }
 
 #if GAME_GE_1_22
