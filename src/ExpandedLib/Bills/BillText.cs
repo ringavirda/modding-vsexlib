@@ -35,9 +35,17 @@ public static class BillText
     StringComparer.Ordinal
   );
 
+  private static readonly Regex Bracket = new(@"\s*\([^()]*\)\s*$");
+  private static readonly Regex Number = new(@"\d+");
+  private static readonly Regex Preposition = new(@"(^|\s+)\p{Ll}{1,2}$");
+  private static readonly Dictionary<string, CollectibleObject[]> Matched = new(
+    StringComparer.Ordinal
+  );
+  private static IWorldAccessor? _matchedWorld;
+
   /// <summary>The heading and the lines of each department of <paramref name="bill"/>, in the
-  /// order given, with the Any lines that print as the same collectible summed into the first of
-  /// them. A code that matches no collectible is logged once and comes back with no stacks.</summary>
+  /// order given, with the Any lines that print alike summed into the first of them where one takes no
+  /// item the other does not. A code that matches no collectible is logged once and comes back with no stacks.</summary>
   /// <param name="world">The world whose collectibles and lang are read.</param>
   /// <param name="bill">An expanded bill, its lines grouped by department as
   /// <see cref="Bill.Expand(IWorldAccessor, string, int)"/> returns them.</param>
@@ -69,32 +77,49 @@ public static class BillText
     return lines;
   }
 
-  /// <summary>The lines of one department with the Any lines that print as the same collectible
-  /// summed into the first of them.</summary>
+  /// <summary>The lines of one department with the Any lines that print alike summed into the first of
+  /// them where one takes no item the other does not; the sum keeps the code of the narrower.</summary>
   private static List<BillLine> MergeAny(
     IWorldAccessor world,
     IEnumerable<BillLine> department
   )
   {
     var merged = new List<BillLine>();
-    var firstOf = new Dictionary<string, int>(StringComparer.Ordinal);
     foreach (BillLine line in department)
     {
-      ItemStack[] stacks =
-        line.Kind == BillLineKind.Any ? Stacks(world, line.Code) : [];
-      if (stacks.Length == 0)
+      int at =
+        line.Kind == BillLineKind.Any
+          ? merged.FindIndex(m =>
+            m.Kind == BillLineKind.Any && Narrower(world, m, line) != null
+          )
+          : -1;
+      if (at < 0)
         merged.Add(line);
-      else if (
-        firstOf.TryGetValue(stacks[0].Collectible.Code.ToString(), out int at)
-      )
-        merged[at] = merged[at] with { Count = merged[at].Count + line.Count };
       else
-      {
-        firstOf[stacks[0].Collectible.Code.ToString()] = merged.Count;
-        merged.Add(line);
-      }
+        merged[at] = merged[at] with
+        {
+          Code = Narrower(world, merged[at], line)!,
+          Count = merged[at].Count + line.Count,
+          For = BillFor.Join(merged[at].For, line.For),
+        };
     }
     return merged;
+  }
+
+  private static string? Narrower(IWorldAccessor world, BillLine a, BillLine b)
+  {
+    CollectibleObject[] ofA = Matches(world, a.Code);
+    CollectibleObject[] ofB = Matches(world, b.Code);
+    if (
+      ofA.Length == 0
+      || ofB.Length == 0
+      || AnyName(world, a.Code) != AnyName(world, b.Code)
+    )
+      return null;
+    int shared = ofA.Intersect(ofB).Count();
+    return shared == ofA.Length ? a.Code
+      : shared == ofB.Length ? b.Code
+      : null;
   }
 
   /// <summary>The ways of <see cref="Bill.Routes"/> that differ to a player, in its order. Ways at one
@@ -196,8 +221,8 @@ public static class BillText
     [
       .. edges.Select(e =>
         e.Inputs.Where(i => i.Use == use)
-          .Select(i => Stacks(world, i.Code).FirstOrDefault()?.GetName())
-          .OfType<string>()
+          .Where(i => Matches(world, i.Code).Length > 0)
+          .Select(i => Called(world, i.Code))
           .ToHashSet()
       ),
     ];
@@ -237,7 +262,7 @@ public static class BillText
         $"{line.Code}: " + Lang.Get(ExlibLang.BillNoroute)
       );
     }
-    string name = stacks[0].GetName();
+    string name = Called(world, line.Code);
     string counted = Counted(line, name);
     string text = line.Kind switch
     {
@@ -248,7 +273,10 @@ public static class BillText
       ),
       BillLineKind.Work => Work(world, line, counted),
       BillLineKind.Leftover => Lang.Get(ExlibLang.BillLeftover, counted),
-      BillLineKind.Any => Lang.Get(ExlibLang.BillAny, counted),
+      BillLineKind.Any when IsGraded(world, line.Code) => Lang.Get(
+        ExlibLang.BillAny,
+        counted
+      ),
       BillLineKind.MadeBy => MadeBy(world, line, counted),
       BillLineKind.NoRoute => $"{name}: " + Lang.Get(ExlibLang.BillNoroute),
       _ => counted,
@@ -349,32 +377,170 @@ public static class BillText
       world.Logger.Warning("Bill text: '{0}' matches no collectible.", code);
   }
 
-  internal static ItemStack[] Stacks(IWorldAccessor world, string code)
+  internal static ItemStack[] Stacks(IWorldAccessor world, string code) =>
+    [.. Matches(world, code).Take(MaxShown).Select(c => new ItemStack(c))];
+
+  /// <summary>Drops the matches of the patterns read so far.</summary>
+  internal static void Forget()
+  {
+    lock (Matched)
+      Matched.Clear();
+  }
+
+  /// <summary>Every collectible a line's code names, in the order loaded; a pattern names no block a player
+  /// cannot hold unless it names nothing else. Those of a pattern are kept for the world last asked of.</summary>
+  private static CollectibleObject[] Matches(IWorldAccessor world, string code)
   {
     if (!code.Contains('*') && !code.Contains("@("))
     {
       var at = new AssetLocation(code);
       CollectibleObject? found =
         (CollectibleObject?)world.GetItem(at) ?? world.GetBlock(at);
-      return found == null || found.Code == null ? [] : [new ItemStack(found)];
+      return found == null || found.Code == null ? [] : [found];
+    }
+    lock (Matched)
+    {
+      if (!ReferenceEquals(_matchedWorld, world))
+        Matched.Clear();
+      _matchedWorld = world;
+      if (Matched.TryGetValue(code, out CollectibleObject[]? known))
+        return known;
     }
     System.Func<AssetLocation, bool> matches = Matcher(code);
-    return
+    CollectibleObject[] all =
     [
-      .. world
-        .Collectibles.Where(c => c?.Code != null && matches(c.Code))
-        .Take(MaxShown)
-        .Select(c => new ItemStack(c)),
+      .. world.Collectibles.Where(c => c?.Code != null && matches(c.Code)),
     ];
+    if (Array.Exists(all, IsHoldable))
+      all = Array.FindAll(all, IsHoldable);
+    lock (Matched)
+      return ReferenceEquals(_matchedWorld, world) ? Matched[code] = all : all;
   }
+
+  // A block in no creative tab, or hidden from the handbook, is a state of the world: a thin layer of sand,
+  // the turned variant of a placed block.
+  private static bool IsHoldable(CollectibleObject made) =>
+    made is not Block
+    || (
+      (
+        made.CreativeInventoryTabs?.Any(t => !string.IsNullOrEmpty(t)) == true
+        || made.CreativeInventoryStacks != null
+      )
+      && made.Attributes?["handbook"]["exclude"].AsBool(false) != true
+    );
+
+  /// <summary>The name a bill line of <paramref name="code"/> is called by, a pattern's by what its
+  /// kinds share.</summary>
+  /// <param name="world">The world whose collectibles and lang are read.</param>
+  /// <param name="code">A collectible code or a pattern.</param>
+  /// <returns>The name; the code itself for one that matches no collectible.</returns>
+  public static string Called(IWorldAccessor world, string code) =>
+    BillSources.NameOf(code) is { } key ? Lang.Get(key) : AnyName(world, code);
+
+  // Grades are codes alike but for a number (tier1, tier2): the name they share reads as one of them.
+  private static bool IsGraded(IWorldAccessor world, string code) =>
+    BillSources.NameOf(code) == null
+    && Matches(world, code)
+      .Select(c => c.Code.ToString())
+      .GroupBy(c => Number.Replace(c, "#"))
+      .Any(g => g.Count() > 1);
+
+  /// <summary>The name that fits everything <paramref name="code"/> matches: the one name of them all,
+  /// without the closing bracket they differ in; else the two names of two; else the words all begin or
+  /// end with, the more of them; when they share none, the words found in each wherever they stand, or
+  /// where no name begins with one of those the words each of two families of names begin with, else the
+  /// word more than half of them end or begin with, else the first's name.</summary>
+  internal static string AnyName(IWorldAccessor world, string code)
+  {
+    string[] full =
+    [
+      .. Matches(world, code)
+        .Select(c => new ItemStack(c).GetName())
+        .Distinct(),
+    ];
+    if (full.Length < 2)
+      return full.Length == 0 ? code : full[0];
+    string[] names =
+      full.Select(n => Bracket.Match(n).Value).Distinct().Count() == 1
+        ? full
+        : [.. full.Select(n => Bracket.Replace(n, "")).Distinct()];
+    if (names.Length == 1)
+      return names[0];
+    if (names.Length == 2)
+      return $"{names[0]} / {names[1]}";
+    string[][] words = [.. names.Select(n => n.Split(' '))];
+    string start = string.Join(' ', Shared(words));
+    string end = string.Join(
+      ' ',
+      Shared([.. words.Select(w => w.Reverse().ToArray())]).Reverse()
+    );
+    string common = Trimmed(end.Length > start.Length ? end : start);
+    if (common.Length > 0)
+      return Capital(common);
+    string[] anywhere =
+    [
+      .. words[0].Where(w => words.All(o => Has(o, w)) && w.Any(char.IsLetter)),
+    ];
+    IGrouping<string, string[]>[] families =
+    [
+      .. words.GroupBy(w => w[0], StringComparer.InvariantCultureIgnoreCase),
+    ];
+    if (families.Length == 2 && !families.Any(f => Has(anywhere, f.Key)))
+      return string.Join(
+        " / ",
+        families.Select(f => string.Join(' ', Shared([.. f]))).Select(Trimmed)
+      );
+    common = Trimmed(string.Join(' ', anywhere));
+    return common.Length > 0
+      ? Capital(common)
+      : Held(words.Select(w => w[^1]))
+        ?? Held(words.Select(w => w[0]))
+        ?? full[0];
+  }
+
+  // The word more than half of the names have in the same place, capitalised.
+  private static string? Held(IEnumerable<string> placed)
+  {
+    string[] all = [.. placed];
+    IGrouping<string, string> top = all.GroupBy(
+        w => w,
+        StringComparer.InvariantCultureIgnoreCase
+      )
+      .OrderByDescending(g => g.Count())
+      .First();
+    string word = Trimmed(top.Key);
+    return top.Count() * 2 > all.Length && word.Length > 0
+      ? Capital(word)
+      : null;
+  }
+
+  private static bool Has(string[] words, string word) =>
+    words.Contains(word, StringComparer.InvariantCultureIgnoreCase);
+
+  private static string Capital(string name) =>
+    char.ToUpper(name[0], CultureInfo.InvariantCulture) + name[1..];
+
+  // A preposition left at the end stood before the word the names differ in ("Sand of").
+  private static string Trimmed(string name) =>
+    Preposition.Replace(name.Trim(' ', ',', ':', '-'), "");
+
+  private static IEnumerable<string> Shared(string[][] words) =>
+    words[0]
+      .TakeWhile(
+        (word, i) =>
+          words.All(w =>
+            i < w.Length
+            && w[i].Equals(word, StringComparison.InvariantCultureIgnoreCase)
+          )
+      );
 
   /// <summary>The test a code written as a wildcard (<c>domain:path-*</c>) or as the game's
   /// regular expression form (<c>domain:@(path-a|path-b)</c>, or <c>@(domain:a|domain:b)</c>
   /// for the whole code) applies to a collectible's code.</summary>
-  private static System.Func<AssetLocation, bool> Matcher(string code)
+  internal static System.Func<AssetLocation, bool> Matcher(string code)
   {
     int at = code.IndexOf("@(", StringComparison.Ordinal);
-    if (at < 0)
+    if (at < 0 || (at > 0 && code[at - 1] != ':'))
     {
       var wildcard = new AssetLocation(code);
       return c => WildcardUtil.Match(wildcard, c);
