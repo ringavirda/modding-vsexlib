@@ -47,6 +47,11 @@ public readonly record struct MpRunReading(
   public double AngleRad { get; init; }
 
   /// <summary>
+  /// Torque in N*m, zero or more, at the node's own speed that every node of the run's group opposes its drive with: loads, standing torque and mesh loss, the node's own included. 0 on <see cref="None"/>.
+  /// </summary>
+  public float LoadNm { get; init; }
+
+  /// <summary>
   /// Speed in rad/s the node is settling to, signed as <see cref="SpeedRadS"/>: where the drives, along their curves,
   /// meet the present resistance with pulsing loads at their cycle mean. 0 when the drive cannot hold the run turning
   /// and on <see cref="None"/>; NaN when the drive always exceeds it or the run is not yet solved.
@@ -117,6 +122,13 @@ public static class MpRun {
   /// engaged with its sides apart, or refused by the run. It never throws.</returns>
   public static float DemandNm(BlockNetworkModSystem? system, BlockPos pos) =>
     (system?.GetNetworkAt(pos) as MpShaftNetwork)?.DemandNm(pos) ?? 0f;
+
+  /// <summary>The torque a link with a port in the cell at <paramref name="pos"/> puts on the line that drives it, as the run last solved it. Server side; the client holds no runs.</summary>
+  /// <param name="system">The network system; null reads as no run.</param>
+  /// <param name="pos">The cell of a port of the link; of several links with a port in it, the largest drag counts.</param>
+  /// <returns>N*m at the driving end's own speed, zero or more: the link's torque past its ratio, or the torque it slips at while it slips; 0 when the cell is on no "mpshaft" run or holds no link.</returns>
+  public static float DragNm(BlockNetworkModSystem? system, BlockPos pos) =>
+    (system?.GetNetworkAt(pos) as MpShaftNetwork)?.DragNm(pos) ?? 0f;
 
   /// <summary>Reads the run at the centre node of <paramref name="node"/>'s cell.</summary>
   /// <param name="node">The block entity holding the machine's node.</param>
