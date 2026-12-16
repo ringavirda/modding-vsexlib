@@ -1088,6 +1088,32 @@ public class BlockLawsTests {
     );
   }
 
+  // Fails when Read never judges the entity's line count (the limit raised) or skips placed entities.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Read))]
+  public void A_placed_entity_that_prints_seven_lines_is_named_and_six_pass() {
+    TestWorld world = Stand(
+      Entity("lines6", "test-statuslines6"),
+      Entity("lines7", "test-statuslines7")
+    );
+    var findings = new List<string>();
+    int x = 64;
+    foreach (string code in new[] { "lines6", "lines7" }) {
+      Block block = world.World.GetBlock(new AssetLocation("test", code));
+      new BlockLaws.EntityCase(
+        world,
+        block,
+        new BlockPos(x++, 64, 64),
+        findings
+      ).Place(judged: false);
+    }
+
+    Assert.Equal(
+      ["test:lines7 in setup prints 7 status lines, over 6"],
+      StatusLaw.Read(world, world.Player("reader").Player)
+    );
+  }
+
   [Fact]
   public void A_clean_block_passes_the_status_law() {
     BlockLaws.Law law = StatusLaw.Run(
