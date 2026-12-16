@@ -97,6 +97,118 @@ public static class BillText
     return merged;
   }
 
+  /// <summary>The ways of <see cref="Bill.Routes"/> that differ to a player, in its order. Ways at one
+  /// place are told apart by what they take, and of those that still read alike the first stands; a
+  /// machine's declared product is left out beside a worked way that is the same act.</summary>
+  /// <param name="world">The world whose recipes, collectibles and lang are read.</param>
+  /// <param name="code">A full collectible code.</param>
+  /// <returns>The ways, the one a bill takes by default first; empty for a code no edge makes.</returns>
+  public static IReadOnlyList<BillWay> Ways(IWorldAccessor world, string code)
+  {
+    IReadOnlyList<BillEdge> routes = Bill.Routes(world, code);
+    var ways = routes
+      .Select((edge, route) => (edge, route))
+      .Where(w => w.route == 0 || !IsRepeated(w.edge, routes))
+      .GroupBy(w => PlaceOf(world, w.edge))
+      .SelectMany(place =>
+        Apart(world, [.. place.Select(w => w.edge)])
+          .Zip(
+            place,
+            (material, w) => new BillWay(w.route, place.Key, material)
+          )
+      );
+    return [.. ways.DistinctBy(w => w.Text).OrderBy(w => w.Route)];
+  }
+
+  // A declared product carries no work of its own: without a block to name, or at a place or of a
+  // structure that another way already makes it by, it is that way told again.
+  private static bool IsRepeated(BillEdge edge, IReadOnlyList<BillEdge> routes)
+  {
+    if (edge.Department != BillDepartment.Stores)
+      return false;
+    if (DeclaredAt(edge) is not { } at)
+      return true;
+    var pattern = new AssetLocation(at);
+    return routes.Any(r =>
+      r.Department == BillDepartment.Erecting
+      || (
+        r.Department != BillDepartment.Stores
+        && WildcardUtil.Match(
+          pattern,
+          new AssetLocation(BillSources.BlockOf(r.Station))
+        )
+      )
+    );
+  }
+
+  private static string? DeclaredAt(BillEdge edge) =>
+    edge.Inputs.FirstOrDefault(i => i.Use == BillUse.Kept)?.Code;
+
+  private static string PlaceOf(IWorldAccessor world, BillEdge edge) =>
+    edge.Department == BillDepartment.Erecting
+      ? Lang.Get(ExlibLang.BillDeptErecting)
+      : StationName(
+        world,
+        edge.Department == BillDepartment.Stores
+          ? DeclaredAt(edge) ?? edge.Station
+          : edge.Station
+      ) ?? edge.Station;
+
+  /// <summary>For each of several ways at one place what it alone takes: the used-up inputs not every
+  /// one of them has, then for those still alike the kept ones; empty where nothing differs.</summary>
+  private static string[] Apart(
+    IWorldAccessor world,
+    IReadOnlyList<BillEdge> edges
+  )
+  {
+    string[] used = Differing(world, edges, BillUse.Consumed);
+    string[] kept = new string[edges.Count];
+    foreach (
+      IGrouping<string, int> alike in Enumerable
+        .Range(0, edges.Count)
+        .GroupBy(i => used[i])
+    )
+    {
+      string[] names = Differing(
+        world,
+        [.. alike.Select(i => edges[i])],
+        BillUse.Kept
+      );
+      foreach ((int i, string name) in alike.Zip(names))
+        kept[i] = name;
+    }
+    return
+    [
+      .. used.Zip(
+        kept,
+        (u, k) => string.Join(", ", new[] { u, k }.Where(n => n.Length > 0))
+      ),
+    ];
+  }
+
+  private static string[] Differing(
+    IWorldAccessor world,
+    IReadOnlyList<BillEdge> edges,
+    BillUse use
+  )
+  {
+    HashSet<string>[] names =
+    [
+      .. edges.Select(e =>
+        e.Inputs.Where(i => i.Use == use)
+          .Select(i => Stacks(world, i.Code).FirstOrDefault()?.GetName())
+          .OfType<string>()
+          .ToHashSet()
+      ),
+    ];
+    return
+    [
+      .. names.Select(own =>
+        string.Join(", ", own.Where(n => !names.All(o => o.Contains(n))))
+      ),
+    ];
+  }
+
   private static string Heading(BillDepartment department) =>
     department switch
     {
@@ -152,13 +264,12 @@ public static class BillText
     string text = counted;
     if (line.Text.Length > 0 && StationName(world, line.Text) is { } station)
       text += ", " + station;
-    double seconds = Bill.Seconds(world, line.Code);
-    if (seconds > 0)
+    if (line.Seconds > 0)
       text +=
         ", "
         + Lang.Get(
           ExlibLang.BillSeconds,
-          seconds.ToString("0.#", CultureInfo.InvariantCulture)
+          line.Seconds.ToString("0.#", CultureInfo.InvariantCulture)
         );
     return text;
   }
@@ -189,7 +300,10 @@ public static class BillText
       ? name
       : Lang.Get(
           ExlibLang.ConstructionInfoStack,
-          line.Count.ToString("0.##", CultureInfo.InvariantCulture),
+          (line.Kind == BillLineKind.Work ? line.Pieces : line.Count).ToString(
+            "0.##",
+            CultureInfo.InvariantCulture
+          ),
           name
         )
         .Trim();

@@ -1261,7 +1261,11 @@ ExpandedLib.Bills.BillLine.Text.get -> string!
 ExpandedLib.Bills.BillLine.Text.init -> void
 ExpandedLib.Bills.BillLine.Notes.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>?
 ExpandedLib.Bills.BillLine.Notes.init -> void
-ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null) -> void
+ExpandedLib.Bills.BillLine.Pieces.get -> double
+ExpandedLib.Bills.BillLine.Pieces.init -> void
+ExpandedLib.Bills.BillLine.Seconds.get -> double
+ExpandedLib.Bills.BillLine.Seconds.init -> void
+ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0) -> void
 ExpandedLib.Bills.Bill
 ExpandedLib.Bills.BillSources
 static ExpandedLib.Bills.BillSources.Register(string! key, ExpandedLib.Bills.IBillSource! source) -> void
@@ -1506,3 +1510,13 @@ ExpandedLib.Bills.BillTextLine.Text.init -> void
 ExpandedLib.Bills.BillTextLine.BillTextLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLine? Line, System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>! Stacks, string! Text) -> void
 ExpandedLib.Bills.BillText
 static ExpandedLib.Bills.BillText.Lines(Vintagestory.API.Common.IWorldAccessor! world, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillLine!>! bill) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillTextLine!>!
+ExpandedLib.Bills.BillWay
+ExpandedLib.Bills.BillWay.Route.get -> int
+ExpandedLib.Bills.BillWay.Route.init -> void
+ExpandedLib.Bills.BillWay.Place.get -> string!
+ExpandedLib.Bills.BillWay.Place.init -> void
+ExpandedLib.Bills.BillWay.Material.get -> string!
+ExpandedLib.Bills.BillWay.Material.init -> void
+ExpandedLib.Bills.BillWay.Text.get -> string!
+ExpandedLib.Bills.BillWay.BillWay(int Route, string! Place, string! Material) -> void
+static ExpandedLib.Bills.BillText.Ways(Vintagestory.API.Common.IWorldAccessor! world, string! code) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillWay!>!

@@ -111,6 +111,28 @@ public class MachiningBillTests : IDisposable
     );
   }
 
+  // Fails when a machine without the job's step is named as a way to do it.
+  [Fact]
+  public void A_machine_without_the_jobs_step_makes_nothing()
+  {
+    MachineKindRegistry.Shared.Contribute(
+      new MachineKindSet(
+        MachineKindSet.CurrentSchema,
+        [new MachineKind("t:planer", 4f, 0f, [], [])]
+      )
+    );
+    Block planer = TestBlocks.Configure(new Block(), "t:planer", 6203);
+    planer.Attributes = new JsonObject(
+      new JObject { ["machinekind"] = "t:planer" }
+    );
+    _world.Register(planer);
+
+    Assert.DoesNotContain(
+      new MachiningBillSource().Edges(_world.World),
+      e => e.Station == "t:planer"
+    );
+  }
+
   // Fails when the seconds are read from another step's power or the declared energy is ignored.
   [Fact]
   public void A_job_reads_its_seconds_at_its_kinds_step_power()

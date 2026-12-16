@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Bills;
 using ExpandedLib.Testing;
+using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Xunit;
@@ -140,6 +141,136 @@ public class BillTextTests : IDisposable
       l => l.Line?.Kind == BillLineKind.Any
     );
     Assert.Equal(5, any.Line!.Count);
+  }
+
+  private IReadOnlyList<BillWay> Ways(string code, params BillEdge[] edges)
+  {
+    BillSources.Register("t:fake", new Fake(edges));
+    return BillText.Ways(_world.World, code);
+  }
+
+  // Fails when a Work line reads its crafts, or the seconds of one craft: two crafts of two are four pieces.
+  [Fact]
+  public void A_work_line_reads_the_pieces_and_seconds_of_all_its_crafts()
+  {
+    _world.RegisterItem("t:head");
+    _world.RegisterItem("t:ingot");
+    BillSources.Register(
+      "t:fake",
+      new Fake(
+        Edge("t:head", BillDepartment.Bench, "t:ingot") with
+        {
+          Yield = 2,
+          Seconds = 5,
+        }
+      )
+    );
+
+    BillLine work = Bill.Expand(_world.World, "t:head", 3)
+      .Single(l => l.Kind == BillLineKind.Work);
+
+    Assert.Equal((2d, 4d, 10d), (work.Count, work.Pieces, work.Seconds));
+    TestLang
+      .Service.Get(ExlibLang.ConstructionInfoStack, Arg.Any<object[]>())
+      .Returns(ci => string.Join("x ", ci.Arg<object[]>()));
+    try
+    {
+      Assert.StartsWith("4x ", BillText.Lines(_world.World, [work])[^1].Text);
+    }
+    finally
+    {
+      TestLang
+        .Service.Get(ExlibLang.ConstructionInfoStack, Arg.Any<object[]>())
+        .Returns(ci => ci.Arg<string>());
+    }
+  }
+
+  // Fails when ways at one place read alike though they take other things, or a thing both take is named.
+  [Fact]
+  public void Ways_at_one_place_are_told_apart_by_what_they_take()
+  {
+    foreach (string code in new[] { "t:head", "t:iron", "t:steel", "t:sand" })
+      _world.RegisterItem(code);
+
+    IReadOnlyList<BillWay> ways = Ways(
+      "t:head",
+      Edge("t:head", BillDepartment.Bench, "t:iron", "t:sand"),
+      Edge("t:head", BillDepartment.Bench, "t:steel", "t:sand"),
+      Edge("t:head", BillDepartment.Smithy, "t:iron") with
+      {
+        Station = "forge",
+      }
+    );
+
+    string Name(string code) =>
+      new ItemStack(_world.World.GetItem(new AssetLocation(code))).GetName();
+    Assert.Equal([0, 1, 2], ways.Select(w => w.Route));
+    Assert.Equal(
+      [Name("t:iron"), Name("t:steel"), ""],
+      ways.Select(w => w.Material)
+    );
+    Assert.Equal("forge", ways[2].Text);
+    Assert.Equal($"{ways[0].Place}, {ways[0].Material}", ways[0].Text);
+  }
+
+  // Fails when ways that differ in nothing a player reads are counted, or the index of a later one shifts.
+  [Fact]
+  public void Ways_that_read_alike_are_one()
+  {
+    _world.RegisterItem("t:head");
+    _world.RegisterItem("t:iron");
+    BillEdge bench = Edge("t:head", BillDepartment.Bench, "t:iron");
+
+    Assert.Equal(
+      [0, 2],
+      Ways(
+          "t:head",
+          bench with
+          {
+            Station = "lathe",
+          },
+          bench with
+          {
+            Station = "lathe",
+          },
+          bench with
+          {
+            Station = "planer",
+          }
+        )
+        .Select(w => w.Route)
+    );
+  }
+
+  // Fails when a machine's declared product is offered beside the work that makes it at the same machine, or
+  // beside a way at another machine it is not.
+  [Fact]
+  public void A_declared_product_is_a_way_only_at_a_place_of_its_own()
+  {
+    _world.RegisterItem("t:head");
+    _world.RegisterItem("t:iron");
+    _world.Register(TestBlocks.Configure(new Block(), "t:flask-n", 6301));
+    _world.Register(TestBlocks.Configure(new Block(), "t:bed", 6302));
+    BillEdge cast = Edge("t:head", BillDepartment.Foundry, "t:iron") with
+    {
+      Station = "t:flask-n",
+    };
+    BillEdge Declared(string at) =>
+      new(
+        "t:head",
+        1,
+        BillDepartment.Stores,
+        [new BillInput(at, 1, BillUse.Kept)],
+        [],
+        "prose",
+        "declared"
+      );
+
+    Assert.Equal(
+      [0, 2],
+      Ways("t:head", cast, Declared("t:flask-*"), Declared("t:bed"))
+        .Select(w => w.Route)
+    );
   }
 
   [Fact]
