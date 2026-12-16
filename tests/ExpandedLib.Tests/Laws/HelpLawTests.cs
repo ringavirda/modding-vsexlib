@@ -210,7 +210,13 @@ public class HelpLawTests
   public void A_place_line_with_no_items_is_answered_when_a_block_lands()
   {
     BlockLaws.Law law = Run(
-      Machine("placer", [], [], ("bell", "test:bench-place"), ("tap", "test:bench-put"))
+      Machine(
+        "placer",
+        [],
+        [],
+        ("bell", "test:bench-place"),
+        ("tap", "test:bench-put")
+      )
     );
 
     Assert.Single(law.Findings);
