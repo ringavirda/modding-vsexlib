@@ -280,6 +280,49 @@ public class ScenarioPlayerConstructionTests {
     );
   }
 
+  /// <summary>Fails when a stage is paid at a cell with no selection box at the stage it stands at, which no
+  /// player can click.</summary>
+  [Fact]
+  public void A_construction_walk_fails_a_payment_on_a_cell_with_no_selection_box() {
+    var fixture = new LiveFixture();
+    var block = TestBlocks.Configure(new Block(), "stub:unselectable", 5103);
+    block.SelectionBoxes = [];
+    fixture.Test.Place(new BlockPos(100, 50, 100), block);
+    fixture.Context.Player = (ScenarioPlayer)
+      System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(
+        typeof(ScenarioPlayer)
+      );
+    var entity = new StubBlockEntity {
+      Block = block,
+      Pos = new BlockPos(100, 50, 100, 0),
+    };
+    entity.Initialize(fixture.Test.Api);
+    var behavior = new ExRightClickConstructable(entity);
+    behavior.Initialize(
+      fixture.Test.Api,
+      new JsonObject(
+        new JObject {
+          ["stages"] = new JArray { new JObject(), new JObject() },
+        }
+      )
+    );
+
+    var e = Assert.Throws<StepFailure>(() =>
+      ConstructionWalk
+        .Walk(
+          fixture.Context,
+          new BlockPos(0, 0, 0),
+          behavior,
+          null,
+          null,
+          new StepReport()
+        )
+        .ToList()
+    );
+
+    Assert.Contains("no selection box at stage 0", e.Message);
+  }
+
   /// <summary>Fails when the off-hand tool is not passed to the click (null for the off hand in Pay), so a
   /// chisel stage is refused for want of a hammer, or when the paid stage's off hand is not
   /// reported.</summary>
