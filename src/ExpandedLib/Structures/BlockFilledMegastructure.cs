@@ -96,6 +96,13 @@ public class BlockFilledMegastructure
       ? o.OrientedBlock(world, byPlayer, blockSel)
       : this;
 
+  /// <summary>How many cells above the placing cell the principal of this block stands; see
+  /// <see cref="IMegablockFootprint.PlacingLift"/>.</summary>
+  /// <param name="world">The world the placement is in; read only.</param>
+  /// <param name="placing">The placing cell, already offset across the aimed face.</param>
+  /// <returns>0 by default.</returns>
+  public virtual int PlacingLift(IWorldAccessor world, BlockPos placing) => 0;
+
   /// <summary>Whether the held block's placement preview draws the block <see cref="PlacedBlock"/> returns,
   /// as it will stand, translucent at the placing cell, instead of tinting the footprint; red when a footprint
   /// cell refuses it. When that block is an <see cref="INetworkMember"/>, each face where it has a connector
@@ -148,6 +155,23 @@ public class BlockFilledMegastructure
   /// <returns>What <see cref="HasRoom"/> returns.</returns>
   public bool HasRoomAt(IWorldAccessor world, BlockPos pos) =>
     HasRoom(world, pos);
+
+  /// <summary>Places the block with its principal <see cref="PlacingLift"/> cells above the placing cell, the
+  /// cell the preview shows.</summary>
+  public override bool TryPlaceBlock(
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    ItemStack itemstack,
+    BlockSelection blockSel,
+    ref string failureCode
+  ) =>
+    base.TryPlaceBlock(
+      world,
+      byPlayer,
+      itemstack,
+      CollectibleBehaviorMegablockPreview.Lifted(world, this, blockSel),
+      ref failureCode
+    );
 
   public override bool CanPlaceBlock(
     IWorldAccessor world,

@@ -69,6 +69,7 @@ public static class OccupiedLaw {
   ) {
     int cases = 0;
     BlockPos control = sites.Next();
+    BlockPos principal = control;
     bool handAssembled = HandAssemblySpec.Of(held) != null;
     (string Where, Vec3d Eye)? stand = null;
     BlockFacing? against = null;
@@ -81,16 +82,17 @@ public static class OccupiedLaw {
             !PlacementLaw.PlaceAt(world, player, held, control, eye, face, out _)
           )
             continue;
+          principal = PlacementLaw.Landed(world, held, control);
           stand = (where, eye);
           against = face;
           offsets =
           [
             .. BlockLaws
-            .FillersOf(world, control)
+            .FillersOf(world, principal)
             .Select(p => new Vec3i(
-              p.X - control.X,
-              p.Y - control.Y,
-              p.Z - control.Z
+              p.X - principal.X,
+              p.Y - principal.Y,
+              p.Z - principal.Z
             )),
         ];
           break;
@@ -108,12 +110,13 @@ public static class OccupiedLaw {
       );
       return cases;
     }
-    world.Accessor.SetBlock(0, control);
+    world.Accessor.SetBlock(0, principal);
 
     foreach (Vec3i offset in offsets) {
       cases++;
       BlockPos at = sites.Next();
-      BlockPos taken = at.AddCopy(offset.X, offset.Y, offset.Z);
+      BlockPos origin = PlacementLaw.Landed(world, held, at);
+      BlockPos taken = origin.AddCopy(offset.X, offset.Y, offset.Z);
       string cell = BlockLaws.CellName(offset);
       world.Accessor.SetBlock(solid.BlockId, taken);
       try {
@@ -140,8 +143,8 @@ public static class OccupiedLaw {
           string[] written =
           [
             .. offsets
-              .Select(o => (Pos: at.AddCopy(o.X, o.Y, o.Z), Cell: o))
-              .Append((Pos: at, Cell: new Vec3i(0, 0, 0)))
+              .Select(o => (Pos: origin.AddCopy(o.X, o.Y, o.Z), Cell: o))
+              .Append((Pos: origin, Cell: new Vec3i(0, 0, 0)))
               .Where(c => !c.Pos.Equals(taken) && world.GetBlock(c.Pos).Id != 0)
               .Select(c => BlockLaws.CellName(c.Cell)),
           ];
