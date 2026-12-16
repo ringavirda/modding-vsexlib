@@ -852,8 +852,16 @@ public abstract class BlockEntityMachineTool
   /// <param name="job">The job that finished.</param>
   protected virtual void OnJobDone(MachiningJob job) { }
 
+  /// <summary>How far along the mounted job's clip the machine is drawn, for the pose of the element a piece's anchor
+  /// names as its <see cref="MachineAnchor.Parent"/>. The base reads the synced progress; a machine that draws the clip
+  /// at another frame answers that one.</summary>
+  /// <returns>0 to 1, the clip's first frame to its last.</returns>
+  protected virtual float PieceFraction => MountClip?.Fraction ?? 0f;
+
   /// <summary>The selection box of the mounted piece for the kind's <see cref="MachineKind.PieceControl"/>: the
-  /// hull of the piece's shape under its mount's anchor, or the mount's <see cref="MachineMount.Box"/>.</summary>
+  /// hull of the piece's shape under its mount's anchor, or the mount's <see cref="MachineMount.Box"/>, moved by the
+  /// offset the mounted job's clip gives the anchor's <see cref="MachineAnchor.Parent"/> element at
+  /// <see cref="PieceFraction"/>.</summary>
   /// <param name="controlId">The control's id.</param>
   /// <returns>Voxels of the block's north frame; empty for any other control, a kind with no piece control, an empty
   /// work slot, a piece with no mount entry or a shape that does not resolve.</returns>
@@ -876,7 +884,7 @@ public abstract class BlockEntityMachineTool
       );
     if (mount is null || anchor is null)
       return [];
-    return
+    if (
       MachinePieceBox.Of(
         code,
         anchor,
@@ -884,25 +892,50 @@ public abstract class BlockEntityMachineTool
         mount.Box,
         () => PieceShape(piece)
       )
-        is { } box
-      ? [box]
-      : [];
+        is not { } box
+    )
+      return [];
+    if (
+      anchor.Parent is { } parent
+      && MountClip is { } mounted
+      && MachineShape() is { } machine
+    ) {
+      Vector3 moved = MachineClipOffset.At(
+        machine,
+        mounted.Clip,
+        parent,
+        PieceFraction
+      );
+      box = new Cuboidf(
+        box.X1 + moved.X,
+        box.Y1 + moved.Y,
+        box.Z1 + moved.Z,
+        box.X2 + moved.X,
+        box.Y2 + moved.Y,
+        box.Z2 + moved.Z
+      );
+    }
+    return [box];
   }
 
-  private Shape? PieceShape(ItemStack piece) {
-    AssetLocation? location = (
+  private Shape? MachineShape() =>
+    Block?.Shape?.Base is { } location ? ShapeAt(location) : null;
+
+  private Shape? PieceShape(ItemStack piece) =>
+    (
       piece.Class == EnumItemClass.Item ? piece.Item?.Shape : piece.Block?.Shape
-    )?.Base;
-    return location is null
-      ? null
-      : Shape.TryGet(
-        Api,
-        location
-          .Clone()
-          .WithPathPrefixOnce("shapes/")
-          .WithPathAppendixOnce(".json")
-      );
-  }
+    )?.Base is { } location
+      ? ShapeAt(location)
+      : null;
+
+  private Shape? ShapeAt(AssetLocation location) =>
+    Shape.TryGet(
+      Api,
+      location
+        .Clone()
+        .WithPathPrefixOnce("shapes/")
+        .WithPathAppendixOnce(".json")
+    );
 
   private ItemStack? Stack(string code, int count) {
     var location = new AssetLocation(code);

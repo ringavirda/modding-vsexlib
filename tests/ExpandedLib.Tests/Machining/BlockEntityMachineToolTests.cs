@@ -1503,6 +1503,87 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     );
   }
 
+  private Host Carried(string offsets) {
+    Shaped(
+      "test:blank",
+      "item/blank",
+      """{ "from": [0, 0, 0], "to": [4, 2, 2], "faces": {} }"""
+    );
+    var at = new AssetLocation("test", "shapes/block/seat.json");
+    _w.Api.Assets.TryGet(
+        Arg.Is<AssetLocation>(l => l.Path == at.Path),
+        Arg.Any<bool>()
+      )
+      .Returns(
+        ExSyntheticAsset.Create(
+          at,
+          Encoding.UTF8.GetBytes(
+            $$"""
+            {
+              "elements": [ { "name": "Bed", "from": [0, 0, 0], "to": [1, 1, 1] } ],
+              "animations": [
+                {
+                  "name": "feed", "code": "feed", "quantityframes": 3, "onActivityStopped": "Rewind",
+                  "keyframes": [ {{offsets}} ]
+                }
+              ]
+            }
+            """
+          ),
+          null!
+        )
+      );
+    Block block = TestBlocks.Configure(new Block(), $"test:lathe{_blockId}", _blockId);
+    block.Shape = new CompositeShape { Base = new AssetLocation("test", "block/seat") };
+    return Machine(
+      Chucked with {
+        Anchors = [Centres with { Parent = "Bed" }],
+      },
+      block: block,
+      jobs: Clipped()
+    );
+  }
+
+  // Fails when the box stays where the piece rests while the clip lowers its parent element (mutant: the offset left
+  // out of ControlBoxesOf).
+  [Fact]
+  public void The_box_follows_the_anchors_parent_in_the_job_clip() {
+    Host host = Carried(
+      """
+      { "frame": 0, "elements": { "Bed": { "offsetY": -2 } } },
+      { "frame": 2, "elements": { "Bed": { "offsetY": -2 } } }
+      """
+    );
+
+    AssertBox(
+      new Cuboidf(-6f, -7f, -4f, -2f, -5f, -2f),
+      Assert.Single(host.ControlBoxesOf("chuck"))
+    );
+  }
+
+  // Fails when the offset is read at the job's start whatever the progress (mutant: the fraction fixed at 0).
+  [Fact]
+  public void The_box_moves_with_the_clip_as_the_cut_goes_on() {
+    Host host = Carried(
+      """
+      { "frame": 0, "elements": { "Bed": { "offsetY": 0 } } },
+      { "frame": 2, "elements": { "Bed": { "offsetY": -8 } } }
+      """
+    );
+    AssertBox(
+      new Cuboidf(-6f, -5f, -4f, -2f, -3f, -2f),
+      Assert.Single(host.ControlBoxesOf("chuck"))
+    );
+    Assert.True(host.TryStart());
+
+    Second(4);
+
+    Cuboidf box = Assert.Single(host.ControlBoxesOf("chuck"));
+    float lowered = -8f * (float)host.Progress;
+    AssertBox(new Cuboidf(-6f, -5f + lowered, -4f, -2f, -3f + lowered, -2f), box);
+    Assert.True(lowered < -1f);
+  }
+
   // Fails when the box outlives the piece.
   [Fact]
   public void The_box_is_gone_with_the_slot_empty() {
