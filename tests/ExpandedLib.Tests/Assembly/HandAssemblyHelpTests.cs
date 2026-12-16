@@ -147,6 +147,27 @@ public class HandAssemblyHelpTests {
     );
   }
 
+  // Fails when the key line is listed without the fastener in the main hand, or without the spec's tool as its stacks.
+  [Fact]
+  public void PlacedHelp_KeyLineOnlyWithTheFastenerInHand() {
+    var scene = Scene.Standing(fixedPiece: true);
+    Item bolt = scene.World.World.GetItem(new AssetLocation("test:bolt"));
+
+    Assert.DoesNotContain(
+      scene.Help(BlockFacing.NORTH),
+      w => w.ActionLangCode == ExlibLang.BlockhelpHandassemblyKey
+    );
+    scene.Player.Hold(new ItemStack(bolt, 4));
+
+    WorldInteraction key = Assert.Single(
+      scene.Help(BlockFacing.NORTH),
+      w => w.ActionLangCode == ExlibLang.BlockhelpHandassemblyKey
+    );
+    Assert.Equal(EnumMouseButton.Right, key.MouseButton);
+    Assert.Equal("shift", key.HotKeyCode);
+    Assert.Equal(scene.Wrench, Assert.Single(key.Itemstacks).Collectible);
+  }
+
   // Fails when the rotate line is kept on a fixed piece.
   [Fact]
   public void PlacedHelp_NoRotateOnAFixedPiece() {
