@@ -16,7 +16,7 @@ public enum MoldFeedKind {
   /// <summary>The mouth of a runner at one piece.</summary>
   Gate,
 
-  /// <summary>The upright a closed pour's metal falls down from the pouring box.</summary>
+  /// <summary>The upright a closed pour's metal falls down from the tap.</summary>
   Sprue,
 
   /// <summary>An upright over a closed piece, which fills as the metal rises in it.</summary>
