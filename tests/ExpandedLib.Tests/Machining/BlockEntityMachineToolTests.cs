@@ -1827,9 +1827,8 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     return host;
   }
 
-  // Fails when the energy goal ignores the job's turn-over, so the fourth second credits past the half (mutant: the
-  // energy goal is energy alone); fails when the stop at the half answers no verdict (mutant: Evaluate does not answer
-  // TurnDue).
+  // Fails when the energy goal ignores the turn-over (mutant: the goal is energy alone) or the stop answers no verdict
+  // (mutant: Evaluate does not answer TurnDue).
   [Fact]
   public void An_energy_job_credits_nothing_past_its_turn_without_the_turn() {
     Host host = AtHalf();
