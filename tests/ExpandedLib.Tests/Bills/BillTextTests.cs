@@ -499,7 +499,16 @@ public class BillTextTests : IDisposable
 
     string Name(string code) =>
       new ItemStack(_world.World.GetItem(new AssetLocation(code))).GetName();
-    Assert.Equal([0, 1, 2, 3, 4], ways.Select(w => w.Route));
+    Assert.Equal(
+      [
+        "t:bench|t:iron,t:sand",
+        "t:bench|t:sand,t:steel",
+        "forge|t:iron",
+        "anvil|t:iron,t:sand",
+        "anvil|t:iron,t:steel",
+      ],
+      ways.Select(w => w.Take)
+    );
     Assert.Equal(
       [Name("t:iron"), Name("t:steel"), "", Name("t:sand"), Name("t:steel")],
       ways.Select(w => w.Material)
@@ -508,7 +517,7 @@ public class BillTextTests : IDisposable
     Assert.Equal($"{ways[0].Place}, {ways[0].Material}", ways[0].Text);
   }
 
-  // Fails when ways that differ in nothing a player reads are counted, or the index of a later one shifts.
+  // Fails when ways that differ in nothing a player reads are counted, or a later one loses its place.
   [Fact]
   public void Ways_that_read_alike_are_one()
   {
@@ -517,7 +526,7 @@ public class BillTextTests : IDisposable
     BillEdge bench = Edge("t:head", BillDepartment.Bench, "t:iron");
 
     Assert.Equal(
-      [0, 2],
+      ["lathe|t:iron", "planer|t:iron"],
       Ways(
           "t:head",
           bench with
@@ -533,7 +542,7 @@ public class BillTextTests : IDisposable
             Station = "planer",
           }
         )
-        .Select(w => w.Route)
+        .Select(w => w.Take)
     );
   }
 
@@ -562,10 +571,116 @@ public class BillTextTests : IDisposable
       );
 
     Assert.Equal(
-      [0, 2],
+      ["t:flask-n|t:iron", "prose|t:bed"],
       Ways("t:head", cast, Declared("t:flask-*"), Declared("t:bed"))
-        .Select(w => w.Route)
+        .Select(w => w.Take)
     );
+  }
+
+  // Fails when a line offers no other item or no other way, marks another than the one the bill took, or a
+  // step leads to a bill that does not follow it.
+  [Fact]
+  public void A_line_steps_through_its_ways_and_the_other_items_and_back()
+  {
+    foreach (
+      string code in new[]
+      {
+        "t:pipe-cast",
+        "t:pipe-plated",
+        "t:iron",
+        "t:sand",
+      }
+    )
+      _world.RegisterItem(code);
+    BillSources.Register(
+      "t:fake",
+      new Fake(
+        Edge("t:head", BillDepartment.Bench, "t:pipe-*"),
+        Edge("t:pipe-cast", BillDepartment.Foundry, "t:sand"),
+        Edge("t:pipe-plated", BillDepartment.Bench, "t:iron") with
+        {
+          Station = "vice",
+        },
+        Edge("t:pipe-plated", BillDepartment.Bench, "t:iron") with
+        {
+          Station = "planer",
+        }
+      )
+    );
+    var choices = new Dictionary<string, string>();
+    var seen = new List<string>();
+    for (int step = 0; step < 4; step++)
+    {
+      BillChoice[] held =
+      [
+        .. choices.Select(c => new BillChoice(c.Key, c.Value)),
+      ];
+      BillLine line = Assert.Single(
+        Bill.Expand(_world.World, [new BillHead("t:head", 1)], held),
+        l => l.Code.StartsWith("t:pipe")
+      );
+      IReadOnlyList<BillOption> options = BillText.Options(
+        _world.World,
+        line,
+        held
+      );
+      int at = options.ToList().FindIndex(o => o.Current);
+      Assert.Single(options, o => o.Current);
+      seen.Add($"{line.Code} {line.Text}");
+      if (step == 3)
+        break;
+      foreach (BillChoice choice in options[(at + 1) % options.Count].Choices)
+        if (choice.Take.Length == 0)
+          choices.Remove(choice.Of);
+        else
+          choices[choice.Of] = choice.Take;
+    }
+
+    Assert.Equal(
+      [
+        "t:pipe-cast t:bench",
+        "t:pipe-plated vice",
+        "t:pipe-plated planer",
+        "t:pipe-cast t:bench",
+      ],
+      seen
+    );
+    Assert.DoesNotContain("t:pipe-*", choices.Keys);
+  }
+
+  // Fails when a leaf, a kept item, a left-over or a furnace's line gets a switch, or a line of one source.
+  [Fact]
+  public void A_line_with_nothing_to_switch_offers_nothing()
+  {
+    _world.RegisterItem("t:head");
+    _world.RegisterItem("t:one");
+    BillEdge vice = Edge("t:head", BillDepartment.Bench, "t:one") with
+    {
+      Station = "vice",
+    };
+    Ways("t:head", vice, vice with { Station = "planer" });
+
+    int Options(
+      BillLineKind kind,
+      BillDepartment department = BillDepartment.Bench,
+      string code = "t:head"
+    ) =>
+      BillText
+        .Options(
+          _world.World,
+          new BillLine(department, kind, code, 1, "vice"),
+          []
+        )
+        .Count;
+
+    Assert.Equal(2, Options(BillLineKind.Work));
+    Assert.Equal(2, Options(BillLineKind.MadeBy, BillDepartment.Stores));
+    Assert.Equal(0, Options(BillLineKind.Work, code: "t:one"));
+    Assert.Equal(0, Options(BillLineKind.Leftover));
+    Assert.Equal(0, Options(BillLineKind.Kept, BillDepartment.Kept));
+    Assert.Equal(0, Options(BillLineKind.Store, BillDepartment.Stores));
+    Assert.Equal(0, Options(BillLineKind.Work, BillDepartment.Cupola));
+    Assert.Equal(0, Options(BillLineKind.Work, BillDepartment.BlastFurnace));
   }
 
   // Fails when a declared product with no block to name stands beside a worked way, or beside an erected one.
@@ -585,7 +700,7 @@ public class BillTextTests : IDisposable
       Declared()
     );
 
-    Assert.Equal([0], ways.Select(w => w.Route));
+    Assert.Equal(["t:bench|t:iron"], ways.Select(w => w.Take));
     Assert.Equal(Lang.Get(ExlibLang.BillDeptErecting), ways[0].Place);
   }
 
@@ -618,7 +733,7 @@ public class BillTextTests : IDisposable
       Declared("t:bed-*")
     );
 
-    Assert.Equal([0, 1], ways.Select(w => w.Route));
+    Assert.Equal(["t:bed-a|t:cot", "prose|t:bed-*"], ways.Select(w => w.Take));
     Assert.Equal(new ItemStack(cot).GetName(), ways[0].Place);
   }
 
