@@ -442,14 +442,22 @@ public class BillTextTests : IDisposable
     TestLang
       .Service.Get(ExlibLang.ConstructionInfoStack, Arg.Any<object[]>())
       .Returns(ci => string.Join("x ", ci.Arg<object[]>()));
+    TestLang
+      .Service.Get(ExlibLang.BillSeconds, Arg.Any<object[]>())
+      .Returns(ci => "took " + string.Join("", ci.Arg<object[]>()));
     try
     {
-      Assert.StartsWith("4x ", BillText.Lines(_world.World, [work])[^1].Text);
+      string text = BillText.Lines(_world.World, [work])[^1].Text;
+      Assert.StartsWith("4x ", text);
+      Assert.EndsWith(", took 10", text);
     }
     finally
     {
       TestLang
         .Service.Get(ExlibLang.ConstructionInfoStack, Arg.Any<object[]>())
+        .Returns(ci => ci.Arg<string>());
+      TestLang
+        .Service.Get(ExlibLang.BillSeconds, Arg.Any<object[]>())
         .Returns(ci => ci.Arg<string>());
     }
   }
@@ -468,17 +476,41 @@ public class BillTextTests : IDisposable
       Edge("t:head", BillDepartment.Smithy, "t:iron") with
       {
         Station = "forge",
+      },
+      Edge("t:head", BillDepartment.Smithy, "t:iron") with
+      {
+        Station = "anvil",
+        Inputs =
+        [
+          new BillInput("t:iron", 1),
+          new BillInput("t:sand", 1, BillUse.Kept),
+        ],
+      },
+      Edge("t:head", BillDepartment.Smithy, "t:iron") with
+      {
+        Station = "anvil",
+        Inputs =
+        [
+          new BillInput("t:iron", 1),
+          new BillInput("t:steel", 1, BillUse.Kept),
+        ],
       }
     );
 
     string Name(string code) =>
       new ItemStack(_world.World.GetItem(new AssetLocation(code))).GetName();
     Assert.Equal(
-      ["t:bench|t:iron,t:sand", "t:bench|t:sand,t:steel", "forge|t:iron"],
+      [
+        "t:bench|t:iron,t:sand",
+        "t:bench|t:sand,t:steel",
+        "forge|t:iron",
+        "anvil|t:iron,t:sand",
+        "anvil|t:iron,t:steel",
+      ],
       ways.Select(w => w.Take)
     );
     Assert.Equal(
-      [Name("t:iron"), Name("t:steel"), ""],
+      [Name("t:iron"), Name("t:steel"), "", Name("t:sand"), Name("t:steel")],
       ways.Select(w => w.Material)
     );
     Assert.Equal("forge", ways[2].Text);
@@ -649,6 +681,60 @@ public class BillTextTests : IDisposable
     Assert.Equal(0, Options(BillLineKind.Store, BillDepartment.Stores));
     Assert.Equal(0, Options(BillLineKind.Work, BillDepartment.Cupola));
     Assert.Equal(0, Options(BillLineKind.Work, BillDepartment.BlastFurnace));
+  }
+
+  // Fails when a declared product with no block to name stands beside a worked way, or beside an erected one.
+  [Fact]
+  public void A_declared_product_repeats_a_worked_or_erected_way_or_names_no_block()
+  {
+    _world.RegisterItem("t:head");
+    _world.RegisterItem("t:iron");
+    BillEdge Declared(params BillInput[] kept) =>
+      new("t:head", 1, BillDepartment.Stores, kept, [], "prose", "declared");
+    BillEdge erected = Edge("t:head", BillDepartment.Erecting, "t:iron");
+
+    IReadOnlyList<BillWay> ways = Ways(
+      "t:head",
+      erected,
+      Declared(new BillInput("t:bed", 1, BillUse.Kept)),
+      Declared()
+    );
+
+    Assert.Equal(["t:bench|t:iron"], ways.Select(w => w.Take));
+    Assert.Equal(Lang.Get(ExlibLang.BillDeptErecting), ways[0].Place);
+  }
+
+  // Fails when a declared product is told again beside another declared one, or its place is not the
+  // block it is declared at.
+  [Fact]
+  public void A_declared_product_is_named_by_its_block_and_beside_another_declared_one()
+  {
+    _world.RegisterItem("t:head");
+    var cot = TestBlocks.Configure(new Block(), "t:cot", 6303);
+    _world.Register(cot);
+    _world.Register(TestBlocks.Configure(new Block(), "t:bed-b", 6304));
+    BillEdge Declared(string at) =>
+      new(
+        "t:head",
+        1,
+        BillDepartment.Stores,
+        [new BillInput(at, 1, BillUse.Kept)],
+        [],
+        "prose",
+        "declared"
+      );
+
+    IReadOnlyList<BillWay> ways = Ways(
+      "t:head",
+      Declared("t:cot") with
+      {
+        Station = "t:bed-a",
+      },
+      Declared("t:bed-*")
+    );
+
+    Assert.Equal(["t:bed-a|t:cot", "prose|t:bed-*"], ways.Select(w => w.Take));
+    Assert.Equal(new ItemStack(cot).GetName(), ways[0].Place);
   }
 
   [Fact]
