@@ -851,6 +851,7 @@ public class SandStationLogicTests {
       ];
 
     Assert.Empty(Cores(pieces, 1, 0));
+    Assert.Equal(["Core1"], Cores(pieces, 1));
     Assert.Equal(["Core1"], Cores(pieces, 1, 1));
     Assert.Equal(["Core1"], Cores(pieces, 2, 1));
     Assert.Equal(["Core1", "Core2"], Cores(pieces, 2, 2));
