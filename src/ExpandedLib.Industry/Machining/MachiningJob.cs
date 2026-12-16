@@ -65,6 +65,9 @@ public sealed record MachiningJob(
   /// <summary>Width of the piece across the cut axis, voxels, or null when the job does not say. Above 0.</summary>
   public float? Across { get; init; }
 
+  /// <summary>Drive turns the cut takes, one stroke a turn, or null when the cut is counted by energy. 1 or more.</summary>
+  public int? Strokes { get; init; }
+
   /// <summary>The spans the cut leaves, in the order the tool cuts them. Empty when the job declares none.</summary>
   public IReadOnlyList<MachiningCut> Cuts { get; init; } = [];
 
