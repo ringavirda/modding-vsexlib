@@ -129,13 +129,7 @@ internal sealed class DrawTesselator : ITesselatorAPI
   private DrawTextures? _itemTextures;
 
   public void TesselateBlock(Block block, out MeshData modeldata) =>
-    Composite(
-      "block",
-      block.Code,
-      block.Shape,
-      out modeldata,
-      Declared(block)
-    );
+    Composite("block", block.Code, block.Shape, out modeldata, Declared(block));
 
   public void TesselateItem(Item item, out MeshData modeldata) =>
     Composite("item", item.Code, item.Shape, out modeldata, Declared(item));
@@ -295,12 +289,13 @@ internal sealed class DrawTesselator : ITesselatorAPI
 
   private ITexPositionSource Declared(CollectibleObject collectible)
   {
-    (IDictionary<string, CompositeTexture>? own, AssetLocation code) = collectible switch
-    {
-      Item item => (item.Textures, item.Code),
-      Block block => (block.Textures, block.Code),
-      _ => (null, collectible.Code),
-    };
+    (IDictionary<string, CompositeTexture>? own, AssetLocation code) =
+      collectible switch
+      {
+        Item item => (item.Textures, item.Code),
+        Block block => (block.Textures, block.Code),
+        _ => (null, collectible.Code),
+      };
     DrawTextures atlas = collectible is Item ? ItemTextures : Textures;
     if (own is not { Count: > 0 })
       return new DeclaredTextures(atlas, code, null, Undeclared);
