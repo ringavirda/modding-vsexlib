@@ -42,6 +42,7 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
       MachineKindRegistry.ResetForWorld();
       GradeLadders.ResetForWorld();
       MachinePieceBox.Reset();
+      MachineClipOffset.Reset();
       BlockPipe.ResetForWorld();
       FlowBores.Clear();
       ExSounds.StopServer();

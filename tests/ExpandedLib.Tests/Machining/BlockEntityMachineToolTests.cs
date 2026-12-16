@@ -1507,6 +1507,7 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
   }
 
   private Host Carried(string offsets) {
+    MachineClipOffset.Reset();
     Shaped(
       "test:blank",
       "item/blank",
@@ -1568,6 +1569,27 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
       new Cuboidf(-6f, -7f, -4f, -2f, -5f, -2f),
       Assert.Single(host.ControlBoxesOf("chuck"))
     );
+  }
+
+  // Fails when each read of the box parses the machine's shape again (mutant: the clip offset read past its cache).
+  [Fact]
+  public void The_machine_shape_is_read_once_over_many_box_reads() {
+    Host host = Carried(
+      """
+      { "frame": 0, "elements": { "Bed": { "offsetY": -2 } } }
+      """
+    );
+    int ReadsOfSeat() =>
+      _w
+        .Api.Assets.ReceivedCalls()
+        .Count(c =>
+          c.GetArguments() is [AssetLocation { Path: "shapes/block/seat.json" }, ..]
+        );
+
+    for (int i = 0; i < 50; i++)
+      Assert.Single(host.ControlBoxesOf("chuck"));
+
+    Assert.Equal(1, ReadsOfSeat());
   }
 
   // Fails when the offset is read at the job's start whatever the progress (mutant: the fraction fixed at 0).

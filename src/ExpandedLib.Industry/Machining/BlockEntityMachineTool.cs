@@ -988,16 +988,13 @@ public abstract class BlockEntityMachineTool
       PieceBox(piece, anchor, mount.Rotation, mount.Box) is not { } box
     )
       return [];
-    if (
-      anchor.Parent is { } parent
-      && MountClip is { } mounted
-      && MachineShape() is { } machine
-    ) {
-      Vector3 moved = MachineClipOffset.At(
-        machine,
+    if (anchor.Parent is { } parent && MountClip is { } mounted) {
+      Vector3 moved = MachineClipOffset.Of(
+        Block?.Code?.ToString() ?? "",
         mounted.Clip,
         parent,
-        PieceFraction
+        PieceFraction,
+        MachineShape
       );
       box = new Cuboidf(
         box.X1 + moved.X,

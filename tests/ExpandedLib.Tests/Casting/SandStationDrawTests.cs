@@ -9,6 +9,7 @@ using Newtonsoft.Json;
 using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -29,6 +30,19 @@ public class SandStationDrawTests : IDisposable {
   private sealed class TwinTapStation : BlockEntitySandStation {
     protected internal override string? TapPrefix(int face) =>
       face == 1 ? "Tap2" : null;
+  }
+
+  private sealed class CountedStation : BlockEntitySandStation {
+    public int Redraws;
+
+    public override void MarkDirty(
+      bool redrawOnClient = false,
+      IPlayer? skipPlayer = null
+    ) {
+      if (redrawOnClient)
+        Redraws++;
+      base.MarkDirty(redrawOnClient, skipPlayer);
+    }
   }
 
   private sealed class RunStation : BlockEntitySandStation {
@@ -185,6 +199,33 @@ public class SandStationDrawTests : IDisposable {
     scene.Tick();
     scene.Entity.OnTesselation(Pool(added), Substitute.For<ITesselatorAPI>());
     Assert.Same(joined, Assert.Single(added.Distinct()));
+  }
+
+  // Fails when a sync of cooling metal or a longer feed gap redraws the chunk (mutant: MarkDirty(true) on every sync),
+  // and when a newly seated piece does not (mutant: Pressed left out of DrawnState).
+  [Fact]
+  public void A_sync_redraws_only_when_the_mesh_changed() {
+    var scene = SandStationScene.Build(make: () => new CountedStation());
+    Assert.True(scene.Interact(scene.PatternStack("plate", pieces: 2)));
+    var station = (CountedStation)scene.Entity;
+    var tree = new TreeAttribute();
+    station.ToTreeAttributes(tree);
+    station.Initialize(new Client(scene).Api);
+    station.Redraws = 0;
+
+    for (int second = 1; second <= 20; second++) {
+      tree.SetInt("mc_amount", 50);
+      tree.SetString("mc_type", SandStationScene.Metal);
+      tree.SetFloat("mc_temp", 1300f - 7f * second);
+      tree.SetFloat("cc_feedgap", second);
+      station.FromTreeAttributes(tree, scene.World.World);
+    }
+    Assert.Equal(1300f - 140f, scene.Molten.CellTemperature);
+    Assert.Equal(0, station.Redraws);
+
+    tree.SetInt("cc_pressed", 2);
+    station.FromTreeAttributes(tree, scene.World.World);
+    Assert.Equal(1, station.Redraws);
   }
 
   private static MoltenSurfaceRenderer Surface(Client client) =>
