@@ -8,7 +8,7 @@ namespace ExpandedLib.Industry.MechanicalPower;
 /// <summary>A node that drives a mechanical-energy run, such as an engine generator.</summary>
 public interface IMpEnergyProducer {
   /// <summary>Drive torque (N*m) applied at the run's current shaft speed <paramref name="speed"/>
-  /// (rad/s).</summary>
+  /// (rad/s). It must change no state: the run also calls it at trial speeds.</summary>
   float DriveTorque(float speed);
 
   /// <summary>Slope of <see cref="DriveTorque"/> against speed (N*m per rad/s) at
@@ -43,6 +43,15 @@ public interface IMpEnergyConsumer {
   /// <summary>Coulomb standing torque (N*m) this machine adds to the run while it turns, constant
   /// with speed. 0 by default.</summary>
   float StandingNm => 0f;
+}
+
+/// <summary>A consumer whose load pulses within a cycle, such as cams or a stroke: it gives the load averaged over a
+/// whole cycle, which the run reads to find the speed it is settling to.</summary>
+public interface IMpEnergyMeanLoad : IMpEnergyConsumer {
+  /// <summary>Resisting torque (N*m), zero or more, averaged over one whole cycle at node speed
+  /// <paramref name="speed"/> (rad/s, signed as for <see cref="IMpEnergyConsumer.LoadTorque"/>). Called once each
+  /// network step at the present speed; it must change no state.</summary>
+  float MeanLoadTorque(float speed);
 }
 
 /// <summary>A node that knows which way the run turns, since shaft speed itself is unsigned.</summary>
