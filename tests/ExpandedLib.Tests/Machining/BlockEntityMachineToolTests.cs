@@ -541,6 +541,20 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Equal(0d, host.Progress);
   }
 
+  // Fails when a piece the machine made reads as one it will not take.
+  [Fact]
+  public void A_finished_piece_says_it_is_done_and_a_foreign_one_says_no_job() {
+    Host host = Machine(piece: "test:turned");
+
+    Assert.Contains("machine-tool-info-done", host.InfoLine());
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = new ItemStack(
+      _w.GetItem(new AssetLocation("test:other"))!
+    );
+
+    Assert.Contains("machine-tool-info-nojob", host.InfoLine());
+  }
+
   [Fact]
   public void A_piece_no_machine_works_says_so() {
     Host host = Machine(piece: "test:other");
@@ -876,6 +890,52 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
       player.OffHandSlot.Itemstack?.Collectible.Code.ToString()
     );
     Assert.Equal(3, host.DiagramsNeeded().Count);
+  }
+
+  // Fails when a press with no diagram in the off hand sends no error, or a held press repeats it.
+  [Fact]
+  public void A_press_with_no_diagram_sends_one_error_naming_the_diagrams() {
+    Host host = Machine(HeldLathe, jobs: Roller());
+    TestPlayer player = Feeder("a");
+
+    Feed(host, player, 3);
+
+    player
+      .ServerPlayer!.Received(1)
+      .SendIngameError(
+        "machine-tool-needs-diagram",
+        Arg.Any<string>(),
+        Arg.Any<object[]>()
+      );
+    host.Release("a");
+    Feed(host, player, 1);
+    player
+      .ServerPlayer!.Received(2)
+      .SendIngameError(
+        "machine-tool-needs-diagram",
+        Arg.Any<string>(),
+        Arg.Any<object[]>()
+      );
+  }
+
+  // Fails when a press that holds the right diagram, or a one-job input, sends the error.
+  [Theory]
+  [InlineData("test:fixture", true)]
+  [InlineData(null, false)]
+  public void A_press_that_needs_no_diagram_sends_no_error(
+    string? held,
+    bool several
+  ) {
+    Host host = several
+      ? Machine(HeldLathe, jobs: Roller())
+      : Machine(HeldLathe, jobs: Job(fixture: "test:fixture"));
+    TestPlayer player = Feeder("a", held);
+
+    Feed(host, player, 2);
+
+    player
+      .ServerPlayer!.DidNotReceiveWithAnyArgs()
+      .SendIngameError(default!, default, default!);
   }
 
   // Fails when the fixed job is dropped on a save and load, or follows the off hand after the cut began.
