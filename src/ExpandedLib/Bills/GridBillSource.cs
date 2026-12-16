@@ -16,6 +16,9 @@ internal sealed class GridBillSource : IBillSource
 {
   private const string GameDomain = "game";
   internal const string HandStation = "hand";
+  internal const string AnvilStation = "anvil";
+  internal const string ClayStation = "clay forming";
+  private const string Hammer = "game:hammer-*";
   private const double DefaultIngotVoxels = 42;
 
   public IEnumerable<BillEdge> Edges(IWorldAccessor world)
@@ -153,13 +156,14 @@ internal sealed class GridBillSource : IBillSource
         )
       );
     }
+    inputs.Add(new BillInput(Hammer, 1, BillUse.Kept));
     return new BillEdge(
       made.Code.ToString(),
       made.Count,
       BillDepartment.Smithy,
       Distinct(inputs),
       [],
-      "anvil",
+      AnvilStation,
       "smithing"
     );
   }
@@ -176,7 +180,7 @@ internal sealed class GridBillSource : IBillSource
       BillDepartment.Bench,
       Distinct(Inputs(recipe.Ingredients ?? [])),
       [],
-      "clay forming",
+      ClayStation,
       "clay forming"
     );
   }
