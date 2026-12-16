@@ -23,6 +23,7 @@ internal static class RecorderHeaders
     "choice",
     "mods",
     "builds",
+    "runtime",
     "harmony",
     "jsonPatches",
     "state",
@@ -35,7 +36,7 @@ internal static class RecorderHeaders
   /// <param name="choice"><c>all</c> or <c>touched</c>.</param>
   /// <param name="startUtc">The moment the recording began.</param>
   /// <param name="at">Where the player stands; null leaves <c>state</c> out.</param>
-  /// <returns>An object with <c>game</c>, <c>side</c>, <c>start</c>, <c>choice</c>, <c>mods</c>, <c>builds</c>,
+  /// <returns>An object with <c>game</c>, <c>side</c>, <c>start</c>, <c>choice</c>, <c>mods</c>, <c>builds</c>, <c>runtime</c> (the collector mode and debugger),
   /// the sections of the header providers, <c>harmony</c>, <c>jsonPatches</c> and <c>state</c>, the <see cref="RecorderWorld.State"/> at
   /// <paramref name="at"/>; on a client <c>settings</c> (<see cref="RecorderClientSettings"/>) and <c>keys</c>
   /// (every hotkey code to its bound combination, code-sorted); a section that threw holds <c>{"error": message}</c> in place of its value.</returns>
@@ -57,6 +58,7 @@ internal static class RecorderHeaders
       ["choice"] = choice,
       ["mods"] = Section(() => Mods(api)),
       ["builds"] = Section(() => Builds(api, family)),
+      ["runtime"] = Section(RecorderStalls.Runtime),
     };
     AddProviderSections(api, providers, header);
     header["harmony"] = Section(() => Patches(family));
