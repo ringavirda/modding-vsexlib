@@ -15,6 +15,8 @@ public enum BillDepartment
   MachineShop,
   Mill,
   Smithy,
+  Bloomery,
+  Puddling,
   Foundry,
   Cupola,
   BlastFurnace,
