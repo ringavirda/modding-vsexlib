@@ -60,12 +60,14 @@ internal static class RecorderLoad
   /// <param name="method">The hooked method's name.</param>
   /// <param name="frames">The call stack as <c>Namespace.Type.Method</c>, innermost first.</param>
   /// <param name="block">The code of the block whose light changed.</param>
+  /// <param name="pos">The cell whose light changed.</param>
   /// <returns>The method, the first two frames outside the engine's common layer, Harmony, this hook and the hooked
-  /// type, and the block code, joined by <c>|</c>.</returns>
+  /// type, the block code and the cell as <c>x,y,z</c>, joined by <c>|</c>.</returns>
   internal static string KeyOf(
     string method,
     IEnumerable<string> frames,
-    string block
+    string block,
+    BlockPos pos
   ) =>
     string.Join(
       "|",
@@ -76,6 +78,7 @@ internal static class RecorderLoad
             .Take(2)
         )
         .Append(block)
+        .Append($"{pos.X},{pos.Y},{pos.Z}")
     );
 
   [HarmonyPatch]
@@ -114,7 +117,8 @@ internal static class RecorderLoad
             .Select(f => f.GetMethod())
             .Where(m => m?.DeclaringType != null)
             .Select(m => $"{m!.DeclaringType!.FullName}.{m.Name}"),
-          BlockCodeAt(__instance, update ? (int)__args[1] : -1, (BlockPos)__args[^1])
+          BlockCodeAt(__instance, update ? (int)__args[1] : -1, (BlockPos)__args[^1]),
+          (BlockPos)__args[^1]
         )
       );
     }
