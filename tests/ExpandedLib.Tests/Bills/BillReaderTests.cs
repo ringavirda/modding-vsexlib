@@ -441,6 +441,80 @@ public class BillReaderTests : IDisposable
     Assert.Equal(GridBillSource.AnvilStation, edge.Station);
   }
 
+  private static SmithingRecipe Forging(string output, int stack, int voxels)
+  {
+    var made = new bool[16, 6, 16];
+    for (int i = 0; i < voxels; i++)
+      made[i % 16, i / 16 % 6, i / 96] = true;
+    return new SmithingRecipe
+    {
+      Voxels = made,
+      Ingredients =
+      [
+        new CraftingRecipeIngredient
+        {
+          Type = EnumItemClass.Item,
+          Code = new AssetLocation("game:ironbloom"),
+          Quantity = 1,
+        },
+      ],
+      Output = new JsonItemStack
+      {
+        Type = EnumItemClass.Item,
+        Code = new AssetLocation(output),
+        Quantity = stack,
+      },
+    };
+  }
+
+  // Fails when Forgings drops a game: plan, lists another code's, mixes up the plans' ingots or yields, or loses
+  // their loaded order: nails come 4 from 1 ingot then 8 from 2.
+  [Fact]
+  public void Forgings_lists_each_smithing_plan_of_a_game_code_in_loaded_order()
+  {
+    var registry = new RecipeRegistrySystem();
+    _world.Mods.Register(registry);
+    registry.SmithingRecipes.AddRange([
+      Forging("game:nails", 4, 36),
+      Forging("game:plate", 1, 81),
+      Forging("game:nails", 8, 54),
+    ]);
+
+    IReadOnlyList<BillEdge> plans = ExpandedLib.Bills.Bill.Forgings(
+      _world.World,
+      "game:nails"
+    );
+
+    Assert.Equal(
+      [(4, 1d), (8, 2d)],
+      plans.Select(e => (e.Yield, e.Inputs[0].Quantity))
+    );
+    Assert.All(
+      plans,
+      e =>
+        Assert.Equal(
+          ("game:nails", BillDepartment.Smithy, "game:ironbloom"),
+          (e.Output, e.Department, e.Inputs[0].Code)
+        )
+    );
+    Assert.Equal(
+      2d,
+      Assert
+        .Single(ExpandedLib.Bills.Bill.Forgings(_world.World, "game:plate"))
+        .Inputs[0]
+        .Quantity
+    );
+    Assert.Empty(ExpandedLib.Bills.Bill.Forgings(_world.World, "game:rod"));
+    Assert.Null(GridBillSource.Smithing(registry.SmithingRecipes[0]));
+  }
+
+  // Fails when Forgings throws or answers for a world without the recipe registry.
+  [Fact]
+  public void Forgings_is_empty_where_the_game_has_no_recipe_registry()
+  {
+    Assert.Empty(ExpandedLib.Bills.Bill.Forgings(_world.World, "game:nails"));
+  }
+
   // Fails when a job's yield is read as 1 or its machine is consumed: 3 pieces from jobs of 2 read 2 jobs, 1 left.
   [Fact]
   public void A_process_job_rounds_up_and_keeps_its_machine()

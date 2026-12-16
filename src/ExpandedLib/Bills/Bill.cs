@@ -160,6 +160,16 @@ public static class Bill
       : [];
   }
 
+  /// <summary>The smithing recipes that make <paramref name="code"/>, those of <c>game:</c> codes too, which
+  /// a bill takes from Stores and <see cref="Routes"/> does not answer for.</summary>
+  /// <param name="world">The world whose recipes are read.</param>
+  /// <param name="code">A full collectible code.</param>
+  /// <returns>One edge for each recipe, in the order loaded; empty for a code no anvil makes.</returns>
+  public static IReadOnlyList<BillEdge> Forgings(
+    IWorldAccessor world,
+    string code
+  ) => [.. GridBillSource.Forgings(world, code)];
+
   /// <summary>The way a position number named, for a choice saved by its place in the list of makers before
   /// ways were told apart by their station and inputs.</summary>
   /// <param name="world">The world whose recipes and registries are read.</param>
