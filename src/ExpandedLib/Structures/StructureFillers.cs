@@ -289,11 +289,14 @@ public static class StructureFillers {
   public static bool CanPlace(
     IWorldAccessor world,
     IEnumerable<FillerCell> cells
-  ) => ResolveFiller(world) != null && Refusing(world, cells).Count == 0;
+  ) => ResolveFiller(world) != null && RefusingCells(world, cells).Count == 0;
 
-  /// <summary>The positions among <paramref name="cells"/> that are neither air nor replaceable by the filler;
-  /// every position when the filler block is not registered.</summary>
-  internal static List<BlockPos> Refusing(
+  /// <summary>The positions among <paramref name="cells"/> that are neither air nor replaceable by the filler
+  /// block, in the order of <paramref name="cells"/>; empty when every cell is free. Every position is returned
+  /// when the filler block is not registered.</summary>
+  /// <param name="world">The world whose blocks and filler registration are read.</param>
+  /// <param name="cells">The footprint cells to test.</param>
+  public static List<BlockPos> RefusingCells(
     IWorldAccessor world,
     IEnumerable<FillerCell> cells
   ) {

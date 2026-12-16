@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -35,7 +36,7 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     return store;
   }
 
-  private sealed class SegmentNode : BlockEntity, IMpEnergySegment {
+  private class SegmentNode : BlockEntity, IMpEnergySegment {
     public MpShaftSize Size => MpShaftSize.Line;
 
     public float RatingNm => 100f;
@@ -48,12 +49,50 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
 
     public MpSegmentReading? Stored { get; private set; }
 
+    public List<float> StoredTorques { get; } = [];
+
     public int Stores { get; private set; }
 
     public void StoreReading(MpSegmentReading reading) {
       Stored = reading;
+      StoredTorques.Add(reading.TorqueNm);
       Stores++;
     }
+  }
+
+  private sealed class DriveSegment
+    : SegmentNode,
+      IMpEnergyProducer,
+      IMpEnergyStorage {
+    public float Inertia => 1f;
+
+    public float DriveTorque(float speed) => 100f;
+  }
+
+  private sealed class PulsingSegment
+    : SegmentNode,
+      IMpEnergyConsumer,
+      IMpEnergyStorage {
+    public float Inertia => 1f;
+
+    public float Load { get; set; }
+
+    public float LoadTorque(float speed) => Load;
+  }
+
+  private sealed class DeclaringSegment
+    : SegmentNode,
+      IMpEnergyReadingLoad,
+      IMpEnergyStorage {
+    public float Inertia => 1f;
+
+    public float Load { get; set; }
+
+    float IMpEnergyConsumer.StandingNm => 10f;
+
+    public float ReadingTorqueNm => 50f;
+
+    public float LoadTorque(float speed) => Load;
   }
 
   #region Path
@@ -229,18 +268,62 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
 
   #region Readings
 
-  // Fails when the gate admits a change under 2 % of rating, or a second write inside one second.
+  // Fails when the gate admits a change under 2 % of rating, or a second write inside one window.
   [Fact]
-  public void Reading_GateWaitsForTwoPercentAndASecond() {
+  public void Reading_GateWaitsForTwoPercentAndTheWindow() {
     var gate = new MpReadingGate();
     var at = (float torque, float strain) =>
       new MpSegmentReading(torque, 100f, strain, 1f, MpShaftSize.Line);
 
-    Assert.True(gate.TryAdmit(Key(0), at(10f, 0f), 0f));
-    Assert.False(gate.TryAdmit(Key(0), at(30f, 0f), 0.5f));
-    Assert.False(gate.TryAdmit(Key(0), at(11.5f, 0f), 2f));
-    Assert.True(gate.TryAdmit(Key(0), at(12.5f, 0f), 2f));
-    Assert.True(gate.TryAdmit(Key(1), at(0f, 0f), 2f));
+    Assert.True(gate.TryAdmit(Key(0), at(10f, 0f), 0f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(10.5f, 0f), 0.5f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(12.5f, 0f), 1.5f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(11.5f, 0f), 2f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(12.5f, 0f), 2.9f, out _));
+    Assert.True(gate.TryAdmit(Key(0), at(12.5f, 0f), 3f, out _));
+    Assert.True(gate.TryAdmit(Key(1), at(0f, 0f), 3f, out _));
+  }
+
+  // Fails when the gate writes the torque it sampled at the window's close instead of the peak of the window.
+  [Fact]
+  public void Reading_GateWritesThePeakOfEachWindow() {
+    var gate = new MpReadingGate();
+    var at = (float torque) =>
+      new MpSegmentReading(torque, 100f, 0f, 1f, MpShaftSize.Line);
+    float[] first = [0f, 50f, 0f, 0f, 0f];
+    float[] second = [10f, 0f, 0f, 0f, 20f];
+
+    Assert.True(gate.TryAdmit(Key(0), at(0f), 0f, out _));
+    for (int i = 0; i < 4; i++)
+      Assert.False(gate.TryAdmit(Key(0), at(first[i]), 0.6f * (i + 1), out _));
+    Assert.True(gate.TryAdmit(Key(0), at(first[4]), 3f, out var one));
+    Assert.Equal(50f, one.TorqueNm);
+    for (int i = 0; i < 4; i++)
+      Assert.False(
+        gate.TryAdmit(Key(0), at(second[i]), 3f + 0.6f * (i + 1), out _)
+      );
+    Assert.True(gate.TryAdmit(Key(0), at(second[4]), 6f, out var two));
+    Assert.Equal(20f, two.TorqueNm);
+  }
+
+  // Fails when a load that pulses with period 0.6 s reads, from the end of its first window on, more than 5 % under its peak.
+  [Fact]
+  public void Reading_PulsingLoadReadsSteadyWithinFivePercent() {
+    var gate = new MpReadingGate();
+    float shown = 0f;
+    for (int i = 0; i <= 40; i++) {
+      var sample = new MpSegmentReading(
+        i % 3 == 0 ? 100f : 0f,
+        1000f,
+        0f,
+        1f,
+        MpShaftSize.Line
+      );
+      if (gate.TryAdmit(Key(0), sample, 0.2f * i, out var admitted))
+        shown = admitted.TorqueNm;
+      if (i >= 16)
+        Assert.InRange(shown, 95f, 100f);
+    }
   }
 
   // Fails when strain moves the gate by a different step than 1 %, or not at all.
@@ -250,9 +333,9 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     var at = (float strain) =>
       new MpSegmentReading(10f, 100f, strain, 1f, MpShaftSize.Line);
 
-    Assert.True(gate.TryAdmit(Key(0), at(0f), 0f));
-    Assert.False(gate.TryAdmit(Key(0), at(0.009f), 2f));
-    Assert.True(gate.TryAdmit(Key(0), at(0.011f), 2f));
+    Assert.True(gate.TryAdmit(Key(0), at(0f), 0f, out _));
+    Assert.False(gate.TryAdmit(Key(0), at(0.009f), 2f, out _));
+    Assert.True(gate.TryAdmit(Key(0), at(0.011f), 3f, out _));
   }
 
   // Fails when a segment removed from the run stays remembered by the gate.
@@ -260,13 +343,13 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
   public void Reading_GateForgetsRemovedSegments() {
     var gate = new MpReadingGate();
     var reading = new MpSegmentReading(10f, 100f, 0f, 1f, MpShaftSize.Line);
-    Assert.True(gate.TryAdmit(Key(0), reading, 0f));
-    Assert.True(gate.TryAdmit(Key(1), reading, 0f));
+    Assert.True(gate.TryAdmit(Key(0), reading, 0f, out _));
+    Assert.True(gate.TryAdmit(Key(1), reading, 0f, out _));
 
     gate.Retain(new HashSet<NodeKey> { Key(1) });
 
-    Assert.True(gate.TryAdmit(Key(0), reading, 0.1f));
-    Assert.False(gate.TryAdmit(Key(1), reading, 0.1f));
+    Assert.True(gate.TryAdmit(Key(0), reading, 0.1f, out _));
+    Assert.False(gate.TryAdmit(Key(1), reading, 0.1f, out _));
   }
 
   [Fact]
@@ -296,17 +379,141 @@ public class MpShaftTorquePathTests(ITestOutputHelper output) {
     net.Nodes.Add(pos);
     net.NodeKeys.Add(NodeKey.Centre(pos));
 
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 14; i++)
       net.OnTick(w.Accessor, 0.2f, w.Networks);
     Assert.Equal(1, segment.Stores);
 
     segment.Strain = 0.05f;
     net.OnTick(w.Accessor, 0.2f, w.Networks);
     Assert.Equal(1, segment.Stores);
-    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    for (int i = 0; i < 2; i++)
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
     Assert.Equal(2, segment.Stores);
     Assert.Equal(0.05f, segment.Stored!.Value.Strain);
     Assert.Equal(100f, segment.Stored.Value.RatingNm);
+  }
+
+  // Fails when the network hands the segment the instantaneous sample instead of the window's peak: a load of 30 N*m for 0.2 s of every 0.6 s makes the joint carry 65 N*m on that step and 50 N*m on the others, and the stored torque must always be the 65.
+  [Fact]
+  public void Reading_NetworkStoresThePeakOfAPulsingLoad() {
+    var w = new TestWorld();
+    var drive = new DriveSegment();
+    var segment = new PulsingSegment();
+    var net = new MpShaftNetwork(w.Networks);
+    int id = 1;
+    foreach (
+      var (pos, be) in new (BlockPos, BlockEntity)[]
+      {
+        (new BlockPos(0, 0, 0), drive),
+        (new BlockPos(1, 0, 0), segment),
+      }
+    ) {
+      w.Place(
+        pos,
+        TestBlocks.Configure(new Block(), $"test:mpshaft{id}", id),
+        be
+      );
+      net.Nodes.Add(pos);
+      net.NodeKeys.Add(NodeKey.Centre(pos));
+      id++;
+    }
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    Assert.True(
+      net.Store.TryAddEdge(
+        net.Store.IndexOf(NodeKey.Centre(new BlockPos(0, 0, 0))),
+        net.Store.IndexOf(NodeKey.Centre(new BlockPos(1, 0, 0))),
+        1f,
+        1
+      )
+    );
+
+    for (int i = 0; i < 30; i++) {
+      segment.Load = i % 3 == 0 ? 30f : 0f;
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
+    }
+
+    var afterJoin = segment.StoredTorques.Skip(1).ToList();
+    Assert.NotEmpty(afterJoin);
+    Assert.All(afterJoin, t => Assert.InRange(t, 64.9f, 65.1f));
+  }
+
+  // Fails when the network gates the sampled torque of a load that declares its reading: a 30 N*m pulse on 1 of every 3 steps with 10 N*m standing, beside a declared 50 N*m that holds the standing, must store the 50 plus the rest of the joint carries, every window, not the pulse step's sample; the standing is not counted twice.
+  [Fact]
+  public void Reading_NetworkStoresADeclaredLoadsTorqueWithTheRestGated() {
+    var w = new TestWorld();
+    var drive = new DriveSegment();
+    var segment = new DeclaringSegment();
+    var net = new MpShaftNetwork(w.Networks);
+    int id = 1;
+    foreach (
+      var (pos, be) in new (BlockPos, BlockEntity)[]
+      {
+        (new BlockPos(0, 0, 0), drive),
+        (new BlockPos(1, 0, 0), segment),
+      }
+    ) {
+      w.Place(
+        pos,
+        TestBlocks.Configure(new Block(), $"test:mpshaft{id}", id),
+        be
+      );
+      net.Nodes.Add(pos);
+      net.NodeKeys.Add(NodeKey.Centre(pos));
+      id++;
+    }
+    net.OnTick(w.Accessor, 0.2f, w.Networks);
+    Assert.True(
+      net.Store.TryAddEdge(
+        net.Store.IndexOf(NodeKey.Centre(new BlockPos(0, 0, 0))),
+        net.Store.IndexOf(NodeKey.Centre(new BlockPos(1, 0, 0))),
+        1f,
+        1
+      )
+    );
+
+    for (int i = 0; i < 30; i++) {
+      segment.Load = i % 3 == 0 ? 30f : 0f;
+      net.OnTick(w.Accessor, 0.2f, w.Networks);
+    }
+
+    var afterJoin = segment.StoredTorques.Skip(1).ToList();
+    Assert.NotEmpty(afterJoin);
+    Assert.All(afterJoin, t => Assert.InRange(t, 94.9f, 95.1f));
+  }
+
+  // Fails when the difference between a declaring load's torque and its sampled load is not carried through every joint between it and the drive: a 100 N*m drive and a 30 N*m sampled load declaring 80 N*m, past two joints, must leave each joint's node with 0 residual and 80 declared; a node past the load carries none.
+  [Fact]
+  public void Reading_DeclaredDifferenceReachesEverySegmentCarryingTheLoad() {
+    var store = Chain(4, 10f, out var n);
+    store.SetDrive(n[0], 30f);
+    store.SetLoad(n[3], 30f);
+    store.SetReadingLoad(n[3], 80f);
+
+    store.Step(0.2f, 100f);
+    store.SolveTorquePath();
+
+    Assert.Equal(30f, store.NodeTorque(n[1]), 3);
+    Assert.Equal(0f, store.NodeResidualTorque(n[1]), 3);
+    Assert.Equal(80f, store.NodeDeclaredTorque(n[1]), 3);
+    Assert.Equal(0f, store.NodeResidualTorque(n[2]), 3);
+    Assert.Equal(80f, store.NodeDeclaredTorque(n[2]), 3);
+    Assert.Equal(80f, store.NodeDeclaredTorque(n[3]), 3);
+  }
+
+  // Fails when a node whose joints do not carry the declaring load is given its declared torque.
+  [Fact]
+  public void Reading_NodeBeforeTheLoadInTheLineCarriesNoDeclaredShare() {
+    var store = Chain(4, 10f, out var n);
+    store.SetDrive(n[1], 30f);
+    store.SetLoad(n[0], 20f);
+    store.SetLoad(n[3], 10f);
+    store.SetReadingLoad(n[3], 80f);
+
+    store.Step(0.2f, 100f);
+    store.SolveTorquePath();
+
+    Assert.Equal(0f, store.NodeDeclaredTorque(n[0]), 3);
+    Assert.Equal(20f, store.NodeResidualTorque(n[0]), 3);
   }
 
   #endregion
