@@ -10,13 +10,20 @@ internal static class MoldFeedRun {
   /// <summary>Depth in voxels the metal runs at over the floor of a cut before it backs up, at most half the cut's own.</summary>
   internal const float StreamDepth = 0.25f;
 
+  /// <summary>Depth in voxels under the rim at which the metal of a full cut stands, so the sand's edge still shows round around the surface.</summary>
+  internal const float Freeboard = 0.25f;
+
   private const float Contact = 0.01f;
+
+  /// <summary>The height the metal of a full cut stands at: <see cref="Freeboard"/> under <paramref name="top"/>, or half the cut's depth where that is less.</summary>
+  internal static float Brim(float floor, float top) =>
+    top - Math.Min(Freeboard, (top - floor) / 2f);
 
   /// <summary>The height the metal runs at over <paramref name="cut"/> before it backs up.</summary>
   internal static float StreamLevel(Cuboidf cut) =>
     cut.Y1 + Math.Min(StreamDepth, (cut.Y2 - cut.Y1) / 2f);
 
-  /// <summary>The height of the metal in the fullest piece, in voxels: the cavity's floor with no metal, its top once a piece is full, and from there up to the top of the feeds while the pour's head fills.</summary>
+  /// <summary>The height of the metal in the fullest piece, in voxels: the cavity's floor with no metal, its brim once a piece is full, and from there up to the brim of the feeds' top while the pour's head fills.</summary>
   /// <param name="spec">The impressed pattern's spec.</param>
   /// <param name="pressed">Pieces bedded.</param>
   /// <param name="amount">Units of metal in the cavity.</param>
@@ -31,19 +38,19 @@ internal static class MoldFeedRun {
     int head = amount - pressed * spec.UnitsPerPiece;
     if (head > 0 && spec.Share > 0)
       return GameMath.Lerp(
-        cavity.Y2,
-        Top(spec),
+        Brim(cavity.Y1, cavity.Y2),
+        Brim(cavity.Y1, Top(spec)),
         Math.Min(1f, head / (float)spec.Share)
       );
     return PieceLevel(spec, fills.Count == 0 ? 0 : fills.Max());
   }
 
-  /// <summary>The height of the metal in a piece holding <paramref name="units"/>, in voxels.</summary>
+  /// <summary>The height of the metal in a piece holding <paramref name="units"/>, in voxels; a full piece stands at its brim.</summary>
   internal static float PieceLevel(MoldSpec spec, int units) {
     Cuboidf cavity = spec.Cavity[0];
     return GameMath.Lerp(
       cavity.Y1,
-      cavity.Y2,
+      Brim(cavity.Y1, cavity.Y2),
       GameMath.Clamp(units / (float)spec.UnitsPerPiece, 0f, 1f)
     );
   }
@@ -63,7 +70,7 @@ internal static class MoldFeedRun {
   /// <param name="tap">Which of the spec's taps the metal comes in at, from 0; one the spec has not is its first.</param>
   /// <returns>One height per feed in the spec's order, null for a dry one. The feeds on the way to a piece and its gates are
   /// wet once it holds metal, the others in turn from the tap while the first batch fills, a riser once the metal reaches
-  /// its foot. All but the risers stand at one height, at least the highest stream between them, each held to its own top; a tap over a sprue does not lift the metal under it.</returns>
+  /// its foot. All but the risers stand at one height, at least the highest stream between them, each held to the brim of its own top; a tap over a sprue does not lift the metal under it.</returns>
   internal static float?[] Levels(
     MoldSpec spec,
     int pressed,
@@ -118,12 +125,15 @@ internal static class MoldFeedRun {
     for (int i = 0; i < feeds.Count; i++) {
       float top = feeds[i].Boxes.Max(b => b.Y2);
       if (wet.Contains(i))
-        levels[i] = Math.Min(Standing(feeds[i].Kind == MoldFeedKind.Tap), top);
+        levels[i] = Math.Min(
+          Standing(feeds[i].Kind == MoldFeedKind.Tap),
+          Brim(feeds[i].Boxes.Min(b => b.Y1), top)
+        );
       else if (
         feeds[i].Kind == MoldFeedKind.Riser
         && level > feeds[i].Boxes.Min(b => b.Y1)
       )
-        levels[i] = Math.Min(level, top);
+        levels[i] = Math.Min(level, Brim(feeds[i].Boxes.Min(b => b.Y1), top));
     }
     return levels;
   }

@@ -228,6 +228,9 @@ public class SandStationDrawTests : IDisposable {
     Assert.Equal(1, station.Redraws);
   }
 
+  // The fill ratio of a full piece of the 3-voxel cavity the plate pattern presses: its metal stands at the brim.
+  private const float FullRatio = (3f - MoldFeedRun.Freeboard) / 3f;
+
   private static MoltenSurfaceRenderer Surface(Client client) =>
     Assert.IsType<MoltenSurfaceRenderer>(Assert.Single(client.Renderers));
 
@@ -316,7 +319,7 @@ public class SandStationDrawTests : IDisposable {
     scene.Entity.Initialize(client.Api);
 
     MoltenSurfaceRenderer surface = Surface(client);
-    Assert.Equal(0.5f, surface.FillRatio, 0.001f);
+    Assert.Equal(0.5f * FullRatio, surface.FillRatio, 0.001f);
     Assert.Equal(1300f, surface.Temperature);
     Assert.Equal(
       SandStationScene.Metal,
@@ -358,8 +361,8 @@ public class SandStationDrawTests : IDisposable {
       .. client.Renderers.Cast<MoltenSurfaceRenderer>(),
     ];
     Assert.Equal(2, pieces.Length);
-    Assert.Equal(1f, pieces[0].FillRatio, 0.001f);
-    Assert.Equal(0.5f, pieces[1].FillRatio, 0.001f);
+    Assert.Equal(FullRatio, pieces[0].FillRatio, 0.001f);
+    Assert.Equal(0.5f * FullRatio, pieces[1].FillRatio, 0.001f);
   }
 
   private static RunStation RunScene(
@@ -467,7 +470,7 @@ public class SandStationDrawTests : IDisposable {
       xs.Select(x => x * 16f).Select(x => MathF.Round(x)).Distinct().Order()
     );
     Assert.DoesNotContain(xs, x => x * 16f > 3.5f && x * 16f < 5.5f);
-    Assert.Equal(0.5f, Surface(client).FillRatio, 0.001f);
+    Assert.Equal(0.5f * FullRatio, Surface(client).FillRatio, 0.001f);
   }
 
   // Fails when a pressed piece's boxes are cut to its bounds: the second press adds one quad and the first stays one quad.

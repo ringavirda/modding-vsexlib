@@ -206,7 +206,7 @@ public class SandStationFeedTests : IDisposable {
   }
 
   // Fails when a cut's surface does not follow the metal in the pieces: it runs at the stream over the gate's lip while
-  // the piece is low, at the piece's height above that, and never over the sand's top at 14.
+  // the piece is low, at the piece's height above that, and never above the brim under the sand's top at 14.
   [Fact]
   public void The_metal_in_the_feeds_rises_with_the_piece() {
     View view = Open();
@@ -217,16 +217,19 @@ public class SandStationFeedTests : IDisposable {
 
     view.Scene.Pour(57, 1300f);
     view.Sync();
-    Assert.Equal(13.88f, view.Height(Runner), 0.02f);
-    Assert.Equal(13.88f, view.Height(Gate1), 0.02f);
+    Assert.Equal(14f - MoldFeedRun.Freeboard, view.Height(Runner), 0.02f);
+    Assert.Equal(14f - MoldFeedRun.Freeboard, view.Height(Gate1), 0.02f);
 
     view.Scene.Pour(103, 1300f);
     view.Sync();
     Assert.All(
       view.Feeds,
       f => {
-        Assert.Equal(14f, View.HeightOf(f.Surface), 0.02f);
-        Assert.True(View.HeightOf(f.Surface) < 14f);
+        Assert.Equal(
+          14f - MoldFeedRun.Freeboard,
+          View.HeightOf(f.Surface),
+          0.02f
+        );
       }
     );
   }
@@ -297,15 +300,25 @@ public class SandStationFeedTests : IDisposable {
     scene.Pour(200, 1300f);
     view.Sync();
     Assert.Equal(2, view.Pieces.Length);
-    Assert.All(view.Pieces, p => Assert.Equal(12f, View.HeightOf(p), 0.02f));
+    float brim = MoldFeedRun.Freeboard;
+    Assert.All(
+      view.Pieces,
+      p => Assert.Equal(12f - brim, View.HeightOf(p), 0.02f)
+    );
 
     scene.Pour(50, 1300f);
     view.Sync();
-    Assert.All(view.Pieces, p => Assert.Equal(13f, View.HeightOf(p), 0.02f));
+    Assert.All(
+      view.Pieces,
+      p => Assert.Equal(13f - brim, View.HeightOf(p), 0.02f)
+    );
 
     scene.Pour(50, 1300f);
     view.Sync();
-    Assert.All(view.Pieces, p => Assert.Equal(14f, View.HeightOf(p), 0.02f));
+    Assert.All(
+      view.Pieces,
+      p => Assert.Equal(14f - brim, View.HeightOf(p), 0.02f)
+    );
   }
 
   // Fails when a pour fed at the right cell keeps the left filling's count, pieces or cuts, or a loaded station forgets
@@ -375,6 +388,9 @@ public class SandStationFeedTests : IDisposable {
     Assert.Equal(7f, new View(scene).Sync().Feeds[0].Box.X1);
   }
 
+  // The metal of the closed fixture's 8-voxel cavity with half its units poured: the brim is divided between full and empty.
+  private const float HalfFull = (8f - MoldFeedRun.Freeboard) / 2f;
+
   private static (View View, ClosedStation Station) Closed(
     string feeds = ClosedFeeds
   ) {
@@ -404,16 +420,16 @@ public class SandStationFeedTests : IDisposable {
     Assert.True(view.Wet(0));
     Assert.False(view.Wet(1));
     Assert.False(view.Wet(2));
-    Assert.Equal(4f, view.Height(0), 0.02f);
+    Assert.Equal(HalfFull, view.Height(0), 0.02f);
 
     view.Scene.Pour(50, 1300f);
     view.Sync();
-    Assert.Equal(8f, view.Height(2), 0.02f);
+    Assert.Equal(8f - MoldFeedRun.Freeboard, view.Height(2), 0.02f);
 
     view.Scene.Pour(20, 1300f);
     view.Sync();
-    Assert.Equal(9f, view.Height(0), 0.02f);
-    Assert.Equal(9f, view.Height(2), 0.02f);
+    Assert.Equal(9f - MoldFeedRun.Freeboard, view.Height(0), 0.02f);
+    Assert.Equal(9f - MoldFeedRun.Freeboard, view.Height(2), 0.02f);
     Assert.False(view.Wet(1));
   }
 
@@ -438,7 +454,7 @@ public class SandStationFeedTests : IDisposable {
       view.Feeds.Where(f => f.Feed == 2),
       f => Assert.False(View.Drawn(f.Surface))
     );
-    Assert.Equal(4f, view.Height(0), 0.02f);
+    Assert.Equal(HalfFull, view.Height(0), 0.02f);
   }
 
   // Fails when metal hangs in the air over a thrown-back cope: the riser and the piece above the parting.
@@ -451,7 +467,7 @@ public class SandStationFeedTests : IDisposable {
 
     Assert.False(view.Wet(2));
     Assert.Equal(5f, view.Height(0), 0.02f);
-    Assert.Equal(3f, view.Height(1), 0.02f);
+    Assert.Equal(3f - MoldFeedRun.Freeboard, view.Height(1), 0.02f);
     Assert.Equal(5f, View.HeightOf(Assert.Single(view.Pieces)), 0.02f);
   }
 
@@ -467,13 +483,13 @@ public class SandStationFeedTests : IDisposable {
 
     float?[] low = MoldFeedRun.Levels(spec, 1, 50, 0);
     Assert.Null(low[Riser]);
-    Assert.Equal(4f, low[Sprue]!.Value, 0.02f);
+    Assert.Equal(HalfFull, low[Sprue]!.Value, 0.02f);
 
     float?[] reached = MoldFeedRun.Levels(spec, 1, 100, 0);
-    Assert.Equal(8f, reached[Riser]!.Value, 0.02f);
+    Assert.Equal(8f - MoldFeedRun.Freeboard, reached[Riser]!.Value, 0.02f);
 
     float?[] topped = MoldFeedRun.Levels(spec, 1, 120, 0);
-    Assert.Equal(9f, topped[Riser]!.Value, 0.02f);
+    Assert.Equal(9f - MoldFeedRun.Freeboard, topped[Riser]!.Value, 0.02f);
   }
 
   // Fails when the metal runs out from the first tap though it comes in at the second.
