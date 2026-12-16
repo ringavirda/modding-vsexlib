@@ -313,6 +313,34 @@ public class BillReaderTests : IDisposable
     Assert.Equal(1, One(bill, BillLineKind.Kept, "hammer").Count);
   }
 
+  // Fails when an optional stage's stacks or tool are asked for in the block's bill (mutant: the Optional skip
+  // dropped from the stages read).
+  [Fact]
+  public void An_optional_stage_asks_for_nothing()
+  {
+    Item(Iron);
+    Built(
+      "t:bench",
+      new JObject
+      {
+        ["stages"] = new JArray(
+          new JObject(),
+          Stage((Iron, 4)),
+          new JObject(Stage((Iron, 3), ("game:candle", 2)))
+          {
+            ["tool"] = "hammer",
+            ["optional"] = true,
+          }
+        ),
+      }
+    );
+
+    IReadOnlyList<BillLine> bill = Bill("t:bench", 1);
+
+    Assert.Equal(4, One(bill, BillLineKind.Store, Iron).Count);
+    Assert.DoesNotContain(bill, l => l.Code is "game:candle" or "hammer");
+  }
+
   // Fails when a stage-built block turned east leaves its frame off because the recipe crafts the north one: iron reads 2 + 4.
   [Theory]
   [InlineData("n")]

@@ -375,6 +375,34 @@ public sealed class ProcessTextSourcesTests
     Assert.True(edge.FullName);
   }
 
+  // Fails when what only an optional stage takes is told as a part of the block (mutant: the Optional filter
+  // dropped from the construction edges).
+  [Fact]
+  public void An_optional_stage_names_no_material()
+  {
+    using var world = new TestWorld();
+    var properties = new Definitions.ConstructionStages()
+      .Stage(_ => { })
+      .Stage(s => s.Require("t:casting", 1))
+      .Stage(s => s.Require("t:casting", 2).Require("t:vice", 1).Optional())
+      .Build();
+    Block block = TestBlocks.Configure(new Block(), "t:bench", 7001);
+    block.BlockEntityBehaviors =
+    [
+      new BlockEntityBehaviorType
+      {
+        Name = "ExRightClickConstructable",
+        properties = new JsonObject(properties),
+      },
+    ];
+    world.Register(block);
+
+    ProcessEdge edge = Assert.Single(
+      new ConstructionTextSource().Edges(world.World)
+    );
+    Assert.Equal(("t:casting", 1), (edge.Input, edge.InputCount));
+  }
+
   // Fails when a block is listed once a side or by a side no player holds, or two blocks of one first word as one.
   [Theory]
   [InlineData("side")]

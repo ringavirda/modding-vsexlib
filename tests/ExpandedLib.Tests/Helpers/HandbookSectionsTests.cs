@@ -987,8 +987,8 @@ public class HandbookSectionsTests : IDisposable
 
     string[] page = HandbookText.Lines(_world.ClientApi, new ItemStack(made));
 
-    string line = Assert.Single(page, l => l.Contains("exlib:bill-any"));
-    Assert.Contains(Stack + "[12,", line);
+    string line = Assert.Single(page, l => l.Contains("t:item-brick-"));
+    Assert.StartsWith(Stack + "[12,", line);
   }
 
   private static double IronNeed(IEnumerable<BillLine> bill) =>

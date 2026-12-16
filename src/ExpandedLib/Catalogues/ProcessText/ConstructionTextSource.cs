@@ -9,7 +9,7 @@ using Vintagestory.API.Datastructures;
 namespace ExpandedLib.Catalogues;
 
 /// <summary>The stage bills of every block with <c>ExRightClickConstructable</c>: one edge per named material,
-/// summed over the stages, to the block, printed as <c>building the &lt;structure&gt;</c> on the material's side. A
+/// summed over the stages that are not optional, to the block, printed as <c>building the &lt;structure&gt;</c> on the material's side. A
 /// requirement any one of several named materials pays gives an edge to each; a wildcard or a stored placeholder
 /// gives none. A block turned several ways gives the edges of one side, the first in a creative tab.</summary>
 /// <remarks>An item of another domain than the block's has no action line.</remarks>
@@ -46,7 +46,7 @@ public sealed class ConstructionTextSource : IProcessTextSource {
     if (stages == null)
       yield break;
     var bill = new List<(string Code, int Count)>();
-    foreach (ExConstructionStage stage in stages)
+    foreach (ExConstructionStage stage in stages.Where(s => !s.Optional))
       foreach (ExConstructionIngredient need in stage.RequireStacks ?? []) {
         foreach (string code in Named(need.Code?.ToString())) {
           int at = bill.FindIndex(b => b.Code == code);

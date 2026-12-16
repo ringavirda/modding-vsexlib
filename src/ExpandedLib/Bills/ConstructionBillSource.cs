@@ -11,9 +11,9 @@ using Vintagestory.API.Util;
 namespace ExpandedLib.Bills;
 
 /// <summary>The stage-built blocks and the multiblock structures as edges, listed under Erecting:
-/// the placed frame's own recipe, every stage's stacks and each cell's block. A structure belongs to
-/// the block at its origin cell; any other block that draws the same structure is a part of it, its
-/// edge its own frame and stages alone.</summary>
+/// the placed frame's own recipe, the stacks of every stage that is not optional and each cell's block. A
+/// structure belongs to the block at its origin cell; any other block that draws the same structure is a
+/// part of it, its edge its own frame and stages alone.</summary>
 internal sealed class ConstructionBillSource : IBillSource
 {
   private const string RccBehaviorName = "ExRightClickConstructable";
@@ -55,6 +55,8 @@ internal sealed class ConstructionBillSource : IBillSource
         inputs.AddRange(Frame(frame));
       foreach (ExConstructionStage stage in stages ?? [])
       {
+        if (stage.Optional)
+          continue;
         foreach (ExConstructionIngredient ing in stage.RequireStacks ?? [])
           if (ing.Code != null)
             inputs.Add(
