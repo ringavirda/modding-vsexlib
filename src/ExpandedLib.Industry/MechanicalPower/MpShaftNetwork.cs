@@ -1233,9 +1233,12 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   /// <summary>Takes the run saved in <paramref name="host"/> into this one for node <paramref name="key"/> by <see cref="RestoreState(NodeKey, MpShaftRunState)"/>.</summary>
   /// <param name="key">The flywheel node whose block entity holds <paramref name="host"/>.</param>
   /// <param name="host">The flywheel's tree.</param>
-  /// <returns>False when the tree holds no readable run.</returns>
+  /// <returns>False when the tree holds no readable run, or when node <paramref name="key"/> already turns in this run,
+  /// which keeps its live speed.</returns>
   public bool TryRestoreRun(NodeKey key, ITreeAttribute host) {
-    if (!MpShaftSave.TryReadRun(host, out var run))
+    if (
+      Store.Nodes.ContainsKey(key) || !MpShaftSave.TryReadRun(host, out var run)
+    )
       return false;
     RestoreState(key, run);
     return true;
