@@ -17,6 +17,23 @@ public readonly record struct MpRunReading(
   /// </summary>
   public float DrawnSpeedRadS { get; init; }
 
+  private readonly int _drawnSense;
+
+  /// <summary>
+  /// The node's drawn sense against the run's anchor: -1 where the run reaches the node past a junction whose <see cref="IMpEnergySense"/> reverses the sense an odd number of times, else +1.
+  /// Unlike <see cref="DrawnSpeedRadS"/> it has a value at rest; +1 on <see cref="None"/>.
+  /// </summary>
+  public int DrawnSense {
+    get => _drawnSense == 0 ? 1 : _drawnSense;
+    init => _drawnSense = value < 0 ? -1 : 1;
+  }
+
+  /// <summary>
+  /// <see cref="AngleRad"/> as the node's turning parts are drawn: signed and unwrapped, negated past a reversing junction (<see cref="DrawnSense"/>), so it is the angle a client draws.
+  /// A machine whose clip, side, strike time or sound follows its turning parts reads this, and <see cref="DrawnSpeedRadS"/>, never the solved values.
+  /// </summary>
+  public double DrawnAngleRad => AngleRad * DrawnSense;
+
   /// <summary>
   /// Count of the steps the run has taken, moving on by one at each network step, so readings with the same count come from one step.
   /// A run formed by a merge or a split counts again from 0; 0 on <see cref="None"/>.
