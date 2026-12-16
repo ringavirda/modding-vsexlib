@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Numerics;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -8,7 +9,7 @@ namespace ExpandedLib.Industry.Machining;
 /// <summary>The selection box of a piece mounted on a machine tool, from the piece's shape and its mount.</summary>
 internal static class MachinePieceBox {
   private static readonly ConcurrentDictionary<
-    (string Item, MachineAnchor Anchor, Cuboidf? Override),
+    (string Item, MachineAnchor Anchor, Vector3 Rotation, Cuboidf? Override),
     Cuboidf?
   > Cache = new();
 
@@ -16,20 +17,22 @@ internal static class MachinePieceBox {
   internal static void Reset() => Cache.Clear();
 
   /// <summary>The box of the piece <paramref name="item"/> mounted at <paramref name="anchor"/>, cached per item
-  /// code, anchor and override.</summary>
+  /// code, anchor, mount rotation and override.</summary>
   /// <param name="item">Domain-qualified item code of the piece.</param>
   /// <param name="anchor">The anchor the piece is mounted at.</param>
+  /// <param name="rotation">The mount's <see cref="MachineMount.Rotation"/>, degrees about X, Y and Z, applied after the anchor's.</param>
   /// <param name="box">The mount's <see cref="MachineMount.Box"/>, or null for the hull of the shape.</param>
   /// <param name="shape">Reads the piece's shape; asked once per cache miss.</param>
   /// <returns>Voxels of the block's north frame, or null when the piece has no override and no shape with elements.</returns>
   internal static Cuboidf? Of(
     string item,
     MachineAnchor anchor,
+    Vector3 rotation,
     Cuboidf? box,
     Func<Shape?> shape
   ) =>
     Cache.GetOrAdd(
-      (item.ToLowerInvariant(), anchor, box),
+      (item.ToLowerInvariant(), anchor, rotation, box),
       _ =>
         box is { } offset
           ? new Cuboidf(
@@ -40,16 +43,28 @@ internal static class MachinePieceBox {
             anchor.Origin.Y + offset.Y2,
             anchor.Origin.Z + offset.Z2
           )
-        : shape() is { } found ? Hull(found, anchor)
+        : shape() is { } found ? Hull(found, anchor, rotation)
         : null
     );
 
   /// <summary>The box of every element of <paramref name="shape"/>, each corner turned by its element's rotation and
-  /// its parents', then placed by <see cref="MachineAnchors.Compose(MachineAnchor, Vec3f)"/> without a block
-  /// rotation.</summary>
+  /// its parents', then placed by <see cref="MachineAnchors.Compose(MachineAnchor, Vec3f, MachineSpindle?, float, float[], Vector3)"/>
+  /// with the mount's rotation and without a block rotation.</summary>
+  /// <param name="rotation">The mount's rotation, degrees about X, Y and Z, applied after the anchor's.</param>
   /// <returns>Voxels of the block's north frame; null when the shape has no element with a size.</returns>
-  internal static Cuboidf? Hull(Shape shape, MachineAnchor anchor) {
-    float[] place = MachineAnchors.Compose(anchor, new Vec3f());
+  internal static Cuboidf? Hull(
+    Shape shape,
+    MachineAnchor anchor,
+    Vector3 rotation
+  ) {
+    float[] place = MachineAnchors.Compose(
+      anchor,
+      new Vec3f(),
+      null,
+      0f,
+      null,
+      rotation
+    );
     var hull = new Cuboidf(
       float.MaxValue,
       float.MaxValue,
