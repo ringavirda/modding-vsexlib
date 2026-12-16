@@ -54,6 +54,9 @@ internal sealed class SandStationScene {
     public bool Solidified => false;
     public bool IsFlowSource => false;
     public bool AcceptsSubMinimumFlow => false;
+    public bool Plated { get; set; }
+
+    public bool IsPlatedAt(BlockFacing face) => Plated;
 
     public void EnsureMetalStack(IWorldAccessor world) { }
 
