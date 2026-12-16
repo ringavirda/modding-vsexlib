@@ -472,6 +472,31 @@ public class BillExpandTests : IDisposable
     Assert.Equal("t:cupola", Assert.Single(Kept(bill)).Code);
   }
 
+  // Fails when a part whose diagram other work keeps settles after the parts it shares none with: the first
+  // then counts it and takes t:blast, a third diagram (mutant: SettleDiagrams' search asks nodes alone).
+  [Fact]
+  public void A_part_settled_by_other_work_does_not_weigh_on_the_rest()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge(
+        "t:head",
+        1,
+        [Take("t:part", 1), Take("t:plug", 1), Take("t:cap", 1), Take("t:hat", 1)]
+      ),
+      Keyed("t:part", "t:blast"),
+      Keyed("t:part", "t:cupola"),
+      Keyed("t:plug", "t:blast"),
+      Keyed("t:plug", "t:kiln"),
+      Keyed("t:cap", "t:cupola"),
+      Keyed("t:cap", "t:crane"),
+      Keyed("t:hat", "t:kiln")
+    );
+
+    Assert.Equal(["t:cupola", "t:kiln"], Kept(bill).Select(k => k.Code).Order());
+  }
+
   // Fails when a kept input is linked to the first craft that uses it alone.
   [Fact]
   public void A_kept_line_is_for_every_line_that_uses_it()
