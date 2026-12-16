@@ -81,6 +81,8 @@ public sealed record BillInput(
 /// <param name="Seconds">Seconds one craft takes at rated speed; 0 when unknown.</param>
 /// <param name="Grid">The grid recipe behind the edge, or null.</param>
 /// <param name="Sequence">The craft sequence of the grid recipe, or null.</param>
+/// <param name="Describe">The notes of a Work line of this edge for a given number of crafts, or null
+/// when the line reads as its code, station and seconds alone.</param>
 public sealed record BillEdge(
   string Output,
   int Yield,
@@ -91,8 +93,15 @@ public sealed record BillEdge(
   string Source,
   double Seconds = 0,
   GridRecipe? Grid = null,
-  CraftSequence? Sequence = null
+  CraftSequence? Sequence = null,
+  System.Func<int, IReadOnlyList<BillNote>>? Describe = null
 );
+
+/// <summary>A phrase a line carries beyond its code and count, formatted when the page is drawn.</summary>
+/// <param name="Key">The lang key of the phrase.</param>
+/// <param name="Figures">The numbers the phrase takes as its first arguments; the line's station name
+/// follows them.</param>
+public sealed record BillNote(string Key, IReadOnlyList<double> Figures);
 
 /// <summary>A reader of one kind of edge.</summary>
 public interface IBillSource
@@ -114,7 +123,17 @@ public interface IBillMelt
 {
   /// <summary>The melt of <paramref name="units"/> of <paramref name="moltenCode"/>, called once
   /// per expansion with every Foundry line's units summed.</summary>
-  BillMeltResult Melt(IWorldAccessor world, string moltenCode, double units);
+  /// <param name="world">The world the bill is read in.</param>
+  /// <param name="moltenCode">The molten code the bill needs.</param>
+  /// <param name="units">The units of every parent's need, summed.</param>
+  /// <param name="pours">The units one craft of each parent edge takes, one entry for each edge that
+  /// names the code; never empty.</param>
+  BillMeltResult Melt(
+    IWorldAccessor world,
+    string moltenCode,
+    double units,
+    IReadOnlyList<double> pours
+  );
 }
 
 /// <summary>One line of an expanded bill.</summary>
@@ -123,11 +142,14 @@ public interface IBillMelt
 /// <param name="Code">The collectible code, or the pattern of an Any line.</param>
 /// <param name="Count">Crafts for Work; items, litres or units for the rest.</param>
 /// <param name="Text">The station of a Work line, the declaring block of a MadeBy line; else empty.</param>
+/// <param name="Notes">The phrases the line reads with, or null for none; a Work line with notes
+/// reads them in place of its count.</param>
 public sealed record BillLine(
   BillDepartment Department,
   BillLineKind Kind,
   string Code,
   double Count,
-  string Text
+  string Text,
+  IReadOnlyList<BillNote>? Notes = null
 );
 #endif
