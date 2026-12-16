@@ -74,6 +74,16 @@ public class ControlOutlineTests
     ]
     """;
 
+  private static readonly string StagedFrameCell = PartCell.Replace(
+    Frame,
+    Frame.Replace("\"z2\": 0.9", "\"z2\": 0.9, \"stage\": 2")
+  );
+
+  private static readonly string StagedPartOffsets = Offsets.Insert(
+    Offsets.LastIndexOf(']'),
+    $$""", { "x": 4, "y": 0, "z": 0, {{PartCell}} }, { "x": 5, "y": 0, "z": 0, {{StagedFrameCell}} }"""
+  );
+
   private static readonly string PartOffsets = Offsets.Insert(
     Offsets.LastIndexOf(']'),
     $$""", { "x": 4, "y": 0, "z": 0, {{PartCell}} }, { "x": 5, "y": 0, "z": 0, {{PartCell}} }"""
@@ -154,6 +164,40 @@ public class ControlOutlineTests
     Assert.Equal(0.5f, box.X1, 4);
     Assert.Equal(1f, box.X2, 4);
     Assert.Equal(0.25f, box.Y2, 4);
+  }
+
+  // Fails when a part's whole outline holds a piece that does not stand yet at the built stage.
+  [Fact]
+  public void A_part_outline_holds_only_the_pieces_standing()
+  {
+    var scene = new Scene(stagedParts: true);
+    var rcc = new ExRightClickConstructable(scene.Principal);
+    scene.Principal.Behaviors.Add(rcc);
+    void Build(int stage) =>
+      ReflectionHelpers.SetField(
+        rcc,
+        "rcc",
+        new ExRightClickConstruction
+        {
+          Stages =
+          [
+            .. Enumerable.Range(0, 4).Select(_ => new ExConstructionStage()),
+          ],
+          CurrentCompletedStage = stage,
+        }
+      );
+
+    Build(1);
+    Cuboidf[] early = ControlBoxes.BoxesOf(
+      scene.Host,
+      scene.Principal,
+      "frame"
+    );
+    Build(2);
+    Cuboidf[] late = ControlBoxes.BoxesOf(scene.Host, scene.Principal, "frame");
+
+    Assert.Single(early);
+    Assert.Equal(2, late.Length);
   }
 
   // Fails when a part's boxes are collected by anything but its id, or only from the hit cell.
@@ -455,7 +499,8 @@ public class ControlOutlineTests
       bool withTable = true,
       bool withParts = false,
       string? lever = null,
-      bool split = false
+      bool split = false,
+      bool stagedParts = false
     )
     {
       Host = TestBlocks.Configure(
@@ -472,6 +517,7 @@ public class ControlOutlineTests
               Offsets.LastIndexOf(']'),
               "," + lever.Trim().TrimStart('[').TrimEnd(']')
             )
+          : stagedParts ? StagedPartOffsets
           : withParts ? PartOffsets
           : split ? Offsets.Insert(Offsets.LastIndexOf(']'), "," + SplitCell)
           : Offsets
@@ -496,7 +542,7 @@ public class ControlOutlineTests
       for (int x = 1; x <= 3; x++)
         Relink(PrincipalPos.AddCopy(x, 0, 0), PrincipalPos);
       Relink(PrincipalPos.AddCopy(0, 1, 0), PrincipalPos);
-      if (withParts)
+      if (withParts || stagedParts)
         for (int x = 4; x <= 5; x++)
           Relink(PrincipalPos.AddCopy(x, 0, 0), PrincipalPos);
       if (split)

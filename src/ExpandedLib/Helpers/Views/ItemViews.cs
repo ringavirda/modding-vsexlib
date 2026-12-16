@@ -15,19 +15,18 @@ namespace ExpandedLib.Helpers;
 /// <summary>Computes the views of an item from its shape: the slot, third-person hand and ground transforms and
 /// the held clips of the kind its drawn box gives it, copied from the vanilla item that kind follows.</summary>
 public static class ItemViews {
-  /// <summary>Computes the views of <paramref name="collectible"/>. The kind is its declared
-  /// <c>attributes.itemViews.kind</c> or the one its drawn box gives; <c>attributes.itemViews.tip</c> names
-  /// the working end of an item as a sign and an axis letter ("+y"); a tipped lump is held at true size, scale 1.0, and a
-  /// tipped item is boxed along its shape's axes. <c>attributes.itemViews.grip</c> names the point of a tipped lump, bar,
-  /// plate or bulk item that the right hand closes on, in voxels; the axis across the working end along which it lies off
-  /// the box centre then points up out of the fist, as the knife's back does. The slot and ground views
-  /// are computed from the box as well. A block takes the game's block rotations with its origins on the drawn box.
-  /// A mod item or block with no <c>attributes.itemViews</c> key that draws a game item's or block's shape takes its shipped views.</summary>
+  /// <summary>Computes the views of <paramref name="collectible"/>: the kind is its declared
+  /// <c>attributes.itemViews.kind</c> or the one its drawn box gives. A block takes the game's block rotations.</summary>
+  /// <remarks><c>attributes.itemViews.tip</c> names the working end of an item as a sign and an axis letter ("+y"); a
+  /// tipped lump is held at true size, scale 1.0, and a tipped item is boxed along its shape's axes.
+  /// <c>attributes.itemViews.grip</c> names the point of a tipped lump, bar, plate or bulk item that the right hand
+  /// closes on, in voxels; the axis across the working end along which it lies off the box centre then points up out
+  /// of the fist, as the knife's back does. A mod item or block with no <c>attributes.itemViews</c> key that draws a
+  /// game item's or block's shape takes its shipped views.</remarks>
   /// <param name="api">The api of the side whose world is loaded.</param>
   /// <param name="collectible">The collectible to compute.</param>
-  /// <returns>The views; null for a collectible that declares kind <c>none</c>, one with no drawn box, an item
-  /// that declares a block kind and a block that declares an item kind. One that declares <c>attributes.itemViews.held</c>
-  /// as <c>hidden</c> gets its kind's slot and ground views, a hand transform of scale 0 and no clips.</returns>
+  /// <returns>The views; null for kind <c>none</c>, no drawn box, or a kind of the other of item and block. A
+  /// <c>held</c> of <c>hidden</c> gives the slot and ground views, a hand scale of 0 and no clips.</returns>
   /// <exception cref="InvalidOperationException">The declared kind is not a kind name in lower case, the declared
   /// <c>held</c> is not <c>hidden</c>, or a workpiece is computed in a world with no vanilla work item.</exception>
   /// <exception cref="ArgumentException">The declared tip is not a sign and one of x, y, z, or the declared
