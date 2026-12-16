@@ -32,4 +32,18 @@ public class SoundLoopPitchTests {
   public void The_pitch_is_held_within_the_range(float speed, float expected) {
     Assert.Equal(expected, ExSoundLoop.PitchForSpeed(speed, 1f, 1f), 4);
   }
+
+  // Fails when the cutoff is read against the reference the wrong way round (the cutoff over 5 kHz) or the value is
+  // not a first-order gain at 5 kHz.
+  [Theory]
+  [InlineData(5000f, 0.7071f)]
+  [InlineData(2500f, 0.4472f)]
+  [InlineData(1500f, 0.2873f)]
+  [InlineData(50000f, 0.9950f)]
+  public void The_low_pass_is_the_gain_at_the_reference_frequency(
+    float cutoffHz,
+    float expected
+  ) {
+    Assert.Equal(expected, ExSoundLoop.LowPassForHz(cutoffHz), 3);
+  }
 }
