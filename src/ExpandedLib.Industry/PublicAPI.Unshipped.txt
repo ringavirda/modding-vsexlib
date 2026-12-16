@@ -1153,3 +1153,5 @@ ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.set -> void
 static ExpandedLib.Industry.Metals.MetalRegistry.ShakeoutAtGateOf(Vintagestory.API.Common.AssetLocation! moltenItem) -> bool
 static ExpandedLib.Industry.Casting.SandStationLogic.FeedFilling(ExpandedLib.Industry.Casting.MoldSpec? spec, int pressed, float amount) -> bool
 static ExpandedLib.Industry.Casting.SandStationLogic.MetalStateKey(float temperature, float meltingPoint, bool hardened, bool shakeoutReady = false) -> string!
+const ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.GlowCapTemperature = 1200f -> float
+static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.IncandescenceColor(float temperature) -> float[]!
