@@ -690,14 +690,18 @@ public abstract class BlockEntityMultiblockStructure
       }
     );
 
-  // A code that matches no block is named by its legend's lang key in this block's domain.
-  private string ResolveBlockName(AssetLocation wantBlockCode) =>
-    LegendBlock(Api.World, wantBlockCode) is { } block
+  // A pattern code is named by its legend's lang key in this block's domain when one exists, else by
+  // the first block it matches, else "unknown".
+  private string ResolveBlockName(AssetLocation wantBlockCode) {
+    if (Api.World.GetBlock(wantBlockCode) is { } exact)
+      return new ItemStack(exact).GetName();
+    string key = LegendLangKey(Block.Code.Domain, wantBlockCode);
+    if (Lang.HasTranslation(key))
+      return Lang.Get(key);
+    return LegendBlock(Api.World, wantBlockCode) is { } block
       ? new ItemStack(block).GetName()
-      : Lang.GetWithFallback(
-        LegendLangKey(Block.Code.Domain, wantBlockCode),
-        "unknown"
-      );
+      : Lang.GetWithFallback(key, "unknown");
+  }
 
   /// <summary>The block a legend code is named after: the block of that exact code, else the first
   /// registered block other than air that a regex code's earliest matching alternative, or a glob
