@@ -148,7 +148,8 @@ internal static class HandbookSections
   }
 
   /// <summary>One row per construction stage after the first, numbered from 1, then a Total row
-  /// summing each material across the stages in first-seen order. A stage that takes neither
+  /// summing each material across the stages in first-seen order. An optional stage reads Optional in place
+  /// of its number and stays out of the total. A stage that takes neither
   /// material nor tool keeps its row, reading none. Null for a block with no stages or whose
   /// stages all take nothing.</summary>
   internal static HandbookSection? BuiltInPlace(
@@ -170,13 +171,21 @@ internal static class HandbookSections
     {
       var parts = new List<HandbookPart>
       {
-        new TextPart(Lang.Get(ExlibLang.HandbookBuiltinplaceStage, i) + ": "),
+        new TextPart(
+          (
+            stages[i].Optional
+              ? Lang.Get(ExlibLang.HandbookBuiltinplaceOptional)
+              : Lang.Get(ExlibLang.HandbookBuiltinplaceStage, i)
+          ) + ": "
+        ),
       };
       var items = new List<HandbookPart>();
       foreach (ExConstructionIngredient ing in stages[i].RequireStacks ?? [])
       {
         (string key, ItemStack[] stacks, string name) = Material(world, ing);
         items.Add(MaterialPart(stacks, ing.Quantity, name));
+        if (stages[i].Optional)
+          continue;
         int at = totals.FindIndex(t => t.Key == key);
         if (at < 0)
           totals.Add((key, stacks, name, ing.Quantity));
