@@ -66,7 +66,10 @@ public class LangParityTests {
   public void A_worldconfig_file_is_held_against_the_english_worldconfig_file() {
     using var files = new PlantedFiles();
     files.Write("plantedparity/lang/en.json", """{ "greeting": "Hello" }""");
-    files.Write("plantedparity/lang/worldconfig-en.json", """{ "seams": "Seams" }""");
+    files.Write(
+      "plantedparity/lang/worldconfig-en.json",
+      """{ "seams": "Seams" }"""
+    );
     files.Write("plantedparity/lang/worldconfig-de.json", "{ }");
 
     Assert.Equal(
