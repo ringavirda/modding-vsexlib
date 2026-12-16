@@ -207,6 +207,7 @@ public sealed class WindowRig : IDisposable {
     var render = Substitute.For<IRenderAPI>();
     render.FrameWidth.Returns(ScreenWidth);
     render.FrameHeight.Returns(ScreenHeight);
+    render.ScissorStack.Returns(new Stack<ElementBounds>());
     WireDraws(render);
     api.Render.Returns(render);
 

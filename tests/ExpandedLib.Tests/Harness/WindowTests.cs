@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Testing;
+using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -377,6 +378,64 @@ public class WindowTests {
     string finding = Assert.Single(WindowLayout.Check(composer));
     Assert.StartsWith("outside ", finding);
     Assert.Contains("up", finding);
+  }
+
+  // Fails when the rig has no scissor stack: an engine hover text reads it on every frame it has a text.
+  [Fact]
+  public void AHoverTextIsDrawnUnderThePointerOnly() {
+    using var rig = new WindowRig();
+    GuiComposer composer = rig
+      .Api.Gui.CreateCompo(
+        "window-hover",
+        ElementBounds.Fixed(100, 100, 320, 120)
+      )
+      .AddHoverText(
+        "Why",
+        CairoFont.WhiteSmallText(),
+        200,
+        ElementBounds.Fixed(10, 10, 100, 30),
+        "tip"
+      )
+      .Compose();
+
+    using WindowFrame away = rig.Render(composer);
+    ElementBounds tip = composer.GetHoverText("tip").Bounds;
+    rig.Api.Input.MouseX.Returns((int)tip.absX + 5);
+    rig.Api.Input.MouseY.Returns((int)tip.absY + 5);
+    using WindowFrame over = rig.Render(composer);
+    Assert.True(over.Draws.Count > away.Draws.Count);
+  }
+
+  // Fails when a hidden button is compared: two buttons that take turns at one place then collide.
+  [Fact]
+  public void GateIgnoresAButtonThatIsNotVisible() {
+    using var rig = new WindowRig();
+    GuiComposer composer = rig
+      .Api.Gui.CreateCompo(
+        "window-hidden-button",
+        ElementBounds.Fixed(100, 100, 320, 120)
+      )
+      .AddSmallButton(
+        "Take",
+        () => true,
+        ElementBounds.Fixed(10, 10, 100, 30),
+        EnumButtonStyle.Normal,
+        "take"
+      )
+      .AddSmallButton(
+        "Release",
+        () => true,
+        ElementBounds.Fixed(10, 10, 100, 30),
+        EnumButtonStyle.Normal,
+        "release"
+      )
+      .Compose();
+
+    Assert.StartsWith("overlap ", Assert.Single(WindowLayout.Check(composer)));
+
+    composer.GetButton("release").Visible = false;
+
+    Assert.Empty(WindowLayout.Check(composer));
   }
 
   // Fails when the overlap test needs only one axis to overlap: boxes side by side then collide.
