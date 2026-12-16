@@ -166,7 +166,11 @@ public static class BillText
   {
     if (
       line.Kind is not (BillLineKind.Work or BillLineKind.MadeBy)
-      || line.Department is BillDepartment.Cupola or BillDepartment.BlastFurnace
+      || line.Department
+        is BillDepartment.Bloomery
+          or BillDepartment.Puddling
+          or BillDepartment.Cupola
+          or BillDepartment.BlastFurnace
     )
       return [];
     (string Pattern, IReadOnlyList<string> Items)[] asked =
@@ -311,6 +315,8 @@ public static class BillText
       BillDepartment.MachineShop => ExlibLang.BillDeptMachineshop,
       BillDepartment.Mill => ExlibLang.BillDeptMill,
       BillDepartment.Smithy => ExlibLang.BillDeptSmithy,
+      BillDepartment.Bloomery => ExlibLang.BillDeptBloomery,
+      BillDepartment.Puddling => ExlibLang.BillDeptPuddling,
       BillDepartment.Foundry => ExlibLang.BillDeptFoundry,
       BillDepartment.Cupola => ExlibLang.BillDeptCupola,
       BillDepartment.BlastFurnace => ExlibLang.BillDeptBlastfurnace,
