@@ -1389,6 +1389,9 @@ static ExpandedLib.ExlibValues.SandShakeoutTemperature.get -> float
 override ExpandedLib.Structures.BlockStructureFiller.GetPlacedBlockName(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> string!
 ExpandedLib.Structures.IMegablockFootprint.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
 virtual ExpandedLib.Structures.BlockFilledMegastructure.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
+ExpandedLib.Structures.IMegablockFootprint.PlacingLift(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! placing) -> int
+virtual ExpandedLib.Structures.BlockFilledMegastructure.PlacingLift(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! placing) -> int
+override ExpandedLib.Structures.BlockFilledMegastructure.TryPlaceBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.ItemStack! itemstack, Vintagestory.API.Common.BlockSelection! blockSel, ref string! failureCode) -> bool
 ExpandedLib.Definitions.MultiblockLayoutBuilder.FreeTurn(char symbol, char about) -> ExpandedLib.Definitions.MultiblockLayoutBuilder!
 ExpandedLib.Structures.BlockEntityMultiblockStructure.MissingCell.TurnedTo.get -> string?
 ExpandedLib.Structures.BlockEntityMultiblockStructure.MissingCell.TurnedTo.init -> void
