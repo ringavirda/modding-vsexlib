@@ -63,7 +63,7 @@ internal static class MoldFeedRun {
   /// <param name="tap">Which of the spec's taps the metal comes in at, from 0; one the spec has not is its first.</param>
   /// <returns>One height per feed in the spec's order, null for a dry one. The feeds on the way to a piece and its gates are
   /// wet once it holds metal, the others in turn from the tap while the first batch fills, a riser once the metal reaches
-  /// its foot. All but the risers stand at one height, at least the highest stream between them, each held to its own top.</returns>
+  /// its foot. All but the risers stand at one height, at least the highest stream between them, each held to its own top; a tap over a sprue does not lift the metal under it.</returns>
   internal static float?[] Levels(
     MoldSpec spec,
     int pressed,
@@ -108,14 +108,17 @@ internal static class MoldFeedRun {
       / (float)(batches[0].Length * spec.UnitsPerPiece);
     wet.UnionWith(rest.Where((_, k) => run * rest.Length >= k + 1));
 
-    float standing = wet.SelectMany(i => feeds[i].Boxes)
-      .Select(StreamLevel)
-      .Append(level)
-      .Max();
+    bool falls = feeds.Any(f => f.Kind == MoldFeedKind.Sprue);
+    float Standing(bool tap) =>
+      wet.Where(i => tap || !falls || feeds[i].Kind != MoldFeedKind.Tap)
+        .SelectMany(i => feeds[i].Boxes)
+        .Select(StreamLevel)
+        .Append(level)
+        .Max();
     for (int i = 0; i < feeds.Count; i++) {
       float top = feeds[i].Boxes.Max(b => b.Y2);
       if (wet.Contains(i))
-        levels[i] = Math.Min(standing, top);
+        levels[i] = Math.Min(Standing(feeds[i].Kind == MoldFeedKind.Tap), top);
       else if (
         feeds[i].Kind == MoldFeedKind.Riser
         && level > feeds[i].Boxes.Min(b => b.Y1)
@@ -125,18 +128,15 @@ internal static class MoldFeedRun {
     return levels;
   }
 
-  /// <summary>The order the metal reaches the feeds from a tap or the sprue, and the feed each is reached from (-1 for the first and for one nothing leads to). Metal does not run on through a gate. A feed nothing leads to comes last; a riser is in neither.</summary>
+  /// <summary>The order the metal reaches the feeds from a tap, or from a sprue where the spec has no tap, and the feed each is reached from (-1 for the first and for one nothing leads to). Metal does not run on through a gate. A feed nothing leads to comes last; a riser is in neither.</summary>
   internal static (int[] Order, int[] From) Run(
     IReadOnlyList<MoldFeed> feeds,
     int tap
   ) {
     int[] from = [.. Enumerable.Repeat(-1, feeds.Count)];
-    int[] inlets =
-    [
-      .. Enumerable
-        .Range(0, feeds.Count)
-        .Where(i => feeds[i].Kind is MoldFeedKind.Tap or MoldFeedKind.Sprue),
-    ];
+    int[] inlets = Of(MoldFeedKind.Tap);
+    if (inlets.Length == 0)
+      inlets = Of(MoldFeedKind.Sprue);
     var order = new List<int>();
     if (inlets.Length > 0)
       order.Add(inlets[tap < inlets.Length ? tap : 0]);
@@ -161,6 +161,9 @@ internal static class MoldFeedRun {
         .ToArray()
     );
     return ([.. order], from);
+
+    int[] Of(MoldFeedKind kind) =>
+      [.. Enumerable.Range(0, feeds.Count).Where(i => feeds[i].Kind == kind)];
   }
 
   // The gates of a piece and every feed the metal passes on its way to them.

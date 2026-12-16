@@ -40,6 +40,7 @@ public class SandStationTests : IDisposable {
     public int Moved;
     public int Pulled;
     public int Pulls;
+    public List<(int Face, int Units)> Fed = [];
     public int Shaken;
     public int Ticks;
 
@@ -58,6 +59,9 @@ public class SandStationTests : IDisposable {
       Pulled += accepted;
       Pulls++;
     }
+
+    protected internal override void OnFaceFed(int face, int units) =>
+      Fed.Add((face, units));
 
     protected internal override void OnShakenOut() => Shaken++;
 
@@ -241,6 +245,30 @@ public class SandStationTests : IDisposable {
 
     Assert.Equal(100, scene.Molten.CellAmount);
     Assert.Equal(120, launder.CellAmount);
+  }
+
+  // Fails when a pull is reported at the first face whatever face it came from, or a carried pour is reported as a
+  // pull (mutant: the face index fixed at 0; OnFaceFed called from the carried pour).
+  [Fact]
+  public void A_pull_is_reported_at_the_face_it_came_from() {
+    var station = new RecordingStation();
+    var scene = SandStationScene.Build(
+      make: () => station,
+      launderFaces: """[{ "turns": 1 }]"""
+    );
+    scene.Interact(scene.PatternStack("row"));
+    scene.Launder(40, 1300f, BlockFacing.WEST);
+
+    scene.Tick();
+    int amount = 20;
+    station.BeginFill(new Vec3d(0.5, 0.5, 0.5));
+    station.ReceiveLiquidMetal(
+      scene.SandStack(SandStationScene.Metal),
+      ref amount,
+      1300f
+    );
+
+    Assert.Equal([(1, 40)], station.Fed);
   }
 
   // Fails when the second face is never drained.

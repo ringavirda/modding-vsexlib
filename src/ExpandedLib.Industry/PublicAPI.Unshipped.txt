@@ -898,9 +898,10 @@ static readonly ExpandedLib.Industry.Helpers.ExParticles.MetalSpark -> int
 static readonly ExpandedLib.Industry.Helpers.ExSounds.MetalBreak -> Vintagestory.API.Common.AssetLocation!
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.CupBox.get -> Vintagestory.API.MathTools.Cuboidf?
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.ExtraCupBoxes.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.RunnerBoxPrefix(int face) -> string?
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.TapPrefix(int face) -> string?
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.IntakeAllowed() -> bool
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnMetalMoved(int units, string! metal, float temperatureC) -> void
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnFaceFed(int face, int units) -> void
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnPulled(int accepted) -> void
 ExpandedLib.Industry.Casting.BlockEntitySandStation.SeatCore() -> bool
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnShakenOut() -> void
@@ -1004,6 +1005,7 @@ virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSurfaces.get -> 
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedMetalCode.get -> string?
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedShown.get -> bool
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedFill.get -> float
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedShapeRef.get -> string?
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSurfacesOf(int face) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedTemperature.get -> float
 const ExpandedLib.Industry.Materials.Roles.KilnFuel = "kilnfuel" -> string!
