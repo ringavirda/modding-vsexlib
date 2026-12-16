@@ -106,7 +106,7 @@ public enum MachineFeed {
 /// </summary>
 /// <param name="Code">Domain-qualified code, e.g. <c>iiex:lathe</c>; one namespace across mods.</param>
 /// <param name="RatedSpeed">Port speed at which each step's power is delivered, rad/s. Above 0.</param>
-/// <param name="StandingNm">Torque the machine costs while engaged, N*m. 0 or more.</param>
+/// <param name="StandingNm">Torque the machine costs on its line while built, engaged or not, N*m. 0 or more.</param>
 /// <param name="Anchors">The mount points, by name.</param>
 /// <param name="Steps">The steps it does, in declaration order.</param>
 /// <param name="Feed">Whether a player must hold the feed control for the cut to run. Defaults to <see cref="MachineFeed.Held"/>.</param>

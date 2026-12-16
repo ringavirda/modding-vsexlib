@@ -238,7 +238,7 @@ public abstract class BlockEntityMachineTool
 
   private void AttachRenderer(ICoreClientAPI capi) {
     DetachRenderer();
-    if (!MachineToolRenderer.TakesRenderer(Kind))
+    if (this.IsOverAir() || !MachineToolRenderer.TakesRenderer(Kind))
       return;
     _pieceRenderer = new MountedPieceRenderer(capi, this);
     capi.Event.RegisterRenderer(_pieceRenderer, EnumRenderStage.Opaque);
@@ -547,7 +547,10 @@ public abstract class BlockEntityMachineTool
   }
 
   /// <inheritdoc/>
-  public float StandingNm => _running ? Kind?.StandingNm ?? 0f : 0f;
+  public float StandingNm => IsBuilt ? Kind?.StandingNm ?? 0f : 0f;
+
+  /// <summary>Whether the machine is complete and so loads its line by its kind's standing torque, engaged or not. True by default; a machine built in stages answers false until its last stage is paid.</summary>
+  protected virtual bool IsBuilt => true;
 
   #endregion
 
