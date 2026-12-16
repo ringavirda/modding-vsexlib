@@ -1085,3 +1085,5 @@ ExpandedLib.Industry.Machining.MachiningCut.Radius.get -> float
 ExpandedLib.Industry.Machining.MachiningCut.Radius.init -> void
 ExpandedLib.Industry.Machining.MachiningCut.To.get -> float
 ExpandedLib.Industry.Machining.MachiningCut.To.init -> void
+static ExpandedLib.Industry.MechanicalPower.MPAnim.FaceSign(Vintagestory.API.MathTools.BlockFacing! face) -> int
+static ExpandedLib.Industry.Helpers.ExSoundLoop.PitchForSpeed(float speed, float nominal, float basePitch) -> float

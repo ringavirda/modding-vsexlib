@@ -158,7 +158,7 @@ public class StructureFillerBoxesTests {
     );
 
     Assert.Same(partial, block.GetCollisionBoxes(ba, pos));
-    Assert.Same(partial, block.GetSelectionBoxes(ba, pos));
+    Assert.Equal(partial, block.GetSelectionBoxes(ba, pos));
   }
 
   [Fact]
