@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System;
 using System.Collections.Generic;
 using Vintagestory.API.Common;
@@ -8,6 +9,7 @@ namespace ExpandedLib.Structures;
 /// <summary>Whether a face of a grid cell is solid for blocks that attach to or rest against it. A
 /// structure filler's static SideSolid is true on every face; this answers from the collision boxes the
 /// cell actually has.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class FillerFaces {
   private const float Tolerance = 1f / 64f;
 
