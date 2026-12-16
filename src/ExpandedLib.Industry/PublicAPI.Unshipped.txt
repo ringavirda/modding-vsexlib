@@ -1290,3 +1290,39 @@ ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SlagAmount.get -> int
 ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SoundAmount.get -> int
 ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SurfaceMetal.get -> string!
 ExpandedLib.Industry.Molten.IChiselableMolten.ChiselOutAll() -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
+const ExpandedLib.Industry.Helpers.ExSoundLoop.StandingShare = 0.02 -> float
+ExpandedLib.Industry.Helpers.ExSoundLoop.Follow(Vintagestory.API.Common.ICoreAPI? api, Vintagestory.API.MathTools.BlockPos! pos, float speed, float nominal) -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.Follow(Vintagestory.API.Common.ICoreAPI? api, Vintagestory.API.MathTools.Vec3d! point, float speed, float nominal) -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.Rank.get -> ExpandedLib.Industry.Helpers.SoundRank?
+ExpandedLib.Industry.Helpers.ExSoundLoop.Rank.init -> void
+static ExpandedLib.Industry.Helpers.ExSoundLoop.VolumeForSpeed(float speed, float nominal) -> float
+ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Belt = 1 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Flywheel = 2 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Gears = 3 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Line = 0 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Machine = 5 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Wheel = 4 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.SoundAsLine(ExpandedLib.Industry.MechanicalPower.MpLineSound! sound, Vintagestory.API.MathTools.EnumAxis axis, byte slot = 0) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.SpeedRadS(byte slot) -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound
+ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.get -> Vintagestory.API.Common.AssetLocation!
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.MpLineSound(Vintagestory.API.Common.AssetLocation! Clip, float Volume, float Range, float NominalRadS, float BasePitch = 1, float LowPass = 1, ExpandedLib.Industry.Helpers.SoundRank Rank = ExpandedLib.Industry.Helpers.SoundRank.Line) -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Rank.get -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Rank.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.init -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.get -> float
+ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.init -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.get -> float
+ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.init -> void
+static ExpandedLib.Industry.Helpers.ExSoundLoop.LowPassForHz(float cutoffHz) -> float
