@@ -79,12 +79,18 @@ public class PipeNetwork : BlockNetwork {
   private float _producedAccum;
   private float _consumedAccum;
 
+  // Litres a producer offered beyond the 1 atm a leaking run holds, blown out of its open ends.
+  private float _ventedThroughAccum;
+
   // Displayed flow rate is smoothed (EMA); a drained run clears to empty only once idle for
   // EmptyClearDelaySeconds.
   private float _smoothedFlow;
   private float _secondsSinceFlow;
   private const float FlowSmoothingAlpha = 0.3f;
   private const float EmptyClearDelaySeconds = 3f;
+
+  // A leaking gas run under this pressure (atm) empties, so its HUD and particles stop.
+  private const float GasLeakFloorAtm = 0.005f;
 
   // In-game day stamp for evaporation; -1 until the first tick, unloaded time is uncharged.
   private double _lastEvapDays = -1;
@@ -147,6 +153,17 @@ public class PipeNetwork : BlockNetwork {
       Math.Min(volume, ceiling - State.Volume),
       callLimit
     );
+
+    if (
+      State.IsLeaking
+      && !bypassLeakCap
+      && maxOutputPressure > 1f
+      && volume > 0f
+    )
+      _ventedThroughAccum += Math.Max(
+        0f,
+        Math.Min(volume, callLimit) - Math.Max(0f, actualVolume)
+      );
 
     if (actualVolume > 0 || State.Volume <= 0) {
       float totalVol = State.Volume + actualVolume;
@@ -503,9 +520,12 @@ public class PipeNetwork : BlockNetwork {
   ) {
     // Folds produce/consume peaks into instant flow and drops the per-tick topology caches; runs
     // ahead of the empty-State bail.
+    float ventedThrough = _ventedThroughAccum;
+    _consumedAccum += ventedThrough;
     float instantFlow = Math.Max(_producedAccum, _consumedAccum);
     _producedAccum = 0f;
     _consumedAccum = 0f;
+    _ventedThroughAccum = 0f;
     _minBurstCache = null;
     _minThroughputCache.Clear();
     _offerCeilingLast = _offerCeilingNow;
@@ -519,7 +539,10 @@ public class PipeNetwork : BlockNetwork {
     // ClearIfEmptyAndIdle is the only pass that clears State; every other pass mutates this
     // instance.
     PipeNetworkState state = State;
-    var pass = new TickPass { Liquid = state.IsLiquid };
+    var pass = new TickPass {
+      Liquid = state.IsLiquid,
+      VentedThrough = ventedThrough,
+    };
 
     RecomputePressureAndFlow(state, pass);
     ComputeLeakFractions(state, pass);
@@ -765,9 +788,20 @@ public class PipeNetwork : BlockNetwork {
         );
         float lost = Math.Min(
           state.Volume,
-          ExlibValues.GasLeakRate * pass.TotalLeaks * pressure * dt
+          Math.Max(
+            0f,
+            ExlibValues.GasLeakRate * pass.TotalLeaks * pressure * dt
+              - pass.VentedThrough
+          )
         );
         state.Volume -= lost;
+        if (
+          PipeNetworkState.ComputeGasPressure(state.Volume, state.MaxVolume)
+          < GasLeakFloorAtm
+        ) {
+          state.Volume = 0f;
+          state.Pressure = 0f;
+        }
         float ambient = ExlibValues.PipeAmbientTemperature;
         if (state.Temperature > ambient)
           state.Temperature = Math.Max(ambient, state.Temperature - 5.0f);
@@ -881,6 +915,7 @@ public class PipeNetwork : BlockNetwork {
     public int Consumers;
     public int TotalLeaks;
     public int VentCount;
+    public float VentedThrough;
     public float GasLeakFrac;
     public float WaterLeakFrac;
 
