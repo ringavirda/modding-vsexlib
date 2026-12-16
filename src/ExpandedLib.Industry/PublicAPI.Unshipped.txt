@@ -1181,7 +1181,9 @@ ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.CollectibleBehaviorGrade(Vi
 ExpandedLib.Industry.Metals.GradeLadder
 ExpandedLib.Industry.Metals.GradeLadder.Code.get -> string!
 ExpandedLib.Industry.Metals.GradeLadder.Code.init -> void
-ExpandedLib.Industry.Metals.GradeLadder.GradeLadder(string! Code, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Metals.GradeStep!>! Steps, System.Collections.Generic.IReadOnlyList<string!>! Members) -> void
+ExpandedLib.Industry.Metals.GradeLadder.Anchor.get -> string?
+ExpandedLib.Industry.Metals.GradeLadder.Anchor.init -> void
+ExpandedLib.Industry.Metals.GradeLadder.GradeLadder(string! Code, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Metals.GradeStep!>! Steps, System.Collections.Generic.IReadOnlyList<string!>! Members, string? Anchor = null) -> void
 ExpandedLib.Industry.Metals.GradeLadder.Members.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Industry.Metals.GradeLadder.Members.init -> void
 ExpandedLib.Industry.Metals.GradeLadder.Step(int grade) -> ExpandedLib.Industry.Metals.GradeStep!
@@ -1202,7 +1204,9 @@ ExpandedLib.Industry.Metals.GradeStep.Durability.get -> float
 ExpandedLib.Industry.Metals.GradeStep.Durability.init -> void
 ExpandedLib.Industry.Metals.GradeStep.Grade.get -> int
 ExpandedLib.Industry.Metals.GradeStep.Grade.init -> void
-ExpandedLib.Industry.Metals.GradeStep.GradeStep(int Grade, string! Name, float Durability, float Speed, float Attack) -> void
+ExpandedLib.Industry.Metals.GradeStep.GradeStep(int Grade, string! Name, float Durability, float Speed, float Attack, float Toward = 0) -> void
+ExpandedLib.Industry.Metals.GradeStep.Toward.get -> float
+ExpandedLib.Industry.Metals.GradeStep.Toward.init -> void
 ExpandedLib.Industry.Metals.GradeStep.Name.get -> string!
 ExpandedLib.Industry.Metals.GradeStep.Name.init -> void
 ExpandedLib.Industry.Metals.GradeStep.Speed.get -> float
