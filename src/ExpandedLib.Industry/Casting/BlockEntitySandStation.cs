@@ -51,6 +51,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   [Persist("cc_feedgap")]
   private float _feedGap;
 
+  // Set by a load that dropped the impression; the server empties the cell's pour once it has an Api.
+  private bool _pourOrphaned;
   private bool _fedThisTick;
   private float? _fillTemperature;
   private int _joinedFaces;
@@ -243,6 +245,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     base.Initialize(api);
     if (Spec != null)
       ApplyToCell();
+    if (api.Side == EnumAppSide.Server)
+      EmptyOrphanedPour();
 
     if (api is ICoreClientAPI capi) {
       RebuildRenderer(capi);
@@ -291,6 +295,15 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   ) {
     base.FromTreeAttributes(tree, worldForResolving);
     _spec = null;
+    if (
+      _patternCode != null
+      && worldForResolving != null
+      && _patternCode.ResolvedCodeOrDropped(
+        worldForResolving,
+        $"{Block?.Code} at {Pos} cc_pattern"
+      ) == null
+    )
+      DropImpression();
     if (Api is ICoreClientAPI capi) {
       MarkDirty(true);
       RebuildRenderer(capi);
@@ -299,6 +312,30 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       else
         RebuildFeedRenderer(capi);
     }
+  }
+
+  // The impression of a pattern that no longer resolves cannot be pressed, poured or shaken out: the station
+  // goes back to rammed sand and the pour in it, with no casting to become, is emptied.
+  private void DropImpression() {
+    _patternCode = null;
+    _pressed = 0;
+    _cores = 0;
+    _coldBatches = 0;
+    _feedGap = 0f;
+    _fillTemperature = null;
+    _sand = SandStationLogic.AfterShakeOut;
+    _pourOrphaned = true;
+    if (Api?.Side == EnumAppSide.Server)
+      EmptyOrphanedPour();
+  }
+
+  private void EmptyOrphanedPour() {
+    if (!_pourOrphaned || Cell is not { } cell)
+      return;
+    _pourOrphaned = false;
+    cell.ClearContents();
+    cell.ClearCapacity();
+    cell.SetExposure(0f, CoolingContact.Sand);
   }
 
   /// <inheritdoc/>
