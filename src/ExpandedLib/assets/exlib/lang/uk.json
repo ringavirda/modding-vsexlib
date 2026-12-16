@@ -194,6 +194,7 @@
   "bill-leftover": "Залишок: {0}",
   "bill-any": "{0}, будь-якого виду",
   "bill-madeby": "Виготовляється: {0}",
+  "bill-hand": "вручну",
   "bill-noroute": "Спосіб виготовлення невідомий.",
   "handbook-drives": "Приводить у рух",
   "handbook-drivenby": "Приводиться від",
