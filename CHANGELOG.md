@@ -9,6 +9,7 @@ see the git history.
 
 ### Added
 
+- **Bloomery and Puddling departments** (ExpandedLib): `BillDepartment.Bloomery` and `BillDepartment.Puddling` sort between Smithy and Foundry, each with a heading of its own, and their lines offer no other maker. `Bill.Forgings(world, code)` lists the smithing recipes that make a code, those of `game:` codes too, which a bill takes from Stores and `Bill.Routes` does not answer for.
 - **Molten step face** (ExpandedLib, ExpandedLib.Industry): `MoltenSurfaceRenderer` draws a vertical face of metal, in its own texture, glow and light, down to a joined molten surface that stands lower at the block's edge, as wide as the channel the two share; `SurfaceRenderer.DrawBeyond` is the hook it draws it from.
 - **`MpRunReading.LoadNm` and `MpRun.DragNm`** (ExpandedLib.Industry): the run's reading holds the torque every node of its group opposes the drive with, at the node's own speed; `DragNm` answers the torque a link at a cell puts on the line that drives it, past its ratio.
 - **Grade ladder anchor** (ExpandedLib.Industry): a `config/gradeladders` file may name an `anchor` metal and give a grade `toward`, 0 to 1. `CollectibleBehaviorGrade` then moves a member's durability, attack power and per-material mining speed that share of the way to its twin's (the code with the ladder's metal replaced by the anchor); a stat whose twin is lower, or a member with no twin, takes the grade's factors. `GradeLadder.Anchor` and `GradeStep.Toward` carry them.
