@@ -379,6 +379,38 @@ public class WindowTests {
     Assert.Contains("up", finding);
   }
 
+  // Fails when a hidden button is compared: two buttons that take turns at one place then collide.
+  [Fact]
+  public void GateIgnoresAButtonThatIsNotVisible() {
+    using var rig = new WindowRig();
+    GuiComposer composer = rig
+      .Api.Gui.CreateCompo(
+        "window-hidden-button",
+        ElementBounds.Fixed(100, 100, 320, 120)
+      )
+      .AddSmallButton(
+        "Take",
+        () => true,
+        ElementBounds.Fixed(10, 10, 100, 30),
+        EnumButtonStyle.Normal,
+        "take"
+      )
+      .AddSmallButton(
+        "Release",
+        () => true,
+        ElementBounds.Fixed(10, 10, 100, 30),
+        EnumButtonStyle.Normal,
+        "release"
+      )
+      .Compose();
+
+    Assert.StartsWith("overlap ", Assert.Single(WindowLayout.Check(composer)));
+
+    composer.GetButton("release").Visible = false;
+
+    Assert.Empty(WindowLayout.Check(composer));
+  }
+
   // Fails when the overlap test needs only one axis to overlap: boxes side by side then collide.
   [Fact]
   public void GateIgnoresSiblingsThatShareOnlyAnAxis() {

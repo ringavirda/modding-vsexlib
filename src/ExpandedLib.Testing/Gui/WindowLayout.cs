@@ -23,7 +23,7 @@ public static class WindowLayout {
   /// elements with the same parent bounds whose rectangles share more than half a pixel in both
   /// axes; <c>outside</c>, an element whose rectangle leaves the dialog's, except horizontal tabs, which the engine draws above it. Content elements are
   /// every element except dialog backgrounds, title bars, insets, clip markers and hover texts, which sit under
-  /// or beside content by design, so passive item slots (<see cref="GuiElementPassiveItemSlot"/>),
+  /// or beside content by design, and buttons that are not visible, so passive item slots (<see cref="GuiElementPassiveItemSlot"/>),
   /// scrollbars and custom elements are compared; hover texts are also skipped by the text rules. Buttons size themselves to their text
   /// and are not measured for fit.</remarks>
   /// <param name="composer">A composed composer made on a <see cref="WindowRig"/>; composed here when
@@ -121,7 +121,8 @@ public static class WindowLayout {
   ];
 
   private static bool IsContent(GuiElement e) =>
-    !Underlays.Contains(e.GetType().Name);
+    !Underlays.Contains(e.GetType().Name)
+    && e is not GuiElementTextButton { Visible: false };
 
   private static string Label((string Key, GuiElement Element) e) =>
     Label(e.Key, (e.Element as GuiElementTextBase)?.Text ?? "");
