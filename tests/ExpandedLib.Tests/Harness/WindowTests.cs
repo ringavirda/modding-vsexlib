@@ -640,6 +640,22 @@ public class WindowTests {
     Assert.Equal("wintest:greeting", Lang.Get("wintest:greeting"));
   }
 
+  // Fails when a key that names its own domain is filed under the file's domain: the text then reads its key.
+  [Fact]
+  public void LoadLangKeepsTheDomainAKeyNames() {
+    string path = Path.Combine(OutDir, "lang-domain-en.json");
+    Directory.CreateDirectory(OutDir);
+    File.WriteAllText(path, "{ \"game:wintest-refusal\": \"No coal\" }");
+    TestLang.Init();
+    string refusal;
+    using (var rig = new WindowRig()) {
+      rig.LoadLang("wintest", path);
+      refusal = Lang.Get("game:wintest-refusal");
+    }
+
+    Assert.Equal("No coal", refusal);
+  }
+
   // Fails when a key with no exact entry skips the wildcard entries: the colored name then reads its key.
   [Fact]
   public void LoadLangResolvesTheLongestWildcardEntry() {
