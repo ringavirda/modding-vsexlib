@@ -453,8 +453,7 @@ public static class Bill
       string child =
         input.Placed
         && heads.Contains(code)
-        && heads.FirstOrDefault(h => Fills(world, h, code, input.Code))
-          is { } filled
+        && heads.FirstOrDefault(h => Fills(world, h, input.Code)) is { } filled
           ? filled
           : Resolve(snapshot, chosen, input.Code);
       if (
@@ -516,15 +515,8 @@ public static class Bill
 
   // Whether the ordered head fills the cell of a structure that names a code or a pattern: the code itself
   // turned any way, or a code the pattern passes.
-  private static bool Fills(
-    IWorldAccessor world,
-    string head,
-    string parent,
-    string cell
-  )
+  private static bool Fills(IWorldAccessor world, string head, string cell)
   {
-    if (head == parent || head == cell)
-      return false;
     if (IsPattern(cell))
       return BillText.Matcher(Placeholder.Replace(cell, "*"))(
         new AssetLocation(head)
