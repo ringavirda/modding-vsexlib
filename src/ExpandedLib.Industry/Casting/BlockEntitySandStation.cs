@@ -884,22 +884,22 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private static readonly ConcurrentDictionary<string, byte> MissingTwins =
     new();
 
-  /// <summary>The filling's top-level element-name prefix of the runner box that the launder face at <paramref name="face"/> (its index in <see cref="LaunderFaces"/>) feeds. The elements are drawn only while a molten cell stands across that face; null, the default, draws the face's box always.</summary>
+  /// <summary>The filling's top-level element-name prefix of the tap that the launder face at <paramref name="face"/> (its index in <see cref="LaunderFaces"/>) feeds. The elements are drawn only while a molten cell stands across that face; null, the default, draws the face's tap always.</summary>
   /// <param name="face">Index in <see cref="LaunderFaces"/>.</param>
-  protected internal virtual string? RunnerBoxPrefix(int face) => null;
+  protected internal virtual string? TapPrefix(int face) => null;
 
-  private string[] UnjoinedRunnerPrefixes() {
+  private string[] UnjoinedTapPrefixes() {
     List<string> prefixes = [];
     for (int i = 0; i < LaunderFaces.Count; i++)
-      if ((_joinedFaces & (1 << i)) == 0 && RunnerBoxPrefix(i) is { } prefix)
+      if ((_joinedFaces & (1 << i)) == 0 && TapPrefix(i) is { } prefix)
         prefixes.Add(prefix);
     return [.. prefixes];
   }
 
-  /// <summary>The surfaces of the feed (launder inlet, cup and runner notch) in the shape's frame, in voxels, <c>Y1</c> the sand floor under the metal and <c>Y2</c> the top of its bed; empty where the station draws none.</summary>
+  /// <summary>The surfaces of the feed in the shape's frame, in voxels, <c>Y1</c> the sand floor under the metal and <c>Y2</c> the top of its bed; empty where the station draws none.</summary>
   protected internal virtual IReadOnlyList<Cuboidf> FeedSurfaces => [];
 
-  /// <summary>The feed surfaces of the runner box the launder face at <paramref name="face"/> feeds, in the order the metal runs over them (launder inlet, cup, runner notch). Drawn only while that box is; <see cref="FeedSurfaces"/> as face 0 by default.</summary>
+  /// <summary>The feed surfaces of the tap the launder face at <paramref name="face"/> feeds, in the order the metal runs over them. Drawn only while that tap is; <see cref="FeedSurfaces"/> as face 0 by default.</summary>
   /// <param name="face">Index in <see cref="LaunderFaces"/>.</param>
   protected internal virtual IReadOnlyList<Cuboidf> FeedSurfacesOf(int face) =>
     face == 0 ? FeedSurfaces : [];
@@ -945,8 +945,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     ];
   }
 
-  private bool RunnerBoxDrawn(int face) =>
-    RunnerBoxPrefix(face) is null || (_joinedFaces & (1 << face)) != 0;
+  private bool TapDrawn(int face) =>
+    TapPrefix(face) is null || (_joinedFaces & (1 << face)) != 0;
 
   /// <summary>Adds the meshes a station draws over its filling; none by default.</summary>
   protected internal virtual void AddOverlay(
@@ -1033,30 +1033,18 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     UpdateFeedRenderer();
   }
 
-  // Index of a cut that is the pouring box over a closed pour with no tap, which is none of the spec's feeds.
-  private const int PouringBox = -1;
-
   private void BuildCutRenderers(ICoreClientAPI capi, MoldSpec spec) {
-    void Add(int feed, Cuboidf box) {
-      MoltenSurfaceRenderer renderer = BuildFeedRenderer(
-        capi,
-        Pos,
-        RotationY,
-        [box]
-      );
-      capi.Event.RegisterRenderer(renderer, EnumRenderStage.Opaque);
-      _cutRenderers.Add((feed, box, renderer));
-    }
-
-    if (
-      spec.Mould == MouldKind.Closed
-      && spec.Feeds.All(f => f.Kind != MoldFeedKind.Tap)
-    )
-      foreach (Cuboidf box in FeedSurfacesOf(0))
-        Add(PouringBox, box);
     for (int i = 0; i < spec.Feeds.Count; i++)
-      foreach (Cuboidf box in spec.Feeds[i].Boxes)
-        Add(i, box);
+      foreach (Cuboidf box in spec.Feeds[i].Boxes) {
+        MoltenSurfaceRenderer renderer = BuildFeedRenderer(
+          capi,
+          Pos,
+          RotationY,
+          [box]
+        );
+        capi.Event.RegisterRenderer(renderer, EnumRenderStage.Opaque);
+        _cutRenderers.Add((i, box, renderer));
+      }
   }
 
   // The first launder face with a canal across it, or the first face for a carried pour.
@@ -1074,21 +1062,13 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     foreach (
       (int feed, Cuboidf box, MoltenSurfaceRenderer surface) in _cutRenderers
     ) {
-      float? level =
-        feed != PouringBox ? levels[feed]
-        : amount > 0 ? MoldFeedRun.StreamLevel(box)
-        : null;
+      float? level = levels[feed];
       if (parted is { } cut)
         level = box.Y1 < cut && level is { } high ? Math.Min(high, cut) : null;
       else if (
         closed
-        && feed != PouringBox
         && spec.Feeds[feed].Kind
-          is not (
-            MoldFeedKind.Tap
-            or MoldFeedKind.Sprue
-            or MoldFeedKind.Riser
-          )
+          is not (MoldFeedKind.Tap or MoldFeedKind.Sprue or MoldFeedKind.Riser)
       )
         level = null;
       ShowFeed(
@@ -1127,11 +1107,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
 
   private ItemStack? CellMetal() => MetalStack(Cell?.CellMetalType);
 
-  /// <summary>Whether the pour's metal surface is drawn; while the pour fills the pressed pieces by default, and not once they are full. When it is not, a runner box draws the metal standing in the molten cell across its launder face, at that cell's temperature.</summary>
+  /// <summary>Whether the pour's metal surface is drawn; while the pour fills the pressed pieces by default, and not once they are full. When it is not, a tap draws the metal standing in the molten cell across its launder face, at that cell's temperature.</summary>
   protected internal virtual bool FeedShown =>
     SandStationLogic.FeedFilling(Spec, Pressed, Cell?.CellAmount ?? 0);
 
-  /// <summary>How far the metal has run along each runner box's feed surfaces, 0 to 1: the surfaces fill one after another in <see cref="FeedSurfacesOf"/> order. 1 while <see cref="FeedShown"/> and 0 otherwise by default.</summary>
+  /// <summary>How far the metal has run along each tap's feed surfaces, 0 to 1: the surfaces fill one after another in <see cref="FeedSurfacesOf"/> order. 1 while <see cref="FeedShown"/> and 0 otherwise by default.</summary>
   protected internal virtual float FeedFill => FeedShown ? 1f : 0f;
 
   /// <summary>Item code of the metal the feed surface draws; the cell's metal by default, null or empty draws none.</summary>
@@ -1155,7 +1135,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       var surfaces = _feedRenderers.Where(f => f.Face == face).ToList();
       IMoltenCell? standing = pouring ? null : StandingAcross(face);
       float faceFill =
-        !RunnerBoxDrawn(face) ? 0f
+        !TapDrawn(face) ? 0f
         : standing != null ? 1f
         : pouredFill;
       ItemStack? metal =
@@ -1260,7 +1240,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
           Block,
           SandStationLogic.FillingMeshKey(shapeRef, Pressed, CoredLimit)
             + "|"
-            + string.Join(",", UnjoinedRunnerPrefixes()),
+            + string.Join(",", UnjoinedTapPrefixes()),
           () => BuildFillingMesh(capi, tesselator, shapeRef)
         )
           is { } mesh
@@ -1297,7 +1277,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     Shape drawn =
       prune?.Invoke(shape)
       ?? SandStationLogic.PrunedToPressed(shape, Pressed, CoredLimit);
-    string[] unjoined = UnjoinedRunnerPrefixes();
+    string[] unjoined = UnjoinedTapPrefixes();
     if (unjoined.Length > 0)
       drawn = ExShapeElements.Without(
         drawn,

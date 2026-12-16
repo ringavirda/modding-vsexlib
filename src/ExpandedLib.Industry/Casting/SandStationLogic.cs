@@ -304,14 +304,14 @@ public static class SandStationLogic {
     bool solidified
   ) => hasImpression && !cavityFull && !solidified;
 
-  /// <summary>Whether metal stands in the runner box: the station holds more than the pressed pieces take, so the pour's head is filled.</summary>
+  /// <summary>Whether the pour's head stands in the feed: the station holds more than the pressed pieces take, so the pour's head is filled.</summary>
   /// <param name="spec">The impressed pattern's spec; null when none.</param>
   /// <param name="pressed">Pieces bedded.</param>
   /// <param name="amount">Units of metal in the cavity.</param>
   public static bool HeadStands(MoldSpec? spec, int pressed, float amount) =>
     spec is { Share: > 0 } && amount > pressed * spec.UnitsPerPiece;
 
-  /// <summary>Whether the pour is still filling the pressed pieces, so the feed's metal surface is drawn: metal in the cavity, but not yet a full piece for every bedded one. False once the pieces are full, the head standing in the runner box included.</summary>
+  /// <summary>Whether the pour is still filling the pressed pieces, so the feed's metal surface is drawn: metal in the cavity, but not yet a full piece for every bedded one. False once the pieces are full, the head standing in the feed included.</summary>
   /// <param name="spec">The impressed pattern's spec; null when none.</param>
   /// <param name="pressed">Pieces bedded.</param>
   /// <param name="amount">Units of metal in the cavity.</param>

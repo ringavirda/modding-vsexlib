@@ -62,9 +62,6 @@ public class SandStationFeedTests : IDisposable {
     public float? Parted;
 
     protected internal override float? PartedAt => Parted;
-
-    protected internal override IReadOnlyList<Cuboidf> FeedSurfaces =>
-      [new Cuboidf(5f, 9f, 8f, 19f, 10f, 15f)];
   }
 
   private static ItemStack Pattern(
@@ -397,14 +394,13 @@ public class SandStationFeedTests : IDisposable {
     return (new View(scene), (ClosedStation)scene.Entity);
   }
 
-  // Fails when a closed pour draws the gate under its cope, leaves out its pouring box or sprue, fills a riser before the
-  // metal reaches its foot, or leaves the head out of them.
+  // Fails when a closed pour draws the gate under its cope, leaves out its sprue, fills a riser before the metal
+  // reaches its foot, or leaves the head out of them.
   [Fact]
-  public void A_closed_pour_draws_metal_in_the_box_the_sprue_and_the_risers() {
+  public void A_closed_pour_draws_metal_in_the_sprue_and_the_risers() {
     var (view, _) = Closed();
     view.Scene.Pour(50, 1300f);
     view.Sync();
-    Assert.True(view.Wet(-1));
     Assert.True(view.Wet(0));
     Assert.False(view.Wet(1));
     Assert.False(view.Wet(2));
@@ -421,14 +417,12 @@ public class SandStationFeedTests : IDisposable {
     Assert.False(view.Wet(1));
   }
 
-  // Fails when a closed pour with a tap draws its pouring box over it, hides the tap under the cope, or keeps the tap's
-  // metal over a thrown-back cope.
+  // Fails when a closed pour with a tap hides the tap under the cope, or keeps the tap's metal over a thrown-back cope.
   [Fact]
-  public void A_closed_pour_with_a_tap_draws_the_tap_in_place_of_the_box() {
+  public void A_closed_pour_draws_its_tap_and_cuts_it_at_the_parting() {
     var (view, station) = Closed(ClosedTapFeeds);
     view.Scene.Pour(50, 1300f);
     view.Sync();
-    Assert.DoesNotContain(view.Feeds, f => f.Feed == -1);
     MoltenSurfaceRenderer[] tap =
     [
       .. view.Feeds.Where(f => f.Feed == 2).Select(f => f.Surface),
@@ -447,7 +441,7 @@ public class SandStationFeedTests : IDisposable {
     Assert.Equal(4f, view.Height(0), 0.02f);
   }
 
-  // Fails when metal hangs in the air over a thrown-back cope: the box, the riser and the piece above the parting.
+  // Fails when metal hangs in the air over a thrown-back cope: the riser and the piece above the parting.
   [Fact]
   public void A_parted_mould_draws_its_metal_cut_off_at_the_parting() {
     var (view, station) = Closed();
@@ -455,7 +449,6 @@ public class SandStationFeedTests : IDisposable {
     station.Parted = 5f;
     view.Sync();
 
-    Assert.False(view.Wet(-1));
     Assert.False(view.Wet(2));
     Assert.Equal(5f, view.Height(0), 0.02f);
     Assert.Equal(3f, view.Height(1), 0.02f);

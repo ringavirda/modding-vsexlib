@@ -26,9 +26,9 @@ public class SandStationDrawTests : IDisposable {
       [new Cuboidf(6f, 2f, 0f, 10f, 4f, 3f)];
   }
 
-  private sealed class TwinRunnerStation : BlockEntitySandStation {
-    protected internal override string? RunnerBoxPrefix(int face) =>
-      face == 1 ? "Box2" : null;
+  private sealed class TwinTapStation : BlockEntitySandStation {
+    protected internal override string? TapPrefix(int face) =>
+      face == 1 ? "Tap2" : null;
   }
 
   private sealed class RunStation : BlockEntitySandStation {
@@ -45,8 +45,8 @@ public class SandStationDrawTests : IDisposable {
       int face
     ) => Row(face * 4f);
 
-    protected internal override string? RunnerBoxPrefix(int face) =>
-      face == 1 ? "Box2" : null;
+    protected internal override string? TapPrefix(int face) =>
+      face == 1 ? "Tap2" : null;
 
     protected internal override float FeedFill => Fill;
 
@@ -163,16 +163,16 @@ public class SandStationDrawTests : IDisposable {
     Assert.NotSame(one, two);
   }
 
-  // Fails when the second runner box is drawn with no molten cell across its launder face, or left out with one.
+  // Fails when the second tap is drawn with no molten cell across its launder face, or left out with one.
   [Fact]
-  public void The_second_runner_box_is_drawn_only_across_a_molten_cell() {
+  public void The_second_tap_is_drawn_only_across_a_molten_cell() {
     var scene = SandStationScene.Build(
-      make: () => new TwinRunnerStation(),
+      make: () => new TwinTapStation(),
       launderFaces: """[{ "z": -4, "turns": 2 }]"""
     );
     Assert.True(scene.Interact(scene.PatternStack("plate", 100)));
     var client = new Client(scene);
-    MeshData alone = client.Seed(scene.Entity, "test:casting/plate", 1, "Box2");
+    MeshData alone = client.Seed(scene.Entity, "test:casting/plate", 1, "Tap2");
     MeshData joined = client.Seed(scene.Entity, "test:casting/plate", 1);
     var added = new List<MeshData>();
 
@@ -346,9 +346,9 @@ public class SandStationDrawTests : IDisposable {
         .Select(r => r.FillRatio),
     ];
 
-  // Fails when a runner box's feed surfaces are drawn while its box is not: the unjoined face keeps its metal.
+  // Fails when a tap's feed surfaces are drawn while the tap is not: the unjoined face keeps its metal.
   [Fact]
-  public void A_feed_face_is_drawn_only_with_its_runner_box() {
+  public void A_feed_face_is_drawn_only_with_its_tap() {
     var station = RunScene(out var scene, out var client);
     station.Fill = 1f;
 
@@ -479,10 +479,10 @@ public class SandStationDrawTests : IDisposable {
     );
   }
 
-  // Fails when the runner box draws nothing of the metal standing in the canal across its face: the inlet stays dark
+  // Fails when the tap draws nothing of the metal standing in the canal across its face: the inlet stays dark
   // beside a lit canal, or keeps drawing once the canal has drained.
   [Fact]
-  public void The_runner_box_shows_the_canals_standing_metal_while_it_holds_metal() {
+  public void The_tap_shows_the_canals_standing_metal_while_it_holds_metal() {
     var (scene, _, feed) = Standing(out SandStationScene.LaunderCell canal);
 
     Assert.Equal(1f, feed.FillRatio);

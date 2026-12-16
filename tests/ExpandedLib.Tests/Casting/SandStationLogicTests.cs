@@ -591,7 +591,7 @@ public class SandStationLogicTests {
   [InlineData(80, 2, 10, true)]
   [InlineData(80, 2, 0, false)]
   [InlineData(40, 2, 10, false)]
-  public void The_head_stands_in_the_runner_box_once_the_pieces_are_full(
+  public void The_head_stands_in_the_feed_once_the_pieces_are_full(
     int amount,
     int pressed,
     int share,
