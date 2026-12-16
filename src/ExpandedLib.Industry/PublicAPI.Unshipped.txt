@@ -1326,3 +1326,23 @@ ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.init -> void
 ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.get -> float
 ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.init -> void
 static ExpandedLib.Industry.Helpers.ExSoundLoop.LowPassForHz(float cutoffHz) -> float
+ExpandedLib.Industry.Casting.MoldFeed
+ExpandedLib.Industry.Casting.MoldFeed.Boxes.get -> Vintagestory.API.MathTools.Cuboidf![]!
+ExpandedLib.Industry.Casting.MoldFeed.Boxes.init -> void
+ExpandedLib.Industry.Casting.MoldFeed.Into.get -> int
+ExpandedLib.Industry.Casting.MoldFeed.Into.init -> void
+ExpandedLib.Industry.Casting.MoldFeed.Kind.get -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeed.Kind.init -> void
+ExpandedLib.Industry.Casting.MoldFeed.MoldFeed(ExpandedLib.Industry.Casting.MoldFeedKind Kind, Vintagestory.API.MathTools.Cuboidf![]! Boxes, int Into = 0) -> void
+ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Gate = 2 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Riser = 4 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Runner = 1 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Sprue = 3 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Tap = 0 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldSpec.Feeds.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>!
+ExpandedLib.Industry.Casting.MoldSpec.Feeds.init -> void
+ExpandedLib.Industry.Casting.MoldSpec.ForSide(ExpandedLib.Industry.Casting.FeedSide side) -> ExpandedLib.Industry.Casting.MoldSpec!
+ExpandedLib.Industry.Casting.MoldSpec.Right.get -> ExpandedLib.Industry.Casting.MoldSpec?
+ExpandedLib.Industry.Casting.MoldSpec.Right.init -> void
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.PartedAt.get -> float?
