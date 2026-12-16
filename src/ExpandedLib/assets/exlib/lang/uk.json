@@ -345,6 +345,8 @@
   "processtext-action-more": "І ще {0}: див. довідник",
   "processtext-list-and": "{0} і {1}",
   "processtext-list-more": "{0}, {1} і ще {2}",
+  "processtext-list-three": "{0}, {1} і {2}",
+  "processtext-list-more-three": "{0}, {1}, {2} і ще {3}",
   "processtext-times": "{0} x {1}",
   "processtext-action-built": "Входить до",
   "processtext-action-diagram": "У сітці",

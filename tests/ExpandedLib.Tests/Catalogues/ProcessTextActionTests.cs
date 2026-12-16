@@ -100,6 +100,52 @@ public sealed class ProcessTextActionTests {
     );
   }
 
+  // Fails when the builds line names two outputs and counts the rest from the third, or names three outputs as "and 1
+  // more" (mutant: NamedBuilds read as 2).
+  [Fact]
+  public void The_builds_line_names_three_and_counts_the_rest() {
+    const string Built = "exlib:processtext-action-built";
+
+    Assert.Equal(
+      ["Built into: engine lathe, drilling machine and through-wall box"],
+      Lines([
+        Edge("t:lathe", Built),
+        Edge("t:press", Built),
+        Edge("t:wall", Built),
+      ])
+    );
+    Assert.Equal(
+      [
+        "Built into: engine lathe, drilling machine, through-wall box and 1 more",
+      ],
+      Lines([
+        Edge("t:lathe", Built),
+        Edge("t:press", Built),
+        Edge("t:wall", Built),
+        Edge("t:bend", Built),
+      ])
+    );
+  }
+
+  // Fails when a diagram's list prints the count of the grid recipe's yield before a name (mutant: the count kept for
+  // the diagram action in ProcessText.OutputText).
+  [Fact]
+  public void A_diagram_line_names_its_parts_without_counts() {
+    const string Grid = "exlib:processtext-action-diagram";
+
+    Assert.Equal(
+      ["In the grid: lathe saddle pattern, lathe poppet pattern and 1 more"],
+      Lines(
+        [
+          Edge("t:saddle", Grid, count: 3, fullName: true, input: "t:diagram"),
+          Edge("t:poppet", Grid, count: 2, fullName: true, input: "t:diagram"),
+          Edge("t:chuck", Grid, count: 4, fullName: true, input: "t:diagram"),
+        ],
+        stackCode: "t:diagram"
+      )
+    );
+  }
+
   // Fails when outputs are counted by code: two codes that print the same name show twice.
   [Fact]
   public void Outputs_that_print_one_name_count_once() =>

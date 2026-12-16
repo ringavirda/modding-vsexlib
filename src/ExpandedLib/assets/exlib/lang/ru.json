@@ -345,6 +345,8 @@
   "processtext-action-more": "И еще {0}: см. справочник",
   "processtext-list-and": "{0} и {1}",
   "processtext-list-more": "{0}, {1} и еще {2}",
+  "processtext-list-three": "{0}, {1} и {2}",
+  "processtext-list-more-three": "{0}, {1}, {2} и еще {3}",
   "processtext-times": "{0} x {1}",
   "processtext-action-built": "Входит в",
   "processtext-action-diagram": "В сетке",
