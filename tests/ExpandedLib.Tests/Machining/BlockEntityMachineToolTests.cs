@@ -1379,6 +1379,45 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Equal(2f, box.X2 - box.X1, 3);
   }
 
+  // Fails when the mount's rotation is left out of the hull.
+  [Fact]
+  public void The_box_turns_with_the_mount_rotation() {
+    Host host = Chuck();
+    host.KindIs = Chucked with {
+      Mounts = [new("test:blank", "centres") { Rotation = new Vector3(90f, 0f, 0f) }],
+    };
+
+    Cuboidf box = Assert.Single(host.ControlBoxesOf("chuck"));
+
+    Assert.Equal(2f, box.Y2 - box.Y1, 3);
+    Assert.Equal(4f, box.X2 - box.X1, 3);
+    Assert.Equal(2f, box.Z2 - box.Z1, 3);
+  }
+
+  // Fails when the cache is keyed without the mount's rotation: a rotated mount keeps the unturned box.
+  [Fact]
+  public void The_box_cache_tells_mount_rotations_apart() {
+    Host host = Chuck();
+    MachineAnchor seat = Centres with { Origin = new Vector3(9f, 9f, 9f) };
+    host.KindIs = Chucked with {
+      Anchors = [seat],
+      Mounts = [new("test:blank", "centres")],
+    };
+    Cuboidf flat = Assert.Single(host.ControlBoxesOf("chuck"));
+    host.KindIs = Chucked with {
+      Anchors = [seat],
+      Mounts =
+      [
+        new("test:blank", "centres") { Rotation = new Vector3(0f, 0f, 90f) },
+      ],
+    };
+
+    Cuboidf turned = Assert.Single(host.ControlBoxesOf("chuck"));
+
+    Assert.Equal(2f, flat.Y2 - flat.Y1, 3);
+    Assert.Equal(4f, turned.Y2 - turned.Y1, 3);
+  }
+
   // Fails when the cache is keyed by the anchor alone: the turned piece keeps the blank's box.
   [Fact]
   public void The_box_follows_the_turned_piece() {
