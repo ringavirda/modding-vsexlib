@@ -55,9 +55,11 @@ public class BillReaderTests : IDisposable
       Code = item.Code,
       Quantity = quantity,
       IsTool = tool,
+      Consume = !tool,
       ResolvedItemStack = new ItemStack(item, quantity),
     };
 
+  /// <summary>The recipe as a client has it.</summary>
   private GridRecipe Recipe(
     CollectibleObject product,
     int count,
@@ -65,20 +67,24 @@ public class BillReaderTests : IDisposable
     JObject? attributes = null,
     params CraftingRecipeIngredient[] ingredients
   ) =>
-    new()
-    {
-      Name = new AssetLocation(name),
-      Width = 3,
-      Height = 1,
-      Output = new CraftingRecipeIngredient
+    _world.Received(
+      new GridRecipe
       {
-        Type = product is Block ? EnumItemClass.Block : EnumItemClass.Item,
-        Code = product.Code,
-        ResolvedItemStack = new ItemStack(product, count),
-      },
-      ResolvedIngredients = ingredients,
-      Attributes = new JsonObject(attributes ?? []),
-    };
+        Name = new AssetLocation(name),
+        Width = ingredients.Length,
+        Height = 1,
+        Output = new CraftingRecipeIngredient
+        {
+          Type = product is Block ? EnumItemClass.Block : EnumItemClass.Item,
+          Code = product.Code,
+          ResolvedItemStack = new ItemStack(product, count),
+        },
+        Ingredients = [],
+        IngredientPattern = "",
+        ResolvedIngredients = ingredients,
+        Attributes = new JsonObject(attributes ?? []),
+      }
+    );
 
   private IReadOnlyList<BillLine> Bill(string code, int count) =>
     ExpandedLib.Bills.Bill.Expand(_world.World, code, count);
@@ -89,7 +95,8 @@ public class BillReaderTests : IDisposable
     string code
   ) => Assert.Single(bill, l => l.Kind == kind && l.Code == code);
 
-  // Fails when the grid reader reads every quantity as 1: the iron reads 2, not 6.
+  // Fails when the grid reader reads every quantity as 1: the iron reads 2, not 6. Fails too when
+  // a client's tool, Consume false and no IsTool, reads as used up.
   [Fact]
   public void A_grid_recipe_sums_its_cells_and_keeps_its_tool()
   {
@@ -238,9 +245,14 @@ public class BillReaderTests : IDisposable
     Assert.Equal(1, One(bill, BillLineKind.Kept, "game:tongs-*").Count);
   }
 
-  private Block Built(string code, JObject stages, JObject? attributes = null)
+  private Block Built(
+    string code,
+    JObject stages,
+    JObject? attributes = null,
+    params (string Key, string Value)[] variants
+  )
   {
-    Block block = TestBlocks.Configure(new Block(), code, _blockId++);
+    Block block = TestBlocks.Configure(new Block(), code, _blockId++, variants);
     block.BlockEntityBehaviors =
     [
       new BlockEntityBehaviorType
@@ -299,6 +311,61 @@ public class BillReaderTests : IDisposable
     Assert.Equal(9, One(bill, BillLineKind.Store, Iron).Count);
     Assert.Equal(2, One(bill, BillLineKind.Any, "game:plate-*").Count);
     Assert.Equal(1, One(bill, BillLineKind.Kept, "hammer").Count);
+  }
+
+  // Fails when a stage-built block turned east leaves its frame off because the recipe crafts the north one: iron reads 2 + 4.
+  [Theory]
+  [InlineData("n")]
+  [InlineData("e")]
+  public void A_turned_stage_built_block_takes_the_frame_of_the_north_recipe(
+    string side
+  )
+  {
+    Item iron = Item(Iron);
+    Block north = Built(
+      "t:press-n",
+      new JObject { ["stages"] = new JArray(Stage((Iron, 4))) },
+      null,
+      ("side", "n")
+    );
+    Built(
+      "t:press-e",
+      new JObject { ["stages"] = new JArray(Stage((Iron, 4))) },
+      null,
+      ("side", "e")
+    );
+    _world.World.GridRecipes.Add(
+      Recipe(north, 1, "t:press-n", null, Ingredient(iron, 2))
+    );
+
+    Assert.Equal(
+      6,
+      One(Bill($"t:press-{side}", 1), BillLineKind.Store, Iron).Count
+    );
+  }
+
+  // Fails when a frame made alike of either of two bricks asks for the one of its first recipe.
+  [Fact]
+  public void A_frame_made_alike_of_several_bricks_takes_any_of_them()
+  {
+    Block press = Built(
+      "t:press",
+      new JObject { ["stages"] = new JArray(Stage((Iron, 4))) }
+    );
+    Item(Iron);
+    foreach (string brick in new[] { "game:brick-red", "game:brick-tan" })
+      _world.World.GridRecipes.Add(
+        Recipe(press, 1, brick, null, Ingredient(Item(brick), 6))
+      );
+
+    Assert.Equal(
+      6,
+      One(
+        Bill("t:press", 1),
+        BillLineKind.Any,
+        "@(game:brick-red|game:brick-tan)"
+      ).Count
+    );
   }
 
   // Fails when a cell's block is counted once instead of for each offset, or the air is listed.
@@ -436,28 +503,26 @@ public class BillReaderTests : IDisposable
     Assert.NotNull(stick);
   }
 
-  // Fails when a product worked on a registered block reads made at that block: its line has no station.
+  // Fails when a product worked on a registered block stays in stores: the brick and its hoop are missed.
   [Fact]
-  public void A_declared_product_worked_on_a_registered_block_reads_no_station()
+  public void A_lone_product_worked_on_a_registered_block_takes_the_block_and_the_fitting()
   {
-    Item brick = Item("t:brick");
-    Item hooped = Item("t:hooped");
-    Item hoop = Item("t:hoop");
-    BillSources.RegisterWorkedBlock("t:brick");
-    ExlibChecks.Produces(
-      "t",
-      "t:hooped",
-      "a hoop on a brick",
-      "t:brick",
-      "t:hoop"
+    Brick("game:course-red", "game:brick-red", 4);
+    Fitted("t:hooped-red-n", "game:course-red", "t:hoop");
+
+    IReadOnlyList<BillLine> bill = Bill("t:hooped-red-n", 3);
+
+    Assert.Equal(
+      (BillDepartment.Erecting, ""),
+      (
+        One(bill, BillLineKind.Work, "t:hooped-red-n").Department,
+        One(bill, BillLineKind.Work, "t:hooped-red-n").Text
+      )
     );
-
-    BillLine line = One(Bill("t:hooped", 3), BillLineKind.MadeBy, "t:hooped");
-
-    Assert.Equal(("", 3d), (line.Text, line.Count));
-    Assert.NotNull(brick);
-    Assert.NotNull(hooped);
-    Assert.NotNull(hoop);
+    Assert.Equal(1, One(bill, BillLineKind.Work, "game:course-red").Count);
+    Assert.Equal(1, One(bill, BillLineKind.Leftover, "game:course-red").Count);
+    Assert.Equal(8, One(bill, BillLineKind.Store, "game:brick-red").Count);
+    Assert.Equal(3, One(bill, BillLineKind.NoRoute, "t:hoop").Count);
   }
 
   // Fails when a declared product with no block reads as no route: the text of its source is the
@@ -521,30 +586,160 @@ public class BillReaderTests : IDisposable
     Assert.DoesNotContain(bill, l => l.Code == "exlib:structurefiller");
   }
 
-  // Fails when two structures naming each other both count the part above the hearth's origin:
-  // the hearth then reads its top and the bill of the hearth meets a cycle.
-  [Fact]
-  public void Two_structures_naming_each_other_count_the_shared_part_once()
+  private Block Brick(string code, string brick, int yield)
   {
-    Built(
-      "t:hearth",
-      new JObject(),
-      Structure([("t:top", 1), ("game:brick-fire", 2)], (1, 1), (2, 0), (2, 0))
+    Block block = TestBlocks.Configure(new Block(), code, _blockId++);
+    _world.Register(block);
+    Item item = Item(brick);
+    Item mortar =
+      _world.World.GetItem(new AssetLocation("game:mortar"))
+      ?? Item("game:mortar");
+    _world.World.GridRecipes.Add(
+      Recipe(
+        block,
+        yield,
+        code,
+        null,
+        Ingredient(item, 8),
+        Ingredient(mortar, 1)
+      )
     );
-    Built(
-      "t:top",
-      new JObject(),
-      Structure([("t:hearth", 1), ("game:brick-fire", 2)], (1, 0), (2, 1))
+    return block;
+  }
+
+  private void Fitted(string code, string on, string fitting)
+  {
+    _world.Register(TestBlocks.Configure(new Block(), code, _blockId++));
+    if (_world.World.GetItem(new AssetLocation(fitting)) == null)
+      Item(fitting);
+    BillSources.RegisterWorkedBlock(on);
+    ExlibChecks.Produces("t", code, "a fitting on a brick", on, fitting);
+  }
+
+  // A hearth of one cell with the top two levels up, seen from the hearth in both, and what lies between.
+  private void Furnace(string cell, params (int Number, int Y)[] cells)
+  {
+    JObject drawing = Structure(
+      [
+        ("t:hearth-n", 1),
+        (cell, 2),
+        ("t:top-n", 3),
+        ("exlib:structurefiller", 4),
+      ],
+      [(1, 0), .. cells]
+    );
+    foreach (string side in new[] { "n", "e" })
+    {
+      Built($"t:hearth-{side}", new JObject(), drawing, ("side", side));
+      Built(
+        $"t:top-{side}",
+        new JObject { ["stages"] = new JArray(Stage((Iron, 5))) },
+        drawing,
+        ("side", side)
+      );
+    }
+    Item(Iron);
+  }
+
+  // Fails when the hearth leaves its top out, the top takes the hearth or the cells in, or a turned
+  // hearth takes the north one for a part.
+  [Theory]
+  [InlineData("n")]
+  [InlineData("e")]
+  public void A_structure_belongs_to_the_block_at_its_origin(string side)
+  {
+    Furnace("game:stone", (2, 0), (2, 0), (3, 1));
+
+    IReadOnlyList<BillLine> hearth = Bill($"t:hearth-{side}", 1);
+    IReadOnlyList<BillLine> top = Bill($"t:top-{side}", 1);
+
+    Assert.Equal(
+      [$"t:hearth-{side}", "t:top-n"],
+      hearth.Where(l => l.Kind == BillLineKind.Work).Select(l => l.Code)
+    );
+    Assert.Equal(1, One(hearth, BillLineKind.Work, "t:top-n").Count);
+    Assert.Equal(2, One(hearth, BillLineKind.Store, "game:stone").Count);
+    Assert.Equal(5, One(hearth, BillLineKind.Store, Iron).Count);
+    Assert.Equal(
+      [(BillLineKind.Work, $"t:top-{side}"), (BillLineKind.Store, Iron)],
+      top.Select(l => (l.Kind, l.Code))
+    );
+  }
+
+  // Fails when a bound cell stays a finished block, takes a band of its own, or a level whose courses do
+  // not touch takes one band: level 0 is one course over the filler, level 2 is two courses.
+  [Fact]
+  public void A_bound_course_takes_one_fitting_and_its_bricks()
+  {
+    Brick("game:course-red", "game:brick-red", 4);
+    Fitted("t:banded-red-n", "game:course-red", "t:band");
+    Furnace(
+      "t:banded-*",
+      (4, 0),
+      (2, 0),
+      (2, 2),
+      (2, 2),
+      (3, 1),
+      (2, 2),
+      (4, 3)
     );
 
-    IReadOnlyList<BillLine> hearth = Bill("t:hearth", 1);
-    IReadOnlyList<BillLine> top = Bill("t:top", 1);
+    IReadOnlyList<BillLine> bill = Bill("t:hearth-n", 1);
 
-    Assert.DoesNotContain(hearth, l => l.Code == "t:top");
-    Assert.DoesNotContain(hearth, l => l.Kind == BillLineKind.NoRoute);
-    Assert.Equal(2, One(hearth, BillLineKind.Store, "game:brick-fire").Count);
-    Assert.Equal(1, One(top, BillLineKind.Work, "t:hearth").Count);
-    Assert.DoesNotContain(top, l => l.Kind == BillLineKind.NoRoute);
+    Assert.Equal(3, One(bill, BillLineKind.NoRoute, "t:band").Count);
+    Assert.Equal(1, One(bill, BillLineKind.Work, "game:course-red").Count);
+    Assert.Equal(8, One(bill, BillLineKind.Store, "game:brick-red").Count);
+    Assert.DoesNotContain(bill, l => l.Code.StartsWith("t:banded"));
+  }
+
+  // Fails when a cell takes the first brick loaded or the dearer one, or only one of several alike, or
+  // the bricks are rounded up cell by cell: 5 cells of 4 a craft are 2 crafts.
+  [Fact]
+  public void A_cell_takes_any_of_the_cheapest_bricks_that_pass()
+  {
+    Brick("game:hard-a", "game:hardbrick-a", 2);
+    Brick("game:course-tan", "game:brick-tan", 4);
+    Brick("game:course-red", "game:brick-red", 4);
+    Furnace("game:@(hard-a|course-.*)", (2, 0), (2, 0), (2, 1), (2, 1), (2, 1));
+
+    IReadOnlyList<BillLine> bill = Bill("t:hearth-n", 1);
+
+    Assert.Equal(
+      (2d, 8d),
+      (
+        One(
+          bill,
+          BillLineKind.Work,
+          "@(game:course-red|game:course-tan)"
+        ).Count,
+        One(
+          bill,
+          BillLineKind.Work,
+          "@(game:course-red|game:course-tan)"
+        ).Pieces
+      )
+    );
+    Assert.Equal(
+      16,
+      One(bill, BillLineKind.Any, "@(game:brick-red|game:brick-tan)").Count
+    );
+    Assert.Equal(2, One(bill, BillLineKind.Store, "game:mortar").Count);
+  }
+
+  // Fails when a cell asking for another facing of a block than its recipe makes stays a finished block.
+  [Fact]
+  public void A_turned_vanilla_block_is_laid_by_its_recipe()
+  {
+    Brick("game:slab-down-free", "game:brick-fire", 4);
+    _world.Register(
+      TestBlocks.Configure(new Block(), "game:slab-up-free", _blockId++)
+    );
+    Furnace("game:slab-up-free", (2, 0), (2, 1));
+
+    IReadOnlyList<BillLine> bill = Bill("t:hearth-n", 1);
+
+    Assert.Equal(1, One(bill, BillLineKind.Work, "game:slab-down-free").Count);
+    Assert.Equal(8, One(bill, BillLineKind.Store, "game:brick-fire").Count);
   }
 }
 #endif

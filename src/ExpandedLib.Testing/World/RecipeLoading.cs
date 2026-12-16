@@ -1,7 +1,9 @@
 #if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using ExpandedLib.Machines;
 using ExpandedLib.Registries;
 using Newtonsoft.Json.Linq;
@@ -46,6 +48,30 @@ public sealed partial class TestWorld
   /// <summary>The clay forming recipes <see cref="LoadRecipes"/> kept, in load order.</summary>
   public IReadOnlyList<ClayFormingRecipe> ClayFormingRecipes =>
     _clayFormingRecipes;
+
+  /// <summary>Puts <paramref name="recipe"/> through the game's own recipe packet.</summary>
+  /// <param name="recipe">A recipe whose output and ingredients are resolved.</param>
+  /// <returns>A new recipe, as a client of this world receives it: a tool reads <c>Consume</c> false and
+  /// <c>IsTool</c> false.</returns>
+  public GridRecipe Received(GridRecipe recipe)
+  {
+    using var stream = new MemoryStream();
+    using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+      recipe.ToBytes(writer);
+    stream.Position = 0;
+    var received = new GridRecipe();
+    received.FromBytes(new BinaryReader(stream), World);
+    return received;
+  }
+
+  /// <summary>Replaces every grid recipe of the world with the one a client receives
+  /// (<see cref="Received"/>), in load order.</summary>
+  public void ReceiveRecipes()
+  {
+    List<GridRecipe> recipes = World.GridRecipes;
+    for (int i = 0; i < recipes.Count; i++)
+      recipes[i] = Received(recipes[i]);
+  }
 
   /// <summary>Loads the grid, smithing and clay forming recipes of the assets the last
   /// <c>LoadAssets</c> or <c>LoadAsGame</c> mirrored, and the game's own grid recipes, through the

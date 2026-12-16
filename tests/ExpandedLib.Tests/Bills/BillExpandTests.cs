@@ -104,6 +104,159 @@ public class BillExpandTests : IDisposable
     );
   }
 
+  // Fails when a wildcard takes the first part loaded though a melt goes into it two levels down and
+  // another needs none, or takes none when each needs a melt.
+  [Fact]
+  public void A_wildcard_takes_the_first_part_that_needs_no_melt()
+  {
+    foreach (string code in new[] { "t:pipe-cast", "t:pipe-plated" })
+      _world.RegisterItem(code);
+    BillSources.RegisterMelt("t:molten", new FakeMelt());
+    BillEdge head = Edge("t:head", 1, [Take("t:@(pipe-(cast|plated))", 2)]);
+    BillEdge cast = Edge("t:pipe-cast", 1, [Take("t:casting", 1)]);
+    BillEdge casting = Edge("t:casting", 1, [Take("t:molten", 100)]);
+
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      head,
+      cast,
+      casting,
+      Edge("t:pipe-plated", 1, [Take("game:plate-iron", 1)])
+    );
+
+    Assert.Equal(2, Assert.Single(bill, l => l.Code == "t:pipe-plated").Count);
+    Assert.DoesNotContain(bill, l => l.Code == "t:pipe-cast");
+
+    Assert.Contains(
+      Expand(
+        "t:head",
+        1,
+        head,
+        cast,
+        casting,
+        Edge("t:pipe-plated", 1, [Take("t:molten", 1)])
+      ),
+      l => l.Code == "t:pipe-cast"
+    );
+  }
+
+  private string[] Stations(string code, params BillEdge[] edges)
+  {
+    BillSources.Register("t:fake", new Fake(edges));
+    return [.. Bill.Routes(_world.World, code).Select(e => e.Station)];
+  }
+
+  // Fails when ways are ranked by what they take alone, not by their station and tools too, when two codes made
+  // of each other count as made without a melt, or when ways that need a melt alike change places.
+  [Fact]
+  public void A_way_whose_station_or_tool_needs_a_melt_comes_after_one_that_needs_none()
+  {
+    BillSources.RegisterMelt("t:molten", new FakeMelt());
+    BillInput iron = Take("game:ingot-iron", 1);
+    BillEdge Band(string station, params BillInput[] more) =>
+      Edge("t:band", 1, [iron, .. more]) with
+      {
+        Station = station,
+      };
+    BillEdge[] edges =
+    [
+      Band("horn"),
+      Band("t:cutter", new BillInput("t:die-*", 1, BillUse.Kept)),
+      Band("t:looped"),
+      Band("t:late", Take("t:molten", 5)),
+      Band("anvil"),
+      Band("t:vice"),
+      Edge("t:castanvil", 1, [Take("t:molten", 100)]),
+      Edge("t:cutter", 1, [iron]),
+      Edge("t:die-cast", 1, [Take("t:molten", 1)]),
+      Edge("t:looped", 1, [Take("t:loop", 1)]),
+      Edge("t:loop", 1, [Take("t:looped", 1)]),
+      Edge("t:late", 1, [iron]),
+      Edge("t:vice", 1, [iron]),
+    ];
+    _world.RegisterItem("t:die-cast");
+
+    Assert.Equal(
+      ["horn", "anvil", "t:vice", "t:cutter", "t:looped", "t:late"],
+      Stations("t:band", edges)
+    );
+
+    BillSources.RegisterStation("horn", "t:castanvil");
+
+    Assert.Equal(
+      ["anvil", "t:vice", "horn", "t:cutter", "t:looped", "t:late"],
+      [.. Bill.Routes(_world.World, "t:band").Select(e => e.Station)]
+    );
+  }
+
+  // Fails when a declaration with no inputs, which says nothing of its machine, makes a code early or passes
+  // the work that makes it, or a code only declared is never early.
+  [Fact]
+  public void A_declared_product_ranks_after_the_work_and_is_early_only_alone()
+  {
+    foreach (string code in new[] { "t:a-turned", "t:a-filed" })
+      _world.RegisterItem(code);
+    BillSources.RegisterMelt("t:molten", new FakeMelt());
+    BillEdge Declared(string code) =>
+      Edge(code, 1, [], BillDepartment.Stores) with
+      {
+        Station = "the lathe",
+      };
+    BillEdge[] edges =
+    [
+      Edge("t:a-turned", 1, [Take("t:molten", 1)]),
+      Declared("t:a-turned"),
+      Declared("t:a-filed"),
+      Edge("t:head", 1, [Take("t:a-*", 1)]),
+    ];
+
+    Assert.Equal(["t:bench", "the lathe"], Stations("t:a-turned", edges));
+    Assert.Contains(
+      Expand("t:head", 1, edges),
+      l => l.Kind == BillLineKind.MadeBy && l.Code == "t:a-filed"
+    );
+  }
+
+  // Fails when a wildcard of parts made alike asks for the brick of the first, or its work line loses
+  // the first's name, or a head's own brick is widened.
+  [Fact]
+  public void A_wildcard_of_parts_made_alike_takes_the_stores_of_any()
+  {
+    foreach (string code in new[] { "t:pipe-tan", "t:pipe-red", "t:pipe-odd" })
+      _world.RegisterItem(code);
+    BillEdge[] edges =
+    [
+      Edge("t:head", 1, [Take("t:pipe-*", 2)]),
+      Edge("t:pipe-tan", 1, [Take("game:brick-tan", 3)]),
+      Edge("t:pipe-red", 1, [Take("game:brick-red", 3)]),
+      Edge("t:pipe-odd", 1, [Take("game:brick-odd", 4)]),
+    ];
+
+    IReadOnlyList<BillLine> bill = Expand("t:head", 1, edges);
+
+    Assert.Equal(
+      ["t:head", "t:pipe-tan"],
+      bill.Where(l => l.Kind == BillLineKind.Work).Select(l => l.Code)
+    );
+    BillLine any = Assert.Single(bill, l => l.Kind == BillLineKind.Any);
+    Assert.Equal(
+      ("@(game:brick-red|game:brick-tan)", 6d),
+      (any.Code, any.Count)
+    );
+    Assert.Contains(
+      Expand("t:pipe-tan", 1, edges),
+      l => l.Kind == BillLineKind.Store && l.Code == "game:brick-tan"
+    );
+    Assert.DoesNotContain(
+      Bill.Expand(
+        _world.World,
+        [new BillHead("t:head", 1), new BillHead("t:pipe-tan", 1)]
+      ),
+      l => l.Kind == BillLineKind.Any
+    );
+  }
+
   // Fails when the work line is built without the edge's description: 4 needed of 3 to a pour read
   // 2 crafts and no notes.
   [Fact]
@@ -168,6 +321,88 @@ public class BillExpandTests : IDisposable
     Assert.Equal(
       10,
       Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count
+    );
+  }
+
+  // Fails when Craft records no link for a child: the bolt reads no parents, or only the last one.
+  [Fact]
+  public void A_line_knows_the_lines_it_is_for_with_what_each_adds()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:p1", 1), Take("t:p2", 1)]),
+      Edge("t:p1", 1, [Take("t:bolt", 3)]),
+      Edge("t:p2", 1, [Take("t:bolt", 5)]),
+      Edge("t:bolt", 4, [Take("game:ingot-iron", 1)])
+    );
+
+    BillLine bolt = Assert.Single(bill, l => l.Code == "t:bolt");
+    Assert.Equal(
+      [("t:p1", 3d), ("t:p2", 5d)],
+      bolt.For!.Select(f => (f.Code, f.Count)).Order()
+    );
+    Assert.All(
+      bolt.For!,
+      f =>
+        Assert.Equal(
+          (BillDepartment.Bench, BillLineKind.Work),
+          (f.Department, f.Kind)
+        )
+    );
+    BillLine iron = Assert.Single(bill, l => l.Code == "game:ingot-iron");
+    Assert.Equal([("t:bolt", 2d)], iron.For!.Select(f => (f.Code, f.Count)));
+    Assert.Null(Assert.Single(bill, l => l.Code == "t:head").For);
+  }
+
+  // Fails when a kept input is linked to the first craft that uses it alone.
+  [Fact]
+  public void A_kept_line_is_for_every_line_that_uses_it()
+  {
+    BillInput tool = new("t:tool", 1, BillUse.Kept);
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:a", 1), Take("t:b", 2)]),
+      Edge("t:a", 1, [Take("game:ingot-iron", 1), tool]),
+      Edge("t:b", 1, [Take("game:ingot-iron", 1), tool])
+    );
+
+    BillLine kept = Assert.Single(bill, l => l.Kind == BillLineKind.Kept);
+    Assert.Equal(
+      [("t:a", 1d), ("t:b", 2d)],
+      kept.For!.Select(f => (f.Code, f.Count)).Order()
+    );
+  }
+
+  // Fails when the melt's lines and the leaves it takes carry no links: the pour reads for nothing.
+  [Fact]
+  public void A_melt_is_for_the_lines_that_pour_it_and_its_leaves_for_the_melt()
+  {
+    BillSources.RegisterMelt("t:molten", new FakeMelt());
+
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:c1", 1), Take("t:c2", 1)]),
+      Edge("t:c1", 1, [Take("t:molten", 100)], BillDepartment.Foundry),
+      Edge("t:c2", 1, [Take("t:molten", 150)], BillDepartment.Foundry)
+    );
+
+    BillLine cupola = Assert.Single(
+      bill,
+      l => l.Department == BillDepartment.Cupola
+    );
+    Assert.Equal(
+      [("t:c1", 100d, 1d), ("t:c2", 150d, 1d)],
+      cupola.For!.Select(f => (f.Code, f.Count, f.Crafts)).Order()
+    );
+    BillFor coke = Assert.Single(
+      Assert.Single(bill, l => l.Code == "game:coke").For!
+    );
+    Assert.Equal(
+      (BillDepartment.Cupola, BillLineKind.Work, "t:molten", 3d),
+      (coke.Department, coke.Kind, coke.Code, coke.Count)
     );
   }
 

@@ -1268,7 +1268,9 @@ ExpandedLib.Bills.BillLine.Pieces.get -> double
 ExpandedLib.Bills.BillLine.Pieces.init -> void
 ExpandedLib.Bills.BillLine.Seconds.get -> double
 ExpandedLib.Bills.BillLine.Seconds.init -> void
-ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0) -> void
+ExpandedLib.Bills.BillLine.For.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>?
+ExpandedLib.Bills.BillLine.For.init -> void
+ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>? For = null) -> void
 ExpandedLib.Bills.Bill
 ExpandedLib.Bills.BillSources
 static ExpandedLib.Bills.BillSources.Register(string! key, ExpandedLib.Bills.IBillSource! source) -> void
@@ -1526,3 +1528,18 @@ static ExpandedLib.Bills.BillText.Ways(Vintagestory.API.Common.IWorldAccessor! w
 static ExpandedLib.Blocks.BlockEntityCell.IsOverAir(this Vintagestory.API.Common.BlockEntity! entity) -> bool
 virtual ExpandedLib.Helpers.SurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
 const ExpandedLib.Catalogues.WorkProgress.TurnedKey = "workTurned" -> string!
+static ExpandedLib.Bills.BillText.Called(Vintagestory.API.Common.IWorldAccessor! world, string! code) -> string!
+ExpandedLib.Bills.BillFor
+ExpandedLib.Bills.BillFor.Department.get -> ExpandedLib.Bills.BillDepartment
+ExpandedLib.Bills.BillFor.Department.init -> void
+ExpandedLib.Bills.BillFor.Kind.get -> ExpandedLib.Bills.BillLineKind
+ExpandedLib.Bills.BillFor.Kind.init -> void
+ExpandedLib.Bills.BillFor.Code.get -> string!
+ExpandedLib.Bills.BillFor.Code.init -> void
+ExpandedLib.Bills.BillFor.Count.get -> double
+ExpandedLib.Bills.BillFor.Count.init -> void
+ExpandedLib.Bills.BillFor.Crafts.get -> double
+ExpandedLib.Bills.BillFor.Crafts.init -> void
+ExpandedLib.Bills.BillFor.BillFor(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, double Crafts = 0) -> void
+static ExpandedLib.Bills.BillSources.RegisterName(string! code, string! langKey) -> void
+static ExpandedLib.Machines.RecipeDiagram.IsKept(Vintagestory.API.Common.CraftingRecipeIngredient! ingredient) -> bool
