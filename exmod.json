@@ -1,7 +1,7 @@
 {
   "tools": "0.3.4",
   "solution": "ExpandedLib.sln",
-  "series": ["1.22", "1.21", "1.20"],
+  "series": ["1.22", "1.21"],
   "mods": {
     "exlib": { "path": "src/ExpandedLib" }
   },
