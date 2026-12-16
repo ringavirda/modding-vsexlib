@@ -391,7 +391,7 @@ public class MpShaftNetworkTests {
     saved.RestoreState(new MpShaftRunState(3f, 10f));
     saved.OnTick(w.Accessor, 0.2f, w.Networks);
     var tree = new TreeAttribute();
-    saved.SaveRun(tree, 10f);
+    saved.SaveRun(Key(0), tree, 10f);
     MpShaftSave.WriteStrain(tree, 0.3f);
 
     var loaded = new MpShaftNetwork(w.Networks);

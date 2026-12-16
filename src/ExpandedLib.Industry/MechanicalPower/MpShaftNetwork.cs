@@ -35,6 +35,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   private float _pendingInertia;
   private float _pendingSpeed;
   private readonly Dictionary<NodeKey, MpShaftRunState> _pending = [];
+
+  // The nodes the last Sync took in at their own saved speeds, and those it took in at rest beside them, until BuildJoints joins them.
+  private readonly HashSet<NodeKey> _restored = [];
+  private readonly List<NodeKey> _unsaved = [];
   private float _clockS;
   private long _steps;
   private readonly MpReadingGate _gate = new();
@@ -72,15 +76,25 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   /// <summary>The run's node store and joints.</summary>
   public MpShaftStore Store { get; private set; } = new();
 
-  /// <summary>Reference speed of the run in rad/s, signed; a restored speed not yet taken into the store is mixed in by momentum.</summary>
+  /// <summary>Reference speed of the run in rad/s, signed; of the fastest of its rigid parts while a slipping or open link holds them apart. A restored speed not yet taken into the store is mixed in by momentum.</summary>
   public float Speed {
     get {
-      float own = Store.GroupCount > 0 ? Store.ReflectedInertia(0) : 0f;
-      float live = Store.GroupCount > 0 ? Store.Speed(0) : 0f;
+      int group = FastestGroup();
+      float own = group >= 0 ? Store.ReflectedInertia(group) : 0f;
+      float live = group >= 0 ? Store.Speed(group) : 0f;
       var (pendingInertia, pendingMomentum) = PendingTotals();
       float total = own + pendingInertia;
       return total > 0f ? (own * live + pendingMomentum) / total : live;
     }
+  }
+
+  // The group with the largest speed in magnitude, the first of equals; -1 when the store has none.
+  private int FastestGroup() {
+    int fastest = Store.GroupCount - 1;
+    for (int g = fastest - 1; g >= 0; g--)
+      if (MathF.Abs(Store.Speed(g)) >= MathF.Abs(Store.Speed(fastest)))
+        fastest = g;
+    return fastest;
   }
 
 #if GAME_GE_1_22
@@ -216,9 +230,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       if (_gate.TryAdmit(key, reading, _clockS, out var admitted))
         segment.StoreReading(admitted);
     }
+    int fastest = FastestGroup();
     State = new MpShaftRunState(
-      Store.GroupCount > 0 ? Store.Speed(0) : 0f,
-      Store.GroupCount > 0 ? Store.ReflectedInertia(0) : 0f
+      fastest >= 0 ? Store.Speed(fastest) : 0f,
+      fastest >= 0 ? Store.ReflectedInertia(fastest) : 0f
     );
     BroadcastUpdate(world);
     SendAngles(world, false);
@@ -925,40 +940,60 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         fail();
   }
 
-  // Restored speeds join by momentum before the nodes do; a node enters in a group of its own, at its restored speed or at rest, and the joints built next join it by momentum at their ratio.
+  // A restore that belongs to no node joins the first group by momentum before the nodes do; a node enters in a group of its own, at its own saved speed, at that group's for as many as the unkeyed restore stands for, or at rest, and the joints built next join it by momentum at their ratio.
   private void Sync(IBlockAccessor world) {
     if (Store.GroupCount == 0)
       Store.AddGroup();
-    var entering = new List<(NodeKey Key, float Inertia, bool Restored)>();
+    if (_pendingInertia > 0f)
+      Store.Mix(0, _pendingInertia, _pendingSpeed);
     float unkeyedLeft = _pendingInertia;
+    float unkeyedSpeed = Store.Speed(0);
     foreach (var key in NodeKeys) {
       if (Store.Nodes.ContainsKey(key))
         continue;
       float inertia =
         (EntityOf(world, key.Pos) as IMpEnergyStorage)?.Inertia ?? 0f;
-      bool restored = _pending.ContainsKey(key);
-      if (!restored && unkeyedLeft > 0f) {
-        restored = true;
+      float speed = 0f;
+      if (_pending.TryGetValue(key, out var saved)) {
+        speed = saved.Speed;
+        _restored.Add(key);
+      } else if (unkeyedLeft > 0f) {
+        speed = unkeyedSpeed;
         unkeyedLeft -= inertia;
-      }
-      entering.Add((key, inertia, restored));
+      } else
+        _unsaved.Add(key);
+      Store.AddNode(key, Store.AddGroup(speed), inertia, 0f);
+      _jointsStale = true;
     }
-    var (pendingInertia, pendingMomentum) = PendingTotals();
-    if (pendingInertia > 0f)
-      Store.Mix(0, pendingInertia, pendingMomentum / pendingInertia);
     _pendingInertia = 0f;
     _pendingSpeed = 0f;
     _pending.Clear();
-    float restoredSpeed = Store.Speed(0);
-    foreach (var (key, inertia, restored) in entering)
-      Store.AddNode(
-        key,
-        Store.AddGroup(restored ? restoredSpeed : 0f),
-        inertia,
-        0f
-      );
-    if (entering.Count > 0)
-      _jointsStale = true;
+  }
+
+  // Joins the nodes just loaded over their rigid joints, the unsaved ones taking the speed of the saved, so a link between two saved speeds is judged on them. A link with no saved speed on one side is left to lock.
+  private void JoinRestored(List<MpShaftJoint> joints) {
+    var rigid = new MpShaftStore();
+    rigid.TakeLoose(Store, NodeKeys);
+    var weights = new List<(int Node, float Inertia)>();
+    foreach (var key in _unsaved)
+      if (rigid.Nodes.TryGetValue(key, out int node)) {
+        weights.Add((node, rigid.InertiaOf(node)));
+        rigid.SetInertia(node, 0f);
+      }
+    MpShaftJoints.Apply(rigid, joints.Where(j => j.Link == null));
+    foreach (var (node, inertia) in weights)
+      rigid.SetInertia(node, inertia);
+    Store = rigid;
+    var saved = _restored
+      .Where(Store.Nodes.ContainsKey)
+      .Select(k => Store.GroupOf(Store.IndexOf(k)))
+      .ToHashSet();
+    foreach (var link in _built.Keys)
+      if (
+        !saved.Contains(Store.GroupOf(Store.IndexOf(link.From)))
+        || !saved.Contains(Store.GroupOf(Store.IndexOf(link.To)))
+      )
+        _catching.Add(link);
   }
 
   // The store is rebuilt from the graph, so a joint whose crossing or link is gone is dropped and a merged run's seam joined.
@@ -979,6 +1014,10 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           apart.Add(link.From);
           apart.Add(link.To);
         }
+    if (_restored.Count > 0)
+      JoinRestored(joints);
+    _restored.Clear();
+    _unsaved.Clear();
     foreach (var link in _slipping.Keys.ToList())
       if (!_built.TryGetValue(link, out bool engaged) || !engaged) {
         _slipping.Remove(link);
@@ -1210,7 +1249,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
 
   /// <summary>Takes a saved run into this one on behalf of node <paramref name="key"/>, by momentum with any restore already waiting for that node. A split hands it to the fragment holding the node, and removing the node drops it.</summary>
   /// <param name="key">The flywheel node whose block entity saved the run.</param>
-  /// <param name="run">The saved run; ignored when its inertia is zero or less.</param>
+  /// <param name="run">The saved run; ignored when its inertia is zero or less, and dropped at the next step when the node already turns in this run.</param>
   public void RestoreState(NodeKey key, MpShaftRunState run) {
     if (run.Inertia <= 0f)
       return;
@@ -1224,11 +1263,17 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     _pending[key] = run;
   }
 
-  /// <summary>Writes the run as <paramref name="ownInertia"/> of it, for a flywheel's block entity to save.</summary>
+  /// <summary>Writes the run at node <paramref name="key"/> as <paramref name="ownInertia"/> of it, for a flywheel's block entity to save: the node's own speed, so each side of a slipping link keeps its own.</summary>
+  /// <param name="key">The flywheel's node; before the run takes it in, the speed waiting for it is written, else the run's.</param>
   /// <param name="host">The flywheel's tree.</param>
   /// <param name="ownInertia">The flywheel's inertia in kg*m^2.</param>
-  public void SaveRun(ITreeAttribute host, float ownInertia) =>
-    MpShaftSave.WriteRun(host, new MpShaftRunState(Speed, ownInertia));
+  public void SaveRun(NodeKey key, ITreeAttribute host, float ownInertia) {
+    float speed =
+      Store.Nodes.TryGetValue(key, out int node) ? Store.NodeSpeed(node)
+      : _pending.TryGetValue(key, out var waiting) ? waiting.Speed
+      : Speed;
+    MpShaftSave.WriteRun(host, new MpShaftRunState(speed, ownInertia));
+  }
 
   /// <summary>Takes the run saved in <paramref name="host"/> into this one for node <paramref name="key"/> by <see cref="RestoreState(NodeKey, MpShaftRunState)"/>.</summary>
   /// <param name="key">The flywheel node whose block entity holds <paramref name="host"/>.</param>
