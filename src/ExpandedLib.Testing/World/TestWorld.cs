@@ -1037,13 +1037,22 @@ public sealed partial class TestWorld : IDisposable {
   /// <summary>Models a save, chunk unload and reload of the block entity at
   /// <paramref name="pos"/>.</summary>
   /// <returns>The new instance, or null if none was placed.</returns>
-  public BlockEntity? Reload(BlockPos pos) {
+  public BlockEntity? Reload(BlockPos pos) => Reload(pos, _ => { });
+
+  /// <summary>Models a save, chunk unload and reload of the block entity at <paramref name="pos"/>, with
+  /// <paramref name="edit"/> run on the saved tree between the two, as a later build or a removed mod finds a
+  /// save.</summary>
+  /// <param name="pos">The block entity's position.</param>
+  /// <param name="edit">Changes the saved tree before the new instance reads it.</param>
+  /// <returns>The new instance, or null if none was placed.</returns>
+  public BlockEntity? Reload(BlockPos pos, Action<ITreeAttribute> edit) {
     BlockEntity? old = GetBlockEntity(pos);
     if (old == null)
       return null;
 
     var tree = new TreeAttribute();
     old.ToTreeAttributes(tree);
+    edit(tree);
 
     // A network node keeps its graph node: base OnBlockUnloaded does not RemoveNode.
     old.OnBlockUnloaded();
