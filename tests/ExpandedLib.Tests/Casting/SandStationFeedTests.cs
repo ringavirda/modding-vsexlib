@@ -50,6 +50,14 @@ public class SandStationFeedTests : IDisposable {
     ]
     """;
 
+  private const string ClosedTapFeeds = """
+    [
+      { "kind": "sprue", "boxes": [[7, 2, 8, 9, 9, 10]] },
+      { "kind": "gate", "boxes": [[7, 2, 6, 9, 3, 8]], "into": 1 },
+      { "kind": "tap", "boxes": [[7, 8, 12, 9, 9, 15], [7, 8, 10, 9, 9, 12]] }
+    ]
+    """;
+
   private sealed class ClosedStation : BlockEntitySandStation {
     public float? Parted;
 
@@ -370,13 +378,15 @@ public class SandStationFeedTests : IDisposable {
     Assert.Equal(7f, new View(scene).Sync().Feeds[0].Box.X1);
   }
 
-  private static (View View, ClosedStation Station) Closed() {
+  private static (View View, ClosedStation Station) Closed(
+    string feeds = ClosedFeeds
+  ) {
     var scene = Placed(make: () => new ClosedStation());
     Assert.True(
       scene.Interact(
         Pattern(
           scene,
-          ClosedFeeds,
+          feeds,
           "{ \"x1\": 10, \"y1\": 0, \"z1\": 0, \"x2\": 20, \"y2\": 8, \"z2\": 6 }",
           pieces: 1,
           share: 20,
@@ -409,6 +419,32 @@ public class SandStationFeedTests : IDisposable {
     Assert.Equal(9f, view.Height(0), 0.02f);
     Assert.Equal(9f, view.Height(2), 0.02f);
     Assert.False(view.Wet(1));
+  }
+
+  // Fails when a closed pour with a tap draws its pouring box over it, hides the tap under the cope, or keeps the tap's
+  // metal over a thrown-back cope.
+  [Fact]
+  public void A_closed_pour_with_a_tap_draws_the_tap_in_place_of_the_box() {
+    var (view, station) = Closed(ClosedTapFeeds);
+    view.Scene.Pour(50, 1300f);
+    view.Sync();
+    Assert.DoesNotContain(view.Feeds, f => f.Feed == -1);
+    MoltenSurfaceRenderer[] tap =
+    [
+      .. view.Feeds.Where(f => f.Feed == 2).Select(f => f.Surface),
+    ];
+    Assert.Equal(2, tap.Length);
+    Assert.All(tap, s => Assert.True(View.Drawn(s)));
+    Assert.True(view.Wet(0));
+    Assert.False(view.Wet(1));
+
+    station.Parted = 5f;
+    view.Sync();
+    Assert.All(
+      view.Feeds.Where(f => f.Feed == 2),
+      f => Assert.False(View.Drawn(f.Surface))
+    );
+    Assert.Equal(4f, view.Height(0), 0.02f);
   }
 
   // Fails when metal hangs in the air over a thrown-back cope: the box, the riser and the piece above the parting.
@@ -463,6 +499,23 @@ public class SandStationFeedTests : IDisposable {
 
     Assert.Equal([0, 1, 2, 3, 4], MoldFeedRun.Run(feeds, 0).Order);
     Assert.Equal([3, 2, 1, 0, 4], MoldFeedRun.Run(feeds, 1).Order);
+  }
+
+  // Fails when a sprue a tap feeds is taken for a way in of its own: the second canal's pour would start at it.
+  [Fact]
+  public void A_sprue_is_no_way_in_where_the_spec_has_a_tap() {
+    MoldFeed Cut(MoldFeedKind kind, float x1, float x2) =>
+      new(kind, [new Cuboidf(x1, 13f, 0f, x2, 14f, 2f)]);
+    MoldFeed[] feeds =
+    [
+      Cut(MoldFeedKind.Runner, 4f, 6f),
+      Cut(MoldFeedKind.Sprue, 2f, 4f),
+      Cut(MoldFeedKind.Tap, 0f, 2f),
+    ];
+
+    Assert.Equal([2, 1, 0], MoldFeedRun.Run(feeds, 0).Order);
+    Assert.Equal([2, 1, 0], MoldFeedRun.Run(feeds, 1).Order);
+    Assert.Equal([1, 0], MoldFeedRun.Run(feeds[..2], 0).Order);
   }
 
   // Fails when a malformed feed or right entry is accepted, or its fault is not named.

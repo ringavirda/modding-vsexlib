@@ -904,7 +904,10 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   protected internal virtual IReadOnlyList<Cuboidf> FeedSurfacesOf(int face) =>
     face == 0 ? FeedSurfaces : [];
 
-  /// <summary>The boxes of the top-level elements of the filling shape drawn now whose names start with <paramref name="prefix"/>, in voxels of the shape's frame facing north.</summary>
+  /// <summary>The shape whose taps the station is fed at, without <c>shapes/</c> and <c>.json</c>: the filling drawn now by default. A station whose closed pour carries its tap in the cope's filling names that one. Null while no filling is drawn.</summary>
+  protected internal virtual string? FeedShapeRef => FillingShapeRef;
+
+  /// <summary>The boxes of the top-level elements of <see cref="FeedShapeRef"/> whose names start with <paramref name="prefix"/>, in voxels of the shape's frame facing north.</summary>
   /// <param name="prefix">Start of the element names to take.</param>
   /// <param name="except">Start of element names to leave out of those <paramref name="prefix"/> matches; null leaves none out.</param>
   /// <returns>One box per element in the shape's order; empty when no filling is drawn, its shape is missing, or no element matches.</returns>
@@ -912,7 +915,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     string prefix,
     string? except = null
   ) {
-    if (FillingShapeRef is not { } shapeRef)
+    if (FeedShapeRef is not { } shapeRef)
       return [];
     var loc = new AssetLocation(shapeRef);
     if (
@@ -1030,7 +1033,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     UpdateFeedRenderer();
   }
 
-  // Index of a cut that is the pouring box over a closed pour, which is none of the spec's feeds.
+  // Index of a cut that is the pouring box over a closed pour with no tap, which is none of the spec's feeds.
   private const int PouringBox = -1;
 
   private void BuildCutRenderers(ICoreClientAPI capi, MoldSpec spec) {
@@ -1045,7 +1048,10 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       _cutRenderers.Add((feed, box, renderer));
     }
 
-    if (spec.Mould == MouldKind.Closed)
+    if (
+      spec.Mould == MouldKind.Closed
+      && spec.Feeds.All(f => f.Kind != MoldFeedKind.Tap)
+    )
       foreach (Cuboidf box in FeedSurfacesOf(0))
         Add(PouringBox, box);
     for (int i = 0; i < spec.Feeds.Count; i++)
@@ -1078,7 +1084,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         closed
         && feed != PouringBox
         && spec.Feeds[feed].Kind
-          is not (MoldFeedKind.Sprue or MoldFeedKind.Riser)
+          is not (
+            MoldFeedKind.Tap
+            or MoldFeedKind.Sprue
+            or MoldFeedKind.Riser
+          )
       )
         level = null;
       ShowFeed(
