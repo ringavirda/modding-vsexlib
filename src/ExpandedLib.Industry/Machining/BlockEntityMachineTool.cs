@@ -845,7 +845,7 @@ public abstract class BlockEntityMachineTool
     if (
       Kind is not { PieceControl: { } control } kind
       || !string.Equals(control, controlId, StringComparison.Ordinal)
-      || Inventory[WorkSlot].Itemstack is not { } piece
+      || Inventory[WorkSlot].Itemstack is not { Collectible: { } } piece
       || Api is null
     )
       return [];
