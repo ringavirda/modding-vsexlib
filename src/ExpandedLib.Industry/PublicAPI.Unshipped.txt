@@ -1231,3 +1231,10 @@ ExpandedLib.Industry.MechanicalPower.BeltRenderer.BlockRotationDeg.get -> Vintag
 ExpandedLib.Industry.MechanicalPower.BeltRenderer.BlockRotationDeg.set -> void
 static ExpandedLib.Industry.MechanicalPower.BeltMesh.Build(Vintagestory.API.MathTools.EnumAxis axis, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driver, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driven, bool crossed = false) -> Vintagestory.API.Client.MeshData!
 static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driver, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driven, bool crossed = false) -> float
+ExpandedLib.Industry.Machining.MachiningJob.Teeth.get -> int?
+ExpandedLib.Industry.Machining.MachiningJob.Teeth.init -> void
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.TakeWork() -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Industry.Machining.MachineProgressReader
+ExpandedLib.Industry.Machining.MachineProgressReader.Claims(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
+ExpandedLib.Industry.Machining.MachineProgressReader.MachineProgressReader(ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.MachineKindRegistry? kinds = null) -> void
+ExpandedLib.Industry.Machining.MachineProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
