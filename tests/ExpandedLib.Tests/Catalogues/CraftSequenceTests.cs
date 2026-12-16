@@ -445,6 +445,7 @@ public sealed class CraftSequenceTests
     "names a 'cuts' that is not true or false"
   )]
   [InlineData("""{ "tool": "x", "draws": " " }""", "", "names a blank 'draws'")]
+  [InlineData("""{ "tool": "x", "shape": " " }""", "", "names a blank 'shape'")]
   [InlineData(
     """{ "tool": "x" }""",
     """, "chips": " " """,
@@ -541,6 +542,105 @@ public sealed class CraftSequenceTests
     CraftSequence sequence = MarkedSequence();
 
     Assert.Equal(0, sequence.CutsBefore(2));
+  }
+
+  private static CraftSequence Shaped(params string?[] shapes) =>
+    new(
+      "iiex:r",
+      [
+        .. shapes.Select(shape => new CraftStep(
+          "x",
+          null,
+          1f,
+          null,
+          null,
+          null,
+          Shape: shape
+        )),
+      ],
+      []
+    );
+
+  // Fails when the shape shows before its step ends (mutant: Take(reached - 1)).
+  [Fact]
+  public void Shape_shows_from_its_step_on()
+  {
+    CraftSequence sequence = Shaped(null, "iiex:item/a-1", null);
+
+    Assert.Null(sequence.ShapeBefore(0));
+    Assert.Null(sequence.ShapeBefore(1));
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(2));
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(3));
+  }
+
+  // Fails when the earliest shape wins over a later one (mutant: FirstOrDefault).
+  [Fact]
+  public void A_later_shape_replaces_an_earlier()
+  {
+    CraftSequence sequence = Shaped("iiex:item/a-1", "iiex:item/a-2");
+
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(1));
+    Assert.Equal("iiex:item/a-2", sequence.ShapeBefore(2));
+  }
+
+  // Fails when only the last completed step is read, not the last one with a shape (mutant: last step only).
+  [Fact]
+  public void Calipers_after_a_shape_keep_it()
+  {
+    CraftSequence sequence = Shaped("iiex:item/a-1", null, null);
+
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(3));
+    Assert.Equal("iiex:item/a-1", sequence.ShapeBefore(99));
+    Assert.Null(sequence.ShapeBefore(-3));
+  }
+
+  // Fails when a sequence naming both draws and shape loads (mutant: the refusal dropped).
+  [Fact]
+  public void Draws_and_shape_in_one_sequence_are_refused()
+  {
+    List<CraftSequenceSet> sets = Parse(
+      out List<string> errors,
+      """
+      {
+        "machine": "workbench",
+        "sequences": [
+          {
+            "recipe": "iiex:r",
+            "steps": [
+              { "tool": "x", "draws": "iiex:blank-turned" },
+              { "tool": "x", "shape": "iiex:item/a-1" }
+            ]
+          }
+        ]
+      }
+      """
+    );
+
+    Assert.Contains("names both 'draws' and 'shape'", Assert.Single(errors));
+    Assert.Empty(sets);
+  }
+
+  // Fails when a shape is not read from its step (mutant: the field read from 'draws').
+  [Fact]
+  public void A_step_reads_its_shape()
+  {
+    List<CraftSequenceSet> sets = Parse(
+      out List<string> errors,
+      """
+      {
+        "machine": "workbench",
+        "sequences": [
+          { "recipe": "iiex:r", "steps": [ { "tool": "x", "shape": "iiex:item/a-1" } ] }
+        ]
+      }
+      """
+    );
+
+    Assert.Empty(errors);
+    Assert.Equal(
+      "iiex:item/a-1",
+      Assert.Single(Assert.Single(sets).Sequences).Steps[0].Shape
+    );
   }
 
   private static GridRecipe Recipe(string name) =>
