@@ -44,6 +44,7 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     public MpRunReading Drive = new(10f, 1000f);
     public bool OnRun;
     public bool Gate = true;
+    public bool BuiltYet = true;
     public readonly List<bool> Dirtied = [];
     public readonly List<string?> Done = [];
     public readonly MachiningJobRegistry JobSet = new();
@@ -60,6 +61,8 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     protected override MachineKindRegistry Kinds => KindSet;
 
     protected override bool BeforeCut(float dt) => Gate;
+
+    protected override bool IsBuilt => BuiltYet;
 
     protected override void OnJobDone(MachiningJob job) =>
       Done.Add(
@@ -349,7 +352,7 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Equal(2 * OneSecond, host.Progress, 4);
     Assert.False(host.IsRunning);
     Assert.Equal(0f, host.LoadTorque(5f));
-    Assert.Equal(0f, host.StandingNm);
+    Assert.Equal(5f, host.StandingNm);
   }
 
   // Fails when the lapse check is removed: a hold nobody refreshes holds the cut for good.
@@ -1046,16 +1049,44 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.True(host.Progress > first);
   }
 
+  // Fails when the standing torque is read only while engaged: an idle machine has no friction on its line.
   [Fact]
-  public void The_load_is_the_cut_torque_while_cutting_and_the_standing_torque_only_while_engaged() {
+  public void The_load_is_the_cut_torque_while_cutting_and_the_standing_torque_whenever_built() {
     Host host = Machine();
     Assert.Equal(0f, host.LoadTorque(5f));
-    Assert.Equal(0f, host.StandingNm);
+    Assert.Equal(5f, host.StandingNm);
 
     host.TryStart();
 
     Assert.Equal(82.2f, host.LoadTorque(0f), 3);
     Assert.Equal(5f, host.StandingNm);
+  }
+
+  // Fails when a machine short of its last stage loads its line: IsBuilt ignored.
+  [Fact]
+  public void A_machine_short_of_its_last_stage_has_no_standing_torque() {
+    Host host = Machine();
+    host.BuiltYet = false;
+
+    Assert.Equal(0f, host.StandingNm);
+  }
+
+  // Fails when the idle tool carries no standing torque: the run it alone sits on keeps the speed it was saved at.
+  [Fact]
+  public void A_tool_alone_on_a_run_saved_coasting_stops_within_two_seconds() {
+    var host = new Host { OnRun = true };
+    var at = new BlockPos(0, 0, 0);
+    _w.Place(at, TestNetworkBlock.Create("mpshaft", "we", 802), host);
+    _w.Initialize(host);
+    host.Join(_w.Networks);
+    var run = (MpShaftNetwork)_w.NetworkAt(at)!;
+    run.RestoreState(new MpShaftRunState(1.556f, 10f));
+
+    Turn(run, 1);
+    Assert.False(host.IsRunning);
+    Turn(run, 10);
+
+    Assert.Equal(0f, MpRun.Read(_w.Networks, NodeKey.Centre(at)).SpeedRadS, 3);
   }
 
   [Fact]
@@ -1147,6 +1178,43 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     };
     Turn(run, 300);
     Assert.Equal(0f, MpRun.Read(_w.Networks, NodeKey.Centre(at)).SpeedRadS, 3);
+  }
+
+  private Host OnClient(BlockPos at, bool block) {
+    var host = new Host {
+      KindIs = Lathe with {
+        Spindle = new MachineSpindle(EnumAxis.Y, Vector3.Zero, 90f),
+      },
+    };
+    host.Pos = at.Copy();
+    if (block)
+      _w.Place(
+        at,
+        TestBlocks.Configure(new Block(), $"test:lathe{_blockId}", _blockId++),
+        host
+      );
+    host.Initialize(_w.ClientApi);
+    return host;
+  }
+
+  // Fails when the piece renderer is registered whatever the cell holds: a late update makes the entity over air.
+  [Fact]
+  public void An_entity_over_air_on_the_client_registers_no_renderer() {
+    int before = _w.ClientRendererCount;
+
+    OnClient(new BlockPos(40, 0, 0), block: false);
+
+    Assert.Equal(before, _w.ClientRendererCount);
+  }
+
+  // Fails when the renderer is never registered: the check above would pass on a machine that draws nothing.
+  [Fact]
+  public void An_entity_over_its_own_block_on_the_client_registers_its_renderer() {
+    int before = _w.ClientRendererCount;
+
+    OnClient(new BlockPos(41, 0, 0), block: true);
+
+    Assert.Equal(before + 1, _w.ClientRendererCount);
   }
 
   private (BlockEntity Host, BEBehaviorTurningParts Turning) PlaceTurning(
