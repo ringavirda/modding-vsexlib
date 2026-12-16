@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ExpandedLib.Registries;
 using ExpandedLib.Structures;
 using Vintagestory.API.Common;
@@ -82,6 +83,28 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
 
   /// <inheritdoc/>
   public string CellMetalType { get; private set; } = "";
+
+  /// <summary>Units of slag floating over the metal; 0 when none, and for a cell of slag alone, whose
+  /// units are <see cref="CellAmount"/>.</summary>
+  public int SlagAmount { get; private set; }
+
+  // Metal standing when slag first came; later metal goes under it and is not counted.
+  private int _sound;
+
+  /// <summary>Units of metal that stood when slag first came: <see cref="CellAmount"/> while no slag
+  /// stands over it, 0 for slag alone or metal that went in under slag.</summary>
+  public int SoundAmount =>
+    CellMetalType == MoltenMetal.SlagCode ? 0
+    : SlagAmount > 0 ? Math.Min(_sound, CellAmount)
+    : CellAmount;
+
+  /// <summary>Units held in all, metal and slag.</summary>
+  public int HeldAmount => CellAmount + SlagAmount;
+
+  /// <summary>The code of the top layer: slag's when any floats on the metal, else
+  /// <see cref="CellMetalType"/>; empty when empty.</summary>
+  public string SurfaceMetal =>
+    SlagAmount > 0 ? MoltenMetal.SlagCode : CellMetalType;
 
   /// <inheritdoc/>
   public float CellTemperature => _cellTemperature;
@@ -184,7 +207,7 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
   ) {
     if (Solidified || metalType.Length == 0)
       return 0;
-    if (CellAmount > 0 && CellMetalType != metalType)
+    if (SlagAmount > 0 || (CellAmount > 0 && CellMetalType != metalType))
       return 0;
 
     int accepted = Math.Min(amount, MaxUnitCapacity - CellAmount);
@@ -213,15 +236,79 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     return accepted;
   }
 
+  /// <summary>Runs up to <paramref name="amount"/> units of <paramref name="metalType"/> in beside
+  /// what the cell holds through <see cref="MoltenBath.Add"/>: slag lies over one metal, metal goes
+  /// under slag, a second metal is refused. <see cref="PushMetalRaw"/> takes one material only.</summary>
+  /// <param name="amount">Units offered.</param>
+  /// <param name="metalType">Molten-item code arriving.</param>
+  /// <param name="temperature">Temperature ( deg C) of the arriving units.</param>
+  /// <param name="world">The world that resolves the item.</param>
+  /// <returns>Units accepted; 0 when solidified, refused or unresolved.</returns>
+  public int RunIn(
+    int amount,
+    string metalType,
+    float temperature,
+    IWorldAccessor world
+  ) {
+    if (Solidified || metalType.Length == 0)
+      return 0;
+    var before = new MoltenBath(
+      CellMetalType,
+      CellAmount,
+      SlagAmount,
+      _cellTemperature
+    );
+    MoltenBath after = before.Add(
+      metalType,
+      amount,
+      temperature,
+      MaxUnitCapacity,
+      out int accepted
+    );
+    if (accepted <= 0)
+      return 0;
+    Item? item = world.GetItem(new AssetLocation(after.Metal));
+    if (item == null)
+      return 0;
+
+    if (_cellMetalStack == null || CellMetalType != after.Metal)
+      _cellMetalStack = new ItemStack(item, 1);
+    if (SlagAmount == 0 && after.Slag > 0)
+      _sound = CellMetalType == MoltenMetal.SlagCode ? 0 : CellAmount;
+    Apply(after);
+    SetStackTemperature(world, after.Temperature);
+    Blockentity.MarkDirty();
+    return accepted;
+  }
+
+  private void Apply(MoltenBath bath) {
+    CellMetalType = bath.Metal;
+    CellAmount = bath.Units;
+    SlagAmount = bath.Slag;
+    _cellTemperature = bath.Temperature;
+  }
+
   /// <inheritdoc/>
   public int DrainMetal(int amount) {
     if (Solidified || CellAmount <= 0)
       return 0;
 
-    int actual = Math.Min(amount, CellAmount);
-    CellAmount -= actual;
-    if (CellAmount <= 0)
+    var bath = new MoltenBath(
+      CellMetalType,
+      CellAmount,
+      SlagAmount,
+      _cellTemperature
+    );
+    MoltenBath after = bath.Draw(amount, out _, out int actual);
+    if (after.IsEmpty)
       EmptyCell();
+    else {
+      if (after.Metal != CellMetalType) {
+        _cellMetalStack = null;
+        _sound = 0;
+      }
+      Apply(after);
+    }
 
     Blockentity.MarkDirty();
     return actual;
@@ -229,6 +316,8 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
 
   private void EmptyCell() {
     CellAmount = 0;
+    SlagAmount = 0;
+    _sound = 0;
     CellMetalType = "";
     _cellMetalStack = null;
     _cellTemperature = 0f;
@@ -311,6 +400,54 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     );
   }
 
+  /// <summary>Returns the recovery drops for everything the cell holds: the metal's bits and, when
+  /// slag floats on it, the slag's lumps; empty when the cell is empty.</summary>
+  public IReadOnlyList<ItemStack> GetRecoveryDrops(IWorldAccessor world) =>
+    SpillDrops(world, 1f, 1);
+
+  /// <summary>Returns the recovery drops for <paramref name="share"/> of everything the cell holds,
+  /// metal and slag each dropping only when its share is at least one bit.</summary>
+  /// <param name="world">The world that resolves the items.</param>
+  /// <param name="share">Fraction of the contents recovered, 0 to 1.</param>
+  public IReadOnlyList<ItemStack> GetSpillRecoveryDrops(
+    IWorldAccessor world,
+    float share
+  ) => SpillDrops(world, share, 5);
+
+  private List<ItemStack> SpillDrops(
+    IWorldAccessor world,
+    float share,
+    int minUnits
+  ) {
+    var drops = new List<ItemStack>();
+    if (CellAmount <= 0 || CellMetalType.Length == 0)
+      return drops;
+    int metal = (int)(CellAmount * share);
+    if (
+      metal >= minUnits
+      && MoltenChisel.BuildRecovery(
+        world,
+        new AssetLocation(CellMetalType),
+        _cellTemperature,
+        metal
+      ) is { } bits
+    )
+      drops.Add(bits);
+    int slag = (int)(SlagAmount * share);
+    if (
+      SlagAmount > 0
+      && slag >= minUnits
+      && MoltenChisel.BuildRecovery(
+        world,
+        new AssetLocation(MoltenMetal.SlagCode),
+        _cellTemperature,
+        slag
+      ) is { } lumps
+    )
+      drops.Add(lumps);
+    return drops;
+  }
+
   /// <summary>Returns the metal-bit recovery for <paramref name="share"/> of this cell's contents, or null
   /// when the cell is empty or the share is under one bit.</summary>
   /// <param name="world">The world that resolves the bit item.</param>
@@ -351,6 +488,13 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     tree.SetString(_keyPrefix + "type", CellMetalType);
     tree.SetFloat(_keyPrefix + "temp", _cellTemperature);
     tree.SetBool(_keyPrefix + "solid", Solidified);
+    if (SlagAmount > 0) {
+      tree.SetInt(_keyPrefix + "slag", SlagAmount);
+      tree.SetInt(_keyPrefix + "sound", _sound);
+    } else {
+      tree.RemoveAttribute(_keyPrefix + "slag");
+      tree.RemoveAttribute(_keyPrefix + "sound");
+    }
     if (_runtimeCapacity is { } cap)
       tree.SetInt(_keyPrefix + "patcap", cap);
     else
@@ -366,6 +510,8 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     CellMetalType = tree.GetString(_keyPrefix + "type", "");
     _cellTemperature = tree.GetFloat(_keyPrefix + "temp");
     Solidified = tree.GetBool(_keyPrefix + "solid");
+    SlagAmount = tree.GetInt(_keyPrefix + "slag");
+    _sound = tree.GetInt(_keyPrefix + "sound");
     _runtimeCapacity = tree.HasAttribute(_keyPrefix + "patcap")
       ? tree.GetInt(_keyPrefix + "patcap")
       : null;
@@ -375,6 +521,8 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
     if (CellAmount <= 0) {
       Solidified = false;
       CellMetalType = "";
+      SlagAmount = 0;
+      _sound = 0;
     }
   }
   #endregion
