@@ -1506,3 +1506,4 @@ ExpandedLib.Bills.BillTextLine.Text.init -> void
 ExpandedLib.Bills.BillTextLine.BillTextLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLine? Line, System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>! Stacks, string! Text) -> void
 ExpandedLib.Bills.BillText
 static ExpandedLib.Bills.BillText.Lines(Vintagestory.API.Common.IWorldAccessor! world, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillLine!>! bill) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillTextLine!>!
+virtual ExpandedLib.Helpers.SurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
