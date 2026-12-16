@@ -31,6 +31,11 @@ public class MetalDef {
   /// <see cref="ExlibValues.MetalHardenedThreshold"/>.</summary>
   public float? HardenedThreshold { get; set; }
 
+  /// <summary>True when a sand station gives this metal up at <see cref="ExlibValues.SandShakeoutTemperature"/>
+  /// instead of at its hardened threshold (cast iron's structure is fixed under its eutectoid). Null or false ->
+  /// hardened.</summary>
+  public bool? ShakeoutAtGate { get; set; }
+
   /// <summary>Temperature (C) below which this metal emits no glow. Null -> the global
   /// <see cref="ExlibValues.MetalGlowMinTemp"/>.</summary>
   public float? GlowMinTemp { get; set; }
