@@ -1393,6 +1393,7 @@ internal static class HandAssemblyServer {
       },
       placed
     );
+    HandAssemblyEvents.Filled(world, player, cell);
 
     BEBehaviorAssembled? record = world
       .BlockAccessor.GetBlockEntity(cell)
