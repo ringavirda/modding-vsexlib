@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.DevTools;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
 using ExpandedLib.Structures;
@@ -215,6 +216,15 @@ public sealed partial class TestWorld : IDisposable {
     Api = BuildApi();
     World.Api.Returns(Api);
     ClientApi = BuildClientApi();
+    Api.ObjectCache[RecordingClock.OverrideKey] = (Func<long>)(() => _clockMs);
+    if (ClientApi.ObjectCache == null) {
+      var clientCache = new Dictionary<string, object>();
+      ClientApi.ObjectCache.Returns(clientCache);
+      ((ICoreAPI)ClientApi).ObjectCache.Returns(clientCache);
+    }
+    ClientApi.ObjectCache![RecordingClock.OverrideKey] = (Func<long>)(
+      () => _clockMs
+    );
 
     foreach ((string code, EnumTool? tool) in DefaultTools.ToArray()) {
       Item item = RegisterItem(code);

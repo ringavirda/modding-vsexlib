@@ -875,6 +875,7 @@ virtual ExpandedLib.Structures.BlockFilledMegastructure.PreviewsPlacedShape.get 
 ExpandedLib.Structures.BlockFilledMegastructure.HasRoomAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
 ExpandedLib.Structures.BlockFilledMegastructure.ReservedCellsAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> System.Collections.Generic.List<ExpandedLib.Structures.FillerCell>!
 ExpandedLib.Structures.IMegablockFootprint
+static ExpandedLib.Structures.IMegablockFootprint.Landed(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.Block? held, Vintagestory.API.MathTools.BlockPos! placing) -> Vintagestory.API.MathTools.BlockPos!
 ExpandedLib.Structures.IMegablockFootprint.HasRoomAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
 ExpandedLib.Structures.IMegablockFootprint.PlacedBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> Vintagestory.API.Common.Block?
 ExpandedLib.Structures.IMegablockFootprint.PreviewsPlacedShape.get -> bool
@@ -1017,6 +1018,8 @@ static ExpandedLib.Storage.ExStorage.ShelfFor(double a, double b, double c, Vint
 static ExpandedLib.Storage.ExStorage.Pose(Vintagestory.API.MathTools.Cuboidf! bounds, Vintagestory.API.MathTools.Cuboidf! slot) -> Vintagestory.API.Common.ModelTransform!
 static ExpandedLib.Storage.ExStorage.Lean(Vintagestory.API.MathTools.Cuboidf! bounds) -> Vintagestory.API.Common.ModelTransform!
 static ExpandedLib.Storage.ExStorage.Posed(Vintagestory.API.MathTools.Cuboidf! bounds, Vintagestory.API.Common.ModelTransform! transform) -> Vintagestory.API.MathTools.Cuboidf!
+static ExpandedLib.Assembling.HandAssemblyEvents.OnFilled(Vintagestory.API.Common.ICoreAPI! api, System.Action<Vintagestory.API.Common.IPlayer!, Vintagestory.API.MathTools.BlockPos!>! handler) -> void
+ExpandedLib.Assembling.HandAssemblyEvents
 ExpandedLib.Assembling.AssemblyCandidate
 ExpandedLib.Assembling.AssemblyCandidate.Arms.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockFacing!>!
 ExpandedLib.Assembling.AssemblyCandidate.Arms.init -> void

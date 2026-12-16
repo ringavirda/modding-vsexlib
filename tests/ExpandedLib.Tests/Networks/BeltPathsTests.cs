@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using ExpandedLib.Industry.MechanicalPower;
+using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Xunit;
+using Scene = ExpandedLib.Tests.HandAssemblyFixTests.Scene;
 
 namespace ExpandedLib.Tests;
 
@@ -137,6 +139,55 @@ public class BeltPathsTests {
     Place(world, Crossed, Slab);
 
     Assert.Equal([Crossed], owner.Blocked);
+  }
+
+  private sealed class Lifted(int lift) : BlockFilledMegastructure {
+    public override int PlacingLift(IWorldAccessor world, BlockPos placing) =>
+      lift;
+  }
+
+  // Fails when the event's cell is read as the landed one (mutant: OnPlaced passes blockSel.Position as it is): the aimed cell claims nothing, the cell above it is the belt's.
+  [Fact]
+  public void A_lifted_block_is_judged_in_the_cell_it_landed_in() {
+    var world = new TestWorld();
+    var paths = BeltPaths.Start(world.Api);
+    var owner = Slant();
+    paths.Claim(owner);
+    var aimed = new BlockPos(Crossed.X, Crossed.Y - 3, Crossed.Z, 0);
+    var block = TestBlocks.Configure(
+      new Lifted(3) { CollisionBoxes = [new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)] },
+      "test:lifted",
+      74
+    );
+    world.Place(Crossed, block);
+
+    world.Api.Event.DidPlaceBlock += Raise.Event<BlockPlacedDelegate>(
+      Substitute.For<IServerPlayer>(),
+      0,
+      new BlockSelection { Position = aimed.Copy() },
+      new ItemStack(block)
+    );
+
+    Assert.Equal([Crossed], owner.Blocked);
+  }
+
+  // Fails when hand assembly does not tell BeltPaths of the cell it filled (mutant: HandAssemblyServer.Place skips HandAssemblyEvents.Filled).
+  [Fact]
+  public void A_part_fixed_by_hand_in_the_path_calls_owner() {
+    var scene = Scene.Standing(["ns"]);
+    var cell = new BlockPos(64, 16, 64, 0);
+    scene.Bolts(10);
+    scene
+      .World.World.GetBlock(new AssetLocation("test:pipe-ns"))
+      .CollisionBoxes = [new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)];
+    var paths = BeltPaths.Start(scene.World.Api);
+    var owner = new Owner(Pulley(62, 16, 64), Pulley(66, 16, 64));
+    paths.Claim(owner);
+    Assert.Same(owner, paths.OwnerAt(cell));
+
+    Assert.Null(scene.Fix("ns", new BlockPos(64, 15, 64, 0), BlockFacing.UP));
+
+    Assert.Equal([cell], owner.Blocked);
   }
 
   [Fact]
