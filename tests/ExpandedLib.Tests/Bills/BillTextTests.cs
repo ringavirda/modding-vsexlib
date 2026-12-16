@@ -126,6 +126,87 @@ public class BillTextTests : IDisposable
     );
   }
 
+  // Fails when the bloomery's or the puddling furnace's lines are not under a heading of their own, or sort
+  // before the smithy or after the foundry or the stores.
+  [Fact]
+  public void The_bloomery_and_the_puddling_furnace_have_headings_between_the_smithy_and_the_foundry()
+  {
+    _world.RegisterItem("t:head");
+    BillDepartment[] order =
+    [
+      BillDepartment.Smithy,
+      BillDepartment.Bloomery,
+      BillDepartment.Puddling,
+      BillDepartment.Foundry,
+      BillDepartment.Stores,
+    ];
+
+    IReadOnlyList<BillTextLine> lines = BillText.Lines(
+      _world.World,
+      [
+        .. order.Select(d => new BillLine(
+          d,
+          BillLineKind.Store,
+          "t:head",
+          1,
+          ""
+        )),
+      ]
+    );
+
+    Assert.Equal(order, order.Order());
+    Assert.Equal(
+      [
+        Lang.Get(ExlibLang.BillDeptSmithy),
+        Lang.Get(ExlibLang.BillDeptBloomery),
+        Lang.Get(ExlibLang.BillDeptPuddling),
+        Lang.Get(ExlibLang.BillDeptFoundry),
+        Lang.Get(ExlibLang.BillDeptStores),
+      ],
+      lines.Where(l => l.Line == null).Select(l => l.Text)
+    );
+  }
+
+  // Fails when a Work line of the bloomery or the puddling furnace offers other makers: those furnaces take
+  // no choice but the group's own.
+  [Theory]
+  [InlineData(BillDepartment.Bloomery)]
+  [InlineData(BillDepartment.Puddling)]
+  public void A_bloomery_or_puddling_line_offers_no_maker(
+    BillDepartment department
+  )
+  {
+    _world.RegisterItem("t:head");
+    BillSources.Register(
+      "t:fake",
+      new Fake(
+        Edge("t:head", BillDepartment.Bench, "t:part") with
+        {
+          Station = "vice",
+        },
+        Edge("t:head", BillDepartment.Bench, "t:part") with
+        {
+          Station = "planer",
+        }
+      )
+    );
+
+    Assert.Empty(
+      BillText.Options(
+        _world.World,
+        new BillLine(department, BillLineKind.Work, "t:head", 1, ""),
+        []
+      )
+    );
+    Assert.NotEmpty(
+      BillText.Options(
+        _world.World,
+        new BillLine(BillDepartment.Bench, BillLineKind.Work, "t:head", 1, ""),
+        []
+      )
+    );
+  }
+
   // Fails when a line whose code matches no collectible is left out or keeps stacks: the ledger
   // then shows a missing item as a blank row.
   [Fact]

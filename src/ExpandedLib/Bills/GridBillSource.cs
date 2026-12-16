@@ -26,8 +26,7 @@ internal sealed class GridBillSource : IBillSource
     foreach (GridRecipe recipe in world.GridRecipes)
       if (Grid(recipe) is { } edge)
         yield return edge;
-    RecipeRegistrySystem? recipes =
-      world.Api.ModLoader?.GetModSystem<RecipeRegistrySystem>();
+    RecipeRegistrySystem? recipes = Recipes(world);
     foreach (SmithingRecipe recipe in recipes?.SmithingRecipes ?? [])
       if (Smithing(recipe) is { } edge)
         yield return edge;
@@ -35,6 +34,18 @@ internal sealed class GridBillSource : IBillSource
       if (Forming(recipe) is { } edge)
         yield return edge;
   }
+
+  private static RecipeRegistrySystem? Recipes(IWorldAccessor world) =>
+    world.Api.ModLoader?.GetModSystem<RecipeRegistrySystem>();
+
+  /// <summary>The edges of the smithing recipes that make a code, a <c>game:</c> one too.</summary>
+  internal static IEnumerable<BillEdge> Forgings(
+    IWorldAccessor world,
+    string code
+  ) =>
+    (Recipes(world)?.SmithingRecipes ?? [])
+      .Where(r => Made(r.Output)?.Code.ToString() == code)
+      .Select(r => Smithing(r, true)!);
 
   /// <summary>The code an ingredient asks for: the resolved code of an exact ingredient, else the
   /// pattern as the recipe writes it; null for an ingredient naming none.</summary>
@@ -128,10 +139,10 @@ internal sealed class GridBillSource : IBillSource
 
   /// <summary>The edge of a smithing recipe: the ingots of its ingredient are
   /// <c>ceil(voxels / VoxelCountForHandbook)</c>, as the game's handbook reckons them. Null when
-  /// the recipe has no output or makes a <c>game:</c> code.</summary>
-  internal static BillEdge? Smithing(SmithingRecipe recipe)
+  /// the recipe has no output, or makes a <c>game:</c> code and <paramref name="game"/> is false.</summary>
+  internal static BillEdge? Smithing(SmithingRecipe recipe, bool game = false)
   {
-    if (OutputOf(recipe.Output) is not { } made)
+    if ((game ? Made(recipe.Output) : OutputOf(recipe.Output)) is not { } made)
       return null;
     int voxels = recipe.Voxels.Cast<bool>().Count(v => v);
     var inputs = new List<BillInput>();
@@ -183,11 +194,15 @@ internal sealed class GridBillSource : IBillSource
     );
   }
 
-  private static (AssetLocation Code, int Count)? OutputOf(JsonItemStack? stack)
+  private static (AssetLocation Code, int Count)? OutputOf(
+    JsonItemStack? stack
+  ) => Made(stack) is { Code.Domain: not GameDomain } made ? made : null;
+
+  private static (AssetLocation Code, int Count)? Made(JsonItemStack? stack)
   {
     AssetLocation? code =
       stack?.ResolvedItemStack?.Collectible.Code ?? stack?.Code;
-    return code == null || code.Domain == GameDomain
+    return code == null
       ? null
       : (
         code,
