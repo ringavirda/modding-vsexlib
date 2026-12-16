@@ -1347,3 +1347,5 @@ ExpandedLib.Industry.Casting.MoldSpec.ForSide(ExpandedLib.Industry.Casting.FeedS
 ExpandedLib.Industry.Casting.MoldSpec.Right.get -> ExpandedLib.Industry.Casting.MoldSpec?
 ExpandedLib.Industry.Casting.MoldSpec.Right.init -> void
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.PartedAt.get -> float?
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.Dispose() -> void
