@@ -8,12 +8,10 @@ using Vintagestory.API.Datastructures;
 
 namespace ExpandedLib.Catalogues;
 
-/// <summary>
-/// The stage bills of every block with <c>ExRightClickConstructable</c>: one edge per named material, summed
-/// over the stages, to the block, printed as <c>building the &lt;structure&gt;</c> on the material's side.
-/// A requirement any one of several named materials pays gives an edge to each. A wildcard or stored-placeholder
-/// requirement is left out.
-/// </summary>
+/// <summary>The stage bills of every block with <c>ExRightClickConstructable</c>: one edge per named material,
+/// summed over the stages, to the block, printed as <c>building the &lt;structure&gt;</c> on the material's side. A
+/// requirement any one of several named materials pays gives an edge to each; a wildcard or a stored placeholder
+/// gives none.</summary>
 /// <remarks>An item of another domain than the block's has no action line.</remarks>
 public sealed class ConstructionTextSource : IProcessTextSource {
   /// <summary>The source's <see cref="Id"/>.</summary>

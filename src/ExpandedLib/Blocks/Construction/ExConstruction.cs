@@ -290,9 +290,9 @@ public class ExRightClickConstruction {
     && byEntity.Controls.CtrlKey;
 
   /// <summary>Pays the next stage by a click: the tool the stage names in the main hand, the off-hand
-  /// tool it wants, then the materials from the hotbar, the held slot first, checked in that order. A paid stage wears the
-  /// main-hand tool by one roll on the server and plays its sound. A creative player holding Ctrl
-  /// needs no tool and no materials, wears nothing and plays nothing.</summary>
+  /// tool it wants, then the materials from the hotbar, the held slot first, checked in that order. A
+  /// paid stage wears the main-hand tool by one roll on the server and plays its sound. A creative player
+  /// holding Ctrl needs no tool and no materials, wears nothing and plays nothing.</summary>
   /// <remarks>The sound is the stage's own; without one, a stage that takes material plays the place
   /// sound of the first material that has one (its own, else its <see cref="CraftPlaceDefault"/>).
   /// A stage that takes none, or none with a place sound, plays the tool's default sound, and one
