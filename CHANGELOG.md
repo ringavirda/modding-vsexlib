@@ -46,7 +46,7 @@ see the git history.
   `BlockEntityMachineTool` is the self-acting host on an mpshaft run, `MachineTool` gains a tool kind and `MachineToolWear.Apply`
   spends it, and `MachiningChecks` (ExpandedLib.Testing) checks the routes, the envelopes and the cuttings mass.
 - **`/exmod molten <metal> <units> [temperature]`** (ExpandedLib.Industry): a creative or op player fills the vessel in hand
-  (an `IMoltenFillable`) or else the `ILiquidMetalSink` looked at with molten metal, at the melting point plus 100 C
+  (an `IMoltenFillable`) or else the `ILiquidMetalSink` looked at with molten metal, at the melting point plus 100 C (slag at 1500 C)
   unless a temperature is given, capped at what the target holds.
   The `/exmod` server root now requires only `chat`; `config`, `recipes`, `verify`, `heal` and `scenario` each require
   `controlserver` themselves, so a creative player who is not an op reaches `molten` and nothing else.
