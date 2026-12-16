@@ -304,7 +304,13 @@ public static class Bill
       double added = crafts * node.Children[i].Quantity;
       child.Need += added;
       child.For.Add(
-        new BillFor(edge.Department, BillLineKind.Work, edge.Output, added)
+        new BillFor(
+          edge.Department,
+          BillLineKind.Work,
+          edge.Output,
+          added,
+          child.Kind == NodeKind.Melt ? crafts : 0
+        )
       );
       if (child.Kind == NodeKind.Melt)
         child.Pours.Add(node.Children[i].Quantity);

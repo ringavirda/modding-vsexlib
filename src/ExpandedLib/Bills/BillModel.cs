@@ -178,11 +178,14 @@ public sealed record BillLine(
 /// <param name="Code">The code of the parent line.</param>
 /// <param name="Count">What the parent adds to the child's need, in the child line's own unit: items, litres or
 /// units for a made or stored line, crafts for a kept one.</param>
+/// <param name="Crafts">The parent's own count that takes <paramref name="Count"/>, set only when the child line
+/// is counted in units, so that a reader can say "units for crafts"; 0 otherwise.</param>
 public sealed record BillFor(
   BillDepartment Department,
   BillLineKind Kind,
   string Code,
-  double Count
+  double Count,
+  double Crafts = 0
 )
 {
   /// <summary>The links of <paramref name="parts"/> in order of first appearance, those of one parent
@@ -204,6 +207,7 @@ public sealed record BillFor(
         ? known with
         {
           Count = known.Count + link.Count,
+          Crafts = known.Crafts + link.Crafts,
         }
         : link;
     }
