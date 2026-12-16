@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Industry.Molten;
@@ -27,4 +28,10 @@ public interface IChiselableMolten {
   /// server-side, called only once <see cref="CanChiselOut"/> or <see cref="CanBreakOut"/> is confirmed;
   /// a holder whose content is not set returns <c>null</c> and clears nothing.</summary>
   ItemStack? ChiselOut();
+
+  /// <summary>Clears the set content like <see cref="ChiselOut"/> and returns every recovered drop, so a
+  /// holder of two materials gives both; empty when nothing is recovered. The default is the one
+  /// <see cref="ChiselOut"/> drop or none.</summary>
+  IReadOnlyList<ItemStack> ChiselOutAll() =>
+    ChiselOut() is { } drop ? [drop] : [];
 }
