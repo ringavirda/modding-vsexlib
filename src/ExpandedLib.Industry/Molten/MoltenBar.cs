@@ -94,12 +94,10 @@ public static class MoltenBar
     BreakOut(world, byPlayer, blockSel.Position);
   }
 
-  /// <summary>The positions one use breaks out from <paramref name="start"/>: the cell itself, then the
-  /// cells of the same metal joined directly to it whose <see cref="IChiselableMolten.CanBreakOut"/> holds,
-  /// at most <paramref name="limit"/> in all. A cell joined only to a joined cell is never reached. The
-  /// walk crosses a face only where both cells have a connector, as the network does, and a cell of another
-  /// metal or without set content is skipped. A holder that is no <see cref="IMoltenCell"/> breaks out
-  /// alone.</summary>
+  /// <summary>The positions one use breaks out from <paramref name="start"/>: the cell itself, then cells of
+  /// the same metal joined directly to it whose <see cref="IChiselableMolten.CanBreakOut"/> holds, at most
+  /// <paramref name="limit"/> in all. The walk crosses a face only where both cells have a connector; a cell of
+  /// another metal or without set content is skipped. A holder that is no <see cref="IMoltenCell"/> breaks out alone.</summary>
   public static IReadOnlyList<BlockPos> Stretch(
     IBlockAccessor accessor,
     BlockPos start,
@@ -131,7 +129,7 @@ public static class MoltenBar
   }
 
   /// <summary>Breaks out the <see cref="Stretch"/> from <paramref name="pos"/> on the server: each
-  /// holder's <see cref="IChiselableMolten.ChiselOut"/> drop spawns at its cell and the bar loses 1
+  /// holder's <see cref="IChiselableMolten.ChiselOutAll"/> drops spawn at its cell and the bar loses 1
   /// durability per cell outside Creative mode, the stretch stopping early if the bar breaks.</summary>
   /// <returns>The cells cleared; 0 on the client or when the struck cell has no set content.</returns>
   public static int BreakOut(
@@ -164,7 +162,7 @@ public static class MoltenBar
         is not IChiselableMolten { CanBreakOut: true } target
       )
         continue;
-      if (target.ChiselOut() is { } drop)
+      foreach (ItemStack drop in target.ChiselOutAll())
         world.SpawnItemEntity(drop, cell.ToVec3d().Add(0.5, yOffset, 0.5));
       cleared++;
       if (creative || slot?.Itemstack == null)
