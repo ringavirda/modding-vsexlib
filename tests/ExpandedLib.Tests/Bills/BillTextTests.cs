@@ -627,6 +627,93 @@ public class BillTextTests : IDisposable
     );
   }
 
+  private static BillEdge Keyed(
+    string output,
+    string diagram,
+    bool consume = false
+  ) =>
+    new(
+      output,
+      1,
+      BillDepartment.Bench,
+      [
+        new BillInput("game:ingot-iron", 2),
+        new BillInput(diagram, 1, consume ? BillUse.Consumed : BillUse.Kept),
+      ],
+      [],
+      "t:bench",
+      "grid",
+      Grid: new GridRecipe
+      {
+        Attributes = new JsonObject(
+          new JObject
+          {
+            ["diagram"] = diagram,
+            ["consumeDiagram"] = consume,
+          }
+        ),
+      }
+    );
+
+  // Fails when recipes alike but for a kept diagram are offered apart or one diagram is unnamed, or recipes that
+  // spend it or take another count are folded with them.
+  [Fact]
+  public void Ways_of_two_kept_diagrams_are_one_that_names_both()
+  {
+    foreach (
+      string code in new[] { "t:head", "t:blast", "t:cupola", "t:kiln" }
+    )
+      _world.RegisterItem(code);
+    TestLang
+      .Service.Get(ExlibLang.ProcesstextEither, Arg.Any<object[]>())
+      .Returns(ci => string.Join(" or ", ci.Arg<object[]>()));
+    try
+    {
+      string Name(string code) =>
+        new ItemStack(_world.World.GetItem(new AssetLocation(code))).GetName();
+      string both = $"{Name("t:blast")} or {Name("t:cupola")}";
+
+      BillWay one = Assert.Single(
+        Ways("t:head", Keyed("t:head", "t:blast"), Keyed("t:head", "t:cupola"))
+      );
+      Assert.Equal((both, $"{one.Place}, {both}"), (one.Material, one.Text));
+      Assert.Equal("t:bench|game:ingot-iron,t:blast", one.Take);
+
+      BillEdge dearer = Keyed("t:head", "t:kiln") with
+      {
+        Inputs =
+        [
+          new BillInput("game:ingot-iron", 3),
+          new BillInput("t:kiln", 1, BillUse.Kept),
+        ],
+      };
+      Assert.Equal(
+        [both, Name("t:kiln")],
+        Ways(
+            "t:head",
+            Keyed("t:head", "t:blast"),
+            Keyed("t:head", "t:cupola"),
+            dearer
+          )
+          .Select(w => w.Material)
+      );
+      Assert.Equal(
+        2,
+        Ways(
+          "t:head",
+          Keyed("t:head", "t:blast", true),
+          Keyed("t:head", "t:cupola", true)
+        ).Count
+      );
+    }
+    finally
+    {
+      TestLang
+        .Service.Get(ExlibLang.ProcesstextEither, Arg.Any<object[]>())
+        .Returns(ci => ci.Arg<string>());
+    }
+  }
+
   // Fails when a machine's declared product is offered beside the work that makes it at the same machine, or
   // beside a way at another machine it is not.
   [Fact]

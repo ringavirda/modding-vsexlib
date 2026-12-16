@@ -325,7 +325,13 @@ public sealed class ProcessText {
       [
         .. detail.Args.Select(a =>
           a.StartsWith("item:", StringComparison.Ordinal)
-            ? Lower(words.ItemName(a["item:".Length..]))
+            ? a["item:".Length..]
+              .Split('|')
+              .Select(code => Lower(words.ItemName(code)))
+              .Aggregate(
+                (first, next) =>
+                  words.Say(ExlibLang.ProcesstextEither, [first, next])
+              )
             : a
         ),
       ]

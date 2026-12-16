@@ -92,16 +92,10 @@ internal sealed class ConstructionBillSource : IBillSource
   ) =>
     frames.GetValueOrDefault(code)
     ?? (
-      North(block) is { } north
+      ConstructionSides.North(block) is { } north
         ? frames.GetValueOrDefault(north.ToString())
         : null
     );
-
-  internal static AssetLocation? North(Block block) =>
-    block.Variant?["side"] != null ? block.CodeWithVariant("side", "n")
-    : block.Variant?["orientation"] != null
-      ? block.CodeWithVariant("orientation", "n")
-    : null;
 
   // The first recipe's inputs, each taking what any recipe of the same quantities has in its place.
   private static IReadOnlyList<BillInput> Frame(List<GridRecipe> recipes)
@@ -124,7 +118,10 @@ internal sealed class ConstructionBillSource : IBillSource
   // The drawing names the block's north variant; the game turns the drawing with the block.
   private static bool IsNamed(AssetLocation selector, Block block) =>
     WildcardUtil.Match(selector, block.Code)
-    || (North(block) is { } north && WildcardUtil.Match(selector, north));
+    || (
+      ConstructionSides.North(block) is { } north
+      && WildcardUtil.Match(selector, north)
+    );
 
   private static bool IsPart(
     MultiblockStructure structure,

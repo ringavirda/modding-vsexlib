@@ -304,6 +304,7 @@
   "processtext-out": "{0}, получается {1}",
   "processtext-at": "{0} ({1})",
   "processtext-or": "{0}, или {1}",
+  "processtext-either": "{0} или {1}",
   "processtext-handor": "{0} или {1}",
   "processtext-more": "{0}, и еще {1}",
   "processtext-one": "{0}",

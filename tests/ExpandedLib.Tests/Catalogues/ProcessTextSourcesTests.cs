@@ -180,6 +180,36 @@ public sealed class ProcessTextSourcesTests
     );
   }
 
+  // Fails when a product two diagrams make is described by the first alone (mutant: the recipe's own diagram in
+  // place of its twins').
+  [Fact]
+  public void Two_kept_diagrams_of_one_recipe_are_both_named()
+  {
+    using var world = new TestWorld();
+    foreach (string diagram in new[] { "t:diagram-saddle", "t:diagram-bin" })
+    {
+      GridRecipe recipe = Recipe(
+        diagram,
+        "t:saddle",
+        1,
+        diagram,
+        false,
+        ("t:plank", 2)
+      );
+      recipe.Output.ResolvedItemStack = new ItemStack(
+        world.RegisterItem("t:saddle")
+      );
+      recipe.ResolvedIngredients = [.. recipe.Ingredients.Values];
+      world.World.GridRecipes.Add(recipe);
+    }
+    ProcessText text = Built(new RecipeDiagramTextSource(), world);
+
+    Assert.Equal(
+      "Made from: 2x plank, carved with the lathe diagram or bin diagram; the diagram is kept",
+      text.MadeFrom("t:saddle", ProcessTextWords.Of(Names))
+    );
+  }
+
   // Fails when a recipe of several ingredients reads as carved rather than assembled.
   [Fact]
   public void Several_ingredients_are_assembled()
@@ -343,6 +373,46 @@ public sealed class ProcessTextSourcesTests
     Assert.Equal("", edge.Process);
     Assert.Equal("exlib:processtext-action-diagram", edge.Action);
     Assert.True(edge.FullName);
+  }
+
+  // Fails when a block is listed once a side or by a side no player holds, or two blocks of one first word as one.
+  [Theory]
+  [InlineData("side")]
+  [InlineData("orientation")]
+  public void A_turned_block_is_listed_once_by_the_side_a_player_holds(
+    string group
+  )
+  {
+    using var world = new TestWorld();
+    var properties = new Definitions.ConstructionStages()
+      .Stage(s => s.Require("t:casting", 1))
+      .Build();
+    int id = 7001;
+    foreach (string path in new[] { "lathe", "press" })
+    foreach (string side in new[] { "n", "e", "s" })
+    {
+      Block block = TestBlocks.Configure(
+        new Block(),
+        $"t:forming-{path}-{side}",
+        id++
+      );
+      block.Variant = new(new Dictionary<string, string> { [group] = side });
+      block.CreativeInventoryTabs = side == "e" ? ["t"] : [];
+      block.BlockEntityBehaviors =
+      [
+        new BlockEntityBehaviorType
+        {
+          Name = "ExRightClickConstructable",
+          properties = new JsonObject(properties),
+        },
+      ];
+      world.Register(block);
+    }
+
+    Assert.Equal(
+      ["t:forming-lathe-e", "t:forming-press-e"],
+      new ConstructionTextSource().Edges(world.World).Select(e => e.Output)
+    );
   }
 
   // Fails when an item of another domain is told it is built into the structure, or the structure prints by a part of its

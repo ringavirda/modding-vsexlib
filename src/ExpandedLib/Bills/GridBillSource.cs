@@ -100,6 +100,22 @@ internal sealed class GridBillSource : IBillSource
     );
   }
 
+  /// <summary>What a grid edge that keeps a diagram shares with one that differs from it in the diagram alone:
+  /// the output and its count, the station, what is spent and what else is kept. Null for any other edge.</summary>
+  internal static string? DiagramTwin(BillEdge edge) =>
+    edge.Grid is { } recipe
+    && RecipeDiagram.Of(recipe) is { } diagram
+    && !RecipeDiagram.Consumes(recipe)
+      ? $"{edge.Output}|{edge.Yield}|{edge.Station}|"
+        + string.Join(
+          ",",
+          edge
+            .Inputs.Where(i => i.Use != BillUse.Kept || i.Code != diagram)
+            .Select(i => $"{i.Use} {i.Quantity} {i.Code}")
+            .Order(StringComparer.Ordinal)
+        )
+      : null;
+
   private static string MachineOf(GridRecipe recipe) =>
     CraftSequenceRegistry.Shared.Machines.FirstOrDefault(m =>
       CraftSequenceRegistry.Shared.Sequence(m, recipe.Name?.ToString()) != null

@@ -5,6 +5,8 @@ using System.Linq;
 using ExpandedLib.Bills;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Datastructures;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -353,6 +355,121 @@ public class BillExpandTests : IDisposable
     BillLine iron = Assert.Single(bill, l => l.Code == "game:ingot-iron");
     Assert.Equal([("t:bolt", 2d)], iron.For!.Select(f => (f.Code, f.Count)));
     Assert.Null(Assert.Single(bill, l => l.Code == "t:head").For);
+  }
+
+  private static BillEdge Keyed(
+    string output,
+    string diagram,
+    bool consume = false
+  ) =>
+    new(
+      output,
+      1,
+      BillDepartment.Bench,
+      [
+        new BillInput("game:ingot-iron", 2),
+        new BillInput(diagram, 1, consume ? BillUse.Consumed : BillUse.Kept),
+      ],
+      [],
+      "t:bench",
+      "grid",
+      Grid: new GridRecipe
+      {
+        Attributes = new JsonObject(
+          new JObject
+          {
+            ["diagram"] = diagram,
+            ["consumeDiagram"] = consume,
+          }
+        ),
+      }
+    );
+
+  private static (string Code, string[] For)[] Kept(
+    IReadOnlyList<BillLine> bill
+  ) =>
+    [
+      .. bill.Where(l => l.Kind == BillLineKind.Kept)
+        .Select(l =>
+          (l.Code, (string[])[.. l.For!.Select(f => f.Code).Order()])
+        ),
+    ];
+
+  // Fails when a recipe two diagrams make lists the first of them though other work keeps the second, met before
+  // it or after (mutant: SettleDiagrams asks neither kept nor nodes).
+  [Theory]
+  [InlineData("t:part", "t:hat")]
+  [InlineData("t:hat", "t:part")]
+  public void A_part_of_two_diagrams_keeps_the_one_other_work_needs(
+    string first,
+    string second
+  )
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take(first, 1), Take(second, 1)]),
+      Keyed("t:part", "t:blast"),
+      Keyed("t:part", "t:cupola"),
+      Keyed("t:hat", "t:cupola")
+    );
+
+    (string code, string[] users) = Assert.Single(Kept(bill));
+    Assert.Equal("t:cupola", code);
+    Assert.Equal(["t:hat", "t:part"], users);
+  }
+
+  // Fails when a recipe two diagrams make lists both, or not the first where nothing else needs either.
+  [Fact]
+  public void A_part_of_two_diagrams_alone_keeps_the_first()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:part",
+      1,
+      Keyed("t:part", "t:blast"),
+      Keyed("t:part", "t:cupola")
+    );
+
+    Assert.Equal("t:blast", Assert.Single(Kept(bill)).Code);
+  }
+
+  // Fails when a diagram ordered in the same bill is passed over (mutant: SettleDiagrams without its nodes test).
+  [Fact]
+  public void A_part_of_two_diagrams_keeps_the_one_ordered_with_it()
+  {
+    BillSources.Register(
+      "t:fake",
+      new Fake(
+        Keyed("t:part", "t:blast"),
+        Keyed("t:part", "t:cupola"),
+        Edge("t:cupola", 1, [Take("game:paper", 1)])
+      )
+    );
+
+    IReadOnlyList<BillLine> bill = Bill.Expand(
+      _world.World,
+      [new BillHead("t:part", 1), new BillHead("t:cupola", 1)]
+    );
+
+    Assert.Equal("t:cupola", Assert.Single(Kept(bill)).Code);
+  }
+
+  // Fails when two parts that share one of their diagrams are listed with a diagram each (mutant: the first
+  // diagram taken in place of the one most open lines take).
+  [Fact]
+  public void Two_parts_keep_the_one_diagram_they_share()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:part", 1), Take("t:plug", 1)]),
+      Keyed("t:part", "t:blast"),
+      Keyed("t:part", "t:cupola"),
+      Keyed("t:plug", "t:cupola"),
+      Keyed("t:plug", "t:kiln")
+    );
+
+    Assert.Equal("t:cupola", Assert.Single(Kept(bill)).Code);
   }
 
   // Fails when a kept input is linked to the first craft that uses it alone.

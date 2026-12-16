@@ -11,7 +11,7 @@ namespace ExpandedLib.Catalogues;
 /// <summary>The stage bills of every block with <c>ExRightClickConstructable</c>: one edge per named material,
 /// summed over the stages, to the block, printed as <c>building the &lt;structure&gt;</c> on the material's side. A
 /// requirement any one of several named materials pays gives an edge to each; a wildcard or a stored placeholder
-/// gives none.</summary>
+/// gives none. A block turned several ways gives the edges of one side, the first in a creative tab.</summary>
 /// <remarks>An item of another domain than the block's has no action line.</remarks>
 public sealed class ConstructionTextSource : IProcessTextSource {
   /// <summary>The source's <see cref="Id"/>.</summary>
@@ -24,7 +24,20 @@ public sealed class ConstructionTextSource : IProcessTextSource {
 
   /// <inheritdoc />
   public IEnumerable<ProcessEdge> Edges(IWorldAccessor world) =>
-    world.Blocks.Where(b => b?.Code != null).SelectMany(Edges);
+    world
+      .Blocks.Where(b =>
+        b?.Code != null
+        && b.BlockEntityBehaviors?.Any(e => e.Name == BehaviorName) == true
+      )
+      .GroupBy(b => (ConstructionSides.North(b) ?? b.Code).ToString())
+      .SelectMany(sides =>
+        Edges(
+          sides.FirstOrDefault(b =>
+            b.CreativeInventoryTabs?.Length > 0
+            || b.CreativeInventoryStacks != null
+          ) ?? sides.First()
+        )
+      );
 
   internal static IEnumerable<ProcessEdge> Edges(Block block) {
     ExConstructionStage[]? stages = block

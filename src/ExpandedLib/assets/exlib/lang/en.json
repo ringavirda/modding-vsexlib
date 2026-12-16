@@ -304,6 +304,7 @@
   "processtext-out": "{0}, into {1}",
   "processtext-at": "{0} at the {1}",
   "processtext-or": "{0}, or {1}",
+  "processtext-either": "{0} or {1}",
   "processtext-handor": "{0} or {1}",
   "processtext-more": "{0}, and {1} more",
   "processtext-one": "a {0}",
