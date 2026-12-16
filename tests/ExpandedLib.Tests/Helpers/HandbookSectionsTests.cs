@@ -222,6 +222,52 @@ public class HandbookSectionsTests : IDisposable
     );
   }
 
+  // Fails when an optional stage is numbered like an ordinary one, or its materials reach the total.
+  [Fact]
+  public void An_optional_stage_reads_optional_and_stays_out_of_the_total()
+  {
+    string[] page = Page(
+      Machine(s =>
+        s.Stage(_ => { })
+          .Stage(x => x.Require("game:rod-iron", 2, "stub:first"))
+          .Stage(x => x.Optional().Require("game:rod-iron", 5, "stub:second"))
+      )
+    );
+
+    Assert.Equal(
+      [
+        "exlib:handbook-builtinplace",
+        $"{StageKey}[1]: {Stack}[2,game:item-rod-iron]",
+        $"exlib:handbook-builtinplace-optional: {Stack}[5,game:item-rod-iron]",
+        $"exlib:handbook-builtinplace-total: {Stack}[2,game:item-rod-iron]",
+      ],
+      page
+    );
+  }
+
+  // Fails when the optional branch drops ordinary stages from the total or their number.
+  [Fact]
+  public void An_ordinary_last_stage_is_numbered_and_in_the_total()
+  {
+    string[] page = Page(
+      Machine(s =>
+        s.Stage(_ => { })
+          .Stage(x => x.Require("game:rod-iron", 2, "stub:first"))
+          .Stage(x => x.Require("game:rod-iron", 5, "stub:second"))
+      )
+    );
+
+    Assert.Equal(
+      [
+        "exlib:handbook-builtinplace",
+        $"{StageKey}[1]: {Stack}[2,game:item-rod-iron]",
+        $"{StageKey}[2]: {Stack}[5,game:item-rod-iron]",
+        $"exlib:handbook-builtinplace-total: {Stack}[7,game:item-rod-iron]",
+      ],
+      page
+    );
+  }
+
   // Fails when the all-empty check is dropped: the section is returned with none rows.
   [Fact]
   public void A_block_whose_stages_all_take_nothing_has_no_section()
