@@ -16,6 +16,7 @@ public enum BillDepartment
   Smithy,
   Foundry,
   Cupola,
+  BlastFurnace,
   Stores,
   Kept,
 }

@@ -91,6 +91,39 @@ public class BillTextTests : IDisposable
     );
   }
 
+  // Fails when a department has no heading of its own and reads another's.
+  [Fact]
+  public void Every_department_reads_its_own_heading()
+  {
+    _world.RegisterItem("t:head");
+    BillDepartment[] all = Enum.GetValues<BillDepartment>();
+
+    string[] headings =
+    [
+      .. BillText
+        .Lines(
+          _world.World,
+          [
+            .. all.Select(d => new BillLine(
+              d,
+              BillLineKind.Store,
+              "t:head",
+              1,
+              ""
+            )),
+          ]
+        )
+        .Where(l => l.Line == null)
+        .Select(l => l.Text),
+    ];
+
+    Assert.Equal(all.Length, headings.Distinct().Count());
+    Assert.Equal(
+      Lang.Get(ExlibLang.BillDeptBlastfurnace),
+      headings[Array.IndexOf(all, BillDepartment.BlastFurnace)]
+    );
+  }
+
   // Fails when a line whose code matches no collectible is left out or keeps stacks: the ledger
   // then shows a missing item as a blank row.
   [Fact]
