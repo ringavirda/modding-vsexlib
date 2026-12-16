@@ -484,5 +484,61 @@ public sealed class RecorderClientTests : IDisposable
     Assert.Equal(2, (int)load["lightChanges"]!);
     Assert.Equal(3, (int)load["chunkRedraws"]!);
   }
+
+  // Fails when the key keeps the engine's common frames or Harmony's, takes more or fewer than two callers, or drops
+  // the block code (mutants: the SkippedFrames list empty, Take(3), the block out of the join).
+  [Fact]
+  public void A_light_change_is_keyed_by_method_two_outside_callers_and_block()
+  {
+    string key = RecorderLoad.KeyOf(
+      "UpdateLighting",
+      [
+        "ExpandedLib.DevTools.RecorderLoad+ClientLight.Postfix",
+        "Vintagestory.Client.NoObf.ClientWorldMap.UpdateLighting",
+        "HarmonyLib.Something.Run",
+        "Vintagestory.Common.BlockAccessorRelaxed.ExchangeBlock",
+        "Vintagestory.Client.NoObf.ClientSystemBlockSimulation.HandleExchangeBlock",
+        "Vintagestory.Client.NoObf.ClientMain.Dispatch",
+        "Vintagestory.Client.NoObf.ClientMain.Run",
+      ],
+      "iiex:chargepile-1"
+    );
+
+    Assert.Equal(
+      "UpdateLighting|Vintagestory.Client.NoObf.ClientSystemBlockSimulation.HandleExchangeBlock"
+        + "|Vintagestory.Client.NoObf.ClientMain.Dispatch|iiex:chargepile-1",
+      key
+    );
+  }
+
+  // Fails when the load entry drops the counts by key (mutant: AddLoad leaves lightBy out) or counts a change under a
+  // key other than the one given (mutant: CountLightChange(key) adds under a constant).
+  [Fact]
+  public void A_second_with_keyed_light_changes_writes_their_counts_by_key()
+  {
+    _rig.StartClient();
+    _rig.System.Start("all", false);
+    for (int i = 0; i < 3; i++)
+      RecorderLoad.CountLightChange("RemoveBlockLight|a|b|iiex:one");
+    RecorderLoad.CountLightChange("UpdateLighting|c|d|iiex:two");
+
+    for (int second = 0; second < 3; second++)
+    {
+      _rig.Pass(12);
+      _rig.World.StepClientFrames(0.1f, 1);
+    }
+    _rig.System.Stop();
+
+    var (doc, _) = ReadOnly();
+    JObject load = Assert.Single(
+      doc.Entries,
+      e => (string)e["kind"]! == "load"
+    );
+    var by = (JObject)load["lightBy"]!;
+    Assert.Equal(2, by.Count);
+    Assert.Equal(3, (int)by["RemoveBlockLight|a|b|iiex:one"]!);
+    Assert.Equal(1, (int)by["UpdateLighting|c|d|iiex:two"]!);
+    Assert.Equal(4, (int)load["lightChanges"]!);
+  }
 }
 #endif
