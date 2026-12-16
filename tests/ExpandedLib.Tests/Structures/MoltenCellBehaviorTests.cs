@@ -357,5 +357,52 @@ public class MoltenCellBehaviorTests {
     Assert.Equal("", cell.CellMetalType);
   }
 
+  private const string CellClass = "exlib.BEBehaviorMoltenCell";
+
+  // A filler cell hosting one molten cell, as a sand bed declares its slots.
+  private static BEBehaviorMoltenCell HostedCell(TestWorld w, BlockPos pos) {
+    w.RegisterBlockEntityBehaviorFactory(
+      CellClass,
+      be => new BEBehaviorMoltenCell(be)
+    );
+    w.PlaceFiller(
+      pos,
+      [new FillerBehavior(CellClass, null, Props("{ \"capacity\": 100 }"))]
+    );
+    return w.GetBlockEntity(pos)!.GetBehavior<BEBehaviorMoltenCell>()!;
+  }
+
+  private static JsonObject Props(string json) => new(JToken.Parse(json));
+
+  // Fails when the filler replays its loaded tree into hosted behaviours on the client only.
+  [Fact]
+  public void A_hosted_cell_keeps_its_metal_through_a_server_reload() {
+    var w = NewWorld();
+    var pos = new BlockPos(0, 1, 0);
+    HostedCell(w, pos).PushMetalRaw(60, Iron, 1300f, w.World);
+
+    BlockEntity fresh = w.Reload(pos)!;
+
+    var cell = fresh.GetBehavior<BEBehaviorMoltenCell>()!;
+    Assert.Equal(60, cell.CellAmount);
+    Assert.Equal(Iron, cell.CellMetalType);
+    Assert.Equal(1300f, cell.CellTemperature, 1);
+  }
+
+  // Fails when the server keeps its load tree past the first replay, so a later declaration inherits the old metal.
+  [Fact]
+  public void A_declaration_made_after_the_load_starts_empty() {
+    var w = NewWorld();
+    var pos = new BlockPos(0, 1, 0);
+    HostedCell(w, pos).PushMetalRaw(60, Iron, 1300f, w.World);
+    var fresh = (BlockEntityStructureFiller)w.Reload(pos)!;
+
+    fresh.SetHostedBehaviors([
+      new FillerBehavior(CellClass, null, Props("{ \"capacity\": 200 }")),
+    ]);
+
+    Assert.Equal(0, fresh.GetBehavior<BEBehaviorMoltenCell>()!.CellAmount);
+  }
+
   #endregion
 }
