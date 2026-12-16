@@ -1,4 +1,5 @@
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Industry.Molten;
 
@@ -52,6 +53,10 @@ public interface IMoltenCell {
   /// smaller fall, or the vertical cell above of larger fall, hands the other its whole charge at the
   /// connection's rate (exdocs exlib/design/mechanics/molten-network.md, section 3).</summary>
   int Fall => 0;
+
+  /// <summary>Whether a plate closes this cell's joint at <paramref name="face"/>, so a station beside it at that face draws nothing from it; false by default.</summary>
+  /// <param name="face">The horizontal face of this cell, looking at the station.</param>
+  bool IsPlatedAt(BlockFacing face) => false;
 
   /// <summary>Rebuilds the server temperature carrier after a world load; only type and temperature persist.</summary>
   void EnsureMetalStack(IWorldAccessor world);
