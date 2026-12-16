@@ -68,7 +68,8 @@ public sealed class ProcessTextActionTests {
     ProcessEdge[] edges,
     Dictionary<string, string>? extra = null,
     string stackCode = "t:bloom",
-    ProcessText? into = null
+    ProcessText? into = null,
+    Dictionary<string, string>? layouts = null
   ) {
     var text = into ?? new ProcessText();
     text.Register(new FakeTextSource("fake", edges));
@@ -76,7 +77,10 @@ public sealed class ProcessTextActionTests {
     var item = new Item { Code = new AssetLocation(stackCode), ItemId = 9301 };
     world.Register(item);
     text.Build(world.World);
-    return text.Lines(new ItemStack(item), ProcessTextWords.Of(Names, extra));
+    return text.Lines(
+      new ItemStack(item),
+      ProcessTextWords.Of(Names, extra, layouts)
+    );
   }
 
   // Fails when two edges of one action print as two lines, or the list stops naming at two outputs.
@@ -97,6 +101,85 @@ public sealed class ProcessTextActionTests {
         Edge("t:half", Shear),
         Edge("t:merchant", Shear),
       ])
+    );
+  }
+
+  // Fails when the builds line names two outputs and counts the rest from the third, or names three outputs as "and 1
+  // more" (mutant: NamedBuilds read as 2).
+  [Fact]
+  public void The_builds_line_names_three_and_counts_the_rest() {
+    const string Built = "exlib:processtext-action-built";
+
+    Assert.Equal(
+      ["Built into: engine lathe, drilling machine and through-wall box"],
+      Lines([
+        Edge("t:lathe", Built),
+        Edge("t:press", Built),
+        Edge("t:wall", Built),
+      ])
+    );
+    Assert.Equal(
+      [
+        "Built into: engine lathe, drilling machine, through-wall box and 1 more",
+      ],
+      Lines([
+        Edge("t:lathe", Built),
+        Edge("t:press", Built),
+        Edge("t:wall", Built),
+        Edge("t:bend", Built),
+      ])
+    );
+  }
+
+  // Fails when a diagram's list prints the count of the grid recipe's yield before a name (mutant: the count kept for
+  // the diagram action in ProcessText.OutputText), or names two parts and counts the rest from the third.
+  [Fact]
+  public void A_diagram_line_names_its_parts_without_counts() {
+    const string Grid = "exlib:processtext-action-diagram";
+
+    Assert.Equal(
+      [
+        "In the grid: lathe saddle pattern, lathe poppet pattern and chuck pattern",
+      ],
+      Lines(
+        [
+          Edge("t:saddle", Grid, count: 3, fullName: true, input: "t:diagram"),
+          Edge("t:poppet", Grid, count: 2, fullName: true, input: "t:diagram"),
+          Edge("t:chuck", Grid, count: 4, fullName: true, input: "t:diagram"),
+        ],
+        stackCode: "t:diagram"
+      )
+    );
+  }
+
+  // Fails when a diagram's list names a variant of its part (mutant: ProcessText.OutputText takes ItemName for the
+  // diagram action), counts one shape once per variant, or counts the rest from a count of items not of names.
+  [Fact]
+  public void A_diagram_line_names_each_shape_once_and_counts_the_rest() {
+    const string Grid = "exlib:processtext-action-diagram";
+    var layouts = new Dictionary<string, string> {
+      ["t:saddle"] = "Lathe (Saddle)",
+      ["t:poppet"] = "Lathe (Saddle)",
+      ["t:chuck"] = "Lathe (Chuck)",
+      ["t:bend"] = "Lathe (Bend)",
+      ["t:watt"] = "Lathe (Regulator)",
+      ["t:wall"] = "Lathe (Wall)",
+    };
+
+    Assert.Equal(
+      ["In the grid: lathe (saddle), lathe (chuck), lathe (bend) and 2 more"],
+      Lines(
+        [
+          Edge("t:saddle", Grid, fullName: true, input: "t:diagram"),
+          Edge("t:poppet", Grid, fullName: true, input: "t:diagram"),
+          Edge("t:chuck", Grid, fullName: true, input: "t:diagram"),
+          Edge("t:bend", Grid, fullName: true, input: "t:diagram"),
+          Edge("t:watt", Grid, fullName: true, input: "t:diagram"),
+          Edge("t:wall", Grid, fullName: true, input: "t:diagram"),
+        ],
+        stackCode: "t:diagram",
+        layouts: layouts
+      )
     );
   }
 

@@ -134,6 +134,7 @@ public abstract class SurfaceRenderer : IRenderer {
 
     int index = GameMath.Clamp(SelectMeshIndex(), 0, MeshRefs.Length - 1);
     render.RenderMesh(MeshRefs[index]);
+    DrawBeyond(render, shader, camPos);
     shader.Stop();
 
     if (UseBlend)
@@ -155,6 +156,14 @@ public abstract class SurfaceRenderer : IRenderer {
 
   /// <summary>Binds the surface texture; returning false skips the draw for this frame.</summary>
   protected abstract bool BindSurfaceTexture(IRenderAPI render);
+
+  /// <summary>Draws more with the shader state of the surface just drawn, before the shader stops; nothing by default.</summary>
+  /// <param name="camPos">The camera position the frame's matrices are relative to.</param>
+  protected virtual void DrawBeyond(
+    IRenderAPI render,
+    IStandardShaderProgram shader,
+    Vec3d camPos
+  ) { }
 
   /// <summary>Which mesh to draw from <see cref="MeshRefs"/>; defaults to 0.</summary>
   protected virtual int SelectMeshIndex() => 0;

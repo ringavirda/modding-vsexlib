@@ -967,6 +967,7 @@ virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnJobDone(Expanded
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.DriveCell.get -> Vintagestory.API.MathTools.BlockPos!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Jobs.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kind.get -> ExpandedLib.Industry.Machining.MachineKind?
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsBuilt.get -> bool
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kinds.get -> ExpandedLib.Industry.Machining.MachineKindRegistry!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Materials.get -> ExpandedLib.Industry.Machining.CuttingMaterialRegistry!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.ReadDrive() -> ExpandedLib.Industry.MechanicalPower.MpRunReading
@@ -1242,6 +1243,7 @@ ExpandedLib.Industry.Machining.MachineMount.Rotation.get -> System.Numerics.Vect
 ExpandedLib.Industry.Machining.MachineMount.Rotation.init -> void
 static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg, ExpandedLib.Industry.Machining.MachineSpindle? spindle, float angleRad, float[]? parentPose, System.Numerics.Vector3 mountRotationDeg) -> float[]!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.ParentPose(string! element) -> float[]?
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceFraction.get -> float
 ExpandedLib.Industry.MechanicalPower.BeltAnchor
 ExpandedLib.Industry.MechanicalPower.BeltAnchor.BeltAnchor(Vintagestory.API.MathTools.Vec3f! Pivot, float Rim) -> void
 ExpandedLib.Industry.MechanicalPower.BeltAnchor.Pivot.get -> Vintagestory.API.MathTools.Vec3f!
@@ -1346,3 +1348,15 @@ ExpandedLib.Industry.Casting.MoldSpec.ForSide(ExpandedLib.Industry.Casting.FeedS
 ExpandedLib.Industry.Casting.MoldSpec.Right.get -> ExpandedLib.Industry.Casting.MoldSpec?
 ExpandedLib.Industry.Casting.MoldSpec.Right.init -> void
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.PartedAt.get -> float?
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.Dispose() -> void
+ExpandedLib.Industry.Machining.MachiningJob.TurnAt.get -> float?
+ExpandedLib.Industry.Machining.MachiningJob.TurnAt.init -> void
+ExpandedLib.Industry.Machining.MachineCutVerdict.TurnDue = 8 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.AwaitsTurn.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsTurned.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.ClipRate.get -> float
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnOver() -> bool
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnTurnDue(ExpandedLib.Industry.Machining.MachiningJob! job) -> void
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnInfoKey.get -> string!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceTurn.get -> (System.Numerics.Vector3 Offset, float AngleRad)

@@ -432,7 +432,9 @@ ExpandedLib.Catalogues.ProcessTextInfo.ProcessTextInfo(Vintagestory.API.Common.C
 ExpandedLib.Catalogues.ProcessWords
 ExpandedLib.Catalogues.ProcessWords.ItemName.get -> System.Func<string!, string!>!
 ExpandedLib.Catalogues.ProcessWords.ItemName.init -> void
-ExpandedLib.Catalogues.ProcessWords.ProcessWords(System.Func<string!, object![]!, string!>! Say, System.Func<string!, string!>! ItemName, System.Func<Vintagestory.API.Common.ItemStack!, string!>! StackName, System.Func<string!, object![]!, string?>? SayIf = null) -> void
+ExpandedLib.Catalogues.ProcessWords.Layout.get -> System.Func<string!, string!>?
+ExpandedLib.Catalogues.ProcessWords.Layout.init -> void
+ExpandedLib.Catalogues.ProcessWords.ProcessWords(System.Func<string!, object![]!, string!>! Say, System.Func<string!, string!>! ItemName, System.Func<Vintagestory.API.Common.ItemStack!, string!>! StackName, System.Func<string!, object![]!, string?>? SayIf = null, System.Func<string!, string!>? Layout = null) -> void
 ExpandedLib.Catalogues.ProcessWords.Say.get -> System.Func<string!, object![]!, string!>!
 ExpandedLib.Catalogues.ProcessWords.Say.init -> void
 ExpandedLib.Catalogues.ProcessWords.SayIf.get -> System.Func<string!, object![]!, string?>?
@@ -1558,3 +1560,6 @@ ExpandedLib.Bills.BillOption.Choices.get -> System.Collections.Generic.IReadOnly
 ExpandedLib.Bills.BillOption.Choices.init -> void
 ExpandedLib.Bills.BillOption.BillOption(string! Text, bool Current, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillChoice!>! Choices) -> void
 static ExpandedLib.Bills.BillText.Options(Vintagestory.API.Common.IWorldAccessor! world, ExpandedLib.Bills.BillLine! line, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillChoice!>! choices) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillOption!>!
+static ExpandedLib.Blocks.BlockEntityCell.IsOverAir(this Vintagestory.API.Common.BlockEntity! entity) -> bool
+virtual ExpandedLib.Helpers.SurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
+const ExpandedLib.Catalogues.WorkProgress.TurnedKey = "workTurned" -> string!

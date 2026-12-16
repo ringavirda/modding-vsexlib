@@ -1,13 +1,54 @@
 using System;
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using ExpandedLib.Helpers;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Util;
 
 namespace ExpandedLib.Industry.Molten;
 
-/// <summary>Renders the glowing liquid-metal surface inside sand stations, canals, taps and ladles.</summary>
+/// <summary>A vertical face of molten metal at the joint of two surfaces that stand at different levels.</summary>
+/// <param name="X1">World x of the face's start, in blocks.</param>
+/// <param name="Z1">World z of the face's start, in blocks.</param>
+/// <param name="X2">World x of the face's end; equal to <paramref name="X1"/> when the face runs along z.</param>
+/// <param name="Z2">World z of the face's end; equal to <paramref name="Z1"/> when the face runs along x.</param>
+/// <param name="Low">World y of the lower surface, in blocks.</param>
+/// <param name="High">World y of the higher surface, in blocks.</param>
+internal readonly record struct MoltenStep(
+  float X1,
+  float Z1,
+  float X2,
+  float Z2,
+  float Low,
+  float High
+);
+
+/// <summary>
+/// Renders the glowing liquid-metal surface inside sand stations, canals, taps and ladles. Where its surface touches the
+/// surface of another renderer at the edge of the block and stands higher, it draws the face down to the lower one.
+/// </summary>
 public class MoltenSurfaceRenderer : SurfaceRenderer {
+  // Surfaces closer than this in y, and edges closer than this in x or z, count as equal, in blocks.
+  private const float Tolerance = 0.002f;
+
+  private static readonly ConditionalWeakTable<
+    ICoreClientAPI,
+    Dictionary<(int X, int Y, int Z), List<MoltenSurfaceRenderer>>
+  > Joined = new();
+
+  private readonly (int X, int Y, int Z) _key;
+
+  // Footprint boxes as rects in block space after the rotation: x1, z1, x2, z2 in blocks, four floats a box.
+  private readonly float[] _rects;
+  private readonly bool _combine;
+  private readonly List<MoltenStep> _steps = [];
+  private readonly Matrixf _stepMat = new();
+  private MeshRef? _stepMesh;
+  private bool _stepMeshUploaded;
+
   // Derived from block JSON attributes.
   private readonly float _fillStartY;
   private readonly float _fillHeightLevels;
@@ -42,6 +83,196 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
     : base(pos, api, footprintBoxes, rotationY, combine) {
     _fillStartY = fillStartY;
     _fillHeightLevels = fillHeightLevels - 0.01f;
+
+    _combine = combine;
+    _rects = RectsOf(footprintBoxes, rotationY);
+    _key = (pos.X, pos.Y, pos.Z);
+    Dictionary<(int, int, int), List<MoltenSurfaceRenderer>> at =
+      Joined.GetValue(api, _ => []);
+    if (!at.TryGetValue(_key, out List<MoltenSurfaceRenderer>? here))
+      at[_key] = here = [];
+    here.Add(this);
+  }
+
+  private static float[] RectsOf(Cuboidf[] boxes, float rotationY) {
+    float c = MathF.Cos(rotationY);
+    float s = MathF.Sin(rotationY);
+    float[] rects = new float[4 * boxes.Length];
+    for (int i = 0; i < boxes.Length; i++) {
+      Cuboidf b = boxes[i];
+      float minX = float.MaxValue,
+        minZ = float.MaxValue,
+        maxX = float.MinValue,
+        maxZ = float.MinValue;
+      for (int corner = 0; corner < 4; corner++) {
+        float x = (corner % 2 == 0 ? b.X1 : b.X2) / 16f - 0.5f;
+        float z = (corner < 2 ? b.Z1 : b.Z2) / 16f - 0.5f;
+        float rx = 0.5f + c * x + s * z;
+        float rz = 0.5f - s * x + c * z;
+        minX = MathF.Min(minX, rx);
+        maxX = MathF.Max(maxX, rx);
+        minZ = MathF.Min(minZ, rz);
+        maxZ = MathF.Max(maxZ, rz);
+      }
+      rects[4 * i] = minX;
+      rects[4 * i + 1] = minZ;
+      rects[4 * i + 2] = maxX;
+      rects[4 * i + 3] = maxZ;
+    }
+    return rects;
+  }
+
+  // The rects the surface covers this frame: every one when combined, else the one the fill ratio selects.
+  private (int First, int Count) Drawn() =>
+    _combine
+      ? (0, _rects.Length / 4)
+      : (GameMath.Clamp(SelectMeshIndex(), 0, _rects.Length / 4 - 1), 1);
+
+  /// <summary>World y of the surface, in blocks.</summary>
+  private float Level => Pos.Y + SurfaceY;
+
+  /// <summary>
+  /// Collects the faces this renderer draws now: one against each joined neighbour whose drawn surface stands lower, along
+  /// the edge they share at the block's side, from the neighbour's level up to this one. A neighbour is a renderer in the
+  /// block beside this one, at its height or one block above or below. Nothing while this draws no surface.
+  /// </summary>
+  /// <param name="into">Receives the faces; cleared first.</param>
+  internal void CollectSteps(List<MoltenStep> into) {
+    into.Clear();
+    if (
+      !ShouldRender
+      || !Joined.TryGetValue(
+        Api,
+        out Dictionary<(int, int, int), List<MoltenSurfaceRenderer>>? at
+      )
+    )
+      return;
+
+    float level = Level;
+    (int first, int count) = Drawn();
+    for (int side = 0; side < 4; side++) {
+      int dx =
+        side == 0 ? 1
+        : side == 1 ? -1
+        : 0;
+      int dz =
+        side == 2 ? 1
+        : side == 3 ? -1
+        : 0;
+      for (int dy = -1; dy <= 1; dy++) {
+        if (
+          !at.TryGetValue(
+            (_key.X + dx, _key.Y + dy, _key.Z + dz),
+            out List<MoltenSurfaceRenderer>? beside
+          )
+        )
+          continue;
+        for (int n = 0; n < beside.Count; n++) {
+          MoltenSurfaceRenderer other = beside[n];
+          if (!other.ShouldRender)
+            continue;
+          float low = other.Level;
+          if (level - low <= Tolerance)
+            continue;
+          (int otherFirst, int otherCount) = other.Drawn();
+          for (int i = first; i < first + count; i++)
+            for (int j = otherFirst; j < otherFirst + otherCount; j++)
+              Meet(into, i, other, j, dx, dz, low, level);
+        }
+      }
+    }
+  }
+
+  // Adds the face of rect i against rect j of the neighbour at (dx, dz), when they share an edge on the block's side.
+  private void Meet(
+    List<MoltenStep> into,
+    int i,
+    MoltenSurfaceRenderer other,
+    int j,
+    int dx,
+    int dz,
+    float low,
+    float high
+  ) {
+    float mx1 = Pos.X + _rects[4 * i],
+      mz1 = Pos.Z + _rects[4 * i + 1],
+      mx2 = Pos.X + _rects[4 * i + 2],
+      mz2 = Pos.Z + _rects[4 * i + 3];
+    float ox1 = other.Pos.X + other._rects[4 * j],
+      oz1 = other.Pos.Z + other._rects[4 * j + 1],
+      ox2 = other.Pos.X + other._rects[4 * j + 2],
+      oz2 = other.Pos.Z + other._rects[4 * j + 3];
+
+    if (dx != 0) {
+      float edge = dx > 0 ? mx2 : mx1;
+      float theirs = dx > 0 ? ox1 : ox2;
+      float z1 = MathF.Max(mz1, oz1);
+      float z2 = MathF.Min(mz2, oz2);
+      if (MathF.Abs(edge - theirs) < Tolerance && z2 - z1 > Tolerance)
+        into.Add(new MoltenStep(edge, z1, edge, z2, low, high));
+    } else {
+      float edge = dz > 0 ? mz2 : mz1;
+      float theirs = dz > 0 ? oz1 : oz2;
+      float x1 = MathF.Max(mx1, ox1);
+      float x2 = MathF.Min(mx2, ox2);
+      if (MathF.Abs(edge - theirs) < Tolerance && x2 - x1 > Tolerance)
+        into.Add(new MoltenStep(x1, edge, x2, edge, low, high));
+    }
+  }
+
+  protected override void DrawBeyond(
+    IRenderAPI render,
+    IStandardShaderProgram shader,
+    Vec3d camPos
+  ) {
+    CollectSteps(_steps);
+    if (_steps.Count == 0)
+      return;
+
+    if (!_stepMeshUploaded) {
+      _stepMesh = Api.Render.UploadMesh(BuildStepQuad());
+      _stepMeshUploaded = true;
+    }
+    for (int i = 0; i < _steps.Count; i++) {
+      MoltenStep step = _steps[i];
+      bool alongX = step.Z1 == step.Z2;
+      float length = alongX ? step.X2 - step.X1 : step.Z2 - step.Z1;
+      shader.ModelMatrix = _stepMat
+        .Identity()
+        .Translate(
+          (step.X1 + step.X2) / 2f - camPos.X,
+          (step.Low + step.High) / 2f - camPos.Y,
+          (step.Z1 + step.Z2) / 2f - camPos.Z
+        )
+        .RotateY(alongX ? 0f : MathF.PI / 2f)
+        .Scale(length / 2f, (step.High - step.Low) / 2f, 1f)
+        .Values;
+      render.RenderMesh(_stepMesh);
+    }
+  }
+
+  // A quad in the xy plane from -1 to 1 either way, whose UV spans the whole texture.
+  private static MeshData BuildStepQuad() {
+    MeshData quad = QuadMeshUtil.GetQuad();
+    quad.Rgba = new byte[16];
+    quad.Rgba.Fill(byte.MaxValue);
+    quad.Flags = new int[4];
+    quad.Uv = [1f, 1f, 0f, 1f, 0f, 0f, 1f, 0f];
+    return quad;
+  }
+
+  public override void Dispose() {
+    if (
+      Joined.TryGetValue(Api, out var at) && at.TryGetValue(_key, out var here)
+    ) {
+      here.Remove(this);
+      if (here.Count == 0)
+        at.Remove(_key);
+    }
+    _stepMesh?.Dispose();
+    _stepMesh = null;
+    _stepMeshUploaded = false;
+    base.Dispose();
   }
 
   protected override bool ShouldRender => FillRatio > 0f && MetalStack != null;

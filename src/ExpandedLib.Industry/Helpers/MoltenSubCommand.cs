@@ -19,6 +19,10 @@ internal sealed class MoltenSubCommand : IExSubCommand {
   /// <summary>Degrees C above the melting point a fill is poured at when no temperature is given.</summary>
   internal const float TemperatureMargin = 100f;
 
+  /// <summary>Degrees C slag is poured at when no temperature is given: slag leaves a furnace at its iron's heat, far
+  /// over its own melting point.</summary>
+  internal const float SlagTemperature = 1500f;
+
   public string ParentName => "exmod";
 
   public void Register(ICoreAPI api, Mod mod, IChatCommand parent) {
@@ -52,7 +56,7 @@ internal sealed class MoltenSubCommand : IExSubCommand {
   /// <param name="player">The caller; refused unless creative or holding <c>controlserver</c>.</param>
   /// <param name="metalToken">A metal token (<c>iron</c>, <c>pigiron</c>) or a full ingot item code.</param>
   /// <param name="units">Units to pour; capped at what the target holds.</param>
-  /// <param name="temperature">Pour temperature in deg C, or 0 or less for the melting point plus <see cref="TemperatureMargin"/>.</param>
+  /// <param name="temperature">Pour temperature in deg C, or 0 or less for the melting point plus <see cref="TemperatureMargin"/>, slag at <see cref="SlagTemperature"/>.</param>
   /// <param name="languageCode">Language of the reply.</param>
   internal static TextCommandResult Dispatch(
     IServerPlayer player,
@@ -77,8 +81,9 @@ internal sealed class MoltenSubCommand : IExSubCommand {
     if (metal == null || MoltenMetal.MeltingPointOf(world, metal) <= 0f)
       return Fail(languageCode, "exlib:command-molten-unknown", metalToken);
     if (temperature <= 0f)
-      temperature =
-        MoltenMetal.MeltingPointOf(world, metal) + TemperatureMargin;
+      temperature = MoltenMetal.IsSlag(code)
+        ? SlagTemperature
+        : MoltenMetal.MeltingPointOf(world, metal) + TemperatureMargin;
     MoltenMetal.SetTemperature(world, metal, temperature);
 
     string name = MoltenMetal.DisplayName(code);

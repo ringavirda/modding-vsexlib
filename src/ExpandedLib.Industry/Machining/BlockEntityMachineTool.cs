@@ -46,6 +46,9 @@ public abstract class BlockEntityMachineTool
   /// <summary>Slot index of the chips: byproducts and a worn tool's drop. Take-only.</summary>
   public const int ChipsSlot = 2;
 
+  // Fraction of a job a saved float may fall short of its turn-over by.
+  private const double TurnSlack = 1e-5d;
+
   // Real milliseconds between ticks; a tick credits its own real seconds scaled to game seconds.
   private const int TickMs = 250;
 
@@ -68,6 +71,7 @@ public abstract class BlockEntityMachineTool
   private double _turns;
   private double _lastAngle = double.NaN;
   private long _lastStep;
+  private bool _turned;
   private float _rate;
   private MountedPieceRenderer? _pieceRenderer;
   private MachineCutVerdict _verdict;
@@ -151,6 +155,28 @@ public abstract class BlockEntityMachineTool
     }
   }
 
+  /// <summary>True while the cut stands at its job's <see cref="MachiningJob.TurnAt"/> and the piece is not turned over:
+  /// nothing is credited until <see cref="TurnOver"/>. Reads synced state, so it answers the same on the client.</summary>
+  public bool AwaitsTurn =>
+    !_turned
+    && CurrentJob().Job?.TurnAt is float at
+    && Progress >= at - TurnSlack;
+
+  /// <summary>Whether the mounted piece was turned over for the second part of its job. Set on the server, synced, saved
+  /// and carried by a piece taken out part cut.</summary>
+  public bool IsTurned => _turned;
+
+  /// <summary>Turns the mounted piece over, so its cut can go on past the job's <see cref="MachiningJob.TurnAt"/>. Server
+  /// side.</summary>
+  /// <returns>False, with nothing changed, unless <see cref="AwaitsTurn"/>.</returns>
+  public virtual bool TurnOver() {
+    if (!AwaitsTurn)
+      return false;
+    _turned = true;
+    MarkDirty();
+    return true;
+  }
+
   /// <summary>Whole drive turns counted on the current stroke job; 0 when nothing is mounted or the job is counted by
   /// energy. Set on the server and synced.</summary>
   public int StrokesDone =>
@@ -160,6 +186,13 @@ public abstract class BlockEntityMachineTool
   /// a second, 0 while not cutting. Set on the server and synced, so a client can carry <see cref="Progress"/> between
   /// syncs.</summary>
   public float ProgressRate => _rate;
+
+  /// <summary>The fraction of <see cref="MountClip"/> gained per real second over the last cut tick:
+  /// <see cref="ProgressRate"/>, faster by its side's share of the cut on a job that is turned over.</summary>
+  protected float ClipRate =>
+    CurrentJob().Job?.TurnAt is float at
+      ? _rate / (_turned ? 1f - at : at)
+      : _rate;
 
   /// <summary>The verdict of the last tick while engaged; <see cref="MachineCutVerdict.Ready"/> before the first.</summary>
   public MachineCutVerdict Verdict => _verdict;
@@ -188,6 +221,7 @@ public abstract class BlockEntityMachineTool
       .String("toolDiagram", () => _diagram, v => _diagram = v)
       .Double("toolJoules", () => _joules, v => _joules = v)
       .Double("toolTurns", () => _turns, v => _turns = v)
+      .Bool("toolTurned", () => _turned, v => _turned = v)
       .Float("toolRate", () => _rate, v => _rate = v)
       .Enum("toolVerdict", () => _verdict, v => _verdict = v);
 
@@ -238,7 +272,7 @@ public abstract class BlockEntityMachineTool
 
   private void AttachRenderer(ICoreClientAPI capi) {
     DetachRenderer();
-    if (!MachineToolRenderer.TakesRenderer(Kind))
+    if (this.IsOverAir() || !MachineToolRenderer.TakesRenderer(Kind))
       return;
     _pieceRenderer = new MountedPieceRenderer(capi, this);
     capi.Event.RegisterRenderer(_pieceRenderer, EnumRenderStage.Opaque);
@@ -293,6 +327,35 @@ public abstract class BlockEntityMachineTool
     GetBehavior<BEBehaviorAnimatable>()?.animUtil?.animator is { } animator
       ? MachineToolRenderer.ElementDelta(animator, element)
       : null;
+
+  /// <summary>How the mounted piece is drawn off its mount while the player turns it over: moved by <c>Offset</c>, voxels
+  /// of the block's north frame, and turned by <c>AngleRad</c> about the X axis through the centre of its selection box.
+  /// Both zero by default. Client side; read each frame.</summary>
+  protected internal virtual (Vector3 Offset, float AngleRad) PieceTurn =>
+    (Vector3.Zero, 0f);
+
+  /// <summary>The matrix of <see cref="PieceTurn"/> for the mounted piece.</summary>
+  /// <param name="anchor">The anchor the piece is mounted at.</param>
+  /// <param name="rotation">The mount's rotation, degrees.</param>
+  /// <returns>A column-major 4x4 matrix in blocks of the block's north frame; null for no turn, an empty work slot or a
+  /// piece with no box.</returns>
+  internal float[]? TurnedOver(MachineAnchor anchor, Vector3 rotation) {
+    (Vector3 offset, float angle) = PieceTurn;
+    if (
+      (offset == Vector3.Zero && angle == 0f)
+      || Inventory[WorkSlot].Itemstack is not { Collectible: { } } piece
+      || PieceBox(piece, anchor, rotation, null) is not { } box
+    )
+      return null;
+    Vector3 centre =
+      new Vector3(box.X1 + box.X2, box.Y1 + box.Y2, box.Z1 + box.Z2) / 32f;
+    Vector3 to = centre + offset / 16f;
+    float[] m = Mat4f.Create();
+    Mat4f.Translate(m, m, to.X, to.Y, to.Z);
+    Mat4f.RotateX(m, m, angle);
+    Mat4f.Translate(m, m, -centre.X, -centre.Y, -centre.Z);
+    return m;
+  }
 
   /// <summary>Adds the mounted piece's item mesh at its step's anchor, turned with the block. The piece after a cut is
   /// drawn at the anchor of the step whose job yields it. Adds nothing when the work slot
@@ -366,7 +429,8 @@ public abstract class BlockEntityMachineTool
 
   /// <summary>The animation clip that shows the mounted piece's cut and how far along it is. Reads synced state and the
   /// registries only, so it answers the same on the client.</summary>
-  /// <returns>The current job's clip at <see cref="Progress"/> while its input is mounted; the clip of the job whose
+  /// <returns>The current job's clip at <see cref="Progress"/> while its input is mounted, from 0 to 1 for each side of a
+  /// job with a <see cref="MachiningJob.TurnAt"/>; the clip of the job whose
   /// output is mounted at 1; null when the work slot is empty or no such job names a clip.</returns>
   public (string Clip, float Fraction)? MountClip {
     get {
@@ -376,8 +440,8 @@ public abstract class BlockEntityMachineTool
         || Kind is not { } kind
       )
         return null;
-      if (CurrentJob().Job?.Clip is { } clip)
-        return (clip, (float)Progress);
+      if (CurrentJob().Job is { Clip: { } clip } current)
+        return (clip, ClipFraction(current));
       foreach (MachiningJob job in Jobs.All)
         if (
           job.Clip is { } made
@@ -387,6 +451,13 @@ public abstract class BlockEntityMachineTool
           return (made, 1f);
       return null;
     }
+  }
+
+  private float ClipFraction(MachiningJob job) {
+    float done = (float)Progress;
+    if (job.TurnAt is not float at)
+      return done;
+    return Math.Clamp(_turned ? (done - at) / (1f - at) : done / at, 0f, 1f);
   }
 
   /// <summary>Engages a self-fed machine: the cut counts game time from now, tick by tick while loaded.</summary>
@@ -427,6 +498,8 @@ public abstract class BlockEntityMachineTool
     piece.Attributes.SetFloat(WorkProgress.WithinKey, (float)within);
     if (_diagram is not null)
       piece.Attributes.SetString(WorkProgress.FixtureKey, _diagram);
+    if (_turned)
+      piece.Attributes.SetBool(WorkProgress.TurnedKey, true);
   }
 
   private void Resume(ItemStack piece) {
@@ -455,6 +528,9 @@ public abstract class BlockEntityMachineTool
       _turns = Math.Min(within, strokes - 1);
     else
       _joules = Math.Min(within, MachineCut.GameEnergy(job, step, Materials));
+    _turned =
+      job.TurnAt is not null
+      && piece.Attributes.GetBool(WorkProgress.TurnedKey);
     WorkProgress.Clear(piece.Attributes);
   }
 
@@ -547,7 +623,10 @@ public abstract class BlockEntityMachineTool
   }
 
   /// <inheritdoc/>
-  public float StandingNm => _running ? Kind?.StandingNm ?? 0f : 0f;
+  public float StandingNm => IsBuilt ? Kind?.StandingNm ?? 0f : 0f;
+
+  /// <summary>Whether the machine is complete and so loads its line by its kind's standing torque, engaged or not. True by default; a machine built in stages answers false until its last stage is paid.</summary>
+  protected virtual bool IsBuilt => true;
 
   #endregion
 
@@ -610,6 +689,7 @@ public abstract class BlockEntityMachineTool
         _diagram = pick.Fixture;
         _joules = 0d;
         _turns = 0d;
+        _turned = false;
         return true;
       }
       return false;
@@ -662,6 +742,8 @@ public abstract class BlockEntityMachineTool
     MachineKindStep? step,
     float speed
   ) {
+    if (AwaitsTurn)
+      return MachineCutVerdict.TurnDue;
     return MachineCut.Verdict(
       job,
       kind,
@@ -683,6 +765,7 @@ public abstract class BlockEntityMachineTool
     _diagram = null;
     _joules = 0d;
     _turns = 0d;
+    _turned = false;
     ForgetAngle();
     if (
       Api?.Side == EnumAppSide.Server
@@ -766,6 +849,7 @@ public abstract class BlockEntityMachineTool
     }
     bool cutting = false;
     if (verdict == MachineCutVerdict.Ready) {
+      float? turnAt = _turned ? null : job!.TurnAt;
       float energy = MachineCut.GameEnergy(job!, step!, Materials);
       if (energy <= 0f) {
         changed |= SetCutting(false);
@@ -785,12 +869,20 @@ public abstract class BlockEntityMachineTool
         cutting = turned > 0d;
         _rate = cutting ? (float)(turned / strokes / dt) : 0f;
         changed |= cutting && (int)Math.Floor(_turns) != before;
-        if (_turns >= strokes) {
-          Complete(job!);
+        double goal = strokes * (double)(turnAt ?? 1f);
+        if (_turns >= goal) {
+          if (turnAt is null)
+            Complete(job!);
+          else {
+            _turns = goal;
+            ForgetAngle();
+            OnTurnDue(job!);
+          }
           changed = true;
         }
       } else {
-        double remaining = energy - _joules;
+        double goal = energy * (double)(turnAt ?? 1f);
+        double remaining = goal - _joules;
         double credit = MachineCut.Credit(
           MachineCut.LoadTorque(kind, step, true),
           speed,
@@ -802,7 +894,12 @@ public abstract class BlockEntityMachineTool
         _rate = cutting ? (float)(credit / energy / dt) : 0f;
         changed |= cutting;
         if (credit >= remaining) {
-          Complete(job!);
+          if (turnAt is null)
+            Complete(job!);
+          else {
+            _joules = goal;
+            OnTurnDue(job!);
+          }
           changed = true;
         }
       }
@@ -839,6 +936,7 @@ public abstract class BlockEntityMachineTool
     _diagram = null;
     _joules = 0d;
     _turns = 0d;
+    _turned = false;
     ForgetAngle();
     OnJobDone(job);
   }
@@ -849,8 +947,21 @@ public abstract class BlockEntityMachineTool
   /// <param name="job">The job that finished.</param>
   protected virtual void OnJobDone(MachiningJob job) { }
 
+  /// <summary>Called on the server once the cut reaches its job's <see cref="MachiningJob.TurnAt"/> with the piece not
+  /// turned over, before the tick marks the entity dirty. The base does nothing.</summary>
+  /// <param name="job">The job that stopped.</param>
+  protected virtual void OnTurnDue(MachiningJob job) { }
+
+  /// <summary>How far along the mounted job's clip the machine is drawn, for the pose of the element a piece's anchor
+  /// names as its <see cref="MachineAnchor.Parent"/>. The base reads the synced progress; a machine that draws the clip
+  /// at another frame answers that one.</summary>
+  /// <returns>0 to 1, the clip's first frame to its last.</returns>
+  protected virtual float PieceFraction => MountClip?.Fraction ?? 0f;
+
   /// <summary>The selection box of the mounted piece for the kind's <see cref="MachineKind.PieceControl"/>: the
-  /// hull of the piece's shape under its mount's anchor, or the mount's <see cref="MachineMount.Box"/>.</summary>
+  /// hull of the piece's shape under its mount's anchor, or the mount's <see cref="MachineMount.Box"/>, moved by the
+  /// offset the mounted job's clip gives the anchor's <see cref="MachineAnchor.Parent"/> element at
+  /// <see cref="PieceFraction"/>.</summary>
   /// <param name="controlId">The control's id.</param>
   /// <returns>Voxels of the block's north frame; empty for any other control, a kind with no piece control, an empty
   /// work slot, a piece with no mount entry or a shape that does not resolve.</returns>
@@ -873,27 +984,65 @@ public abstract class BlockEntityMachineTool
       );
     if (mount is null || anchor is null)
       return [];
-    return
-      MachinePieceBox.Of(code, anchor, mount.Box, () => PieceShape(piece))
-        is { } box
-      ? [box]
-      : [];
+    if (
+      PieceBox(piece, anchor, mount.Rotation, mount.Box) is not { } box
+    )
+      return [];
+    if (
+      anchor.Parent is { } parent
+      && MountClip is { } mounted
+      && MachineShape() is { } machine
+    ) {
+      Vector3 moved = MachineClipOffset.At(
+        machine,
+        mounted.Clip,
+        parent,
+        PieceFraction
+      );
+      box = new Cuboidf(
+        box.X1 + moved.X,
+        box.Y1 + moved.Y,
+        box.Z1 + moved.Z,
+        box.X2 + moved.X,
+        box.Y2 + moved.Y,
+        box.Z2 + moved.Z
+      );
+    }
+    return [box];
   }
 
-  private Shape? PieceShape(ItemStack piece) {
-    AssetLocation? location = (
+  private Cuboidf? PieceBox(
+    ItemStack piece,
+    MachineAnchor anchor,
+    Vector3 rotation,
+    Cuboidf? own
+  ) =>
+    MachinePieceBox.Of(
+      piece.Collectible.Code.ToString(),
+      anchor,
+      rotation,
+      own,
+      () => PieceShape(piece)
+    );
+
+  private Shape? MachineShape() =>
+    Block?.Shape?.Base is { } location ? ShapeAt(location) : null;
+
+  private Shape? PieceShape(ItemStack piece) =>
+    (
       piece.Class == EnumItemClass.Item ? piece.Item?.Shape : piece.Block?.Shape
-    )?.Base;
-    return location is null
-      ? null
-      : Shape.TryGet(
-        Api,
-        location
-          .Clone()
-          .WithPathPrefixOnce("shapes/")
-          .WithPathAppendixOnce(".json")
-      );
-  }
+    )?.Base is { } location
+      ? ShapeAt(location)
+      : null;
+
+  private Shape? ShapeAt(AssetLocation location) =>
+    Shape.TryGet(
+      Api,
+      location
+        .Clone()
+        .WithPathPrefixOnce("shapes/")
+        .WithPathAppendixOnce(".json")
+    );
 
   private ItemStack? Stack(string code, int count) {
     var location = new AssetLocation(code);
@@ -956,7 +1105,14 @@ public abstract class BlockEntityMachineTool
     return false;
   }
 
-  /// <summary>The block-info line for the mounted piece: the step and its percent, or its stroke count on a stroke job, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
+  /// <summary>The lang key of the info line for a finished piece, which takes the piece's name as <c>{0}</c>.</summary>
+  protected virtual string DoneInfoKey => "exlib:machine-tool-info-done";
+
+  /// <summary>The lang key of the info line for a piece waiting to be turned over, which takes the piece's name as
+  /// <c>{0}</c>.</summary>
+  protected virtual string TurnInfoKey => "exlib:machine-tool-info-turn";
+
+  /// <summary>The block-info line for the mounted piece: the step and its percent, or its stroke count on a stroke job, that it waits to be turned over, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
   /// A machine not cutting is judged against the drive of the last cut tick: a still or missing drive reads as no drive.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
   /// when none is fitted, and the feed control held on a held kind.</summary>
@@ -986,7 +1142,7 @@ public abstract class BlockEntityMachineTool
     if (job is null || step is null)
       return (
         MadeHere(kind, held)
-          ? "exlib:machine-tool-info-done"
+          ? DoneInfoKey
           : "exlib:machine-tool-info-nojob",
         [held.GetName()]
       );
@@ -1010,6 +1166,7 @@ public abstract class BlockEntityMachineTool
       ),
       MachineCutVerdict.ChipsFull => ("exlib:machine-tool-info-chips", []),
       MachineCutVerdict.NoDrive => ("exlib:machine-tool-info-nodrive", []),
+      MachineCutVerdict.TurnDue => (TurnInfoKey, [held.GetName()]),
       _ => (
         (
           _running ? "exlib:machine-tool-info-cutting"

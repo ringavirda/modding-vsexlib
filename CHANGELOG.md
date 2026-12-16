@@ -9,6 +9,7 @@ see the git history.
 
 ### Added
 
+- **Molten step face** (ExpandedLib, ExpandedLib.Industry): `MoltenSurfaceRenderer` draws a vertical face of metal, in its own texture, glow and light, down to a joined molten surface that stands lower at the block's edge, as wide as the channel the two share; `SurfaceRenderer.DrawBeyond` is the hook it draws it from.
 - **`MpRunReading.LoadNm` and `MpRun.DragNm`** (ExpandedLib.Industry): the run's reading holds the torque every node of its group opposes the drive with, at the node's own speed; `DragNm` answers the torque a link at a cell puts on the line that drives it, past its ratio.
 - **Grade ladder anchor** (ExpandedLib.Industry): a `config/gradeladders` file may name an `anchor` metal and give a grade `toward`, 0 to 1. `CollectibleBehaviorGrade` then moves a member's durability, attack power and per-material mining speed that share of the way to its twin's (the code with the ladder's metal replaced by the anchor); a stat whose twin is lower, or a member with no twin, takes the grade's factors. `GradeLadder.Anchor` and `GradeStep.Toward` carry them.
 - **Bill** (ExpandedLib, ExpandedLib.Industry): `Bill.Expand` turns a product into its whole bill by department from the readers registered with `BillSources`. Every product's handbook page lists its whole bill. A work line may carry `BillNote`s from its edge's `Describe` and read them in place of its count; `BillSources.RegisterStation` names the block a station key prints as; a melt registered for a code answers before a machine's declaration of it and is told the units of each parent's pour beside their sum (`IBillMelt.Melt`); an edge that undoes another never makes the code its own product is made from, and a stage-built block keeps its stages ahead of its frame recipe.
@@ -46,7 +47,7 @@ see the git history.
   `BlockEntityMachineTool` is the self-acting host on an mpshaft run, `MachineTool` gains a tool kind and `MachineToolWear.Apply`
   spends it, and `MachiningChecks` (ExpandedLib.Testing) checks the routes, the envelopes and the cuttings mass.
 - **`/exmod molten <metal> <units> [temperature]`** (ExpandedLib.Industry): a creative or op player fills the vessel in hand
-  (an `IMoltenFillable`) or else the `ILiquidMetalSink` looked at with molten metal, at the melting point plus 100 C
+  (an `IMoltenFillable`) or else the `ILiquidMetalSink` looked at with molten metal, at the melting point plus 100 C (slag at 1500 C)
   unless a temperature is given, capped at what the target holds.
   The `/exmod` server root now requires only `chat`; `config`, `recipes`, `verify`, `heal` and `scenario` each require
   `controlserver` themselves, so a creative player who is not an op reaches `molten` and nothing else.
