@@ -124,6 +124,21 @@ public sealed record MachiningJobSet(
       if (error != null)
         return false;
 
+      float? turnAt = Positive(
+        jobNode["turnAt"],
+        "turnAt",
+        step,
+        input,
+        out error
+      );
+      if (error != null)
+        return false;
+      if (turnAt >= 1f) {
+        error =
+          $"{step}: the job on '{input}' declares 'turnAt' of {turnAt}, which is not under 1";
+        return false;
+      }
+
       var cuts = new List<MachiningCut>();
       foreach (JsonObject cutNode in jobNode["cuts"].AsArray() ?? []) {
         JsonObject[] span = cutNode.AsArray() ?? [];
@@ -194,6 +209,7 @@ public sealed record MachiningJobSet(
           Cuts = cuts,
           Strokes = strokes,
           Teeth = teeth,
+          TurnAt = turnAt,
         }
       );
     }

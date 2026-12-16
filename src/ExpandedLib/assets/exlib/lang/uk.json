@@ -213,6 +213,7 @@
   "handbook-guide": "Посібник: {0}",
   "machine-tool-info-nojob": "{0}: тут немає роботи",
   "machine-tool-info-done": "{0}: готово, можна забрати",
+  "machine-tool-info-turn": "{0}: готово наполовину, переверніть",
   "machine-tool-info-notool": "Інструмент не встановлено",
   "machine-tool-info-wrongtool": "Потрібен інструмент: {0}",
   "machine-tool-info-tier": "Потрібен інструмент гартування {0}",

@@ -28,6 +28,10 @@ public enum MachineCutVerdict {
 
   /// <summary>The drive is not turning.</summary>
   NoDrive,
+
+  /// <summary>The cut stands at the job's <see cref="MachiningJob.TurnAt"/> and the piece is not turned over yet.
+  /// <see cref="BlockEntityMachineTool"/> answers it; <see cref="MachineCut.Verdict"/> never does.</summary>
+  TurnDue,
 }
 
 /// <summary>
