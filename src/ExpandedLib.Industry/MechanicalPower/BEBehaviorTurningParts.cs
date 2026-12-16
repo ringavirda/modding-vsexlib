@@ -67,14 +67,54 @@ public class BEBehaviorTurningParts(BlockEntity blockentity)
   /// <returns>0 on the server, before the first packet that names the run, and for a slot with no run.</returns>
   public double NodeAngleRad(byte slot) => NodeAngle(slot);
 
-  internal double NodeAngle(byte slot) {
-    if (
-      Api is not ICoreClientAPI capi
-      || !_runs.TryGetValue(slot, out var run)
-      || !MpRunAngles.For(capi).TryGet(run.Anchor, out MpRunAngles.Run state)
-    )
-      return 0d;
-    return state.Angle * run.Ratio;
+  internal double NodeAngle(byte slot) =>
+    TryRun(slot, out _, out float ratio, out MpRunAngles.Run state)
+      ? state.Angle * ratio
+      : 0d;
+
+  /// <summary>The speed of the node at <paramref name="slot"/> as the cell is drawn turning, in rad/s, signed.</summary>
+  /// <param name="slot">The node's slot in this cell.</param>
+  /// <returns>0 at rest, on the server, before the first packet that names the run, and for a slot with no run.</returns>
+  public float SpeedRadS(byte slot) =>
+    TryRun(slot, out _, out float ratio, out MpRunAngles.Run state)
+      ? state.Speed * ratio
+      : 0f;
+
+  internal bool TryRun(
+    byte slot,
+    out NodeKey anchor,
+    out float ratio,
+    out MpRunAngles.Run state
+  ) {
+    state = null!;
+    bool named = _runs.TryGetValue(slot, out var run);
+    (anchor, ratio) = run;
+    return named
+      && Api is ICoreClientAPI capi
+      && MpRunAngles.For(capi).TryGet(anchor, out state);
+  }
+
+  private MpLineCell? _lineCell;
+
+  /// <summary>Gives the cell a part in the voice of its line: one loop for all the cells of a rigid run, at the point
+  /// of the line nearest the player and at the speed of the cell there. Call it once the behavior is initialised; a
+  /// second call replaces the first, and the cell leaves the line when its block is removed or unloaded. Does nothing
+  /// on the server.</summary>
+  /// <param name="sound">The line's sound; cells of one run with equal sounds share one voice.</param>
+  /// <param name="axis">World axis the cell's shaft lies along.</param>
+  /// <param name="slot">The node's slot in this cell.</param>
+  public void SoundAsLine(MpLineSound sound, EnumAxis axis, byte slot = 0) {
+    if (Api is not ICoreClientAPI capi)
+      return;
+    LeaveLine();
+    _lineCell = new MpLineCell(this, sound, axis, slot);
+    MpLineVoices.For(capi).Add(_lineCell);
+  }
+
+  private void LeaveLine() {
+    if (_lineCell != null && Api is ICoreClientAPI capi)
+      MpLineVoices.For(capi).Remove(_lineCell);
+    _lineCell = null;
   }
 
   /// <summary>The anchor of each run named to this cell, one per slot, in no order; empty before the network names one.</summary>
@@ -135,11 +175,13 @@ public class BEBehaviorTurningParts(BlockEntity blockentity)
   public override void OnBlockRemoved() {
     base.OnBlockRemoved();
     Unregister();
+    LeaveLine();
   }
 
   public override void OnBlockUnloaded() {
     base.OnBlockUnloaded();
     Unregister();
+    LeaveLine();
   }
 
   /// <summary>Adds the shape without the turning elements to the chunk and skips the block's own mesh; a block with no parts keeps its own mesh.</summary>
