@@ -49,7 +49,7 @@ public static class Bill
   /// built block standing in another head's structure adds only what exceeds those that stand
   /// there.</summary>
   /// <param name="world">The world whose recipes and registries are read.</param>
-  /// <param name="heads">The products; a count below 1 is skipped, a code named twice is summed.</param>
+  /// <param name="heads">The products; a count below 1 is skipped, a code named twice is summed. A block turned by its side or orientation that no recipe makes is read as its north variant.</param>
   /// <param name="choices">What replaces the defaults at every depth; null for none. The first for a code or
   /// pattern holds; one the world does not offer is passed over.</param>
   /// <returns>The lines in the order of the single-head overload; empty when no head counts.</returns>
@@ -59,16 +59,19 @@ public static class Bill
     IReadOnlyList<BillChoice>? choices = null
   )
   {
-    var wanted = new Dictionary<string, int>(StringComparer.Ordinal);
-    foreach (BillHead head in heads.Where(h => h.Count >= 1))
-      wanted[head.Code] = wanted.GetValueOrDefault(head.Code) + head.Count;
     var chosen = new Dictionary<string, string>(StringComparer.Ordinal);
     foreach (BillChoice choice in choices ?? [])
       chosen.TryAdd(choice.Of, choice.Take);
-    if (wanted.Count == 0)
+    if (!heads.Any(h => h.Count >= 1))
       return [];
 
     Snapshot snapshot = Read(world);
+    var wanted = new Dictionary<string, int>(StringComparer.Ordinal);
+    foreach (BillHead head in heads.Where(h => h.Count >= 1))
+    {
+      string code = Turned(world, snapshot, head.Code);
+      wanted[code] = wanted.GetValueOrDefault(code) + head.Count;
+    }
     var nodes = new Dictionary<string, Node>(StringComparer.Ordinal);
     foreach (string head in wanted.Keys)
       Visit(world, snapshot, wanted.Keys, chosen, nodes, [], head);
@@ -155,6 +158,26 @@ public static class Bill
     return snapshot.ByOutput.TryGetValue(code, out List<BillEdge>? edges)
       ? [.. edges.Take(snapshot.Makers[code])]
       : [];
+  }
+
+  /// <summary>The way a position number named, for a choice saved by its place in the list of makers before
+  /// ways were told apart by their station and inputs.</summary>
+  /// <param name="world">The world whose recipes and registries are read.</param>
+  /// <param name="code">A full collectible code.</param>
+  /// <param name="number">A position from 0 among the makers as listed before the ranking by melt.</param>
+  /// <returns>The way at that position; null when the number is out of range or the ranking has put another way
+  /// there, so that the number cannot be trusted to name the way that was picked.</returns>
+  public static BillEdge? RouteAt(IWorldAccessor world, string code, int number)
+  {
+    Snapshot snapshot = Read(world);
+    IReadOnlyList<BillEdge> ranked = Routes(world, code);
+    return
+      number >= 0
+      && number < ranked.Count
+      && snapshot.Listed.TryGetValue(code, out string[]? listed)
+      && listed[number] == ranked[number].Way
+      ? ranked[number]
+      : null;
   }
 
   /// <summary>The items a pattern of a bill may be answered with, by a <see cref="BillChoice"/> of the
@@ -352,8 +375,13 @@ public static class Bill
       child.Need += added;
       if (
         node.Own > 0
-        && edge.Department == BillDepartment.Erecting
-        && child.Edge?.Department == BillDepartment.Erecting
+        && (
+          node.Children[i].Placed
+          || (
+            edge.Department == BillDepartment.Erecting
+            && child.Edge?.Department == BillDepartment.Erecting
+          )
+        )
       )
         child.Standing += added;
       child.For.Add(
@@ -422,7 +450,13 @@ public static class Bill
     {
       if (input.Quantity <= 0 || input.Use == BillUse.Kept)
         continue;
-      string child = Resolve(snapshot, chosen, input.Code);
+      string child =
+        input.Placed
+        && heads.Contains(code)
+        && heads.FirstOrDefault(h => Fills(world, h, code, input.Code))
+          is { } filled
+          ? filled
+          : Resolve(snapshot, chosen, input.Code);
       if (
         snapshot.Groups.TryGetValue(child, out BillEdge? group)
         && (heads.Contains(group.Output) || chosen.ContainsKey(group.Output))
@@ -435,7 +469,7 @@ public static class Bill
       }
       else
         child = Visit(world, snapshot, heads, chosen, nodes, path, child);
-      node.Children.Add((child, input.Quantity));
+      node.Children.Add((child, input.Quantity, input.Placed));
       nodes[child].Parents++;
       if (IsPattern(input.Code) && !nodes[child].Accepts.Contains(input.Code))
         nodes[child].Accepts.Add(input.Code);
@@ -466,6 +500,38 @@ public static class Bill
   private static bool IsVanilla(Snapshot snapshot, string code) =>
     code.StartsWith(GameDomain, StringComparison.Ordinal)
     && !snapshot.Laid.Contains(code);
+
+  // A block turned by its side or orientation that no edge makes is made as its north variant is.
+  private static string Turned(
+    IWorldAccessor world,
+    Snapshot snapshot,
+    string code
+  ) =>
+    !snapshot.ByOutput.ContainsKey(code)
+    && world.GetBlock(new AssetLocation(code)) is { } block
+    && ConstructionBillSource.North(block)?.ToString() is { } north
+    && snapshot.ByOutput.ContainsKey(north)
+      ? north
+      : code;
+
+  // Whether the ordered head fills the cell of a structure that names a code or a pattern: the code itself
+  // turned any way, or a code the pattern passes.
+  private static bool Fills(
+    IWorldAccessor world,
+    string head,
+    string parent,
+    string cell
+  )
+  {
+    if (head == parent || head == cell)
+      return false;
+    if (IsPattern(cell))
+      return BillText.Matcher(Placeholder.Replace(cell, "*"))(
+        new AssetLocation(head)
+      );
+    return world.GetBlock(new AssetLocation(head)) is { } block
+      && ConstructionBillSource.North(block)?.ToString() == cell;
+  }
 
   private static bool IsPattern(string code) =>
     code.Contains('*') || code.Contains('{') || code.Contains("@(");
@@ -758,6 +824,7 @@ public static class Bill
     foreach ((string code, List<BillEdge> edges) in snapshot.ByOutput.ToArray())
     {
       int count = snapshot.Makers[code];
+      snapshot.Listed[code] = [.. edges.Take(count).Select(e => e.Way)];
       if (count > 1)
         snapshot.ByOutput[code] =
         [
@@ -789,6 +856,10 @@ public static class Bill
         .Where(o => o.Value.Any(e => e.Source == Masonry.Laying))
         .Select(o => o.Key),
     ];
+
+    /// <summary>The <see cref="BillEdge.Way"/> of each code's makers before <see cref="Rank"/> moved them.</summary>
+    public Dictionary<string, string[]> Listed { get; } =
+      new(StringComparer.Ordinal);
 
     /// <summary>The made codes each pattern passes, in the order loaded.</summary>
     public ConcurrentDictionary<string, IReadOnlyList<string>> Made { get; } =
@@ -837,7 +908,7 @@ public static class Bill
     public List<double> Pours = [];
     public List<BillFor> For = [];
     public int Parents;
-    public List<(string Key, double Quantity)> Children = [];
+    public List<(string Key, double Quantity, bool Placed)> Children = [];
   }
 }
 #endif

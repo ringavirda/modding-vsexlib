@@ -97,7 +97,7 @@ internal sealed class ConstructionBillSource : IBillSource
         : null
     );
 
-  private static AssetLocation? North(Block block) =>
+  internal static AssetLocation? North(Block block) =>
     block.Variant?["side"] != null ? block.CodeWithVariant("side", "n")
     : block.Variant?["orientation"] != null
       ? block.CodeWithVariant("orientation", "n")
@@ -159,7 +159,13 @@ internal sealed class ConstructionBillSource : IBillSource
       {
         bound[(cell.X, cell.Y, cell.Z)] = lay?.Fitting;
         if (!placed && !(named && IsOrigin(cell)))
-          cells.Add(new BillInput(lay?.Code ?? selector.ToString(), 1));
+          cells.Add(
+            new BillInput(
+              lay?.Code ?? selector.ToString(),
+              1,
+              Placed: lay == null
+            )
+          );
       }
     }
     while (bound.Count > 0)
@@ -195,7 +201,13 @@ internal sealed class ConstructionBillSource : IBillSource
     [
       .. inputs
         .GroupBy(i => (i.Code, i.Use))
-        .Select(g => g.First() with { Quantity = g.Sum(i => i.Quantity) }),
+        .Select(g =>
+          g.First() with
+          {
+            Quantity = g.Sum(i => i.Quantity),
+            Placed = g.All(i => i.Placed),
+          }
+        ),
     ];
 }
 #endif

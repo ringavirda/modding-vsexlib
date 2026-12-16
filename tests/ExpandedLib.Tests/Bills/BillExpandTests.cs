@@ -818,6 +818,118 @@ public class BillExpandTests : IDisposable
     );
   }
 
+  // Fails when a block of a structure's own cell is added to the ordered one again, or a stack of the same code
+  // the parent consumes is covered as that block is.
+  [Theory]
+  [InlineData(true, 1)]
+  [InlineData(false, 2)]
+  public void A_placed_cell_covers_the_head_of_its_code_and_a_consumed_stack_does_not(
+    bool placed,
+    int made
+  )
+  {
+    IReadOnlyList<BillLine> bill = ExpandHeads(
+      [new BillHead("t:hearth", 1), new BillHead("t:top", 1)],
+      Edge(
+        "t:hearth",
+        1,
+        [new BillInput("t:top", 1, Placed: placed)],
+        BillDepartment.Erecting
+      ),
+      Edge("t:top", 1, [Take("game:ingot-iron", 3)])
+    );
+
+    Assert.Equal(
+      (made, made * 3),
+      (
+        Assert.Single(bill, l => l.Code == "t:top").Count,
+        Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
+      )
+    );
+  }
+
+  // Fails when an ordered code a placed pattern passes is built beside the one the pattern would resolve to, or
+  // a code the pattern does not pass fills it.
+  [Fact]
+  public void A_placed_pattern_is_filled_by_the_ordered_code_it_passes()
+  {
+    foreach (string code in new[] { "t:top-a", "t:top-b", "t:other" })
+      _world.RegisterItem(code);
+    BillEdge[] edges =
+    [
+      Edge(
+        "t:hearth",
+        1,
+        [new BillInput("t:top-*", 1, Placed: true)],
+        BillDepartment.Erecting
+      ),
+      Edge("t:top-a", 1, [Take("game:ingot-iron", 1)]),
+      Edge("t:top-b", 2, [Take("game:ingot-copper", 1)]),
+      Edge("t:other", 1, [Take("game:ingot-lead", 1)]),
+    ];
+
+    IReadOnlyList<BillLine> filled = ExpandHeads(
+      [new BillHead("t:hearth", 1), new BillHead("t:top-b", 1)],
+      edges
+    );
+    IReadOnlyList<BillLine> loose = ExpandHeads(
+      [new BillHead("t:hearth", 1), new BillHead("t:other", 1)],
+      edges
+    );
+
+    Assert.Equal(
+      ["game:ingot-copper"],
+      filled
+        .Where(l => l.Department == BillDepartment.Stores)
+        .Select(l => l.Code)
+    );
+    Assert.Equal(
+      ["game:ingot-iron", "game:ingot-lead"],
+      loose
+        .Where(l => l.Department == BillDepartment.Stores)
+        .Select(l => l.Code)
+        .Order()
+    );
+  }
+
+  // Fails when a number is read against the ranked list: of three ways only the first keeps its place, and a
+  // number out of range names none.
+  [Fact]
+  public void A_number_names_a_way_only_where_the_ranking_left_it_in_place()
+  {
+    BillSources.RegisterMelt("t:molten", new FakeMelt());
+    BillInput iron = Take("game:ingot-iron", 1);
+    BillEdge Band(string station, params BillInput[] more) =>
+      Edge("t:band", 1, [iron, .. more]) with
+      {
+        Station = station,
+      };
+    BillSources.Register(
+      "t:fake",
+      new Fake([
+        Band("horn"),
+        Band("t:late", Take("t:molten", 5)),
+        Band("anvil"),
+        .. TwoWays("t:two"),
+      ])
+    );
+
+    Assert.Equal("horn", Bill.RouteAt(_world.World, "t:band", 0)?.Station);
+    Assert.Null(Bill.RouteAt(_world.World, "t:band", 1));
+    Assert.Null(Bill.RouteAt(_world.World, "t:band", 2));
+    Assert.Null(Bill.RouteAt(_world.World, "t:band", 3));
+    Assert.Null(Bill.RouteAt(_world.World, "t:band", -1));
+    Assert.Equal(
+      ["game:ingot-iron", "game:ingot-copper"],
+      [
+        .. Enumerable
+          .Range(0, 2)
+          .Select(i => Bill.RouteAt(_world.World, "t:two", i)!.Inputs[0].Code),
+      ]
+    );
+    Assert.Null(Bill.RouteAt(_world.World, "t:nothing", 0));
+  }
+
   // Fails when Routes returns every edge: the frame recipe beside the stages and the recipe that
   // undoes another are then offered.
   [Fact]

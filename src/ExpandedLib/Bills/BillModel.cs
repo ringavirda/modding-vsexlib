@@ -63,11 +63,14 @@ public enum BillLineKind
 /// input is skipped.</param>
 /// <param name="Use">Whether a craft spends it.</param>
 /// <param name="Ingredient">The recipe ingredient it was read from, or null.</param>
+/// <param name="Placed">Whether it is a block the structure stands on in its own cell, which a product of
+/// the same code ordered beside the structure is counted in.</param>
 public sealed record BillInput(
   string Code,
   double Quantity,
   BillUse Use = BillUse.Consumed,
-  CraftingRecipeIngredient? Ingredient = null
+  CraftingRecipeIngredient? Ingredient = null,
+  bool Placed = false
 );
 
 /// <summary>One way to make a code.</summary>

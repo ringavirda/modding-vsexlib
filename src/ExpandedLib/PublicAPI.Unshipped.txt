@@ -1208,7 +1208,9 @@ ExpandedLib.Bills.BillInput.Use.get -> ExpandedLib.Bills.BillUse
 ExpandedLib.Bills.BillInput.Use.init -> void
 ExpandedLib.Bills.BillInput.Ingredient.get -> Vintagestory.API.Common.CraftingRecipeIngredient?
 ExpandedLib.Bills.BillInput.Ingredient.init -> void
-ExpandedLib.Bills.BillInput.BillInput(string! Code, double Quantity, ExpandedLib.Bills.BillUse Use = ExpandedLib.Bills.BillUse.Consumed, Vintagestory.API.Common.CraftingRecipeIngredient? Ingredient = null) -> void
+ExpandedLib.Bills.BillInput.Placed.get -> bool
+ExpandedLib.Bills.BillInput.Placed.init -> void
+ExpandedLib.Bills.BillInput.BillInput(string! Code, double Quantity, ExpandedLib.Bills.BillUse Use = ExpandedLib.Bills.BillUse.Consumed, Vintagestory.API.Common.CraftingRecipeIngredient? Ingredient = null, bool Placed = false) -> void
 ExpandedLib.Bills.BillEdge
 ExpandedLib.Bills.BillEdge.Output.get -> string!
 ExpandedLib.Bills.BillEdge.Output.init -> void
@@ -1499,6 +1501,7 @@ ExpandedLib.Bills.BillHead.Count.init -> void
 ExpandedLib.Bills.BillHead.BillHead(string! Code, int Count) -> void
 static ExpandedLib.Bills.Bill.Expand(Vintagestory.API.Common.IWorldAccessor! world, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillHead!>! heads, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillChoice!>? choices = null) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillLine!>!
 static ExpandedLib.Bills.Bill.Routes(Vintagestory.API.Common.IWorldAccessor! world, string! code) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillEdge!>!
+static ExpandedLib.Bills.Bill.RouteAt(Vintagestory.API.Common.IWorldAccessor! world, string! code, int number) -> ExpandedLib.Bills.BillEdge?
 ExpandedLib.Bills.BillTextLine
 ExpandedLib.Bills.BillTextLine.Department.get -> ExpandedLib.Bills.BillDepartment
 ExpandedLib.Bills.BillTextLine.Department.init -> void
