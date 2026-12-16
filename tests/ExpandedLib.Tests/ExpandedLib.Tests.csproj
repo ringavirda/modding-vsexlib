@@ -68,6 +68,10 @@
       Include="WorldGen/Fixtures/*.json"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <None
+      Include="Checks/Fixtures/*.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <!-- The live mod builds an empty assembly outside 1.22. -->

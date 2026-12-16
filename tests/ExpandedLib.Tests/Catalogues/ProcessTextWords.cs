@@ -25,13 +25,36 @@ internal static class ProcessTextWords {
     return lang;
   }
 
-  public static ProcessWords Of(Dictionary<string, string>? names = null) =>
-    new(
-      (key, args) => string.Format(Lang[key], args),
+  public static ProcessWords Of(
+    Dictionary<string, string>? names = null,
+    Dictionary<string, string>? extra = null
+  ) {
+    string? Say(string key, object[] args) {
+      string? text =
+        extra != null && extra.TryGetValue(key, out string? held)
+          ? held
+          : Lang.GetValueOrDefault(key);
+      if (text == null)
+        return null;
+      return text.Contains("{p", StringComparison.Ordinal)
+        ? Plural.Instance.Apply(text, args)
+        : string.Format(text, args);
+    }
+    return new(
+      (key, args) => Say(key, args)!,
       code => (names ?? []).GetValueOrDefault(code, code),
       stack =>
-        (names ?? []).GetValueOrDefault(stack.Collectible.Code.ToString(), "")
+        (names ?? []).GetValueOrDefault(stack.Collectible.Code.ToString(), ""),
+      Say
     );
+  }
+
+  private sealed class Plural()
+    : Vintagestory.API.Config.TranslationService("en", null!) {
+    public static readonly Plural Instance = new();
+
+    public string Apply(string text, object[] args) => Format(text, args);
+  }
 }
 
 /// <summary>A source that answers a fixed list of edges and counts its reads.</summary>
@@ -54,6 +77,20 @@ internal sealed class FakeTextSource(string id, params ProcessEdge[] edges)
     string process = "exlib:processtext-craft",
     string? station = null,
     bool hand = false,
-    int outputCount = 1
-  ) => new(input, 1, output, outputCount, "fake", process, station, hand, []);
+    int outputCount = 1,
+    string? action = null
+  ) =>
+    new(
+      input,
+      1,
+      output,
+      outputCount,
+      "fake",
+      process,
+      station,
+      hand,
+      [],
+      null,
+      action
+    );
 }
