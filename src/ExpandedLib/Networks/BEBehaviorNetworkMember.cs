@@ -55,6 +55,13 @@ public class BEBehaviorNetworkMember(BlockEntity blockentity)
       ) ?? false;
 
   /// <inheritdoc/>
+  public virtual bool DrawnConnectorAt(
+    IBlockAccessor world,
+    BlockPos pos,
+    BlockFacing face
+  ) => HasConnectorAt(world, pos, face) && !IsConnectionBroken(world, pos);
+
+  /// <inheritdoc/>
   public virtual bool IsConnectionBroken(IBlockAccessor world, BlockPos pos) =>
     (Blockentity as INetworkNode)?.IsConnectionBroken() ?? false;
 
