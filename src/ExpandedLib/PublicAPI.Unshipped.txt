@@ -1534,7 +1534,9 @@ ExpandedLib.Bills.BillFor.Code.get -> string!
 ExpandedLib.Bills.BillFor.Code.init -> void
 ExpandedLib.Bills.BillFor.Count.get -> double
 ExpandedLib.Bills.BillFor.Count.init -> void
-ExpandedLib.Bills.BillFor.BillFor(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count) -> void
+ExpandedLib.Bills.BillFor.Crafts.get -> double
+ExpandedLib.Bills.BillFor.Crafts.init -> void
+ExpandedLib.Bills.BillFor.BillFor(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, double Crafts = 0) -> void
 static ExpandedLib.Bills.BillSources.RegisterName(string! code, string! langKey) -> void
 static ExpandedLib.Machines.RecipeDiagram.IsKept(Vintagestory.API.Common.CraftingRecipeIngredient! ingredient) -> bool
 ExpandedLib.Bills.BillEdge.Way.get -> string!

@@ -385,7 +385,13 @@ public static class Bill
       )
         child.Standing += added;
       child.For.Add(
-        new BillFor(edge.Department, BillLineKind.Work, edge.Output, added)
+        new BillFor(
+          edge.Department,
+          BillLineKind.Work,
+          edge.Output,
+          added,
+          child.Kind == NodeKind.Melt ? crafts : 0
+        )
       );
       if (child.Kind == NodeKind.Melt)
         child.Pours.Add(node.Children[i].Quantity);

@@ -394,8 +394,8 @@ public class BillExpandTests : IDisposable
       l => l.Department == BillDepartment.Cupola
     );
     Assert.Equal(
-      [("t:c1", 100d), ("t:c2", 150d)],
-      cupola.For!.Select(f => (f.Code, f.Count)).Order()
+      [("t:c1", 100d, 1d), ("t:c2", 150d, 1d)],
+      cupola.For!.Select(f => (f.Code, f.Count, f.Crafts)).Order()
     );
     BillFor coke = Assert.Single(
       Assert.Single(bill, l => l.Code == "game:coke").For!
