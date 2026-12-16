@@ -712,7 +712,7 @@ public class ExRightClickConstruction {
           && positionForSound?.Invoke() is { } at
         ) {
           soundPlayed = true;
-          api.World.PlaySoundAt(sound, at.X, at.Y, at.Z, player);
+          MachineSound.Play(api.World, sound, at.X, at.Y, at.Z, player);
         }
         take.Key.TakeOut(take.Value);
         take.Key.MarkDirty();
