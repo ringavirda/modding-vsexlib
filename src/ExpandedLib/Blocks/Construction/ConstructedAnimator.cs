@@ -96,7 +96,7 @@ public sealed class ConstructedAnimator {
     _rcc = _be.GetBehavior<ExRightClickConstructable>();
     _be.GetBehavior<BEBehaviorClipActions>()?.Claim();
 
-    if (_be.Api is not ICoreClientAPI || _animatable == null)
+    if (_be.Api is not ICoreClientAPI || _animatable == null || _be.IsOverAir())
       return;
 
     // Re-render whenever a construction stage adds/removes elements.
@@ -174,7 +174,11 @@ public sealed class ConstructedAnimator {
     Renew(selectiveElements, null);
 
   private void Renew(string[]? selectiveElements, Action? repose) {
-    if (_be.Api is not ICoreClientAPI capi || _animatable == null) {
+    if (
+      _be.Api is not ICoreClientAPI capi
+      || _animatable == null
+      || _be.IsOverAir()
+    ) {
       repose?.Invoke();
       return;
     }
