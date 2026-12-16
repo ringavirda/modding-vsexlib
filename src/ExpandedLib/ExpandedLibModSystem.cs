@@ -131,6 +131,15 @@ public class ExpandedLibModSystem : ModSystem {
       api.Event.LevelFinalize += () =>
         ExPreferences.ApplyForPlayer(api.World.Player.PlayerUID);
 
+#if GAME_GE_1_22
+      // Reads every bill edge once off the main thread, so no window or handbook page pays for it.
+      api.Event.LevelFinalize += () =>
+        TyronThreadPool.QueueTask(
+          () => Bills.Bill.Warm(api.World),
+          "exlib.BillRead"
+        );
+#endif
+
       // The library's own client commands: the shared .exmod root and its network-highlight sub-command.
       CommandRegistry.RegisterAll(api, Mod, GetType().Assembly);
 

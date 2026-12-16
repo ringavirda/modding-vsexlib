@@ -110,7 +110,8 @@ public sealed class WindowRig : IDisposable {
   /// back on <see cref="Dispose"/>. A key with no exact entry takes the longest wildcard entry (<c>block-x-*</c>) it starts with; a key found in no loaded file still echoes itself. Values are
   /// formatted with <see cref="string.Format(string, object[])"/>. Not thread-safe: tests that use it
   /// share the rig's collection.</remarks>
-  /// <param name="domain">The mod domain the file's keys belong to, such as <c>iiex</c>.</param>
+  /// <param name="domain">The mod domain the file's keys belong to, such as <c>iiex</c>; a key that names
+  /// its own domain, as <c>game:ingameerror-x</c> does, keeps it.</param>
   /// <param name="path">A flat JSON file of key to text, such as <c>assets/iiex/lang/en.json</c>.</param>
   /// <exception cref="FileNotFoundException"><paramref name="path"/> does not exist.</exception>
   public void LoadLang(string domain, string path) {
@@ -123,7 +124,8 @@ public sealed class WindowRig : IDisposable {
       }
     );
     foreach (JsonProperty p in doc.RootElement.EnumerateObject())
-      _lang[domain + ":" + p.Name] = p.Value.GetString() ?? "";
+      _lang[p.Name.Contains(':') ? p.Name : domain + ":" + p.Name] =
+        p.Value.GetString() ?? "";
     if (_langService != null)
       return;
     _langService = BuildLangService();

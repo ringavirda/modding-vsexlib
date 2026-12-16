@@ -40,19 +40,47 @@ public static class Bill
     IWorldAccessor world,
     string code,
     int count
+  ) => Expand(world, [new BillHead(code, count)]);
+
+  /// <summary>The one bill of several products: each code's need summed over every head and every
+  /// parent before it is rounded up, so two heads needing the same part make one batch of it. A head
+  /// that is also a part of another head adds its own count to what that head needs of it.</summary>
+  /// <param name="world">The world whose recipes and registries are read.</param>
+  /// <param name="heads">The products. A head of a count below 1 is skipped; a code named twice is
+  /// one head with the counts added and the route of its first mention. The route of a head applies
+  /// to that code wherever it appears in the bill.</param>
+  /// <returns>The lines in the order of the single-head overload; empty when no head counts.</returns>
+  public static IReadOnlyList<BillLine> Expand(
+    IWorldAccessor world,
+    IReadOnlyList<BillHead> heads
   )
   {
+    var wanted = new Dictionary<string, int>(StringComparer.Ordinal);
+    var routes = new Dictionary<string, int>(StringComparer.Ordinal);
+    foreach (BillHead head in heads.Where(h => h.Count >= 1))
+    {
+      wanted[head.Code] = wanted.GetValueOrDefault(head.Code) + head.Count;
+      routes.TryAdd(head.Code, head.Route);
+    }
+    if (wanted.Count == 0)
+      return [];
+
     Snapshot snapshot = Read(world);
     var nodes = new Dictionary<string, Node>(StringComparer.Ordinal);
-    string head = Visit(world, snapshot, nodes, [], code);
-    nodes[head].Need = count;
+    foreach (string head in wanted.Keys)
+      Visit(world, snapshot, routes, nodes, [], head);
+    foreach ((string head, int count) in wanted)
+      nodes[head].Need += count;
 
     var lines = new List<BillLine>();
     var kept = new HashSet<string>(StringComparer.Ordinal);
     var melts = new List<Node>();
     var stores = new Dictionary<string, BillLine>(StringComparer.Ordinal);
     var queue = new Queue<string>();
-    queue.Enqueue(head);
+    foreach (
+      string root in nodes.Where(n => n.Value.Parents == 0).Select(n => n.Key)
+    )
+      queue.Enqueue(root);
     while (queue.Count > 0)
     {
       Node node = nodes[queue.Dequeue()];
@@ -89,14 +117,41 @@ public static class Bill
     return [.. lines.OrderBy(l => l.Department)];
   }
 
+  /// <summary>The ways to make <paramref name="code"/> that <see cref="Expand(IWorldAccessor, IReadOnlyList{BillHead})"/>
+  /// may be told to take, by <see cref="BillHead.Route"/>: the edges the engine ranks as makers.
+  /// A recipe that undoes another and the frame recipe of a stage-built block are not among them;
+  /// a stage-built block or a machine's declared product has only its own edge.</summary>
+  /// <param name="world">The world whose recipes and registries are read.</param>
+  /// <param name="code">A full collectible code.</param>
+  /// <returns>The makers, the one a bill takes by default first; empty for a code no edge makes.</returns>
+  public static IReadOnlyList<BillEdge> Routes(
+    IWorldAccessor world,
+    string code
+  )
+  {
+    Snapshot snapshot = Read(world);
+    return snapshot.ByOutput.TryGetValue(code, out List<BillEdge>? edges)
+      ? [.. edges.Take(snapshot.Makers[code])]
+      : [];
+  }
+
+  /// <summary>Reads every edge of <paramref name="world"/> now, so the first expansion finds them
+  /// cached. A failure is logged and the next expansion reads again; nothing is thrown.</summary>
+  internal static void Warm(IWorldAccessor world)
+  {
+    try
+    {
+      Read(world);
+    }
+    catch (Exception e)
+    {
+      world.Logger.Error("Bill: reading the edges failed: {0}", e);
+    }
+  }
+
   /// <summary>Every edge the registered sources read, the ones an expansion passes over included.</summary>
   internal static IReadOnlyList<BillEdge> Edges(IWorldAccessor world) =>
     [.. Read(world).ByOutput.Values.SelectMany(e => e)];
-
-  /// <summary>Seconds one craft of <paramref name="code"/> takes at rated speed by its first edge;
-  /// 0 when it has no edge or the edge does not know.</summary>
-  internal static double Seconds(IWorldAccessor world, string code) =>
-    Read(world).ByOutput.GetValueOrDefault(code)?[0].Seconds ?? 0;
 
   private static void Stock(
     Dictionary<string, BillLine> stores,
@@ -153,7 +208,9 @@ public static class Bill
         edge.Output,
         crafts,
         edge.Station,
-        edge.Describe?.Invoke(crafts)
+        edge.Describe?.Invoke(crafts),
+        crafts * yield,
+        crafts * edge.Seconds
       )
     );
     if (crafts * yield > node.Need)
@@ -199,6 +256,7 @@ public static class Bill
   private static string Visit(
     IWorldAccessor world,
     Snapshot snapshot,
+    Dictionary<string, int> routes,
     Dictionary<string, Node> nodes,
     HashSet<string> path,
     string code
@@ -221,7 +279,7 @@ public static class Bill
       node.Kind = NodeKind.Store;
       return code;
     }
-    BillEdge? edge = snapshot.ByOutput.GetValueOrDefault(code)?[0];
+    BillEdge? edge = Pick(snapshot, routes, code);
     if (
       edge is { Department: BillDepartment.Stores }
       && BillSources.MeltOf(code) is { } declared
@@ -261,12 +319,27 @@ public static class Bill
         nodes.TryAdd(child, new Node(child[1..]) { Kind = NodeKind.NoRoute });
       }
       else
-        child = Visit(world, snapshot, nodes, path, child);
+        child = Visit(world, snapshot, routes, nodes, path, child);
       node.Children.Add((child, input.Quantity));
       nodes[child].Parents++;
     }
     path.Remove(code);
     return code;
+  }
+
+  private static BillEdge? Pick(
+    Snapshot snapshot,
+    Dictionary<string, int> routes,
+    string code
+  )
+  {
+    List<BillEdge>? edges = snapshot.ByOutput.GetValueOrDefault(code);
+    if (edges == null)
+      return null;
+    int route = routes.GetValueOrDefault(code);
+    return edges[
+      route >= 0 && route < snapshot.Makers.GetValueOrDefault(code) ? route : 0
+    ];
   }
 
   private static string Resolve(Snapshot snapshot, string code)
@@ -390,13 +463,25 @@ public static class Bill
       for (int i = 0; i < edges.Count; i++)
         if (!Placed(edges[i]))
           own = Math.Min(own, reach[i]);
-      if (own == int.MaxValue)
-        continue;
-      snapshot.ByOutput[code] =
+      bool[] keep =
       [
-        .. edges.Where((e, i) => Placed(e) || reach[i] <= own),
-        .. edges.Where((e, i) => !Placed(e) && reach[i] > own),
+        .. edges.Select(
+          (e, i) => own == int.MaxValue || Placed(e) || reach[i] <= own
+        ),
       ];
+      List<BillEdge> ranked =
+      [
+        .. edges.Where((e, i) => keep[i]),
+        .. edges.Where((e, i) => !keep[i]),
+      ];
+      int makers = keep.Count(k => k);
+      if (Placed(ranked[0]))
+      {
+        ranked = [.. ranked.Where(Placed), .. ranked.Where(e => !Placed(e))];
+        makers = ranked.Count(Placed);
+      }
+      snapshot.ByOutput[code] = ranked;
+      snapshot.Makers[code] = makers;
     }
   }
 
@@ -404,7 +489,11 @@ public static class Bill
     IWorldAccessor World,
     Dictionary<string, List<BillEdge>> ByOutput,
     List<string> Codes
-  );
+  )
+  {
+    public Dictionary<string, int> Makers { get; } =
+      new(StringComparer.Ordinal);
+  }
 
   private enum NodeKind
   {
