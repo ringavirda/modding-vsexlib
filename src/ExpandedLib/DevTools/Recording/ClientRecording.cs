@@ -102,7 +102,7 @@ internal sealed class ClientRecording : IDisposable
       var entry = new JObject
       {
         ["kind"] = kind,
-        ["t"] = owner.capi.World.ElapsedMilliseconds - owner.startMs,
+        ["t"] = owner.Now,
       };
       foreach (JProperty field in fields.Properties())
         entry[field.Name] = field.Value;
@@ -123,7 +123,7 @@ internal sealed class ClientRecording : IDisposable
   private readonly RecordingSessions sessions;
   private readonly JObject? serverHeader;
   private readonly RecordingAssembler? assembler;
-  private readonly long startMs;
+  private readonly RecordingClock clock;
   private readonly DateTime startUtc = DateTime.UtcNow;
   private readonly JObject header;
   private readonly object gate = new();
@@ -182,7 +182,7 @@ internal sealed class ClientRecording : IDisposable
       folder,
       $".recording-{recordingId ?? Guid.NewGuid().ToString("N")}"
     );
-    startMs = capi.World.ElapsedMilliseconds;
+    clock = new RecordingClock(capi);
     header = RecorderHeaders.Build(
       capi,
       choice,
@@ -252,8 +252,8 @@ internal sealed class ClientRecording : IDisposable
   public bool Add(RecorderEntryPacket packet) =>
     assembler?.Add(packet) ?? false;
 
-  /// <summary>The time since the recording began, in milliseconds.</summary>
-  public long Now => capi.World.ElapsedMilliseconds - startMs;
+  /// <summary>The time since the recording began, in milliseconds, on a clock that a paused game does not stop.</summary>
+  public long Now => clock.Now;
 
   /// <summary>Writes a <c>command</c> entry.</summary>
   /// <param name="t">When it was run, as <see cref="Now"/> gave it.</param>
@@ -340,7 +340,7 @@ internal sealed class ClientRecording : IDisposable
       crash["thread"] =
         Thread.CurrentThread.Name
         ?? Environment.CurrentManagedThreadId.ToString();
-      crash["t"] = capi.World.ElapsedMilliseconds - startMs;
+      crash["t"] = Now;
       crash["costMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 3);
       return Build("crash", null, crash)();
     }
@@ -739,7 +739,7 @@ internal sealed class ClientRecording : IDisposable
 
   private void RequestShot(int inBurst = 0)
   {
-    long requestedAt = capi.World.ElapsedMilliseconds - startMs;
+    long requestedAt = Now;
     int ticket;
     lock (gate)
     {
@@ -962,7 +962,7 @@ internal sealed class ClientRecording : IDisposable
   }
 
   private JObject Entry(string kind) =>
-    new() { ["kind"] = kind, ["t"] = capi.World.ElapsedMilliseconds - startMs };
+    new() { ["kind"] = kind, ["t"] = Now };
 
   private void Add(JObject entry, Stopwatch timer)
   {
