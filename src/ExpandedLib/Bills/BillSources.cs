@@ -53,9 +53,9 @@ public static class BillSources
   }
 
   /// <summary>Registers the name a bill prints for <paramref name="code"/> in place of the name of its
-  /// collectible: a molten metal's code is the block it sets to. One already registered for the code is
-  /// replaced.</summary>
-  /// <param name="code">The full code a bill line carries.</param>
+  /// collectible: a molten metal's code is the block it sets to, and the matches of a pattern may share no
+  /// word. One already registered for the code is replaced.</summary>
+  /// <param name="code">The full code, or the pattern, exactly as a bill line carries it.</param>
   /// <param name="langKey">The lang key of the name.</param>
   public static void RegisterName(string code, string langKey)
   {

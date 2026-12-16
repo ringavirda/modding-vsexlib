@@ -36,6 +36,8 @@ public static class BillText
   );
 
   private static readonly Regex Bracket = new(@"\s*\([^()]*\)\s*$");
+  private static readonly Regex Number = new(@"\d+");
+  private static readonly Regex Preposition = new(@"(^|\s+)\p{Ll}{1,2}$");
   private static readonly Dictionary<string, CollectibleObject[]> Matched = new(
     StringComparer.Ordinal
   );
@@ -218,8 +220,8 @@ public static class BillText
     [
       .. edges.Select(e =>
         e.Inputs.Where(i => i.Use == use)
-          .Select(i => Stacks(world, i.Code).FirstOrDefault()?.GetName())
-          .OfType<string>()
+          .Where(i => Matches(world, i.Code).Length > 0)
+          .Select(i => Called(world, i.Code))
           .ToHashSet()
       ),
     ];
@@ -259,10 +261,7 @@ public static class BillText
         $"{line.Code}: " + Lang.Get(ExlibLang.BillNoroute)
       );
     }
-    string name =
-      BillSources.NameOf(line.Code) is { } key ? Lang.Get(key)
-      : line.Kind == BillLineKind.Kept ? stacks[0].GetName()
-      : AnyName(world, line.Code);
+    string name = Called(world, line.Code);
     string counted = Counted(line, name);
     string text = line.Kind switch
     {
@@ -273,7 +272,7 @@ public static class BillText
       ),
       BillLineKind.Work => Work(world, line, counted),
       BillLineKind.Leftover => Lang.Get(ExlibLang.BillLeftover, counted),
-      BillLineKind.Any when stacks.Length > 1 => Lang.Get(
+      BillLineKind.Any when IsGraded(world, line.Code) => Lang.Get(
         ExlibLang.BillAny,
         counted
       ),
@@ -387,8 +386,8 @@ public static class BillText
       Matched.Clear();
   }
 
-  /// <summary>Every collectible a line's code names, in the order loaded; those of a pattern are kept for
-  /// the world last asked of.</summary>
+  /// <summary>Every collectible a line's code names, in the order loaded; a pattern names no block a player
+  /// cannot hold unless it names nothing else. Those of a pattern are kept for the world last asked of.</summary>
   private static CollectibleObject[] Matches(IWorldAccessor world, string code)
   {
     if (!code.Contains('*') && !code.Contains("@("))
@@ -411,14 +410,40 @@ public static class BillText
     [
       .. world.Collectibles.Where(c => c?.Code != null && matches(c.Code)),
     ];
+    if (Array.Exists(all, IsHoldable))
+      all = Array.FindAll(all, IsHoldable);
     lock (Matched)
       return ReferenceEquals(_matchedWorld, world) ? Matched[code] = all : all;
   }
 
+  // A block in no creative tab, or hidden from the handbook, is a state of the world: a thin layer of sand,
+  // the turned variant of a placed block.
+  private static bool IsHoldable(CollectibleObject made) =>
+    made is not Block
+    || (
+      (
+        made.CreativeInventoryTabs?.Any(t => !string.IsNullOrEmpty(t)) == true
+        || made.CreativeInventoryStacks != null
+      )
+      && made.Attributes?["handbook"]["exclude"].AsBool(false) != true
+    );
+
+  private static string Called(IWorldAccessor world, string code) =>
+    BillSources.NameOf(code) is { } key ? Lang.Get(key) : AnyName(world, code);
+
+  // Grades are codes alike but for a number (tier1, tier2): the name they share reads as one of them.
+  private static bool IsGraded(IWorldAccessor world, string code) =>
+    BillSources.NameOf(code) == null
+    && Matches(world, code)
+      .Select(c => c.Code.ToString())
+      .GroupBy(c => Number.Replace(c, "#"))
+      .Any(g => g.Count() > 1);
+
   /// <summary>The name that fits everything <paramref name="code"/> matches: the one name of them all,
   /// without the closing bracket they differ in; else the two names of two; else the words all begin or
-  /// end with, the more of them; when they share none, the words each of two families of names begin
-  /// with, else the first's name.</summary>
+  /// end with, the more of them; when they share none, the words found in each wherever they stand, or
+  /// where no name begins with one of those the words each of two families of names begin with, else the
+  /// first's name.</summary>
   internal static string AnyName(IWorldAccessor world, string code)
   {
     string[] full =
@@ -443,24 +468,35 @@ public static class BillText
       ' ',
       Shared([.. words.Select(w => w.Reverse().ToArray())]).Reverse()
     );
-    string common = end.Length > start.Length ? end : start;
-    common = Trimmed(common);
+    string common = Trimmed(end.Length > start.Length ? end : start);
     if (common.Length > 0)
-      return char.ToUpper(common[0], CultureInfo.InvariantCulture)
-        + common[1..];
+      return Capital(common);
+    string[] anywhere =
+    [
+      .. words[0].Where(w => words.All(o => Has(o, w)) && w.Any(char.IsLetter)),
+    ];
     IGrouping<string, string[]>[] families =
     [
       .. words.GroupBy(w => w[0], StringComparer.InvariantCultureIgnoreCase),
     ];
-    return families.Length == 2
-      ? string.Join(
+    if (families.Length == 2 && !families.Any(f => Has(anywhere, f.Key)))
+      return string.Join(
         " / ",
         families.Select(f => string.Join(' ', Shared([.. f]))).Select(Trimmed)
-      )
-      : full[0];
+      );
+    common = Trimmed(string.Join(' ', anywhere));
+    return common.Length > 0 ? Capital(common) : full[0];
   }
 
-  private static string Trimmed(string name) => name.Trim(' ', ',', ':', '-');
+  private static bool Has(string[] words, string word) =>
+    words.Contains(word, StringComparer.InvariantCultureIgnoreCase);
+
+  private static string Capital(string name) =>
+    char.ToUpper(name[0], CultureInfo.InvariantCulture) + name[1..];
+
+  // A preposition left at the end stood before the word the names differ in ("Sand of").
+  private static string Trimmed(string name) =>
+    Preposition.Replace(name.Trim(' ', ',', ':', '-'), "");
 
   private static IEnumerable<string> Shared(string[][] words) =>
     words[0]

@@ -4,9 +4,11 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Bills;
 using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
 using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.Datastructures;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -223,6 +225,129 @@ public class BillTextTests : IDisposable
       )
     );
     Assert.Equal("Pot (old)", AnyText("Pot (old)", "Pot (old)"));
+    Assert.Equal(
+      "Песок",
+      AnyText("Песок из мела", "Песок из гранита", "Песок из сланца")
+    );
+    Assert.Equal(
+      "Монтировка",
+      AnyText(
+        "Медная монтировка",
+        "Монтировка из бронзы",
+        "Монтировка из стали"
+      )
+    );
+    Assert.Equal(
+      "Нож",
+      AnyText("Нож из сланца", "Гранитный нож", "Базальтовый нож")
+    );
+  }
+
+  // Fails when a kept tool is named after its first kind, a pattern that names itself reads "any kind", or
+  // one of numbered grades, told by its plain name alone, does not.
+  [Theory]
+  [InlineData(BillLineKind.Kept, "t:hammer-*", "Hammer", false)]
+  [InlineData(BillLineKind.Any, "t:hammer-*", "Hammer", false)]
+  [InlineData(BillLineKind.Any, "t:brick-*", "Fire brick", true)]
+  [InlineData(BillLineKind.Any, "t:brick-tier1", "Fire brick (Tier 1)", false)]
+  public void A_pattern_reads_any_kind_only_for_grades(
+    BillLineKind kind,
+    string code,
+    string name,
+    bool any
+  )
+  {
+    Name("t:hammer-copper", "Copper hammer");
+    Name("t:hammer-iron", "Iron hammer");
+    Name("t:hammer-steel", "Steel hammer");
+    Name("t:brick-tier1", "Fire brick (Tier 1)");
+    Name("t:brick-tier2", "Fire brick (Tier 2)");
+    string[] keys = [ExlibLang.ConstructionInfoStack, ExlibLang.BillAny];
+    foreach (string key in keys)
+      TestLang
+        .Service.Get(key, Arg.Any<object[]>())
+        .Returns(ci => key + "|" + ci.Arg<object[]>()[^1]);
+    try
+    {
+      string text = BillText
+        .Lines(
+          _world.World,
+          [new BillLine(BillDepartment.Stores, kind, code, 1, "")]
+        )[^1]
+        .Text;
+
+      Assert.EndsWith(name, text);
+      Assert.Equal(any, text.StartsWith(ExlibLang.BillAny));
+    }
+    finally
+    {
+      foreach (string key in keys)
+        TestLang
+          .Service.Get(key, Arg.Any<object[]>())
+          .Returns(ci => ci.Arg<string>());
+    }
+  }
+
+  // Fails when a pattern with a registered name is named by its matches or reads "any kind".
+  [Fact]
+  public void A_registered_name_is_printed_for_its_pattern()
+  {
+    Name("t:stone-1", "Chalk");
+    Name("t:stone-2", "Slate");
+    BillSources.RegisterName("t:stone-*", ExlibLang.BillDeptCupola);
+    BillLine[] bill =
+    [
+      new(BillDepartment.Stores, BillLineKind.Any, "t:stone-*", 1, ""),
+      new(BillDepartment.Kept, BillLineKind.Kept, "t:stone-*", 1, ""),
+    ];
+
+    string[] texts =
+    [
+      .. BillText
+        .Lines(_world.World, bill)
+        .Where(l => l.Line != null)
+        .Select(l => l.Text),
+    ];
+
+    Assert.Equal(
+      [
+        Lang.Get(ExlibLang.ConstructionInfoStack),
+        Lang.Get(ExlibLang.BillDeptCupola),
+      ],
+      texts
+    );
+  }
+
+  // Fails when a pattern shows a block nobody can hold, loaded first as a world's thin sand layers are, or an
+  // exact code or a pattern of nothing else loses its block.
+  [Fact]
+  public void A_pattern_leaves_out_the_blocks_no_player_holds()
+  {
+    Block Sand(string code, int id, params string[] tabs)
+    {
+      Block block = TestBlocks.Configure(new Block(), code, id);
+      block.CreativeInventoryTabs = tabs;
+      _world.Register(block);
+      return block;
+    }
+    Sand("t:sand-chalk-1", 6401);
+    Block hidden = Sand("t:sand-odd", 6402, "general");
+    hidden.Attributes = new JsonObject(
+      JToken.Parse("""{"handbook": {"exclude": true}}""")
+    );
+    Sand("t:sand-chalk", 6403, "general");
+    _world.RegisterItem("t:sand-bag");
+    string[] Codes(string code) =>
+      [
+        .. BillText
+          .Stacks(_world.World, code)
+          .Select(s => s.Collectible.Code.ToString())
+          .Order(),
+      ];
+
+    Assert.Equal(["t:sand-bag", "t:sand-chalk"], Codes("t:sand-*"));
+    Assert.Equal(["t:sand-chalk-1"], Codes("t:sand-chalk-1"));
+    Assert.Equal(["t:sand-chalk-1"], Codes("t:sand-*-1"));
   }
 
   // Fails when lines that read alike are summed though each takes an item the other does not, or the
