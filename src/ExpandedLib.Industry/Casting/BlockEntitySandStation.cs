@@ -214,6 +214,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     float temperatureC
   ) { }
 
+  /// <summary>Called after a pull from the canal across a launder face put metal in the cavity, beside <see cref="OnMetalMoved"/>; not for a carried pour.</summary>
+  /// <param name="face">Index in <see cref="LaunderFaces"/> of the face pulled from.</param>
+  /// <param name="units">Units this pull put in the cavity; above 0.</param>
+  protected internal virtual void OnFaceFed(int face, int units) { }
+
   /// <summary>Called at the end of each one-second server tick.</summary>
   /// <param name="dt">Seconds since the previous tick.</param>
   protected internal virtual void OnStationTick(float dt) { }
@@ -425,8 +430,13 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   }
 
   private void PullFromLaunder(BEBehaviorMoltenCell cell) {
-    foreach (LaunderFace face in LaunderFaces)
-      PullFromFace(cell, face);
+    int index = 0;
+    foreach (LaunderFace face in LaunderFaces) {
+      int accepted = PullFromFace(cell, face);
+      if (accepted > 0)
+        OnFaceFed(index, accepted);
+      index++;
+    }
   }
 
   private IMoltenCell? CellBeside(LaunderFace face) =>
@@ -434,7 +444,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       Pos.AddCopy(face.Offset.X, face.Offset.Y, face.Offset.Z).Add(face.Facing)
     ) as IMoltenCell;
 
-  private void PullFromFace(BEBehaviorMoltenCell cell, LaunderFace face) {
+  private int PullFromFace(BEBehaviorMoltenCell cell, LaunderFace face) {
     if (
       CellBeside(face) is not { } src
       || src.Solidified
@@ -442,7 +452,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       || src.CellAmount <= 0
       || src.IsPlatedAt(face.Facing.Opposite)
     )
-      return;
+      return 0;
 
     int want = Math.Min(PullRatePerTick, src.CellAmount);
     int before = cell.CellAmount;
@@ -453,12 +463,13 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       Api.World
     );
     if (accepted <= 0)
-      return;
+      return 0;
     src.DrainMetal(accepted);
     NoteFeed(before);
     _fillTemperature = cell.CellTemperature;
     OnMetalMoved(accepted, cell.CellMetalType, cell.CellTemperature);
     OnPulled(accepted);
+    return accepted;
   }
 
   /// <summary>The launder faces of this placement, drained in this order each tick; empty when the block has no <c>side</c> variant and takes no launder feed. On a block with <c>feedSides</c> only the face of the recorded <see cref="FeedSide"/> is listed.</summary>

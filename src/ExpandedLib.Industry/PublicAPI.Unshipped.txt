@@ -901,6 +901,7 @@ virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.ExtraCupBoxes.get ->
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.TapPrefix(int face) -> string?
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.IntakeAllowed() -> bool
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnMetalMoved(int units, string! metal, float temperatureC) -> void
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnFaceFed(int face, int units) -> void
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnPulled(int accepted) -> void
 ExpandedLib.Industry.Casting.BlockEntitySandStation.SeatCore() -> bool
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnShakenOut() -> void
