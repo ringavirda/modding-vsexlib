@@ -213,6 +213,7 @@
   "handbook-guide": "Guide: {0}",
   "machine-tool-info-nojob": "{0}: no job here",
   "machine-tool-info-done": "{0}: done, take it out",
+  "machine-tool-info-turn": "{0}: half done, turn it over",
   "machine-tool-info-notool": "No tool fitted",
   "machine-tool-info-wrongtool": "Needs a {0}",
   "machine-tool-info-tier": "Needs a tool of temper {0}",
