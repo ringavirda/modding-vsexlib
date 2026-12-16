@@ -53,7 +53,29 @@ public class FastForwardMemberTests {
 
     w.Networks.ListenerTick(w.Accessor, 0.2f);
 
-    Assert.Equal(4, member.Ticks);
+    Assert.Equal(5, member.Ticks);
+  }
+
+  // Fails when a lagging group is credited the call's share, so a call that replays one step moves the cursor a step and
+  // a share: 2.2 machine seconds after two calls against 2.
+  [Fact]
+  public void A_lagging_group_is_credited_no_share() {
+    var w = new TestWorld();
+    var pos = new BlockPos(0, 5, 0);
+    Place(w, pos);
+    w.Networks.FastForward.MaxStepsPerCall = 1;
+    w.AdvanceHours(10 * OneMachineSecond);
+    w.Networks.ListenerTick(w.Accessor, 0.2f);
+    Assert.True(w.Networks.FastForward.IsHeld(pos));
+
+    w.AdvanceHours(OneMachineSecond / 5);
+    w.Networks.ListenerTick(w.Accessor, 0.2f);
+
+    Assert.Equal(
+      2 * OneMachineSecond,
+      w.Networks.FastForward.CursorOf(pos)!.Value,
+      9
+    );
   }
 
   // Fails when the behaviour's hold check is removed, so a live tick runs beside the replay of the same time.
