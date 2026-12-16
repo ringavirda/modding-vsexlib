@@ -222,6 +222,16 @@ public class BillTextTests : IDisposable
         "Шамотна цеглина 3-го рівня"
       )
     );
+    Assert.Equal(
+      "Доска",
+      AnyText(
+        "Древняя доска",
+        "Ветхая доска",
+        "Березовая доска",
+        "Дубовая доска",
+        "Доска из акации"
+      )
+    );
     Assert.Equal("Pot (old)", AnyText("Pot (old)", "Pot (old)"));
   }
 

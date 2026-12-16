@@ -418,7 +418,7 @@ public static class BillText
   /// <summary>The name that fits everything <paramref name="code"/> matches: the one name of them all,
   /// without the closing bracket they differ in; else the two names of two; else the words all begin or
   /// end with, the more of them; when they share none, the words each of two families of names begin
-  /// with, else the first's name.</summary>
+  /// with, else the word more than half of them end or begin with, else the first's name.</summary>
   internal static string AnyName(IWorldAccessor world, string code)
   {
     string[] full =
@@ -457,7 +457,25 @@ public static class BillText
         " / ",
         families.Select(f => string.Join(' ', Shared([.. f]))).Select(Trimmed)
       )
-      : full[0];
+      : Held(words.Select(w => w[^1]))
+        ?? Held(words.Select(w => w[0]))
+        ?? full[0];
+  }
+
+  // The word more than half of the names have in the same place, capitalised.
+  private static string? Held(IEnumerable<string> placed)
+  {
+    string[] all = [.. placed];
+    IGrouping<string, string> top = all.GroupBy(
+        w => w,
+        StringComparer.InvariantCultureIgnoreCase
+      )
+      .OrderByDescending(g => g.Count())
+      .First();
+    string word = Trimmed(top.Key);
+    return top.Count() * 2 > all.Length && word.Length > 0
+      ? char.ToUpper(word[0], CultureInfo.InvariantCulture) + word[1..]
+      : null;
   }
 
   private static string Trimmed(string name) => name.Trim(' ', ',', ':', '-');
