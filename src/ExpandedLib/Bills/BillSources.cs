@@ -42,14 +42,15 @@ public static class BillSources
   }
 
   /// <summary>Registers the block a station key stands for: a reader names the station of an edge by
-  /// a machine key that is no block code, and the handbook prints the block's name. One already
-  /// registered for the key is replaced.</summary>
+  /// a machine key that is no block code, the handbook prints the block's name, and a way to make a code
+  /// is ranked by what the block is made of. One already registered for the key is replaced.</summary>
   /// <param name="station">The station an edge carries.</param>
   /// <param name="blockCode">A block code or a wildcard of codes; the first match is named.</param>
   public static void RegisterStation(string station, string blockCode)
   {
     lock (Gate)
       Stations[station] = blockCode;
+    Bill.Invalidate();
   }
 
   /// <summary>Registers the name a bill prints for <paramref name="code"/> in place of the name of its

@@ -122,7 +122,8 @@ public static class Bill
   /// <summary>The ways to make <paramref name="code"/> that <see cref="Expand(IWorldAccessor, IReadOnlyList{BillHead})"/>
   /// may be told to take, by <see cref="BillHead.Route"/>: the edges the engine ranks as makers.
   /// A recipe that undoes another and the frame recipe of a stage-built block are not among them;
-  /// a stage-built block or a machine's declared product has only its own edge.</summary>
+  /// a stage-built block or a machine's declared product has only its own edge. A maker that needs no
+  /// melt, neither for what it takes nor for its tools and station, comes before one that does.</summary>
   /// <param name="world">The world whose recipes and registries are read.</param>
   /// <param name="code">A full collectible code.</param>
   /// <returns>The makers, the one a bill takes by default first; empty for a code no edge makes.</returns>
@@ -357,7 +358,7 @@ public static class Bill
     code.Contains('*') || code.Contains('{') || code.Contains("@(");
 
   /// <summary>What an input's code stands for in a bill: itself when it is exact or an edge makes the
-  /// pattern, else the first code passing it that an edge makes and no melt goes into, else the first
+  /// pattern, else the first code passing it that is in <see cref="Snapshot.Early"/>, else the first
   /// made one; <c>*</c> before the pattern when none is made. Where the codes passing it are made alike
   /// of different <c>game:</c> items it is the group of them, a key of <see cref="Snapshot.Groups"/>.</summary>
   private static string Resolve(Snapshot snapshot, string code)
@@ -373,9 +374,7 @@ public static class Bill
       List<string> made = [.. MadeBy(snapshot, code)];
       if (made.Count == 0)
         return snapshot.Resolved[code] = "*" + code;
-      snapshot.Resolved[code] = made[0];
-      string pick =
-        made.FirstOrDefault(c => !IsMelted(snapshot, c, [])) ?? made[0];
+      string pick = made.FirstOrDefault(snapshot.Early.Contains) ?? made[0];
       return snapshot.Resolved[code] = Group(snapshot, pick, made);
     }
   }
@@ -391,35 +390,6 @@ public static class Bill
       && matches(new AssetLocation(c))
       && !IsGathered(c)
     );
-  }
-
-  // Whether the default way to make a code has a melt somewhere below it.
-  private static bool IsMelted(
-    Snapshot snapshot,
-    string code,
-    HashSet<string> path
-  )
-  {
-    if (
-      code.StartsWith('*')
-      || IsVanilla(snapshot, code)
-      || IsGathered(code)
-      || path.Contains(code)
-    )
-      return false;
-    if (snapshot.Melted.TryGetValue(code, out bool known))
-      return known;
-    BillEdge? edge = Pick(snapshot, [], code);
-    if (edge is null or { Department: BillDepartment.Stores })
-      return snapshot.Melted[code] = BillSources.MeltOf(code) != null;
-    path.Add(code);
-    bool melted = edge.Inputs.Any(i =>
-      i.Quantity > 0
-      && i.Use != BillUse.Kept
-      && IsMelted(snapshot, Resolve(snapshot, i.Code), path)
-    );
-    path.Remove(code);
-    return snapshot.Melted[code] = melted;
   }
 
   private static string Group(Snapshot snapshot, string pick, List<string> made)
@@ -478,6 +448,7 @@ public static class Bill
         ]
       );
       Ground(snapshot);
+      Rank(snapshot);
       return _snapshot = snapshot;
     }
   }
@@ -578,6 +549,92 @@ public static class Bill
     }
   }
 
+  /// <summary>Fills <see cref="Snapshot.Early"/> and moves the makers that need a melt behind those that
+  /// do not, a declared product behind every worked maker. Codes that need each other are not early until
+  /// one of them has a maker that needs neither.</summary>
+  private static void Rank(Snapshot snapshot)
+  {
+    var passing = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    var leaves = new Dictionary<string, bool>(StringComparer.Ordinal);
+
+    string[] Passing(string code)
+    {
+      if (!passing.TryGetValue(code, out string[]? made))
+        passing[code] = made =
+          !IsPattern(code) || snapshot.ByOutput.ContainsKey(code)
+            ? [code]
+            : [.. MadeBy(snapshot, code)];
+      return made;
+    }
+
+    bool EarlyLeaf(string code)
+    {
+      if (!leaves.TryGetValue(code, out bool leaf))
+        leaves[code] = leaf =
+          IsVanilla(snapshot, code)
+          || IsGathered(code)
+          || (
+            !snapshot.ByOutput.ContainsKey(code)
+            && BillSources.MeltOf(code) == null
+          );
+      return leaf;
+    }
+
+    bool IsEarly(string code) =>
+      Passing(code) is { Length: > 0 } made
+        ? made.Any(c => snapshot.Early.Contains(c) || EarlyLeaf(c))
+        : true;
+
+    bool IsEarlyWay(BillEdge edge)
+    {
+      string station = BillSources.BlockOf(edge.Station);
+      return (!station.Contains(':') || IsEarly(station))
+        && edge.Inputs.All(i => i.Quantity <= 0 || IsEarly(i.Code));
+    }
+
+    static bool IsDeclared(BillEdge edge) =>
+      edge.Department == BillDepartment.Stores;
+
+    // A declaration gives no work: it answers only for a code nothing else makes and no melt answers for.
+    var makers = snapshot.ByOutput.ToDictionary(
+      o => o.Key,
+      o =>
+      {
+        BillEdge[] all = [.. o.Value.Take(snapshot.Makers[o.Key])];
+        return all.All(IsDeclared)
+          ? BillSources.MeltOf(o.Key) == null
+            ? all
+            : []
+          : [.. all.Where(e => !IsDeclared(e))];
+      },
+      StringComparer.Ordinal
+    );
+    for (bool changed = true; changed; )
+    {
+      changed = false;
+      foreach ((string code, BillEdge[] edges) in makers)
+        if (!snapshot.Early.Contains(code) && edges.Any(IsEarlyWay))
+          changed = snapshot.Early.Add(code);
+    }
+
+    foreach ((string code, List<BillEdge> edges) in snapshot.ByOutput.ToArray())
+    {
+      int count = snapshot.Makers[code];
+      if (count > 1)
+        snapshot.ByOutput[code] =
+        [
+          .. edges
+            .Take(count)
+            .OrderBy(e =>
+              IsDeclared(e) ? 2
+              : IsEarlyWay(e) ? 0
+              : 1
+            ),
+          .. edges.Skip(count),
+        ];
+    }
+  }
+
   private sealed record Snapshot(
     IWorldAccessor World,
     Dictionary<string, List<BillEdge>> ByOutput,
@@ -598,8 +655,9 @@ public static class Bill
     public Dictionary<string, string> Resolved { get; } =
       new(StringComparer.Ordinal);
 
-    public Dictionary<string, bool> Melted { get; } =
-      new(StringComparer.Ordinal);
+    /// <summary>The made codes that some maker makes of codes no melt goes into, with tools and at a
+    /// station made so too.</summary>
+    public HashSet<string> Early { get; } = new(StringComparer.Ordinal);
 
     /// <summary>For the pattern of several codes made alike, the edge of the one that stands for them,
     /// its inputs taking what any of them takes.</summary>
