@@ -213,6 +213,15 @@ public class BillTextTests : IDisposable
       AnyText("Fire brick of kind 1 k", "Fire brick 2 k", "Fire brick k")
     );
     Assert.Equal("Oak", AnyText("Oak", "Ash", "Elm"));
+    Assert.Equal(
+      "Вогнетривка цеглина / Шамотна цеглина",
+      AnyText(
+        "Вогнетривка цеглина",
+        "Шамотна цеглина 1-го рівня",
+        "Шамотна цеглина 2-го рівня",
+        "Шамотна цеглина 3-го рівня"
+      )
+    );
     Assert.Equal("Pot (old)", AnyText("Pot (old)", "Pot (old)"));
   }
 

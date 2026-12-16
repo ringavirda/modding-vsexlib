@@ -417,7 +417,8 @@ public static class BillText
 
   /// <summary>The name that fits everything <paramref name="code"/> matches: the one name of them all,
   /// without the closing bracket they differ in; else the two names of two; else the words all begin or
-  /// end with, the more of them, and the first's name when they share none.</summary>
+  /// end with, the more of them; when they share none, the words each of two families of names begin
+  /// with, else the first's name.</summary>
   internal static string AnyName(IWorldAccessor world, string code)
   {
     string[] full =
@@ -443,11 +444,23 @@ public static class BillText
       Shared([.. words.Select(w => w.Reverse().ToArray())]).Reverse()
     );
     string common = end.Length > start.Length ? end : start;
-    common = common.Trim(' ', ',', ':', '-');
-    return common.Length == 0
-      ? full[0]
-      : char.ToUpper(common[0], CultureInfo.InvariantCulture) + common[1..];
+    common = Trimmed(common);
+    if (common.Length > 0)
+      return char.ToUpper(common[0], CultureInfo.InvariantCulture)
+        + common[1..];
+    IGrouping<string, string[]>[] families =
+    [
+      .. words.GroupBy(w => w[0], StringComparer.InvariantCultureIgnoreCase),
+    ];
+    return families.Length == 2
+      ? string.Join(
+        " / ",
+        families.Select(f => string.Join(' ', Shared([.. f]))).Select(Trimmed)
+      )
+      : full[0];
   }
+
+  private static string Trimmed(string name) => name.Trim(' ', ',', ':', '-');
 
   private static IEnumerable<string> Shared(string[][] words) =>
     words[0]
