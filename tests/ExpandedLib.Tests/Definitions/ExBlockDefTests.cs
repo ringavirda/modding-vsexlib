@@ -660,4 +660,168 @@ public class ExBlockDefTests {
       .Create("d", "c")
       .RootKeyByType("combustiblepropsbytype", "*-raw", 1);
   }
+
+  // Fails when SoundsFromMaterial overwrites a sound the def already set.
+  [Fact]
+  public void SoundsFromMaterial_fills_absent_sounds_and_keeps_explicit_ones() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Metal)
+      .Sound("break", "game:block/custom")
+      .SoundsFromMaterial()
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/custom", (string?)sounds["break"]);
+    Assert.NotNull(sounds["hit"]);
+    Assert.Equal("game:walk/stone", (string?)sounds["walk"]);
+  }
+
+  // Fails when SoundsFromMaterial ignores a breakByType map.
+  [Fact]
+  public void SoundsFromMaterial_respects_a_byType_sound() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Wood)
+      .SoundByType("break", "*-a", "game:block/snow")
+      .SoundsFromMaterial()
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Null(sounds["break"]);
+    Assert.Equal("game:block/planks", (string?)sounds["hit"]);
+  }
+
+  // Fails when an unknown material gets sounds.
+  [Fact]
+  public void SoundsFromMaterial_leaves_an_unknown_material_alone() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Plant)
+      .SoundsFromMaterial()
+      .ToJson();
+    Assert.Null(json["sounds"]);
+  }
+
+  // Fails when the named material is ignored for the def's own blockmaterial.
+  [Fact]
+  public void SoundsFromMaterial_by_name_overrides_the_blockmaterial() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Material(EnumBlockMaterial.Ceramic)
+      .SoundsFromMaterial("Metal")
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/chute", (string?)sounds["break"]);
+    Assert.Equal("game:block/chute", (string?)sounds["place"]);
+  }
+
+  // Fails when Sand lacks its own set, or a stone sound survives its replacement.
+  [Fact]
+  public void SoundsFromMaterial_sand_carries_the_sand_set() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Sound("break", "game:block/rock-break-pickaxe")
+      .SoundsFromMaterial("Sand", true)
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/sand", (string?)sounds["place"]);
+    Assert.Equal("game:block/sand", (string?)sounds["break"]);
+    Assert.Equal("game:block/sand", (string?)sounds["hit"]);
+    Assert.Equal("game:walk/sand", (string?)sounds["walk"]);
+  }
+
+  // Fails when a plain sound of another class survives, or a sound of the material's own class is replaced.
+  [Fact]
+  public void SoundsFromMaterial_replacing_swaps_other_classes_and_keeps_own() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Sound("place", "game:block/ceramicplace")
+      .Sound("break", "game:block/anvil")
+      .Sound("walk", "game:walk/metal")
+      .Sound("hit", "game:block/custom")
+      .SoundsFromMaterial("Metal", true)
+      .ToJson();
+
+    var sounds = (JObject)json["sounds"]!;
+    Assert.Equal("game:block/chute", (string?)sounds["place"]);
+    Assert.Equal("game:block/anvil", (string?)sounds["break"]);
+    Assert.Equal("game:walk/metal", (string?)sounds["walk"]);
+    Assert.Equal("game:block/custom", (string?)sounds["hit"]);
+  }
+
+  // Fails when a plain sound of another class survives on a material whose set has no sound for that key.
+  [Fact]
+  public void SoundsFromMaterial_replacing_drops_a_place_the_set_lacks() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .Sound("place", "game:block/anvil")
+      .SoundsFromMaterial("Stone", true)
+      .ToJson();
+
+    Assert.Null(json["sounds"]!["place"]);
+    Assert.Equal(
+      "game:block/rock-break-pickaxe",
+      (string?)json["sounds"]!["break"]
+    );
+  }
+
+  // Fails when a byTool entry of another class stays, or one of the material's class is removed.
+  [Fact]
+  public void SoundsFromMaterial_replacing_removes_byTool_of_another_class() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .SoundByTool(
+        EnumTool.Pickaxe,
+        "game:block/rock-hit-pickaxe",
+        "game:block/rock-break-pickaxe"
+      )
+      .SoundByTool(
+        EnumTool.Axe,
+        "game:block/metal-hit",
+        "game:block/metal-break"
+      )
+      .SoundsFromMaterial("Metal", true)
+      .ToJson();
+
+    var tools = (JObject)json["sounds"]!["byTool"]!;
+    Assert.Null(tools["Pickaxe"]);
+    Assert.NotNull(tools["Axe"]);
+  }
+
+  // Fails when a ceramic block loses its pickaxe rock sounds, or the byTool node is left empty.
+  [Fact]
+  public void SoundsFromMaterial_replacing_keeps_rock_pickaxe_for_ceramic() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .SoundByTool(
+        EnumTool.Pickaxe,
+        "game:block/rock-hit-pickaxe",
+        "game:block/rock-break-pickaxe"
+      )
+      .SoundByTool(EnumTool.Axe, "game:block/planks", "game:block/planks")
+      .SoundsFromMaterial("Ceramic", true)
+      .ToJson();
+
+    var tools = (JObject)json["sounds"]!["byTool"]!;
+    Assert.NotNull(tools["Pickaxe"]);
+    Assert.Null(tools["Axe"]);
+  }
+
+  // Fails when ParticleTexture does not write particlesTextureCode.
+  [Fact]
+  public void ParticleTexture_names_the_key_and_optionally_defines_it() {
+    JObject json = ExBlockDef
+      .Create("d", "c")
+      .ParticleTexture("mainmaterial", "game:block/metal/ingot/iron")
+      .ToJson();
+
+    Assert.Equal("mainmaterial", (string?)json["particlesTextureCode"]);
+    Assert.Equal(
+      "game:block/metal/ingot/iron",
+      (string?)json["textures"]!["mainmaterial"]!["base"]
+    );
+  }
 }
