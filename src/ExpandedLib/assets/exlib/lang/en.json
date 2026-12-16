@@ -290,5 +290,18 @@
   "progress-next-tool": "Next: {0} (with {1})",
   "progress-unit-steps": "steps",
   "progress-unit-passes": "passes",
-  "progress-unit-strokes": "strokes"
+  "progress-unit-strokes": "strokes",
+  "processtext-machine-shear": "shear",
+  "processtext-machine-nailcutter": "nail machine",
+  "processtext-machine-riveter": "heading machine",
+  "processtext-machine-boltcutter": "bolt cutter",
+  "processtext-machine-lathe": "lathe",
+  "processtext-machine-shaper": "shaper",
+  "processtext-machine-drillpress": "drilling machine",
+  "processtext-machine-planer": "planer",
+  "processtext-machine-boringmachine": "boring machine",
+  "processtext-machine-workbench-vice": "vice bench",
+  "processtext-machine-workbench": "workbench",
+  "processtext-machine-castanvil-horn": "cast anvil horn",
+  "processtext-job-shear": "cut"
 }
