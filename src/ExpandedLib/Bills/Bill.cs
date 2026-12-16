@@ -45,34 +45,35 @@ public static class Bill
   ) => Expand(world, [new BillHead(code, count)]);
 
   /// <summary>The one bill of several products: each code's need summed over every head and every
-  /// parent before it is rounded up, so two heads needing the same part make one batch of it. A head
-  /// that is also a part of another head adds its own count to what that head needs of it.</summary>
+  /// parent before it is rounded up. A head that is also a part of another head adds its own count; a
+  /// built block standing in another head's structure adds only what exceeds those that stand
+  /// there.</summary>
   /// <param name="world">The world whose recipes and registries are read.</param>
-  /// <param name="heads">The products. A head of a count below 1 is skipped; a code named twice is
-  /// one head with the counts added and the route of its first mention. The route of a head applies
-  /// to that code wherever it appears in the bill.</param>
+  /// <param name="heads">The products; a count below 1 is skipped, a code named twice is summed.</param>
+  /// <param name="choices">What replaces the defaults at every depth; null for none. The first for a code or
+  /// pattern holds; one the world does not offer is passed over.</param>
   /// <returns>The lines in the order of the single-head overload; empty when no head counts.</returns>
   public static IReadOnlyList<BillLine> Expand(
     IWorldAccessor world,
-    IReadOnlyList<BillHead> heads
+    IReadOnlyList<BillHead> heads,
+    IReadOnlyList<BillChoice>? choices = null
   )
   {
     var wanted = new Dictionary<string, int>(StringComparer.Ordinal);
-    var routes = new Dictionary<string, int>(StringComparer.Ordinal);
     foreach (BillHead head in heads.Where(h => h.Count >= 1))
-    {
       wanted[head.Code] = wanted.GetValueOrDefault(head.Code) + head.Count;
-      routes.TryAdd(head.Code, head.Route);
-    }
+    var chosen = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (BillChoice choice in choices ?? [])
+      chosen.TryAdd(choice.Of, choice.Take);
     if (wanted.Count == 0)
       return [];
 
     Snapshot snapshot = Read(world);
     var nodes = new Dictionary<string, Node>(StringComparer.Ordinal);
     foreach (string head in wanted.Keys)
-      Visit(world, snapshot, routes, nodes, [], head);
+      Visit(world, snapshot, wanted.Keys, chosen, nodes, [], head);
     foreach ((string head, int count) in wanted)
-      nodes[head].Need += count;
+      nodes[head].Own = count;
 
     var lines = new List<BillLine>();
     var kept = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -86,6 +87,7 @@ public static class Bill
     while (queue.Count > 0)
     {
       Node node = nodes[queue.Dequeue()];
+      node.Need += Math.Max(0, node.Own - node.Standing);
       switch (node.Kind)
       {
         case NodeKind.Edge:
@@ -95,7 +97,15 @@ public static class Bill
           melts.Add(node);
           break;
         default:
-          Stock(stores, node.Kind, node.Code, node.Need, node.Text, node.For);
+          Stock(
+            stores,
+            node.Kind,
+            node.Code,
+            node.Need,
+            node.Text,
+            node.For,
+            node.AcceptsOrNull
+          );
           break;
       }
       foreach (string child in node.Children.Select(c => c.Key))
@@ -129,11 +139,10 @@ public static class Bill
     return [.. lines.OrderBy(l => l.Department)];
   }
 
-  /// <summary>The ways to make <paramref name="code"/> that <see cref="Expand(IWorldAccessor, IReadOnlyList{BillHead})"/>
-  /// may be told to take, by <see cref="BillHead.Route"/>: the edges the engine ranks as makers.
-  /// A recipe that undoes another and the frame recipe of a stage-built block are not among them;
-  /// a stage-built block or a machine's declared product has only its own edge. A maker that needs no
-  /// melt, neither for what it takes nor for its tools and station, comes before one that does.</summary>
+  /// <summary>The ways to make <paramref name="code"/> a <see cref="BillChoice"/> may name by their
+  /// <see cref="BillEdge.Way"/>. A recipe that undoes another and the frame recipe of a stage-built block are
+  /// not among them; a stage-built block or a machine's declared product has only its own edge. A maker that
+  /// needs no melt, for its inputs, tools or station, comes before one that does.</summary>
   /// <param name="world">The world whose recipes and registries are read.</param>
   /// <param name="code">A full collectible code.</param>
   /// <returns>The makers, the one a bill takes by default first; empty for a code no edge makes.</returns>
@@ -146,6 +155,39 @@ public static class Bill
     return snapshot.ByOutput.TryGetValue(code, out List<BillEdge>? edges)
       ? [.. edges.Take(snapshot.Makers[code])]
       : [];
+  }
+
+  /// <summary>The items a pattern of a bill may be answered with, by a <see cref="BillChoice"/> of the
+  /// code: one for all that are made alike.</summary>
+  /// <param name="world">The world whose recipes and registries are read.</param>
+  /// <param name="pattern">A pattern as <see cref="BillLine.Accepts"/> names it.</param>
+  /// <returns>Full codes, the one a bill takes by default first; empty for an exact code and for a pattern
+  /// nothing made passes.</returns>
+  public static IReadOnlyList<string> Items(
+    IWorldAccessor world,
+    string pattern
+  )
+  {
+    Snapshot snapshot = Read(world);
+    if (!IsPattern(pattern) || snapshot.ByOutput.ContainsKey(pattern))
+      return [];
+    var left = new List<string>(Made(snapshot, pattern));
+    var items = new List<string>();
+    while (left.Count > 0)
+    {
+      string item =
+        items.Count == 0
+          ? left.FirstOrDefault(snapshot.Early.Contains) ?? left[0]
+          : left[0];
+      items.Add(item);
+      HashSet<string> alike =
+      [
+        .. Alike(snapshot, snapshot.ByOutput[item][0], left)
+          .Select(e => e.Output),
+      ];
+      left.RemoveAll(alike.Contains);
+    }
+    return items;
   }
 
   /// <summary>Reads every edge of <paramref name="world"/> now, so the first expansion finds them
@@ -182,7 +224,8 @@ public static class Bill
     string code,
     double need,
     string text,
-    IEnumerable<BillFor>? links
+    IEnumerable<BillFor>? links,
+    IReadOnlyList<string>? accepts = null
   ) =>
     Stock(
       stores,
@@ -196,7 +239,8 @@ public static class Bill
       code,
       need,
       text,
-      links
+      links,
+      accepts
     );
 
   private static void Stock(
@@ -205,7 +249,8 @@ public static class Bill
     string code,
     double need,
     string text,
-    IEnumerable<BillFor>? links
+    IEnumerable<BillFor>? links,
+    IReadOnlyList<string>? accepts = null
   )
   {
     string key = $"{kind}|{code}";
@@ -221,7 +266,8 @@ public static class Bill
         code,
         need,
         text,
-        For: BillFor.Join(links)
+        For: BillFor.Join(links),
+        Accepts: accepts
       );
   }
 
@@ -245,7 +291,8 @@ public static class Bill
         edge.Describe?.Invoke(crafts),
         crafts * yield,
         crafts * edge.Seconds,
-        BillFor.Join(node.For)
+        BillFor.Join(node.For),
+        node.AcceptsOrNull
       )
     );
     if (crafts * yield > node.Need)
@@ -303,6 +350,12 @@ public static class Bill
       Node child = nodes[node.Children[i].Key];
       double added = crafts * node.Children[i].Quantity;
       child.Need += added;
+      if (
+        node.Own > 0
+        && edge.Department == BillDepartment.Erecting
+        && child.Edge?.Department == BillDepartment.Erecting
+      )
+        child.Standing += added;
       child.For.Add(
         new BillFor(edge.Department, BillLineKind.Work, edge.Output, added)
       );
@@ -314,7 +367,8 @@ public static class Bill
   private static string Visit(
     IWorldAccessor world,
     Snapshot snapshot,
-    Dictionary<string, int> routes,
+    ICollection<string> heads,
+    Dictionary<string, string> chosen,
     Dictionary<string, Node> nodes,
     HashSet<string> path,
     string code
@@ -335,7 +389,7 @@ public static class Bill
       node.Kind = NodeKind.Store;
       return code;
     }
-    BillEdge? edge = Pick(snapshot, routes, code);
+    BillEdge? edge = Pick(snapshot, chosen, code);
     if (
       edge is { Department: BillDepartment.Stores }
       && BillSources.MeltOf(code) is { } declared
@@ -368,10 +422,10 @@ public static class Bill
     {
       if (input.Quantity <= 0 || input.Use == BillUse.Kept)
         continue;
-      string child = Resolve(snapshot, input.Code);
+      string child = Resolve(snapshot, chosen, input.Code);
       if (
         snapshot.Groups.TryGetValue(child, out BillEdge? group)
-        && routes.ContainsKey(group.Output)
+        && (heads.Contains(group.Output) || chosen.ContainsKey(group.Output))
       )
         child = group.Output;
       if (path.Contains(child))
@@ -380,9 +434,11 @@ public static class Bill
         nodes.TryAdd(child, new Node(child[1..]) { Kind = NodeKind.NoRoute });
       }
       else
-        child = Visit(world, snapshot, routes, nodes, path, child);
+        child = Visit(world, snapshot, heads, chosen, nodes, path, child);
       node.Children.Add((child, input.Quantity));
       nodes[child].Parents++;
+      if (IsPattern(input.Code) && !nodes[child].Accepts.Contains(input.Code))
+        nodes[child].Accepts.Add(input.Code);
     }
     path.Remove(code);
     return code;
@@ -390,7 +446,7 @@ public static class Bill
 
   private static BillEdge? Pick(
     Snapshot snapshot,
-    Dictionary<string, int> routes,
+    Dictionary<string, string> chosen,
     string code
   )
   {
@@ -399,10 +455,12 @@ public static class Bill
     List<BillEdge>? edges = snapshot.ByOutput.GetValueOrDefault(code);
     if (edges == null)
       return null;
-    int route = routes.GetValueOrDefault(code);
-    return edges[
-      route >= 0 && route < snapshot.Makers.GetValueOrDefault(code) ? route : 0
-    ];
+    return chosen.TryGetValue(code, out string? way)
+      ? edges
+        .Take(snapshot.Makers.GetValueOrDefault(code))
+        .FirstOrDefault(e => e.Way == way)
+        ?? edges[0]
+      : edges[0];
   }
 
   private static bool IsVanilla(Snapshot snapshot, string code) =>
@@ -413,26 +471,40 @@ public static class Bill
     code.Contains('*') || code.Contains('{') || code.Contains("@(");
 
   /// <summary>What an input's code stands for in a bill: itself when it is exact or an edge makes the
-  /// pattern, else the first code passing it that is in <see cref="Snapshot.Early"/>, else the first
+  /// pattern, else the chosen code where it passes, else the first code passing it that is in <see cref="Snapshot.Early"/>, else the first
   /// made one; <c>*</c> before the pattern when none is made. Where the codes passing it are made alike
   /// of different <c>game:</c> items it is the group of them, a key of <see cref="Snapshot.Groups"/>.</summary>
-  private static string Resolve(Snapshot snapshot, string code)
+  private static string Resolve(
+    Snapshot snapshot,
+    Dictionary<string, string> chosen,
+    string code
+  )
   {
     if (!IsPattern(code))
       return code;
+    if (
+      chosen.TryGetValue(code, out string? item)
+      && !snapshot.ByOutput.ContainsKey(code)
+      && Made(snapshot, code) is var offered
+      && offered.Contains(item)
+    )
+      return Group(snapshot, item, offered);
     lock (Gate)
     {
       if (snapshot.Resolved.TryGetValue(code, out string? known))
         return known;
       if (snapshot.ByOutput.ContainsKey(code))
         return snapshot.Resolved[code] = code;
-      List<string> made = [.. MadeBy(snapshot, code)];
+      IReadOnlyList<string> made = Made(snapshot, code);
       if (made.Count == 0)
         return snapshot.Resolved[code] = "*" + code;
       string pick = made.FirstOrDefault(snapshot.Early.Contains) ?? made[0];
       return snapshot.Resolved[code] = Group(snapshot, pick, made);
     }
   }
+
+  private static IReadOnlyList<string> Made(Snapshot snapshot, string code) =>
+    snapshot.Made.GetOrAdd(code, c => [.. MadeBy(snapshot, c)]);
 
   private static IEnumerable<string> MadeBy(Snapshot snapshot, string code)
   {
@@ -447,10 +519,12 @@ public static class Bill
     );
   }
 
-  private static string Group(Snapshot snapshot, string pick, List<string> made)
-  {
-    BillEdge edge = snapshot.ByOutput[pick][0];
-    BillEdge[] alike =
+  // The edges that make one of the codes as the edge does, itself among them.
+  private static BillEdge[] Alike(
+    Snapshot snapshot,
+    BillEdge edge,
+    IEnumerable<string> made
+  ) =>
     [
       .. made.Select(c => snapshot.ByOutput[c][0])
         .Where(e =>
@@ -460,6 +534,15 @@ public static class Bill
           && Masonry.Alike(e.Inputs, edge.Inputs)
         ),
     ];
+
+  private static string Group(
+    Snapshot snapshot,
+    string pick,
+    IReadOnlyList<string> made
+  )
+  {
+    BillEdge edge = snapshot.ByOutput[pick][0];
+    BillEdge[] alike = Alike(snapshot, edge, made);
     IReadOnlyList<BillInput> inputs = Masonry.Merge([
       edge.Inputs,
       .. alike.Select(e => e.Inputs),
@@ -707,6 +790,10 @@ public static class Bill
         .Select(o => o.Key),
     ];
 
+    /// <summary>The made codes each pattern passes, in the order loaded.</summary>
+    public ConcurrentDictionary<string, IReadOnlyList<string>> Made { get; } =
+      new(StringComparer.Ordinal);
+
     public Dictionary<string, string> Resolved { get; } =
       new(StringComparer.Ordinal);
 
@@ -738,6 +825,15 @@ public static class Bill
     public IBillMelt? Melt;
     public string Text = "";
     public double Need;
+
+    /// <summary>How many the bill is asked for as a head.</summary>
+    public double Own;
+
+    /// <summary>How many of <see cref="Need"/> stand in the structures of other heads.</summary>
+    public double Standing;
+    public List<string> Accepts = [];
+    public IReadOnlyList<string>? AcceptsOrNull =>
+      Accepts.Count == 0 ? null : Accepts;
     public List<double> Pours = [];
     public List<BillFor> For = [];
     public int Parents;
