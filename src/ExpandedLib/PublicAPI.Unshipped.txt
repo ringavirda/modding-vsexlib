@@ -1130,3 +1130,16 @@ ExpandedLib.Catalogues.CraftSequenceRegistry.PlaceDefault(string? materialCode) 
 ExpandedLib.Catalogues.CraftSequenceRegistry.Places.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.CraftPlaceDefault!>!
 ExpandedLib.Catalogues.CraftSequenceSet.Places.get -> ExpandedLib.Catalogues.CraftPlaceDefault![]?
 ExpandedLib.Catalogues.CraftSequenceSet.Places.init -> void
+static ExpandedLib.Structures.StructureFillers.RefusingCells(Vintagestory.API.Common.IWorldAccessor! world, System.Collections.Generic.IEnumerable<ExpandedLib.Structures.FillerCell>! cells) -> System.Collections.Generic.List<Vintagestory.API.MathTools.BlockPos!>!
+ExpandedLib.Helpers.ExChunkMesh
+static ExpandedLib.Helpers.ExChunkMesh.OfItem(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Client.ITesselatorAPI! tesselator, Vintagestory.API.Common.Item! item) -> Vintagestory.API.Client.MeshData?
+static ExpandedLib.Helpers.ExChunkMesh.Textures(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Common.CollectibleObject! collectible, Vintagestory.API.Common.Shape? shape = null) -> Vintagestory.API.Client.ITexPositionSource!
+ExpandedLib.Structures.FillerFaces
+static ExpandedLib.Structures.FillerFaces.Solid(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face) -> bool
+ExpandedLib.Blocks.ExRightClickConstructable.StoreVariant(string! key, string! value) -> void
+ExpandedLib.Blocks.ExRightClickConstructable.StoredVariant(string! key) -> string?
+ExpandedLib.Definitions.ConstructionStages.PlacedKey(string! key) -> ExpandedLib.Definitions.ConstructionStages!
+ExpandedLib.Structures.IFillerReplaceTarget
+ExpandedLib.Structures.IFillerReplaceTarget.TakesReplacement(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! principalPos, Vintagestory.API.MathTools.BlockPos! cell, Vintagestory.API.Common.Block! block) -> bool
+static ExpandedLib.Structures.BlockStructureFiller.ReplaceableBy(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! cell, Vintagestory.API.Common.Block! block) -> bool
+override ExpandedLib.Networks.BlockNetworkNode.CanPlaceBlock(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref string! failureCode) -> bool
