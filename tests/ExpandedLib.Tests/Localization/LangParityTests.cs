@@ -60,4 +60,20 @@ public class LangParityTests {
   public void A_locale_with_the_same_keys_and_placeholders_passes() {
     Assert.Empty(PlantedParity("""{ "greeting": "Hallo {0:F0}" }"""));
   }
+
+  // Fails when worldconfig files are held against en.json (mutation: IsWorldConfig returns false).
+  [Fact]
+  public void A_worldconfig_file_is_held_against_the_english_worldconfig_file() {
+    using var files = new PlantedFiles();
+    files.Write("plantedparity/lang/en.json", """{ "greeting": "Hello" }""");
+    files.Write("plantedparity/lang/worldconfig-en.json", """{ "seams": "Seams" }""");
+    files.Write("plantedparity/lang/worldconfig-de.json", "{ }");
+
+    Assert.Equal(
+      [
+        "plantedparity/worldconfig-de.json: 1 missing, 0 extra vs en.\n  missing: seams\n",
+      ],
+      LangParity.Check(files.Path("plantedparity/lang"))
+    );
+  }
 }
