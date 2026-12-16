@@ -41,6 +41,7 @@ public abstract class BlockEntityMultiblockStructure
   private MultiblockFacings _facings = MultiblockFacings.None;
   private MultiblockCellRoles _roles = MultiblockCellRoles.None;
   private MultiblockConnectors _connectors = MultiblockConnectors.None;
+  private MultiblockFreeTurns _freeTurns = MultiblockFreeTurns.None;
 
   /// <summary>The layout's connector demands as last loaded, authored in the north frame;
   /// <see cref="MultiblockConnectors.None"/> before the structure loads.</summary>
@@ -136,6 +137,29 @@ public abstract class BlockEntityMultiblockStructure
     /// <summary>True when the wanted block stands but its <see cref="ExRightClickConstructable"/> has stages left
     /// to build; <see cref="OutwardFace"/> is then null. False by default.</summary>
     public bool Unfinished { get; init; }
+
+    /// <summary>The side letter (<c>n</c>, <c>e</c>, <c>s</c> or <c>w</c>) the wanted block must face when the cell
+    /// holds that block at another side; null otherwise.</summary>
+    public string? TurnedTo { get; init; }
+  }
+
+  /// <summary>The unsatisfied cells sorted by what the player must do about them.</summary>
+  internal sealed class MissingTally {
+    /// <summary>Cells to gather, by wanted code; fillers and air-satisfied cells are not listed.</summary>
+    public Dictionary<AssetLocation, int> ByCode { get; } = [];
+
+    /// <summary>Connector cells whose block does not open the way the layout says.</summary>
+    public List<MissingCell> Misfacing { get; } = [];
+
+    /// <summary>Cells holding the wanted block at another side.</summary>
+    public List<MissingCell> Turned { get; } = [];
+
+    /// <summary>Cells holding the wanted block with construction stages left.</summary>
+    public List<MissingCell> Unfinished { get; } = [];
+
+    /// <summary>The number of cells the player reads in the report.</summary>
+    public int Count =>
+      ByCode.Values.Sum() + Misfacing.Count + Turned.Count + Unfinished.Count;
   }
 
   /// <summary>Whether losing the structure also unregisters the production tick. True by default.</summary>
@@ -165,6 +189,7 @@ public abstract class BlockEntityMultiblockStructure
     _facings = MultiblockFacings.FromAttributes(Block.Attributes);
     _roles = MultiblockCellRoles.FromAttributes(Block.Attributes);
     _connectors = MultiblockConnectors.FromAttributes(Block.Attributes);
+    _freeTurns = MultiblockFreeTurns.FromAttributes(Block.Attributes);
     MarkNoSnowCells();
 
     if (Api is ICoreClientAPI capi && _highlightedStructure != null) {
@@ -333,28 +358,9 @@ public abstract class BlockEntityMultiblockStructure
     if (_structure == null)
       return;
 
-    // Tallies missing blocks by wanted code; a misfacing connector is tallied apart from a missing block.
-    var missingByCode = new Dictionary<AssetLocation, int>();
-    var misfacing = new List<MissingCell>();
-    var unfinished = new List<MissingCell>();
-    int incomplete = IncompleteBlockCount(cell => {
-      if (cell.Unfinished) {
-        unfinished.Add(cell);
-        return;
-      }
-      if (cell.OutwardFace != null) {
-        misfacing.Add(cell);
-        return;
-      }
-      // Air-satisfied or filler slots are not player-gathered.
-      if (IsAutoFilled(cell))
-        return;
-      missingByCode.TryGetValue(cell.Wanted, out int count);
-      missingByCode[cell.Wanted] = count + 1;
-    });
+    MissingTally tally = TallyMissing(out int incomplete);
     // The reported count is the list the player reads; fillers and air-satisfied cells are in `incomplete` only.
-    int missingCount =
-      missingByCode.Values.Sum() + misfacing.Count + unfinished.Count;
+    int missingCount = tally.Count;
     bool wasComplete = StructureComplete;
     StructureComplete = incomplete == 0;
 
@@ -373,12 +379,7 @@ public abstract class BlockEntityMultiblockStructure
 
     if (Api is ICoreClientAPI clientApi) {
       if (incomplete > 0) {
-        ShowMissingBlocksReport(
-          clientApi,
-          missingByCode,
-          misfacing,
-          unfinished
-        );
+        ShowMissingBlocksReport(clientApi, tally);
         _highlightedStructure = _structure;
         clientApi.TriggerIngameError(
           this,
@@ -394,6 +395,34 @@ public abstract class BlockEntityMultiblockStructure
     }
   }
 
+  /// <summary>Sorts every unsatisfied cell: a connector turned out of its mark, a wanted block at another side, a
+  /// block with stages left, else a block to gather.</summary>
+  /// <param name="incomplete">The count <see cref="IncompleteBlockCount"/> returns, fillers and air-satisfied cells
+  /// included.</param>
+  internal MissingTally TallyMissing(out int incomplete) {
+    var tally = new MissingTally();
+    incomplete = IncompleteBlockCount(cell => {
+      if (cell.Unfinished) {
+        tally.Unfinished.Add(cell);
+        return;
+      }
+      if (cell.OutwardFace != null) {
+        tally.Misfacing.Add(cell);
+        return;
+      }
+      if (cell.TurnedTo != null) {
+        tally.Turned.Add(cell);
+        return;
+      }
+      // Air-satisfied or filler slots are not player-gathered.
+      if (IsAutoFilled(cell))
+        return;
+      tally.ByCode.TryGetValue(cell.Wanted, out int count);
+      tally.ByCode[cell.Wanted] = count + 1;
+    });
+    return tally;
+  }
+
   /// <summary>Number of structure cells not yet satisfied: a wrong or missing block, a misfaced connector, or a
   /// right block whose <see cref="ExRightClickConstructable"/> is not complete (reported once, with
   /// <see cref="MissingCell.Unfinished"/> set; the anchor's own cell included).</summary>
@@ -407,12 +436,36 @@ public abstract class BlockEntityMultiblockStructure
 
     List<BlockOffsetAndNumber> authored = _structure.Offsets;
     int missing = 0;
+    Dictionary<int, BlockPos> turnedAt = FreeTurnsHeld(
+      authored,
+      out HashSet<int> grouped
+    );
 
     // Indexed: the connector demand is authored in the north frame at the same index InitForUse rotated it from.
     for (int i = 0; i < transformed.Count; i++) {
       BlockOffsetAndNumber offset = transformed[i];
       if (WantedCodeAt(offset) is not AssetLocation wanted)
         continue;
+
+      if (grouped.Contains(i)) {
+        if (
+          turnedAt.TryGetValue(i, out BlockPos? held)
+          && UnfinishedPart(held) != null
+        ) {
+          missing++;
+          onMissing?.Invoke(
+            new MissingCell(
+              Api.World.BlockAccessor.GetBlockRaw(held.X, held.Y, held.Z),
+              wanted,
+              held,
+              null
+            ) {
+              Unfinished = true,
+            }
+          );
+        }
+        continue;
+      }
 
       var at = new BlockPos(
         Pos.X + offset.X,
@@ -424,7 +477,11 @@ public abstract class BlockEntityMultiblockStructure
 
       if (!WildcardUtil.Match(wanted, actual.Code)) {
         missing++;
-        onMissing?.Invoke(new MissingCell(actual, wanted, at, null));
+        onMissing?.Invoke(
+          new MissingCell(actual, wanted, at, null) {
+            TurnedTo = TurnedSide(authored, i, actual),
+          }
+        );
         continue;
       }
 
@@ -445,6 +502,98 @@ public abstract class BlockEntityMultiblockStructure
       }
     }
     return missing;
+  }
+
+  /// <summary>The side letter the wanted block of authored cell <paramref name="i"/> must face when
+  /// <paramref name="actual"/> is that block at another side, else null.</summary>
+  private string? TurnedSide(
+    List<BlockOffsetAndNumber> authored,
+    int i,
+    Block actual
+  ) {
+    if (
+      i >= authored.Count
+      || actual.Id == 0
+      || _codeByNumber == null
+      || !_codeByNumber.TryGetValue(authored[i].W, out AssetLocation? code)
+      || !_facings.IsTurned(code, _structureInitAngle, actual.Code)
+    )
+      return null;
+    return _facings.SideOf(code, _structureInitAngle);
+  }
+
+  /// <summary>Resolves each free-turn part: the world cell holding it at one of its four turns, keyed by the
+  /// index of its authored cell, and every index of the four cells it may stand on.</summary>
+  /// <param name="grouped">Indices the check skips: a part found at a turn clears all four of its cells, and
+  /// one not found clears none, so its authored cell reads missing.</param>
+  private Dictionary<int, BlockPos> FreeTurnsHeld(
+    List<BlockOffsetAndNumber> authored,
+    out HashSet<int> grouped
+  ) {
+    var held = new Dictionary<int, BlockPos>();
+    grouped = [];
+    if (_freeTurns.IsEmpty)
+      return held;
+
+    _codeByNumber ??= BuildCodeByNumber(_structure!);
+    var indexOf = new Dictionary<(int, int, int), int>();
+    for (int i = 0; i < authored.Count; i++)
+      indexOf[(authored[i].X, authored[i].Y, authored[i].Z)] = i;
+
+    foreach (MultiblockFreeTurns.Turn turn in _freeTurns.Turns) {
+      (int x, int y, int z) = turn.Cell;
+      if (
+        !indexOf.TryGetValue(turn.Cell, out int principal)
+        || !_codeByNumber.TryGetValue(authored[principal].W, out var code)
+      )
+        continue;
+
+      var group = new List<int>(4);
+      for (int quarter = 0; quarter < 4; quarter++) {
+        Vec3i around = ExOrientation.RotateOffset(
+          x - turn.About.X,
+          0,
+          z - turn.About.Z,
+          quarter * 90
+        );
+        (int, int, int) cell = (
+          turn.About.X + around.X,
+          y,
+          turn.About.Z + around.Z
+        );
+        if (indexOf.TryGetValue(cell, out int index))
+          group.Add(index);
+
+        Vec3i placed = ExOrientation.RotateOffset(
+          cell.Item1,
+          y,
+          cell.Item3,
+          _structureInitAngle
+        );
+        var at = new BlockPos(
+          Pos.X + placed.X,
+          Pos.InternalY + placed.Y,
+          Pos.Z + placed.Z,
+          Pos.dimension
+        );
+        AssetLocation turned = _facings.Rotate(
+          code,
+          _structureInitAngle + quarter * 90
+        );
+        if (
+          !held.ContainsKey(principal)
+          && WildcardUtil.Match(
+            turned,
+            Api.World.BlockAccessor.GetBlockRaw(at.X, at.Y, at.Z).Code
+          )
+        )
+          held[principal] = at;
+      }
+
+      if (held.ContainsKey(principal))
+        grouped.UnionWith(group);
+    }
+    return held;
   }
 
   /// <summary>The construction behaviour at <paramref name="at"/> when it has stages left to build, else null.</summary>
@@ -610,15 +759,12 @@ public abstract class BlockEntityMultiblockStructure
   /// <summary>Shows the player a chat breakdown of every block still missing and how many of each.</summary>
   private void ShowMissingBlocksReport(
     ICoreClientAPI clientApi,
-    Dictionary<AssetLocation, int> missingByCode,
-    IReadOnlyList<MissingCell> misfacing,
-    IReadOnlyList<MissingCell> unfinished
+    MissingTally tally
   ) {
-    if (
-      missingByCode.Count == 0
-      && misfacing.Count == 0
-      && unfinished.Count == 0
-    )
+    Dictionary<AssetLocation, int> missingByCode = tally.ByCode;
+    IReadOnlyList<MissingCell> misfacing = tally.Misfacing;
+    IReadOnlyList<MissingCell> unfinished = tally.Unfinished;
+    if (tally.Count == 0)
       return;
 
     // Strings come from exlib's own domain via the generated ExlibLang accessors.
@@ -627,7 +773,8 @@ public abstract class BlockEntityMultiblockStructure
       Lang.Get(
         missingByCode.Count > 0 || unfinished.Count > 0
           ? ExlibLang.StructureMissingHeader
-          : ExlibLang.StructureMisfacingHeader
+        : tally.Turned.Count > 0 ? ExlibLang.StructureTurnedHeader
+        : ExlibLang.StructureMisfacingHeader
       )
     );
 
@@ -670,6 +817,19 @@ public abstract class BlockEntityMultiblockStructure
           ResolveBlockName(cell.Wanted),
           $"{cell.At.X}, {cell.At.Y}, {cell.At.Z}",
           FaceName(cell.OutwardFace)
+        )
+      );
+    }
+
+    // One line per turned cell, naming the side it must face.
+    foreach (MissingCell cell in tally.Turned) {
+      sb.Append('\n');
+      sb.Append(
+        Lang.Get(
+          ExlibLang.StructureTurnedLine,
+          ResolveBlockName(cell.Wanted),
+          $"{cell.At.X}, {cell.At.Y}, {cell.At.Z}",
+          FaceName(cell.TurnedTo)
         )
       );
     }
