@@ -51,7 +51,9 @@ internal sealed class ConstructionBillSource : IBillSource
         continue;
       string code = block.Code.ToString();
       var inputs = new List<BillInput>();
-      if (frames.TryGetValue(code, out List<GridRecipe>? frame))
+      if (
+        FrameOf(frames, block, code) is { } frame
+      )
         inputs.AddRange(Frame(frame));
       foreach (ExConstructionStage stage in stages ?? [])
       {
@@ -83,6 +85,19 @@ internal sealed class ConstructionBillSource : IBillSource
     foreach (BillEdge edge in masonry.Edges)
       yield return edge;
   }
+
+  // A recipe crafts the north variant; the block turned any way is made by it.
+  private static List<GridRecipe>? FrameOf(
+    Dictionary<string, List<GridRecipe>> frames,
+    Block block,
+    string code
+  ) =>
+    frames.GetValueOrDefault(code)
+    ?? (
+      block.Variant?["side"] != null
+        ? frames.GetValueOrDefault(block.CodeWithVariant("side", "n").ToString())
+        : null
+    );
 
   // The first recipe's inputs, each taking what any recipe of the same quantities has in its place.
   private static IReadOnlyList<BillInput> Frame(List<GridRecipe> recipes)

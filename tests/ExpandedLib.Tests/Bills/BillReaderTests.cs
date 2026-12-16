@@ -306,6 +306,37 @@ public class BillReaderTests : IDisposable
     Assert.Equal(1, One(bill, BillLineKind.Kept, "hammer").Count);
   }
 
+  // Fails when a stage-built block turned east leaves its frame off because the recipe crafts the north one: iron reads 2 + 4.
+  [Theory]
+  [InlineData("n")]
+  [InlineData("e")]
+  public void A_turned_stage_built_block_takes_the_frame_of_the_north_recipe(
+    string side
+  )
+  {
+    Item iron = Item(Iron);
+    Block north = Built(
+      "t:press-n",
+      new JObject { ["stages"] = new JArray(Stage((Iron, 4))) },
+      null,
+      ("side", "n")
+    );
+    Built(
+      "t:press-e",
+      new JObject { ["stages"] = new JArray(Stage((Iron, 4))) },
+      null,
+      ("side", "e")
+    );
+    _world.World.GridRecipes.Add(
+      Recipe(north, 1, "t:press-n", null, Ingredient(iron, 2))
+    );
+
+    Assert.Equal(
+      6,
+      One(Bill($"t:press-{side}", 1), BillLineKind.Store, Iron).Count
+    );
+  }
+
   // Fails when a frame made alike of either of two bricks asks for the one of its first recipe.
   [Fact]
   public void A_frame_made_alike_of_several_bricks_takes_any_of_them()
