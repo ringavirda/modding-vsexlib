@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -10,7 +11,8 @@ namespace ExpandedLib.Catalogues;
 /// <summary>
 /// The stage bills of every block with <c>ExRightClickConstructable</c>: one edge per named material, summed
 /// over the stages, to the block, printed as <c>building the &lt;structure&gt;</c> on the material's side.
-/// A wildcard or stored-placeholder requirement is left out.
+/// A requirement any one of several named materials pays gives an edge to each. A wildcard or stored-placeholder
+/// requirement is left out.
 /// </summary>
 /// <remarks>An item of another domain than the block's has no action line.</remarks>
 public sealed class ConstructionTextSource : IProcessTextSource {
@@ -35,14 +37,13 @@ public sealed class ConstructionTextSource : IProcessTextSource {
     var bill = new List<(string Code, int Count)>();
     foreach (ExConstructionStage stage in stages)
       foreach (ExConstructionIngredient need in stage.RequireStacks ?? []) {
-        string? code = need.Code?.ToString();
-        if (code == null || code.Contains('*') || code.Contains('{'))
-          continue;
-        int at = bill.FindIndex(b => b.Code == code);
-        if (at < 0)
-          bill.Add((code, need.Quantity));
-        else
-          bill[at] = (code, bill[at].Count + need.Quantity);
+        foreach (string code in Named(need.Code?.ToString())) {
+          int at = bill.FindIndex(b => b.Code == code);
+          if (at < 0)
+            bill.Add((code, need.Quantity));
+          else
+            bill[at] = (code, bill[at].Count + need.Quantity);
+        }
       }
     string domain = block.Code.Domain;
     foreach ((string code, int count) in bill)
@@ -62,5 +63,15 @@ public sealed class ConstructionTextSource : IProcessTextSource {
           : null,
         FullName: true
       );
+  }
+
+  // The exact codes a requirement names: its own, or each alternative of an any-of one; none when any part of it is
+  // a pattern.
+  private static IEnumerable<string> Named(string? code) {
+    if (code == null || code.Contains('*') || code.Contains('{'))
+      return [];
+    return code.StartsWith("@(") && code.EndsWith(')')
+      ? code[2..^1].Split('|').Select(Regex.Unescape)
+      : [code];
   }
 }
