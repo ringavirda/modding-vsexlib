@@ -1261,3 +1261,32 @@ ExpandedLib.Industry.Machining.MachineProgressReader.MachineProgressReader(Expan
 ExpandedLib.Industry.Machining.MachineProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
 static ExpandedLib.Industry.MechanicalPower.MpRun.SaveRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host, float ownInertia) -> bool
 static ExpandedLib.Industry.MechanicalPower.MpRun.TryRestoreRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host) -> bool
+ExpandedLib.Industry.Molten.IMoltenCell.Pushed.get -> bool
+ExpandedLib.Industry.Molten.IMoltenCell.HoldsBack(Vintagestory.API.MathTools.BlockFacing! side, int neighbourAmount) -> bool
+static ExpandedLib.Industry.Molten.MoltenMetal.Displaces(string! pusher, string! pushed) -> bool
+static ExpandedLib.Industry.Molten.MoltenMetal.IsSlag(string! metalType) -> bool
+ExpandedLib.Industry.Molten.MoltenBath
+ExpandedLib.Industry.Molten.MoltenBath.Add(string! code, int units, float temperature, int capacity, out int taken) -> ExpandedLib.Industry.Molten.MoltenBath
+ExpandedLib.Industry.Molten.MoltenBath.Draw(int units, out string! code, out int taken) -> ExpandedLib.Industry.Molten.MoltenBath
+ExpandedLib.Industry.Molten.MoltenBath.Held.get -> int
+ExpandedLib.Industry.Molten.MoltenBath.IsEmpty.get -> bool
+ExpandedLib.Industry.Molten.MoltenBath.Metal.get -> string!
+ExpandedLib.Industry.Molten.MoltenBath.Metal.init -> void
+ExpandedLib.Industry.Molten.MoltenBath.MoltenBath() -> void
+ExpandedLib.Industry.Molten.MoltenBath.MoltenBath(string! Metal, int Units, int Slag, float Temperature) -> void
+ExpandedLib.Industry.Molten.MoltenBath.Slag.get -> int
+ExpandedLib.Industry.Molten.MoltenBath.Slag.init -> void
+ExpandedLib.Industry.Molten.MoltenBath.Temperature.get -> float
+ExpandedLib.Industry.Molten.MoltenBath.Temperature.init -> void
+ExpandedLib.Industry.Molten.MoltenBath.Top.get -> string!
+ExpandedLib.Industry.Molten.MoltenBath.Units.get -> int
+ExpandedLib.Industry.Molten.MoltenBath.Units.init -> void
+static ExpandedLib.Industry.Molten.MoltenBath.Empty.get -> ExpandedLib.Industry.Molten.MoltenBath
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetRecoveryDrops(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetSpillRecoveryDrops(Vintagestory.API.Common.IWorldAccessor! world, float share) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.HeldAmount.get -> int
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.RunIn(int amount, string! metalType, float temperature, Vintagestory.API.Common.IWorldAccessor! world) -> int
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SlagAmount.get -> int
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SoundAmount.get -> int
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SurfaceMetal.get -> string!
+ExpandedLib.Industry.Molten.IChiselableMolten.ChiselOutAll() -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!

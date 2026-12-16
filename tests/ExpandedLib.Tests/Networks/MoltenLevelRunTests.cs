@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using ExpandedLib.Industry.Casting;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -14,7 +15,10 @@ namespace ExpandedLib.Tests;
 /// Covers a level run on <see cref="MoltenNetwork"/>: it hands a pour onward leaving a 10 unit skin,
 /// a run with fall drains clean, and cells at one distance level by half. Runs lie along +X.
 /// </summary>
+[Collection("MetalRegistry")] // MoltenMetal.SlagCode reads the process-wide registry
 public class MoltenLevelRunTests {
+  public MoltenLevelRunTests() => MetalRegistry.Clear();
+
   #region Fixtures
 
   private const string Iron = "game:ingot-iron";
@@ -66,6 +70,66 @@ public class MoltenLevelRunTests {
   /// <summary>Takes up to 50 units from the last cell, as a flask's gate does.</summary>
   private static int Pull(Cell[] cells) =>
     cells[^1].DrainMetal(Math.Min(50, cells[^1].CellAmount));
+
+  #endregion
+
+  #region Held back
+
+  // Fails when the skip is dropped: the farther cell levels 10 back into the emptied one.
+  [Fact]
+  public void A_cell_holding_back_toward_a_fuller_farther_neighbour_stays_empty() {
+    var (w, cells) = Run(new int[3]);
+    cells[1].HeldSide = BlockFacing.EAST;
+    cells[1].HeldLimit = 20;
+    cells[2].PushMetalRaw(20, Iron, 1500f, null!);
+    for (int t = 0; t < 10; t++) {
+      w.Tick();
+      Assert.Equal(0, cells[1].CellAmount);
+      Assert.Equal(20, cells[2].CellAmount);
+    }
+  }
+
+  // Fails when only the end that drives the edge is asked: the swept cell is the farther one here
+  // and the nearer cell hands it metal.
+  [Fact]
+  public void A_cell_holding_back_toward_a_nearer_neighbour_stays_empty() {
+    var (w, cells) = Run(new int[3]);
+    cells[2].HeldSide = BlockFacing.WEST;
+    cells[2].HeldLimit = 20;
+    cells[1].PushMetalRaw(20, Iron, 1500f, null!);
+    for (int t = 0; t < 10; t++) {
+      w.Tick();
+      Assert.Equal(0, cells[2].CellAmount);
+    }
+    Assert.Equal(20, cells[1].CellAmount + cells[0].CellAmount);
+  }
+
+  // Fails when the skip covers every side of the cell: the held cell takes nothing from the start.
+  [Fact]
+  public void A_cell_holding_back_still_takes_metal_from_its_other_sides() {
+    var (w, cells) = Run(new int[3]);
+    cells[1].HeldSide = BlockFacing.EAST;
+    cells[1].HeldLimit = 100;
+    for (int t = 0; t < 3; t++) {
+      cells[0].PushMetalRaw(50, Iron, 1500f, null!);
+      w.Tick();
+    }
+    Assert.True(cells[1].CellAmount > 0);
+    Assert.Equal(0, cells[2].CellAmount);
+  }
+
+  // Fails when the push reads the skip: the pushed cell keeps its iron.
+  [Fact]
+  public void Slag_pushing_iron_on_is_not_stopped_by_a_cell_holding_back() {
+    var (w, cells) = Run(new int[3]);
+    cells[1].HeldSide = BlockFacing.EAST;
+    cells[1].HeldLimit = 100;
+    cells[0].PushMetalRaw(50, "game:ingot-slag", 1500f, null!);
+    cells[1].PushMetalRaw(20, Iron, 1500f, null!);
+    w.Tick();
+    Assert.Equal(20, cells[2].CellAmount);
+    Assert.Equal(Iron, cells[2].CellMetalType);
+  }
 
   #endregion
 
@@ -405,6 +469,13 @@ public class MoltenLevelRunTests {
     public MoltenFlowRules? FlowRules { get; init; }
 
     public bool IsOpenMold { get; init; }
+
+    public BlockFacing? HeldSide { get; set; }
+
+    public int HeldLimit { get; set; }
+
+    public bool HoldsBack(BlockFacing side, int neighbourAmount) =>
+      side == HeldSide && neighbourAmount <= HeldLimit;
 
     public void EnsureMetalStack(IWorldAccessor world) { }
 
