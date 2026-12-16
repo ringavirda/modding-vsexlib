@@ -31,7 +31,8 @@ public static class ProcessTextExport {
     string[] codes =
     [
       .. text
-        .Edges.SelectMany(e => new[] { e.Input, e.Output })
+        .Edges.Where(e => e.Process.Length > 0)
+        .SelectMany(e => new[] { e.Input, e.Output })
         .Where(c =>
           c.StartsWith(domain + ":", StringComparison.OrdinalIgnoreCase)
         )

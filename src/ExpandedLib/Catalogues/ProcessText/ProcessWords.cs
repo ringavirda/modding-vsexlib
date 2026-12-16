@@ -7,10 +7,12 @@ namespace ExpandedLib.Catalogues;
 /// <param name="Say">Translates a full lang key with its arguments.</param>
 /// <param name="ItemName">The display name of the collectible with the given full code; the code itself when none is loaded.</param>
 /// <param name="StackName">The display name of a stack.</param>
+/// <param name="SayIf">Translates a full lang key with its arguments, or null when the key is not translated; null for a set of words that cannot tell.</param>
 public sealed record ProcessWords(
   System.Func<string, object[], string> Say,
   System.Func<string, string> ItemName,
-  System.Func<ItemStack, string> StackName
+  System.Func<ItemStack, string> StackName,
+  System.Func<string, object[], string?>? SayIf = null
 ) {
   /// <summary>The words of <paramref name="world"/>: the game's language and the collectibles it loaded.</summary>
   public static ProcessWords Of(IWorldAccessor world) =>
@@ -23,6 +25,7 @@ public sealed record ProcessWords(
           ?? world.GetBlock(location);
         return found == null ? code : new ItemStack(found).GetName();
       },
-      stack => stack.GetName()
+      stack => stack.GetName(),
+      (key, args) => Lang.GetIfExists(key, args)
     );
 }
