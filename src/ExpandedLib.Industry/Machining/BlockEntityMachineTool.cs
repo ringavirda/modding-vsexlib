@@ -874,7 +874,13 @@ public abstract class BlockEntityMachineTool
     if (mount is null || anchor is null)
       return [];
     return
-      MachinePieceBox.Of(code, anchor, mount.Box, () => PieceShape(piece))
+      MachinePieceBox.Of(
+        code,
+        anchor,
+        mount.Rotation,
+        mount.Box,
+        () => PieceShape(piece)
+      )
         is { } box
       ? [box]
       : [];
@@ -956,6 +962,9 @@ public abstract class BlockEntityMachineTool
     return false;
   }
 
+  /// <summary>The lang key of the info line for a finished piece, which takes the piece's name as <c>{0}</c>.</summary>
+  protected virtual string DoneInfoKey => "exlib:machine-tool-info-done";
+
   /// <summary>The block-info line for the mounted piece: the step and its percent, or its stroke count on a stroke job, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
   /// A machine not cutting is judged against the drive of the last cut tick: a still or missing drive reads as no drive.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
@@ -986,7 +995,7 @@ public abstract class BlockEntityMachineTool
     if (job is null || step is null)
       return (
         MadeHere(kind, held)
-          ? "exlib:machine-tool-info-done"
+          ? DoneInfoKey
           : "exlib:machine-tool-info-nojob",
         [held.GetName()]
       );
