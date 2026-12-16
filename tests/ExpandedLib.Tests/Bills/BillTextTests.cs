@@ -176,6 +176,7 @@ public class BillTextTests : IDisposable
       l => l.Line?.Kind == BillLineKind.Any
     );
     Assert.Equal(5, any.Line!.Count);
+    Assert.Equal(5, Assert.Single(any.Line.For!).Count);
   }
 
   private sealed class Named(string name) : Item

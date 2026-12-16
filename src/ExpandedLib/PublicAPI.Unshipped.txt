@@ -1266,7 +1266,9 @@ ExpandedLib.Bills.BillLine.Pieces.get -> double
 ExpandedLib.Bills.BillLine.Pieces.init -> void
 ExpandedLib.Bills.BillLine.Seconds.get -> double
 ExpandedLib.Bills.BillLine.Seconds.init -> void
-ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0) -> void
+ExpandedLib.Bills.BillLine.For.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>?
+ExpandedLib.Bills.BillLine.For.init -> void
+ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>? For = null) -> void
 ExpandedLib.Bills.Bill
 ExpandedLib.Bills.BillSources
 static ExpandedLib.Bills.BillSources.Register(string! key, ExpandedLib.Bills.IBillSource! source) -> void
@@ -1521,5 +1523,16 @@ ExpandedLib.Bills.BillWay.Material.init -> void
 ExpandedLib.Bills.BillWay.Text.get -> string!
 ExpandedLib.Bills.BillWay.BillWay(int Route, string! Place, string! Material) -> void
 static ExpandedLib.Bills.BillText.Ways(Vintagestory.API.Common.IWorldAccessor! world, string! code) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillWay!>!
+static ExpandedLib.Bills.BillText.Called(Vintagestory.API.Common.IWorldAccessor! world, string! code) -> string!
+ExpandedLib.Bills.BillFor
+ExpandedLib.Bills.BillFor.Department.get -> ExpandedLib.Bills.BillDepartment
+ExpandedLib.Bills.BillFor.Department.init -> void
+ExpandedLib.Bills.BillFor.Kind.get -> ExpandedLib.Bills.BillLineKind
+ExpandedLib.Bills.BillFor.Kind.init -> void
+ExpandedLib.Bills.BillFor.Code.get -> string!
+ExpandedLib.Bills.BillFor.Code.init -> void
+ExpandedLib.Bills.BillFor.Count.get -> double
+ExpandedLib.Bills.BillFor.Count.init -> void
+ExpandedLib.Bills.BillFor.BillFor(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count) -> void
 static ExpandedLib.Bills.BillSources.RegisterName(string! code, string! langKey) -> void
 static ExpandedLib.Machines.RecipeDiagram.IsKept(Vintagestory.API.Common.CraftingRecipeIngredient! ingredient) -> bool

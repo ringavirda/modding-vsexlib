@@ -100,6 +100,7 @@ public static class BillText
         {
           Code = Narrower(world, merged[at], line)!,
           Count = merged[at].Count + line.Count,
+          For = BillFor.Join(merged[at].For, line.For),
         };
     }
     return merged;
@@ -428,7 +429,12 @@ public static class BillText
       && made.Attributes?["handbook"]["exclude"].AsBool(false) != true
     );
 
-  private static string Called(IWorldAccessor world, string code) =>
+  /// <summary>The name a bill line of <paramref name="code"/> is called by, a pattern's by what its
+  /// kinds share.</summary>
+  /// <param name="world">The world whose collectibles and lang are read.</param>
+  /// <param name="code">A collectible code or a pattern.</param>
+  /// <returns>The name; the code itself for one that matches no collectible.</returns>
+  public static string Called(IWorldAccessor world, string code) =>
     BillSources.NameOf(code) is { } key ? Lang.Get(key) : AnyName(world, code);
 
   // Grades are codes alike but for a number (tier1, tier2): the name they share reads as one of them.

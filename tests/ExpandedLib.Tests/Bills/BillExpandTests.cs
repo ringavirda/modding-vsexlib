@@ -324,6 +324,88 @@ public class BillExpandTests : IDisposable
     );
   }
 
+  // Fails when Craft records no link for a child: the bolt reads no parents, or only the last one.
+  [Fact]
+  public void A_line_knows_the_lines_it_is_for_with_what_each_adds()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:p1", 1), Take("t:p2", 1)]),
+      Edge("t:p1", 1, [Take("t:bolt", 3)]),
+      Edge("t:p2", 1, [Take("t:bolt", 5)]),
+      Edge("t:bolt", 4, [Take("game:ingot-iron", 1)])
+    );
+
+    BillLine bolt = Assert.Single(bill, l => l.Code == "t:bolt");
+    Assert.Equal(
+      [("t:p1", 3d), ("t:p2", 5d)],
+      bolt.For!.Select(f => (f.Code, f.Count)).Order()
+    );
+    Assert.All(
+      bolt.For!,
+      f =>
+        Assert.Equal(
+          (BillDepartment.Bench, BillLineKind.Work),
+          (f.Department, f.Kind)
+        )
+    );
+    BillLine iron = Assert.Single(bill, l => l.Code == "game:ingot-iron");
+    Assert.Equal([("t:bolt", 2d)], iron.For!.Select(f => (f.Code, f.Count)));
+    Assert.Null(Assert.Single(bill, l => l.Code == "t:head").For);
+  }
+
+  // Fails when a kept input is linked to the first craft that uses it alone.
+  [Fact]
+  public void A_kept_line_is_for_every_line_that_uses_it()
+  {
+    BillInput tool = new("t:tool", 1, BillUse.Kept);
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:a", 1), Take("t:b", 2)]),
+      Edge("t:a", 1, [Take("game:ingot-iron", 1), tool]),
+      Edge("t:b", 1, [Take("game:ingot-iron", 1), tool])
+    );
+
+    BillLine kept = Assert.Single(bill, l => l.Kind == BillLineKind.Kept);
+    Assert.Equal(
+      [("t:a", 1d), ("t:b", 2d)],
+      kept.For!.Select(f => (f.Code, f.Count)).Order()
+    );
+  }
+
+  // Fails when the melt's lines and the leaves it takes carry no links: the pour reads for nothing.
+  [Fact]
+  public void A_melt_is_for_the_lines_that_pour_it_and_its_leaves_for_the_melt()
+  {
+    BillSources.RegisterMelt("t:molten", new FakeMelt());
+
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:c1", 1), Take("t:c2", 1)]),
+      Edge("t:c1", 1, [Take("t:molten", 100)], BillDepartment.Foundry),
+      Edge("t:c2", 1, [Take("t:molten", 150)], BillDepartment.Foundry)
+    );
+
+    BillLine cupola = Assert.Single(
+      bill,
+      l => l.Department == BillDepartment.Cupola
+    );
+    Assert.Equal(
+      [("t:c1", 100d), ("t:c2", 150d)],
+      cupola.For!.Select(f => (f.Code, f.Count)).Order()
+    );
+    BillFor coke = Assert.Single(
+      Assert.Single(bill, l => l.Code == "game:coke").For!
+    );
+    Assert.Equal(
+      (BillDepartment.Cupola, BillLineKind.Work, "t:molten", 3d),
+      (coke.Department, coke.Kind, coke.Code, coke.Count)
+    );
+  }
+
   [Fact]
   public void A_game_code_is_a_store_leaf()
   {

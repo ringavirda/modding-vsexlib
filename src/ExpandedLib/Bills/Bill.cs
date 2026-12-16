@@ -75,7 +75,7 @@ public static class Bill
       nodes[head].Need += count;
 
     var lines = new List<BillLine>();
-    var kept = new HashSet<string>(StringComparer.Ordinal);
+    var kept = new Dictionary<string, int>(StringComparer.Ordinal);
     var melts = new List<Node>();
     var stores = new Dictionary<string, BillLine>(StringComparer.Ordinal);
     var queue = new Queue<string>();
@@ -95,7 +95,7 @@ public static class Bill
           melts.Add(node);
           break;
         default:
-          Stock(stores, node.Kind, node.Code, node.Need, node.Text);
+          Stock(stores, node.Kind, node.Code, node.Need, node.Text, node.For);
           break;
       }
       foreach (string child in node.Children.Select(c => c.Key))
@@ -111,9 +111,19 @@ public static class Bill
         melt.Need,
         melt.Pours
       );
-      lines.AddRange(result.Lines);
+      IReadOnlyList<BillFor>? parents = BillFor.Join(melt.For);
+      lines.AddRange(
+        result.Lines.Select(l => l.For == null ? l with { For = parents } : l)
+      );
       foreach (BillInput input in result.Stores)
-        Stock(stores, BillLineKind.Store, input.Code, input.Quantity, "");
+        Stock(
+          stores,
+          BillLineKind.Store,
+          input.Code,
+          input.Quantity,
+          "",
+          Taker(result.Lines, input)
+        );
     }
     lines.AddRange(stores.Values);
     return [.. lines.OrderBy(l => l.Department)];
@@ -156,12 +166,23 @@ public static class Bill
   internal static IReadOnlyList<BillEdge> Edges(IWorldAccessor world) =>
     [.. Read(world).ByOutput.Values.SelectMany(e => e)];
 
+  private static IEnumerable<BillFor>? Taker(
+    IReadOnlyList<BillLine> lines,
+    BillInput input
+  ) =>
+    lines
+      .Where(l => l.Kind == BillLineKind.Work)
+      .OrderBy(l => l.Code == input.Code ? 0 : 1)
+      .Select(l => new BillFor(l.Department, l.Kind, l.Code, input.Quantity))
+      .Take(1);
+
   private static void Stock(
     Dictionary<string, BillLine> stores,
     NodeKind kind,
     string code,
     double need,
-    string text
+    string text,
+    IEnumerable<BillFor>? links
   ) =>
     Stock(
       stores,
@@ -174,7 +195,8 @@ public static class Bill
       },
       code,
       need,
-      text
+      text,
+      links
     );
 
   private static void Stock(
@@ -182,7 +204,8 @@ public static class Bill
     BillLineKind kind,
     string code,
     double need,
-    string text
+    string text,
+    IEnumerable<BillFor>? links
   )
   {
     string key = $"{kind}|{code}";
@@ -190,15 +213,23 @@ public static class Bill
       ? known with
       {
         Count = known.Count + need,
+        For = BillFor.Join(known.For, links),
       }
-      : new BillLine(BillDepartment.Stores, kind, code, need, text);
+      : new BillLine(
+        BillDepartment.Stores,
+        kind,
+        code,
+        need,
+        text,
+        For: BillFor.Join(links)
+      );
   }
 
   private static void Craft(
     Node node,
     Dictionary<string, Node> nodes,
     List<BillLine> lines,
-    HashSet<string> kept
+    Dictionary<string, int> kept
   )
   {
     BillEdge edge = node.Edge!;
@@ -213,7 +244,8 @@ public static class Bill
         edge.Station,
         edge.Describe?.Invoke(crafts),
         crafts * yield,
-        crafts * edge.Seconds
+        crafts * edge.Seconds,
+        BillFor.Join(node.For)
       )
     );
     if (crafts * yield > node.Need)
@@ -236,21 +268,44 @@ public static class Bill
           edge.Station
         )
       );
-    foreach (BillInput input in edge.Inputs.Where(i => i.Quantity > 0))
-      if (input.Use == BillUse.Kept && kept.Add(input.Code))
+    var user = new BillFor(
+      edge.Department,
+      BillLineKind.Work,
+      edge.Output,
+      crafts
+    );
+    foreach (
+      BillInput input in edge.Inputs.Where(i =>
+        i.Quantity > 0 && i.Use == BillUse.Kept
+      )
+    )
+      if (kept.TryGetValue(input.Code, out int at))
+        lines[at] = lines[at] with
+        {
+          For = BillFor.Join(lines[at].For, [user]),
+        };
+      else
+      {
+        kept[input.Code] = lines.Count;
         lines.Add(
           new BillLine(
             BillDepartment.Kept,
             BillLineKind.Kept,
             input.Code,
             1,
-            ""
+            "",
+            For: [user]
           )
         );
+      }
     for (int i = 0; i < node.Children.Count; i++)
     {
       Node child = nodes[node.Children[i].Key];
-      child.Need += crafts * node.Children[i].Quantity;
+      double added = crafts * node.Children[i].Quantity;
+      child.Need += added;
+      child.For.Add(
+        new BillFor(edge.Department, BillLineKind.Work, edge.Output, added)
+      );
       if (child.Kind == NodeKind.Melt)
         child.Pours.Add(node.Children[i].Quantity);
     }
@@ -684,6 +739,7 @@ public static class Bill
     public string Text = "";
     public double Need;
     public List<double> Pours = [];
+    public List<BillFor> For = [];
     public int Parents;
     public List<(string Key, double Quantity)> Children = [];
   }

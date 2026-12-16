@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Catalogues;
 using Vintagestory.API.Common;
 
@@ -156,6 +157,8 @@ public sealed record BillHead(string Code, int Count, int Route = 0);
 /// rest.</param>
 /// <param name="Seconds">Seconds a Work line's crafts take together at rated speed; 0 when unknown and
 /// for the rest.</param>
+/// <param name="For">The lines this line is for, each with what it adds to this line's need; null for a
+/// line nothing else needs.</param>
 public sealed record BillLine(
   BillDepartment Department,
   BillLineKind Kind,
@@ -164,8 +167,49 @@ public sealed record BillLine(
   string Text,
   IReadOnlyList<BillNote>? Notes = null,
   double Pieces = 0,
-  double Seconds = 0
+  double Seconds = 0,
+  IReadOnlyList<BillFor>? For = null
 );
+
+/// <summary>One line's need of another: the parent is the line of <paramref name="Kind"/> and
+/// <paramref name="Code"/> in <paramref name="Department"/>.</summary>
+/// <param name="Department">The department of the parent line.</param>
+/// <param name="Kind">The kind of the parent line.</param>
+/// <param name="Code">The code of the parent line.</param>
+/// <param name="Count">What the parent adds to the child's need, in the child line's own unit: items, litres or
+/// units for a made or stored line, crafts for a kept one.</param>
+public sealed record BillFor(
+  BillDepartment Department,
+  BillLineKind Kind,
+  string Code,
+  double Count
+)
+{
+  /// <summary>The links of <paramref name="parts"/> in order of first appearance, those of one parent
+  /// summed.</summary>
+  internal static IReadOnlyList<BillFor>? Join(
+    params IEnumerable<BillFor>?[] parts
+  )
+  {
+    var sums =
+      new Dictionary<(BillDepartment, BillLineKind, string), BillFor>();
+    foreach (BillFor link in parts.Where(p => p != null).SelectMany(p => p!))
+    {
+      (BillDepartment, BillLineKind, string) key = (
+        link.Department,
+        link.Kind,
+        link.Code
+      );
+      sums[key] = sums.TryGetValue(key, out BillFor? known)
+        ? known with
+        {
+          Count = known.Count + link.Count,
+        }
+        : link;
+    }
+    return sums.Count == 0 ? null : [.. sums.Values];
+  }
+}
 
 /// <summary>One of the ways to make a code, in the player's language.</summary>
 /// <param name="Route">The index into <see cref="Bill.Routes"/> a <see cref="BillHead"/> takes it
