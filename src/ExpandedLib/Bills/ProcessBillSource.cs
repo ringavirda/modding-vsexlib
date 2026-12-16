@@ -12,7 +12,8 @@ namespace ExpandedLib.Bills;
 
 /// <summary>The process jobs and route stops of each declared runner, and the products a machine
 /// declares, as edges. Jobs and stops are listed under Mill; a declared product is a
-/// <see cref="BillDepartment.Stores"/> edge, read as made by its machine.</summary>
+/// <see cref="BillDepartment.Stores"/> edge, read as made by its machine, or by the text of its
+/// source when it names no block.</summary>
 internal sealed class ProcessBillSource : IBillSource
 {
   public IEnumerable<BillEdge> Edges(IWorldAccessor world)
@@ -65,11 +66,7 @@ internal sealed class ProcessBillSource : IBillSource
         }
       }
     }
-    foreach (
-      ExlibChecks.Declaration declared in ExlibChecks
-        .Produced()
-        .Where(d => d.At != null)
-    )
+    foreach (ExlibChecks.Declaration declared in ExlibChecks.Produced())
     {
       var pattern = new AssetLocation(
         Regex.Replace(declared.Code, @"\{[^}]*\}", "*")
@@ -84,7 +81,9 @@ internal sealed class ProcessBillSource : IBillSource
           1,
           BillDepartment.Stores,
           [
-            new BillInput(declared.At!, 1, BillUse.Kept),
+            .. declared.At == null
+              ? Enumerable.Empty<BillInput>()
+              : [new BillInput(declared.At, 1, BillUse.Kept)],
             .. declared.From.Select(f => new BillInput(f, 1)),
           ],
           [],
