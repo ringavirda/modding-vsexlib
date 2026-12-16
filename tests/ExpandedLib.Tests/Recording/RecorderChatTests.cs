@@ -55,6 +55,28 @@ public sealed class RecorderChatTests : IDisposable
     );
   }
 
+  // Fails when the client does not hook the in-game error event.
+  [Fact]
+  public void An_ingame_error_is_written_with_its_code_and_text()
+  {
+    _rig.World.ClientApi.Event.InGameError += Raise.Event<IngameErrorDelegate>(
+      this,
+      "iiex-castingbed-toohot",
+      "Wait for the pig to harden before collecting it!"
+    );
+
+    _rig.System.Stop(_rig.Player);
+    var (doc, _) = RecordingReader.Read(Assert.Single(_rig.Zips()));
+    JObject error = Assert.Single(
+      doc.Entries.Where(e => (string?)e["kind"] == "error")
+    );
+    Assert.Equal("iiex-castingbed-toohot", (string?)error["code"]);
+    Assert.Equal(
+      "Wait for the pig to harden before collecting it!",
+      (string?)error["text"]
+    );
+  }
+
   // Fails when the chat message that carries the whole reply is written again, or the command loses its reply.
   [Fact]
   public void A_chat_message_repeating_the_whole_reply_is_left_out_and_the_command_keeps_it()
