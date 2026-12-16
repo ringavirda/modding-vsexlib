@@ -18,7 +18,6 @@ using Vintagestory.API.Server;
 using ExpandedLib.Bills;
 #endif
 
-
 namespace ExpandedLib.Industry;
 
 /// <summary>Entry point for the family layer. Implements <see cref="IExModule"/> rather than a

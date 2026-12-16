@@ -42,10 +42,7 @@ internal static class MachineClipOffset {
     Func<Shape?> shape
   ) =>
     At(
-      Cache.GetOrAdd(
-        (block, clip, element),
-        _ => Read(shape(), clip, element)
-      ),
+      Cache.GetOrAdd((block, clip, element), _ => Read(shape(), clip, element)),
       fraction
     );
 

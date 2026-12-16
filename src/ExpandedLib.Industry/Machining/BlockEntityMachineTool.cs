@@ -984,9 +984,7 @@ public abstract class BlockEntityMachineTool
       );
     if (mount is null || anchor is null)
       return [];
-    if (
-      PieceBox(piece, anchor, mount.Rotation, mount.Box) is not { } box
-    )
+    if (PieceBox(piece, anchor, mount.Rotation, mount.Box) is not { } box)
       return [];
     if (anchor.Parent is { } parent && MountClip is { } mounted) {
       Vector3 moved = MachineClipOffset.Of(
@@ -1028,7 +1026,8 @@ public abstract class BlockEntityMachineTool
   private Shape? PieceShape(ItemStack piece) =>
     (
       piece.Class == EnumItemClass.Item ? piece.Item?.Shape : piece.Block?.Shape
-    )?.Base is { } location
+    )?.Base
+      is { } location
       ? ShapeAt(location)
       : null;
 
@@ -1138,9 +1137,7 @@ public abstract class BlockEntityMachineTool
     (MachiningJob? job, MachineKindStep? step) = CurrentJob();
     if (job is null || step is null)
       return (
-        MadeHere(kind, held)
-          ? DoneInfoKey
-          : "exlib:machine-tool-info-nojob",
+        MadeHere(kind, held) ? DoneInfoKey : "exlib:machine-tool-info-nojob",
         [held.GetName()]
       );
 

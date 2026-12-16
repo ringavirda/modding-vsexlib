@@ -1583,7 +1583,8 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
       _w
         .Api.Assets.ReceivedCalls()
         .Count(c =>
-          c.GetArguments() is [AssetLocation { Path: "shapes/block/seat.json" }, ..]
+          c.GetArguments()
+            is [AssetLocation { Path: "shapes/block/seat.json" }, ..]
         );
 
     for (int i = 0; i < 50; i++)
