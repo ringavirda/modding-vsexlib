@@ -72,13 +72,28 @@ public static class SourceLaws {
     RegexOptions.Compiled
   );
 
-  private static readonly Regex NumberLiteral = new(
-    @"^-?\d+(?:\.\d+)?[fFdDmM]?$",
+  private static readonly Regex FrozenSpeed = new(
+    @"^0+(?:\.0*)?[fFdDmM]?$",
     RegexOptions.Compiled
   );
 
-  private static readonly Regex NetworkAngle = new(
-    @"\b(?:FrameFromAngle|LockFrameToAngle|AdvanceFrame|DrivenAngleRad)\b",
+  private static readonly Regex FramingCall = new(
+    @"\b(?:FrameFromAngle|LockFrameToAngle|AdvanceFrame|DriveCycleFrame)\s*\(",
+    RegexOptions.Compiled
+  );
+
+  private static readonly Regex AnimationStateCall = new(
+    @"\bGetAnimationState\s*\(",
+    RegexOptions.Compiled
+  );
+
+  private static readonly Regex MetaInitializer = new(
+    @"\bAnimationMetaData\s*(?:\([^)]*\))?\s*$",
+    RegexOptions.Compiled
+  );
+
+  private static readonly Regex ClipName = new(
+    @"\b(?:Code|Animation)\s*=(?![=>])\s*(?<value>""[^""]*""|[\w.]+)",
     RegexOptions.Compiled
   );
 
@@ -315,14 +330,17 @@ public static class SourceLaws {
     return findings;
   }
 
-  /// <summary>Every type in <paramref name="sourceFiles"/> that sets a non-literal <c>AnimationSpeed</c> in
-  /// the mechanical-power, mpenergy or mpshaft world without naming a framing call, or that feeds a
-  /// <c>BEBehaviorMPFillerPort</c>'s <c>CurrentAngleRad</c> to <c>FrameFromAngle</c>, <c>LockFrameToAngle</c> or
-  /// <c>DriveCycleFrame</c>.</summary>
-  /// <remarks>A part turned by its own clock drifts out of phase with the axle beside it; its frame
-  /// comes from the network angle through <c>MPAnim.FrameFromAngle</c>, <c>LockFrameToAngle</c>,
-  /// <c>AdvanceFrame</c> or <c>BEBehaviorMPFillerPort.DrivenAngleRad</c>; a port's raw
-  /// <c>CurrentAngleRad</c> carries no sense for the face it sits on.</remarks>
+  /// <summary>Every type in <paramref name="sourceFiles"/> in the mechanical-power, mpenergy or mpshaft
+  /// world that writes an <c>AnimationSpeed</c>, literal or not, for a clip whose code no framing call
+  /// or <c>GetAnimationState</c> beside one names, and every type that feeds a
+  /// <c>BEBehaviorMPFillerPort</c>'s <c>CurrentAngleRad</c> to <c>FrameFromAngle</c>,
+  /// <c>LockFrameToAngle</c> or <c>DriveCycleFrame</c>.</summary>
+  /// <remarks>A part turned by its own clock drifts out of phase with the axle beside it; each of
+  /// its clips takes its frame from the network angle through <c>MPAnim.FrameFromAngle</c>,
+  /// <c>LockFrameToAngle</c>, <c>AdvanceFrame</c> or <c>BEBehaviorMPFillerPort.DrivenAngleRad</c>. A
+  /// clip is the <c>Code</c> or <c>Animation</c> of the initialiser the write sits in; a write
+  /// outside one is a finding, and a write of speed 0 is not. A port's raw <c>CurrentAngleRad</c>
+  /// carries no sense for the face it sits on.</remarks>
   /// <param name="sourceFiles">C# files to read; each is read whole.</param>
   /// <returns>One line per type, <c>file:line: Type; reason</c>; <see cref="Key"/> keys it. Empty
   /// when clean.</returns>
@@ -350,14 +368,17 @@ public static class SourceLaws {
         );
         continue;
       }
-      if (
-        !parts.Any(p => MechanicalReference.IsMatch(p.Code))
-        || parts.Any(p => Hits(p, NetworkAngle).Any())
-      )
+      if (!parts.Any(p => MechanicalReference.IsMatch(p.Code)))
         continue;
+      List<string> framed = FramedClips(parts);
       (TypePart Part, Match Hit)? speed = parts
         .SelectMany(p => Hits(p, AnimationSpeedWrite).Select(m => (p, m)))
-        .Where(h => !NumberLiteral.IsMatch(h.m.Groups["value"].Value.Trim()))
+        .Where(h => {
+          if (FrozenSpeed.IsMatch(h.m.Groups["value"].Value.Trim()))
+            return false;
+          string? clip = ClipCode(h.p, h.m.Index);
+          return clip == null || !framed.Any(a => Mentions(a, clip));
+        })
         .Select(h => ((TypePart, Match)?)h)
         .FirstOrDefault();
       if (speed is { } s)
@@ -372,6 +393,57 @@ public static class SourceLaws {
         );
     }
     return findings;
+  }
+
+  // The argument text of every framing call in the parts, and of every GetAnimationState call
+  // in a part that frames; a clip is framed when its code is named in one of them.
+  private static List<string> FramedClips(List<TypePart> parts) {
+    var args = new List<string>();
+    foreach (TypePart part in parts) {
+      string text = File.ReadAllText(part.File);
+      List<Match> frames = Hits(part, FramingCall).ToList();
+      args.AddRange(frames.Select(m => ArgumentText(part, text, m)));
+      if (frames.Count > 0)
+        args.AddRange(
+          Hits(part, AnimationStateCall)
+            .Select(m => ArgumentText(part, text, m))
+        );
+    }
+    return args;
+  }
+
+  private static string ArgumentText(TypePart part, string text, Match call) =>
+    text[
+      (call.Index + call.Length)..HarnessUse.Close(
+        part.Code,
+        call.Index + call.Length,
+        ')'
+      )
+    ];
+
+  private static bool Mentions(string args, string clip) =>
+    Regex.IsMatch(args, @"(?<![\w.""])" + Regex.Escape(clip) + @"(?![\w""])");
+
+  // The Code (or Animation) an AnimationMetaData initialiser holding the write at position at
+  // sets, as written; null when the write is not inside such an initialiser or names no clip.
+  private static string? ClipCode(TypePart part, int at) {
+    int depth = 0;
+    int open = -1;
+    for (int i = at - 1; i >= part.Start; i--) {
+      if (part.Code[i] == '}')
+        depth++;
+      else if (part.Code[i] == '{' && depth-- == 0) {
+        open = i;
+        break;
+      }
+    }
+    if (open < 0 || !MetaInitializer.IsMatch(part.Code[..open]))
+      return null;
+    string body = File.ReadAllText(part.File)[
+      open..HarnessUse.Close(part.Code, open + 1, '}')
+    ];
+    Match code = ClipName.Match(body);
+    return code.Success ? code.Groups["value"].Value : null;
   }
 
   /// <summary>Every <c>BlockFacing.FromCode</c> call in <paramref name="sourceFiles"/> not followed
