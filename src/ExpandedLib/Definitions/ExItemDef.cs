@@ -17,6 +17,7 @@ public sealed class ExItemDef : IExDef {
   private readonly string _assetName;
   private readonly JObject _root = new();
   private readonly List<ExVariantRelease> _variantReleases = [];
+  private bool _spreadAll;
 
   private ExItemDef(string domain, string code, string assetName) {
     _domain = domain;
@@ -116,9 +117,30 @@ public sealed class ExItemDef : IExDef {
     return this;
   }
 
-  /// <summary>Shorthand for <c>Texture("all", baseTexture)</c>.</summary>
-  public ExItemDef TextureAll(string baseTexture) =>
-    Texture("all", baseTexture);
+  /// <summary>Sets <c>Texture("all", baseTexture)</c>, and at injection also every texture key the
+  /// item's <c>shape</c> declares that the item does not set itself: the game draws a face from the
+  /// key its shape names before <c>all</c>.</summary>
+  public ExItemDef TextureAll(string baseTexture) {
+    _spreadAll = true;
+    return Texture("all", baseTexture);
+  }
+
+  /// <summary>Copies the <c>all</c> texture of a <see cref="TextureAll"/> call under each key of the
+  /// shape that the item has no texture for. Does nothing without a <see cref="TextureAll"/> call or
+  /// a shape <c>base</c>.</summary>
+  /// <param name="shapeKeys">The texture keys a shape declares, by its <c>base</c> reference; empty
+  /// when the shape is unknown.</param>
+  internal void SpreadAllTexture(System.Func<string, IEnumerable<string>> shapeKeys) {
+    if (
+      !_spreadAll
+      || (string?)_root["shape"]?["base"] is not { } shape
+      || _root["textures"]?["all"] is not { } all
+    )
+      return;
+    foreach (string key in shapeKeys(shape))
+      if (_root["textures"]![key] == null)
+        _root["textures"]![key] = all.DeepClone();
+  }
 
   /// <summary>Sets a texture mapping <paramref name="key"/> from a fully-formed POCO/anonymous
   /// object/token.</summary>
