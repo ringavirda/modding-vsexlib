@@ -28,14 +28,16 @@ public sealed class MountedPieceRendererTests {
   }
 
 #if GAME_GE_1_22
-  private sealed class SourceItem : Item, IContainedMeshSource {
+  private sealed class SourceItem : Item, IContainedMeshSource
+  {
     public int Generated;
 
     public MeshData GenMesh(
       ItemSlot slot,
       ITextureAtlasAPI targetAtlas,
       BlockPos atBlockPos
-    ) {
+    )
+    {
       Generated++;
       return new MeshData(4, 6);
     }
@@ -46,11 +48,13 @@ public sealed class MountedPieceRendererTests {
 
   // Fails when the piece mesh is keyed by item code alone (mutant: key by code only).
   [Fact]
-  public void Mounted_piece_keys_by_its_mesh_source() {
+  public void Mounted_piece_keys_by_its_mesh_source()
+  {
     ICoreClientAPI capi = Substitute.For<ICoreClientAPI>();
     ((ICoreAPI)capi).ObjectCache.Returns([]);
     var item = new SourceItem { Code = new AssetLocation("walk:blank") };
-    ItemStack Stage(int stage) {
+    ItemStack Stage(int stage)
+    {
       var stack = new ItemStack(item);
       stack.Attributes.SetInt("stage", stage);
       return stack;
