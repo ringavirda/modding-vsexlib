@@ -787,6 +787,7 @@ const ExpandedLib.ExlibLang.MachineStepSlot = "exlib:machine-step-slot" -> strin
 const ExpandedLib.ExlibLang.MachineStepTurn = "exlib:machine-step-turn" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoChips = "exlib:machine-tool-info-chips" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoCutting = "exlib:machine-tool-info-cutting" -> string!
+const ExpandedLib.ExlibLang.MachineToolInfoDone = "exlib:machine-tool-info-done" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoElsewhere = "exlib:machine-tool-info-elsewhere" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoNodrive = "exlib:machine-tool-info-nodrive" -> string!
 const ExpandedLib.ExlibLang.MachineToolInfoNofixture = "exlib:machine-tool-info-nofixture" -> string!
