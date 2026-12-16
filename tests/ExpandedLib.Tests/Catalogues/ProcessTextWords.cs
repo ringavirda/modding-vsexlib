@@ -27,7 +27,8 @@ internal static class ProcessTextWords {
 
   public static ProcessWords Of(
     Dictionary<string, string>? names = null,
-    Dictionary<string, string>? extra = null
+    Dictionary<string, string>? extra = null,
+    Dictionary<string, string>? layouts = null
   ) {
     string? Say(string key, object[] args) {
       string? text =
@@ -45,7 +46,8 @@ internal static class ProcessTextWords {
       code => (names ?? []).GetValueOrDefault(code, code),
       stack =>
         (names ?? []).GetValueOrDefault(stack.Collectible.Code.ToString(), ""),
-      Say
+      Say,
+      layouts == null ? null : code => layouts.GetValueOrDefault(code, code)
     );
   }
 
