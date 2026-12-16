@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Catalogues;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -62,6 +63,17 @@ public sealed record MoldSpec(
 ) {
   /// <summary>The attribute key a pattern carries its spec under.</summary>
   public const string AttributeKey = "mold";
+
+  /// <summary>The cuts in the sand the metal runs through and stands in beside the pieces, in the order declared; empty when the entry declares none.</summary>
+  public IReadOnlyList<MoldFeed> Feeds { get; init; } = [];
+
+  /// <summary>The spec of a pour whose canal stands at the right cell of the station's face, from the entry's <c>right</c>; null when that pour is laid as this one.</summary>
+  public MoldSpec? Right { get; init; }
+
+  /// <summary>The spec of a pour fed on <paramref name="side"/>: <see cref="Right"/> on the right where there is one, this spec otherwise.</summary>
+  /// <param name="side">The recorded feed side.</param>
+  public MoldSpec ForSide(FeedSide side) =>
+    side == FeedSide.Right && Right is { } right ? right : this;
 
   /// <summary>Units of metal one piece holds.</summary>
   public int UnitsPerPiece => Capacity / Pieces;
@@ -192,6 +204,16 @@ public sealed record MoldSpec(
     }
   }
 
+  private static readonly string[] RightKeys =
+  [
+    "pieces",
+    "cavity",
+    "feeds",
+    "fill",
+    "share",
+    "exposure",
+  ];
+
   private static bool TryParseStation(
     JsonObject node,
     int schema,
@@ -294,6 +316,47 @@ public sealed record MoldSpec(
       return false;
     }
 
+    if (
+      !MoldFeed.TryParseAll(
+        node["feeds"],
+        pieces,
+        out IReadOnlyList<MoldFeed> feeds,
+        out error
+      )
+    )
+      return false;
+
+    MoldSpec? right = null;
+    if (node["right"].Exists) {
+      if (
+        node["right"].Token is not JObject changed
+        || changed.Properties().Any(p => !RightKeys.Contains(p.Name))
+      ) {
+        error =
+          $"'right' may change only {string.Join(", ", RightKeys.Select(k => $"'{k}'"))}";
+        return false;
+      }
+      var laid = (JObject)node.Token.DeepClone();
+      laid.Remove("right");
+      foreach (JProperty p in changed.Properties())
+        laid[p.Name] = p.Value.DeepClone();
+      if (
+        !TryParseStation(
+          new JsonObject(laid),
+          schema,
+          stations,
+          units,
+          minPourTemp,
+          output,
+          out right,
+          out error
+        )
+      ) {
+        error = $"right: {error}";
+        return false;
+      }
+    }
+
     float exposure = node["exposure"].AsFloat(0f);
 
     JsonItemStack stationOutput = output.Clone();
@@ -315,7 +378,10 @@ public sealed record MoldSpec(
       core,
       grouped ? [.. pieceBoxes] : null,
       exposure
-    );
+    ) {
+      Feeds = feeds,
+      Right = right,
+    };
     return true;
   }
 
