@@ -171,5 +171,40 @@ public sealed class RecorderTreeBudgetTests : System.IDisposable
       Trees()[^1]["trees"]![0]!["at"]!.Select(t => (int)t)
     );
   }
+
+  // Fails when RecorderCells.Below is 8: the entity 12 cells under the start is outside the box and writes no tree.
+  [Fact]
+  public void A_block_entity_twelve_cells_under_the_start_is_recorded()
+  {
+    BudgetEntity be = Tree(new BlockPos(101, 52, 200));
+    _rig.Begin();
+
+    be.Stage = 5;
+    _rig.Pass(10);
+
+    Assert.Equal(["currentStage"], Paths(Assert.Single(Trees())));
+  }
+
+  // Fails when the tree total is 10000 rows: eleven block entities that each spend their share write 11000.
+  [Fact]
+  public void Eleven_block_entities_that_spend_their_shares_all_write_them()
+  {
+    var all = new List<BudgetEntity>();
+    for (int i = 0; i < 11; i++)
+      all.Add(Tree(new BlockPos(101 + i, 64, 200)));
+    foreach (BudgetEntity be in all)
+      be.Paths = 40;
+    _rig.Begin();
+
+    foreach (BudgetEntity be in all)
+      for (int i = 1; i <= 30; i++)
+      {
+        be.Churn = i;
+        _rig.Pass(10);
+      }
+
+    int written = Trees().Sum(e => Paths(e).Count(p => p.StartsWith("churn")));
+    Assert.Equal(11 * RecorderCaps.TreeShare, written);
+  }
 }
 #endif
