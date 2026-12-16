@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ExpandedLib.Blocks;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Scenarios;
 using ExpandedLib.Structures;
 using Newtonsoft.Json;
@@ -155,6 +156,8 @@ internal sealed class ExpectStep : ScenarioStep {
     );
     if (SetupSlotExpect.Mismatch(o, stack) is { } mismatch)
       throw new StepFailure($"hotbar slot {slot} {mismatch}.");
+    if (SetupSlotExpect.GradeMismatch(o, Grades.Of(stack)) is { } grade)
+      throw new StepFailure($"hotbar slot {slot} {grade}.");
     return $"slot {slot}: {SetupSlotExpect.Describe(stack)}";
   }
 

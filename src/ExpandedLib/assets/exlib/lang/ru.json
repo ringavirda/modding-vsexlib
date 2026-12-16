@@ -263,6 +263,7 @@
   "blockhelp-handassembly-fit": "Посадить деталь",
   "blockhelp-handassembly-takeoff": "Снять деталь",
   "blockhelp-handassembly-capoff": "Снять заглушку",
+  "config-gradeeffects": "Эффекты марок: марка предмета меняет его прочность, скорость добычи и силу атаки",
   "processtext-madefrom": "Делается из: {0}",
   "processtext-usedfor": "Идет на: {0}",
   "processtext-in": "{0}, {1}",
