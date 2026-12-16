@@ -1,6 +1,3 @@
-#if GAME_GE_1_22
-using ExpandedLib.Bills;
-#endif
 using ExpandedLib.Catalogues;
 using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
@@ -17,6 +14,10 @@ using ExpandedLib.Registries;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
+#if GAME_GE_1_22
+using ExpandedLib.Bills;
+#endif
+
 
 namespace ExpandedLib.Industry;
 
@@ -63,7 +64,9 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
 #if GAME_GE_1_22
     BillSources.Register("exlib:machining", new MachiningBillSource());
 #endif
-    ProcessText.Shared.Register(new MachiningJobTextSource());
+    ProcessText.Shared.Register(
+      new MachiningJobTextSource(registeredOnly: true)
+    );
   }
 
   /// <summary>Routes the core library's one-shots (a held step's strike, a hand-assembly action, a
