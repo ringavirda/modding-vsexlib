@@ -1,4 +1,5 @@
 using ExpandedLib.Industry.Helpers;
+using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
@@ -336,6 +337,20 @@ public class MoltenSubCommandTests {
     Run(player);
 
     Assert.Equal(1500f + MoltenSubCommand.TemperatureMargin, sink.Temperature);
+  }
+
+  // Fails when slag is poured at its own melting point plus the margin, which chills the iron it is poured on (mutant:
+  // the IsSlag branch of Dispatch removed).
+  [Fact]
+  public void Slag_is_poured_at_a_furnaces_heat_when_no_temperature_is_given() {
+    var (world, player) = Setup();
+    string slag = MetalRegistry.MoltenItemOf("slag").ToString();
+    world.RegisterItem(slag, 720f);
+    var sink = Look(world, player);
+
+    Assert.Equal(EnumCommandStatus.Success, Run(player, slag).Status);
+
+    Assert.Equal(1500f, sink.Temperature);
   }
 
   // Fails when the typed temperature is replaced by the default.
