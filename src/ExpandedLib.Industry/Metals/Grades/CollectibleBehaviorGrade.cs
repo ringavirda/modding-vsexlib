@@ -16,9 +16,9 @@ using CraftingRecipe = Vintagestory.API.Common.GridRecipe;
 namespace ExpandedLib.Industry.Metals;
 
 /// <summary>
-/// Carries a stack's <see cref="Grades"/> grade onto what is crafted from it, scales durability, mining
-/// speed and attack power by the ladder's factors, and adds the info line. Before 1.22 only the carry and
-/// the info line apply.
+/// Carries a stack's <see cref="Grades"/> grade onto what is crafted from it, moves durability, mining speed and
+/// attack power toward the ladder's anchor twin or by its factors, and adds the info line. Before 1.22 only the carry
+/// and the info line apply.
 /// </summary>
 [CollectibleBehaviorRegister("graded")]
 public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
@@ -31,12 +31,15 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     int attached = 0;
     foreach (Item item in api.World.Items) {
       if (
-        GradeLadders.Shared.For(item) == null
+        GradeLadders.Shared.For(item) is not { } ladder
         || item.GetCollectibleBehavior<CollectibleBehaviorGrade>(false) != null
       )
         continue;
       var grade = new CollectibleBehaviorGrade(item);
       grade.Initialize(new JsonObject(new JObject()));
+#if GAME_GE_1_22
+      grade.Bind(api, ladder);
+#endif
       item.CollectibleBehaviors = [grade, .. item.CollectibleBehaviors];
       attached++;
     }
@@ -50,6 +53,52 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
 
   private GradeStep? Scaling(ItemStack stack) =>
     Wears && ExlibValues.GradeEffects ? Grades.StepOf(stack) : null;
+
+  private ICoreAPI? _api;
+  private Item? _twin;
+
+  private void Bind(ICoreAPI api, GradeLadder ladder)
+  {
+    _api = api;
+    _twin = null;
+    if (ladder.Anchor == null)
+      return;
+    string[] path = collObj.Code.Path.Split('-');
+    if (!path.Contains(ladder.Code))
+      return;
+    string twinPath = string.Join(
+      '-',
+      path.Select(p => p == ladder.Code ? ladder.Anchor : p)
+    );
+    _twin = api.World.GetItem(new AssetLocation(collObj.Code.Domain, twinPath));
+  }
+
+  // The factor that takes a stat from its own value toward the twin's by the grade's share; the grade's flat
+  // factor when there is no twin or the twin's value is lower.
+  private static float Ratio(
+    float own,
+    float? twin,
+    float toward,
+    float flat
+  ) =>
+    toward > 0f && own > 0f && twin is { } t && t >= own
+      ? (own + toward * (t - own)) / own
+      : flat;
+
+  private float MaterialRatio(GradeStep step, EnumBlockMaterial material) =>
+    _twin?.MiningSpeed is { } twin
+    && collObj.MiningSpeed is { } own
+    && own.TryGetValue(material, out float o)
+    && twin.TryGetValue(material, out float t)
+      ? Ratio(o, t, step.Toward, step.Speed)
+      : step.Speed;
+
+  // Vanilla reads this one only for the item info, which multiplies every listed material by it, so it
+  // answers for the material the item mines fastest.
+  private float HeadlineRatio(GradeStep step) =>
+    collObj.MiningSpeed is { Count: > 0 } own && _twin != null
+      ? MaterialRatio(step, own.MaxBy(m => m.Value).Key)
+      : step.Speed;
 #endif
 
   /// <summary>Sets the output to the lowest grade among the input slots' members, replacing a grade
@@ -77,7 +126,16 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     if (Scaling(itemstack) is not { } step)
       return durability;
     bhHandling = EnumHandling.Handled;
-    return (int)Math.Round(durability * step.Durability);
+    return (int)
+      Math.Round(
+        durability
+          * Ratio(
+            collObj.Durability,
+            _twin?.Durability,
+            step.Toward,
+            step.Durability
+          )
+      );
   }
 
   /// <inheritdoc/>
@@ -96,16 +154,33 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     return max;
   }
 
-  /// <inheritdoc/>
+  /// <summary>The ratio on the item's speed for <paramref name="block"/>'s material; the game's mining path
+  /// reads this one. With no block, or an armour piece, it answers as <see cref="GetMiningSpeedModifier"/>.</summary>
   public override float GetMiningSpeed(
     ItemStack itemstack,
     BlockSelection blockSel,
     Block block,
     IPlayer forPlayer,
     ref EnumHandling bhHandling
-  ) => GetMiningSpeedModifier(itemstack, ref bhHandling);
+  )
+  {
+    if (
+      block == null
+      || blockSel == null
+      || _api == null
+      || collObj is ItemWearable
+      || Scaling(itemstack) is not { } step
+    )
+      return GetMiningSpeedModifier(itemstack, ref bhHandling);
+    bhHandling = EnumHandling.Handled;
+    return MaterialRatio(
+      step,
+      block.GetBlockMaterial(_api.World.BlockAccessor, blockSel.Position)
+    );
+  }
 
-  /// <inheritdoc/>
+  /// <summary>The ratio the item info multiplies its listed speeds by; the game's mining path does not read
+  /// it, so the speed is not applied twice.</summary>
   public override float GetMiningSpeedModifier(
     ItemStack itemstack,
     ref EnumHandling bhHandling
@@ -114,7 +189,7 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     if (collObj is ItemWearable || Scaling(itemstack) is not { } step)
       return 1f;
     bhHandling = EnumHandling.Handled;
-    return step.Speed;
+    return HeadlineRatio(step);
   }
 
   /// <inheritdoc/>
@@ -127,7 +202,13 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
     if (collObj is ItemWearable || Scaling(itemstack) is not { } step)
       return attackPower;
     bhHandling = EnumHandling.Handled;
-    return attackPower * step.Attack;
+    return attackPower
+      * Ratio(
+        collObj.AttackPower,
+        _twin?.AttackPower,
+        step.Toward,
+        step.Attack
+      );
   }
 #endif
 
