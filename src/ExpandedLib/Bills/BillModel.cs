@@ -136,6 +136,13 @@ public interface IBillMelt
   );
 }
 
+/// <summary>One product of a bill.</summary>
+/// <param name="Code">A full collectible code.</param>
+/// <param name="Count">How many to make; 1 or more.</param>
+/// <param name="Route">The index into <see cref="Bill.Routes"/> of the way to make it, which also
+/// applies to the code wherever it appears in the bill; out of range reads as 0.</param>
+public sealed record BillHead(string Code, int Count, int Route = 0);
+
 /// <summary>One line of an expanded bill.</summary>
 /// <param name="Department">The department it is listed under.</param>
 /// <param name="Kind">What it says.</param>
