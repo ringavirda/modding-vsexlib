@@ -383,5 +383,192 @@ public class BillExpandTests : IDisposable
     BillLine line = Assert.Single(bill, l => l.Kind == BillLineKind.Any);
     Assert.Equal(("game:plank-*", 4d), (line.Code, line.Count));
   }
+
+  private IReadOnlyList<BillLine> ExpandHeads(
+    BillHead[] heads,
+    params BillEdge[] edges
+  )
+  {
+    BillSources.Register("t:fake", new Fake(edges));
+    return Bill.Expand(_world.World, heads);
+  }
+
+  // Fails when each head is expanded alone and the bills joined: the two bolts of 4 to a craft
+  // read 2 crafts, not 1.
+  [Fact]
+  public void Two_heads_needing_one_part_make_one_batch()
+  {
+    IReadOnlyList<BillLine> bill = ExpandHeads(
+      [new BillHead("t:a", 1), new BillHead("t:b", 1)],
+      Edge("t:a", 1, [Take("t:bolt", 1)]),
+      Edge("t:b", 1, [Take("t:bolt", 1)]),
+      Edge("t:bolt", 4, [Take("game:ingot-iron", 1)])
+    );
+
+    Assert.Equal(
+      1,
+      Assert
+        .Single(bill, l => l.Kind == BillLineKind.Work && l.Code == "t:bolt")
+        .Count
+    );
+    Assert.Equal(
+      2,
+      Assert
+        .Single(bill, l => l.Kind == BillLineKind.Work && l.Code == "t:a")
+        .Count
+        + Assert
+          .Single(bill, l => l.Kind == BillLineKind.Work && l.Code == "t:b")
+          .Count
+    );
+  }
+
+  // Fails when every head is queued at once whatever its parents: the bolt, a head and also a part
+  // of the other head, is crafted for its own 5 before the other head adds its 3.
+  [Fact]
+  public void A_head_that_is_also_a_part_is_summed_with_its_parent()
+  {
+    IReadOnlyList<BillLine> bill = ExpandHeads(
+      [new BillHead("t:head", 1), new BillHead("t:bolt", 5)],
+      Edge("t:head", 1, [Take("t:bolt", 3)]),
+      Edge("t:bolt", 1, [Take("game:ingot-iron", 1)])
+    );
+
+    Assert.Equal(
+      8,
+      Assert
+        .Single(bill, l => l.Kind == BillLineKind.Work && l.Code == "t:bolt")
+        .Count
+    );
+    Assert.Equal(
+      8,
+      Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
+    );
+  }
+
+  [Fact]
+  public void No_heads_make_an_empty_bill()
+  {
+    Assert.Empty(ExpandHeads([]));
+    Assert.Empty(ExpandHeads([new BillHead("t:a", 0)]));
+  }
+
+  private static BillEdge[] TwoWays(string output) =>
+    [
+      Edge(output, 1, [Take("game:ingot-iron", 1)]),
+      Edge(output, 1, [Take("game:ingot-copper", 1)]),
+    ];
+
+  // Fails when the route is ignored: the bill takes iron whatever the head asks, or a route set on
+  // a head is not applied to the code where it is a part of another head.
+  [Fact]
+  public void A_route_changes_the_edge_of_that_code_everywhere_in_the_bill()
+  {
+    BillEdge[] edges =
+    [
+      Edge("t:head", 1, [Take("t:part", 2)]),
+      .. TwoWays("t:part"),
+    ];
+
+    IReadOnlyList<BillLine> first = ExpandHeads(
+      [new BillHead("t:head", 1)],
+      edges
+    );
+    IReadOnlyList<BillLine> second = ExpandHeads(
+      [new BillHead("t:head", 1), new BillHead("t:part", 1, 1)],
+      edges
+    );
+
+    Assert.Contains(first, l => l.Code == "game:ingot-iron" && l.Count == 2);
+    Assert.DoesNotContain(first, l => l.Code == "game:ingot-copper");
+    Assert.Contains(second, l => l.Code == "game:ingot-copper" && l.Count == 3);
+    Assert.DoesNotContain(second, l => l.Code == "game:ingot-iron");
+  }
+
+  // Fails when a route past the makers is taken: the third reads the demoted recipe's input.
+  [Fact]
+  public void A_route_out_of_range_reads_as_the_first()
+  {
+    IReadOnlyList<BillLine> bill = ExpandHeads(
+      [new BillHead("t:part", 1, 7), new BillHead("t:other", 1, -1)],
+      [.. TwoWays("t:part"), Edge("t:other", 1, [Take("game:ingot-iron", 1)])]
+    );
+
+    Assert.Contains(bill, l => l.Code == "game:ingot-iron");
+    Assert.DoesNotContain(bill, l => l.Code == "game:ingot-copper");
+  }
+
+  // Fails when Routes returns every edge: the frame recipe beside the stages and the recipe that
+  // undoes another are then offered.
+  [Fact]
+  public void Routes_are_the_makers_the_engine_ranks()
+  {
+    BillSources.Register(
+      "t:fake",
+      new Fake([
+        .. TwoWays("t:two"),
+        Edge("t:block", 1, [Take("t:two", 1)], BillDepartment.Erecting),
+        Edge("t:block", 1, [Take("game:stick", 1)]),
+        Edge("t:plate", 1, [Take("game:ingot-iron", 1)]),
+        Edge("t:plate", 1, [Take("t:slab", 1)]),
+        Edge("t:slab", 1, [Take("t:plate", 1)]),
+      ])
+    );
+
+    Assert.Equal(
+      ["game:ingot-iron", "game:ingot-copper"],
+      Bill.Routes(_world.World, "t:two").Select(e => e.Inputs[0].Code)
+    );
+    Assert.Equal(
+      BillDepartment.Erecting,
+      Assert.Single(Bill.Routes(_world.World, "t:block")).Department
+    );
+    Assert.Equal(
+      "game:ingot-iron",
+      Assert.Single(Bill.Routes(_world.World, "t:plate")).Inputs[0].Code
+    );
+    Assert.Empty(Bill.Routes(_world.World, "t:nothing"));
+  }
+
+  private sealed class Counting(params BillEdge[] edges) : IBillSource
+  {
+    public int Reads;
+
+    public IEnumerable<BillEdge> Edges(IWorldAccessor world)
+    {
+      Reads++;
+      return edges;
+    }
+  }
+
+  // Fails when Warm reads nothing: the first expansion is then the one that calls the source.
+  [Fact]
+  public void After_warm_an_expansion_calls_no_source_again()
+  {
+    var source = new Counting(Edge("t:a", 1, [Take("game:ingot-iron", 1)]));
+    BillSources.Register("t:fake", source);
+
+    Bill.Warm(_world.World);
+    int warmed = source.Reads;
+    Bill.Expand(_world.World, "t:a", 1);
+
+    Assert.Equal(1, warmed);
+    Assert.Equal(1, source.Reads);
+  }
+
+  private sealed class Failing : IBillSource
+  {
+    public IEnumerable<BillEdge> Edges(IWorldAccessor world) =>
+      throw new InvalidOperationException("no edges");
+  }
+
+  // Fails when Warm lets a failing source throw out of the worker.
+  [Fact]
+  public void Warm_logs_a_failing_source_and_does_not_throw()
+  {
+    BillSources.Register("t:fake", new Failing());
+    _world.Log.Expect(EnumLogType.Error, "reading the edges failed");
+
+    Assert.Null(Record.Exception(() => Bill.Warm(_world.World)));
+  }
 }
 #endif

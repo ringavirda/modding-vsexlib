@@ -316,6 +316,69 @@ public class WindowTests {
     Assert.Contains("far", findings[0]);
   }
 
+  // Fails when horizontal tabs drawn above the dialog are reported as outside it.
+  [Fact]
+  public void GateAcceptsTabsDrawnAboveTheDialog() {
+    using var rig = new WindowRig();
+    GuiComposer composer = rig
+      .Api.Gui.CreateCompo(
+        "window-tabs",
+        ElementBounds.Fixed(100, 100, 320, 120)
+      )
+      .AddHorizontalTabs(
+        [
+          new GuiTab { Name = "One", DataInt = 0 },
+          new GuiTab { Name = "Two", DataInt = 1 },
+        ],
+        ElementBounds.Fixed(0, -25, 200, 25),
+        _ => { },
+        CairoFont.WhiteSmallText(),
+        CairoFont.WhiteSmallText(),
+        "tabs"
+      )
+      .AddDynamicText(
+        "body",
+        CairoFont.WhiteSmallText(),
+        ElementBounds.Fixed(10, 10, 100, 30),
+        "body"
+      )
+      .Compose();
+
+    Assert.Empty(WindowLayout.Check(composer));
+  }
+
+  // Fails when every element of the dialog's own rectangle is let through, so a button above it is
+  // not reported.
+  [Fact]
+  public void GateFindsAButtonAboveTheDialogBesideTabs() {
+    using var rig = new WindowRig();
+    GuiComposer composer = rig
+      .Api.Gui.CreateCompo(
+        "window-button-above",
+        ElementBounds.Fixed(100, 100, 320, 120)
+      )
+      .AddHorizontalTabs(
+        [new GuiTab { Name = "One", DataInt = 0 }],
+        ElementBounds.Fixed(0, -25, 100, 25),
+        _ => { },
+        CairoFont.WhiteSmallText(),
+        CairoFont.WhiteSmallText(),
+        "tabs"
+      )
+      .AddSmallButton(
+        "Up",
+        () => true,
+        ElementBounds.Fixed(150, -40, 60, 30),
+        EnumButtonStyle.Normal,
+        "up"
+      )
+      .Compose();
+
+    string finding = Assert.Single(WindowLayout.Check(composer));
+    Assert.StartsWith("outside ", finding);
+    Assert.Contains("up", finding);
+  }
+
   // Fails when the overlap test needs only one axis to overlap: boxes side by side then collide.
   [Fact]
   public void GateIgnoresSiblingsThatShareOnlyAnAxis() {
@@ -575,6 +638,22 @@ public class WindowTests {
 
     Assert.Equal("Hello bench", label);
     Assert.Equal("wintest:greeting", Lang.Get("wintest:greeting"));
+  }
+
+  // Fails when a key that names its own domain is filed under the file's domain: the text then reads its key.
+  [Fact]
+  public void LoadLangKeepsTheDomainAKeyNames() {
+    string path = Path.Combine(OutDir, "lang-domain-en.json");
+    Directory.CreateDirectory(OutDir);
+    File.WriteAllText(path, "{ \"game:wintest-refusal\": \"No coal\" }");
+    TestLang.Init();
+    string refusal;
+    using (var rig = new WindowRig()) {
+      rig.LoadLang("wintest", path);
+      refusal = Lang.Get("game:wintest-refusal");
+    }
+
+    Assert.Equal("No coal", refusal);
   }
 
   // Fails when a key with no exact entry skips the wildcard entries: the colored name then reads its key.
