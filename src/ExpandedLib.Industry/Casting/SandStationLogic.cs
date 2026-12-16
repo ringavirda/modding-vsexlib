@@ -393,33 +393,49 @@ public static class SandStationLogic {
 
   private static readonly Regex PieceGroup = new(@"^Piece(\d+)$");
 
-  /// <summary>The filling shape showing only the pressed pieces: of each top-level group <c>Piece&lt;k&gt;</c>, the <c>Bedded</c> child when <c>k</c> is at most <paramref name="pressed"/> and every other child (<c>Level</c> with its split parts) when not. Elements outside the groups stay; a shape without groups is returned as it is.</summary>
+  private static readonly Regex CoreGroup = new(@"^Core(\d+)$");
+
+  /// <summary>The filling shape showing only the pressed pieces: of each top-level group <c>Piece&lt;k&gt;</c>, the <c>Bedded</c> child when <c>k</c> is at most <paramref name="pressed"/> and every other child (<c>Level</c> with its split parts) when not. A top-level group <c>Core&lt;k&gt;</c> is the core of piece <c>k</c>: it goes while that piece is not pressed or its core not seated. Elements outside the groups stay; a shape nothing is left out of is returned as it is.</summary>
   /// <param name="shape">The loaded filling shape; not modified.</param>
   /// <param name="pressed">Pieces bedded into the impression so far.</param>
-  /// <param name="coredPieces">Pieces with index below this have their core seated; the <c>Core&lt;k&gt;</c> group of the <c>Bedded</c> child of each other pressed piece is left out. All pieces by default.</param>
+  /// <param name="coredPieces">Pieces with index below this have their core seated; the <c>Core&lt;k&gt;</c> group of each other piece, top-level or in its <c>Bedded</c> child, is left out. All pieces by default.</param>
   public static Shape PrunedToPressed(
     Shape shape,
     int pressed,
     int coredPieces = int.MaxValue
   ) {
     var keep = new List<string>();
-    bool grouped = false;
+    var cores = new List<(string Name, int Piece)>();
+    var pieces = new HashSet<int>();
     foreach (ShapeElement el in shape.Elements ?? []) {
       string name = el.Name ?? "";
+      if (CoreGroup.Match(name) is { Success: true } core) {
+        cores.Add((name, int.Parse(core.Groups[1].Value)));
+        continue;
+      }
       Match m = PieceGroup.Match(name);
       if (!m.Success || el.Children is not { Length: > 0 } children) {
         keep.Add(name);
         continue;
       }
-      grouped = true;
-      bool bedded = int.Parse(m.Groups[1].Value) <= pressed;
+      int piece = int.Parse(m.Groups[1].Value);
+      pieces.Add(piece);
       foreach (ShapeElement child in children)
-        if ((child.Name == "Bedded") == bedded)
+        if ((child.Name == "Bedded") == (piece <= pressed))
           keep.Add(name + "/" + child.Name);
     }
-    if (!grouped)
+    string[] seated =
+    [
+      .. cores
+        .Where(c =>
+          c.Piece <= coredPieces
+          && (c.Piece <= pressed || !pieces.Contains(c.Piece))
+        )
+        .Select(c => c.Name),
+    ];
+    if (pieces.Count == 0 && seated.Length == cores.Count)
       return shape;
-    Shape pruned = ExShapeElements.Pruned(shape, keep);
+    Shape pruned = ExShapeElements.Pruned(shape, [.. keep, .. seated]);
     if (coredPieces >= pressed)
       return pruned;
     var uncored = new List<string>();
