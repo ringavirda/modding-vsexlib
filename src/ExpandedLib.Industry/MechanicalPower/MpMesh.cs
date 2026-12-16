@@ -100,6 +100,13 @@ public sealed class MpMesh : IMpEnergyLink {
   /// <inheritdoc/>
   public float SlipTorque(float relativeSpeed) => _ultimateNm;
 
+  /// <summary>Torque (N*m) at the input shaft while the mesh brings two runs it was fitted between to one speed: its rating taken to the input's speed, held under <paramref name="boundNm"/>, so the catch strains neither wheel.</summary>
+  /// <param name="relativeSpeed">rad/s, input side over output side taken to the input's speed.</param>
+  /// <param name="boundNm">N*m, 0 or more: the least rating on the path at the input shaft; infinity when nothing on the path is rated.</param>
+  /// <returns>N*m, 0 or more.</returns>
+  public float CatchTorque(float relativeSpeed, float boundNm) =>
+    MathF.Min(boundNm, _ratingNm / Ratio);
+
   /// <inheritdoc/>
   public void Advance(float dt, float hours, float slipPowerW) {
     if (slipPowerW > 0f && _carried)
