@@ -11,7 +11,8 @@ namespace ExpandedLib.Structures;
 /// <see cref="CellReach"/> from the free cell. A structure is indexed when its principal or one of its
 /// fillers is placed or loads, on either side; an entry left by a structure that is gone answers nothing,
 /// since the carrying cell is read again at use. <see cref="OwnersOf"/> is safe from any thread.</summary>
-/// <remarks>What a structure gives at runtime is indexed when it changes, by a call: <see cref="Refresh"/> from
+/// <remarks>A block of a mod's domain whose selection boxes reach past its cell is indexed without a call, when
+/// it is placed, loads, changes or is removed. What a structure gives at runtime is indexed when it changes, by a call: <see cref="Refresh"/> from
 /// the block entity that gives it, or <see cref="Track"/> for a structure whose generated tables or
 /// <see cref="IControlBoxSource"/> reach. A walk then reads only the reached cell's owners, never every
 /// source.</remarks>
@@ -39,10 +40,10 @@ public static class FreeCellReach {
   private static int _cells;
 
   /// <summary>Indexes the reaches of the structure whose principal stands at <paramref name="principal"/>,
-  /// replacing what was indexed for that position under another block or angle: its generated
-  /// <see cref="CellBoxes.Reaches"/> and the pieces its entity's <see cref="IControlBoxSource"/> boxes leave
-  /// over a cell the structure does not hold. Does nothing when the block there is air, not loaded or reaches
-  /// nowhere, or was already indexed as it stands.</summary>
+  /// replacing what was indexed there under another block or angle: its generated
+  /// <see cref="CellBoxes.Reaches"/>, the pieces its entity's <see cref="IControlBoxSource"/> boxes leave over a
+  /// free cell, and the selection boxes past their cell of a mod block's cells. Does nothing when the block there is air,
+  /// not loaded or reaches nowhere, or was already indexed as it stands.</summary>
   /// <param name="accessor">Reads the block at <paramref name="principal"/>.</param>
   /// <param name="principal">The principal's position, dimension included.</param>
   /// <exception cref="System.ArgumentNullException"><paramref name="accessor"/> or
@@ -78,7 +79,7 @@ public static class FreeCellReach {
       return;
     BlockEntity? entity = accessor.GetBlockEntity(principal);
     (int X, int Y, int Z) key = Key(principal);
-    bool scan = refresh;
+    bool scan = refresh || CellSplitBlocks.Gives(block);
     lock (Gate)
       if (Indexed.TryGetValue(key, out var was)) {
         scan |= was.Scanned;
@@ -97,16 +98,11 @@ public static class FreeCellReach {
       .. ControlBoxes.ReachesOf(block, principal),
       .. ControlBoxes.ExtraReachesOf(block, entity, principal),
     ];
-    if (scan)
-      foreach (
-        Cuboidf box in block.GetSelectionBoxes(accessor, principal) ?? []
-      )
-        if (!ControlBoxes.IsReach(box))
-          foreach (Vec3i cell in ControlBoxes.CellsOf(box))
-            if (cell.X != 0 || cell.Y != 0 || cell.Z != 0)
-              found.Add(
-                (principal.Copy(), principal.AddCopy(cell.X, cell.Y, cell.Z))
-              );
+    if (scan) {
+      AddOverhangs(accessor, principal, found);
+      foreach (BlockPos cell in ControlBoxes.RowCellsOf(block, principal))
+        AddOverhangs(accessor, cell, found);
+    }
     (BlockPos Owner, BlockPos Reached)[] pairs = [.. found];
     lock (Gate) {
       Release(key);
@@ -114,6 +110,21 @@ public static class FreeCellReach {
       foreach ((BlockPos owner, BlockPos reached) in pairs)
         AddOwner(Key(reached), Key(owner));
     }
+  }
+
+  private static void AddOverhangs(
+    IBlockAccessor accessor,
+    BlockPos owner,
+    List<(BlockPos Owner, BlockPos Reached)> found
+  ) {
+    Block block = accessor.GetBlock(owner);
+    if (block.Id == 0)
+      return;
+    foreach (Cuboidf box in block.GetSelectionBoxes(accessor, owner) ?? [])
+      if (!ControlBoxes.IsReach(box))
+        foreach (Vec3i cell in CellSplitBlocks.Covered(box))
+          if (cell.X != 0 || cell.Y != 0 || cell.Z != 0)
+            found.Add((owner.Copy(), owner.AddCopy(cell.X, cell.Y, cell.Z)));
   }
 
   private static int AngleOf(Block block) =>
