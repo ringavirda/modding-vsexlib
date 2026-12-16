@@ -1,3 +1,4 @@
+using ExpandedLib.Helpers;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -72,6 +73,60 @@ public class PipeThroughflowTests {
 
     Assert.True(Run(w).State!.IsLeaking);
     Assert.Equal(before, Run(w).OfferedTotalLitres, 3);
+  }
+
+  private static void BlowTicks(TestWorld w, int ticks, float ceiling) {
+    for (int i = 0; i < ticks; i++) {
+      Blow(w, 418f, ceiling);
+      w.Tick();
+    }
+  }
+
+  // Fails when the litres beyond a leaking run's fill are not counted as flow: FlowRate holds near 8.
+  [Fact]
+  public void A_leaking_run_reads_the_blown_litres_as_flow() {
+    var w = NewRun(shut: false);
+
+    BlowTicks(w, 10, 1.0513f);
+
+    Assert.True(Run(w).State!.FlowRate > 400f);
+  }
+
+  // Fails when the blown litres do not cover the leak: the run settles near 0.95 atm.
+  [Fact]
+  public void A_leaking_run_blown_past_its_leak_settles_at_one_atm() {
+    var w = NewRun(shut: false);
+
+    BlowTicks(w, 10, 1.0513f);
+
+    Assert.Equal(1f, Run(w).State!.SettledPressure, 3);
+  }
+
+  // Fails when the vented count drops the maxOutputPressure > 1 guard: a 1 atm feed reads as flow.
+  [Fact]
+  public void A_leaking_run_fed_at_one_atm_reads_only_its_fill() {
+    var w = NewRun(shut: false);
+
+    BlowTicks(w, 10, 1f);
+
+    Assert.True(Run(w).State!.FlowRate < 50f);
+  }
+
+  // Fails when the leak cap applies to a closed run: it settles at 1.00 atm, gauge 0.
+  [Fact]
+  public void A_closed_run_reads_its_producers_ceiling() {
+    var w = NewRun(shut: true);
+
+    for (int i = 0; i < 10; i++) {
+      Blow(w, 500f, 1.05132f);
+      w.Tick();
+    }
+    for (int i = 0; i < 30; i++)
+      w.Tick();
+
+    Assert.Equal(0f, Run(w).State!.FlowRate);
+    Assert.Equal(0.05f, ExMeasure.GaugeAtm(Run(w).State!.Pressure), 2);
+    Assert.False(Run(w).State!.IsLeaking);
   }
 
   // Fails when the ceiling is the last offer's, not the lowest, or still stands two ticks later.
