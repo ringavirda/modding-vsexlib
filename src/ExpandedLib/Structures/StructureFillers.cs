@@ -355,6 +355,7 @@ public static class StructureFillers {
         be.MarkDirty(true);
       }
     }
+    FreeCellReach.Track(world.BlockAccessor, principalPos);
   }
 
   /// <summary>Clears the structure's filler cells that are linked to <paramref name="principalPos"/>.</summary>
