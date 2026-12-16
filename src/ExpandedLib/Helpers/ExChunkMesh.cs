@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.ComponentModel;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -9,6 +10,7 @@ namespace ExpandedLib.Helpers;
 /// texture lies on the block atlas: a face on the item atlas matches none of its pools, and the whole chunk is
 /// requeued and never drawn. These meshes take the collectible's textures onto the block atlas, as vanilla's display
 /// blocks do with what they hold.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class ExChunkMesh {
   /// <summary>The item's own shape, or its voxelized texture, with every texture on the block atlas.</summary>
   /// <param name="capi">The client whose block atlas takes the textures.</param>
