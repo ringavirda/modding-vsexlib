@@ -188,9 +188,14 @@ public static class ExParticles {
     : gasType == "Air" && !ventAir ? null
     : Vapor;
 
+  /// <summary>Largest initial size of a smoke or plume quad; a bigger request is spawned as
+  /// this size and proportionally more particles.</summary>
+  public const float MaxPlumeQuadSize = 0.5f;
+
   /// <summary>
   /// Box-bounded rising plume (furnace/refining smoke and glow) - an alias over <see cref="Spawn"/>
-  /// with the model fixed to Quad.
+  /// with the model fixed to Quad. Sizes above <see cref="MaxPlumeQuadSize"/> are capped to it and
+  /// the quantities scale by the cap ratio (at most 6x), so a plume reads as many small quads.
   /// </summary>
   public static void RisingPlume(
     IWorldAccessor world,
@@ -207,7 +212,11 @@ public static class ExParticles {
     float maxSize,
     EvolvingNatFloat? opacityEvolve = null,
     EvolvingNatFloat? sizeEvolve = null
-  ) =>
+  ) {
+    float scale =
+      maxSize > MaxPlumeQuadSize
+        ? Math.Min(maxSize / MaxPlumeQuadSize, 6f)
+        : 1f;
     Spawn(
       world,
       color,
@@ -215,20 +224,21 @@ public static class ExParticles {
       maxPos,
       minVelocity,
       maxVelocity,
-      minQuantity,
-      maxQuantity,
+      minQuantity * scale,
+      maxQuantity * scale,
       lifeLength,
       gravityEffect,
-      minSize,
-      maxSize,
+      Math.Min(minSize, MaxPlumeQuadSize),
+      Math.Min(maxSize, MaxPlumeQuadSize),
       EnumParticleModel.Quad,
       opacityEvolve,
       sizeEvolve
     );
+  }
 
   /// <summary>
   /// Rising smoke plume out of the top of a chimney that is drawing gas from a network -
-  /// dark for exhaust, white for air / steam vapour.
+  /// dark for exhaust, white for air / steam vapour. Many small quads centred on the chimney bore.
   /// </summary>
   public static void ChimneySmoke(
     IWorldAccessor world,
@@ -238,19 +248,19 @@ public static class ExParticles {
     Spawn(
       world,
       gasType == "Exhaust" ? Exhaust : Vapor,
-      new Vec3d(chimneyPos.X + 0.35, chimneyPos.Y + 0.85, chimneyPos.Z + 0.35),
-      new Vec3d(chimneyPos.X + 0.65, chimneyPos.Y + 1.0, chimneyPos.Z + 0.65),
-      new Vec3f(-0.05f, 0.2f, -0.05f),
-      new Vec3f(0.05f, 0.5f, 0.05f),
-      2,
-      3,
+      new Vec3d(chimneyPos.X + 0.4, chimneyPos.Y + 0.85, chimneyPos.Z + 0.4),
+      new Vec3d(chimneyPos.X + 0.6, chimneyPos.Y + 1.0, chimneyPos.Z + 0.6),
+      new Vec3f(-0.03f, 0.2f, -0.03f),
+      new Vec3f(0.03f, 0.5f, 0.03f),
+      8,
+      12,
       2.5f,
       -0.05f,
-      0.5f,
-      1.5f,
+      0.2f,
+      MaxPlumeQuadSize,
       EnumParticleModel.Quad,
       new EvolvingNatFloat(EnumTransformFunction.LINEAR, -80f),
-      new EvolvingNatFloat(EnumTransformFunction.LINEAR, 1.5f)
+      new EvolvingNatFloat(EnumTransformFunction.LINEAR, 0.5f)
     );
 
   /// <summary>
