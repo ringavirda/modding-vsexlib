@@ -27,14 +27,17 @@ public class BillExpandTests : IDisposable
   private sealed class FakeMelt : IBillMelt
   {
     public readonly List<double> Asked = [];
+    public readonly List<double[]> Poured = [];
 
     public BillMeltResult Melt(
       IWorldAccessor world,
       string moltenCode,
-      double units
+      double units,
+      IReadOnlyList<double> pours
     )
     {
       Asked.Add(units);
+      Poured.Add([.. pours]);
       return new BillMeltResult(
         [
           new BillLine(
@@ -99,6 +102,24 @@ public class BillExpandTests : IDisposable
       2,
       Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
     );
+  }
+
+  // Fails when the work line is built without the edge's description: 4 needed of 3 to a pour read
+  // 2 crafts and no notes.
+  [Fact]
+  public void A_work_line_carries_the_edges_notes_for_its_crafts()
+  {
+    BillEdge edge = Edge("t:cast", 3, [Take("game:ingot-iron", 1)]) with
+    {
+      Describe = crafts => [new BillNote("t:pours", [crafts, 3])],
+    };
+
+    IReadOnlyList<BillLine> bill = Expand("t:cast", 4, edge);
+
+    BillLine cast = Assert.Single(bill, l => l.Kind == BillLineKind.Work);
+    BillNote note = Assert.Single(cast.Notes!);
+    Assert.Equal("t:pours", note.Key);
+    Assert.Equal([2d, 3d], note.Figures);
   }
 
   // Fails when a leftover is not credited: 3 crafts of 2 for a need of 5 leave 1.
@@ -256,6 +277,94 @@ public class BillExpandTests : IDisposable
     Assert.Equal([250d], melt.Asked);
     Assert.Equal(3, Assert.Single(bill, l => l.Code == "game:coke").Count);
     Assert.Single(bill, l => l.Department == BillDepartment.Cupola);
+  }
+
+  // Fails when the melt is told the summed units in place of each edge's own pour: 100 and 150 read
+  // one pour of 250.
+  [Fact]
+  public void A_melt_is_told_the_pour_of_each_edge_beside_the_sum()
+  {
+    var melt = new FakeMelt();
+    BillSources.RegisterMelt("t:molten", melt);
+
+    Expand(
+      "t:head",
+      1,
+      Edge("t:head", 1, [Take("t:c1", 1), Take("t:c2", 1)]),
+      Edge("t:c1", 1, [Take("t:molten", 100)], BillDepartment.Foundry),
+      Edge("t:c2", 1, [Take("t:molten", 150)], BillDepartment.Foundry)
+    );
+
+    Assert.Equal([100d, 150d], Assert.Single(melt.Poured).Order());
+  }
+
+  // Fails when an edge that undoes another is tried first: a block split back into plates, listed
+  // before the plates' smithing, reads the block as made of itself and the plates as no route.
+  [Fact]
+  public void A_reversal_edge_listed_first_does_not_make_its_own_source_no_route()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:block",
+      1,
+      Edge("t:plate", 4, [Take("t:block", 1)]),
+      Edge("t:plate", 1, [Take("game:ingot-iron", 1)]),
+      Edge("t:block", 1, [Take("t:plate", 4)])
+    );
+
+    Assert.DoesNotContain(bill, l => l.Kind == BillLineKind.NoRoute);
+    Assert.Equal(
+      4,
+      Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
+    );
+  }
+
+  // Fails when a stage-built block's edge is moved behind the shallower frame recipe of the same
+  // block: the bill reads the frame alone and not the stage's plates.
+  [Fact]
+  public void A_stage_built_block_keeps_its_stages_before_its_shallower_frame_recipe()
+  {
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:wheel",
+      1,
+      Edge("t:wheel", 1, [Take("t:part", 1)], BillDepartment.Erecting),
+      Edge("t:wheel", 1, [Take("game:brick", 6)]),
+      Edge("t:part", 1, [Take("game:ingot-iron", 1)])
+    );
+
+    Assert.Contains(
+      bill,
+      l =>
+        l.Kind == BillLineKind.Work
+        && l.Code == "t:wheel"
+        && l.Department == BillDepartment.Erecting
+    );
+    Assert.Contains(bill, l => l.Code == "game:ingot-iron");
+    Assert.DoesNotContain(bill, l => l.Code == "game:brick");
+  }
+
+  // Fails when a declared product shadows the melt registered for its code: the molten code reads
+  // as made by its furnace and the melt is never asked.
+  [Fact]
+  public void A_melt_answers_for_a_code_a_machine_also_declares()
+  {
+    var melt = new FakeMelt();
+    BillSources.RegisterMelt("t:molten", melt);
+    BillEdge declared = Edge(
+      "t:molten",
+      1,
+      [new BillInput("t:furnace", 1, BillUse.Kept)],
+      BillDepartment.Stores
+    );
+
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:cast",
+      1,
+      Edge("t:cast", 1, [Take("t:molten", 100)], BillDepartment.Foundry),
+      declared
+    );
+
+    Assert.Equal([100d], melt.Asked);
+    Assert.DoesNotContain(bill, l => l.Kind == BillLineKind.MadeBy);
   }
 
   // Fails when the wildcard's loaded matches that are all leaves are expanded or dropped.

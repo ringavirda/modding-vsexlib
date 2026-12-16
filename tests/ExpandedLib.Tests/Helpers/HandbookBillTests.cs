@@ -44,6 +44,16 @@ public class HandbookBillTests : IDisposable
     Assert.Equal(["t:floor"], HandbookBill.Dropped(_world.World, Burden()));
   }
 
+  // Fails when a station text with no domain is looked up as a block and reported as left out.
+  [Fact]
+  public void A_source_text_with_no_block_is_not_dropped()
+  {
+    ExlibChecks.ClearDeclarations();
+    ExlibChecks.Produces("t", "t:burden", "the floor");
+
+    Assert.Empty(HandbookBill.Dropped(_world.World, Burden()));
+  }
+
   // Fails when a station written as a wildcard is looked up as one block code, so a block it
   // matches is reported as left out.
   [Fact]
