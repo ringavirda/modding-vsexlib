@@ -778,7 +778,7 @@ public class HandbookSectionsTests : IDisposable
 
     Assert.Equal("exlib:handbook-bill", page[0]);
     Assert.Equal("exlib:bill-dept-bench", page[1]);
-    Assert.Contains(Stack + "[1,", page[2]);
+    Assert.Contains(Stack + "[2,", page[2]);
     Assert.Contains("exlib:bill-hand", page[2]);
   }
 

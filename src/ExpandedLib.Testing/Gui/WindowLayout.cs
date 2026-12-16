@@ -21,7 +21,7 @@ public static class WindowLayout {
   /// <c>width</c>, a text element with a word wider than its inner box, which the engine breaks
   /// inside the word, which is any word as wide as its box or wider; <c>overlap</c>, two content
   /// elements with the same parent bounds whose rectangles share more than half a pixel in both
-  /// axes; <c>outside</c>, an element whose rectangle leaves the dialog's. Content elements are
+  /// axes; <c>outside</c>, an element whose rectangle leaves the dialog's, except horizontal tabs, which the engine draws above it. Content elements are
   /// every element except dialog backgrounds, title bars, insets, clip markers and hover texts, which sit under
   /// or beside content by design, so passive item slots (<see cref="GuiElementPassiveItemSlot"/>),
   /// scrollbars and custom elements are compared; hover texts are also skipped by the text rules. Buttons size themselves to their text
@@ -91,6 +91,8 @@ public static class WindowLayout {
 
     ElementBounds dialog = composer.Bounds;
     foreach ((string key, GuiElement element) in all) {
+      if (element is GuiElementHorizontalTabs)
+        continue;
       ElementBounds b = element.Bounds;
       if (
         b.renderX < dialog.renderX - Tolerance
