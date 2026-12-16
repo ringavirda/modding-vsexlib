@@ -23,6 +23,7 @@ public static class ControlBoxes {
   /// then the body: with no <see cref="CellBoxes.Selection"/> one box over the collision when the cell has no
   /// leaves or controls, else one per collision box. A Hidden control drops its box. On 1.22 they carry their id.
   /// </summary>
+  /// <remarks>A door whose <see cref="DoorLeaf.Within"/> is not Shown drops its leaves.</remarks>
   /// <param name="turned">The cell's boxes already turned into the placed orientation. When the cell has a
   /// <see cref="CellBoxes.Selection"/>, each <see cref="ControlBox.Box"/> must be the same instance as the
   /// entry it names: Compose drops that entry by reference and substitutes the id-carrying copy.</param>
@@ -64,6 +65,8 @@ public static class ControlBoxes {
     bool hidden = false;
 
     foreach (DoorLeaf door in turned.Doors ?? []) {
+      if (door.Within != null && state(door.Within) != ControlState.Shown)
+        continue;
       ControlState s = state(door.Control);
       if (s == ControlState.Hidden) {
         hidden = true;
