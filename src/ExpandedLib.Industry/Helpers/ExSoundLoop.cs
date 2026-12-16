@@ -51,6 +51,19 @@ public sealed class ExSoundLoop : IDisposable {
   /// <summary>True while the loaded sound is playing.</summary>
   public bool IsPlaying => _loaded?.IsPlaying == true;
 
+  /// <summary>The pitch a machine's hum takes at <paramref name="speed"/>: <paramref name="basePitch"/>
+  /// times the speed's size over <paramref name="nominal"/>, held within 0.6 to 1.4. A zero speed
+  /// gives 0.6.</summary>
+  /// <param name="speed">The run's speed in the unit the network reports; the sign is ignored.</param>
+  /// <param name="nominal">The speed at which the hum plays at <paramref name="basePitch"/>, in the
+  /// same unit as <paramref name="speed"/>, above 0.</param>
+  /// <param name="basePitch">Pitch at the nominal speed, 1 = as recorded.</param>
+  public static float PitchForSpeed(
+    float speed,
+    float nominal,
+    float basePitch
+  ) => Math.Clamp(basePitch * Math.Abs(speed) / nominal, 0.6f, 1.4f);
+
   /// <summary>Plays the loop at <paramref name="pos"/> while <paramref name="running"/>, stops it
   /// otherwise. Does nothing on the server or after <see cref="Dispose"/>. The position is fixed
   /// by the first call that loads the sound.</summary>
