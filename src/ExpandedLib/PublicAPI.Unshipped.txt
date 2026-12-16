@@ -47,12 +47,9 @@ const ExpandedLib.ExlibLang.HandbookBuiltinplace = "exlib:handbook-builtinplace"
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceNone = "exlib:handbook-builtinplace-none" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceStage = "exlib:handbook-builtinplace-stage" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceTotal = "exlib:handbook-builtinplace-total" -> string!
-const ExpandedLib.ExlibLang.HandbookDiagramMakes = "exlib:handbook-diagram-makes" -> string!
 const ExpandedLib.ExlibLang.HandbookDrivenby = "exlib:handbook-drivenby" -> string!
 const ExpandedLib.ExlibLang.HandbookDrives = "exlib:handbook-drives" -> string!
 const ExpandedLib.ExlibLang.HandbookGuide = "exlib:handbook-guide" -> string!
-const ExpandedLib.ExlibLang.HandbookMadeat = "exlib:handbook-madeat" -> string!
-const ExpandedLib.ExlibLang.HandbookMadeatLine = "exlib:handbook-madeat-line" -> string!
 const ExpandedLib.ExlibLang.HandbookOperating = "exlib:handbook-operating" -> string!
 const ExpandedLib.ExlibLang.HandbookOperatingControl = "exlib:handbook-operating-control" -> string!
 const ExpandedLib.ExlibLang.HandbookOperatingHotkey = "exlib:handbook-operating-hotkey" -> string!
@@ -383,6 +380,14 @@ ExpandedLib.Catalogues.ProcessEdge.Source.get -> string!
 ExpandedLib.Catalogues.ProcessEdge.Source.init -> void
 ExpandedLib.Catalogues.ProcessEdge.Station.get -> string?
 ExpandedLib.Catalogues.ProcessEdge.Station.init -> void
+ExpandedLib.Catalogues.ProcessListEntry
+ExpandedLib.Catalogues.ProcessListEntry.Codes.get -> string![]!
+ExpandedLib.Catalogues.ProcessListEntry.Codes.init -> void
+ExpandedLib.Catalogues.ProcessListEntry.Details.get -> string![]!
+ExpandedLib.Catalogues.ProcessListEntry.Details.init -> void
+ExpandedLib.Catalogues.ProcessListEntry.Head.get -> string!
+ExpandedLib.Catalogues.ProcessListEntry.Head.init -> void
+ExpandedLib.Catalogues.ProcessListEntry.ProcessListEntry(string! Head, string![]! Details, string![]! Codes) -> void
 ExpandedLib.Catalogues.ProcessJob.ProcessJob(string! Input, string! Output, int Count, float? Stage, string? Family, float MinTorque, int MinTier = 0, float Seconds = 1, int Strokes = 1, int InputCount = 1) -> void
 ExpandedLib.Catalogues.ProcessJob.InputCount.get -> int
 ExpandedLib.Catalogues.ProcessJob.InputCount.init -> void
@@ -395,8 +400,10 @@ ExpandedLib.Catalogues.ProcessJobTextSource.ProcessJobTextSource(ExpandedLib.Cat
 ExpandedLib.Catalogues.ProcessText
 ExpandedLib.Catalogues.ProcessText.Build(Vintagestory.API.Common.IWorldAccessor! world) -> void
 ExpandedLib.Catalogues.ProcessText.Clear() -> void
+ExpandedLib.Catalogues.ProcessText.CreatedBy(string! code, ExpandedLib.Catalogues.ProcessWords! words) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessListEntry!>!
 ExpandedLib.Catalogues.ProcessText.Edges.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessEdge!>!
 ExpandedLib.Catalogues.ProcessText.EdgesFor(string! code) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.ProcessText.IngredientFor(string! code, ExpandedLib.Catalogues.ProcessWords! words) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ProcessListEntry!>!
 ExpandedLib.Catalogues.ProcessText.Lines(Vintagestory.API.Common.ItemStack! stack, ExpandedLib.Catalogues.ProcessWords! words) -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Catalogues.ProcessText.MadeFrom(string! code, ExpandedLib.Catalogues.ProcessWords! words) -> string?
 ExpandedLib.Catalogues.ProcessText.Names(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
