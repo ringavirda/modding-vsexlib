@@ -13,6 +13,7 @@ public static class BillSources
   private static readonly List<(string Key, IBillSource Source)> Sources = [];
   private static readonly Dictionary<string, IBillMelt> Melts = new();
   private static readonly Dictionary<string, string> Stations = new();
+  private static readonly Dictionary<string, string> Names = new();
   private static readonly HashSet<string> Worked = new();
 
   /// <summary>Registers a reader under <paramref name="key"/>; one already under the key is
@@ -51,8 +52,20 @@ public static class BillSources
       Stations[station] = blockCode;
   }
 
-  /// <summary>Registers a block a declared product is worked on rather than made at: the product's
-  /// made-by line names no station when the block it was declared at is <paramref name="blockCode"/>.</summary>
+  /// <summary>Registers the name a bill prints for <paramref name="code"/> in place of the name of its
+  /// collectible: a molten metal's code is the block it sets to. One already registered for the code is
+  /// replaced.</summary>
+  /// <param name="code">The full code a bill line carries.</param>
+  /// <param name="langKey">The lang key of the name.</param>
+  public static void RegisterName(string code, string langKey)
+  {
+    lock (Gate)
+      Names[code] = langKey;
+  }
+
+  /// <summary>Registers a block a declared product is worked on rather than made at: a product declared
+  /// at <paramref name="blockCode"/> is made of one of the block and one of each item it was declared
+  /// from, and in a structure one of its first item finishes a whole joined course.</summary>
   /// <param name="blockCode">The block code exactly as the declaration gives it.</param>
   public static void RegisterWorkedBlock(string blockCode)
   {
@@ -83,6 +96,12 @@ public static class BillSources
       return Stations.GetValueOrDefault(station, station);
   }
 
+  internal static string? NameOf(string code)
+  {
+    lock (Gate)
+      return Names.GetValueOrDefault(code);
+  }
+
   internal static bool IsWorkedBlock(string blockCode)
   {
     lock (Gate)
@@ -102,6 +121,7 @@ public static class BillSources
       Sources.Clear();
       Melts.Clear();
       Stations.Clear();
+      Names.Clear();
       Worked.Clear();
     }
     Bill.Invalidate();

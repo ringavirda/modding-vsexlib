@@ -1,5 +1,6 @@
 #if GAME_GE_1_22
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -26,6 +27,7 @@ public static class Bill
   {
     lock (Gate)
       _snapshot = null;
+    BillText.Forget();
   }
 
   /// <summary>The bill of <paramref name="count"/> of <paramref name="code"/>: a whole number of
@@ -272,9 +274,7 @@ public static class Bill
       node.Code = code[1..];
       return code;
     }
-    if (
-      code.StartsWith(GameDomain, StringComparison.Ordinal) || IsGathered(code)
-    )
+    if (IsVanilla(snapshot, code) || IsGathered(code))
     {
       node.Kind = NodeKind.Store;
       return code;
@@ -313,6 +313,11 @@ public static class Bill
       if (input.Quantity <= 0 || input.Use == BillUse.Kept)
         continue;
       string child = Resolve(snapshot, input.Code);
+      if (
+        snapshot.Groups.TryGetValue(child, out BillEdge? group)
+        && routes.ContainsKey(group.Output)
+      )
+        child = group.Output;
       if (path.Contains(child))
       {
         child = "!" + child;
@@ -333,6 +338,8 @@ public static class Bill
     string code
   )
   {
+    if (snapshot.Groups.TryGetValue(code, out BillEdge? group))
+      return group;
     List<BillEdge>? edges = snapshot.ByOutput.GetValueOrDefault(code);
     if (edges == null)
       return null;
@@ -342,18 +349,101 @@ public static class Bill
     ];
   }
 
+  private static bool IsVanilla(Snapshot snapshot, string code) =>
+    code.StartsWith(GameDomain, StringComparison.Ordinal)
+    && !snapshot.Laid.Contains(code);
+
+  private static bool IsPattern(string code) =>
+    code.Contains('*') || code.Contains('{') || code.Contains("@(");
+
+  /// <summary>What an input's code stands for in a bill: itself when it is exact or an edge makes the
+  /// pattern, else the first code passing it that an edge makes and no melt goes into, else the first
+  /// made one; <c>*</c> before the pattern when none is made. Where the codes passing it are made alike
+  /// of different <c>game:</c> items it is the group of them, a key of <see cref="Snapshot.Groups"/>.</summary>
   private static string Resolve(Snapshot snapshot, string code)
   {
-    if (!code.Contains('*') && !code.Contains('{'))
+    if (!IsPattern(code))
       return code;
-    var pattern = new AssetLocation(Placeholder.Replace(code, "*"));
-    string? made = snapshot.Codes.FirstOrDefault(c =>
-      WildcardUtil.Match(pattern, new AssetLocation(c))
-      && snapshot.ByOutput.ContainsKey(c)
+    lock (Gate)
+    {
+      if (snapshot.Resolved.TryGetValue(code, out string? known))
+        return known;
+      if (snapshot.ByOutput.ContainsKey(code))
+        return snapshot.Resolved[code] = code;
+      List<string> made = [.. MadeBy(snapshot, code)];
+      if (made.Count == 0)
+        return snapshot.Resolved[code] = "*" + code;
+      snapshot.Resolved[code] = made[0];
+      string pick =
+        made.FirstOrDefault(c => !IsMelted(snapshot, c, [])) ?? made[0];
+      return snapshot.Resolved[code] = Group(snapshot, pick, made);
+    }
+  }
+
+  private static IEnumerable<string> MadeBy(Snapshot snapshot, string code)
+  {
+    System.Func<AssetLocation, bool> matches = BillText.Matcher(
+      Placeholder.Replace(code, "*")
+    );
+    return snapshot.Codes.Where(c =>
+      snapshot.ByOutput.ContainsKey(c)
       && !c.StartsWith(GameDomain, StringComparison.Ordinal)
+      && matches(new AssetLocation(c))
       && !IsGathered(c)
     );
-    return made ?? "*" + code;
+  }
+
+  // Whether the default way to make a code has a melt somewhere below it.
+  private static bool IsMelted(
+    Snapshot snapshot,
+    string code,
+    HashSet<string> path
+  )
+  {
+    if (
+      code.StartsWith('*')
+      || IsVanilla(snapshot, code)
+      || IsGathered(code)
+      || path.Contains(code)
+    )
+      return false;
+    if (snapshot.Melted.TryGetValue(code, out bool known))
+      return known;
+    BillEdge? edge = Pick(snapshot, [], code);
+    if (edge is null or { Department: BillDepartment.Stores })
+      return snapshot.Melted[code] = BillSources.MeltOf(code) != null;
+    path.Add(code);
+    bool melted = edge.Inputs.Any(i =>
+      i.Quantity > 0
+      && i.Use != BillUse.Kept
+      && IsMelted(snapshot, Resolve(snapshot, i.Code), path)
+    );
+    path.Remove(code);
+    return snapshot.Melted[code] = melted;
+  }
+
+  private static string Group(Snapshot snapshot, string pick, List<string> made)
+  {
+    BillEdge edge = snapshot.ByOutput[pick][0];
+    BillEdge[] alike =
+    [
+      .. made.Select(c => snapshot.ByOutput[c][0])
+        .Where(e =>
+          e.Department == edge.Department
+          && e.Station == edge.Station
+          && e.Yield == edge.Yield
+          && Masonry.Alike(e.Inputs, edge.Inputs)
+        ),
+    ];
+    IReadOnlyList<BillInput> inputs = Masonry.Merge([
+      edge.Inputs,
+      .. alike.Select(e => e.Inputs),
+    ]);
+    if (inputs.Zip(edge.Inputs).All(p => p.First.Code == p.Second.Code))
+      return pick;
+    string key = Masonry.AnyOf(alike.Select(e => e.Output));
+    snapshot.Groups.TryAdd(key, edge with { Inputs = inputs });
+    return key;
   }
 
   private static bool IsGathered(string code)
@@ -406,7 +496,10 @@ public static class Bill
     string Take(string code)
     {
       if (!resolved.TryGetValue(code, out string? made))
-        resolved[code] = made = Resolve(snapshot, code);
+        resolved[code] = made =
+          !IsPattern(code) || snapshot.ByOutput.ContainsKey(code)
+            ? code
+            : MadeBy(snapshot, code).FirstOrDefault() ?? "*" + code;
       return made;
     }
 
@@ -415,7 +508,7 @@ public static class Bill
       if (!leaves.TryGetValue(code, out bool leaf))
         leaves[code] = leaf =
           code.StartsWith('*')
-          || code.StartsWith(GameDomain, StringComparison.Ordinal)
+          || IsVanilla(snapshot, code)
           || IsGathered(code)
           || BillSources.MeltOf(code) != null;
       return leaf;
@@ -492,6 +585,25 @@ public static class Bill
   )
   {
     public Dictionary<string, int> Makers { get; } =
+      new(StringComparer.Ordinal);
+
+    /// <summary>The <c>game:</c> blocks a <see cref="Masonry"/> edge lays, no leaves.</summary>
+    public HashSet<string> Laid { get; } =
+    [
+      .. ByOutput
+        .Where(o => o.Value.Any(e => e.Source == Masonry.Laying))
+        .Select(o => o.Key),
+    ];
+
+    public Dictionary<string, string> Resolved { get; } =
+      new(StringComparer.Ordinal);
+
+    public Dictionary<string, bool> Melted { get; } =
+      new(StringComparer.Ordinal);
+
+    /// <summary>For the pattern of several codes made alike, the edge of the one that stands for them,
+    /// its inputs taking what any of them takes.</summary>
+    public ConcurrentDictionary<string, BillEdge> Groups { get; } =
       new(StringComparer.Ordinal);
   }
 

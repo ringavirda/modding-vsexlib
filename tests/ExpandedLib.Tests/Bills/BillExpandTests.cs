@@ -104,6 +104,82 @@ public class BillExpandTests : IDisposable
     );
   }
 
+  // Fails when a wildcard takes the first part loaded though a melt goes into it two levels down and
+  // another needs none, or takes none when each needs a melt.
+  [Fact]
+  public void A_wildcard_takes_the_first_part_that_needs_no_melt()
+  {
+    foreach (string code in new[] { "t:pipe-cast", "t:pipe-plated" })
+      _world.RegisterItem(code);
+    BillSources.RegisterMelt("t:molten", new FakeMelt());
+    BillEdge head = Edge("t:head", 1, [Take("t:@(pipe-(cast|plated))", 2)]);
+    BillEdge cast = Edge("t:pipe-cast", 1, [Take("t:casting", 1)]);
+    BillEdge casting = Edge("t:casting", 1, [Take("t:molten", 100)]);
+
+    IReadOnlyList<BillLine> bill = Expand(
+      "t:head",
+      1,
+      head,
+      cast,
+      casting,
+      Edge("t:pipe-plated", 1, [Take("game:plate-iron", 1)])
+    );
+
+    Assert.Equal(2, Assert.Single(bill, l => l.Code == "t:pipe-plated").Count);
+    Assert.DoesNotContain(bill, l => l.Code == "t:pipe-cast");
+
+    Assert.Contains(
+      Expand(
+        "t:head",
+        1,
+        head,
+        cast,
+        casting,
+        Edge("t:pipe-plated", 1, [Take("t:molten", 1)])
+      ),
+      l => l.Code == "t:pipe-cast"
+    );
+  }
+
+  // Fails when a wildcard of parts made alike asks for the brick of the first, or its work line loses
+  // the first's name, or a head's own brick is widened.
+  [Fact]
+  public void A_wildcard_of_parts_made_alike_takes_the_stores_of_any()
+  {
+    foreach (string code in new[] { "t:pipe-tan", "t:pipe-red", "t:pipe-odd" })
+      _world.RegisterItem(code);
+    BillEdge[] edges =
+    [
+      Edge("t:head", 1, [Take("t:pipe-*", 2)]),
+      Edge("t:pipe-tan", 1, [Take("game:brick-tan", 3)]),
+      Edge("t:pipe-red", 1, [Take("game:brick-red", 3)]),
+      Edge("t:pipe-odd", 1, [Take("game:brick-odd", 4)]),
+    ];
+
+    IReadOnlyList<BillLine> bill = Expand("t:head", 1, edges);
+
+    Assert.Equal(
+      ["t:head", "t:pipe-tan"],
+      bill.Where(l => l.Kind == BillLineKind.Work).Select(l => l.Code)
+    );
+    BillLine any = Assert.Single(bill, l => l.Kind == BillLineKind.Any);
+    Assert.Equal(
+      ("@(game:brick-red|game:brick-tan)", 6d),
+      (any.Code, any.Count)
+    );
+    Assert.Contains(
+      Expand("t:pipe-tan", 1, edges),
+      l => l.Kind == BillLineKind.Store && l.Code == "game:brick-tan"
+    );
+    Assert.DoesNotContain(
+      Bill.Expand(
+        _world.World,
+        [new BillHead("t:head", 1), new BillHead("t:pipe-tan", 1)]
+      ),
+      l => l.Kind == BillLineKind.Any
+    );
+  }
+
   // Fails when the work line is built without the edge's description: 4 needed of 3 to a pour read
   // 2 crafts and no notes.
   [Fact]

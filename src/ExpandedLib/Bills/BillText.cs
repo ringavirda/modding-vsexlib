@@ -35,9 +35,15 @@ public static class BillText
     StringComparer.Ordinal
   );
 
+  private static readonly Regex Bracket = new(@"\s*\([^()]*\)\s*$");
+  private static readonly Dictionary<string, CollectibleObject[]> Matched = new(
+    StringComparer.Ordinal
+  );
+  private static IWorldAccessor? _matchedWorld;
+
   /// <summary>The heading and the lines of each department of <paramref name="bill"/>, in the
-  /// order given, with the Any lines that print as the same collectible summed into the first of
-  /// them. A code that matches no collectible is logged once and comes back with no stacks.</summary>
+  /// order given, with the Any lines that print alike summed into the first of them where one takes no
+  /// item the other does not. A code that matches no collectible is logged once and comes back with no stacks.</summary>
   /// <param name="world">The world whose collectibles and lang are read.</param>
   /// <param name="bill">An expanded bill, its lines grouped by department as
   /// <see cref="Bill.Expand(IWorldAccessor, string, int)"/> returns them.</param>
@@ -69,32 +75,48 @@ public static class BillText
     return lines;
   }
 
-  /// <summary>The lines of one department with the Any lines that print as the same collectible
-  /// summed into the first of them.</summary>
+  /// <summary>The lines of one department with the Any lines that print alike summed into the first of
+  /// them where one takes no item the other does not; the sum keeps the code of the narrower.</summary>
   private static List<BillLine> MergeAny(
     IWorldAccessor world,
     IEnumerable<BillLine> department
   )
   {
     var merged = new List<BillLine>();
-    var firstOf = new Dictionary<string, int>(StringComparer.Ordinal);
     foreach (BillLine line in department)
     {
-      ItemStack[] stacks =
-        line.Kind == BillLineKind.Any ? Stacks(world, line.Code) : [];
-      if (stacks.Length == 0)
+      int at =
+        line.Kind == BillLineKind.Any
+          ? merged.FindIndex(m =>
+            m.Kind == BillLineKind.Any && Narrower(world, m, line) != null
+          )
+          : -1;
+      if (at < 0)
         merged.Add(line);
-      else if (
-        firstOf.TryGetValue(stacks[0].Collectible.Code.ToString(), out int at)
-      )
-        merged[at] = merged[at] with { Count = merged[at].Count + line.Count };
       else
-      {
-        firstOf[stacks[0].Collectible.Code.ToString()] = merged.Count;
-        merged.Add(line);
-      }
+        merged[at] = merged[at] with
+        {
+          Code = Narrower(world, merged[at], line)!,
+          Count = merged[at].Count + line.Count,
+        };
     }
     return merged;
+  }
+
+  private static string? Narrower(IWorldAccessor world, BillLine a, BillLine b)
+  {
+    CollectibleObject[] ofA = Matches(world, a.Code);
+    CollectibleObject[] ofB = Matches(world, b.Code);
+    if (
+      ofA.Length == 0
+      || ofB.Length == 0
+      || AnyName(world, a.Code) != AnyName(world, b.Code)
+    )
+      return null;
+    int shared = ofA.Intersect(ofB).Count();
+    return shared == ofA.Length ? a.Code
+      : shared == ofB.Length ? b.Code
+      : null;
   }
 
   /// <summary>The ways of <see cref="Bill.Routes"/> that differ to a player, in its order. Ways at one
@@ -237,7 +259,10 @@ public static class BillText
         $"{line.Code}: " + Lang.Get(ExlibLang.BillNoroute)
       );
     }
-    string name = stacks[0].GetName();
+    string name =
+      BillSources.NameOf(line.Code) is { } key ? Lang.Get(key)
+      : line.Kind == BillLineKind.Kept ? stacks[0].GetName()
+      : AnyName(world, line.Code);
     string counted = Counted(line, name);
     string text = line.Kind switch
     {
@@ -248,7 +273,10 @@ public static class BillText
       ),
       BillLineKind.Work => Work(world, line, counted),
       BillLineKind.Leftover => Lang.Get(ExlibLang.BillLeftover, counted),
-      BillLineKind.Any => Lang.Get(ExlibLang.BillAny, counted),
+      BillLineKind.Any when stacks.Length > 1 => Lang.Get(
+        ExlibLang.BillAny,
+        counted
+      ),
       BillLineKind.MadeBy => MadeBy(world, line, counted),
       BillLineKind.NoRoute => $"{name}: " + Lang.Get(ExlibLang.BillNoroute),
       _ => counted,
@@ -349,32 +377,95 @@ public static class BillText
       world.Logger.Warning("Bill text: '{0}' matches no collectible.", code);
   }
 
-  internal static ItemStack[] Stacks(IWorldAccessor world, string code)
+  internal static ItemStack[] Stacks(IWorldAccessor world, string code) =>
+    [.. Matches(world, code).Take(MaxShown).Select(c => new ItemStack(c))];
+
+  /// <summary>Drops the matches of the patterns read so far.</summary>
+  internal static void Forget()
+  {
+    lock (Matched)
+      Matched.Clear();
+  }
+
+  /// <summary>Every collectible a line's code names, in the order loaded; those of a pattern are kept for
+  /// the world last asked of.</summary>
+  private static CollectibleObject[] Matches(IWorldAccessor world, string code)
   {
     if (!code.Contains('*') && !code.Contains("@("))
     {
       var at = new AssetLocation(code);
       CollectibleObject? found =
         (CollectibleObject?)world.GetItem(at) ?? world.GetBlock(at);
-      return found == null || found.Code == null ? [] : [new ItemStack(found)];
+      return found == null || found.Code == null ? [] : [found];
+    }
+    lock (Matched)
+    {
+      if (!ReferenceEquals(_matchedWorld, world))
+        Matched.Clear();
+      _matchedWorld = world;
+      if (Matched.TryGetValue(code, out CollectibleObject[]? known))
+        return known;
     }
     System.Func<AssetLocation, bool> matches = Matcher(code);
-    return
+    CollectibleObject[] all =
     [
-      .. world
-        .Collectibles.Where(c => c?.Code != null && matches(c.Code))
-        .Take(MaxShown)
-        .Select(c => new ItemStack(c)),
+      .. world.Collectibles.Where(c => c?.Code != null && matches(c.Code)),
     ];
+    lock (Matched)
+      return ReferenceEquals(_matchedWorld, world) ? Matched[code] = all : all;
   }
+
+  /// <summary>The name that fits everything <paramref name="code"/> matches: the one name of them all,
+  /// without the closing bracket they differ in; else the two names of two; else the words all begin or
+  /// end with, the more of them, and the first's name when they share none.</summary>
+  internal static string AnyName(IWorldAccessor world, string code)
+  {
+    string[] full =
+    [
+      .. Matches(world, code)
+        .Select(c => new ItemStack(c).GetName())
+        .Distinct(),
+    ];
+    if (full.Length < 2)
+      return full.Length == 0 ? code : full[0];
+    string[] names =
+      full.Select(n => Bracket.Match(n).Value).Distinct().Count() == 1
+        ? full
+        : [.. full.Select(n => Bracket.Replace(n, "")).Distinct()];
+    if (names.Length == 1)
+      return names[0];
+    if (names.Length == 2)
+      return $"{names[0]} / {names[1]}";
+    string[][] words = [.. names.Select(n => n.Split(' '))];
+    string start = string.Join(' ', Shared(words));
+    string end = string.Join(
+      ' ',
+      Shared([.. words.Select(w => w.Reverse().ToArray())]).Reverse()
+    );
+    string common = end.Length > start.Length ? end : start;
+    common = common.Trim(' ', ',', ':', '-');
+    return common.Length == 0
+      ? full[0]
+      : char.ToUpper(common[0], CultureInfo.InvariantCulture) + common[1..];
+  }
+
+  private static IEnumerable<string> Shared(string[][] words) =>
+    words[0]
+      .TakeWhile(
+        (word, i) =>
+          words.All(w =>
+            i < w.Length
+            && w[i].Equals(word, StringComparison.InvariantCultureIgnoreCase)
+          )
+      );
 
   /// <summary>The test a code written as a wildcard (<c>domain:path-*</c>) or as the game's
   /// regular expression form (<c>domain:@(path-a|path-b)</c>, or <c>@(domain:a|domain:b)</c>
   /// for the whole code) applies to a collectible's code.</summary>
-  private static System.Func<AssetLocation, bool> Matcher(string code)
+  internal static System.Func<AssetLocation, bool> Matcher(string code)
   {
     int at = code.IndexOf("@(", StringComparison.Ordinal);
-    if (at < 0)
+    if (at < 0 || (at > 0 && code[at - 1] != ':'))
     {
       var wildcard = new AssetLocation(code);
       return c => WildcardUtil.Match(wildcard, c);

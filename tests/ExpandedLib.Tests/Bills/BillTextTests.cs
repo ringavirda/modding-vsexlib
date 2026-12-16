@@ -176,6 +176,97 @@ public class BillTextTests : IDisposable
     Assert.Equal(5, any.Line!.Count);
   }
 
+  private sealed class Named(string name) : Item
+  {
+    public override string GetHeldItemName(ItemStack stack) => name;
+  }
+
+  private void Name(string code, string name) =>
+    _world.Register(
+      new Named(name)
+      {
+        Code = new AssetLocation(code),
+        ItemId = 7100 + _named++,
+      }
+    );
+
+  private int _named;
+
+  private string AnyText(params string[] names)
+  {
+    string key = $"t{_named}";
+    foreach ((string name, int i) in names.Select((n, i) => (n, i)))
+      Name($"t:{key}-{i}", name);
+    return BillText.AnyName(_world.World, $"t:{key}-*");
+  }
+
+  // Fails when a wildcard is named after its first match, as if that one were asked for.
+  [Fact]
+  public void A_wildcard_is_named_by_what_its_matches_share()
+  {
+    Assert.Equal("Brick (Tier 1)", AnyText("Brick (Tier 1)"));
+    Assert.Equal("Brick", AnyText("Brick (Tier 1)", "Brick (Tier 2)"));
+    Assert.Equal("Fire brick / Slab", AnyText("Fire brick", "Slab"));
+    Assert.Equal("Brick", AnyText("Red brick", "Tan Brick", "Old grey brick"));
+    Assert.Equal(
+      "Fire brick",
+      AnyText("Fire brick of kind 1 k", "Fire brick 2 k", "Fire brick k")
+    );
+    Assert.Equal("Oak", AnyText("Oak", "Ash", "Elm"));
+    Assert.Equal("Pot (old)", AnyText("Pot (old)", "Pot (old)"));
+  }
+
+  // Fails when lines that read alike are summed though each takes an item the other does not, or the
+  // sum keeps the wider code.
+  [Fact]
+  public void Any_lines_are_summed_into_the_narrower_of_two_sets()
+  {
+    Name("t:a-1", "Brick (1)");
+    Name("t:a-2", "Brick (2)");
+    Name("t:a-3", "Brick (3)");
+    BillLine Any(string code, double count) =>
+      new(BillDepartment.Stores, BillLineKind.Any, code, count, "");
+
+    Assert.Equal(
+      [("t:@(a-[12])", 3d), ("t:@(a-[13])", 4d)],
+      BillText
+        .Lines(
+          _world.World,
+          [Any("t:a-*", 1), Any("t:@(a-[12])", 2), Any("t:@(a-[13])", 4)]
+        )
+        .Where(l => l.Line != null)
+        .Select(l => (l.Line!.Code, l.Line.Count))
+    );
+  }
+
+  // Fails when a registered name is passed over and the code reads as its collectible.
+  [Fact]
+  public void A_registered_name_is_printed_for_its_code()
+  {
+    _world.RegisterItem("t:pool");
+    BillSources.RegisterName("t:pool", ExlibLang.BillDeptCupola);
+
+    Assert.Equal(
+      Lang.Get(ExlibLang.BillDeptCupola)
+        + ": "
+        + Lang.Get(ExlibLang.BillNoroute),
+      BillText
+        .Lines(
+          _world.World,
+          [
+            new BillLine(
+              BillDepartment.Stores,
+              BillLineKind.NoRoute,
+              "t:pool",
+              1,
+              ""
+            ),
+          ]
+        )[^1]
+        .Text
+    );
+  }
+
   private IReadOnlyList<BillWay> Ways(string code, params BillEdge[] edges)
   {
     BillSources.Register("t:fake", new Fake(edges));
