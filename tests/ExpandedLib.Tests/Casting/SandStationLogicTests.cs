@@ -591,7 +591,7 @@ public class SandStationLogicTests {
   [InlineData(80, 2, 10, true)]
   [InlineData(80, 2, 0, false)]
   [InlineData(40, 2, 10, false)]
-  public void The_head_stands_in_the_runner_box_once_the_pieces_are_full(
+  public void The_head_stands_in_the_feed_once_the_pieces_are_full(
     int amount,
     int pressed,
     int share,
@@ -822,6 +822,42 @@ public class SandStationLogicTests {
       SandStationLogic.FillingMeshKey("test:casting/x", 2, 1),
       SandStationLogic.FillingMeshKey("test:casting/x", 2, 2)
     );
+  }
+
+  // Fails when a core drawn beside its piece shows before the piece is pressed or the core seated, or a filling with no
+  // core to seat loses a part named as one.
+  [Fact]
+  public void A_core_beside_its_piece_is_drawn_once_seated() {
+    ShapeElement Piece(int k) =>
+      Group(
+        $"Piece{k}",
+        Group("Bedded", new ShapeElement { Name = "Sand1" }),
+        Group("Level", new ShapeElement { Name = "Sand2" })
+      );
+    ShapeElement Core(int k) =>
+      Group($"Core{k}", new ShapeElement { Name = "Bore" });
+    var pieces = new Shape {
+      Elements = [Piece(1), Piece(2), Core(1), Core(2)],
+    };
+    var lone = new Shape {
+      Elements = [new ShapeElement { Name = "Sand" }, Core(1)],
+    };
+    string[] Cores(Shape shape, int pressed, int cored = int.MaxValue) =>
+      [
+        .. SandStationLogic
+          .PrunedToPressed(shape, pressed, cored)
+          .Elements.Select(e => e.Name)
+          .Where(n => n.StartsWith("Core")),
+      ];
+
+    Assert.Empty(Cores(pieces, 1, 0));
+    Assert.Equal(["Core1"], Cores(pieces, 1));
+    Assert.Equal(["Core1"], Cores(pieces, 1, 1));
+    Assert.Equal(["Core1"], Cores(pieces, 2, 1));
+    Assert.Equal(["Core1", "Core2"], Cores(pieces, 2, 2));
+    Assert.Empty(Cores(lone, 1, 0));
+    Assert.Equal(["Core1"], Cores(lone, 1, 1));
+    Assert.Same(lone, SandStationLogic.PrunedToPressed(lone, 1));
   }
 
   #endregion
