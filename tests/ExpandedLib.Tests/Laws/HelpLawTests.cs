@@ -239,6 +239,113 @@ public class HelpLawTests
     Assert.True(Names(law, "\"test:flat\"", "box with no id"));
   }
 
+  #region Text and icon rows
+
+  private static readonly HashSet<string> Tools =
+  [
+    "shovel",
+    "hammer",
+    "wrench",
+    "iron hammer",
+  ];
+
+  private static List<(string Name, string? Tool)> Stacks(
+    params (string Name, string? Tool)[] stacks
+  ) => [.. stacks];
+
+  // Fails when the row named is dropped from the law, or any other row also reads the input.
+  [Theory]
+  [InlineData("Lower the top roll to its working position", "HT1")]
+  [InlineData("Take the key, then the face", "HT2")]
+  [InlineData("Open or shut the door", "HT3")]
+  [InlineData("Add coke up to 8", "HT4")]
+  [InlineData("Free stuck stock (wrench)", "HT5")]
+  [InlineData("Click to fix the part", "HT6")]
+  [InlineData("Hold to feed the cut", "HT6")]
+  [InlineData("Lift the leaf when lit", "HT7")]
+  public void Each_text_row_names_only_its_own_input(string text, string row) =>
+    Assert.Equal([row], HelpLaw.TextRows(text, Tools));
+
+  // Fails when the exempt parenthesis is read as text (HT8): counted in HT1, a bracket for HT5, "hold"
+  // for HT6.
+  [Theory]
+  [InlineData("Drive in a plate (hammer in off hand)")]
+  [InlineData("Feed the cut (hold)")]
+  [InlineData("Fit the part")]
+  public void The_exempt_parenthesis_and_a_clean_line_break_no_text_row(
+    string text
+  ) => Assert.Empty(HelpLaw.TextRows(text, Tools));
+
+  // Fails when a parenthesis naming no tool word is exempted.
+  [Fact]
+  public void An_off_hand_parenthesis_naming_no_tool_is_a_bracket() =>
+    Assert.Equal(
+      ["HT5"],
+      HelpLaw.TextRows("Fit it (bucket in off hand)", Tools)
+    );
+
+  // Fails when HI1 is dropped, or reads a line whose stacks could show the tool.
+  [Fact]
+  public void A_tool_named_in_words_with_no_stack_to_show_it_is_named()
+  {
+    Assert.Equal(
+      ["HI1"],
+      HelpLaw.IconRows("Dig with a shovel", Stacks(), Tools)
+    );
+    Assert.Empty(
+      HelpLaw.IconRows("Dig with a shovel", Stacks(("Flint", null)), Tools)
+    );
+  }
+
+  // Fails when HI2 is dropped, or reads a name the stacks do not show.
+  [Fact]
+  public void An_item_named_in_words_that_its_own_stacks_show_is_named()
+  {
+    Assert.Equal(
+      ["HI2"],
+      HelpLaw.IconRows("Add charcoal", Stacks(("Charcoal", null)), Tools)
+    );
+    Assert.Empty(
+      HelpLaw.IconRows("Add fuel", Stacks(("Charcoal", null)), Tools)
+    );
+  }
+
+  // Fails when HI3 is dropped, or names a line whose stacks are not the off-hand tool.
+  [Fact]
+  public void An_off_hand_tool_the_stacks_show_is_named()
+  {
+    Assert.Equal(
+      ["HI3"],
+      HelpLaw.IconRows(
+        "Fit the gear (hammer in off hand)",
+        Stacks(("Iron hammer", "hammer")),
+        Tools
+      )
+    );
+    Assert.Empty(
+      HelpLaw.IconRows(
+        "Fit the gear (hammer in off hand)",
+        Stacks(("Iron gear", null)),
+        Tools
+      )
+    );
+  }
+
+  // Fails when the law stops reading the text of a line it finds on a box, or reads it without the row id.
+  [Fact]
+  [PlantedDefect(typeof(HelpLaw), nameof(HelpLaw.Run))]
+  public void A_line_whose_text_breaks_a_row_is_named()
+  {
+    BlockLaws.Law law = Run(
+      Machine("wordy", ["tap"], [], ("tap", "Click to fix the part"))
+    );
+
+    Assert.Single(law.Findings);
+    Assert.True(Names(law, "\"Click to fix the part\"", "HT6"));
+  }
+
+  #endregion
+
   private sealed class Windowed : BlockEntityMachineStation
   {
     protected override MachineSlotSpec[] SlotSpecs => [];
