@@ -1,3 +1,4 @@
+using ExpandedLib.Helpers;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 
@@ -16,7 +17,7 @@ public static class MoltenContents {
   public const string MoldUnitsKey = "fillLevel";
 
   /// <summary>Reads the metal content and unit count carried by <paramref name="itemStack"/> under
-  /// <paramref name="unitsKey"/>, or (null, 0) when it carries nothing.</summary>
+  /// <paramref name="unitsKey"/>, or (null, 0) when it carries nothing or its metal no longer resolves (logged).</summary>
   public static (ItemStack? content, int units) Read(
     ItemStack itemStack,
     string unitsKey,
@@ -28,9 +29,8 @@ public static class MoltenContents {
     )
       return (null, 0);
 
-    ItemStack? content = beData.GetItemstack("contents");
-    content?.ResolveBlockOrItem(worldForResolve);
-    return (content, beData.GetInt(unitsKey));
+    ItemStack? content = beData.GetResolvedStack("contents", worldForResolve);
+    return content == null ? (null, 0) : (content, beData.GetInt(unitsKey));
   }
 
   /// <summary>Writes <paramref name="content"/> and <paramref name="units"/> onto

@@ -4,6 +4,7 @@ using System.Linq;
 using ExpandedLib.Helpers;
 using ExpandedLib.Industry.Casting;
 using ExpandedLib.Industry.Metals;
+using ExpandedLib.Industry.Molten;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
@@ -507,6 +508,75 @@ public class SandStationTests : IDisposable {
     Assert.Equal(SandStationLevel.Full, fresh.Sand);
     Assert.True(fresh.HasImpression);
     Assert.Equal(2, fresh.Pressed);
+  }
+
+  // Fails when a pattern that no longer resolves is read back as an impression (mutant: the DropImpression
+  // call in FromTreeAttributes removed).
+  [Fact]
+  public void An_impression_whose_pattern_is_gone_is_dropped_on_load_and_logged() {
+    var scene = SandStationScene.Build();
+    ItemStack pattern = scene.PatternStack("row", pieces: 4);
+    scene.Interact(pattern);
+    scene.Interact(pattern);
+    scene.World.Log.Expect(EnumLogType.Warning, "cc_pattern");
+
+    var fresh = (BlockEntitySandStation)
+      scene.World.Reload(
+        scene.Entity.Pos,
+        tree => tree.SetString("cc_pattern", "game:pattern-gone")
+      )!;
+
+    Assert.False(fresh.HasImpression);
+    Assert.Equal(0, fresh.Pressed);
+    Assert.Equal(SandStationLogic.AfterShakeOut, fresh.Sand);
+  }
+
+  // Fails when a chunk load leaves the pour of a dropped impression in the cell (mutant: the EmptyOrphanedPour
+  // call in Initialize removed).
+  [Fact]
+  public void The_pour_of_a_dropped_impression_is_emptied_when_the_station_initializes() {
+    var scene = SandStationScene.Build();
+    ItemStack pattern = scene.PatternStack("row", units: 25, pieces: 4);
+    for (int i = 0; i < 4; i++)
+      scene.Interact(pattern);
+    scene.Pour(100, 1300f);
+    var tree = new TreeAttribute();
+    scene.Entity.ToTreeAttributes(tree);
+    tree.SetString("cc_pattern", "game:pattern-gone");
+    scene.World.Log.Expect(EnumLogType.Warning, "cc_pattern");
+    var fresh = new BlockEntitySandStation {
+      Pos = scene.Entity.Pos.Copy(),
+      Block = scene.Entity.Block,
+    };
+    var cell = new BEBehaviorMoltenCell(fresh);
+    fresh.Behaviors.Add(cell);
+    cell.ConfigureFromFiller(null, null, new JsonObject(JToken.Parse("{}")));
+
+    fresh.FromTreeAttributes(tree, scene.World.World);
+    Assert.Equal(100, cell.CellAmount);
+    fresh.Initialize(scene.World.Api);
+
+    Assert.Equal(0, cell.CellAmount);
+  }
+
+  // Fails when a re-read on a running server leaves the pour of a dropped impression (mutant: the
+  // EmptyOrphanedPour call in DropImpression removed).
+  [Fact]
+  public void A_server_re_read_empties_the_pour_of_a_dropped_impression_at_once() {
+    var scene = SandStationScene.Build();
+    ItemStack pattern = scene.PatternStack("row", units: 25, pieces: 4);
+    for (int i = 0; i < 4; i++)
+      scene.Interact(pattern);
+    scene.Pour(100, 1300f);
+    var tree = new TreeAttribute();
+    scene.Entity.ToTreeAttributes(tree);
+    tree.SetString("cc_pattern", "game:pattern-gone");
+    scene.World.Log.Expect(EnumLogType.Warning, "cc_pattern");
+
+    scene.Entity.FromTreeAttributes(tree, scene.World.World);
+
+    Assert.False(scene.Entity.HasImpression);
+    Assert.Equal(0, scene.Molten.CellAmount);
   }
 
   // Fails when the break spawns nothing.

@@ -335,9 +335,9 @@ public abstract class BlockEntityMachineTool
   private (MachineAnchor Anchor, string? Carrier, Vector3 Turn)? FindMount(
     ItemStack piece
   ) {
-    if (Kind is not { } kind)
+    if (Kind is not { } kind || piece.Collectible is not { } collectible)
       return null;
-    string code = piece.Collectible.Code.ToString();
+    string code = collectible.Code.ToString();
     MachineMount? mount = kind.Mounts.FirstOrDefault(m =>
       string.Equals(m.Item, code, StringComparison.OrdinalIgnoreCase)
     );
@@ -946,8 +946,8 @@ public abstract class BlockEntityMachineTool
   /// <summary>The block-info line for the mounted piece: the step and its percent, or its stroke count on a stroke job, why the machine will not cut it, that it is a finished piece to take out, or that no job takes it here.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
   /// when none is fitted, and the feed control held on a held kind.</summary>
-  /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands, or the
-  /// block's <c>infoLines</c> do not declare the line's key.</returns>
+  /// <returns>The line, or null when the block names no kind, the work slot is empty and the drive stands, the piece's
+  /// item does not resolve, or the block's <c>infoLines</c> do not declare the line's key.</returns>
   public string? InfoLine() =>
     InfoEntry() is { } entry && InfoLines.Writes(this, entry.Key)
       ? Lang.Get(entry.Key, entry.Args)
@@ -964,6 +964,9 @@ public abstract class BlockEntityMachineTool
           [string.Join(", ", wants.Select(want => Lang.Get(want)))]
         )
         : null;
+    // A piece whose item did not resolve has no name to print.
+    if (held.Collectible is null)
+      return null;
 
     (MachiningJob? job, MachineKindStep? step) = CurrentJob();
     if (job is null || step is null)
