@@ -872,6 +872,11 @@ public abstract class BlockNetworkNode
       : base.GetCollisionBoxes(blockAccessor, pos);
   }
 
+  public override Cuboidf[] GetParticleCollisionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) => ParticleCollisionBoxes ?? GetCollisionBoxes(blockAccessor, pos);
+
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
     BlockPos pos
