@@ -55,9 +55,11 @@ public class BillReaderTests : IDisposable
       Code = item.Code,
       Quantity = quantity,
       IsTool = tool,
+      Consume = !tool,
       ResolvedItemStack = new ItemStack(item, quantity),
     };
 
+  /// <summary>The recipe as a client has it.</summary>
   private GridRecipe Recipe(
     CollectibleObject product,
     int count,
@@ -65,20 +67,24 @@ public class BillReaderTests : IDisposable
     JObject? attributes = null,
     params CraftingRecipeIngredient[] ingredients
   ) =>
-    new()
-    {
-      Name = new AssetLocation(name),
-      Width = 3,
-      Height = 1,
-      Output = new CraftingRecipeIngredient
+    _world.Received(
+      new GridRecipe
       {
-        Type = product is Block ? EnumItemClass.Block : EnumItemClass.Item,
-        Code = product.Code,
-        ResolvedItemStack = new ItemStack(product, count),
-      },
-      ResolvedIngredients = ingredients,
-      Attributes = new JsonObject(attributes ?? []),
-    };
+        Name = new AssetLocation(name),
+        Width = ingredients.Length,
+        Height = 1,
+        Output = new CraftingRecipeIngredient
+        {
+          Type = product is Block ? EnumItemClass.Block : EnumItemClass.Item,
+          Code = product.Code,
+          ResolvedItemStack = new ItemStack(product, count),
+        },
+        Ingredients = [],
+        IngredientPattern = "",
+        ResolvedIngredients = ingredients,
+        Attributes = new JsonObject(attributes ?? []),
+      }
+    );
 
   private IReadOnlyList<BillLine> Bill(string code, int count) =>
     ExpandedLib.Bills.Bill.Expand(_world.World, code, count);
@@ -89,7 +95,8 @@ public class BillReaderTests : IDisposable
     string code
   ) => Assert.Single(bill, l => l.Kind == kind && l.Code == code);
 
-  // Fails when the grid reader reads every quantity as 1: the iron reads 2, not 6.
+  // Fails when the grid reader reads every quantity as 1: the iron reads 2, not 6. Fails too when
+  // a client's tool, Consume false and no IsTool, reads as used up.
   [Fact]
   public void A_grid_recipe_sums_its_cells_and_keeps_its_tool()
   {

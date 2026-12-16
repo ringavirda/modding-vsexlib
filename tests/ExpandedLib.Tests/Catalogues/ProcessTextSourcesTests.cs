@@ -374,5 +374,40 @@ public sealed class ProcessTextSourcesTests
     Assert.True(edges.Single(e => e.Input == "t:casting").FullName);
     Assert.Null(edges.Single(e => e.Input == "game:brick").Action);
   }
+
+  // Fails when a client's tool, Consume false and no IsTool, is read as a part of the product.
+  [Fact]
+  public void A_clients_recipe_consumes_no_tool()
+  {
+    using var world = new TestWorld();
+    Item plank = world.RegisterItem("t:plank");
+    Item chisel = world.RegisterItem("t:chisel");
+    Item box = world.RegisterItem("t:box");
+    CraftingRecipeIngredient Cell(Item item, int quantity, bool tool) =>
+      new()
+      {
+        Type = EnumItemClass.Item,
+        Code = item.Code,
+        Quantity = quantity,
+        IsTool = tool,
+        Consume = !tool,
+        ResolvedItemStack = new ItemStack(item, quantity),
+      };
+    GridRecipe recipe = world.Received(
+      new GridRecipe
+      {
+        Name = new AssetLocation("t:box"),
+        Width = 2,
+        Height = 1,
+        Output = Cell(box, 1, false),
+        Ingredients = [],
+        IngredientPattern = "",
+        ResolvedIngredients = [Cell(plank, 2, false), Cell(chisel, 1, true)],
+        Attributes = new JsonObject(new JObject()),
+      }
+    );
+
+    Assert.Equal([("t:plank", 2)], RecipeInputs.Consumed(recipe));
+  }
 }
 #endif

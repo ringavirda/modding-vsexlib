@@ -1522,3 +1522,4 @@ ExpandedLib.Bills.BillWay.Text.get -> string!
 ExpandedLib.Bills.BillWay.BillWay(int Route, string! Place, string! Material) -> void
 static ExpandedLib.Bills.BillText.Ways(Vintagestory.API.Common.IWorldAccessor! world, string! code) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillWay!>!
 static ExpandedLib.Bills.BillSources.RegisterName(string! code, string! langKey) -> void
+static ExpandedLib.Machines.RecipeDiagram.IsKept(Vintagestory.API.Common.CraftingRecipeIngredient! ingredient) -> bool

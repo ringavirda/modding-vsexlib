@@ -43,6 +43,21 @@ public static class RecipeDiagram
     Of(recipe) != null
     && (recipe.Attributes?[ConsumeAttribute].AsBool(false) ?? false);
 
+  /// <summary>Whether a craft leaves <paramref name="ingredient"/> with the player: a tool, or one
+  /// handed back as itself. Reads the same on a client, whose recipes carry
+  /// <c>Consume</c> and not <c>IsTool</c>.</summary>
+  /// <param name="ingredient">A recipe's ingredient, resolved or not.</param>
+  /// <returns>False for an ingredient the craft spends or turns into something else.</returns>
+  public static bool IsKept(CraftingRecipeIngredient ingredient) =>
+    ingredient.IsTool
+    || !ingredient.Consume
+    || (
+      ingredient.ReturnedStack?.Code is { } back
+      && back.Equals(
+        ingredient.ResolvedItemStack?.Collectible.Code ?? ingredient.Code
+      )
+    );
+
   /// <summary>Whether <paramref name="collectible"/> is a diagram: its code path starts
   /// <c>diagram-</c>, in any domain.</summary>
   /// <param name="collectible">The item or block; may be null.</param>

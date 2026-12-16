@@ -107,13 +107,11 @@ internal sealed class GridBillSource : IBillSource
     {
       if (CodeOf(ingredient) is not { } code)
         continue;
-      bool kept =
-        ingredient.IsTool || ingredient.ReturnedStack?.Code?.ToString() == code;
       inputs.Add(
         new BillInput(
           code,
           ingredient.Quantity,
-          kept ? BillUse.Kept : BillUse.Consumed,
+          RecipeDiagram.IsKept(ingredient) ? BillUse.Kept : BillUse.Consumed,
           ingredient
         )
       );
