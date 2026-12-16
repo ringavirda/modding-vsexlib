@@ -22,10 +22,6 @@ internal static class ProcessTextWords {
       )
       .Properties()
       .ToDictionary(p => "exlib:" + p.Name, p => (string)p.Value!);
-    lang["exlib:processtext-machine-lathe"] = "lathe";
-    lang["exlib:processtext-machine-shear"] = "shear";
-    lang["exlib:processtext-machine-workbench-vice"] = "vice bench";
-    lang["exlib:processtext-job-shear"] = "cut";
     return lang;
   }
 
