@@ -20,7 +20,7 @@ public sealed class ProcessText {
   /// <summary>Action lines a tooltip prints, the last of them the count of the rest when there are more.</summary>
   public const int ActionLines = 3;
 
-  /// <summary>Outputs an action line names before it says how many more there are.</summary>
+  /// <summary>Outputs an action line names before it says how many more there are. The <c>Built into</c> line names three.</summary>
   public const int NamedOutputs = 2;
 
   /// <summary>The lang key of an action: <c>exlib:processtext-action-</c>, the verb and the machine key.
@@ -40,6 +40,8 @@ public sealed class ProcessText {
     "exlib:craftsequences",
     "exlib:recipediagrams",
   ];
+
+  private const int NamedBuilds = 3;
 
   private const int NoteRank = 90;
   private const int BuildsRank = 99;
@@ -364,14 +366,21 @@ public sealed class ProcessText {
       )
     );
     var groups =
-      new List<(string Action, List<string> Outputs, List<string> Or)>();
+      new List<(
+        string Action,
+        List<string> Outputs,
+        List<string> Or,
+        bool Built
+      )>();
     foreach (ProcessEdge edge in edges) {
       if (edge.Hand && edges.Any(m => !m.Hand && Pair(m, edge)))
         continue;
       string action = words.Say(edge.Action!, edge.ActionArgs ?? []);
       int at = groups.FindIndex(g => g.Action == action);
       if (at < 0) {
-        groups.Add((action, [], []));
+        groups.Add(
+          (action, [], [], edge.Action == ExlibLang.ProcesstextActionBuilt)
+        );
         at = groups.Count - 1;
       }
       string output =
@@ -410,14 +419,21 @@ public sealed class ProcessText {
         groups.RemoveAt(j);
       }
     List<(string Text, bool Note)> lines = [];
-    foreach ((string action, List<string> outputs, List<string> or) in groups) {
+    foreach (
+      (
+        string action,
+        List<string> outputs,
+        List<string> or,
+        bool built
+      ) in groups
+    ) {
       lines.Add(
         outputs.Count == 0
           ? (action, true)
           : (
             words.Say(
               ExlibLang.ProcesstextActionLine,
-              [action, OutputList(words, outputs)]
+              [action, OutputList(words, outputs, built)]
             ),
             false
           )
@@ -452,26 +468,41 @@ public sealed class ProcessText {
 
   private string OutputText(ProcessWords words, ProcessEdge edge, string own) {
     var location = new AssetLocation(edge.Output);
-    string? keyed = words.SayIf?.Invoke(
-      location.Domain + ":itemcount-" + location.Path,
-      [edge.OutputCount]
-    );
+    bool bare = edge.Action == ExlibLang.ProcesstextActionDiagram;
+    string? keyed = bare
+      ? null
+      : words.SayIf?.Invoke(
+        location.Domain + ":itemcount-" + location.Path,
+        [edge.OutputCount]
+      );
     if (keyed != null)
       return keyed;
     string name = edge.FullName
       ? LowerName(words.ItemName(edge.Output))
       : ShortName(words.ItemName(edge.Output), own);
-    return edge.OutputCount <= 1
+    return edge.OutputCount <= 1 || bare
       ? name
       : words.Say(ExlibLang.ProcesstextTimes, [edge.OutputCount, name]);
   }
 
-  private static string OutputList(ProcessWords words, List<string> outputs) =>
+  private static string OutputList(
+    ProcessWords words,
+    List<string> outputs,
+    bool built
+  ) =>
     outputs.Count switch {
       1 => outputs[0],
       NamedOutputs => words.Say(
         ExlibLang.ProcesstextListAnd,
         [outputs[0], outputs[1]]
+      ),
+      NamedBuilds when built => words.Say(
+        ExlibLang.ProcesstextListThree,
+        [outputs[0], outputs[1], outputs[2]]
+      ),
+      _ when built => words.Say(
+        ExlibLang.ProcesstextListMoreThree,
+        [outputs[0], outputs[1], outputs[2], outputs.Count - NamedBuilds]
       ),
       _ => words.Say(
         ExlibLang.ProcesstextListMore,
