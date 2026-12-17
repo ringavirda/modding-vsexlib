@@ -94,6 +94,8 @@ public class CapRecordTests {
 
     Assert.Null(read.CapAt(BlockFacing.UP));
     Assert.Null(read.CapFastenersAt(BlockFacing.UP));
+    world.Log.Expect(EnumLogType.Warning, "Item id 9002 (size 1)");
+    world.Log.Expect(EnumLogType.Warning, "Item id 9003 (size 2)");
   }
 
   // Fails when a paste keeps the cap under the id of the world it was saved in.

@@ -43,7 +43,7 @@ public class CapFaceTests {
     var net = Assert.IsType<PipeNetwork>(w.NetworkAt(RunPos));
     net.RestoreState(
       new PipeNetworkState {
-        Volume = ExlibValues.LitresPerPipe,
+        Volume = 2 * ExlibValues.LitresPerPipe,
         MediumType = "Steam",
       }
     );
@@ -92,7 +92,7 @@ public class CapFaceTests {
   public void Cap_LumpedSealsCappedEnd() {
     var w = NewLumpedWorld(1, BlockFacing.UP);
 
-    Assert.Equal(ExlibValues.LitresPerPipe, TickedVolume(w), 3);
+    Assert.Equal(2 * ExlibValues.LitresPerPipe, TickedVolume(w), 3);
   }
 
   // Fails when a cap is read on a face with no record, so the open end beside a capped one shuts too.
@@ -101,7 +101,7 @@ public class CapFaceTests {
     var w = NewLumpedWorld(2, BlockFacing.UP);
 
     Assert.Equal(
-      ExlibValues.LitresPerPipe - ExlibValues.GasLeakRate,
+      2 * (ExlibValues.LitresPerPipe - ExlibValues.GasLeakRate),
       TickedVolume(w),
       3
     );

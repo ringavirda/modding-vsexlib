@@ -429,6 +429,7 @@ public class MetalFamilyEmitterTests {
     };
     var world = new TestWorld();
     world.RegisterVanillaClasses();
+    world.RegisterClasses(typeof(MetalFamilyEmitter).Assembly);
     List<ExItemDef> defs = Emit(m);
 
     IReadOnlyList<Item> items = world.DefineItems(defs);
@@ -478,6 +479,7 @@ public class MetalFamilyEmitterTests {
   public void Every_generated_item_loads_whole_on_this_game_series() {
     var world = new TestWorld();
     world.RegisterVanillaClasses();
+    world.RegisterClasses(typeof(MetalFamilyEmitter).Assembly);
     List<ExItemDef> defs = Emit(Shipped("iiex", "castiron"));
 
     IReadOnlyList<Item> items = world.DefineItems(defs);

@@ -644,7 +644,7 @@ public class SetupHoldTests
       )
     );
     Assert.Contains(
-      "needs code, count or attribute",
+      "needs code, count, grade or attribute",
       Refused("[{\"expect\": {\"slot\": 0}}]")
     );
   }

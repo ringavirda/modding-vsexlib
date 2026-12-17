@@ -774,13 +774,13 @@ public class HandAssemblyCapTests
   {
     var scene = CapScene.Lumped(bolts: 10);
     Assert.Equal(
-      ExlibValues.LitresPerPipe - ExlibValues.GasLeakRate,
+      2 * (ExlibValues.LitresPerPipe - ExlibValues.GasLeakRate),
       scene.Ticked(),
       3
     );
 
     Assert.Null(scene.Fit(BlockFacing.UP));
-    Assert.Equal(ExlibValues.LitresPerPipe, scene.Ticked(), 3);
+    Assert.Equal(2 * ExlibValues.LitresPerPipe, scene.Ticked(), 3);
     BlockPos above = scene.JoinAbove();
     Assert.NotSame(scene.World.NetworkAt(Cell), scene.World.NetworkAt(above));
     scene.Rotate(BlockFacing.UP);
@@ -1131,7 +1131,7 @@ public class HandAssemblyCapTests
       net.RestoreState(
         new PipeNetworkState
         {
-          Volume = ExlibValues.LitresPerPipe,
+          Volume = 2 * ExlibValues.LitresPerPipe,
           MediumType = "Steam",
         }
       );

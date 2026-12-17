@@ -6,6 +6,9 @@ namespace ExpandedLib.Tests;
 [CollectionDefinition("MetalRegistry", DisableParallelization = true)]
 public class MetalRegistryCollection { }
 
+[CollectionDefinition("Grades", DisableParallelization = true)]
+public class GradesCollection { }
+
 [CollectionDefinition("MaterialRoles", DisableParallelization = true)]
 public class MaterialRolesCollection { }
 
