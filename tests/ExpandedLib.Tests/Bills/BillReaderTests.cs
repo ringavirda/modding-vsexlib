@@ -843,5 +843,22 @@ public class BillReaderTests : IDisposable
     Assert.Equal(1, One(bill, BillLineKind.Work, "game:slab-down-free").Count);
     Assert.Equal(8, One(bill, BillLineKind.Store, "game:brick-fire").Count);
   }
+
+  // Fails when a cell asking for another facing of a block than its recipe makes stays a finished block,
+  // where the code spells its side as one letter (mutant: Turned reads BlockFacing.FromCode).
+  [Fact]
+  public void A_block_turned_by_a_letter_is_laid_by_its_recipe()
+  {
+    Brick("game:course-n", "game:brick-fire", 4);
+    _world.Register(
+      TestBlocks.Configure(new Block(), "game:course-w", _blockId++)
+    );
+    Furnace("game:course-w", (2, 0), (2, 1));
+
+    IReadOnlyList<BillLine> bill = Bill("t:hearth-n", 1);
+
+    Assert.Equal(1, One(bill, BillLineKind.Work, "game:course-n").Count);
+    Assert.Equal(8, One(bill, BillLineKind.Store, "game:brick-fire").Count);
+  }
 }
 #endif

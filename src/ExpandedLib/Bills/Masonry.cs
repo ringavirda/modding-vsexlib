@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using ExpandedLib.Checks;
+using ExpandedLib.Helpers;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -247,7 +248,8 @@ internal sealed class Masonry
   private static string Turned(string code) =>
     string.Join(
       "-",
-      code.Split('-').Select(s => BlockFacing.FromCode(s) == null ? s : "*")
+      code.Split('-')
+        .Select(s => ExOrientation.FacingFromSide(s) == null ? s : "*")
     );
 }
 #endif
