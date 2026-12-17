@@ -43,7 +43,7 @@
   <PropertyGroup>
     <CurrentGameTfm>net10.0</CurrentGameTfm>
     <CurrentGameVer>1.22.0</CurrentGameVer>
-    <AllGameTfms>net7.0;net8.0;net10.0</AllGameTfms>
+    <AllGameTfms>net8.0;net10.0</AllGameTfms>
   </PropertyGroup>
   <!-- =================== end VERSION MANIFEST =================== -->
 
