@@ -1,0 +1,24 @@
+{
+  "code": "bareclosed",
+  "class": "SetupBareBlock",
+  "entityClass": "SetupFitFrame",
+  "behaviors": [ { "name": "BlockEntityInteract" } ],
+  "attributes": {
+    "fillerOffsets": [  ]
+  },
+  "entityBehaviors": [
+    {
+      "name": "ExRightClickConstructable",
+      "properties": {
+        "stages": [
+          {},
+          {
+            "requireStacks": [
+              { "type": "item", "code": "game:stick", "quantity": 2 }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
