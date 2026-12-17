@@ -74,22 +74,23 @@ public sealed class ControlRouter {
   /// </summary>
   /// <remarks>
   /// A hit on no control, or on an id whose state is Hidden, goes to the body handler; a control none of whose
-  /// handlers takes the held item returns false.
+  /// handlers takes the held item returns false. Ends the player's <see cref="ControlPress"/> first.
   /// </remarks>
   /// <param name="world">The world of the click.</param>
   /// <param name="player">The clicking player.</param>
   /// <param name="principalSel">The selection at the principal's cell, as the filler forwards it.</param>
   /// <param name="clickedCell">The footprint cell clicked, or null for the principal's own cell.</param>
-  /// <returns>True when a handler took the click; false lets the machine-wide verbs and construction run, and
-  /// also when the click hit a tracked control outside its box at the server's pose, grown by
-  /// <see cref="ControlHold.ClickToleranceVoxels"/>, in which case no handler ran. A handled click on the server
-  /// latches the hold on the hit box's id for <see cref="ControlHold"/>.</returns>
+  /// <returns>True when a handler took the click; false lets the machine-wide verbs and construction run, also when
+  /// the click hit a tracked control outside its box at the server's pose, grown by
+  /// <see cref="ControlHold.ClickToleranceVoxels"/>. A handled click on the server latches the hold on the hit
+  /// box's id for <see cref="ControlHold"/>.</returns>
   public bool Route(
     IWorldAccessor world,
     IPlayer player,
     BlockSelection principalSel,
     BlockPos? clickedCell
   ) {
+    ControlPress.End(player);
     IBlockAccessor accessor = world.BlockAccessor;
     ControlHit hit = ControlHit.Of(
       accessor.GetBlock(principalSel.Position),

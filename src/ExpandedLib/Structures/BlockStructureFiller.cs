@@ -409,6 +409,7 @@ public partial class BlockStructureFiller
     BlockSelection blockSel
   ) {
     _swallowed.Remove(byPlayer.PlayerUID);
+    ControlPress.End(byPlayer);
     // A held placeable block skips the forward, except a liquid container, a flame, a block the
     // principal takes here (TakesHeldBlock) and one its next construction stage takes.
     ItemStack? held = byPlayer.InventoryManager?.ActiveHotbarSlot?.Itemstack;
@@ -436,8 +437,10 @@ public partial class BlockStructureFiller
       bool handled = pb is IFillerInteractionTarget target
         ? target.OnFillerInteractStart(world, byPlayer, psel, blockSel.Position)
         : pb.OnBlockInteractStart(world, byPlayer, psel);
-      if (handled)
+      if (handled) {
+        ControlPress.Begun(byPlayer, blockSel.Position);
         return true;
+      }
     }
 
     // Unhandled, attach face: let the engine do its normal placement.
@@ -486,6 +489,8 @@ public partial class BlockStructureFiller
       return false;
     if (!TryGetPrincipal(world, blockSel.Position, out var pp, out var pb))
       return base.OnBlockInteractStep(secondsUsed, world, byPlayer, blockSel);
+    if (ControlPress.Holds(byPlayer, pp))
+      return true;
     BlockSelection psel = Repoint(blockSel, pp);
     return pb is IFillerInteractionTarget target
       ? target.OnFillerInteractStep(
@@ -506,6 +511,7 @@ public partial class BlockStructureFiller
   ) {
     if (_swallowed.Remove(byPlayer.PlayerUID))
       return;
+    ControlPress.End(byPlayer);
     if (!TryGetPrincipal(world, blockSel.Position, out var pp, out var pb)) {
       base.OnBlockInteractStop(secondsUsed, world, byPlayer, blockSel);
       return;
@@ -523,8 +529,9 @@ public partial class BlockStructureFiller
       pb.OnBlockInteractStop(secondsUsed, world, byPlayer, psel);
   }
 
-  /// <summary>Ends or relatches a hold begun on this cell. A hold on a tracked control that
-  /// <see cref="ControlHold.Relatch"/> keeps is refused (false); any other cancel goes to the principal's
+  /// <summary>Ends or relatches a hold begun on this cell. A press spent through <see cref="ControlPress"/> whose
+  /// aim stays on the principal's cells is refused (false), and so is a hold on a tracked control that
+  /// <see cref="ControlHold.Relatch"/> keeps; any other cancel goes to the principal's
   /// <c>OnBlockInteractCancel</c> with the selection repointed at it, and to the base for an orphaned cell.</summary>
   public override bool OnBlockInteractCancel(
     float secondsUsed,
@@ -543,6 +550,10 @@ public partial class BlockStructureFiller
         blockSel,
         cancelReason
       );
+    if (
+      ControlPress.Relatch(world, byPlayer, pp, blockSel.Position, cancelReason)
+    )
+      return false;
     if (ControlHold.Relatch(pb, world, byPlayer, pp, blockSel, cancelReason))
       return false;
     return pb.OnBlockInteractCancel(

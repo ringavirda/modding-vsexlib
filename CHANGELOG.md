@@ -9,6 +9,7 @@ see the git history.
 
 ### Added
 
+- **`ControlPress`** (ExpandedLib): a handler that flips a state calls `ControlPress.Take(player, principalPos)` on client and server; the press then answers every later step of the held click true with no effect, so the game never restarts the click, until release, a change of hotbar slot or the aim leaving the machine. `BlockStructureFiller`, `BlockFilledMegastructure` and `BlockNetworkNode` hold it; a principal that answers its own cell's step, stop or cancel asks `Holds` and calls `End`. `TestPlayer.HoldButton` holds the button for a number of seconds.
 - **Bloomery and Puddling departments** (ExpandedLib): `BillDepartment.Bloomery` and `BillDepartment.Puddling` sort between Smithy and Foundry, each with a heading of its own, and their lines offer no other maker. `Bill.Forgings(world, code)` lists the smithing recipes that make a code, those of `game:` codes too, which a bill takes from Stores and `Bill.Routes` does not answer for.
 - **Molten step face** (ExpandedLib, ExpandedLib.Industry): `MoltenSurfaceRenderer` draws a vertical face of metal, in its own texture, glow and light, down to a joined molten surface that stands lower at the block's edge, as wide as the channel the two share; `SurfaceRenderer.DrawBeyond` is the hook it draws it from.
 - **`MpRunReading.LoadNm` and `MpRun.DragNm`** (ExpandedLib.Industry): the run's reading holds the torque every node of its group opposes the drive with, at the node's own speed; `DragNm` answers the torque a link at a cell puts on the line that drives it, past its ratio.
