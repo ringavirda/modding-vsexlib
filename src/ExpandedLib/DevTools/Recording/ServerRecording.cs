@@ -4,7 +4,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
-using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -666,7 +665,7 @@ internal sealed class ServerRecording
   {
     Close();
     var timer = Stopwatch.StartNew();
-    BlockPos pos = IMegablockFootprint.Landed(api.World, held, sel.Position);
+    BlockPos pos = sessions.LandedAt(held, sel.Position);
     Block block = api.World.BlockAccessor.GetBlock(pos);
     JObject step = RecorderSteps.Place(
       Absolute(pos),

@@ -228,6 +228,21 @@ public sealed class RecorderConfigTests : IDisposable
     );
   }
 
+  // Fails when the system's Dispose drops a running recording without detaching it (mutant: no Detach in
+  // PlayRecorderModSystem.Dispose), so its handler outlives the world.
+  [Fact]
+  public void A_recording_still_running_leaves_the_notice_with_its_world()
+  {
+    BeginServerFed();
+
+    _rig.System.Dispose();
+
+    Assert.DoesNotContain(
+      ExConfigChanges.Subscribers(),
+      s => s is ExlibRecordingSession
+    );
+  }
+
   // Fails when the client half's handler stays on the notice after the stop.
   [Fact]
   public void The_client_half_leaves_the_notice_at_the_stop()

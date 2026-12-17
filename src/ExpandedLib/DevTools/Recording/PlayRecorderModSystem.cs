@@ -663,8 +663,11 @@ internal sealed class PlayRecorderModSystem : ModSystem
   {
     if (_hooked)
       Unhook();
+    ServerRecording[] running = Snapshot();
     lock (_recordingsGate)
       _recordings.Clear();
+    foreach (ServerRecording recording in running)
+      recording.Detach();
     if (_clientApi != null)
       _clientApi.Event.LeaveWorld -= OnLeaveWorld;
     _clientRecording?.Dispose();

@@ -9,6 +9,7 @@ using ExpandedLib.Blocks;
 using ExpandedLib.Config;
 using ExpandedLib.DevTools;
 using ExpandedLib.Networks;
+using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -98,6 +99,9 @@ internal sealed class ExlibRecordingSession : IRecordingSession
     drawn[source] = now;
     sink.Write("projection", (JObject)now.DeepClone(), started);
   }
+
+  public BlockPos? LandedAt(Block? held, BlockPos placing) =>
+    IMegablockFootprint.Landed(api.World, held, placing);
 
   public BlockPos? AnimatedAt(BlockPos looked)
   {

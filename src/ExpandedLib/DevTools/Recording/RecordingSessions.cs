@@ -122,6 +122,23 @@ internal sealed class RecordingSessions : IDisposable
       }
   }
 
+  /// <summary>The first non-null <see cref="IRecordingSession.LandedAt"/> of the open sessions.</summary>
+  /// <returns>The cell the block stands in; <paramref name="placing"/> when no session answers.</returns>
+  public BlockPos LandedAt(Block? held, BlockPos placing)
+  {
+    foreach (IRecordingSession session in open.ToArray())
+      try
+      {
+        if (session.LandedAt(held, placing) is { } at)
+          return at;
+      }
+      catch (Exception e)
+      {
+        Drop(session, e);
+      }
+    return placing;
+  }
+
   /// <summary>The first non-null <see cref="IRecordingSession.AnimatedAt"/> of the open sessions.</summary>
   /// <returns>The position to sample; <paramref name="looked"/> when no session answers.</returns>
   public BlockPos AnimatedAt(BlockPos looked)

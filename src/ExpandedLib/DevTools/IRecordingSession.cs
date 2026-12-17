@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System;
 using System.Collections.Generic;
+using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Newtonsoft.Json.Linq;
 
@@ -29,9 +30,17 @@ public interface IRecordingSession : IDisposable
   /// <param name="inBox">True for a position inside the recorded box.</param>
   /// <param name="into">Cleared by the half before each call; the session only adds.</param>
   void RunsIn(
-    Func<BlockPos, bool> inBox,
+    System.Func<BlockPos, bool> inBox,
     ICollection<RecordedRunReading> into
   ) { }
+
+  /// <summary>Server half only, at each placement: the cell a block stands in once placed, for a block that does
+  /// not stand in the placing cell. Main thread.</summary>
+  /// <param name="held">The block placed; null when the stack held none.</param>
+  /// <param name="placing">The placing cell, already offset across the aimed face.</param>
+  /// <returns>The cell to record; null to leave the placing one, the default. The first session to answer
+  /// wins.</returns>
+  BlockPos? LandedAt(Block? held, BlockPos placing) => null;
 
   /// <summary>Client half only, at each motion sample: the position whose block entity animates for a looked-at
   /// position, such as a structure's principal for one of its cells. Main thread.</summary>

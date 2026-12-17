@@ -87,6 +87,7 @@ ExpandedLib.DevTools.IRecordingHeaderProvider.Owners(Vintagestory.API.Common.ICo
 ExpandedLib.DevTools.IRecordingHeaderProvider.Sections(Vintagestory.API.Common.ICoreAPI! api) -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, System.Func<Newtonsoft.Json.Linq.JToken!>!>>!
 ExpandedLib.DevTools.IRecordingSession
 ExpandedLib.DevTools.IRecordingSession.AnimatedAt(Vintagestory.API.MathTools.BlockPos! looked) -> Vintagestory.API.MathTools.BlockPos?
+ExpandedLib.DevTools.IRecordingSession.LandedAt(Vintagestory.API.Common.Block? held, Vintagestory.API.MathTools.BlockPos! placing) -> Vintagestory.API.MathTools.BlockPos?
 ExpandedLib.DevTools.IRecordingSession.NetworksAt(Vintagestory.API.MathTools.BlockPos! pos, Newtonsoft.Json.Linq.JArray! rows) -> void
 ExpandedLib.DevTools.IRecordingSession.PoseAt(Vintagestory.API.MathTools.BlockPos! pos, Newtonsoft.Json.Linq.JObject! into) -> void
 ExpandedLib.DevTools.IRecordingSession.RunsIn(System.Func<Vintagestory.API.MathTools.BlockPos!, bool>! inBox, System.Collections.Generic.ICollection<ExpandedLib.DevTools.RecordedRunReading>! into) -> void
