@@ -99,6 +99,7 @@ internal sealed class ServerRecording
   private double tickSumMs;
   private double tickWorstMs;
   private int tickSamples;
+  private readonly RecorderStalls stalls;
   private bool schematicStale;
   private RecorderWorld? world;
   private RecorderPlayer? playerState;
@@ -125,10 +126,12 @@ internal sealed class ServerRecording
     ICoreServerAPI api,
     IServerNetworkChannel channel,
     IServerPlayer player,
-    string choice
+    string choice,
+    IGcSource? gc = null
   )
   {
     this.api = api;
+    stalls = new RecorderStalls(gc ?? new RuntimeGcSource());
     this.channel = channel;
     Player = player;
     Choice = choice;
@@ -171,13 +174,16 @@ internal sealed class ServerRecording
     && Player.Entity.Controls.HandUse == EnumHandInteract.None;
 
   /// <summary>Takes one tick of the recorder's listener; every tenth, the first included, also sends the
-  /// client the tick summary so far.</summary>
+  /// client the tick summary so far. A tick over <see cref="RecorderStalls.ThresholdMs"/> also writes a <c>stall</c>
+  /// entry.</summary>
   /// <param name="dtSeconds">The time since the listener's last call, in seconds.</param>
   public void AddTick(float dtSeconds)
   {
     LastTickMs = dtSeconds * 1000.0;
     tickSumMs += LastTickMs;
     tickWorstMs = Math.Max(tickWorstMs, LastTickMs);
+    if (stalls.Take(LastTickMs) is { } stall)
+      SendFields("stall", stall, Now, Stopwatch.StartNew());
     if (tickSamples++ % TicksPerSummary == 0)
       Control(
         new RecorderControlPacket
@@ -569,13 +575,7 @@ internal sealed class ServerRecording
       || working
     )
       return;
-    logs.Enqueue(
-      new QueuedLog(
-        type,
-        Format(message, args),
-        Now
-      )
-    );
+    logs.Enqueue(new QueuedLog(type, Format(message, args), Now));
   }
 
   private void OnCrash(EnumLogType type, string message, params object[] args)
@@ -919,8 +919,7 @@ internal sealed class ServerRecording
     schematicStale |= Choice == "touched";
   }
 
-  private JObject Entry(string kind) =>
-    new() { ["kind"] = kind, ["t"] = Now };
+  private JObject Entry(string kind) => new() { ["kind"] = kind, ["t"] = Now };
 
   private void Send(JObject entry, Stopwatch timer) =>
     Send(entry, timer.Elapsed);
