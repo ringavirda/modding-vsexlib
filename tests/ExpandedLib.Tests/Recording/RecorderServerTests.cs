@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.DevTools;
+using ExpandedLib.Recording;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
@@ -52,6 +53,7 @@ public sealed class RecorderServerTests : IDisposable
       new CommandArgumentParsers(_world.Api)
     );
     _system.StartServerSide(_world.Api);
+    ExlibRecordingParts.Register(_world.Api);
     _channels = _world.Channels("exlibRecorder");
     _player = _channels.Sender;
     _player.Entity.Pos.SetPos(100.5, 64, 200.5);
