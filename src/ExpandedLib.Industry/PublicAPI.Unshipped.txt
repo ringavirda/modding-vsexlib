@@ -1243,6 +1243,7 @@ ExpandedLib.Industry.Machining.MachineMount.Rotation.get -> System.Numerics.Vect
 ExpandedLib.Industry.Machining.MachineMount.Rotation.init -> void
 static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg, ExpandedLib.Industry.Machining.MachineSpindle? spindle, float angleRad, float[]? parentPose, System.Numerics.Vector3 mountRotationDeg) -> float[]!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.ParentPose(string! element) -> float[]?
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceFraction.get -> float
 ExpandedLib.Industry.MechanicalPower.BeltAnchor
 ExpandedLib.Industry.MechanicalPower.BeltAnchor.BeltAnchor(Vintagestory.API.MathTools.Vec3f! Pivot, float Rim) -> void
 ExpandedLib.Industry.MechanicalPower.BeltAnchor.Pivot.get -> Vintagestory.API.MathTools.Vec3f!
