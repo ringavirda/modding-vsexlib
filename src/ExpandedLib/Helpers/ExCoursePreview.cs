@@ -67,9 +67,10 @@ public sealed class ExCoursePreview
 
   /// <summary>Shows the preview of <paramref name="held"/> aimed at <paramref name="selection"/>.
   /// Call it every held tick: it does nothing while the selected block and the held item are the ones
-  /// of the last call, and clears the tint when nothing is selected. An item whose click changes the world
+  /// of the last call, and clears the tint when nothing is selected or when <paramref name="held"/> is not in the
+  /// active hotbar slot (an item in the off hand never drives it). An item whose click changes the world
   /// calls <see cref="Clear"/> after that click, so the next call recomputes against the changed blocks.</summary>
-  /// <param name="player">The local player aiming.</param>
+  /// <param name="player">The local player aiming; <paramref name="held"/> must be the item in their active hotbar slot.</param>
   /// <param name="held">The item driving the preview.</param>
   /// <param name="selection">The block looked at; null when none.</param>
   /// <param name="course">Called on a recompute with the selection; returns the cells the click would
@@ -84,6 +85,10 @@ public sealed class ExCoursePreview
     > course
   ) {
     _player = player;
+    if (!ReferenceEquals(ActiveCollectible(player), held)) {
+      Clear();
+      return;
+    }
     if (selection?.Position is not { } at) {
       Clear();
       return;
@@ -140,12 +145,10 @@ public sealed class ExCoursePreview
   internal void Watch() {
     if (_held == null || _player == null)
       return;
-    CollectibleObject? now = _player
-      .InventoryManager
-      ?.ActiveHotbarSlot
-      ?.Itemstack
-      ?.Collectible;
-    if (!ReferenceEquals(now, _held))
+    if (!ReferenceEquals(ActiveCollectible(_player), _held))
       Clear();
   }
+
+  private static CollectibleObject? ActiveCollectible(IPlayer player) =>
+    player.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible;
 }
