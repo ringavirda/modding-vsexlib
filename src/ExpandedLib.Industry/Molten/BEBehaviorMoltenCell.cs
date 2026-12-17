@@ -430,7 +430,8 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
         new AssetLocation(CellMetalType),
         _cellTemperature,
         metal
-      ) is { } bits
+      )
+        is { } bits
     )
       drops.Add(bits);
     int slag = (int)(SlagAmount * share);
@@ -442,7 +443,8 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
         new AssetLocation(MoltenMetal.SlagCode),
         _cellTemperature,
         slag
-      ) is { } lumps
+      )
+        is { } lumps
     )
       drops.Add(lumps);
     return drops;

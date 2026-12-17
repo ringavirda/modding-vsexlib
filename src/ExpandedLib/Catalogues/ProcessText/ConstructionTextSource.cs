@@ -54,9 +54,7 @@ public sealed class ConstructionTextSource : IProcessTextSource {
           if (at < 0)
             bill.Add((code, need.Quantity, stage.Optional));
           else if (bill[at].Optional == stage.Optional)
-            bill[at] = bill[at] with {
-              Count = bill[at].Count + need.Quantity,
-            };
+            bill[at] = bill[at] with { Count = bill[at].Count + need.Quantity };
         }
       }
     string domain = block.Code.Domain;

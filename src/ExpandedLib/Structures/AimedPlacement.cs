@@ -15,11 +15,7 @@ namespace ExpandedLib.Structures;
 /// <param name="cell">The cell it is drawn in, in world coordinates.</param>
 /// <param name="refusal">The failure code the click would be refused with; null when it would be taken.</param>
 [EditorBrowsable(EditorBrowsableState.Never)]
-public sealed class AimedPlacement(
-  Block placed,
-  BlockPos cell,
-  string? refusal
-) {
+public sealed class AimedPlacement(Block placed, BlockPos cell, string? refusal) {
   /// <summary>The variant drawn, in its own turn.</summary>
   public Block Placed { get; } = placed;
 

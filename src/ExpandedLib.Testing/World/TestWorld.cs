@@ -222,9 +222,8 @@ public sealed partial class TestWorld : IDisposable {
       ClientApi.ObjectCache.Returns(clientCache);
       ((ICoreAPI)ClientApi).ObjectCache.Returns(clientCache);
     }
-    ClientApi.ObjectCache![RecordingClock.OverrideKey] = (Func<long>)(
-      () => _clockMs
-    );
+    ClientApi.ObjectCache![RecordingClock.OverrideKey] =
+      (Func<long>)(() => _clockMs);
 
     foreach ((string code, EnumTool? tool) in DefaultTools.ToArray()) {
       Item item = RegisterItem(code);

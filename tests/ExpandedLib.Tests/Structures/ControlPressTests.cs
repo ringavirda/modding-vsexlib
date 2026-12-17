@@ -20,7 +20,9 @@ public class ControlPressTests
   private static readonly BlockPos At = new(10, 5, 10);
 
   // Declines every step of its fillers, as a machine without a held control does.
-  private sealed class Machine : BlockFilledMegastructure, IFillerInteractionTarget
+  private sealed class Machine
+    : BlockFilledMegastructure,
+      IFillerInteractionTarget
   {
     public bool Open;
     public int Turns;
@@ -125,7 +127,13 @@ public class ControlPressTests
       EnumItemUseCancelReason why
     ) =>
       Cell(cell)
-        .OnBlockInteractCancel(1f, world, Player.Player, Aim(cell, "door"), why);
+        .OnBlockInteractCancel(
+          1f,
+          world,
+          Player.Player,
+          Aim(cell, "door"),
+          why
+        );
 
     private Block Cell(int cell) =>
       World.Accessor.GetBlock(At.AddCopy(cell, 0, 0));
@@ -146,7 +154,9 @@ public class ControlPressTests
   [Theory]
   [InlineData(0)]
   [InlineData(1)]
-  public void A_held_toggle_flips_once_and_the_next_press_flips_it_back(int cell)
+  public void A_held_toggle_flips_once_and_the_next_press_flips_it_back(
+    int cell
+  )
   {
     using var scene = new Scene();
 

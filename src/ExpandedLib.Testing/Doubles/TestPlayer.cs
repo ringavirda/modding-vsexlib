@@ -546,12 +546,7 @@ public sealed class TestPlayer {
         {
           if (
             !At()
-              .OnBlockInteractStep(
-                now - begun,
-                _world.World,
-                Player,
-                selection
-              )
+              .OnBlockInteractStep(now - begun, _world.World, Player, selection)
           )
             Stop(now - begun);
         }

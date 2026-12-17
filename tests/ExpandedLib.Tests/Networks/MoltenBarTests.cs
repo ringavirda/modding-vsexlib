@@ -197,8 +197,14 @@ public class MoltenBarTests
 
     private IReadOnlyList<ItemStack> Drops() =>
       [
-        new ItemStack(Api.World.GetItem(new AssetLocation("game:metalbit-iron")), 2),
-        new ItemStack(Api.World.GetItem(new AssetLocation("game:metalbit-copper")), 3),
+        new ItemStack(
+          Api.World.GetItem(new AssetLocation("game:metalbit-iron")),
+          2
+        ),
+        new ItemStack(
+          Api.World.GetItem(new AssetLocation("game:metalbit-copper")),
+          3
+        ),
       ];
   }
 
@@ -521,7 +527,8 @@ public class MoltenBarTests
         {
           Code = new AssetLocation("game:hammer-iron"),
           Tool = EnumTool.Hammer,
-          StorageFlags = EnumItemStorageFlags.General | EnumItemStorageFlags.Offhand,
+          StorageFlags =
+            EnumItemStorageFlags.General | EnumItemStorageFlags.Offhand,
         }
       )
     );

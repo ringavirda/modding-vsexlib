@@ -196,11 +196,13 @@ public class OccupiedLawTests {
   }
 
   private sealed class Lifted : BlockFilledMegastructure {
-    public override int PlacingLift(IWorldAccessor world, BlockPos placing) => 1;
+    public override int PlacingLift(IWorldAccessor world, BlockPos placing) =>
+      1;
   }
 
   private sealed class LiftedCareless : BlockFilledMegastructure {
-    public override int PlacingLift(IWorldAccessor world, BlockPos placing) => 1;
+    public override int PlacingLift(IWorldAccessor world, BlockPos placing) =>
+      1;
 
     protected override bool HasRoom(IWorldAccessor world, BlockPos pos) => true;
   }

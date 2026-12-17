@@ -21,8 +21,16 @@ public class AimedPlacementTests
 
   private readonly TestWorld _world = new();
   private readonly Item _held = new() { Code = new AssetLocation("t:rail") };
-  private readonly Block _left = TestBlocks.Configure(new Block(), "t:rail-left", 501);
-  private readonly Block _right = TestBlocks.Configure(new Block(), "t:rail-right", 502);
+  private readonly Block _left = TestBlocks.Configure(
+    new Block(),
+    "t:rail-left",
+    501
+  );
+  private readonly Block _right = TestBlocks.Configure(
+    new Block(),
+    "t:rail-right",
+    502
+  );
   private readonly List<BlockSelection> _asked = [];
   private readonly List<MultiTextureMeshRef> _uploaded = [];
   private AimedPlacement? _answer;

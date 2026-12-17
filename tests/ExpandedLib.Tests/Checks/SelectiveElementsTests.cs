@@ -198,8 +198,7 @@ public class SelectiveElementsTests {
     Assert.Empty(result.Findings);
   }
 
-  private static IReadOnlyList<string> Composed(params string[] paths)
-  {
+  private static IReadOnlyList<string> Composed(params string[] paths) {
     using var files = new PlantedFiles();
     files.Write("shapes/machine.json", Shape);
     return SelectiveElements.Composed(paths, files.Path("shapes/machine.json"));
@@ -208,8 +207,7 @@ public class SelectiveElementsTests {
   // Fails when the composed list is judged path by path, not as the game reads it (mutant: Composed counts every element as drawn): the bare group first draws the group alone.
   [Fact]
   [PlantedDefect(typeof(SelectiveElements), nameof(SelectiveElements.Composed))]
-  public void A_bare_group_before_its_subtree_draws_the_group_without_its_children()
-  {
+  public void A_bare_group_before_its_subtree_draws_the_group_without_its_children() {
     IReadOnlyList<string> findings = Composed("Root/Base", "Root/Base/*");
 
     Assert.Equal(
@@ -222,15 +220,13 @@ public class SelectiveElementsTests {
   }
 
   [Fact]
-  public void A_subtree_before_the_bare_group_draws_the_whole_group()
-  {
+  public void A_subtree_before_the_bare_group_draws_the_whole_group() {
     Assert.Empty(Composed("Root/Base/*", "Root/Base"));
   }
 
   [Fact]
   [PlantedDefect(typeof(SelectiveElements), nameof(SelectiveElements.Composed))]
-  public void A_composed_path_that_names_no_element_is_found()
-  {
+  public void A_composed_path_that_names_no_element_is_found() {
     Assert.Equal(
       ["Root/Basement/*: names no element"],
       Composed("Root/Basement/*", "Root/Lid")

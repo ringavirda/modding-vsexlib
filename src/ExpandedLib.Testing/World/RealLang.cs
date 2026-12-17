@@ -51,10 +51,10 @@ public static class RealLang {
     foreach (string tree in new[] { "game", "survival", "creative" })
       foreach (string from in new[] { "en", locale }.Distinct())
         folders.Add(("game", Path.Combine(game, "assets", tree, "lang"), from));
-    foreach (string tree in RepoPaths.AllAssetTrees().Append(RepoPaths.Assets("exlib")))
-      folders.Add(
-        (Path.GetFileName(tree), Path.Combine(tree, "lang"), locale)
-      );
+    foreach (
+      string tree in RepoPaths.AllAssetTrees().Append(RepoPaths.Assets("exlib"))
+    )
+      folders.Add((Path.GetFileName(tree), Path.Combine(tree, "lang"), locale));
     folders.Add(
       (
         "game",

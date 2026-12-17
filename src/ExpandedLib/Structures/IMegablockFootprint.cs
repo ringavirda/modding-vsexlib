@@ -45,11 +45,7 @@ public interface IMegablockFootprint {
   /// <param name="held">The block placed; null reads as an ordinary block.</param>
   /// <param name="placing">The placing cell, already offset across the aimed face.</param>
   /// <returns>A new position; <paramref name="placing"/> is not changed.</returns>
-  static BlockPos Landed(
-    IWorldAccessor world,
-    Block? held,
-    BlockPos placing
-  ) =>
+  static BlockPos Landed(IWorldAccessor world, Block? held, BlockPos placing) =>
     held is IMegablockFootprint mega
       ? placing.UpCopy(mega.PlacingLift(world, placing))
       : placing.Copy();

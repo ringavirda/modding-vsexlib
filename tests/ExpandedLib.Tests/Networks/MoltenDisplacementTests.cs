@@ -54,7 +54,10 @@ public class MoltenDisplacementTests {
     public static (Canal Canal, Cell[] Cells) Line(int count, int capacity) {
       var cells = Enumerable
         .Range(0, count)
-        .Select(x => new Cell { IsFlowSource = x == 0, MaxUnitCapacity = capacity })
+        .Select(x => new Cell {
+          IsFlowSource = x == 0,
+          MaxUnitCapacity = capacity,
+        })
         .ToArray();
       return (
         new Canal(cells.Select((c, x) => (new BlockPos(x, 0, 0), c)).ToArray()),
@@ -222,7 +225,11 @@ public class MoltenDisplacementTests {
   // Fails when Feeds drops the fall clause: the foot of the fall is not pushed and its iron stays.
   [Fact]
   public void The_foot_of_a_fall_is_pushed_by_slag_on_the_slope() {
-    var source = new Cell { IsFlowSource = true, MaxUnitCapacity = 100, Fall = 1 };
+    var source = new Cell {
+      IsFlowSource = true,
+      MaxUnitCapacity = 100,
+      Fall = 1,
+    };
     var foot = new Cell { MaxUnitCapacity = 100, Fall = 1 };
     var onward = new Cell { MaxUnitCapacity = 100, Fall = 1 };
     var slope = new Cell { MaxUnitCapacity = 100, Fall = 0 };

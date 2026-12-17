@@ -200,7 +200,8 @@ public static class MoltenMetal {
       : (byte)0;
 
   /// <summary>The molten-item code of slag, as a cell reports it in <see cref="IMoltenCell.CellMetalType"/>.</summary>
-  internal static string SlagCode => MetalRegistry.MoltenItemOf("slag").ToString();
+  internal static string SlagCode =>
+    MetalRegistry.MoltenItemOf("slag").ToString();
 
   /// <summary>Whether <paramref name="metalType"/> is the molten-item code of slag.</summary>
   /// <param name="metalType">A molten-item code such as "game:ingot-slag"; empty is not slag.</param>

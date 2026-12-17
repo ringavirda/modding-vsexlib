@@ -41,7 +41,11 @@ public sealed class MachineClipOffsetTests {
   // Fails when a keyframe that does not name the element breaks the span (mutant: every keyframe taken as a bound).
   [Fact]
   public void A_keyframe_of_another_element_is_stepped_over() {
-    Assert.Equal(-2.5f, MachineClipOffset.At(Machine, "feed", "Bed", 0.5f).Y, 3);
+    Assert.Equal(
+      -2.5f,
+      MachineClipOffset.At(Machine, "feed", "Bed", 0.5f).Y,
+      3
+    );
   }
 
   // Fails when the offset past the last keyframe drops to zero, or a fraction outside 0 to 1 is not clamped.
@@ -55,7 +59,13 @@ public sealed class MachineClipOffsetTests {
   // Fails when an unknown clip or element answers anything but no offset.
   [Fact]
   public void An_unknown_clip_or_element_gives_no_offset() {
-    Assert.Equal(Vector3.Zero, MachineClipOffset.At(Machine, "other", "Bed", 0.5f));
-    Assert.Equal(Vector3.Zero, MachineClipOffset.At(Machine, "feed", "Table", 0.5f));
+    Assert.Equal(
+      Vector3.Zero,
+      MachineClipOffset.At(Machine, "other", "Bed", 0.5f)
+    );
+    Assert.Equal(
+      Vector3.Zero,
+      MachineClipOffset.At(Machine, "feed", "Table", 0.5f)
+    );
   }
 }

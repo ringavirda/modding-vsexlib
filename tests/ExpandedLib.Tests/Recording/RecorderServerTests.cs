@@ -158,7 +158,8 @@ public sealed class RecorderServerTests : IDisposable
 
   private sealed class Lifted : BlockFilledMegastructure
   {
-    public override int PlacingLift(IWorldAccessor world, BlockPos placing) => 1;
+    public override int PlacingLift(IWorldAccessor world, BlockPos placing) =>
+      1;
   }
 
   // Fails when the step is written at the aimed cell (mutant: ServerRecording.Place reads sel.Position, not the landed cell): the setup it makes then places nothing.
@@ -589,9 +590,8 @@ public sealed class RecorderServerTests : IDisposable
       "Play recording server half failed: clock"
     );
     Begin("all");
-    _world.Api.ObjectCache["exlib:recordingclock"] = (Func<long>)(() =>
-      throw new InvalidOperationException("clock")
-    );
+    _world.Api.ObjectCache["exlib:recordingclock"] =
+      (Func<long>)(() => throw new InvalidOperationException("clock"));
 
     string? failure = _system.Stop(_player);
 

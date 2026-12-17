@@ -262,7 +262,14 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
           && (
             (
               pushed.Contains(a.Pos)
-              && !Feeds(blockAccessor, b, a, face.Opposite, distFromStart, distToMold)
+              && !Feeds(
+                blockAccessor,
+                b,
+                a,
+                face.Opposite,
+                distFromStart,
+                distToMold
+              )
             )
             || (
               pushed.Contains(b.Pos)
@@ -418,11 +425,17 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
           !Nodes.Contains(apos)
           || blockAccessor.GetBlockEntity(apos) is not IMoltenCell aCell
           || aCell.CellAmount <= 0
-          || !MoltenMetal.Displaces(aCell.CellMetalType, b.Cell.CellMetalType, slag)
+          || !MoltenMetal.Displaces(
+            aCell.CellMetalType,
+            b.Cell.CellMetalType,
+            slag
+          )
         )
           continue;
         var a = (Pos: apos, Cell: aCell);
-        if (!Feeds(blockAccessor, a, b, face.Opposite, distFromStart, distToMold))
+        if (
+          !Feeds(blockAccessor, a, b, face.Opposite, distFromStart, distToMold)
+        )
           continue;
         bool level = face.Axis != EnumAxis.Y && aCell.Fall == b.Cell.Fall;
         int keep =
@@ -475,7 +488,10 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
       int maxFlow =
         EdgeRules(giver.Cell.FlowRules, x.FlowRules)?.FlowRate
         ?? ExlibValues.MoltenFlowRate;
-      demand[i] = Math.Max(0, Math.Min(x.MaxUnitCapacity - x.CellAmount, maxFlow));
+      demand[i] = Math.Max(
+        0,
+        Math.Min(x.MaxUnitCapacity - x.CellAmount, maxFlow)
+      );
     }
     var given = new int[arms.Count];
     var byDemand = Enumerable

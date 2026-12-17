@@ -405,7 +405,11 @@ public sealed class ProcessTextSourcesTests
       new ConstructionTextSource()
         .Edges(world.World)
         .Select(e =>
-          (e.Input, e.InputCount, string.Join(",", e.Details.Select(d => d.Key)))
+          (
+            e.Input,
+            e.InputCount,
+            string.Join(",", e.Details.Select(d => d.Key))
+          )
         )
     );
   }

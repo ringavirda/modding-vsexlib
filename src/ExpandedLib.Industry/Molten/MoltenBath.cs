@@ -46,7 +46,8 @@ public readonly record struct MoltenBath(
     float temperature,
     int capacity,
     out int taken
-  ) => AddTo(code, units, temperature, capacity, MoltenMetal.SlagCode, out taken);
+  ) =>
+    AddTo(code, units, temperature, capacity, MoltenMetal.SlagCode, out taken);
 
   /// <summary>Takes up to <paramref name="units"/> of the metal, never slag over it. When the metal is
   /// gone and slag stands, the bath becomes slag alone, drawn by the next call.</summary>
@@ -91,8 +92,14 @@ public readonly record struct MoltenBath(
       (result.Held * result.Temperature + taken * temperature)
       / (result.Held + taken);
     return slagArrives && !slagAlone && !IsEmpty
-      ? result with { Slag = result.Slag + taken, Temperature = mean }
-      : result with { Units = result.Units + taken, Temperature = mean };
+      ? result with {
+        Slag = result.Slag + taken,
+        Temperature = mean,
+      }
+      : result with {
+        Units = result.Units + taken,
+        Temperature = mean,
+      };
   }
 
   internal MoltenBath DrawFrom(

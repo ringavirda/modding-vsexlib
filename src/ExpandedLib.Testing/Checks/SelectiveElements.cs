@@ -187,7 +187,10 @@ public static class SelectiveElements {
     foreach (JToken element in level) {
       string name = (string?)element["name"] ?? "";
       string[]? childKeep = null;
-      if (keep != null && !CollectibleViews.SelectiveMatch(name, keep, out childKeep))
+      if (
+        keep != null
+        && !CollectibleViews.SelectiveMatch(name, keep, out childKeep)
+      )
         continue;
       string path = prefix + name;
       drawn.Add(path);
@@ -215,7 +218,13 @@ public static class SelectiveElements {
       if (last)
         named.Add(path);
       else
-        Named(element["children"] as JArray ?? [], segments, at + 1, path + "/", named);
+        Named(
+          element["children"] as JArray ?? [],
+          segments,
+          at + 1,
+          path + "/",
+          named
+        );
     }
   }
 

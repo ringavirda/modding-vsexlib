@@ -154,7 +154,11 @@ public class LineVoiceTests
   {
     using TestWorld world = NewWorld();
     var ear = new Ear(world, Vec(10, 5, 20));
-    using var loop = new ExSoundLoop(Clip, 0.5f) { BasePitch = 0.5f, LowPass = 0.3f };
+    using var loop = new ExSoundLoop(Clip, 0.5f)
+    {
+      BasePitch = 0.5f,
+      LowPass = 0.3f,
+    };
 
     ear.Follow(loop, 2f, 4);
     (SoundParams made, _) = Assert.Single(ear.Loaded);
@@ -176,7 +180,12 @@ public class LineVoiceTests
   {
     using TestWorld world = NewWorld();
     var ear = new Ear(world, Vec(10, 5, 20));
-    Line(world, 3, 2f, new MpLineSound(Clip, 0.2f, 16f, 2f, 0.75f, 0.4f, SoundRank.Gears));
+    Line(
+      world,
+      3,
+      2f,
+      new MpLineSound(Clip, 0.2f, 16f, 2f, 0.75f, 0.4f, SoundRank.Gears)
+    );
 
     ear.Tick(20);
 

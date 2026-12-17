@@ -22,11 +22,9 @@ internal sealed class MegablockShapePreview(
   CollectibleObject held,
   System.Func<IPlayer, ShapeAim?> aims,
   string projection
-)
-  : IRenderer
+) : IRenderer
 #if GAME_GE_1_22
-    ,
-    IPlacingProjection
+    , IPlacingProjection
 #endif
 {
   private ProjectionDrawing? _drawing;

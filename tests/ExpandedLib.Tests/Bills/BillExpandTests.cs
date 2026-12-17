@@ -376,11 +376,7 @@ public class BillExpandTests : IDisposable
       Grid: new GridRecipe
       {
         Attributes = new JsonObject(
-          new JObject
-          {
-            ["diagram"] = diagram,
-            ["consumeDiagram"] = consume,
-          }
+          new JObject { ["diagram"] = diagram, ["consumeDiagram"] = consume }
         ),
       }
     );
@@ -483,7 +479,12 @@ public class BillExpandTests : IDisposable
       Edge(
         "t:head",
         1,
-        [Take("t:part", 1), Take("t:plug", 1), Take("t:cap", 1), Take("t:hat", 1)]
+        [
+          Take("t:part", 1),
+          Take("t:plug", 1),
+          Take("t:cap", 1),
+          Take("t:hat", 1),
+        ]
       ),
       Keyed("t:part", "t:blast"),
       Keyed("t:part", "t:cupola"),
@@ -494,7 +495,10 @@ public class BillExpandTests : IDisposable
       Keyed("t:hat", "t:kiln")
     );
 
-    Assert.Equal(["t:cupola", "t:kiln"], Kept(bill).Select(k => k.Code).Order());
+    Assert.Equal(
+      ["t:cupola", "t:kiln"],
+      Kept(bill).Select(k => k.Code).Order()
+    );
   }
 
   // Fails when a kept input is linked to the first craft that uses it alone.

@@ -142,8 +142,14 @@ public static class BillText
         .Select(alike => new Route(
           alike.First().edge,
           alike.First().at,
-          [.. alike.Select(w => w.edge.Grid).OfType<GridRecipe>()
-            .Select(RecipeDiagram.Of).OfType<string>().Distinct()]
+          [
+            .. alike
+              .Select(w => w.edge.Grid)
+              .OfType<GridRecipe>()
+              .Select(RecipeDiagram.Of)
+              .OfType<string>()
+              .Distinct(),
+          ]
         ))
         .GroupBy(r => PlaceOf(world, r.Edge))
         .SelectMany(place =>
@@ -321,7 +327,8 @@ public static class BillText
     [
       .. edges.Select(
         (r, i) =>
-          r.Edge.Inputs.Where(n => n.Use == use)
+          r
+            .Edge.Inputs.Where(n => n.Use == use)
             .Where(n => Matches(world, n.Code).Length > 0)
             .Where(n => either[i] == "" || !r.Diagrams.Contains(n.Code))
             .Select(n => Called(world, n.Code))

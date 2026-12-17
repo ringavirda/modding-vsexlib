@@ -109,8 +109,7 @@ internal sealed class GridBillSource : IBillSource
       ? $"{edge.Output}|{edge.Yield}|{edge.Station}|"
         + string.Join(
           ",",
-          edge
-            .Inputs.Where(i => i.Code != diagram)
+          edge.Inputs.Where(i => i.Code != diagram)
             .Select(i => $"{i.Use} {i.Quantity} {i.Code}")
             .Order(StringComparer.Ordinal)
         )

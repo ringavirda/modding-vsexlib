@@ -646,11 +646,7 @@ public class BillTextTests : IDisposable
       Grid: new GridRecipe
       {
         Attributes = new JsonObject(
-          new JObject
-          {
-            ["diagram"] = diagram,
-            ["consumeDiagram"] = consume,
-          }
+          new JObject { ["diagram"] = diagram, ["consumeDiagram"] = consume }
         ),
       }
     );
@@ -660,9 +656,7 @@ public class BillTextTests : IDisposable
   [Fact]
   public void Ways_of_two_kept_diagrams_are_one_that_names_both()
   {
-    foreach (
-      string code in new[] { "t:head", "t:blast", "t:cupola", "t:kiln" }
-    )
+    foreach (string code in new[] { "t:head", "t:blast", "t:cupola", "t:kiln" })
       _world.RegisterItem(code);
     TestLang
       .Service.Get(ExlibLang.ProcesstextEither, Arg.Any<object[]>())

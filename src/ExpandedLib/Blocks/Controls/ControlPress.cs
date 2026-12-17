@@ -91,9 +91,9 @@ public static class ControlPress {
           return true;
         }
       } else if (
-        player.CurrentBlockSelection is { Position: { } aimed } aim
-        && ControlHit.OnStructure(world, principal, aimed)
-      ) {
+          player.CurrentBlockSelection is { Position: { } aimed } aim
+          && ControlHit.OnStructure(world, principal, aimed)
+        ) {
         player.Entity.Controls.HandUsingBlockSel = aim.Clone();
         return true;
       }

@@ -53,7 +53,10 @@ public class MoltenBathTests {
     Assert.Equal(20, d);
     Assert.Equal((Iron, 20, 40), (under.Metal, under.Units, under.Slag));
     Assert.Equal(Slag, under.TopOf(Slag));
-    Assert.Equal(Iron, Add(MoltenBath.Empty, Iron, 5, 1500f, 100, out _).TopOf(Slag));
+    Assert.Equal(
+      Iron,
+      Add(MoltenBath.Empty, Iron, 5, 1500f, 100, out _).TopOf(Slag)
+    );
   }
 
   // Fails when the metal check is skipped while slag stands: copper goes in beside iron and slag.
