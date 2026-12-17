@@ -905,6 +905,9 @@ public class BlockLawsTests {
     Assert.Equal(["test:described fresh prints its description"], law.Findings);
   }
 
+  private const string SevenLines =
+    "status 0 | status 1 | status 2 | status 3 | status 4 | status 5 | status 6";
+
   // Fails when the line limit is raised above 6.
   [Fact]
   [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
@@ -919,9 +922,9 @@ public class BlockLawsTests {
 
     Assert.Equal(
       [
-        "test:lines7 fresh prints 7 status lines, over 6",
-        "test:lines7 ticked prints 7 status lines, over 6",
-        "test:lines7 reloaded prints 7 status lines, over 6",
+        $"test:lines7 fresh prints 7 status lines, over 6: {SevenLines}",
+        $"test:lines7 ticked prints 7 status lines, over 6: {SevenLines}",
+        $"test:lines7 reloaded prints 7 status lines, over 6: {SevenLines}",
       ],
       law.Findings
     );
@@ -1174,10 +1177,68 @@ public class BlockLawsTests {
     }
 
     Assert.Equal(
-      ["test:lines7 in setup prints 7 status lines, over 6"],
+      [$"test:lines7 in setup prints 7 status lines, over 6: {SevenLines}"],
       StatusLaw.Read(world, world.Player("reader").Player)
     );
   }
+
+  // Fails when a filler's lines are judged without its principal: its stage lines are counted, or the finding names the
+  // filler alone.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Read))]
+  public void A_filler_is_judged_as_its_principal_and_named_with_it() {
+    ExBlockDef Building(string code, string entity) =>
+      Mega(code, "test-mega")
+        .EntityClass(entity)
+        .Behavior("BlockEntityInteract")
+        .Construction(c =>
+          c.Stage(s => s.Require("game:stick", 1))
+            .Stage(s => s.Require("game:stick", 2))
+        );
+    TestWorld world = Stand(
+      Building("six", "test-statuslines6"),
+      Building("seven", "test-statuslines7")
+    );
+    int x = 64;
+    foreach (string code in new[] { "six-n", "seven-n" })
+      new BlockLaws.EntityCase(
+        world,
+        world.World.GetBlock(new AssetLocation("test", code)),
+        new BlockPos(x += 8, 64, 64),
+        []
+      ).Place(judged: false);
+
+    IPlayer reader = world.Player("reader").Player;
+    Assert.Contains(
+      "construction-info-unfinished",
+      world
+        .GetBlock(new BlockPos(73, 64, 64))
+        .GetPlacedBlockInfo(world.World, new BlockPos(73, 64, 64), reader)
+    );
+    Assert.Equal(
+      [
+        $"exlib:structurefiller of test:seven-n in setup prints 7 status lines, over 6: {SevenLines}",
+        $"exlib:structurefiller of test:seven-n in setup prints 7 status lines, over 6: {SevenLines}",
+        $"test:seven-n in setup prints 7 status lines, over 6: {SevenLines}",
+      ],
+      StatusLaw.Read(world, reader).Order(StringComparer.Ordinal)
+    );
+  }
+
+  // Fails when an allowed key is known by its text only: the harness language, which echoes keys, then names it.
+  [Theory]
+  [InlineData("iiex:bench-takes", false)]
+  [InlineData("iiex:bench-takes-nothing", false)]
+  [InlineData("test:door-takes", true)]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Run))]
+  public void An_echoed_takes_key_passes_when_allowed(
+    string text,
+    bool named
+  ) =>
+    Assert.Equal(
+      named ? [$"test:reads fresh prints what it takes: {text}"] : [],
+      Fresh(Reads(text))
+    );
 
   [Fact]
   public void A_clean_block_passes_the_status_law() {

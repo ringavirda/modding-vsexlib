@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
 using ExpandedLib.Checks;
 using ExpandedLib.Industry.Casting;
+using ExpandedLib.Structures;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -191,8 +192,9 @@ public static partial class StatusLaw {
   /// <param name="player">The player the info is read for.</param>
   /// <param name="printed">When set, receives the lang keys each block code printed, by block code
   /// in ordinal order; a line whose key cannot be told is left out.</param>
-  /// <returns>The findings, one per line, each naming the block's code and prefixed
-  /// <c>in setup</c>; empty when every state holds.</returns>
+  /// <returns>The findings, one per line, each naming the block's code, a structure filler's
+  /// followed by <c>of</c> and the code of its principal, then <c>in setup</c>; empty when every
+  /// state holds.</returns>
   public static IReadOnlyList<string> Read(
     TestWorld world,
     IPlayer player,
@@ -219,22 +221,28 @@ public static partial class StatusLaw {
     IDictionary<string, SortedSet<string>>? printed
   ) {
     List<string> lines = Lines(text);
+    string code = block.Code.ToString();
+    BlockEntity? writer = entity;
+    if (entity is BlockEntityStructureFiller { Principal: { } principal }) {
+      code += $" of {world.World.BlockAccessor.GetBlock(principal).Code}";
+      writer = world.World.BlockAccessor.GetBlockEntity(principal);
+    }
     foreach (string line in lines.Where(l => Position().IsMatch(l)))
-      findings.Add($"{block.Code} {when} prints a position: {line.Trim()}");
+      findings.Add($"{code} {when} prints a position: {line.Trim()}");
     if (describes && Description(block) is { } description)
       if (text.Contains(description, StringComparison.Ordinal))
-        findings.Add($"{block.Code} {when} prints its description");
-    List<string> construction = ConstructionLines(world, entity);
+        findings.Add($"{code} {when} prints its description");
+    List<string> construction = ConstructionLines(world, writer);
     foreach (string line in lines)
       if (Visible(line).Length > MaxWidth)
         findings.Add(
-          $"{block.Code} {when} prints a line over {MaxWidth} characters: {line.Trim()}"
+          $"{code} {when} prints a line over {MaxWidth} characters: {line.Trim()}"
         );
     foreach (string line in construction)
       lines.Remove(line);
     if (lines.Count > MaxLines)
       findings.Add(
-        $"{block.Code} {when} prints {lines.Count} status lines, over {MaxLines}"
+        $"{code} {when} prints {lines.Count} status lines, over {MaxLines}: {string.Join(" | ", lines.Select(l => Visible(l)))}"
       );
     string[] allowed = TakesKeys
       .Select(AllowedPattern)
@@ -247,7 +255,7 @@ public static partial class StatusLaw {
       string[] keys = InfoKeys.Of(seen);
       if (declared != null && keys.Length > 0 && !keys.Any(declared.Contains))
         findings.Add(
-          $"{block.Code} {when} prints a line outside its infoLines: {keys[0]}"
+          $"{code} {when} prints a line outside its infoLines: {keys[0]}"
         );
       if (printed != null && keys.Length > 0) {
         if (
@@ -263,14 +271,14 @@ public static partial class StatusLaw {
             : keys.FirstOrDefault(declared.Contains) ?? keys[0]
         );
       }
-      if (Takes().IsMatch(seen) && !allowed.Any(p => Regex.IsMatch(seen, p)))
-        findings.Add(
-          $"{block.Code} {when} prints what it takes: {line.Trim()}"
-        );
+      if (
+        Takes().IsMatch(seen)
+        && !TakesKeys.Contains(seen)
+        && !allowed.Any(p => Regex.IsMatch(seen, p))
+      )
+        findings.Add($"{code} {when} prints what it takes: {line.Trim()}");
       if (IsInstruction(seen))
-        findings.Add(
-          $"{block.Code} {when} prints an instruction: {line.Trim()}"
-        );
+        findings.Add($"{code} {when} prints an instruction: {line.Trim()}");
     }
   }
 

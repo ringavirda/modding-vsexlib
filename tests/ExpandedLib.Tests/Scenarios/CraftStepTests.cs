@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Machines;
 using ExpandedLib.Testing;
@@ -15,8 +16,10 @@ namespace ExpandedLib.Tests.Scenarios;
 
 internal sealed class CraftFixtureBench
   : BlockEntityMachineStation,
-    ICraftStation
+    ICraftStation,
+    IControlBoxSource
 {
+  public const string PartControl = "part";
   public const int Press = 1002;
   public const int OutputSlot = 4;
   public const int ByproductSlot = 5;
@@ -24,6 +27,10 @@ internal sealed class CraftFixtureBench
   public static int Ticks;
   public static bool Refuses;
   public static bool Hands;
+  public static bool Keeps;
+  public static bool Holds;
+  public static bool Lays;
+  public static int Laid;
   public static bool MakesWrong;
   public static bool ThrowsOrders;
   public static readonly List<string> Pressed = [];
@@ -98,14 +105,40 @@ internal sealed class CraftFixtureBench
       [.. Inventory],
       new Random(1)
     );
-    return _run.Hold(
-        world,
-        dt,
-        player.Entity.RightHandItemSlot,
-        player.Entity.LeftHandItemSlot,
-        false
-      ) == CraftSequenceProgress.Working;
+    CraftSequenceProgress progress = _run.Hold(
+      world,
+      dt,
+      player.Entity.RightHandItemSlot,
+      player.Entity.LeftHandItemSlot,
+      false
+    );
+    if (progress == CraftSequenceProgress.Crafted && Keeps)
+    {
+      Inventory[0].Itemstack = Inventory[OutputSlot].Itemstack;
+      Inventory[OutputSlot].Itemstack = null;
+    }
+    return progress == CraftSequenceProgress.Working;
   }
+
+  public void Lay(ItemSlot hand)
+  {
+    Inventory[0].Itemstack = hand.TakeOutWhole();
+    Laid++;
+  }
+
+  public bool PartKept =>
+    Inventory[0].Itemstack?.Collectible.Code.Path == "frame";
+
+  public void Pull(IPlayer player)
+  {
+    if (player.InventoryManager.TryGiveItemstack(Inventory[0].Itemstack))
+      Inventory[0].Itemstack = null;
+  }
+
+  public IReadOnlyList<Cuboidf> ControlBoxesOf(string controlId) =>
+    controlId == PartControl && PartKept
+      ? [new Cuboidf(4f, 16f, 4f, 12f, 20f, 12f)]
+      : [];
 
   protected override bool OnStationPacket(
     IPlayer player,
@@ -168,9 +201,42 @@ internal sealed class CraftFixtureBenchBlock : Block
   {
     if (Deaf)
       return false;
+    if (
+      !CraftFixtureBench.Holds
+      && Bench(world, blockSel) is { PartKept: true } bench
+      && byPlayer.Entity.RightHandItemSlot.Empty
+      && GetSelectionBoxes(world.BlockAccessor, blockSel.Position)[
+        blockSel.SelectionBoxIndex
+      ]
+        is CuboidfWithId { Id: CraftFixtureBench.PartControl }
+    )
+      bench.Pull(byPlayer);
+    if (
+      CraftFixtureBench.Lays
+      && Bench(world, blockSel) is { } open
+      && open.Inventory[0].Empty
+      && byPlayer.Entity.RightHandItemSlot.Itemstack?.Collectible.Code.Path
+        is "rod-copper"
+    )
+      open.Lay(byPlayer.Entity.RightHandItemSlot);
     Bench(world, blockSel)?.StartHold();
     return true;
   }
+
+  public override Cuboidf[] GetSelectionBoxes(
+    IBlockAccessor blockAccessor,
+    BlockPos pos
+  ) =>
+    blockAccessor.GetBlockEntity(pos) is CraftFixtureBench { PartKept: true }
+      ?
+      [
+        new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f),
+        new CuboidfWithId(new Cuboidf(0.25f, 1f, 0.25f, 0.75f, 1.25f, 0.75f))
+        {
+          Id = CraftFixtureBench.PartControl,
+        },
+      ]
+      : [new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)];
 
   public override bool OnBlockInteractStep(
     float secondsUsed,
@@ -222,6 +288,10 @@ public class CraftStepTests : IDisposable
     CraftFixtureBench.Refuses = false;
     CraftFixtureBench.MakesWrong = false;
     CraftFixtureBench.Hands = false;
+    CraftFixtureBench.Keeps = false;
+    CraftFixtureBench.Holds = false;
+    CraftFixtureBench.Lays = false;
+    CraftFixtureBench.Laid = 0;
     CraftFixtureBench.Pressed.Clear();
     CraftFixtureBenchBlock.Deaf = false;
     CraftSequenceRegistry.Shared.Clear();
@@ -232,6 +302,10 @@ public class CraftStepTests : IDisposable
     CraftFixtureBench.Refuses = false;
     CraftFixtureBench.MakesWrong = false;
     CraftFixtureBench.Hands = false;
+    CraftFixtureBench.Keeps = false;
+    CraftFixtureBench.Holds = false;
+    CraftFixtureBench.Lays = false;
+    CraftFixtureBench.Laid = 0;
     CraftFixtureBenchBlock.Deaf = false;
     CraftSequenceRegistry.Shared.Clear();
     SetupPlacers.Clear();
@@ -834,6 +908,70 @@ public class CraftStepTests : IDisposable
 
     Assert.Empty(CraftFixtureBench.Pressed);
     Assert.Equal(3, Ledger(scene, Frame));
+  }
+
+  // Fails when the craft leaves the part a station keeps in its input slot.
+  [Fact]
+  public void Craft_of_a_sequenced_recipe_takes_the_part_the_station_keeps()
+  {
+    CraftFixtureBench.Keeps = true;
+
+    using SetupScene scene = BuildSequenced(PackOf(Tools));
+
+    Assert.Equal(3, Ledger(scene, Frame));
+  }
+
+  // Fails when a kept part the click does not free is passed over.
+  [Fact]
+  public void Craft_of_a_sequenced_recipe_names_a_part_the_click_does_not_take()
+  {
+    CraftFixtureBench.Keeps = true;
+    CraftFixtureBench.Holds = true;
+
+    string message = Assert
+      .Throws<InvalidOperationException>(() => BuildSequenced(PackOf(Tools)))
+      .Message;
+
+    Assert.Contains("a click on its part with the hand empty", message);
+  }
+
+  // Fails when the one blank of a worked recipe goes through the window at a station that takes it from the hand, or a
+  // blank the station leaves in the hand is not laid at all.
+  [Theory]
+  [InlineData(true, 1)]
+  [InlineData(false, 0)]
+  public void Craft_lays_the_one_blank_of_a_sequenced_recipe_by_hand_where_the_station_takes_it(
+    bool lays,
+    int laid
+  )
+  {
+    CraftFixtureBench.Lays = lays;
+    var file = SetupFile.Parse(
+      "{\"setup\": \"t\", \"description\": \"d\", \"mods\": [\"setupcraft\"], "
+        + PackOf(Tools)
+        + "\"steps\": ["
+        + SequencedBench
+        + ", "
+        + FrameCraft.Replace(Frame, "setupcraft:diagram-set")
+        + "], \"seconds\": 10, \"record\": {}}",
+      "t.json"
+    );
+
+    using SetupScene scene = SetupScene.Build(
+      file,
+      [BenchPath],
+      _ =>
+        CraftSequenceLoader.Load([
+          (
+            "setupcraft:config/craftsequences/bench.json",
+            Hammered.Replace(Frame, "setupcraft:diagram-set")
+          ),
+        ]),
+      Register
+    );
+
+    Assert.Equal(1, Ledger(scene, "setupcraft:diagram-set"));
+    Assert.Equal(laid, CraftFixtureBench.Laid);
   }
 
   // Fails when the harness holds a hits step for its seconds (none) instead of its swings.
