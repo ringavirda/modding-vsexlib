@@ -138,7 +138,7 @@ public class BEBehaviorClipActions(BlockEntity blockentity)
 
   public override void Initialize(ICoreAPI api, JsonObject properties) {
     base.Initialize(api, properties);
-    if (api is not ICoreClientAPI capi)
+    if (api is not ICoreClientAPI capi || Blockentity.IsOverAir())
       return;
     _mover = new MoverRenderer(this);
     capi.Event.RegisterRenderer(_mover, EnumRenderStage.Before, "clipactions");
