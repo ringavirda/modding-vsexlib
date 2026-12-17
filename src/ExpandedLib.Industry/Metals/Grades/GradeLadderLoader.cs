@@ -19,6 +19,7 @@ internal sealed class GradeLadderLoader
     "code",
     "grades",
     "members",
+    "anchor",
   ];
   private static readonly HashSet<string> StepKeys =
   [
@@ -27,6 +28,7 @@ internal sealed class GradeLadderLoader
     "durability",
     "speed",
     "attack",
+    "toward",
   ];
 
   private GradeLadderLoader() { }
