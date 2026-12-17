@@ -261,7 +261,7 @@
   "sandstation-core": "Стрижень: {0}",
   "sandstation-uncored": "Виливки без стрижня: {0} (підуть у брухт)",
   "sandstation-casting": "Відливка: {0}/{1} одиниць, {2} ({3})",
-  "sandstation-coldshut": "Холодний спай: подача переривалась, частини цієї відливки підуть на брухт.",
+  "sandstation-coldshut": "Холодний спай: подача переривалась, частини цього виливка підуть на брухт.",
   "sandstation-feedleft": "Подача: лівий канал.",
   "sandstation-feedright": "Подача: правий канал.",
   "sandstation-rightunjoined": "Правий канал не підключено.",
