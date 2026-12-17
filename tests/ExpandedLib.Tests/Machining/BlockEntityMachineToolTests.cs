@@ -1383,6 +1383,17 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Assert.Empty(host.ControlBoxesOf("chuck"));
   }
 
+  // Fails when an unresolved piece is read for its name (mutant: the Collectible test dropped from InfoEntry).
+  [Fact]
+  public void An_unresolved_piece_prints_no_line() {
+    Host host = Machine(piece: "test:turned");
+    Assert.Contains("machine-tool-info-done", host.InfoLine());
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = new ItemStack();
+
+    Assert.Null(host.InfoLine());
+  }
+
   // Fails when a machine that was never initialised throws for its piece control.
   [Fact]
   public void A_machine_not_yet_initialised_has_no_box() {
