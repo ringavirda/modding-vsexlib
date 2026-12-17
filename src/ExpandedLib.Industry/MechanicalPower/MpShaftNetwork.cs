@@ -119,6 +119,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       ? new MpRunReading(Store.NodeSpeed(node), Store.AvailableTorque(node)) {
         DrawnSpeedRadS =
           Store.NodeSpeed(node) * (node < _drawn.Length ? _drawn[node] : 1f),
+        DrawnSense = node < _drawn.Length && _drawn[node] < 0f ? -1 : 1,
         Step = _steps,
         AngleRad = Store.NodeAngle(node),
         SettlingSpeedRadS = Store.NodeSettling(node),
