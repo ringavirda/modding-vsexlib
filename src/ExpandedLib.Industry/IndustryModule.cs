@@ -18,7 +18,6 @@ using Vintagestory.API.Server;
 using ExpandedLib.Bills;
 #endif
 
-
 namespace ExpandedLib.Industry;
 
 /// <summary>Entry point for the family layer. Implements <see cref="IExModule"/> rather than a
@@ -42,6 +41,7 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
       MachineKindRegistry.ResetForWorld();
       GradeLadders.ResetForWorld();
       MachinePieceBox.Reset();
+      MachineClipOffset.Reset();
       BlockPipe.ResetForWorld();
       FlowBores.Clear();
       ExSounds.StopServer();
