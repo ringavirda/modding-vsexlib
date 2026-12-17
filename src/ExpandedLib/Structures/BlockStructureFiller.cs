@@ -189,7 +189,7 @@ public partial class BlockStructureFiller
       out var boxes
     )
       ? boxes
-      : base.GetParticleCollisionBoxes(blockAccessor, pos);
+      : ParticleCollisionBoxes ?? GetCollisionBoxes(blockAccessor, pos);
 
   public override Cuboidf[] GetSelectionBoxes(
     IBlockAccessor blockAccessor,
