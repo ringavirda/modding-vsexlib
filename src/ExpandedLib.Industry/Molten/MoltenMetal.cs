@@ -199,6 +199,26 @@ public static class MoltenMetal {
       ? (byte)GameMath.Clamp((temperature - GlowMinTemp) / 30f, 0, 24)
       : (byte)0;
 
+  /// <summary>The molten-item code of slag, as a cell reports it in <see cref="IMoltenCell.CellMetalType"/>.</summary>
+  internal static string SlagCode => MetalRegistry.MoltenItemOf("slag").ToString();
+
+  /// <summary>Whether <paramref name="metalType"/> is the molten-item code of slag.</summary>
+  /// <param name="metalType">A molten-item code such as "game:ingot-slag"; empty is not slag.</param>
+  public static bool IsSlag(string metalType) =>
+    metalType.Length > 0 && metalType == SlagCode;
+
+  /// <summary>Whether metal of one type pushes the other out of a canal cell: both codes are
+  /// non-empty and exactly one is slag. Two metals, two slags and an empty cell never displace.</summary>
+  /// <param name="pusher">Molten-item code of the metal arriving from upstream.</param>
+  /// <param name="pushed">Molten-item code of the metal standing in the cell.</param>
+  public static bool Displaces(string pusher, string pushed) =>
+    Displaces(pusher, pushed, SlagCode);
+
+  internal static bool Displaces(string pusher, string pushed, string slag) =>
+    pusher.Length > 0
+    && pushed.Length > 0
+    && (pusher == slag) != (pushed == slag);
+
   /// <summary>Human-readable metal name from an item code ("game:ingot-iron" -> "Iron"); delegates to
   /// <see cref="MetalRegistry.DisplayName"/>.</summary>
   public static string DisplayName(string metalItemCode) =>
