@@ -137,11 +137,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       BuildJoints(world);
       SetNodeData(world);
     }
-    var before = SlipSpeeds();
-    Store.Step(dt, float.PositiveInfinity);
-    Store.SolveTorquePath();
-    _edgesSolved = Store.EdgeCount;
-    AdvanceLinks(dt, MathF.Max(0f, hours), before);
+    StepSplit(world, dt, MathF.Max(0f, hours));
     TakeLines(world);
     AccrueStrain(world, MathF.Max(0f, hours));
     _clockS += dt;
@@ -405,6 +401,58 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       released = true;
     }
     return released;
+  }
+
+  // Steps the tick in parts: a slipping link whose sides cross the matched speed in a part is stepped only to the crossing, locked there if its holding torque is under its cap, and the rest of the tick is stepped locked.
+  private void StepSplit(IBlockAccessor world, float dt, float hours) {
+    float left = dt;
+    var before = SlipSpeeds();
+    for (int split = 0; ; split++) {
+      var saved =
+        before.Count > 0 && split <= _built.Count ? Store.Clone() : null;
+      Store.Step(left, float.PositiveInfinity);
+      if (saved == null || EarliestCrossing(before) is not var (link, fraction)) {
+        Store.SolveTorquePath();
+        _edgesSolved = Store.EdgeCount;
+        AdvanceLinks(left, hours * left / dt, before);
+        return;
+      }
+      Store = saved;
+      float part = fraction * left;
+      Store.Step(part, float.PositiveInfinity);
+      Store.SolveTorquePath();
+      _edgesSolved = Store.EdgeCount;
+      AdvanceLinks(part, hours * part / dt, before);
+      _slipping.Remove(link);
+      _catching.Add(link);
+      _jointsStale = true;
+      left -= part;
+      if (left <= 1e-5f)
+        return;
+      BuildJoints(world);
+      SetNodeData(world);
+      for (int pass = 0; pass < 2 && ReleaseOverCap(left); pass++) {
+        BuildJoints(world);
+        SetNodeData(world);
+      }
+      before = SlipSpeeds();
+    }
+  }
+
+  // The slipping link whose sides crossed the matched speed earliest in the step just taken, and how far through the step that was.
+  private (IMpEnergyLink Link, float Fraction)? EarliestCrossing(
+    Dictionary<IMpEnergyLink, float> before
+  ) {
+    (IMpEnergyLink, float)? earliest = null;
+    foreach (var (link, start) in before) {
+      float end = SlipEnds(link).Delta;
+      if (start * end >= 0f)
+        continue;
+      float fraction = start / (start - end);
+      if (earliest is not var (_, soonest) || fraction < soonest)
+        earliest = (link, fraction);
+    }
+    return earliest;
   }
 
   private Dictionary<IMpEnergyLink, float> SlipSpeeds() {
