@@ -45,8 +45,7 @@ public sealed class MachineProgressReader(
     )
       return false;
     string? fixture = stack.Attributes.GetString(WorkProgress.FixtureKey);
-    var offered = Jobs
-      .JobsFor(step, code)
+    var offered = Jobs.JobsFor(step, code)
       .Where(j => MachineCut.OffersTo(j, kind))
       .ToList();
     MachiningJob? job =
@@ -69,7 +68,11 @@ public sealed class MachineProgressReader(
       state = new ProgressState(job.Output, done, total, unit, next);
       return true;
     }
-    float energy = MachineCut.GameEnergy(job, kindStep, CuttingMaterialRegistry.Shared);
+    float energy = MachineCut.GameEnergy(
+      job,
+      kindStep,
+      CuttingMaterialRegistry.Shared
+    );
     if (energy <= 0f)
       return false;
     state = new ProgressState(

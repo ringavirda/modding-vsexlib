@@ -360,6 +360,27 @@ public static class SandStationLogic {
       _ => null,
     };
 
+  /// <summary>The filling of an impression on one side of the station's face.</summary>
+  /// <param name="shapeRef">The impression's filling shape asset, as drawn on the left.</param>
+  /// <param name="side">The recorded feed side.</param>
+  /// <param name="exists">Whether a shape asset is present.</param>
+  /// <param name="warnMissing">Called with the right filling's asset when it is absent and the left is drawn in its place; may be null.</param>
+  /// <returns><paramref name="shapeRef"/> on the left; on the right its name with a <c>-right</c> suffix, or <paramref name="shapeRef"/> when that asset is absent.</returns>
+  public static string SidedFilling(
+    string shapeRef,
+    FeedSide side,
+    System.Func<string, bool> exists,
+    System.Action<string>? warnMissing = null
+  ) {
+    if (side == FeedSide.Left)
+      return shapeRef;
+    string twin = shapeRef + "-right";
+    if (exists(twin))
+      return twin;
+    warnMissing?.Invoke(twin);
+    return shapeRef;
+  }
+
   /// <summary>The mesh-cache key of a filling drawn with <paramref name="pressed"/> pieces bedded and <paramref name="coredPieces"/> of them cored.</summary>
   public static string FillingMeshKey(
     string shapeRef,
