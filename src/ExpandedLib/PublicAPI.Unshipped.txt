@@ -1229,7 +1229,9 @@ ExpandedLib.Bills.BillEdge.Grid.get -> Vintagestory.API.Common.GridRecipe?
 ExpandedLib.Bills.BillEdge.Grid.init -> void
 ExpandedLib.Bills.BillEdge.Sequence.get -> ExpandedLib.Catalogues.CraftSequence?
 ExpandedLib.Bills.BillEdge.Sequence.init -> void
-ExpandedLib.Bills.BillEdge.BillEdge(string! Output, int Yield, ExpandedLib.Bills.BillDepartment Department, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Inputs, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Byproducts, string! Station, string! Source, double Seconds = 0, Vintagestory.API.Common.GridRecipe? Grid = null, ExpandedLib.Catalogues.CraftSequence? Sequence = null) -> void
+ExpandedLib.Bills.BillEdge.Describe.get -> System.Func<int, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>!>?
+ExpandedLib.Bills.BillEdge.Describe.init -> void
+ExpandedLib.Bills.BillEdge.BillEdge(string! Output, int Yield, ExpandedLib.Bills.BillDepartment Department, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Inputs, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Byproducts, string! Station, string! Source, double Seconds = 0, Vintagestory.API.Common.GridRecipe? Grid = null, ExpandedLib.Catalogues.CraftSequence? Sequence = null, System.Func<int, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>!>? Describe = null) -> void
 ExpandedLib.Bills.IBillSource
 ExpandedLib.Bills.IBillSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Bills.BillEdge!>!
 ExpandedLib.Bills.BillMeltResult
@@ -1239,7 +1241,13 @@ ExpandedLib.Bills.BillMeltResult.Stores.get -> System.Collections.Generic.IReadO
 ExpandedLib.Bills.BillMeltResult.Stores.init -> void
 ExpandedLib.Bills.BillMeltResult.BillMeltResult(System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillLine!>! Lines, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Stores) -> void
 ExpandedLib.Bills.IBillMelt
-ExpandedLib.Bills.IBillMelt.Melt(Vintagestory.API.Common.IWorldAccessor! world, string! moltenCode, double units) -> ExpandedLib.Bills.BillMeltResult!
+ExpandedLib.Bills.IBillMelt.Melt(Vintagestory.API.Common.IWorldAccessor! world, string! moltenCode, double units, System.Collections.Generic.IReadOnlyList<double>! pours) -> ExpandedLib.Bills.BillMeltResult!
+ExpandedLib.Bills.BillNote
+ExpandedLib.Bills.BillNote.Key.get -> string!
+ExpandedLib.Bills.BillNote.Key.init -> void
+ExpandedLib.Bills.BillNote.Figures.get -> System.Collections.Generic.IReadOnlyList<double>!
+ExpandedLib.Bills.BillNote.Figures.init -> void
+ExpandedLib.Bills.BillNote.BillNote(string! Key, System.Collections.Generic.IReadOnlyList<double>! Figures) -> void
 ExpandedLib.Bills.BillLine
 ExpandedLib.Bills.BillLine.Department.get -> ExpandedLib.Bills.BillDepartment
 ExpandedLib.Bills.BillLine.Department.init -> void
@@ -1251,11 +1259,15 @@ ExpandedLib.Bills.BillLine.Count.get -> double
 ExpandedLib.Bills.BillLine.Count.init -> void
 ExpandedLib.Bills.BillLine.Text.get -> string!
 ExpandedLib.Bills.BillLine.Text.init -> void
-ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text) -> void
+ExpandedLib.Bills.BillLine.Notes.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>?
+ExpandedLib.Bills.BillLine.Notes.init -> void
+ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null) -> void
 ExpandedLib.Bills.Bill
 ExpandedLib.Bills.BillSources
 static ExpandedLib.Bills.BillSources.Register(string! key, ExpandedLib.Bills.IBillSource! source) -> void
 static ExpandedLib.Bills.BillSources.RegisterMelt(string! moltenCode, ExpandedLib.Bills.IBillMelt! melt) -> void
+static ExpandedLib.Bills.BillSources.RegisterStation(string! station, string! blockCode) -> void
+static ExpandedLib.Bills.BillSources.RegisterWorkedBlock(string! blockCode) -> void
 static ExpandedLib.Bills.Bill.Expand(Vintagestory.API.Common.IWorldAccessor! world, string! code, int count) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillLine!>!
 static ExpandedLib.Bills.Bill.Invalidate() -> void
 static ExpandedLib.Helpers.ScrollingMeshRenderer.UvOnly(Vintagestory.API.Client.MeshData! mesh) -> Vintagestory.API.Client.MeshData!

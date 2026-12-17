@@ -43,7 +43,7 @@ internal static class HandbookBill
     )
     {
       lines.Add([new TextPart(Lang.Get(Heading(department.Key)))]);
-      foreach (BillLine line in department)
+      foreach (BillLine line in MergeAny(world, department))
         if (Part(world, line) is { } part)
           lines.Add([part]);
     }
@@ -73,10 +73,39 @@ internal static class HandbookBill
         line.Kind is BillLineKind.Work or BillLineKind.MadeBy
         && line.Text.Length > 0
         && line.Text != GridBillSource.HandStation
-        && Stacks(world, line.Text).Length == 0
+        && BillSources.BlockOf(line.Text).Contains(':')
+        && Stacks(world, BillSources.BlockOf(line.Text)).Length == 0
       )
         dropped.Add(line.Text);
     return dropped;
+  }
+
+  /// <summary>The lines of one department with the Any lines that print as the same collectible
+  /// summed into the first of them.</summary>
+  private static List<BillLine> MergeAny(
+    IWorldAccessor world,
+    IEnumerable<BillLine> department
+  )
+  {
+    var merged = new List<BillLine>();
+    var firstOf = new Dictionary<string, int>(StringComparer.Ordinal);
+    foreach (BillLine line in department)
+    {
+      ItemStack[] stacks =
+        line.Kind == BillLineKind.Any ? Stacks(world, line.Code) : [];
+      if (stacks.Length == 0)
+        merged.Add(line);
+      else if (
+        firstOf.TryGetValue(stacks[0].Collectible.Code.ToString(), out int at)
+      )
+        merged[at] = merged[at] with { Count = merged[at].Count + line.Count };
+      else
+      {
+        firstOf[stacks[0].Collectible.Code.ToString()] = merged.Count;
+        merged.Add(line);
+      }
+    }
+    return merged;
   }
 
   private static string Heading(BillDepartment department) =>
@@ -105,6 +134,11 @@ internal static class HandbookBill
     string counted = Counted(line, name);
     string text = line.Kind switch
     {
+      BillLineKind.Work when line.Notes is { Count: > 0 } => Noted(
+        world,
+        line,
+        name
+      ),
       BillLineKind.Work => Work(world, line, counted),
       BillLineKind.Leftover => Lang.Get(ExlibLang.BillLeftover, counted),
       BillLineKind.Any => Lang.Get(ExlibLang.BillAny, counted),
@@ -135,6 +169,27 @@ internal static class HandbookBill
     return text;
   }
 
+  private static string Noted(IWorldAccessor world, BillLine line, string name)
+  {
+    string station =
+      line.Text.Length > 0 ? StationName(world, line.Text) ?? "" : "";
+    return name
+      + string.Concat(
+        line.Notes!.Select(note =>
+          ", "
+          + Lang.Get(
+            note.Key,
+            [
+              .. note.Figures.Select(f =>
+                f.ToString("0.##", CultureInfo.InvariantCulture)
+              ),
+              station,
+            ]
+          )
+        )
+      );
+  }
+
   private static string Counted(BillLine line, string name) =>
     line.Kind == BillLineKind.Kept
       ? name
@@ -150,18 +205,26 @@ internal static class HandbookBill
     BillLine line,
     string counted
   ) =>
-    StationName(world, line.Text) is { } station
+    line.Text.Length > 0 && StationName(world, line.Text) is { } station
       ? $"{counted}, " + Lang.Get(ExlibLang.BillMadeby, station)
       : counted;
 
-  /// <summary>The name of the first block <paramref name="station"/> (a code or a wildcard
-  /// pattern) matches; "by hand" for the hand station, which is no block; null, logged once,
-  /// when it matches none.</summary>
+  /// <summary>The name of the first block <paramref name="station"/> (a code, a wildcard or a key
+  /// of <see cref="BillSources.RegisterStation"/>) matches; "by hand" for the hand station; the text
+  /// itself when it has no domain; "Anvil" and "Clay forming" for the sites of smithing and clay
+  /// recipes; null, logged once, when a code matches none.</summary>
   private static string? StationName(IWorldAccessor world, string station)
   {
     if (station == GridBillSource.HandStation)
       return Lang.Get(ExlibLang.BillHand);
-    ItemStack[] stacks = Stacks(world, station);
+    if (station == GridBillSource.AnvilStation)
+      return Lang.Get(ExlibLang.BillAnvil);
+    if (station == GridBillSource.ClayStation)
+      return Lang.Get(ExlibLang.BillClayforming);
+    string block = BillSources.BlockOf(station);
+    if (!block.Contains(':'))
+      return block;
+    ItemStack[] stacks = Stacks(world, block);
     if (stacks.Length > 0)
       return stacks[0].GetName();
     LogUnmatched(world, station);
