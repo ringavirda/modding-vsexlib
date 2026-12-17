@@ -608,9 +608,38 @@ public sealed partial class SetupScene : IDisposable
       {
         throw Fail(where, $"{Describe(pos)}: {e.Message}");
       }
+      supply.AddRange(OwedKeys(where, rcc.Stages[stage], pos));
       PayStage(where, rcc, pos, stage, supply);
     }
     return true;
+  }
+
+  // A stage that opens ports also takes a fastener for each fixed shaft end standing against one.
+  private List<ItemStack> OwedKeys(
+    string where,
+    ExConstructionStage stage,
+    BlockPos pos
+  )
+  {
+    if (!stage.OpensPorts || HandAssemblyGate.IsCreative(Player.Player))
+      return [];
+    List<ItemStack> keys =
+    [
+      .. HandAssemblyMachineKeys
+        .OwedAt(World.World, pos)
+        .GroupBy(j => j.Spec.Fastener)
+        .Select(g => new ItemStack(
+          World.GetItem(new AssetLocation(g.Key))
+            ?? throw Fail(
+              where,
+              $"{Describe(pos)} meets a shaft keyed with {g.Key}, which is no registered item."
+            ),
+          g.Sum(j => j.Spec.PerJoint)
+        )),
+    ];
+    if (_pack is { DrawsBlocks: true } && !_pack.TookStanding(pos))
+      keys.ForEach(k => Draw(where, k));
+    return keys;
   }
 
   private void PayStage(

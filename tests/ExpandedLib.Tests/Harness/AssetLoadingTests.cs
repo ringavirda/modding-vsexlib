@@ -172,6 +172,21 @@ public class AssetLoadingTests
     );
   }
 
+  // Fails when the loader leaves the mod's shapes out of the server's assets.
+  [Fact]
+  public void A_server_load_answers_the_mods_shapes()
+  {
+    using var world = new TestWorld();
+
+    world.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "WasherPunch"));
+
+    Shape? press = Shape.TryGet(
+      world.Api,
+      new AssetLocation("washerpunch:shapes/block/press.json")
+    );
+    Assert.NotEmpty(press!.Elements);
+  }
+
   // Fails when the loader disposes exlib's systems and leaves the mod's own started.
   [Fact]
   public void A_load_disposes_the_mods_own_systems()

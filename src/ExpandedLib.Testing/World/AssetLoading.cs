@@ -53,7 +53,8 @@ public sealed partial class TestWorld {
   /// Each <c>game:</c> file a patch names without a wildcard is read from <c>assets/survival</c>
   /// whatever its conditions; a file the install lacks is logged as not found. A listed mod's
   /// <c>modinfo.json</c> dependencies besides <c>game</c>, <c>survival</c> and <c>creative</c> load
-  /// before it, once, from <see cref="RepoPaths.Assets"/>'s folder; an unreadable one is skipped.</remarks>
+  /// before it, once, from <see cref="RepoPaths.Assets"/>'s folder; an unreadable one is skipped.
+  /// <c>Api.Assets</c> answers the listed mods' shapes, as a server's does.</remarks>
   /// <param name="modPaths">Mod folders in load order, each as <see cref="LoadAssets(string, string)"/>
   /// takes one; an empty list loads the base game alone.</param>
   /// <param name="gamePath">As <see cref="LoadAssets(string, string)"/> takes it.</param>
@@ -715,7 +716,7 @@ public sealed partial class TestWorld {
 
   /// <summary>Copies every asset under <paramref name="fullPath"/> for <paramref name="domain"/> into
   /// <paramref name="mgr"/>'s live asset dictionary; <c>AssetManager.AddPathOrigin</c> alone does not
-  /// reach it.</summary>
+  /// reach it. Without <paramref name="withArt"/> the shapes are listed only, each read when it is asked for.</summary>
   private static void MirrorAssets(
     AssetManager mgr,
     string fullPath,
@@ -730,6 +731,11 @@ public sealed partial class TestWorld {
         mgr.Add(a.Location, a);
     if (withArt)
       MirrorArt(mgr.Add, origin);
+    else
+      foreach (
+        IAsset a in origin.GetAssets(AssetCategory.shapes, shouldLoad: false)
+      )
+        mgr.Add(a.Location, a);
   }
 
   /// <summary>Passes to <paramref name="add"/> every shape and texture asset of
