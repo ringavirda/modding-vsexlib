@@ -1,11 +1,12 @@
 namespace ExpandedLib.Testing;
 
-public static partial class TooltipWidth {
-  private const int Missing = 1536;
+/// <summary>The advance widths and kerning pairs <see cref="TooltipWidth"/> reads, in font units.</summary>
+internal static class TooltipWidthTable {
+  internal const int Missing = 1536;
 
-  private const int AsciiFirst = 32;
+  internal const int AsciiFirst = 32;
 
-  private static readonly ushort[] Ascii =
+  internal static readonly ushort[] Ascii =
   [
     569,
     569,
@@ -104,9 +105,9 @@ public static partial class TooltipWidth {
     1196,
   ];
 
-  private const int LatinFirst = 160;
+  internal const int LatinFirst = 160;
 
-  private static readonly ushort[] Latin =
+  internal static readonly ushort[] Latin =
   [
     569,
     682,
@@ -334,9 +335,9 @@ public static partial class TooltipWidth {
     455,
   ];
 
-  private const int CyrillicFirst = 1024;
+  internal const int CyrillicFirst = 1024;
 
-  private static readonly ushort[] Cyrillic =
+  internal static readonly ushort[] Cyrillic =
   [
     1366,
     1367,
@@ -596,7 +597,7 @@ public static partial class TooltipWidth {
     1024,
   ];
 
-  private static readonly (char Char, ushort Width)[] Other =
+  internal static readonly (char Char, ushort Width)[] Other =
   [
     ('\u2013', 1139),
     ('\u2014', 2048),
@@ -616,7 +617,7 @@ public static partial class TooltipWidth {
     ('\u2212', 1196),
   ];
 
-  private static readonly (char First, char Second, short Kern)[] Kerning =
+  internal static readonly (char First, char Second, short Kern)[] Kerning =
   [
     ('\u0020', '\u0041', -113),
     ('\u0020', '\u0054', -37),

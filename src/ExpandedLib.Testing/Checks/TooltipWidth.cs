@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using static ExpandedLib.Testing.TooltipWidthTable;
 
 namespace ExpandedLib.Testing;
 
@@ -10,8 +11,9 @@ namespace ExpandedLib.Testing;
 /// at 16 px (Latin, Cyrillic and the punctuation the lang files use), so a guard can count the rows a
 /// tooltip takes at a given GUI scale without a client.
 /// </summary>
-public static partial class TooltipWidth {
+public static class TooltipWidth {
   /// <summary>The font size, in GUI units, the info box sets its text in.</summary>
+  [CheckHelper("the size Advance scales its widths by")]
   public const double FontSize = 16;
 
   private const int UnitsPerEm = 2048;

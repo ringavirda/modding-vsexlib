@@ -80,6 +80,7 @@ public class IndustryBoundaryTests {
   [
     "ExpandedLib",
     "ExpandedLib.Registries",
+    "ExpandedLib.Bills",
     "ExpandedLib.Config",
     "ExpandedLib.Definitions",
     "ExpandedLib.Blocks",

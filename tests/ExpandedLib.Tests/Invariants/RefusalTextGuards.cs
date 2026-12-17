@@ -316,10 +316,9 @@ public class RefusalTextGuards {
   };
 
   [Fact]
-  public void Every_refusal_takes_the_form() =>
-    FindingLists.Assert(
-      RefusalText.Check(Path.Combine(RepoPaths.Assets("exlib"), "lang")),
-      Allowed,
-      KnownFindings
-    );
+  public void Every_refusal_takes_the_form() {
+    string lang = Path.Combine(RepoPaths.Assets("exlib"), "lang");
+    Premise.NotEmpty(Directory.EnumerateFiles(lang, "*.json"), "lang files");
+    FindingLists.Assert(RefusalText.Check(lang), Allowed, KnownFindings);
+  }
 }

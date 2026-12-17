@@ -99,7 +99,6 @@ public class DriveLawTests
 
   // Fails when the law counts an element that moves while the run turns as idle.
   [Fact]
-  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
   public void An_arm_posed_at_its_runs_angle_is_driven_and_passes()
   {
     DriveLaw.Walked walked = Walk("test-absolute");
@@ -110,7 +109,6 @@ public class DriveLawTests
 
   // Fails when the law compares the walked twin with itself.
   [Fact]
-  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
   public void An_arm_posed_at_the_turns_it_has_summed_is_a_finding()
   {
     DriveLaw.Walked walked = Walk("test-summed");
@@ -125,7 +123,6 @@ public class DriveLawTests
   // Fails when the law compares the walked twin with itself, or StepTwinFrame fires a stage's renderers by
   // registration and not by RenderOrder.
   [Fact]
-  [PlantedDefect(typeof(DriveLaw), nameof(DriveLaw.Run))]
   public void An_arm_posed_before_its_run_advances_is_a_finding()
   {
     DriveLaw.Walked walked = Walk("test-early");

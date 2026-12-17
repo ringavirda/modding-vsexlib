@@ -5,7 +5,6 @@ using System.Linq;
 using System.Reflection;
 using ExpandedLib.Testing;
 using Newtonsoft.Json;
-using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 
@@ -38,7 +37,7 @@ public static class RealLang {
   }
 
   private static ITranslationService Load(string locale, string game) {
-    var service = new TranslationService(locale, Substitute.For<ILogger>());
+    var service = new TranslationService(locale, new RecordingLogger());
     Type type = typeof(TranslationService);
     object Field(string name) =>
       type.GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!

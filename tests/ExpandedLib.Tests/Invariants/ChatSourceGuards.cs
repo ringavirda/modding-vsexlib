@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using ExpandedLib.Testing;
 using Xunit;
 
@@ -27,10 +28,12 @@ public class ChatSourceGuards {
   };
 
   [Fact]
-  public void No_chat_is_written_outside_a_command_handler() =>
-    FindingLists.Assert(
-      ChatSource.Check(RepoPaths.Src("exlib")),
-      Allowed,
-      KnownFindings
+  public void No_chat_is_written_outside_a_command_handler() {
+    string src = RepoPaths.Src("exlib");
+    Premise.NotEmpty(
+      Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories),
+      "exlib sources"
     );
+    FindingLists.Assert(ChatSource.Check(src), Allowed, KnownFindings);
+  }
 }
