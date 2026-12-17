@@ -1,4 +1,5 @@
 using ExpandedLib.Networks;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Industry.MechanicalPower;
@@ -52,6 +53,42 @@ public static class MpRun {
   public static MpRunReading Read(BlockNetworkModSystem? system, NodeKey key) =>
     (system?.GetNetworkAt(key) as MpShaftNetwork)?.Read(key)
     ?? MpRunReading.None;
+
+  /// <summary>Writes the run at the node <paramref name="key"/> into <paramref name="host"/> as <paramref name="ownInertia"/>
+  /// of it, for a flywheel's block entity to save with its own state; replaces an earlier entry. Server side.</summary>
+  /// <param name="system">The network system; null writes nothing.</param>
+  /// <param name="key">The flywheel's node on the run.</param>
+  /// <param name="host">The flywheel's tree.</param>
+  /// <param name="ownInertia">The inertia in kg*m^2 the node stands for: the weight its speed carries when runs meet
+  /// on load.</param>
+  /// <returns>False, writing nothing, when the node is on no "mpshaft" run.</returns>
+  public static bool SaveRun(
+    BlockNetworkModSystem? system,
+    NodeKey key,
+    ITreeAttribute host,
+    float ownInertia
+  ) {
+    if (system?.GetNetworkAt(key) is not MpShaftNetwork run)
+      return false;
+    run.SaveRun(host, ownInertia);
+    return true;
+  }
+
+  /// <summary>Takes the run <see cref="SaveRun"/> wrote into <paramref name="host"/> back into the run the node
+  /// <paramref name="key"/> has joined on load; the run starts at its saved speed when the node enters it at the next
+  /// step. Server side.</summary>
+  /// <param name="system">The network system; null restores nothing.</param>
+  /// <param name="key">The flywheel's node on the run.</param>
+  /// <param name="host">The flywheel's tree.</param>
+  /// <returns>False when the node is on no "mpshaft" run, the tree holds no readable run, or the node already turns
+  /// in its run, which keeps its live speed.</returns>
+  public static bool TryRestoreRun(
+    BlockNetworkModSystem? system,
+    NodeKey key,
+    ITreeAttribute host
+  ) =>
+    system?.GetNetworkAt(key) is MpShaftNetwork run
+    && run.TryRestoreRun(key, host);
 
   /// <summary>The torque a link with a port in the cell at <paramref name="pos"/> was asked to carry locked when it last
   /// started to slip over its <see cref="IMpEnergyLink.CapNm"/>, held until it stops slipping: a belt's or gear's load
