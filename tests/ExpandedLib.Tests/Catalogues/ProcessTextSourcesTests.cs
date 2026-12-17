@@ -375,10 +375,10 @@ public sealed class ProcessTextSourcesTests
     Assert.True(edge.FullName);
   }
 
-  // Fails when what only an optional stage takes is told as a part of the block (mutant: the Optional filter
-  // dropped from the construction edges).
+  // Fails when what only an optional stage takes is told as a part the block needs, or is counted with the rest
+  // (mutants: the optional detail left out; the Optional test dropped from the sum).
   [Fact]
-  public void An_optional_stage_names_no_material()
+  public void A_material_of_an_optional_stage_alone_is_told_as_one()
   {
     using var world = new TestWorld();
     var properties = new Definitions.ConstructionStages()
@@ -397,10 +397,17 @@ public sealed class ProcessTextSourcesTests
     ];
     world.Register(block);
 
-    ProcessEdge edge = Assert.Single(
-      new ConstructionTextSource().Edges(world.World)
+    Assert.Equal(
+      [
+        ("t:casting", 1, ""),
+        ("t:vice", 1, "exlib:processtext-building-optional"),
+      ],
+      new ConstructionTextSource()
+        .Edges(world.World)
+        .Select(e =>
+          (e.Input, e.InputCount, string.Join(",", e.Details.Select(d => d.Key)))
+        )
     );
-    Assert.Equal(("t:casting", 1), (edge.Input, edge.InputCount));
   }
 
   // Fails when a block is listed once a side or by a side no player holds, or two blocks of one first word as one.

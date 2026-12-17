@@ -319,6 +319,7 @@
   "processtext-diagram-kept": " with the {0}; the diagram is kept",
   "processtext-diagram-spent": " with the {0}, which it spends",
   "processtext-building": "building the {0}",
+  "processtext-building-optional": "; not needed for it to work",
   "processtext-step-turn": "turned",
   "processtext-step-bore": "bored",
   "processtext-step-plane": "planed",

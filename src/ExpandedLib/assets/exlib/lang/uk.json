@@ -319,6 +319,7 @@
   "processtext-diagram-kept": " за схемою {0}; схема лишається",
   "processtext-diagram-spent": " за схемою {0}; схема витрачається",
   "processtext-building": "будівництво: {0}",
+  "processtext-building-optional": "; за бажанням",
   "processtext-step-turn": "обточується",
   "processtext-step-bore": "розточується",
   "processtext-step-plane": "стругається",

@@ -319,6 +319,7 @@
   "processtext-diagram-kept": " по схеме {0}; схема остается",
   "processtext-diagram-spent": " по схеме {0}; схема расходуется",
   "processtext-building": "постройка: {0}",
+  "processtext-building-optional": "; по желанию",
   "processtext-step-turn": "обтачивается",
   "processtext-step-bore": "растачивается",
   "processtext-step-plane": "строгается",

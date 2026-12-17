@@ -48,6 +48,7 @@ const ExpandedLib.ExlibLang.CommandRecordStopDesc = "exlib:command-record-stop-d
 const ExpandedLib.ExlibLang.HandbookBuiltinplace = "exlib:handbook-builtinplace" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceNone = "exlib:handbook-builtinplace-none" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceOptional = "exlib:handbook-builtinplace-optional" -> string!
+const ExpandedLib.ExlibLang.ProcesstextBuildingOptional = "exlib:processtext-building-optional" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceStage = "exlib:handbook-builtinplace-stage" -> string!
 const ExpandedLib.ExlibLang.HandbookBuiltinplaceTotal = "exlib:handbook-builtinplace-total" -> string!
 const ExpandedLib.ExlibLang.HandbookDrivenby = "exlib:handbook-drivenby" -> string!
