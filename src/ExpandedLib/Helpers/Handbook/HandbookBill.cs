@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Bills;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 
 namespace ExpandedLib.Helpers;
 
@@ -19,6 +20,8 @@ internal static class HandbookBill
     CollectibleObject collectible
   )
   {
+    if (collectible.Code.Domain == GlobalConstants.DefaultDomain)
+      return null;
     string code = collectible.Code.ToString();
     IReadOnlyList<BillLine> bill = Bill.Expand(world, code, 1);
     if (!bill.Any(l => l.Kind is BillLineKind.Work or BillLineKind.MadeBy))

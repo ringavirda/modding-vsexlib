@@ -1,6 +1,7 @@
 #if GAME_GE_1_22
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Machines;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Catalogues;
@@ -19,7 +20,7 @@ internal static class RecipeInputs
     var consumed = new List<(string Code, int Count)>();
     foreach (CraftingRecipeIngredient? cell in cells)
     {
-      if (cell is not { IsTool: false })
+      if (cell == null || RecipeDiagram.IsKept(cell))
         continue;
       string? code =
         cell.ResolvedItemStack?.Collectible.Code.ToString()
