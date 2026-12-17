@@ -202,5 +202,24 @@
       "quantity": 1
     },
     "shapeless": true
+  },
+  {
+    "name": "setupcraft:diagram-set",
+    "ingredientPattern": "R",
+    "width": 1,
+    "height": 1,
+    "ingredients": {
+      "R": {
+        "type": "item",
+        "code": "setupcraft:rod-*",
+        "name": "metal",
+        "quantity": 1
+      }
+    },
+    "output": {
+      "type": "item",
+      "code": "setupcraft:diagram-set",
+      "quantity": 1
+    }
   }
 ]

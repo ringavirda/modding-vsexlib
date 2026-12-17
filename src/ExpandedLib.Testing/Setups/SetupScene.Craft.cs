@@ -230,6 +230,8 @@ public sealed partial class SetupScene
     foreach (CraftInput input in order.Inputs)
     {
       ItemStack laid = Laid(order, input, with, where);
+      if (LaysByHand(entity, order, input, laid))
+        continue;
       Player.Hold(laid);
       int left = 0;
       Verb(() => left = window.Put(input.Slot));
@@ -279,6 +281,31 @@ public sealed partial class SetupScene
         $"the press of {order.Product.Collectible.Code} at {station} yielded nothing: the station refused."
       );
     return taken;
+  }
+
+  // A player lays the one blank of a worked recipe with a click on the station where the station takes it so; a blank
+  // the click leaves in the hand goes through the window.
+  private bool LaysByHand(
+    BlockEntity entity,
+    CraftOrder order,
+    CraftInput input,
+    ItemStack blank
+  )
+  {
+    if (
+      order.Inputs.Count != 1
+      || CraftSequenceRegistry.Shared.Sequence(order.Recipe) == null
+      || entity is not IBlockEntityContainer { Inventory: { } slots }
+      || !slots[input.Slot].Empty
+    )
+      return false;
+    int count = blank.StackSize;
+    Player.Hold(blank);
+    Player.Interact(entity.Pos);
+    return Player.ActiveSlot.Empty
+      && slots[input.Slot].Itemstack is { } laid
+      && laid.Collectible == blank.Collectible
+      && laid.StackSize == count;
   }
 
   // A station may keep a finished part in the slot its blank stood in, as the blank of the part's next recipe. The
