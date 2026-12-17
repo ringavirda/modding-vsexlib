@@ -147,7 +147,7 @@ public class BlockEntityStructureFiller : BlockEntity {
     tree.SetInt("cx", Principal?.X ?? -1);
     tree.SetInt("cy", Principal?.Y ?? -1);
     tree.SetInt("cz", Principal?.Z ?? -1);
-    if (Principal != null) {
+    if (Principal != null && LinkHolds()) {
       tree.SetInt(OffsetKey + "x", Principal.X - Pos.X);
       tree.SetInt(OffsetKey + "y", Principal.Y - Pos.Y);
       tree.SetInt(OffsetKey + "z", Principal.Z - Pos.Z);
@@ -223,6 +223,12 @@ public class BlockEntityStructureFiller : BlockEntity {
     if (Api != null && Principal != null)
       FreeCellReach.Track(Api.World.BlockAccessor, Principal);
   }
+
+  // A link saved before the offset was kept, and moved since, names a cell that is no principal; writing its offset
+  // would fix the wrong cell in place, while the absolute position alone still holds when the structure goes back.
+  private bool LinkHolds() =>
+    Api?.World.BlockAccessor.GetBlock(Principal) is not { } block
+    || block.Id != 0 && block is not BlockStructureFiller;
 
   /// <summary>Whether two declaration sets match on every field the save tree carries.</summary>
   private static bool SameSpecs(FillerBehavior[]? a, FillerBehavior[]? b) {

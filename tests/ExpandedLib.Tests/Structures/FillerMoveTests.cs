@@ -32,10 +32,16 @@ public class FillerMoveTests {
     return moved;
   }
 
+  private static TestWorld WithPrincipal() {
+    var world = new TestWorld();
+    world.Place(Principal, TestBlocks.Configure(new Block(), "test:principal", 50));
+    return world;
+  }
+
   // Fails when a moved cell keeps the absolute position it was saved with (mutant: the offset is not read).
   [Fact]
   public void A_cell_moved_with_its_structure_points_to_the_moved_principal() {
-    TestWorld world = new TestWorld().PlaceFiller(Cell, null, Principal);
+    TestWorld world = WithPrincipal().PlaceFiller(Cell, null, Principal);
 
     Assert.Equal(Principal, Reloaded(world, Cell).Principal);
     Assert.Equal(
@@ -53,6 +59,22 @@ public class FillerMoveTests {
       Principal,
       Reloaded(world, Cell, withOffset: false).Principal
     );
+  }
+
+  // Fails when a cell whose old link names another filler saves that as its offset, so moving the structure back
+  // no longer mends it (mutant: the offset is written for every link).
+  [Fact]
+  public void A_broken_old_link_keeps_only_its_absolute_position() {
+    BlockPos other = Cell.DownCopy();
+    TestWorld world = new TestWorld()
+      .PlaceFiller(other, null, Principal)
+      .PlaceFiller(Cell, null, other);
+
+    var tree = new TreeAttribute();
+    world.GetBlockEntity(Cell)!.ToTreeAttributes(tree);
+
+    Assert.False(tree.HasAttribute("ox"));
+    Assert.Equal(other.Y, tree.GetInt("cy"));
   }
 
   // Fails when a filler is followed to a filler: one that names itself, or two that name each other, never end, and the
