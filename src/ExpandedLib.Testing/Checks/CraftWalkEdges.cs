@@ -68,8 +68,8 @@ internal static class CraftWalkEdges
   /// <summary>The walk's edges for every recipe, stage, job, route stop and declared product of
   /// <paramref name="domain"/> that the bill's readers offer: the edges <see cref="Bill"/> expands, so
   /// a bill the engine can read is one the walk has proved can fire. A structure that has no
-  /// construction stages is reached by its own recipe, and a laid block by its recipe or declaration;
-  /// neither has an edge here.</summary>
+  /// construction stages is reached by its own recipe, a laid block by its recipe or declaration, and a
+  /// product declared with no block and no inputs by none; none of them has an edge here.</summary>
   internal static List<WalkEdge> Read(
     TestWorld world,
     string domain,
@@ -110,6 +110,8 @@ internal static class CraftWalkEdges
     {
       case "structure":
       case Masonry.Laying:
+        return null;
+      case "machine product" when edge.Inputs.Count == 0:
         return null;
       case "construction":
         return new WalkEdge(
