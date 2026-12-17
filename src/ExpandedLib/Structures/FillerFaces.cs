@@ -18,7 +18,8 @@ public static class FillerFaces {
   /// <param name="pos">The cell whose face is asked about.</param>
   /// <param name="face">The cell's own face, not the face of the neighbour looking at it.</param>
   /// <returns>For a structure filler, true when the union of the cell's collision boxes covers the whole
-  /// unit face to 1/64 block; false for a cell with no collision box. For any other block, its SideSolid on
+  /// unit face to 1/64 block; false for a cell with no collision box. A box lying wholly past the cell on the face's
+  /// axis, as a <c>ReachBox</c> does, is not counted. For any other block, its SideSolid on
   /// <paramref name="face"/>.</returns>
   public static bool Solid(
     IBlockAccessor accessor,
@@ -37,6 +38,8 @@ public static class FillerFaces {
 
     var touching = new List<Cuboidf>();
     foreach (Cuboidf box in boxes) {
+      if (Max(box, face.Axis) <= 0f || Min(box, face.Axis) >= 1f)
+        continue;
       bool reaches = face.Negative
         ? Min(box, face.Axis) <= Tolerance
         : Max(box, face.Axis) >= 1f - Tolerance;
