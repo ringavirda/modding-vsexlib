@@ -108,6 +108,50 @@ public class DrawnCellTests
   }
 
   [Fact]
+  public void A_second_shape_asking_a_key_the_block_does_not_declare_fails_the_draw()
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, "second-shape:plate");
+    entity.Block.Textures = Declaring("granite1");
+
+    var thrown = Assert.Throws<InvalidOperationException>(() => Draw(world));
+
+    Assert.Contains("draws texture key 'plate'", thrown.Message);
+  }
+
+  [Fact]
+  public void A_second_shape_asking_a_declared_key_draws()
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, "second-shape:plate");
+    entity.Block.Textures = Declaring("plate");
+
+    DrawnCell cell = Draw(world);
+
+    Assert.Null(cell.Threw);
+    Assert.Contains("plate", cell.TextureKeys);
+  }
+
+  [Fact]
+  public void A_key_only_the_blocks_own_shape_declares_is_declared()
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, "second-shape:stone", "keyed");
+    entity.Block.Textures = Declaring("granite1");
+
+    DrawnCell cell = Draw(world);
+
+    Assert.Null(cell.Threw);
+    Assert.Contains("stone", cell.TextureKeys);
+  }
+
+  private static Dictionary<string, CompositeTexture> Declaring(string key) =>
+    new()
+    {
+      [key] = new CompositeTexture(new AssetLocation("game:block/stone/granite")),
+    };
+
+  [Fact]
   public void Faces_set_and_not_resolved_draw_nothing()
   {
     using var world = DrawWorld();
@@ -391,6 +435,14 @@ public class DrawnCellTests
               .Rotate(new Vec3f(0, 0, 0), 0, GameMath.PIHALF, 0)
           );
           return true;
+        case var second when second.StartsWith("second-shape:"):
+          tessThreadTesselator.TesselateShape(
+            Block,
+            Slab(16, key: second["second-shape:".Length..]),
+            out MeshData drawn
+          );
+          mesher.AddMeshData(drawn);
+          return true;
         case "item-atlas":
           tessThreadTesselator.TesselateItem(Piece(), out MeshData bare);
           mesher.AddMeshData(bare);
@@ -428,7 +480,12 @@ public class DrawnCellTests
       return mesh;
     }
 
-    private static Shape Slab(double to, double from = 0, bool resolve = true)
+    private static Shape Slab(
+      double to,
+      double from = 0,
+      bool resolve = true,
+      string key = "all"
+    )
     {
       var element = new ShapeElement
       {
@@ -439,7 +496,7 @@ public class DrawnCellTests
         {
           ["up"] = new ShapeElementFace
           {
-            Texture = "#all",
+            Texture = "#" + key,
             Uv = [0, 0, 16, 16],
             Enabled = true,
           },
