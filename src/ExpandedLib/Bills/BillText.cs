@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ExpandedLib.Machines;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Util;
@@ -123,7 +124,8 @@ public static class BillText
   }
 
   /// <summary>The ways of <see cref="Bill.Routes"/> that differ to a player, in its order. Ways at one
-  /// place are told apart by what they take, and of those that still read alike the first stands; a
+  /// place are told apart by what they take, and of those that still read alike the first stands.
+  /// Recipes alike but for the diagram they keep are one way, the first's, that names every diagram. A
   /// machine's declared product is left out beside a worked way that is the same act.</summary>
   /// <param name="world">The world whose recipes, collectibles and lang are read.</param>
   /// <param name="code">A full collectible code.</param>
@@ -134,19 +136,26 @@ public static class BillText
     return
     [
       .. routes
-        .Select((edge, route) => (edge, route))
-        .Where(w => w.route == 0 || !IsRepeated(w.edge, routes))
-        .GroupBy(w => PlaceOf(world, w.edge))
+        .Select((edge, at) => (edge, at))
+        .Where(w => w.at == 0 || !IsRepeated(w.edge, routes))
+        .GroupBy(w => GridBillSource.DiagramTwin(w.edge) ?? $"{w.at}")
+        .Select(alike => new Route(
+          alike.First().edge,
+          alike.First().at,
+          [.. alike.Select(w => w.edge.Grid).OfType<GridRecipe>()
+            .Select(RecipeDiagram.Of).OfType<string>().Distinct()]
+        ))
+        .GroupBy(r => PlaceOf(world, r.Edge))
         .SelectMany(place =>
-          Apart(world, [.. place.Select(w => w.edge)])
+          Apart(world, [.. place])
             .Zip(
               place,
-              (material, w) =>
-                (w.route, Way: new BillWay(w.edge.Way, place.Key, material))
+              (material, r) =>
+                (r.At, Way: new BillWay(r.Edge.Way, place.Key, material))
             )
         )
         .DistinctBy(w => w.Way.Text)
-        .OrderBy(w => w.route)
+        .OrderBy(w => w.At)
         .Select(w => w.Way),
     ];
   }
@@ -252,11 +261,19 @@ public static class BillText
           : edge.Station
       ) ?? edge.Station;
 
+  // A way with its place among the routes and the diagrams any one of which it keeps.
+  private sealed record Route(
+    BillEdge Edge,
+    int At,
+    IReadOnlyList<string> Diagrams
+  );
+
   /// <summary>For each of several ways at one place what it alone takes: the used-up inputs not every
-  /// one of them has, then for those still alike the kept ones; empty where nothing differs.</summary>
+  /// one of them has, then for those still alike the kept ones; empty where nothing differs. A way of several
+  /// diagrams names them even so.</summary>
   private static string[] Apart(
     IWorldAccessor world,
-    IReadOnlyList<BillEdge> edges
+    IReadOnlyList<Route> edges
   )
   {
     string[] used = Differing(world, edges, BillUse.Consumed);
@@ -286,23 +303,41 @@ public static class BillText
 
   private static string[] Differing(
     IWorldAccessor world,
-    IReadOnlyList<BillEdge> edges,
+    IReadOnlyList<Route> edges,
     BillUse use
   )
   {
+    string[] either =
+    [
+      .. edges.Select(r =>
+        use == BillUse.Kept && r.Diagrams.Count > 1
+          ? r
+            .Diagrams.Select(d => Called(world, d))
+            .Aggregate((a, b) => Lang.Get(ExlibLang.ProcesstextEither, a, b))
+          : ""
+      ),
+    ];
     HashSet<string>[] names =
     [
-      .. edges.Select(e =>
-        e.Inputs.Where(i => i.Use == use)
-          .Where(i => Matches(world, i.Code).Length > 0)
-          .Select(i => Called(world, i.Code))
-          .ToHashSet()
+      .. edges.Select(
+        (r, i) =>
+          r.Edge.Inputs.Where(n => n.Use == use)
+            .Where(n => Matches(world, n.Code).Length > 0)
+            .Where(n => either[i] == "" || !r.Diagrams.Contains(n.Code))
+            .Select(n => Called(world, n.Code))
+            .ToHashSet()
       ),
     ];
     return
     [
-      .. names.Select(own =>
-        string.Join(", ", own.Where(n => !names.All(o => o.Contains(n))))
+      .. names.Select(
+        (own, i) =>
+          string.Join(
+            ", ",
+            own.Where(n => !names.All(o => o.Contains(n)))
+              .Append(either[i])
+              .Where(n => n.Length > 0)
+          )
       ),
     ];
   }

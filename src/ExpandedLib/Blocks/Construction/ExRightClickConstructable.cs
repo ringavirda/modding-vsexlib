@@ -234,7 +234,10 @@ public class ExRightClickConstructable
     if (
       ConstructionPayment.MixedVariant(
         ingredients,
-        byPlayer.InventoryManager.GetHotbarInventory()
+        ConstructionPayment.PayingOrder(
+          byPlayer.InventoryManager.GetHotbarInventory(),
+          byPlayer.Entity.RightHandItemSlot
+        )
       )
       is not { } mixed
     )

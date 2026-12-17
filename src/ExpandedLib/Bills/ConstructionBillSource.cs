@@ -11,9 +11,9 @@ using Vintagestory.API.Util;
 namespace ExpandedLib.Bills;
 
 /// <summary>The stage-built blocks and the multiblock structures as edges, listed under Erecting:
-/// the placed frame's own recipe, every stage's stacks and each cell's block. A structure belongs to
-/// the block at its origin cell; any other block that draws the same structure is a part of it, its
-/// edge its own frame and stages alone.</summary>
+/// the placed frame's own recipe, the stacks of every stage that is not optional and each cell's block. A
+/// structure belongs to the block at its origin cell; any other block that draws the same structure is a
+/// part of it, its edge its own frame and stages alone.</summary>
 internal sealed class ConstructionBillSource : IBillSource
 {
   private const string RccBehaviorName = "ExRightClickConstructable";
@@ -55,6 +55,8 @@ internal sealed class ConstructionBillSource : IBillSource
         inputs.AddRange(Frame(frame));
       foreach (ExConstructionStage stage in stages ?? [])
       {
+        if (stage.Optional)
+          continue;
         foreach (ExConstructionIngredient ing in stage.RequireStacks ?? [])
           if (ing.Code != null)
             inputs.Add(
@@ -92,16 +94,10 @@ internal sealed class ConstructionBillSource : IBillSource
   ) =>
     frames.GetValueOrDefault(code)
     ?? (
-      North(block) is { } north
+      ConstructionSides.North(block) is { } north
         ? frames.GetValueOrDefault(north.ToString())
         : null
     );
-
-  internal static AssetLocation? North(Block block) =>
-    block.Variant?["side"] != null ? block.CodeWithVariant("side", "n")
-    : block.Variant?["orientation"] != null
-      ? block.CodeWithVariant("orientation", "n")
-    : null;
 
   // The first recipe's inputs, each taking what any recipe of the same quantities has in its place.
   private static IReadOnlyList<BillInput> Frame(List<GridRecipe> recipes)
@@ -124,7 +120,10 @@ internal sealed class ConstructionBillSource : IBillSource
   // The drawing names the block's north variant; the game turns the drawing with the block.
   private static bool IsNamed(AssetLocation selector, Block block) =>
     WildcardUtil.Match(selector, block.Code)
-    || (North(block) is { } north && WildcardUtil.Match(selector, north));
+    || (
+      ConstructionSides.North(block) is { } north
+      && WildcardUtil.Match(selector, north)
+    );
 
   private static bool IsPart(
     MultiblockStructure structure,

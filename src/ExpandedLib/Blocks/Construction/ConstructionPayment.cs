@@ -9,6 +9,15 @@ namespace ExpandedLib.Blocks;
 /// <summary>The one-material rule of a construction stage: every ingredient that stores a wildcard
 /// key is paid in one variant of it, an any-of ingredient in one code.</summary>
 internal static class ConstructionPayment {
+  /// <summary>The slots of <paramref name="hotbar"/> in the order a payment takes from them: the held slot
+  /// first, then the others as they lie.</summary>
+  /// <param name="hotbar">The slots a stage is paid from.</param>
+  /// <param name="held">The main-hand slot; one outside <paramref name="hotbar"/>, or null, changes nothing.</param>
+  internal static IEnumerable<ItemSlot> PayingOrder(
+    IEnumerable<ItemSlot> hotbar,
+    ItemSlot? held
+  ) => hotbar.OrderBy(slot => slot == held ? 0 : 1);
+
   /// <summary>The first stored key <paramref name="hotbar"/> would be paid in two variants, walking
   /// the non-empty slots in order and allocating each slot to the ingredients in turn from what it
   /// has left, as the construction's payment does.</summary>
@@ -16,7 +25,7 @@ internal static class ConstructionPayment {
   /// type resolved, each with the variant group it reads and the key it stores the variant under,
   /// or null for both when it stores none. An any-of ingredient has a null group and is paid in
   /// the collectible code itself.</param>
-  /// <param name="hotbar">The slots the stage is paid from.</param>
+  /// <param name="hotbar">The slots the stage is paid from, in <see cref="PayingOrder"/>.</param>
   /// <returns>The stored key and its two variants in the order taken, or null when no key is paid in two
   /// variants.</returns>
   internal static (string Key, string First, string Second)? MixedVariant(

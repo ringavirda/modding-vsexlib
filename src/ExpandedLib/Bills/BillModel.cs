@@ -257,8 +257,8 @@ public sealed record BillFor(
 /// <summary>One of the ways to make a code, in the player's language.</summary>
 /// <param name="Take">The <see cref="BillEdge.Way"/> a <see cref="BillChoice"/> takes it by.</param>
 /// <param name="Place">The machine, bench or flask the work is done at.</param>
-/// <param name="Material">What it takes that the other ways of the same place do not; empty when the
-/// place alone tells it from the others.</param>
+/// <param name="Material">What it takes that the other ways of the same place do not, and the
+/// diagrams any one of which it keeps; empty when the place alone tells it from the others.</param>
 public sealed record BillWay(string Take, string Place, string Material)
 {
   /// <summary>The place, then the material when there is one.</summary>

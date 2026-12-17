@@ -125,6 +125,29 @@ public class ConstructionAnyOfTests {
     Assert.Equal(2, Held(site));
   }
 
+  // Fails when the payment walks the hotbar in slot order: the first slot's alternative is then taken over the held
+  // one, or the two together are refused (mutant: PayingOrder returns the hotbar as it lies).
+  [Theory]
+  [InlineData(2)]
+  [InlineData(1)]
+  public void The_held_alternative_pays_before_the_others(int first) {
+    Site site = Brickwork();
+    Offer(
+      site,
+      $"game:burnedbrick-fire {first}",
+      "game:refractorybrick-fired-tier1 2"
+    );
+    site.Payer.Select(1);
+
+    Assert.Equal(1, Interact(site));
+    Assert.Equal(first, site.Payer.Hotbar[0].StackSize);
+    Assert.True(site.Payer.Hotbar[1].Empty);
+    Assert.Equal(
+      "game:refractorybrick-fired-tier1",
+      Stored(site.Behavior)["anyof1_0"]
+    );
+  }
+
   // Fails when a stage short of its count takes what it was given.
   [Fact]
   public void A_short_payment_takes_nothing() {

@@ -4,7 +4,9 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ExpandedLib.Blocks;
 using ExpandedLib.Checks;
+using ExpandedLib.Machines;
 using Vintagestory.API.Common;
 using Vintagestory.API.Util;
 
@@ -45,7 +47,8 @@ public static class Bill
   ) => Expand(world, [new BillHead(code, count)]);
 
   /// <summary>The one bill of several products: each code's need summed over every head and every
-  /// parent before it is rounded up. A head that is also a part of another head adds its own count; a
+  /// parent before it is rounded up. Of recipes alike but for the diagram they keep, the diagram listed is one
+  /// the bill needs anyway, else the first. A head that is also a part of another head adds its own count; a
   /// built block standing in another head's structure adds only what exceeds those that stand
   /// there.</summary>
   /// <param name="world">The world whose recipes and registries are read.</param>
@@ -82,6 +85,7 @@ public static class Bill
     var kept = new Dictionary<string, int>(StringComparer.Ordinal);
     var melts = new List<Node>();
     var stores = new Dictionary<string, BillLine>(StringComparer.Ordinal);
+    var open = new List<(int Line, IReadOnlyList<string> Diagrams)>();
     var queue = new Queue<string>();
     foreach (
       string root in nodes.Where(n => n.Value.Parents == 0).Select(n => n.Key)
@@ -94,7 +98,7 @@ public static class Bill
       switch (node.Kind)
       {
         case NodeKind.Edge:
-          Craft(node, nodes, lines, kept);
+          Craft(node, nodes, lines, kept, open);
           break;
         case NodeKind.Melt:
           melts.Add(node);
@@ -115,6 +119,8 @@ public static class Bill
         if (--nodes[child].Parents == 0)
           queue.Enqueue(child);
     }
+
+    SettleDiagrams(nodes, lines, kept, open);
 
     foreach (Node melt in melts)
     {
@@ -308,7 +314,8 @@ public static class Bill
     Node node,
     Dictionary<string, Node> nodes,
     List<BillLine> lines,
-    Dictionary<string, int> kept
+    Dictionary<string, int> kept,
+    List<(int Line, IReadOnlyList<string> Diagrams)> open
   )
   {
     BillEdge edge = node.Edge!;
@@ -359,14 +366,20 @@ public static class Bill
         i.Quantity > 0 && i.Use == BillUse.Kept
       )
     )
-      if (kept.TryGetValue(input.Code, out int at))
+      if (
+        (node.Diagrams.Count < 2 || input.Code != node.Diagrams[0])
+        && kept.TryGetValue(input.Code, out int at)
+      )
         lines[at] = lines[at] with
         {
           For = BillFor.Join(lines[at].For, [user]),
         };
       else
       {
-        kept[input.Code] = lines.Count;
+        if (node.Diagrams.Count > 1 && input.Code == node.Diagrams[0])
+          open.Add((lines.Count, node.Diagrams));
+        else
+          kept[input.Code] = lines.Count;
         lines.Add(
           new BillLine(
             BillDepartment.Kept,
@@ -407,6 +420,67 @@ public static class Bill
         child.Pours.Add(node.Children[i].Quantity);
     }
   }
+
+  /// <summary>Gives each line of <paramref name="open"/> one of its diagrams: one kept by other work, else one
+  /// the bill makes or spends, else the one most of the open lines take. Lines of one diagram are joined into
+  /// the first that has it.</summary>
+  private static void SettleDiagrams(
+    Dictionary<string, Node> nodes,
+    List<BillLine> lines,
+    Dictionary<string, int> kept,
+    List<(int Line, IReadOnlyList<string> Diagrams)> open
+  )
+  {
+    var joined = new List<int>();
+    while (open.Count > 0)
+    {
+      int next = Math.Max(
+        0,
+        open.FindIndex(o =>
+          o.Diagrams.Any(d => kept.ContainsKey(d) || nodes.ContainsKey(d))
+        )
+      );
+      (int line, IReadOnlyList<string> diagrams) = open[next];
+      string diagram =
+        diagrams.FirstOrDefault(kept.ContainsKey)
+        ?? diagrams.FirstOrDefault(nodes.ContainsKey)
+        ?? diagrams.MaxBy(d => open.Count(o => o.Diagrams.Contains(d)))!;
+      open.RemoveAt(next);
+      if (kept.TryGetValue(diagram, out int at))
+      {
+        lines[at] = lines[at] with
+        {
+          For = BillFor.Join(lines[at].For, lines[line].For),
+        };
+        joined.Add(line);
+      }
+      else
+      {
+        lines[line] = lines[line] with { Code = diagram };
+        kept[diagram] = line;
+      }
+    }
+    foreach (int line in joined.OrderDescending())
+      lines.RemoveAt(line);
+  }
+
+  // The diagrams any one of which the edge is worked under, its own first; empty for one that keeps none.
+  private static IReadOnlyList<string> DiagramsOf(
+    Snapshot snapshot,
+    BillEdge edge
+  ) =>
+    GridBillSource.DiagramTwin(edge) is { } twin
+      ?
+      [
+        .. snapshot
+          .ByOutput[edge.Output]
+          .Take(snapshot.Makers[edge.Output])
+          .Where(e => GridBillSource.DiagramTwin(e) == twin)
+          .Prepend(edge)
+          .Select(e => RecipeDiagram.Of(e.Grid!)!)
+          .Distinct(),
+      ]
+      : [];
 
   private static string Visit(
     IWorldAccessor world,
@@ -461,6 +535,7 @@ public static class Bill
     }
     node.Kind = NodeKind.Edge;
     node.Edge = edge;
+    node.Diagrams = DiagramsOf(snapshot, edge);
     path.Add(code);
     foreach (BillInput input in edge.Inputs)
     {
@@ -524,7 +599,7 @@ public static class Bill
   ) =>
     !snapshot.ByOutput.ContainsKey(code)
     && world.GetBlock(new AssetLocation(code)) is { } block
-    && ConstructionBillSource.North(block)?.ToString() is { } north
+    && ConstructionSides.North(block)?.ToString() is { } north
     && snapshot.ByOutput.ContainsKey(north)
       ? north
       : code;
@@ -538,7 +613,7 @@ public static class Bill
         new AssetLocation(head)
       );
     return world.GetBlock(new AssetLocation(head)) is { } block
-      && ConstructionBillSource.North(block)?.ToString() == cell;
+      && ConstructionSides.North(block)?.ToString() == cell;
   }
 
   private static bool IsPattern(string code) =>
@@ -904,6 +979,9 @@ public static class Bill
     public IBillMelt? Melt;
     public string Text = "";
     public double Need;
+
+    /// <summary>See <see cref="DiagramsOf"/>.</summary>
+    public IReadOnlyList<string> Diagrams = [];
 
     /// <summary>How many the bill is asked for as a head.</summary>
     public double Own;
