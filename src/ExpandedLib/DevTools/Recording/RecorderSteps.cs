@@ -39,6 +39,27 @@ internal static class RecorderSteps
       new JObject { ["code"] = code, ["at"] = Relative(at, origin) }
     );
 
+  /// <summary><c>{"assemble":{gesture, at, code?, result}}</c>: one hand-assembly gesture, with the code of the part
+  /// it was done with (null leaves it out) and <c>ok</c> or the refusal code as the result.</summary>
+  public static JObject Assemble(
+    RecorderPos at,
+    RecorderPos origin,
+    string gesture,
+    string? code,
+    string result
+  )
+  {
+    var body = new JObject
+    {
+      ["gesture"] = gesture,
+      ["at"] = Relative(at, origin),
+    };
+    if (code != null)
+      body["code"] = code;
+    body["result"] = result;
+    return Step("assemble", body);
+  }
+
   /// <summary><c>{"break":{at, with?, sneak?}}</c>; <c>sneak</c> is written only when true.</summary>
   public static JObject Break(
     RecorderPos at,

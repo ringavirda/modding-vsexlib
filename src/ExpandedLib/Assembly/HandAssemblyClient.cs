@@ -134,6 +134,8 @@ internal sealed class HandAssemblyClient : IRenderer
     {
       var none = Fields("assembly", part, cell, control.Refusal, false);
       none["state"] = PlacingProjections.State(true);
+      if (control.RefusalFilter != null)
+        none["filter"] = control.RefusalFilter;
       if (control.Refusal == null)
         none["line"] = Lang.Get(ExlibLang.HandassemblyHudNone);
       none["ghost"] = false;
@@ -213,12 +215,25 @@ internal sealed class HandAssemblyClient : IRenderer
     Display();
   }
 
-  private void Show(string code, params string[] args) =>
+  private void Show(string code, params string[] args) {
+    (string key, object[] formatArgs) = Failure(code, args);
     _capi.TriggerIngameError(
       this,
-      code,
-      Lang.Get("game:placefailure-" + code, args)
+      key,
+      Lang.Get("game:placefailure-" + key, formatArgs)
     );
+  }
+
+  /// <summary>The lang key and the arguments of a failure code that may carry its own arguments after <c>|</c>.</summary>
+  /// <param name="code">The code, packed or not.</param>
+  /// <param name="args">The arguments the refusal carried; they follow the packed ones.</param>
+  internal static (string Key, object[] Args) Failure(
+    string code,
+    string[] args
+  ) {
+    (string key, string[] packed) = HandAssemblyServer.SplitFailure(code);
+    return (key, [.. packed, .. args]);
+  }
 
   /// <summary>Shows the refusal the server answered.</summary>
   public void ShowResult(AssemblyResult result) =>
