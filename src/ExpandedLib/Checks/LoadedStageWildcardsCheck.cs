@@ -36,6 +36,7 @@ public static class LoadedStageWildcardsCheck {
           string code = (string?)ing["code"] ?? "";
           if (
             !code.Contains('*')
+            || code.StartsWith('@')
             || (string?)ing["storeWildCard"] is not { } key
             || covered.Contains(new AssetLocation(code).Domain)
           )

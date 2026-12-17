@@ -773,49 +773,10 @@ public abstract class BlockEntityMachineTool
 
   #region Block info
 
-  /// <summary>The steps and machine kinds that work the piece with code <paramref name="code"/>, as "step (kind, kind)" entries in step order; empty when no declared job takes it.</summary>
-  /// <param name="code">Item code of the piece.</param>
-  public IReadOnlyList<string> WorkedAt(string code) =>
-    [
-      .. Jobs.StepsFor(code)
-        .Select(step =>
-          (
-            Step: step,
-            Kinds: Kinds
-              .Offering(step)
-              .Where(k =>
-                Jobs.JobsFor(step, code).Any(j => MachineCut.OffersTo(j, k))
-              )
-              .ToList()
-          )
-        )
-        .Where(x => x.Kinds.Count > 0)
-        .Select(x =>
-          $"{NameOf("exlib:machine-step-", x.Step)} ({string.Join(", ", x.Kinds.Select(k => NameOf(k.Code)))})"
-        ),
-    ];
-
   private static string NameOf(string key, string fallback) =>
     Lang.GetIfExists(key + fallback) ?? fallback;
 
-  private static string NameOf(string kindCode) {
-    var location = new AssetLocation(kindCode);
-    return Lang.GetIfExists($"{location.Domain}:machine-kind-{location.Path}")
-      ?? kindCode;
-  }
-
-  private string NoJobLine(ItemStack held) {
-    IReadOnlyList<string> worked = WorkedAt(held.Collectible.Code.ToString());
-    return worked.Count == 0
-      ? Lang.Get("exlib:machine-tool-info-nojob", held.GetName())
-      : Lang.Get(
-        "exlib:machine-tool-info-elsewhere",
-        held.GetName(),
-        string.Join("; ", worked)
-      );
-  }
-
-  /// <summary>The block-info line for the mounted piece: the step and its percent, why the machine will not cut it, or where it is worked.
+  /// <summary>The block-info line for the mounted piece: the step and its percent, why the machine will not cut it, or that no job takes it here.
   /// With the work slot empty and the drive turning at the last cut tick, it names what the machine waits for: a piece, a tool
   /// when none is fitted, and the feed control held on a held kind.</summary>
   /// <returns>The line, or null when the block names no kind, or the work slot is empty and the drive stands.</returns>
@@ -833,7 +794,7 @@ public abstract class BlockEntityMachineTool
 
     (MachiningJob? job, MachineKindStep? step) = CurrentJob();
     if (job is null || step is null)
-      return NoJobLine(held);
+      return Lang.Get("exlib:machine-tool-info-nojob", held.GetName());
 
     MachineCutVerdict verdict = _running
       ? _verdict
