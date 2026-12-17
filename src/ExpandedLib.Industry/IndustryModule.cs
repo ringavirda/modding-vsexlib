@@ -34,6 +34,7 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
     if (ExWorldState.ResetsOnLoad(api)) {
       MetalRegistry.ResetForWorld();
       CastingStationRegistry.ResetForWorld();
+      BlockEntitySandStation.ResetForWorld();
       MoldFitRegistry.ResetForWorld();
       StockFormRegistry.ResetForWorld();
       CuttingMaterialRegistry.ResetForWorld();

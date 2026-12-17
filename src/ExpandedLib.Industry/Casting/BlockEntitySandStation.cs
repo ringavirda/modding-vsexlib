@@ -914,6 +914,9 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private static readonly ConcurrentDictionary<string, byte> MissingTwins =
     new();
 
+  /// <summary>Lets every missing filling be logged again; run when a world starts loading.</summary>
+  internal static void ResetForWorld() => MissingTwins.Clear();
+
   /// <summary>The filling's top-level element-name prefix of the tap that the launder face at <paramref name="face"/> (its index in <see cref="LaunderFaces"/>) feeds. The elements are drawn only while a molten cell stands across that face; null, the default, draws the face's tap always.</summary>
   /// <param name="face">Index in <see cref="LaunderFaces"/>.</param>
   protected internal virtual string? TapPrefix(int face) => null;

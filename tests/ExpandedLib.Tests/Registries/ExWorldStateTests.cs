@@ -37,6 +37,10 @@ public class ExWorldStateTests {
     ["ExpandedLib.Blocks.ConstructedAnimator.Drawn"] = WeakByWorld,
     ["ExpandedLib.DevTools.RecorderLoad.lightChanges"] =
       "a count since the process started, read by difference",
+    ["ExpandedLib.DevTools.RecorderLoad.lightBy"] =
+      "light changes by caller, counted only while a recording runs and emptied by every recording's start",
+    ["ExpandedLib.Blocks.PlacedDescriptionPatch._domains"] =
+      "the domains of the mods that depend on exlib, replaced whole at every AssetsFinalize",
     ["ExpandedLib.DevTools.RecorderLoad.Keying"] =
       "set while a client recording runs and cleared when it is disposed",
     ["ExpandedLib.Definitions.ExReleases._override"] =
@@ -69,6 +73,8 @@ public class ExWorldStateTests {
       SchemaKeys,
     ["ExpandedLib.Industry.Casting.CastingStationLoader.SandKeys"] = SchemaKeys,
     ["ExpandedLib.Industry.Casting.MoldFitLoader.RootKeys"] = SchemaKeys,
+    ["ExpandedLib.Industry.Metals.GradeLadderLoader.RootKeys"] = SchemaKeys,
+    ["ExpandedLib.Industry.Metals.GradeLadderLoader.StepKeys"] = SchemaKeys,
     ["ExpandedLib.Industry.Forming.StockFormLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Industry.Forming.StockFormLoader.FormKeys"] = SchemaKeys,
     ["ExpandedLib.Industry.Forming.StockFormLoader.FeedstockKeys"] = SchemaKeys,
@@ -134,12 +140,14 @@ public class ExWorldStateTests {
     ["ExpandedLib.DevTools.PlayRecorderModSystem.<Allowed>k__BackingField"] =
       "set by ExpandedLibModSystem.Start on every load, before any command runs, to read the config value",
     ["ExpandedLib.Blocks.ControlBoxes.Tables"] = WeakByWorld,
+    ["ExpandedLib.Blocks.ControlPress.Presses"] = WeakByWorld,
     ["ExpandedLib.Blocks.ControlBoxes.Principals"] = WeakByWorld,
     ["ExpandedLib.Registries.EntityRegistry._bareKeysIssued"] = WeakByWorld,
     ["ExpandedLib.Registries.EntityRegistry._domainByAssembly"] =
       "each registered assembly's modid, the same in every world it loads in",
     ["ExpandedLib.Structures.JsonMultiblockLayout._resolved"] = WeakByWorld,
     ["ExpandedLib.Industry.Molten.MoltenBurn.LastHit"] = WeakByWorld,
+    ["ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.Joined"] = WeakByWorld,
     ["ExpandedLib.WorldGen.SeamDepositGenerator.ProvinceMaps"] = WeakByWorld,
     ["ExpandedLib.Structures.BlockBehaviorMultiblockStructure.ShownPart"] =
       "the client's one shown part outline, cleared when its part finishes, unloads or goes",
@@ -158,6 +166,7 @@ public class ExWorldStateTests {
     ["ExpandedLib.Structures.MultiblockCellRoles.NoCells"] = EmptySentinel,
     ["ExpandedLib.Structures.MultiblockConnectors.None"] = EmptySentinel,
     ["ExpandedLib.Structures.MultiblockFacings.None"] = EmptySentinel,
+    ["ExpandedLib.Structures.MultiblockFreeTurns.None"] = EmptySentinel,
     ["ExpandedLib.Helpers.ExOrientations.Face"] = Orientations,
     ["ExpandedLib.Helpers.ExOrientations.FaceAll"] = Orientations,
     ["ExpandedLib.Helpers.ExOrientations.Axis"] = Orientations,
@@ -197,6 +206,8 @@ public class ExWorldStateTests {
       "ExpandedLib.Industry.Machining.CuttingMaterialRegistry.<Shared>k__BackingField._handPower"
     ] =
       "the declared hand power, set back to null by the Clear that ResetForWorld runs at every load",
+    ["ExpandedLib.Catalogues.ProcessText.<Shared>k__BackingField._world"] =
+      "the world the edges are read from, set back to null by the Clear that ResetForWorld runs at every load",
     ["ExpandedLib.ExlibValues._store._api"] =
       "the api the config is saved through, replaced by every world's Start",
     ["ExpandedLib.ExlibValues._store.<Config>k__BackingField"] =
@@ -314,6 +325,26 @@ public class ExWorldStateTests {
     } finally {
       var reset = new TestWorld();
       Driver(reset).StartPre(reset.Api);
+    }
+  }
+
+  // Fails when ProcessText.Clear keeps the world (mutant: no _world = null), so a source added before the next
+  // Build reads its edges from the previous world.
+  [Fact]
+  public void A_server_load_start_drops_the_world_the_process_text_reads() {
+    ProcessText.Shared.Build(new TestWorld().Api.World);
+    var world = new TestWorld();
+    Driver(world).StartPre(world.Api);
+    var source = Substitute.For<IProcessTextSource>();
+    source.Id.Returns("worldstatetest:source");
+    try {
+      ProcessText.Shared.Register(source);
+
+      Assert.Empty(ProcessText.Shared.Edges);
+
+      source.DidNotReceiveWithAnyArgs().Edges(default!);
+    } finally {
+      ProcessText.ResetForWorld();
     }
   }
 

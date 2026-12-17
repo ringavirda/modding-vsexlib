@@ -708,6 +708,9 @@ public static class ControlBoxes {
     byte
   > Reported = new();
 
+  /// <summary>Lets every block and position be logged again; run when a world starts loading.</summary>
+  internal static void ResetForWorld() => Reported.Clear();
+
   /// <summary>Runs a box query and answers <paramref name="fallback"/> in its place when it throws, logging the
   /// failure once per block and position. Box queries run off the main thread (physics, the sound reverb scan, the
   /// ray walk), where an exception ends the client, while the main thread changes the state they read.</summary>

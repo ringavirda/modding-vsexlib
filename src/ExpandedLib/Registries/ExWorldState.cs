@@ -58,6 +58,7 @@ public static class ExWorldState {
     MachineSound.Player = null;
     StructureFillers.ResetForWorld();
     FreeCellReach.ResetForWorld();
+    ControlBoxes.ResetForWorld();
 
     ExLiquids.ResetForWorld();
     MaterialRoleRegistry.ResetForWorld();

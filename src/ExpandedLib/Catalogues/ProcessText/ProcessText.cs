@@ -661,9 +661,10 @@ public sealed class ProcessText {
     return edges;
   }
 
-  /// <summary>Drops every source, reader and edge, and the proper-noun names.</summary>
+  /// <summary>Drops every source, gate, reader and edge, and the proper-noun names.</summary>
   public void Clear() {
     _sources.Clear();
+    _gates.Clear();
     _readers.Clear();
     ProperNouns.Clear();
     _world = null;
