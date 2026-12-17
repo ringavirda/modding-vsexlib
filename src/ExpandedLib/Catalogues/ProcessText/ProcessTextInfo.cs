@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using ExpandedLib.Registries;
@@ -13,6 +14,7 @@ namespace ExpandedLib.Catalogues;
 /// behaviours so the lines come first.
 /// </summary>
 [CollectibleBehaviorRegister("ExProcessTextInfo", PrefixModId = false)]
+[EditorBrowsable(EditorBrowsableState.Never)]
 public class ProcessTextInfo(CollectibleObject collObj)
   : CollectibleBehavior(collObj) {
   /// <inheritdoc />

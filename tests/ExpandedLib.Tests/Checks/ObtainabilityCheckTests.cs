@@ -133,6 +133,7 @@ public sealed class ObtainabilityCheckTests : IDisposable {
           .Item("stub:gear")
           .Item("game:ingot-iron")
           .Output(EnumItemClass.Item, "stub:gear")
+          .Output(EnumItemClass.Item, "game:ingot-iron")
       )
     );
     Assert.Contains(
@@ -142,6 +143,7 @@ public sealed class ObtainabilityCheckTests : IDisposable {
           .Item("stub:gear")
           .Item("game:ingot-copper")
           .Output(EnumItemClass.Item, "stub:gear")
+          .Output(EnumItemClass.Item, "game:ingot-copper")
       )
     );
   }
