@@ -27,10 +27,9 @@ public static class ClipLaws
   internal const string ExceptionsName = "clip exceptions";
 
   /// <summary>Traces the <see cref="Blocks.ClipPose.Frame"/>, <see cref="Blocks.ClipPose.Play"/> and
-  /// <see cref="Blocks.ClipPose.Run"/> actions of every variant of <paramref name="defs"/>, the animator
-  /// cache key each animated variant builds under, the driver of every clip its shape carries, and each
-  /// frame action's first frame against the shape's resting pose, which a framed clip stopped at its first
-  /// frame shows.</summary>
+  /// <see cref="Blocks.ClipPose.Run"/> actions of every variant of <paramref name="defs"/>, its animator cache
+  /// key, the driver of every clip its shape carries, and each frame action's first frame against the resting
+  /// pose.</summary>
   /// <remarks>A finding is <c>key | what | variant codes</c>.</remarks>
   /// <param name="domain">The domain whose blocks are judged.</param>
   /// <param name="defs">Block and item definitions; others are skipped.</param>
@@ -42,8 +41,7 @@ public static class ClipLaws
   /// <param name="assetRoot">Maps a domain to the directory holding its <c>shapes</c> folder; null reads
   /// <c>RepoPaths.Assets</c>.</param>
   /// <returns>The six laws, clip action, clip time, animator key, clip driver, clip rest and clip exceptions.</returns>
-  /// <exception cref="InvalidOperationException">A declaration is malformed, or a declaring block's shape
-  /// is missing.</exception>
+  /// <exception cref="InvalidOperationException">A declaration is malformed, or a block's shape is missing.</exception>
   public static BlockLaws.Result Run(
     string domain,
     IEnumerable<IExDef> defs,

@@ -55,12 +55,12 @@ public static class ExRecipeCosts {
   }
 
   /// <summary>Fills <paramref name="profile"/> for entries lacking costs by scaling their
-  /// <see cref="ProfileNormal"/> quantities by <paramref name="factor"/>, rounded half up and floored at 1.
-  /// A grid ingredient quantity or stage requirement whose code, or name, <paramref name="scales"/> rejects
+  /// <see cref="ProfileNormal"/> quantities by <paramref name="factor"/>, rounded half up and floored at 1.</summary>
+  /// <remarks>A grid ingredient quantity or stage requirement whose code, or name, <paramref name="scales"/> rejects
   /// is copied at its normal count; null scales every one. Returned stack counts are always scaled. Ingredients,
   /// stages and returned stacks are each filled only when that field is empty, so a pinned
   /// <see cref="RecipeProfileCost.ReturnedStacks"/> count survives and a catalogue saved before the
-  /// field existed gains the scaled returned stacks.</summary>
+  /// field existed gains the scaled returned stacks.</remarks>
   public static bool EnsureScaledLevel(
     IDictionary<string, RecipeCostEntry> catalogue,
     string profile,

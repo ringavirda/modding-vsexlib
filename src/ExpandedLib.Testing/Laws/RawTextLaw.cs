@@ -93,10 +93,8 @@ public static class RawTextLaw
   /// an entity's name, or a block's tooltip when the stand-in world cannot compose it.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged.</param>
   /// <param name="domain">The domain whose blocks are placed.</param>
-  /// <param name="variants">How many variants of each blocktype are placed, in registration order;
-  /// 1 or more.</param>
-  /// <param name="notPlaceable">Code path prefixes of blocks that cannot stand bare and are
-  /// skipped.</param>
+  /// <param name="variants">Variants placed of each blocktype, in registration order; 1 or more.</param>
+  /// <param name="notPlaceable">Code path prefixes of blocks that cannot stand bare; skipped.</param>
   /// <param name="notCompletable">Code path prefixes of blocks <see cref="RccFake.Complete"/>
   /// cannot complete; they are read fresh only.</param>
   /// <returns>The law's blocktypes, variants placed and findings.</returns>
