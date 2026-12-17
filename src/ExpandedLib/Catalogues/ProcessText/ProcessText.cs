@@ -20,7 +20,7 @@ public sealed class ProcessText {
   /// <summary>Action lines a tooltip prints, the last of them the count of the rest when there are more.</summary>
   public const int ActionLines = 3;
 
-  /// <summary>Outputs an action line names before it says how many more there are. The <c>Built into</c> line names three.</summary>
+  /// <summary>Outputs an action line names before it says how many more there are. The <c>Built into</c> and <c>In the grid</c> lines name three.</summary>
   public const int NamedOutputs = 2;
 
   /// <summary>The lang key of an action: <c>exlib:processtext-action-</c>, the verb and the machine key.
@@ -370,7 +370,7 @@ public sealed class ProcessText {
         string Action,
         List<string> Outputs,
         List<string> Or,
-        bool Built
+        bool Three
       )>();
     foreach (ProcessEdge edge in edges) {
       if (edge.Hand && edges.Any(m => !m.Hand && Pair(m, edge)))
@@ -379,7 +379,14 @@ public sealed class ProcessText {
       int at = groups.FindIndex(g => g.Action == action);
       if (at < 0) {
         groups.Add(
-          (action, [], [], edge.Action == ExlibLang.ProcesstextActionBuilt)
+          (
+            action,
+            [],
+            [],
+            edge.Action
+              is ExlibLang.ProcesstextActionBuilt
+                or ExlibLang.ProcesstextActionDiagram
+          )
         );
         at = groups.Count - 1;
       }
@@ -424,7 +431,7 @@ public sealed class ProcessText {
         string action,
         List<string> outputs,
         List<string> or,
-        bool built
+        bool three
       ) in groups
     ) {
       lines.Add(
@@ -433,7 +440,7 @@ public sealed class ProcessText {
           : (
             words.Say(
               ExlibLang.ProcesstextActionLine,
-              [action, OutputList(words, outputs, built)]
+              [action, OutputList(words, outputs, three)]
             ),
             false
           )
@@ -477,8 +484,9 @@ public sealed class ProcessText {
       );
     if (keyed != null)
       return keyed;
-    string name = edge.FullName
-      ? LowerName(words.ItemName(edge.Output))
+    string name =
+      bare && words.Layout != null ? LowerName(words.Layout(edge.Output))
+      : edge.FullName ? LowerName(words.ItemName(edge.Output))
       : ShortName(words.ItemName(edge.Output), own);
     return edge.OutputCount <= 1 || bare
       ? name
@@ -488,7 +496,7 @@ public sealed class ProcessText {
   private static string OutputList(
     ProcessWords words,
     List<string> outputs,
-    bool built
+    bool three
   ) =>
     outputs.Count switch {
       1 => outputs[0],
@@ -496,11 +504,11 @@ public sealed class ProcessText {
         ExlibLang.ProcesstextListAnd,
         [outputs[0], outputs[1]]
       ),
-      NamedBuilds when built => words.Say(
+      NamedBuilds when three => words.Say(
         ExlibLang.ProcesstextListThree,
         [outputs[0], outputs[1], outputs[2]]
       ),
-      _ when built => words.Say(
+      _ when three => words.Say(
         ExlibLang.ProcesstextListMoreThree,
         [outputs[0], outputs[1], outputs[2], outputs.Count - NamedBuilds]
       ),
