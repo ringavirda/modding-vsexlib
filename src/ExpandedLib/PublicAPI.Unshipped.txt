@@ -1523,3 +1523,4 @@ ExpandedLib.Bills.BillWay.Text.get -> string!
 ExpandedLib.Bills.BillWay.BillWay(int Route, string! Place, string! Material) -> void
 static ExpandedLib.Bills.BillText.Ways(Vintagestory.API.Common.IWorldAccessor! world, string! code) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillWay!>!
 static ExpandedLib.Blocks.BlockEntityCell.IsOverAir(this Vintagestory.API.Common.BlockEntity! entity) -> bool
+virtual ExpandedLib.Helpers.SurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
