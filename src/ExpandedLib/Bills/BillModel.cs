@@ -136,6 +136,13 @@ public interface IBillMelt
   );
 }
 
+/// <summary>One product of a bill.</summary>
+/// <param name="Code">A full collectible code.</param>
+/// <param name="Count">How many to make; 1 or more.</param>
+/// <param name="Route">The index into <see cref="Bill.Routes"/> of the way to make it, which also
+/// applies to the code wherever it appears in the bill; out of range reads as 0.</param>
+public sealed record BillHead(string Code, int Count, int Route = 0);
+
 /// <summary>One line of an expanded bill.</summary>
 /// <param name="Department">The department it is listed under.</param>
 /// <param name="Kind">What it says.</param>
@@ -144,12 +151,30 @@ public interface IBillMelt
 /// <param name="Text">The station of a Work line, the declaring block of a MadeBy line; else empty.</param>
 /// <param name="Notes">The phrases the line reads with, or null for none; a Work line with notes
 /// reads them in place of its count.</param>
+/// <param name="Pieces">What a Work line's crafts make of the code, left-overs included; 0 for the
+/// rest.</param>
+/// <param name="Seconds">Seconds a Work line's crafts take together at rated speed; 0 when unknown and
+/// for the rest.</param>
 public sealed record BillLine(
   BillDepartment Department,
   BillLineKind Kind,
   string Code,
   double Count,
   string Text,
-  IReadOnlyList<BillNote>? Notes = null
+  IReadOnlyList<BillNote>? Notes = null,
+  double Pieces = 0,
+  double Seconds = 0
 );
+
+/// <summary>One of the ways to make a code, in the player's language.</summary>
+/// <param name="Route">The index into <see cref="Bill.Routes"/> a <see cref="BillHead"/> takes it
+/// by.</param>
+/// <param name="Place">The machine, bench or flask the work is done at.</param>
+/// <param name="Material">What it takes that the other ways of the same place do not; empty when the
+/// place alone tells it from the others.</param>
+public sealed record BillWay(int Route, string Place, string Material)
+{
+  /// <summary>The place, then the material when there is one.</summary>
+  public string Text => Material.Length == 0 ? Place : $"{Place}, {Material}";
+}
 #endif

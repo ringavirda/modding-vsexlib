@@ -20,16 +20,14 @@ internal sealed class MachiningBillSource : IBillSource
     foreach (MachiningJob job in MachiningJobRegistry.Shared.All)
     foreach ((Block block, MachineKind kind) in machines)
     {
-      if (!MachineCut.OffersTo(job, kind))
+      if (
+        !MachineCut.OffersTo(job, kind) || kind.StepOf(job.Step) is not { } step
+      )
         continue;
-      MachineKindStep? step = kind.StepOf(job.Step);
-      double seconds =
-        step == null
-          ? 0
-          : MachineCut.JobSeconds(
-            MachineCut.Energy(job, step.Motion),
-            step.Power
-          );
+      double seconds = MachineCut.JobSeconds(
+        MachineCut.Energy(job, step.Motion),
+        step.Power
+      );
       var kept = new List<BillInput>();
       if (job.Fixture is { } fixture)
         kept.Add(new BillInput(fixture, 1, BillUse.Kept));
