@@ -1199,7 +1199,9 @@ public sealed class ExBlockDef : IExDef {
     return this;
   }
 
-  /// <summary>Sets <c>attributes.controls</c>, the block's control table (id, kind, alsoIds, stage).</summary>
+  /// <summary>Sets <c>attributes.controls</c>, the block's control table (id, kind, alsoIds, stage). A
+  /// tracked control also writes <c>track</c>: <c>{"rest": box, "clips": {"clip": [{"frame": f, "box": box}]}}</c>,
+  /// each box the corners <c>x1..z2</c> in voxels of the north frame from the principal cell's min corner.</summary>
   public ExBlockDef Controls(params BlockControl[] controls) {
     Nested("attributes")["controls"] = ControlRows(controls);
     return this;
@@ -1223,13 +1225,30 @@ public sealed class ExBlockDef : IExDef {
 
   private static JArray ControlRows(IEnumerable<BlockControl> controls) =>
     new(
-      controls.Select(c => new JObject {
-        ["id"] = c.Id,
-        ["kind"] = c.Kind,
-        ["alsoIds"] = new JArray(c.AlsoIds),
-        ["stage"] = c.Stage,
+      controls.Select(c => {
+        var row = new JObject {
+          ["id"] = c.Id,
+          ["kind"] = c.Kind,
+          ["alsoIds"] = new JArray(c.AlsoIds),
+          ["stage"] = c.Stage,
+        };
+        if (c.Track != null)
+          row["track"] = TrackRow(c.Track);
+        return row;
       })
     );
+
+  private static JObject TrackRow(ControlTrack track) {
+    var clips = new JObject();
+    foreach ((string clip, ControlTrackKey[] keys) in track.Clips)
+      clips[clip] = new JArray(
+        keys.Select(k => new JObject {
+          ["frame"] = k.Frame,
+          ["box"] = Corners(k.Box),
+        })
+      );
+    return new JObject { ["rest"] = Corners(track.Rest), ["clips"] = clips };
+  }
 
   // Returns the attributesByType object of one type wildcard, creating it if absent.
   private JObject ByType(string typeWildcard) {
