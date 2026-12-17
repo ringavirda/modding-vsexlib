@@ -1571,3 +1571,9 @@ static ExpandedLib.Bills.BillText.Options(Vintagestory.API.Common.IWorldAccessor
 static ExpandedLib.Blocks.BlockEntityCell.IsOverAir(this Vintagestory.API.Common.BlockEntity! entity) -> bool
 virtual ExpandedLib.Helpers.SurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
 const ExpandedLib.Catalogues.WorkProgress.TurnedKey = "workTurned" -> string!
+ExpandedLib.Structures.AimedPlacement
+ExpandedLib.Structures.AimedPlacement.AimedPlacement(Vintagestory.API.Common.Block! placed, Vintagestory.API.MathTools.BlockPos! cell, string? refusal) -> void
+ExpandedLib.Structures.AimedPlacement.Cell.get -> Vintagestory.API.MathTools.BlockPos!
+ExpandedLib.Structures.AimedPlacement.Placed.get -> Vintagestory.API.Common.Block!
+ExpandedLib.Structures.AimedPlacement.Refusal.get -> string?
+static ExpandedLib.Structures.AimedPlacement.Preview(Vintagestory.API.Common.CollectibleObject! held, Vintagestory.API.Client.ICoreClientAPI! capi, System.Func<Vintagestory.API.Common.IPlayer!, Vintagestory.API.Common.BlockSelection!, ExpandedLib.Structures.AimedPlacement?>! aims) -> void

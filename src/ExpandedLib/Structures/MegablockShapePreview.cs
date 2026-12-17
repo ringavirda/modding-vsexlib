@@ -12,8 +12,17 @@ using ExpandedLib.Recording;
 
 namespace ExpandedLib.Structures;
 
-/// <summary>Draws the held <see cref="IMegablockFootprint"/> block as it will stand, translucent at the placing cell, with a ring on each port. The held tick feeds it through <see cref="Update"/>; it draws only while its block is held.</summary>
-internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
+/// <summary>Draws what a click with the held collectible would place as it will stand, translucent at the placing cell, with a ring on each port. The held tick feeds it through <see cref="Update"/>; it draws only while its collectible is held.</summary>
+/// <param name="capi">The client API to draw with.</param>
+/// <param name="held">The collectible the preview is for.</param>
+/// <param name="aims">What the player's aim would place; null draws nothing.</param>
+/// <param name="projection">The name the recorder's entry carries.</param>
+internal sealed class MegablockShapePreview(
+  ICoreClientAPI capi,
+  CollectibleObject held,
+  System.Func<IPlayer, ShapeAim?> aims,
+  string projection
+)
   : IRenderer
 #if GAME_GE_1_22
     ,
@@ -24,23 +33,38 @@ internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
   private HandAssemblyHudDialog? _hud;
   private ShapeAim? _aim;
 
+  /// <summary>The preview of a held <see cref="IMegablockFootprint"/> block.</summary>
+  public MegablockShapePreview(ICoreClientAPI capi, Block block)
+    : this(
+      capi,
+      block,
+      player =>
+        CollectibleBehaviorMegablockPreview.Aim(
+          capi.World,
+          block,
+          player,
+          player.CurrentBlockSelection
+        ),
+      "megablock"
+    ) { }
+
   public double RenderOrder => HandAssemblyClient.Order;
 
   public int RenderRange => 24;
 
   /// <summary>Stores what <paramref name="player"/> aims at, for the next frame.</summary>
-  internal void Update(IPlayer player) =>
-    _aim = CollectibleBehaviorMegablockPreview.Aim(
-      capi.World,
-      block,
-      player,
-      player.CurrentBlockSelection
-    );
+  internal void Update(IPlayer player) => _aim = aims(player);
+
+  /// <summary>Updates the aim while the collectible is held; does nothing with anything else in hand.</summary>
+  internal void Tick() {
+    if (capi.World.Player is { } player && Holds(player))
+      Update(player);
+  }
 
   private bool Holds(IPlayer? player) =>
     ReferenceEquals(
       player?.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Collectible,
-      block
+      held
     );
 
 #if GAME_GE_1_22
@@ -57,7 +81,7 @@ internal sealed class MegablockShapePreview(ICoreClientAPI capi, Block block)
       );
     var drawn = new JObject
     {
-      ["projection"] = "megablock",
+      ["projection"] = projection,
       ["code"] = aim.Placed.Code?.ToString(),
       ["abs"] = PlacingProjections.Cell(aim.Cell),
       ["state"] = PlacingProjections.State(aim.Refused),
