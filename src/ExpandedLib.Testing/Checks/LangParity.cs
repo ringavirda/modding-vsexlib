@@ -18,8 +18,12 @@ public static class LangParity {
     RegexOptions.Compiled
   );
 
+  // The world creation screen's own lang files, the only ones of a mod the game reads before a world loads.
+  private const string WorldConfigPrefix = "worldconfig-";
+
   /// <summary>Every non-English locale under <paramref name="langTree"/> carries exactly the
-  /// English key set with matching placeholders.</summary>
+  /// English key set with matching placeholders. A <c>worldconfig-</c> file is held against
+  /// <c>worldconfig-en.json</c>, every other file against <c>en.json</c>.</summary>
   /// <returns>Empty when clean, or when <paramref name="langTree"/> has no <c>en.json</c>.</returns>
   public static IReadOnlyList<string> Check(string langTree) {
     string enPath = Path.Combine(langTree, "en.json");
@@ -27,12 +31,17 @@ public static class LangParity {
       return [];
 
     string domain = new DirectoryInfo(langTree).Parent?.Name ?? "";
-    Dictionary<string, string> en = Load(enPath);
+    Dictionary<string, string> main = Load(enPath);
+    string worldPath = Path.Combine(langTree, WorldConfigPrefix + "en.json");
+    Dictionary<string, string> world = File.Exists(worldPath)
+      ? Load(worldPath)
+      : [];
     var offenders = new List<string>();
 
     foreach (string locPath in LocaleFilePaths(langTree)) {
       string label = $"{domain}/{Path.GetFileName(locPath)}";
       Dictionary<string, string> loc = Load(locPath);
+      Dictionary<string, string> en = IsWorldConfig(locPath) ? world : main;
 
       List<string> missing = [.. en.Keys.Except(loc.Keys).Order()];
       List<string> extra = [.. loc.Keys.Except(en.Keys).Order()];
@@ -82,14 +91,21 @@ public static class LangParity {
     if (!Directory.Exists(langTree))
       yield break;
     foreach (string file in Directory.EnumerateFiles(langTree, "*.json")) {
+      string english = IsWorldConfig(file)
+        ? WorldConfigPrefix + "en.json"
+        : "en.json";
       if (
         Path.GetFileName(file)
-          .Equals("en.json", StringComparison.OrdinalIgnoreCase)
+          .Equals(english, StringComparison.OrdinalIgnoreCase)
       )
         continue;
       yield return file;
     }
   }
+
+  private static bool IsWorldConfig(string path) =>
+    Path.GetFileName(path)
+      .StartsWith(WorldConfigPrefix, StringComparison.OrdinalIgnoreCase);
 
   private static string Join(HashSet<int> ix) => string.Join(",", ix.Order());
 
