@@ -131,18 +131,87 @@ public static class BillText
   public static IReadOnlyList<BillWay> Ways(IWorldAccessor world, string code)
   {
     IReadOnlyList<BillEdge> routes = Bill.Routes(world, code);
-    var ways = routes
-      .Select((edge, route) => (edge, route))
-      .Where(w => w.route == 0 || !IsRepeated(w.edge, routes))
-      .GroupBy(w => PlaceOf(world, w.edge))
-      .SelectMany(place =>
-        Apart(world, [.. place.Select(w => w.edge)])
-          .Zip(
-            place,
-            (material, w) => new BillWay(w.route, place.Key, material)
+    return
+    [
+      .. routes
+        .Select((edge, route) => (edge, route))
+        .Where(w => w.route == 0 || !IsRepeated(w.edge, routes))
+        .GroupBy(w => PlaceOf(world, w.edge))
+        .SelectMany(place =>
+          Apart(world, [.. place.Select(w => w.edge)])
+            .Zip(
+              place,
+              (material, w) =>
+                (w.route, Way: new BillWay(w.edge.Way, place.Key, material))
+            )
+        )
+        .DistinctBy(w => w.Way.Text)
+        .OrderBy(w => w.route)
+        .Select(w => w.Way),
+    ];
+  }
+
+  /// <summary>The sources a line of a bill may be switched between: the ways to make its item, and each
+  /// other item that passes one of its patterns.</summary>
+  /// <param name="world">The world whose recipes, collectibles and lang are read.</param>
+  /// <param name="line">A line of a bill.</param>
+  /// <param name="choices">The choices the bill was expanded with.</param>
+  /// <returns>The sources in a fixed order of items, exactly one of them current; empty for a line with one
+  /// source, and for a leaf, a kept item, a left-over and a furnace's own lines.</returns>
+  public static IReadOnlyList<BillOption> Options(
+    IWorldAccessor world,
+    BillLine line,
+    IReadOnlyList<BillChoice> choices
+  )
+  {
+    if (
+      line.Kind is not (BillLineKind.Work or BillLineKind.MadeBy)
+      || line.Department is BillDepartment.Cupola or BillDepartment.BlastFurnace
+    )
+      return [];
+    (string Pattern, IReadOnlyList<string> Items)[] asked =
+    [
+      .. (line.Accepts ?? []).Select(p => (p, Bill.Items(world, p))),
+    ];
+    List<string> items = [.. asked.SelectMany(a => a.Items).Distinct()];
+    if (!items.Contains(line.Code))
+      items.Insert(0, line.Code);
+
+    IReadOnlyList<BillWay> ways = Ways(world, line.Code);
+    string? way = choices.FirstOrDefault(c => c.Of == line.Code)?.Take;
+    int current = Math.Max(0, ways.ToList().FindIndex(w => w.Take == way));
+    var options = new List<BillOption>();
+    foreach (string item in items)
+      if (item != line.Code)
+        options.Add(
+          new BillOption(
+            Called(world, item),
+            false,
+            [
+              .. asked
+                .Where(a => a.Items.Contains(item))
+                .Select(a => new BillChoice(
+                  a.Pattern,
+                  a.Items[0] == item ? "" : item
+                )),
+              new BillChoice(item, ""),
+            ]
           )
-      );
-    return [.. ways.DistinctBy(w => w.Text).OrderBy(w => w.Route)];
+        );
+      else if (ways.Count == 0)
+        options.Add(new BillOption(Called(world, item), true, []));
+      else
+        options.AddRange(
+          ways.Select(
+            (w, i) =>
+              new BillOption(
+                w.Text,
+                i == current,
+                [new BillChoice(item, i == 0 ? "" : w.Take)]
+              )
+          )
+        );
+    return options.Count > 1 ? options : [];
   }
 
   // A declared product carries no work of its own: without a block to name, or at a place or of a

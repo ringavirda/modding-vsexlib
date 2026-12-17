@@ -693,10 +693,9 @@ public class BillExpandTests : IDisposable
       Edge(output, 1, [Take("game:ingot-copper", 1)]),
     ];
 
-  // Fails when the route is ignored: the bill takes iron whatever the head asks, or a route set on
-  // a head is not applied to the code where it is a part of another head.
+  // Fails when the chosen way is ignored, or is not applied to the code where it is a part of another head.
   [Fact]
-  public void A_route_changes_the_edge_of_that_code_everywhere_in_the_bill()
+  public void A_chosen_way_makes_that_code_everywhere_in_the_bill()
   {
     BillEdge[] edges =
     [
@@ -708,9 +707,10 @@ public class BillExpandTests : IDisposable
       [new BillHead("t:head", 1)],
       edges
     );
-    IReadOnlyList<BillLine> second = ExpandHeads(
-      [new BillHead("t:head", 1), new BillHead("t:part", 1, 1)],
-      edges
+    IReadOnlyList<BillLine> second = Bill.Expand(
+      _world.World,
+      [new BillHead("t:head", 1), new BillHead("t:part", 1)],
+      [new BillChoice("t:part", "t:bench|game:ingot-copper")]
     );
 
     Assert.Contains(first, l => l.Code == "game:ingot-iron" && l.Count == 2);
@@ -719,17 +719,215 @@ public class BillExpandTests : IDisposable
     Assert.DoesNotContain(second, l => l.Code == "game:ingot-iron");
   }
 
-  // Fails when a route past the makers is taken: the third reads the demoted recipe's input.
+  // Fails when a choice of a way that is gone, or of an item the pattern does not pass, is taken or throws.
   [Fact]
-  public void A_route_out_of_range_reads_as_the_first()
+  public void A_choice_the_world_does_not_offer_reads_as_the_default()
   {
-    IReadOnlyList<BillLine> bill = ExpandHeads(
-      [new BillHead("t:part", 1, 7), new BillHead("t:other", 1, -1)],
-      [.. TwoWays("t:part"), Edge("t:other", 1, [Take("game:ingot-iron", 1)])]
+    foreach (string code in new[] { "t:pipe-cast", "t:pipe-plated", "t:rod" })
+      _world.RegisterItem(code);
+    BillSources.Register(
+      "t:fake",
+      new Fake([
+        Edge("t:head", 1, [Take("t:pipe-*", 1), Take("t:part", 1)]),
+        Edge("t:pipe-cast", 1, [Take("game:clay", 1)]),
+        Edge("t:pipe-plated", 1, [Take("game:plate", 1), Take("game:nail", 1)]),
+        Edge("t:rod", 1, [Take("game:stick", 1)]),
+        .. TwoWays("t:part"),
+      ])
     );
 
-    Assert.Contains(bill, l => l.Code == "game:ingot-iron");
-    Assert.DoesNotContain(bill, l => l.Code == "game:ingot-copper");
+    IReadOnlyList<BillLine> Expanded(params BillChoice[] choices) =>
+      Bill.Expand(_world.World, [new BillHead("t:head", 1)], choices);
+
+    Assert.Equal(
+      Expanded().Select(l => (l.Code, l.Count)),
+      Expanded(
+          new BillChoice("t:part", "t:lathe|game:ingot-copper"),
+          new BillChoice("t:pipe-*", "t:rod")
+        )
+        .Select(l => (l.Code, l.Count))
+    );
+  }
+
+  // Fails when a pattern takes its default whatever is chosen, or only the head's own inputs ask the choices: the
+  // pattern here is two levels down.
+  [Fact]
+  public void A_chosen_item_answers_its_pattern_at_every_depth()
+  {
+    _world.RegisterItem("t:pipe-cast");
+    _world.RegisterItem("t:pipe-plated");
+    BillSources.Register(
+      "t:fake",
+      new Fake(
+        Edge("t:head", 1, [Take("t:frame", 1), Take("t:pipe-*", 1)]),
+        Edge("t:frame", 1, [Take("t:wall", 1)]),
+        Edge("t:wall", 1, [Take("t:pipe-*", 2)]),
+        Edge("t:pipe-cast", 1, [Take("game:clay", 1)]),
+        Edge("t:pipe-plated", 1, [Take("game:plate", 1), Take("game:nail", 1)])
+      )
+    );
+
+    BillLine Pipe(params BillChoice[] choices) =>
+      Assert.Single(
+        Bill.Expand(_world.World, [new BillHead("t:head", 1)], choices),
+        l => l.Code.StartsWith("t:pipe")
+      );
+
+    Assert.Equal(
+      ["t:pipe-cast", "t:pipe-plated"],
+      Bill.Items(_world.World, "t:pipe-*")
+    );
+    Assert.Equal(("t:pipe-cast", 3d), (Pipe().Code, Pipe().Count));
+    BillLine plated = Pipe(new BillChoice("t:pipe-*", "t:pipe-plated"));
+    Assert.Equal(("t:pipe-plated", 3d), (plated.Code, plated.Count));
+    Assert.Equal(["t:pipe-*"], plated.Accepts);
+  }
+
+  // Fails when a built head standing in another's structure is added to it, when the surplus over what stands
+  // there is dropped, or when a loose part of the structure is covered too.
+  [Theory]
+  [InlineData(1, 1, 1)]
+  [InlineData(1, 3, 3)]
+  [InlineData(2, 1, 2)]
+  public void A_built_head_in_another_heads_structure_counts_once(
+    int hearths,
+    int tops,
+    int made
+  )
+  {
+    IReadOnlyList<BillLine> bill = ExpandHeads(
+      [
+        new BillHead("t:top", tops),
+        new BillHead("t:hearth", hearths),
+        new BillHead("t:bolt", 5),
+      ],
+      Edge(
+        "t:hearth",
+        1,
+        [Take("t:top", 1), Take("t:bolt", 2)],
+        BillDepartment.Erecting
+      ),
+      Edge("t:top", 1, [Take("game:brick", 10)], BillDepartment.Erecting),
+      Edge("t:bolt", 1, [Take("game:ingot-iron", 1)])
+    );
+
+    double Count(string code) => Assert.Single(bill, l => l.Code == code).Count;
+    Assert.Equal(
+      (made, made * 10, 5 + hearths * 2),
+      (Count("t:top"), Count("game:brick"), Count("t:bolt"))
+    );
+  }
+
+  // Fails when a block of a structure's own cell is added to the ordered one again, or a stack of the same code
+  // the parent consumes is covered as that block is.
+  [Theory]
+  [InlineData(true, 1)]
+  [InlineData(false, 2)]
+  public void A_placed_cell_covers_the_head_of_its_code_and_a_consumed_stack_does_not(
+    bool placed,
+    int made
+  )
+  {
+    IReadOnlyList<BillLine> bill = ExpandHeads(
+      [new BillHead("t:hearth", 1), new BillHead("t:top", 1)],
+      Edge(
+        "t:hearth",
+        1,
+        [new BillInput("t:top", 1, Placed: placed)],
+        BillDepartment.Erecting
+      ),
+      Edge("t:top", 1, [Take("game:ingot-iron", 3)])
+    );
+
+    Assert.Equal(
+      (made, made * 3),
+      (
+        Assert.Single(bill, l => l.Code == "t:top").Count,
+        Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
+      )
+    );
+  }
+
+  // Fails when an ordered code a placed pattern passes is built beside the one the pattern would resolve to, or
+  // a code the pattern does not pass fills it.
+  [Fact]
+  public void A_placed_pattern_is_filled_by_the_ordered_code_it_passes()
+  {
+    foreach (string code in new[] { "t:top-a", "t:top-b", "t:other" })
+      _world.RegisterItem(code);
+    BillEdge[] edges =
+    [
+      Edge(
+        "t:hearth",
+        1,
+        [new BillInput("t:top-*", 1, Placed: true)],
+        BillDepartment.Erecting
+      ),
+      Edge("t:top-a", 1, [Take("game:ingot-iron", 1)]),
+      Edge("t:top-b", 2, [Take("game:ingot-copper", 1)]),
+      Edge("t:other", 1, [Take("game:ingot-lead", 1)]),
+    ];
+
+    IReadOnlyList<BillLine> filled = ExpandHeads(
+      [new BillHead("t:hearth", 1), new BillHead("t:top-b", 1)],
+      edges
+    );
+    IReadOnlyList<BillLine> loose = ExpandHeads(
+      [new BillHead("t:hearth", 1), new BillHead("t:other", 1)],
+      edges
+    );
+
+    Assert.Equal(
+      ["game:ingot-copper"],
+      filled
+        .Where(l => l.Department == BillDepartment.Stores)
+        .Select(l => l.Code)
+    );
+    Assert.Equal(
+      ["game:ingot-iron", "game:ingot-lead"],
+      loose
+        .Where(l => l.Department == BillDepartment.Stores)
+        .Select(l => l.Code)
+        .Order()
+    );
+  }
+
+  // Fails when a number is read against the ranked list: of three ways only the first keeps its place, and a
+  // number out of range names none.
+  [Fact]
+  public void A_number_names_a_way_only_where_the_ranking_left_it_in_place()
+  {
+    BillSources.RegisterMelt("t:molten", new FakeMelt());
+    BillInput iron = Take("game:ingot-iron", 1);
+    BillEdge Band(string station, params BillInput[] more) =>
+      Edge("t:band", 1, [iron, .. more]) with
+      {
+        Station = station,
+      };
+    BillSources.Register(
+      "t:fake",
+      new Fake([
+        Band("horn"),
+        Band("t:late", Take("t:molten", 5)),
+        Band("anvil"),
+        .. TwoWays("t:two"),
+      ])
+    );
+
+    Assert.Equal("horn", Bill.RouteAt(_world.World, "t:band", 0)?.Station);
+    Assert.Null(Bill.RouteAt(_world.World, "t:band", 1));
+    Assert.Null(Bill.RouteAt(_world.World, "t:band", 2));
+    Assert.Null(Bill.RouteAt(_world.World, "t:band", 3));
+    Assert.Null(Bill.RouteAt(_world.World, "t:band", -1));
+    Assert.Equal(
+      ["game:ingot-iron", "game:ingot-copper"],
+      [
+        .. Enumerable
+          .Range(0, 2)
+          .Select(i => Bill.RouteAt(_world.World, "t:two", i)!.Inputs[0].Code),
+      ]
+    );
+    Assert.Null(Bill.RouteAt(_world.World, "t:nothing", 0));
   }
 
   // Fails when Routes returns every edge: the frame recipe beside the stages and the recipe that

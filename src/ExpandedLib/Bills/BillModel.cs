@@ -63,11 +63,14 @@ public enum BillLineKind
 /// input is skipped.</param>
 /// <param name="Use">Whether a craft spends it.</param>
 /// <param name="Ingredient">The recipe ingredient it was read from, or null.</param>
+/// <param name="Placed">Whether it is a block the structure stands on in its own cell, which a product of
+/// the same code ordered beside the structure is counted in.</param>
 public sealed record BillInput(
   string Code,
   double Quantity,
   BillUse Use = BillUse.Consumed,
-  CraftingRecipeIngredient? Ingredient = null
+  CraftingRecipeIngredient? Ingredient = null,
+  bool Placed = false
 );
 
 /// <summary>One way to make a code.</summary>
@@ -97,7 +100,21 @@ public sealed record BillEdge(
   GridRecipe? Grid = null,
   CraftSequence? Sequence = null,
   System.Func<int, IReadOnlyList<BillNote>>? Describe = null
-);
+)
+{
+  /// <summary>What tells this way from the others of its <see cref="Output"/> in a saved
+  /// <see cref="BillChoice"/>: the station and the codes it takes, sorted, without their quantities.</summary>
+  public string Way =>
+    Station
+    + "|"
+    + string.Join(
+      ",",
+      Inputs
+        .Select(i => i.Code)
+        .Distinct()
+        .OrderBy(c => c, System.StringComparer.Ordinal)
+    );
+}
 
 /// <summary>A phrase a line carries beyond its code and count, formatted when the page is drawn.</summary>
 /// <param name="Key">The lang key of the phrase.</param>
@@ -141,9 +158,26 @@ public interface IBillMelt
 /// <summary>One product of a bill.</summary>
 /// <param name="Code">A full collectible code.</param>
 /// <param name="Count">How many to make; 1 or more.</param>
-/// <param name="Route">The index into <see cref="Bill.Routes"/> of the way to make it, which also
-/// applies to the code wherever it appears in the bill; out of range reads as 0.</param>
-public sealed record BillHead(string Code, int Count, int Route = 0);
+public sealed record BillHead(string Code, int Count);
+
+/// <summary>What a bill takes in place of a default, wherever it meets <paramref name="Of"/>.</summary>
+/// <param name="Of">A full code, to choose the way it is made; or a pattern of <see cref="BillLine.Accepts"/>,
+/// to choose the item that answers it.</param>
+/// <param name="Take">The <see cref="BillEdge.Way"/> of one of <see cref="Bill.Routes"/> for a code; one of
+/// <see cref="Bill.Items"/> for a pattern; empty for the default.</param>
+public sealed record BillChoice(string Of, string Take);
+
+/// <summary>One of the sources a bill line may be switched between.</summary>
+/// <param name="Text">The way in the player's language when it makes the line's own item, else the name of
+/// the other item.</param>
+/// <param name="Current">Whether the line is made so now.</param>
+/// <param name="Choices">The choices that switch to it, those back to a default with an empty
+/// <see cref="BillChoice.Take"/>.</param>
+public sealed record BillOption(
+  string Text,
+  bool Current,
+  IReadOnlyList<BillChoice> Choices
+);
 
 /// <summary>One line of an expanded bill.</summary>
 /// <param name="Department">The department it is listed under.</param>
@@ -159,6 +193,8 @@ public sealed record BillHead(string Code, int Count, int Route = 0);
 /// for the rest.</param>
 /// <param name="For">The lines this line is for, each with what it adds to this line's need; null for a
 /// line nothing else needs.</param>
+/// <param name="Accepts">The patterns the line answers, as the recipes and structures name them; null for a
+/// line asked for by its exact code alone.</param>
 public sealed record BillLine(
   BillDepartment Department,
   BillLineKind Kind,
@@ -168,7 +204,8 @@ public sealed record BillLine(
   IReadOnlyList<BillNote>? Notes = null,
   double Pieces = 0,
   double Seconds = 0,
-  IReadOnlyList<BillFor>? For = null
+  IReadOnlyList<BillFor>? For = null,
+  IReadOnlyList<string>? Accepts = null
 );
 
 /// <summary>One line's need of another: the parent is the line of <paramref name="Kind"/> and
@@ -216,12 +253,11 @@ public sealed record BillFor(
 }
 
 /// <summary>One of the ways to make a code, in the player's language.</summary>
-/// <param name="Route">The index into <see cref="Bill.Routes"/> a <see cref="BillHead"/> takes it
-/// by.</param>
+/// <param name="Take">The <see cref="BillEdge.Way"/> a <see cref="BillChoice"/> takes it by.</param>
 /// <param name="Place">The machine, bench or flask the work is done at.</param>
 /// <param name="Material">What it takes that the other ways of the same place do not; empty when the
 /// place alone tells it from the others.</param>
-public sealed record BillWay(int Route, string Place, string Material)
+public sealed record BillWay(string Take, string Place, string Material)
 {
   /// <summary>The place, then the material when there is one.</summary>
   public string Text => Material.Length == 0 ? Place : $"{Place}, {Material}";
