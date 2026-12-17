@@ -2,10 +2,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Machines;
 using ExpandedLib.Industry.Metals;
 using ExpandedLib.Scenarios;
+using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -240,7 +242,10 @@ public sealed partial class SetupScene
     IEnumerable<ItemSlot> carried = [.. Player.Hotbar];
     var before = CraftBills.Carried(carried);
     if (CraftSequenceRegistry.Shared.Sequence(order.Recipe) is { } sequence)
+    {
       WorkSequence(where, entity, station, order, sequence);
+      TakeKept(where, entity, station, order);
+    }
     else
       Verb(() => window.Press(order.PressId!.Value, order.PressData));
     List<ItemStack> taken = CraftBills.HandedOver(before, carried);
@@ -274,6 +279,79 @@ public sealed partial class SetupScene
         $"the press of {order.Product.Collectible.Code} at {station} yielded nothing: the station refused."
       );
     return taken;
+  }
+
+  // A station may keep a finished part in the slot its blank stood in, as the blank of the part's next recipe. The
+  // player takes it with an empty-handed click on the part, whose box is one the station itself adds.
+  private void TakeKept(
+    string where,
+    BlockEntity entity,
+    string station,
+    CraftOrder order
+  )
+  {
+    if (entity is not IBlockEntityContainer { Inventory: { } slots })
+      return;
+    ItemSlot? kept = order
+      .Inputs.Where(i => !i.Ingredient.IsTool)
+      .Select(i => slots[i.Slot])
+      .FirstOrDefault(s =>
+        s.Itemstack?.Collectible == order.Product.Collectible
+      );
+    if (kept == null)
+      return;
+    (BlockPos cell, string control) =
+      HeldPart(entity)
+      ?? throw Fail(
+        where,
+        $"{station} keeps the {order.Product.Collectible.Code} it made and shows no box to take it by."
+      );
+    Player.UseControl(cell, control);
+    if (!kept.Empty)
+      throw Fail(
+        where,
+        $"{station} keeps the {order.Product.Collectible.Code} it made: a click on its {control} with the hand empty does not take it."
+      );
+  }
+
+  // How far from a station's principal cell a part it holds is looked for, in cells.
+  private const int HeldPartReach = 3;
+
+  private (BlockPos Cell, string Control)? HeldPart(BlockEntity entity)
+  {
+    IControlBoxSource[] sources =
+    [
+      .. new object[] { entity }
+        .Concat(entity.Behaviors)
+        .OfType<IControlBoxSource>(),
+    ];
+    (BlockPos, string)? found = null;
+    World.Accessor.WalkBlocks(
+      entity.Pos.AddCopy(-HeldPartReach, -HeldPartReach, -HeldPartReach),
+      entity.Pos.AddCopy(HeldPartReach, HeldPartReach, HeldPartReach),
+      (block, x, y, z) =>
+      {
+        var cell = new BlockPos(x, y, z, entity.Pos.dimension);
+        BlockPos principal = World.Accessor.GetBlockEntity(cell)
+          is BlockEntityStructureFiller { Principal: { } owner }
+          ? owner
+          : cell;
+        if (found != null || !principal.Equals(entity.Pos))
+          return;
+        foreach (
+          Cuboidf box in block.GetSelectionBoxes(World.Accessor, cell) ?? []
+        )
+          if (
+            box is CuboidfWithId { Id: { } id }
+            && sources.Any(s => s.ControlBoxesOf(id).Count > 0)
+          )
+          {
+            found = (cell, id);
+            return;
+          }
+      }
+    );
+    return found;
   }
 
   /// <summary>The listeners a craft hold at <paramref name="crafted"/> leaves silent: those the other
