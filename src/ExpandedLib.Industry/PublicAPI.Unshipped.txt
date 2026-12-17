@@ -1212,3 +1212,9 @@ static ExpandedLib.Industry.Metals.Grades.Of(Vintagestory.API.Common.ItemStack? 
 static ExpandedLib.Industry.Metals.Grades.Raise(Vintagestory.API.Common.ItemStack! stack) -> void
 static ExpandedLib.Industry.Metals.Grades.Set(Vintagestory.API.Common.ItemStack! stack, int grade) -> void
 static ExpandedLib.Industry.Metals.Grades.StepOf(Vintagestory.API.Common.ItemStack? stack) -> ExpandedLib.Industry.Metals.GradeStep?
+ExpandedLib.Industry.Machining.MachineAnchor.Parent.get -> string?
+ExpandedLib.Industry.Machining.MachineAnchor.Parent.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Rotation.get -> System.Numerics.Vector3
+ExpandedLib.Industry.Machining.MachineMount.Rotation.init -> void
+static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg, ExpandedLib.Industry.Machining.MachineSpindle? spindle, float angleRad, float[]? parentPose, System.Numerics.Vector3 mountRotationDeg) -> float[]!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.ParentPose(string! element) -> float[]?
