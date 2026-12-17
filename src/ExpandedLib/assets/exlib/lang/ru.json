@@ -358,7 +358,7 @@
   "processtext-action-built": "Входит в",
   "processtext-action-diagram": "В сетке",
   "processtext-action-job-shear": "Режьте на ножницах",
-  "processtext-action-craft-workbench-vice": "Работайте на тисках, {p0:нет шагов|# шаг|# шага|# шага|# шага|# шагов}",
+  "processtext-action-craft-workbench-vice": "Обработайте на слесарном верстаке, {p0:нет шагов|# шаг|# шага|# шага|# шага|# шагов}",
   "processtext-action-craft-workbench": "Работайте на верстаке, {p0:нет шагов|# шаг|# шага|# шага|# шага|# шагов}",
   "processtext-action-craft-castanvil-horn": "Работайте на роге чугунной наковальни, {p0:нет шагов|# шаг|# шага|# шага|# шага|# шагов}",
   "processtext-action-step-turn-lathe": "Точите на токарном станке",
