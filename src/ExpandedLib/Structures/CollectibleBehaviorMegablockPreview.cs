@@ -295,7 +295,7 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
 
   /// <summary>The selection a placement of <paramref name="held"/> is made with: the aimed cell when its block
   /// is replaceable by <paramref name="held"/>, else the cell across the face, with <c>DidOffset</c> set.</summary>
-  private static BlockSelection PlacingSelection(
+  internal static BlockSelection PlacingSelection(
     IWorldAccessor world,
     Block held,
     BlockSelection selection
