@@ -14,7 +14,8 @@ namespace ExpandedLib.Testing;
 /// <summary>A placed block's info, as <see cref="Block.GetPlacedBlockInfo"/> builds it, is status
 /// and need only: no world position, no copy of the block's description, at most
 /// <see cref="MaxLines"/> status lines of at most <see cref="MaxWidth"/> visible characters, no
-/// statement of what the block takes and no instruction.</summary>
+/// statement of what the block takes and no instruction, and, for a block that declares
+/// <see cref="InfoLines"/>, no line whose key it does not declare.</summary>
 public static partial class StatusLaw {
   internal const string Name = "status";
 
@@ -78,6 +79,12 @@ public static partial class StatusLaw {
   [GeneratedRegex(@"^[\w-]+")]
   private static partial Regex FirstWord();
 
+  [GeneratedRegex(@"^[a-z0-9_]+:[a-z0-9_.\-]+$")]
+  private static partial Regex KeyShapeLine();
+
+  [GeneratedRegex(@":\s*")]
+  private static partial Regex ColonBreak();
+
   [GeneratedRegex(@"(?<![\w.])-?\d+, ?-?\d+, ?-?\d+(?![\w.])")]
   private static partial Regex Position();
 
@@ -125,14 +132,24 @@ public static partial class StatusLaw {
           "fresh",
           fresh,
           findings,
-          describes: true
+          describes: true,
+          printed: null
         );
         if (block.EntityClass == null)
           continue;
         if (!step.Tick(judged: false))
           continue;
         if (step.Placed(player, "ticked") is { } ticked)
-          Judge(world, block, step.Entity, "ticked", ticked, findings, false);
+          Judge(
+            world,
+            block,
+            step.Entity,
+            "ticked",
+            ticked,
+            findings,
+            false,
+            null
+          );
         if (!step.Reload(judged: false) || step.Entity == null)
           continue;
         if (step.Placed(player, "reloaded") is { } reloaded)
@@ -143,14 +160,24 @@ public static partial class StatusLaw {
             "reloaded",
             reloaded,
             findings,
-            false
+            false,
+            null
           );
         if (
           !step.SetPersistedInt(RammedSandKey, RammedSandLevel, judged: false)
         )
           continue;
         if (step.Placed(player, "rammed") is { } rammed)
-          Judge(world, block, step.Entity, "rammed", rammed, findings, false);
+          Judge(
+            world,
+            block,
+            step.Entity,
+            "rammed",
+            rammed,
+            findings,
+            false,
+            null
+          );
       }
     }
     return new BlockLaws.Law(Name, blocks, cases, findings);
@@ -162,15 +189,21 @@ public static partial class StatusLaw {
   /// <exception cref="Exception">A block's info read throws.</exception>
   /// <param name="world">A world holding a setup's placed blocks.</param>
   /// <param name="player">The player the info is read for.</param>
+  /// <param name="printed">When set, receives the lang keys each block code printed, by block code
+  /// in ordinal order; a line whose key cannot be told is left out.</param>
   /// <returns>The findings, one per line, each naming the block's code and prefixed
   /// <c>in setup</c>; empty when every state holds.</returns>
-  public static IReadOnlyList<string> Read(TestWorld world, IPlayer player) {
+  public static IReadOnlyList<string> Read(
+    TestWorld world,
+    IPlayer player,
+    IDictionary<string, SortedSet<string>>? printed = null
+  ) {
     var findings = new List<string>();
     foreach ((BlockPos at, BlockEntity entity) in world.BlockEntities.ToArray()) {
       Block block = world.World.BlockAccessor.GetBlock(at);
       string? text = block.GetPlacedBlockInfo(world.World, at, player);
       if (text != null)
-        Judge(world, block, entity, "in setup", text, findings, false);
+        Judge(world, block, entity, "in setup", text, findings, false, printed);
     }
     return findings;
   }
@@ -182,7 +215,8 @@ public static partial class StatusLaw {
     string when,
     string text,
     List<string> findings,
-    bool describes
+    bool describes,
+    IDictionary<string, SortedSet<string>>? printed
   ) {
     List<string> lines = Lines(text);
     foreach (string line in lines.Where(l => Position().IsMatch(l)))
@@ -206,8 +240,29 @@ public static partial class StatusLaw {
       .Select(AllowedPattern)
       .OfType<string>()
       .ToArray();
+    IReadOnlyList<string>? declared =
+      entity != null ? InfoLines.Of(entity) : InfoLines.Of(block);
     foreach (string line in lines) {
       string seen = Visible(line);
+      string[] keys = InfoKeys.Of(seen);
+      if (declared != null && keys.Length > 0 && !keys.Any(declared.Contains))
+        findings.Add(
+          $"{block.Code} {when} prints a line outside its infoLines: {keys[0]}"
+        );
+      if (printed != null && keys.Length > 0) {
+        if (
+          !printed.TryGetValue(
+            block.Code.ToString(),
+            out SortedSet<string>? set
+          )
+        )
+          printed[block.Code.ToString()] = set = new(StringComparer.Ordinal);
+        set.Add(
+          declared == null
+            ? keys[0]
+            : keys.FirstOrDefault(declared.Contains) ?? keys[0]
+        );
+      }
       if (Takes().IsMatch(seen) && !allowed.Any(p => Regex.IsMatch(seen, p)))
         findings.Add(
           $"{block.Code} {when} prints what it takes: {line.Trim()}"
@@ -236,15 +291,19 @@ public static partial class StatusLaw {
     text = text.Replace("(hold)", "", StringComparison.OrdinalIgnoreCase);
     if (KeyWord().IsMatch(text))
       return true;
-    foreach (
-      string segment in text.Split([" - ", ": "], StringSplitOptions.None)
-    ) {
+    foreach (string segment in Segments(text)) {
       Match first = FirstWord().Match(segment.TrimStart().ToLowerInvariant());
       if (first.Success && InstructionWords.Contains(first.Value))
         return true;
     }
     return false;
   }
+
+  private static IEnumerable<string> Segments(string text) =>
+    KeyShapeLine().IsMatch(text.Trim())
+      ? new[] { text }
+      : text.Split([" - "], StringSplitOptions.None)
+        .SelectMany(part => ColonBreak().Split(part));
 
   private static string? Description(Block block) {
     string key =
