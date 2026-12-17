@@ -109,6 +109,38 @@ public class MachiningJobLoaderTests {
     Assert.Contains("strokes", Assert.Single(errors));
   }
 
+  // Fails when "turnAt" is not read from the job (mutant: the key missing from the job's keys).
+  [Fact]
+  public void A_job_reads_its_turn() {
+    MachiningJob job = Assert.IsType<MachiningJob>(
+      MachiningTestData
+        .JobRegistry(
+          """{ "schema": 1, "jobs": [ { "step": "turn", "input": "test:a", "output": "test:b", "turnAt": 0.5 } ] }"""
+        )
+        .Job("turn", "test:a")
+    );
+
+    Assert.Equal(0.5f, job.TurnAt);
+  }
+
+  // Fails when "turnAt" accepts 0 (mutant: Positive tests below 0 alone) or 1 (mutant: the turn-over bound reads above 1).
+  [Theory]
+  [InlineData("0")]
+  [InlineData("1")]
+  public void A_turn_must_lie_between_0_and_1(string value) {
+    var errors = MachiningJobLoader.Load(
+      [
+        (
+          "test:config/machiningjobs/badturn.json",
+          $$"""{ "schema": 1, "jobs": [ { "step": "turn", "input": "a", "output": "b", "turnAt": {{value}} } ] }"""
+        ),
+      ],
+      new MachiningJobRegistry()
+    );
+
+    Assert.Contains("turnAt", Assert.Single(errors));
+  }
+
   [Fact]
   public void A_cut_with_no_radius_rejects_the_file() {
     var errors = MachiningJobLoader.Load(
@@ -143,6 +175,7 @@ public class MachiningJobLoaderTests {
     Assert.Null(job.Length);
     Assert.Null(job.Across);
     Assert.Null(job.Strokes);
+    Assert.Null(job.TurnAt);
     Assert.Empty(job.Cuts);
     Assert.Empty(job.Machines);
   }

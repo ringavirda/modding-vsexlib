@@ -22,6 +22,9 @@ public static class WorkProgress {
   /// <summary>The code of the diagram that fixed the job among several on one input; absent for none.</summary>
   public const string FixtureKey = "workFixture";
 
+  /// <summary>True on a piece turned over for the second part of its machine job; absent otherwise.</summary>
+  public const string TurnedKey = "workTurned";
+
   /// <summary>The step attribute of saves made before the attributes were shared; read, never written.</summary>
   public const string LegacyStepKey = "viceStep";
 
@@ -98,6 +101,7 @@ public static class WorkProgress {
     attributes.RemoveAttribute(WithinKey);
     attributes.RemoveAttribute(RouteKey);
     attributes.RemoveAttribute(FixtureKey);
+    attributes.RemoveAttribute(TurnedKey);
     attributes.RemoveAttribute(LegacyStepKey);
     attributes.RemoveAttribute(LegacyWithinKey);
     attributes.RemoveAttribute(LegacyRouteKey);

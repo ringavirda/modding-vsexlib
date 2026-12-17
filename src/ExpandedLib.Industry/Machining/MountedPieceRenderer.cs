@@ -65,7 +65,8 @@ internal sealed class MountedPieceRenderer : IRenderer {
   ) => driven ?? Step(angleRad, degreesPerSecond, deltaTime, cutting);
 
   /// <summary>The matrix that places the piece at its anchor now: carried by the anchor's parent element as
-  /// <paramref name="owner"/>'s clip poses it, turned about the spindle, rotated by its mount.</summary>
+  /// <paramref name="owner"/>'s clip poses it, turned over as <see cref="BlockEntityMachineTool.PieceTurn"/> gives,
+  /// turned about the spindle, rotated by its mount.</summary>
   /// <param name="owner">The machine tool whose <see cref="BlockEntityMachineTool.ParentPose"/> poses the parent.</param>
   /// <param name="anchor">Where the piece sits.</param>
   /// <param name="rotation">The block's shape rotation, degrees.</param>
@@ -80,15 +81,21 @@ internal sealed class MountedPieceRenderer : IRenderer {
     MachineSpindle? spindle,
     float angleRad,
     System.Numerics.Vector3 turn
-  ) =>
-    MachineAnchors.Compose(
+  ) {
+    float[]? pose = anchor.Parent is { } parent
+      ? owner.ParentPose(parent)
+      : null;
+    if (owner.TurnedOver(anchor, turn) is { } over)
+      pose = pose is null ? over : Mat4f.Mul(Mat4f.Create(), pose, over);
+    return MachineAnchors.Compose(
       anchor,
       rotation,
       spindle,
       angleRad,
-      anchor.Parent is { } parent ? owner.ParentPose(parent) : null,
+      pose,
       turn
     );
+  }
 
   public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
     if (

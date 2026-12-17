@@ -1452,7 +1452,10 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
   public void The_box_turns_with_the_mount_rotation() {
     Host host = Chuck();
     host.KindIs = Chucked with {
-      Mounts = [new("test:blank", "centres") { Rotation = new Vector3(90f, 0f, 0f) }],
+      Mounts =
+      [
+        new("test:blank", "centres") { Rotation = new Vector3(90f, 0f, 0f) },
+      ],
     };
 
     Cuboidf box = Assert.Single(host.ControlBoxesOf("chuck"));
@@ -1533,8 +1536,14 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
           null!
         )
       );
-    Block block = TestBlocks.Configure(new Block(), $"test:lathe{_blockId}", _blockId);
-    block.Shape = new CompositeShape { Base = new AssetLocation("test", "block/seat") };
+    Block block = TestBlocks.Configure(
+      new Block(),
+      $"test:lathe{_blockId}",
+      _blockId
+    );
+    block.Shape = new CompositeShape {
+      Base = new AssetLocation("test", "block/seat"),
+    };
     return Machine(
       Chucked with {
         Anchors = [Centres with { Parent = "Bed" }],
@@ -1580,7 +1589,10 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
 
     Cuboidf box = Assert.Single(host.ControlBoxesOf("chuck"));
     float lowered = -8f * (float)host.Progress;
-    AssertBox(new Cuboidf(-6f, -5f + lowered, -4f, -2f, -3f + lowered, -2f), box);
+    AssertBox(
+      new Cuboidf(-6f, -5f + lowered, -4f, -2f, -3f + lowered, -2f),
+      box
+    );
     Assert.True(lowered < -1f);
   }
 
@@ -1801,6 +1813,227 @@ public sealed class BlockEntityMachineToolTests : System.IDisposable {
     Second();
     Assert.Equal("test:turned", Piece(host));
     Assert.Equal(0, host.StrokesDone);
+  }
+
+  private MachiningJob Halved(string input = "test:blank") =>
+    Job(input) with {
+      TurnAt = 0.5f,
+    };
+
+  private Host AtHalf(MachiningJob? job = null) {
+    Host host = Machine(jobs: job ?? Halved());
+    Assert.True(host.TryStart());
+    Second(4);
+    return host;
+  }
+
+  // Fails when the energy goal ignores the turn-over (mutant: the goal is energy alone) or the stop answers no verdict
+  // (mutant: Evaluate does not answer TurnDue).
+  [Fact]
+  public void An_energy_job_credits_nothing_past_its_turn_without_the_turn() {
+    Host host = AtHalf();
+
+    Assert.Equal(0.5d, host.Progress, 6);
+    Assert.True(host.AwaitsTurn);
+
+    Second();
+    Assert.Equal(MachineCutVerdict.TurnDue, host.Verdict);
+    Assert.Contains("machine-tool-info-turn", host.InfoLine());
+    Second(4);
+
+    Assert.Equal(0.5d, host.Progress, 6);
+    Assert.Equal("test:blank", Piece(host));
+    Assert.False(host.IsCutting);
+  }
+
+  // Fails when a stroke job's goal ignores the turn-over, so a jump of drive turns credits past the half (mutant: the
+  // stroke goal is strokes alone).
+  [Fact]
+  public void A_stroke_job_credits_nothing_past_its_turn_without_the_turn() {
+    Host host = Machine(jobs: Halved() with { Strokes = 4 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 1);
+    Second();
+
+    Turned(host, 3d, 2);
+    Second();
+
+    Assert.Equal(2, host.StrokesDone);
+    Assert.Equal(0.5d, host.Progress, 6);
+    Assert.True(host.AwaitsTurn);
+
+    Turned(host, 9d, 3);
+    Second();
+    Turned(host, 20d, 4);
+    Second();
+
+    Assert.Equal(2, host.StrokesDone);
+    Assert.Equal("test:blank", Piece(host));
+  }
+
+  // Fails when the turn does not let the cut go on to the end (mutant: TurnOver does not set the state); fails when the
+  // job ends at its half after the turn (mutant: the cut keeps the job's turn-over once turned).
+  [Fact]
+  public void A_turned_energy_job_finishes() {
+    Host host = AtHalf();
+
+    Assert.True(host.TurnOver());
+    Assert.True(host.IsTurned);
+    Assert.False(host.AwaitsTurn);
+    Second(3);
+    Assert.Equal("test:blank", Piece(host));
+    Second();
+
+    Assert.Equal("test:turned", Piece(host));
+    Assert.Single(host.Done);
+  }
+
+  // Fails when a turned stroke job stops at its half again (mutant: the cut keeps the job's turn-over once turned).
+  [Fact]
+  public void A_turned_stroke_job_finishes() {
+    Host host = Machine(jobs: Halved() with { Strokes = 4 });
+    Assert.True(host.TryStart());
+    Turned(host, 0d, 1);
+    Second();
+    Turned(host, 2d, 2);
+    Second();
+    Assert.True(host.AwaitsTurn);
+    Assert.True(host.TurnOver());
+
+    Turned(host, 2d, 3);
+    Second();
+    Turned(host, 3d, 4);
+    Second();
+    Assert.Equal("test:blank", Piece(host));
+    Turned(host, 4d, 5);
+    Second();
+
+    Assert.Equal("test:turned", Piece(host));
+  }
+
+  // Fails when a piece not yet at its half can be turned (mutant: TurnOver does not test AwaitsTurn); fails when a job
+  // with no turn-over awaits one (mutant: AwaitsTurn drops the job's TurnAt test).
+  [Fact]
+  public void A_piece_short_of_its_half_or_with_no_turn_is_not_turned() {
+    Host host = Machine(jobs: Halved());
+    Assert.True(host.TryStart());
+    Second(2);
+
+    Assert.False(host.TurnOver());
+    Assert.False(host.IsTurned);
+    Second(2);
+    Assert.True(host.AwaitsTurn);
+
+    Host plain = Machine();
+    Assert.True(plain.TryStart());
+    Second(4);
+    Assert.False(plain.AwaitsTurn);
+    Assert.False(plain.TurnOver());
+  }
+
+  // Fails when a reload at the half comes back turned (mutant: the toolTurned state loads as true).
+  [Fact]
+  public void A_reload_at_the_half_still_awaits_the_turn() {
+    Host host = AtHalf();
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+
+    Host reloaded = Machine(jobs: Halved());
+    reloaded.FromTreeAttributes(tree, _w.World);
+    Second(5);
+
+    Assert.True(reloaded.AwaitsTurn);
+    Assert.False(reloaded.IsTurned);
+    Assert.Equal(0.5d, reloaded.Progress, 6);
+    Assert.Equal("test:blank", Piece(reloaded));
+  }
+
+  // Fails when the turned state is left out of the declared state (mutant: the toolTurned line dropped).
+  [Fact]
+  public void A_reload_after_the_turn_keeps_it_and_finishes() {
+    Host host = AtHalf();
+    Assert.True(host.TurnOver());
+    var tree = new TreeAttribute();
+    host.ToTreeAttributes(tree);
+
+    Host reloaded = Machine(jobs: Halved());
+    reloaded.FromTreeAttributes(tree, _w.World);
+
+    Assert.True(reloaded.IsTurned);
+    Assert.False(reloaded.AwaitsTurn);
+    Second(5);
+    Assert.Equal("test:turned", Piece(reloaded));
+  }
+
+  // Fails when a piece taken out at the half comes back turned (mutant: Resume reads the turned state as true).
+  [Fact]
+  public void A_piece_taken_out_at_the_half_and_put_back_still_awaits_the_turn() {
+    Host host = AtHalf();
+
+    ItemStack piece = host.TakeWork()!;
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = piece;
+    host.Inventory[BlockEntityMachineTool.WorkSlot].MarkDirty();
+
+    Assert.False(host.IsTurned);
+    Assert.Equal(0.5d, host.Progress, 4);
+    Assert.True(host.AwaitsTurn);
+    Second(5);
+    Assert.Equal("test:blank", Piece(host));
+  }
+
+  // Fails when a half saved a float short of the goal reads as not yet reached (mutant: TurnSlack is 0).
+  [Fact]
+  public void A_saved_half_a_float_short_still_awaits_the_turn() {
+    Host host = AtHalf();
+    ItemStack piece = host.TakeWork()!;
+    piece.Attributes.SetFloat(
+      WorkProgress.WithinKey,
+      System.MathF.BitDecrement(WorkProgress.Within(piece.Attributes))
+    );
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = piece;
+    host.Inventory[BlockEntityMachineTool.WorkSlot].MarkDirty();
+
+    Assert.True(host.AwaitsTurn);
+    Second(5);
+    Assert.Equal(0.5d, host.Progress, 4);
+    Assert.Equal("test:blank", Piece(host));
+  }
+
+  // Fails when a turned piece taken out comes back unturned (mutant: Carry does not write the turned attribute).
+  [Fact]
+  public void A_turned_piece_taken_out_and_put_back_stays_turned() {
+    Host host = AtHalf();
+    Assert.True(host.TurnOver());
+
+    ItemStack piece = host.TakeWork()!;
+    Assert.True(piece.Attributes.GetBool(WorkProgress.TurnedKey));
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = piece;
+    host.Inventory[BlockEntityMachineTool.WorkSlot].MarkDirty();
+
+    Assert.True(host.IsTurned);
+    Assert.False(host.AwaitsTurn);
+    Second(5);
+    Assert.Equal("test:turned", Piece(host));
+  }
+
+  // Fails when a piece mounted after a turned one starts turned (mutant: SyncPiece does not clear the turned state).
+  [Fact]
+  public void A_fresh_piece_is_not_turned() {
+    Host host = Machine(jobs: [Halved(), Halved("test:blank2")]);
+    Assert.True(host.TryStart());
+    Second(4);
+    Assert.True(host.TurnOver());
+
+    host.Inventory[BlockEntityMachineTool.WorkSlot].Itemstack = new ItemStack(
+      _w.GetItem(new AssetLocation("test:blank2"))!
+    );
+    Second();
+
+    Assert.False(host.IsTurned);
+    Assert.Equal(24660d / Joules, host.Progress, 4);
+    Second(3);
+    Assert.True(host.AwaitsTurn);
   }
 
   private static MachineKindSet MachineKindSet(MachineKind kind) =>
