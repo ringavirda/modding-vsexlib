@@ -181,6 +181,15 @@ public static class FreeCellReach {
       OwnersByCell[cell] = [.. owners, owner];
   }
 
+  /// <summary>Drops every indexed structure; run when a world starts loading.</summary>
+  internal static void ResetForWorld() {
+    lock (Gate) {
+      Indexed.Clear();
+      OwnersByCell.Clear();
+      Volatile.Write(ref _cells, 0);
+    }
+  }
+
   private static void Release((int X, int Y, int Z) principal) {
     if (!Indexed.Remove(principal, out var was))
       return;

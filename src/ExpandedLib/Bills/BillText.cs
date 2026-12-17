@@ -44,6 +44,19 @@ public static class BillText
   );
   private static IWorldAccessor? _matchedWorld;
 
+  /// <summary>Drops the matches and the world they were read from, and lets an unmatched code be logged again;
+  /// run when a world starts loading.</summary>
+  internal static void ResetForWorld()
+  {
+    lock (Matched)
+    {
+      Matched.Clear();
+      _matchedWorld = null;
+    }
+    lock (Unmatched)
+      Unmatched.Clear();
+  }
+
   /// <summary>The heading and the lines of each department of <paramref name="bill"/>, in the
   /// order given, with the Any lines that print alike summed into the first of them where one takes no
   /// item the other does not. A code that matches no collectible is logged once and comes back with no stacks.</summary>

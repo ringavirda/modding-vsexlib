@@ -26,6 +26,19 @@ public class ExWorldStateTests {
   private static readonly Dictionary<string, string> Caches = new() {
     ["ExpandedLib.Helpers.ItemViewsPass.GameClips"] =
       "the game's own clip names, constants of the game that no world changes",
+    ["ExpandedLib.Structures.FreeCellCollisionPatch._owner"] = Scratch,
+    ["ExpandedLib.Structures.FreeCellCollisionPatch._found"] = Scratch,
+    ["ExpandedLib.Structures.FreeCellRayPatch._box"] = Scratch,
+    ["ExpandedLib.Structures.FreeCellRayPatch._hit"] = Scratch,
+    ["ExpandedLib.Structures.FreeCellRayPatch._owner"] = Scratch,
+    ["ExpandedLib.Structures.FreeCellRayPatch._piece"] = Scratch,
+    ["ExpandedLib.Structures.CellSplitBlocks.Judged"] = WeakByWorld,
+    ["ExpandedLib.Structures.CellSplitBlocks.Ids"] = WeakByWorld,
+    ["ExpandedLib.Blocks.ConstructedAnimator.Drawn"] = WeakByWorld,
+    ["ExpandedLib.DevTools.RecorderLoad.lightChanges"] =
+      "a count since the process started, read by difference",
+    ["ExpandedLib.DevTools.RecorderLoad.Keying"] =
+      "set while a client recording runs and cleared when it is disposed",
     ["ExpandedLib.Definitions.ExReleases._override"] =
       "the harness's ship-all override, set once by the testing module initializer",
     ["ExpandedLib.Definitions.ExReleases._declared"] = ReleaseDeclarations,
@@ -192,6 +205,8 @@ public class ExWorldStateTests {
 
   private const string FrameState =
     "thread-static state of the replay step running on the thread, set and restored around the step";
+  private const string Scratch =
+    "a thread's scratch object, overwritten before each read";
   private const string SchemaKeys = "the catalogue schema's key set, constant";
   private const string ReleaseDeclarations =
     "a mod's declared releases and marked files, written by its startup code and kept for the process, replaced per domain and release";
@@ -236,7 +251,7 @@ public class ExWorldStateTests {
             filled,
             unfillable
           );
-      Assert.Empty(unfillable);
+      Assert.True(unfillable.Count == 0, string.Join("\n", unfillable));
       Assert.Contains(
         filled,
         f => f.Path.StartsWith("ExpandedLib.Definitions.ExDefinitions._blocks")

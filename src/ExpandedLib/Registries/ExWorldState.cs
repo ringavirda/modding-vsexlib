@@ -57,6 +57,7 @@ public static class ExWorldState {
     NoSnowCells.Clear();
     MachineSound.Player = null;
     StructureFillers.ResetForWorld();
+    FreeCellReach.ResetForWorld();
 
     ExLiquids.ResetForWorld();
     MaterialRoleRegistry.ResetForWorld();
@@ -68,6 +69,7 @@ public static class ExWorldState {
     CollectibleViews.ResetForWorld();
 #if GAME_GE_1_22
     BillSources.ResetForWorld();
+    BillText.ResetForWorld();
 #endif
   }
 }
