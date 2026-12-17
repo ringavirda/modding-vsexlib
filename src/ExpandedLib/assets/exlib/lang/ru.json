@@ -194,6 +194,7 @@
   "bill-leftover": "Остаток: {0}",
   "bill-any": "{0}, любого вида",
   "bill-madeby": "Изготавливается: {0}",
+  "bill-hand": "вручную",
   "bill-noroute": "Способ изготовления неизвестен.",
   "handbook-drives": "Приводит в движение",
   "handbook-drivenby": "Приводится от",

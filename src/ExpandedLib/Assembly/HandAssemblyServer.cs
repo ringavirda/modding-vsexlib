@@ -1298,13 +1298,19 @@ internal static class HandAssemblyServer {
     IWorldAccessor world,
     string pattern,
     string? langCode
-  ) =>
-    world.Items.FirstOrDefault(i =>
+  ) {
+    Item? item = world.Items.FirstOrDefault(i =>
       i.Code != null && WildcardUtil.Match(pattern, i.Code.ToString())
-    )
-      is { Code: { } code } item
-      ? NameKey(code, item.ItemClass, langCode)
+    );
+    if (item?.Code != null)
+      return NameKey(item.Code, item.ItemClass, langCode);
+    Block? block = world.Blocks.FirstOrDefault(b =>
+      b.Code != null && WildcardUtil.Match(pattern, b.Code.ToString())
+    );
+    return block?.Code != null
+      ? NameKey(block.Code, EnumItemClass.Block, langCode)
       : pattern;
+  }
 
   private static string NameKey(
     AssetLocation code,
