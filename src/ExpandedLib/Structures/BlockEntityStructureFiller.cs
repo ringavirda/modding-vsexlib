@@ -53,6 +53,9 @@ public class BlockEntityStructureFiller : BlockEntity {
   // The most recent sync tree on the client, the load tree on the server until the hosted behaviours read it.
   private ITreeAttribute? _savedTree;
 
+  // The principal's position less the cell's own, under this key and the axis.
+  private const string OffsetKey = "o";
+
   private static JsonObject EmptyProps => new(new JObject());
 
   public override void Initialize(ICoreAPI api) {
@@ -144,6 +147,11 @@ public class BlockEntityStructureFiller : BlockEntity {
     tree.SetInt("cx", Principal?.X ?? -1);
     tree.SetInt("cy", Principal?.Y ?? -1);
     tree.SetInt("cz", Principal?.Z ?? -1);
+    if (Principal != null) {
+      tree.SetInt(OffsetKey + "x", Principal.X - Pos.X);
+      tree.SetInt(OffsetKey + "y", Principal.Y - Pos.Y);
+      tree.SetInt(OffsetKey + "z", Principal.Z - Pos.Z);
+    }
     tree.SetBool("allowAttach", AllowAttach);
     if (AttachFaces != null)
       tree.SetString("attachFaces", AttachFaces);
@@ -187,6 +195,14 @@ public class BlockEntityStructureFiller : BlockEntity {
     int cz = tree.GetInt("cz", -1);
     Principal =
       cx == -1 && cy == -1 && cz == -1 ? null : new BlockPos(cx, cy, cz);
+    // A schematic or a world edit writes the cell's new position into the tree and leaves the principal's old one, so
+    // the offset decides. A tree saved before the offset was kept has the absolute position alone.
+    if (Principal != null && tree.HasAttribute(OffsetKey + "x"))
+      Principal = Pos.AddCopy(
+        tree.GetInt(OffsetKey + "x"),
+        tree.GetInt(OffsetKey + "y"),
+        tree.GetInt(OffsetKey + "z")
+      );
     AllowAttach = tree.GetBool("allowAttach", false);
     AttachFaces = tree.GetString("attachFaces", null);
     CollisionBoxes = tree["cboxes"]
@@ -270,11 +286,16 @@ public class BlockEntityStructureFiller : BlockEntity {
     return boxes;
   }
 
-  /// <summary>Reroutes the HUD readout to the principal block entity.</summary>
+  /// <summary>Reroutes the HUD readout to the principal block entity. Adds nothing when the principal's position holds
+  /// another filler.</summary>
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder sb) {
-    if (Principal == null)
+    if (
+      Principal == null
+      || Api.World.BlockAccessor.GetBlockEntity(Principal)
+        is not { } principal
+      || principal is BlockEntityStructureFiller
+    )
       return;
-    Api.World.BlockAccessor.GetBlockEntity(Principal)
-      ?.GetBlockInfo(forPlayer, sb);
+    principal.GetBlockInfo(forPlayer, sb);
   }
 }

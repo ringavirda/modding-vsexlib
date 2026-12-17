@@ -218,7 +218,7 @@ public partial class BlockStructureFiller
       && be.Principal != null
     ) {
       Block principal = blockAccessor.GetBlock(be.Principal);
-      if (principal.Id != 0 && principal != this)
+      if (principal.Id != 0 && principal is not BlockStructureFiller)
         return principal.GetSounds(blockAccessor, blockSel, stack);
     }
     return base.GetSounds(blockAccessor, blockSel, stack);
@@ -241,7 +241,7 @@ public partial class BlockStructureFiller
       }
     ) {
       Block principal = blockAccessor.GetBlock(pp);
-      if (principal.Id != 0 && principal != this)
+      if (principal.Id != 0 && principal is not BlockStructureFiller)
         return principal.GetResistance(blockAccessor, pp);
     }
     return base.GetResistance(blockAccessor, pos);
@@ -291,7 +291,8 @@ public partial class BlockStructureFiller
       && target.TakesReplacement(accessor, owner, cell, block);
   }
 
-  /// <summary>Resolves the principal position and block; false when orphaned.</summary>
+  /// <summary>Resolves the principal position and block; false when orphaned. A cell whose principal's position holds
+  /// another filler is an orphan: following it could lead back to this cell.</summary>
   private bool TryGetPrincipal(
     IWorldAccessor world,
     BlockPos pos,
@@ -309,7 +310,7 @@ public partial class BlockStructureFiller
 
     principalPos = be.Principal;
     principalBlock = world.BlockAccessor.GetBlock(principalPos);
-    return principalBlock.Id != 0;
+    return principalBlock.Id != 0 && principalBlock is not BlockStructureFiller;
   }
 
   /// <summary>Whether the block at <paramref name="cell"/>, or the principal of the filler there, takes the
