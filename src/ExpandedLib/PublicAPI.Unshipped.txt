@@ -1571,3 +1571,13 @@ static ExpandedLib.Bills.BillText.Options(Vintagestory.API.Common.IWorldAccessor
 static ExpandedLib.Blocks.BlockEntityCell.IsOverAir(this Vintagestory.API.Common.BlockEntity! entity) -> bool
 virtual ExpandedLib.Helpers.SurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
 const ExpandedLib.Catalogues.WorkProgress.TurnedKey = "workTurned" -> string!
+ExpandedLib.Blocks.ControlPress
+static ExpandedLib.Blocks.ControlPress.End(Vintagestory.API.Common.IPlayer! player) -> void
+static ExpandedLib.Blocks.ControlPress.Holds(Vintagestory.API.Common.IPlayer! player, Vintagestory.API.MathTools.BlockPos! principal) -> bool
+static ExpandedLib.Blocks.ControlPress.Take(Vintagestory.API.Common.IPlayer! player, Vintagestory.API.MathTools.BlockPos! principal) -> void
+override ExpandedLib.Networks.BlockNetworkNode.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
+override ExpandedLib.Networks.BlockNetworkNode.OnBlockInteractStep(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> bool
+override ExpandedLib.Networks.BlockNetworkNode.OnBlockInteractStop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> void
+override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
+override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractStep(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> bool
+override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractStop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> void

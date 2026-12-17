@@ -125,6 +125,7 @@ public class BlockBehaviorMultiblockStructure : BlockBehavior {
     } else
       return false;
 
+    ControlPress.Take(byPlayer, pos);
     (byPlayer as IClientPlayer)?.TriggerFpAnimation(
       EnumHandInteract.HeldItemInteract
     );

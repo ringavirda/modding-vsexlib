@@ -32,6 +32,12 @@ public sealed class TestPlayer {
   /// <summary>The live scenario runner's tick, the step of a held interaction, in seconds.</summary>
   public const float InteractStepSeconds = 0.1f;
 
+  /// <summary>Seconds between two starts of a block use while the button stays down, the client's
+  /// <c>BuildRepeatDelay</c>.</summary>
+  public const float RestartSeconds = 0.25f;
+
+  private const float TickSeconds = 0.05f;
+
   private const int OffHandIndex = 11;
 
   /// <summary>The hotbar slots <see cref="Select"/> chooses among, numbered from 0.</summary>
@@ -473,6 +479,110 @@ public sealed class TestPlayer {
     float seconds = 0f,
     BlockFacing? face = null
   ) => UseControl(pos, control, held, sneak, ctrl, false, seconds, face, null);
+
+  /// <summary>Presses the use button on control <paramref name="control"/> and keeps it down as the client does:
+  /// <see cref="Block.OnBlockInteractStart"/>, steps while they answer true, <see cref="Block.OnBlockInteractStop"/>
+  /// once one declines, and the start again <see cref="RestartSeconds"/> after the last, until the button is let go
+  /// with <see cref="Block.OnBlockInteractCancel"/> and the stop.</summary>
+  /// <remarks>The aim stays on the box found at the press. No world ticks run; the keys last for the call
+  /// only.</remarks>
+  /// <param name="pos">The cell whose control is pressed.</param>
+  /// <param name="control">The id of the control, as its box carries it.</param>
+  /// <param name="seconds">How long the button is down, 0 or more.</param>
+  /// <param name="sneak">Holds <c>Sneak</c> and <c>ShiftKey</c>.</param>
+  /// <param name="face">The side of the control's box clicked, at its centre; null for the top.</param>
+  /// <returns>How many times the block was started.</returns>
+  /// <exception cref="ArgumentException"><paramref name="control"/> is no box's id of the cell.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is negative or NaN.</exception>
+  public int HoldButton(
+    BlockPos pos,
+    string control,
+    float seconds,
+    bool sneak = false,
+    BlockFacing? face = null
+  ) =>
+    HoldButton(
+      ControlAim.Selection(_world.Accessor, pos, control, face),
+      seconds,
+      sneak
+    );
+
+  /// <summary>As <see cref="HoldButton(BlockPos, string, float, bool, BlockFacing?)"/>, with the aim given, for a
+  /// control told by its cell and not by a box id.</summary>
+  /// <param name="selection">What the player looks at for the whole press.</param>
+  /// <param name="seconds">How long the button is down, 0 or more.</param>
+  /// <param name="sneak">Holds <c>Sneak</c> and <c>ShiftKey</c>.</param>
+  /// <returns>How many times the block was started.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is negative or NaN.</exception>
+  public int HoldButton(
+    BlockSelection selection,
+    float seconds,
+    bool sneak = false
+  )
+  {
+    if (!(seconds >= 0f))
+      throw new ArgumentOutOfRangeException(
+        nameof(seconds),
+        seconds,
+        "a hold lasts 0 seconds or more"
+      );
+    Player.CurrentBlockSelection.Returns(selection);
+    EntityControls controls = Player.Entity.Controls;
+    Action release = PressKeys(sneak, false, false);
+    int starts = 0;
+    float begun = 0f;
+    Block At() => _world.Accessor.GetBlock(selection.Position);
+    void Stop(float used)
+    {
+      controls.HandUse = EnumHandInteract.None;
+      At().OnBlockInteractStop(used, _world.World, Player, selection);
+    }
+    try
+    {
+      for (int tick = 0; tick * TickSeconds <= seconds + 1e-4f; tick++)
+      {
+        float now = tick * TickSeconds;
+        if (controls.HandUse == EnumHandInteract.BlockInteract)
+        {
+          if (
+            !At()
+              .OnBlockInteractStep(
+                now - begun,
+                _world.World,
+                Player,
+                selection
+              )
+          )
+            Stop(now - begun);
+        }
+        else if (starts == 0 || now - begun >= RestartSeconds - 1e-4f)
+        {
+          starts++;
+          begun = now;
+          if (At().OnBlockInteractStart(_world.World, Player, selection))
+            controls.HandUse = EnumHandInteract.BlockInteract;
+        }
+      }
+      if (
+        controls.HandUse == EnumHandInteract.BlockInteract
+        && At()
+          .OnBlockInteractCancel(
+            seconds - begun,
+            _world.World,
+            Player,
+            selection,
+            EnumItemUseCancelReason.ReleasedMouse
+          )
+      )
+        Stop(seconds - begun);
+      return starts;
+    }
+    finally
+    {
+      controls.HandUse = EnumHandInteract.None;
+      release();
+    }
+  }
 
   internal bool UseControl(
     BlockPos pos,

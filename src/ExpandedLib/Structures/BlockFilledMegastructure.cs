@@ -78,6 +78,55 @@ public class BlockFilledMegastructure
   ) => ControlOutline.Render(this, api, blockSel, renderBoxHandler);
 #endif
 
+  #region Press
+
+  /// <summary>Holds a press spent through <see cref="ControlPress"/>; any other step is the behaviours'.</summary>
+  public override bool OnBlockInteractStep(
+    float secondsUsed,
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel
+  ) =>
+    ControlPress.Holds(byPlayer, blockSel.Position)
+    || base.OnBlockInteractStep(secondsUsed, world, byPlayer, blockSel);
+
+  /// <summary>Ends the player's press, then runs the behaviours' stop.</summary>
+  public override void OnBlockInteractStop(
+    float secondsUsed,
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel
+  ) {
+    ControlPress.End(byPlayer);
+    base.OnBlockInteractStop(secondsUsed, world, byPlayer, blockSel);
+  }
+
+  /// <summary>Refuses (false) the cancel of a spent press whose aim moved to another of this block's cells; any
+  /// other cancel ends the press and is the behaviours'.</summary>
+  public override bool OnBlockInteractCancel(
+    float secondsUsed,
+    IWorldAccessor world,
+    IPlayer byPlayer,
+    BlockSelection blockSel,
+    EnumItemUseCancelReason cancelReason
+  ) =>
+    !ControlPress.Relatch(
+      world,
+      byPlayer,
+      blockSel.Position,
+      blockSel.Position,
+      cancelReason
+    )
+    && base.OnBlockInteractCancel(
+      secondsUsed,
+      world,
+      byPlayer,
+      blockSel,
+      cancelReason
+    );
+
+  #endregion
+
   /// <summary>The variant a placement of this block by <paramref name="byPlayer"/> puts down. The preview reads
   /// the footprint from it, so a block whose <c>TryPlaceBlock</c> turns itself overrides this and places what
   /// it returns.</summary>
