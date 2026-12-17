@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Config;
 using ExpandedLib.DevTools;
+using ExpandedLib.Recording;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -362,6 +364,43 @@ public sealed class RecorderCrashTests : IDisposable
 
     Assert.Single(written);
     Assert.Single(ZipEntries(), e => (string?)e["kind"] == "crash");
+  }
+
+  // Fails when the system's Dispose leaves a crashed client half hooked (mutant: no DisposeCrashed in Dispose).
+  [Fact]
+  public void A_crashed_client_half_takes_its_hooks_off_with_its_world()
+  {
+    _rig.ClientLog.Expect(EnumLogType.Fatal, "Critical error occurred");
+    _rig.StartClient();
+    _rig.System.Start("all", false);
+    _rig.World.ClientApi.Logger.Fatal("{0}", Report);
+
+    _rig.System.Dispose();
+
+    Assert.DoesNotContain(
+      ExConfigChanges.Subscribers(),
+      s => s is ExlibRecordingSession
+    );
+    Assert.False(RecorderLoad.Keying);
+  }
+
+  // Fails when a recording begun after a crash leaves the crashed half hooked beside it (mutant: no DisposeCrashed in
+  // Start), so a config change is written to both.
+  [Fact]
+  public void A_recording_begun_after_a_crash_is_the_only_one_hooked()
+  {
+    _rig.ClientLog.Expect(EnumLogType.Fatal, "Critical error occurred");
+    _rig.StartClient();
+    _rig.System.Start("all", false);
+    _rig.World.ClientApi.Logger.Fatal("{0}", Report);
+
+    _rig.System.Start("all", false);
+
+    Assert.Single(
+      ExConfigChanges.Subscribers(),
+      s => s is ExlibRecordingSession
+    );
+    Assert.True(RecorderLoad.Keying);
   }
 
   // Fails when an off-thread crash is sent at once, or never.

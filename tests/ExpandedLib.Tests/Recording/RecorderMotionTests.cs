@@ -380,7 +380,7 @@ public sealed class RecorderMotionTests : IDisposable
     };
     _rig.World.ClientApi.World.BlockAccessor.GetBlockEntity(Cell)
       .Returns(filler);
-    var session = new ExlibRecordingSession(
+    using var session = new ExlibRecordingSession(
       _rig.World.ClientApi,
       Substitute.For<IRecordingSink>()
     );
@@ -416,7 +416,7 @@ public sealed class RecorderMotionTests : IDisposable
     actions.Play("open");
     actions.SetTarget("lever", 0.5f);
     world.ClientApi.World.BlockAccessor.GetBlock(At).Returns(block);
-    var session = new ExlibRecordingSession(
+    using var session = new ExlibRecordingSession(
       world.ClientApi,
       Substitute.For<IRecordingSink>()
     );

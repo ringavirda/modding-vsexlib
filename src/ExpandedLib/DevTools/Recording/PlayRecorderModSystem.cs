@@ -419,6 +419,9 @@ internal sealed class PlayRecorderModSystem : ModSystem
   private ICoreClientAPI? _clientApi;
   private IClientNetworkChannel? _clientChannel;
   private ClientRecording? _clientRecording;
+
+  // A client half that wrote its zip in a crash, its hooks still in place; the crashing thread may not take them off.
+  private ClientRecording? _crashedRecording;
   private string? _folder;
 
   /// <summary>Where recordings are written; <c>PlayRecordings</c> in the game's data folder unless set.</summary>
@@ -478,6 +481,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
   {
     if (_clientRecording != null)
       throw new InvalidOperationException("the client is already recording");
+    DisposeCrashed();
     _clientRecording = new ClientRecording(
       _clientApi!,
       ShotSource(_clientApi!),
@@ -491,10 +495,17 @@ internal sealed class PlayRecorderModSystem : ModSystem
     started.Failed += Fail;
     started.CrashWritten += path =>
     {
+      _crashedRecording = started;
       if (_clientRecording == started)
         _clientRecording = null;
       FileWritten?.Invoke(path);
     };
+  }
+
+  private void DisposeCrashed()
+  {
+    _crashedRecording?.Dispose();
+    _crashedRecording = null;
   }
 
   /// <summary>Takes a client command the player is about to run.</summary>
@@ -670,6 +681,7 @@ internal sealed class PlayRecorderModSystem : ModSystem
       recording.Detach();
     if (_clientApi != null)
       _clientApi.Event.LeaveWorld -= OnLeaveWorld;
+    DisposeCrashed();
     _clientRecording?.Dispose();
     _clientRecording = null;
   }
