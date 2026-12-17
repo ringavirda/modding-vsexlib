@@ -101,7 +101,8 @@ public class SetupStatusTests : IDisposable
   [Fact]
   public void Known_finding_does_not_fail_the_case()
   {
-    string finding = "test:status in setup prints 7 status lines, over 6";
+    string finding =
+      "test:status in setup prints 7 status lines, over 6: status 0 | status 1 | status 2 | status 3 | status 4 | status 5 | status 6";
     var known = new Dictionary<string, string>
     {
       [$"{Row.Setup}: {finding}"] = "F7 machine tools",
