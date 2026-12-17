@@ -326,7 +326,7 @@ internal static class CollectibleViews {
 
   // The game's per-segment selection: an exactly named element draws without its children,
   // "name/*" or a trailing '*' draws the subtree, "name/rest" passes "rest" to the children.
-  private static bool SelectiveMatch(
+  internal static bool SelectiveMatch(
     string needle,
     string[] haystack,
     out string[] children

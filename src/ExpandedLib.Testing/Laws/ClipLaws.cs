@@ -22,11 +22,15 @@ public static class ClipLaws
 
   internal const string DriverName = "clip driver";
 
+  internal const string RestName = "clip rest";
+
   internal const string ExceptionsName = "clip exceptions";
 
   /// <summary>Traces the <see cref="Blocks.ClipPose.Frame"/>, <see cref="Blocks.ClipPose.Play"/> and
   /// <see cref="Blocks.ClipPose.Run"/> actions of every variant of <paramref name="defs"/>, the animator
-  /// cache key each animated variant builds under, and the driver of every clip its shape carries.</summary>
+  /// cache key each animated variant builds under, the driver of every clip its shape carries, and each
+  /// frame action's first frame against the shape's resting pose, which a framed clip stopped at its first
+  /// frame shows.</summary>
   /// <remarks>A finding is <c>key | what | variant codes</c>.</remarks>
   /// <param name="domain">The domain whose blocks are judged.</param>
   /// <param name="defs">Block and item definitions; others are skipped.</param>
@@ -37,7 +41,7 @@ public static class ClipLaws
   /// <param name="prepare">Registers on the world what the blocks need, before any is defined.</param>
   /// <param name="assetRoot">Maps a domain to the directory holding its <c>shapes</c> folder; null reads
   /// <c>RepoPaths.Assets</c>.</param>
-  /// <returns>The five laws, clip action, clip time, animator key, clip driver and clip exceptions.</returns>
+  /// <returns>The six laws, clip action, clip time, animator key, clip driver, clip rest and clip exceptions.</returns>
   /// <exception cref="InvalidOperationException">A declaration is malformed, or a declaring block's shape
   /// is missing.</exception>
   public static BlockLaws.Result Run(
@@ -68,7 +72,8 @@ public static class ClipLaws
       found,
       exceptions
     );
-    string[] ran = [ActionName, TimeName, KeyName, DriverName];
+    (int restTypes, int restClips) = trace.Rests(found);
+    string[] ran = [ActionName, TimeName, KeyName, DriverName, RestName];
     return new BlockLaws.Result([
       Law(ActionName, types, actions, found, exceptions),
       Law(TimeName, types, timed, found, exceptions),
@@ -81,6 +86,7 @@ public static class ClipLaws
         exceptions,
         exceptions.UnusedStatic(undriven)
       ),
+      Law(RestName, restTypes, restClips, found, exceptions),
       new BlockLaws.Law(ExceptionsName, 0, 0, exceptions.UnnamedLaws(ran)),
     ]);
   }

@@ -54,6 +54,20 @@ internal sealed class ClipReference
       Shape.JointsById
     ).GetPosebyName(part) != null;
 
+  /// <summary>The pose of each of <paramref name="parts"/> with no clip playing: the shape as drawn, in the
+  /// layout of <see cref="Pose"/>.</summary>
+  internal Dictionary<string, float[]> Rest(IEnumerable<string> parts)
+  {
+    var animator = new ClientAnimator(
+      () => 1,
+      Shape.Animations,
+      Shape.Elements,
+      Shape.JointsById
+    );
+    animator.OnFrame(new Dictionary<string, AnimationMetaData>(), 0f);
+    return parts.ToDictionary(p => p, p => ClipTrace.PoseOf(animator, p));
+  }
+
   /// <summary>The pose of each of <paramref name="parts"/> with <paramref name="clip"/> held at
   /// <paramref name="frame"/> at full blend weight, as degrees X, Y, Z then translations X, Y, Z.</summary>
   internal Dictionary<string, float[]> Pose(
