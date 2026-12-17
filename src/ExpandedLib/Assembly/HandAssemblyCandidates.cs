@@ -13,7 +13,7 @@ namespace ExpandedLib.Assembling;
 public static class HandAssemblyCandidates {
   private const string TurnVariant = "turn";
 
-  private enum Crossing {
+  internal enum Crossing {
     None,
     Mates,
     Refused,
@@ -125,7 +125,7 @@ public static class HandAssemblyCandidates {
     return Order(offered, target, player, world, selection, part);
   }
 
-  /// <summary>The number of joints a placement makes now: one per arm whose neighbour has a crossing back that couples and shares its joint family. A block that is not a network node makes one.</summary>
+  /// <summary>The number of joints a placement makes now: one per arm whose neighbour has a crossing back that couples and shares its joint family, or draws a port there that is not live yet. A block that is not a network node makes one.</summary>
   /// <param name="world">The accessor to read the neighbours from.</param>
   /// <param name="cell">The cell the placement would fill.</param>
   /// <param name="candidate">The variant that would stand there.</param>
@@ -152,7 +152,8 @@ public static class HandAssemblyCandidates {
     Block part
   ) => CrossingAt(world, cell, face, part) == Crossing.Mates;
 
-  private static Crossing CrossingAt(
+  /// <summary>How the neighbour across <paramref name="face"/> of <paramref name="cell"/> meets <paramref name="part"/>: it draws or couples a connector back and accepts it (<see cref="Crossing.Mates"/>), refuses it, or offers none.</summary>
+  internal static Crossing CrossingAt(
     IBlockAccessor world,
     BlockPos cell,
     BlockFacing face,
@@ -168,10 +169,23 @@ public static class HandAssemblyCandidates {
       neighbourPos,
       connector.NetworkTypeAt(world, cell)
     );
-    if (
-      neighbour == null
-      || !neighbour.HasConnectorAt(world, neighbourPos, face.Opposite)
-    )
+    if (neighbour == null)
+      return Crossing.None;
+    bool connects = neighbour.HasConnectorAt(
+      world,
+      neighbourPos,
+      face.Opposite
+    );
+    bool live =
+      connects
+      && BlockNetworkModSystem.CouplesFrom(world, neighbourPos, neighbour);
+    bool dormant =
+      !live
+      && !neighbour.IsNetworkEndPoint
+      && neighbour.DrawnConnectorAt(world, neighbourPos, face.Opposite)
+      && BEBehaviorAssembled.At(world, neighbourPos)?.CapAt(face.Opposite)
+        == null;
+    if (!connects && !dormant)
       return Crossing.None;
 
     bool accepted =
@@ -179,9 +193,7 @@ public static class HandAssemblyCandidates {
       && neighbour.AcceptsNeighbour(part);
     if (!accepted)
       return Crossing.Refused;
-    return BlockNetworkModSystem.CouplesFrom(world, neighbourPos, neighbour)
-      ? Crossing.Mates
-      : Crossing.None;
+    return live || dormant ? Crossing.Mates : Crossing.None;
   }
 
   private static bool ArmsAllowed(
