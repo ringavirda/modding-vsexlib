@@ -394,6 +394,64 @@ public abstract class BlockEntityMachineTool
     return true;
   }
 
+  /// <summary>Takes the mounted piece out of the work slot. A piece part cut leaves with its job's progress in its
+  /// attributes (<see cref="WorkProgress"/>), and the same kind of machine resumes from them when it takes the piece
+  /// again. Server side.</summary>
+  /// <returns>The piece, or null when the work slot is empty.</returns>
+  public ItemStack? TakeWork() {
+    ItemSlot slot = Inventory[WorkSlot];
+    if (slot.Itemstack is not { } piece)
+      return null;
+    Carry(piece);
+    slot.Itemstack = null;
+    slot.MarkDirty();
+    return piece;
+  }
+
+  private void Carry(ItemStack piece) {
+    (MachiningJob? job, MachineKindStep? step) = CurrentJob();
+    double within = job?.Strokes is null ? _joules : _turns;
+    if (job is null || step is null || Kind is not { } kind || within <= 0d)
+      return;
+    WorkProgress.Clear(piece.Attributes);
+    piece.Attributes.SetString(
+      WorkProgress.RouteKey,
+      WorkProgress.MachineRoute(kind.Code, step.Step)
+    );
+    piece.Attributes.SetFloat(WorkProgress.WithinKey, (float)within);
+    if (_diagram is not null)
+      piece.Attributes.SetString(WorkProgress.FixtureKey, _diagram);
+  }
+
+  private void Resume(ItemStack piece) {
+    if (
+      !WorkProgress.TryParseMachine(
+        WorkProgress.Route(piece.Attributes),
+        out string code,
+        out string name
+      )
+      || Kind is not { } kind
+      || !string.Equals(code, kind.Code, StringComparison.OrdinalIgnoreCase)
+    )
+      return;
+    _diagram = piece.Attributes.GetString(WorkProgress.FixtureKey);
+    (MachiningJob? job, MachineKindStep? step) = CurrentJob();
+    if (
+      job is null
+      || step is null
+      || !string.Equals(step.Step, name, StringComparison.OrdinalIgnoreCase)
+    ) {
+      _diagram = null;
+      return;
+    }
+    float within = Math.Max(WorkProgress.Within(piece.Attributes), 0f);
+    if (job.Strokes is int strokes)
+      _turns = Math.Min(within, strokes - 1);
+    else
+      _joules = Math.Min(within, MachineCut.GameEnergy(job, step, Materials));
+    WorkProgress.Clear(piece.Attributes);
+  }
+
   /// <summary>Disengages the machine and, on a held kind, drops every hold; the joules already delivered stay with the piece.</summary>
   public void Stop() {
     _holds.Clear();
@@ -620,6 +678,11 @@ public abstract class BlockEntityMachineTool
     _joules = 0d;
     _turns = 0d;
     ForgetAngle();
+    if (
+      Api?.Side == EnumAppSide.Server
+      && Inventory[WorkSlot].Itemstack is { } mounted
+    )
+      Resume(mounted);
     return true;
   }
 
@@ -935,9 +998,13 @@ public abstract class BlockEntityMachineTool
           _running ? "exlib:machine-tool-info-cutting"
           : kind.Feed == MachineFeed.Held ? "exlib:machine-tool-info-held"
           : "exlib:machine-tool-info-stopped"
-        ) + (job.Strokes is null ? "" : "-strokes"),
+        ) + (job.Strokes is null ? "" : job.Teeth is null ? "-strokes" : "-teeth"),
         job.Strokes is int strokes
-          ? [NameOf("exlib:machine-step-", step.Step), StrokesDone, strokes]
+          ? [
+            NameOf("exlib:machine-step-", step.Step),
+            job.Teeth is int teeth ? StrokesDone * teeth / strokes : StrokesDone,
+            job.Teeth ?? strokes,
+          ]
           : [NameOf("exlib:machine-step-", step.Step), (int)(Progress * 100d)]
       ),
     };
