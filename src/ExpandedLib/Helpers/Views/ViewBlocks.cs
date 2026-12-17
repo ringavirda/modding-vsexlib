@@ -38,6 +38,11 @@ internal static class ViewBlocks {
     ModelTransform tp = ModelTransform.BlockDefaultTp();
     ModelTransform ground = ModelTransform.BlockDefaultGround();
     gui.Origin = Origin(c);
+    gui.Translation = new FastVec3f(
+      0,
+      0,
+      (float)ItemViews.SlotDepthShift(c[2])
+    );
     if (guiRotation != null)
       gui.Rotation = new FastVec3f(
         (float)guiRotation.X,
