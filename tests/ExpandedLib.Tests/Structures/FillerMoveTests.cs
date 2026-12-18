@@ -34,7 +34,10 @@ public class FillerMoveTests {
 
   private static TestWorld WithPrincipal() {
     var world = new TestWorld();
-    world.Place(Principal, TestBlocks.Configure(new Block(), "test:principal", 50));
+    world.Place(
+      Principal,
+      TestBlocks.Configure(new Block(), "test:principal", 50)
+    );
     return world;
   }
 
@@ -55,10 +58,7 @@ public class FillerMoveTests {
   public void A_cell_saved_without_an_offset_keeps_its_principal() {
     TestWorld world = new TestWorld().PlaceFiller(Cell, null, Principal);
 
-    Assert.Equal(
-      Principal,
-      Reloaded(world, Cell, withOffset: false).Principal
-    );
+    Assert.Equal(Principal, Reloaded(world, Cell, withOffset: false).Principal);
   }
 
   // Fails when a cell whose old link names another filler saves that as its offset, so moving the structure back

@@ -271,7 +271,12 @@ public class HandAssemblyClientTests {
   [Fact]
   public void Carried_GivesNothingForAPartWithoutArms() {
     var plain = new AssemblyCandidate(
-      TestBlocks.Configure(new Block(), "test:chair-n", 1, ("orientation", "n")),
+      TestBlocks.Configure(
+        new Block(),
+        "test:chair-n",
+        1,
+        ("orientation", "n")
+      ),
       "n",
       null,
       [],

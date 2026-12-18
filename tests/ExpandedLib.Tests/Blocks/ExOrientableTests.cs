@@ -190,7 +190,8 @@ public class ExOrientableTests {
       """[{ "x": 0, "y": 1, "z": 0, "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1, "stage": 1 }] }]"""
     );
     foreach (string side in FourSides)
-      rig.World.World.GetBlock(new AssetLocation($"exlib:mega-{side}"))
+      rig
+        .World.World.GetBlock(new AssetLocation($"exlib:mega-{side}"))
         .BlockEntityBehaviors =
       [
         new BlockEntityBehaviorType { Name = "ExRightClickConstructable" },
@@ -258,8 +259,13 @@ public class ExOrientableTests {
     Assert.Equal(["exlib:probe-w"], placedAs);
   }
 
-  private static void StandIn(ExOrientableRig rig, BlockPos cell, Entity entity) =>
-    rig.World.World.GetIntersectingEntities(
+  private static void StandIn(
+    ExOrientableRig rig,
+    BlockPos cell,
+    Entity entity
+  ) =>
+    rig
+      .World.World.GetIntersectingEntities(
         Arg.Any<BlockPos>(),
         Arg.Any<Cuboidf[]>(),
         Arg.Any<ActionConsumable<Entity>>()

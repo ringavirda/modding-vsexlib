@@ -297,8 +297,7 @@ public class BlockEntityStructureFiller : BlockEntity {
   public override void GetBlockInfo(IPlayer forPlayer, StringBuilder sb) {
     if (
       Principal == null
-      || Api.World.BlockAccessor.GetBlockEntity(Principal)
-        is not { } principal
+      || Api.World.BlockAccessor.GetBlockEntity(Principal) is not { } principal
       || principal is BlockEntityStructureFiller
     )
       return;

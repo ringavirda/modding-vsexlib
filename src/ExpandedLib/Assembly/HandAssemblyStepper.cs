@@ -62,7 +62,10 @@ internal sealed class HandAssemblyStepper {
   ) {
     if (shown.Arms.Count == 0 || (from.IsVertical && from == to.Opposite))
       return null;
-    HashSet<BlockFacing> arms = [.. shown.Arms.Select(f => Turned(f, from, to))];
+    HashSet<BlockFacing> arms =
+    [
+      .. shown.Arms.Select(f => Turned(f, from, to)),
+    ];
     return offered
       .FirstOrDefault(c =>
         c.Turn == shown.Turn
