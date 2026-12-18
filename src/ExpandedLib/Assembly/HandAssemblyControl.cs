@@ -34,6 +34,7 @@ internal sealed class HandAssemblyControl {
   private string _capCode = "";
   private string _fitCode = "";
   private string _target = "";
+  private BlockFacing? _anchor;
   private int _slot;
   private bool _pressed;
 
@@ -149,6 +150,10 @@ internal sealed class HandAssemblyControl {
     IPlayer? player,
     BlockSelection? selection
   ) {
+    AssemblyCandidate? was = Shown;
+    BlockFacing? wasAnchor = _anchor;
+    string? carried = null;
+    _anchor = null;
     Part = null;
     Spec = null;
     Aim = null;
@@ -200,6 +205,14 @@ internal sealed class HandAssemblyControl {
           part
         );
         _target = $"{target.Cell}|{target.Anchor.Code}";
+        _anchor = target.Anchor;
+        if (was != null && wasAnchor != null)
+          carried = HandAssemblyStepper.Carried(
+            was,
+            wasAnchor,
+            target.Anchor,
+            _candidates
+          );
         if (HandAssemblyCaps.InTheWay(accessor, target.Cell) != null) {
           Refusal = HandAssemblyServer.CapInWay;
           RefusalFilter = "cap";
@@ -235,7 +248,8 @@ internal sealed class HandAssemblyControl {
 
     _stepper.Retarget(
       _target,
-      [.. _candidates.Select(c => c.Block.Code.ToString())]
+      [.. _candidates.Select(c => c.Block.Code.ToString())],
+      carried
     );
     Short =
       CapFace != null ? IsCapShort(player)

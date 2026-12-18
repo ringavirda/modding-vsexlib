@@ -118,17 +118,53 @@ public class HandAssemblyClientTests {
     Assert.Equal("ns", stepper.Shown);
   }
 
-  // Fails when a new target keeps the index of the old one.
+  // Fails when a new target starts at the first placement although the shown one is still offered there.
   [Fact]
-  public void Step_NewTargetStartsAtFirst() {
+  public void Step_NewTargetKeepsShownWhileOffered() {
     var stepper = new HandAssemblyStepper();
     stepper.Retarget("a", ["ns", "we", "ne"]);
     stepper.Step();
     stepper.Step();
 
-    stepper.Retarget("b", ["ns", "we", "ne"]);
+    stepper.Retarget("b", ["we", "ns", "ne"]);
+
+    Assert.Equal("ne", stepper.Shown);
+  }
+
+  // Fails when a new target keeps the index of the old one.
+  [Fact]
+  public void Step_NewTargetStartsAtFirstWhenShownIsNotOffered() {
+    var stepper = new HandAssemblyStepper();
+    stepper.Retarget("a", ["ns", "we", "ne"]);
+    stepper.Step();
+
+    stepper.Retarget("b", ["ns", "ne"]);
 
     Assert.Equal("ns", stepper.Shown);
+  }
+
+  // Fails when a new target ignores the carried placement once the shown one is gone.
+  [Fact]
+  public void Step_NewTargetShowsTheCarriedPlacementWhenShownIsNotOffered() {
+    var stepper = new HandAssemblyStepper();
+    stepper.Retarget("a", ["ns", "nw"]);
+    stepper.Step();
+
+    stepper.Retarget("b", ["ne", "se"], carried: "se");
+
+    Assert.Equal("se", stepper.Shown);
+  }
+
+  // Fails when the carried placement replaces a gone one at the same target.
+  [Fact]
+  public void Step_SameTargetIgnoresTheCarriedPlacement() {
+    var stepper = new HandAssemblyStepper();
+    stepper.Retarget("a", ["ns", "nw"]);
+    stepper.Step();
+
+    stepper.Retarget("a", ["ne", "se"], carried: "se");
+
+    Assert.Equal("ne", stepper.Shown);
   }
 
   // Fails when a step with nothing offered returns a placement or throws.
@@ -139,6 +175,127 @@ public class HandAssemblyClientTests {
 
     Assert.Null(stepper.Step());
     Assert.Null(stepper.Shown);
+  }
+
+  #endregion
+
+  #region Carrying the placement to another anchor
+
+  private static AssemblyCandidate Bend(
+    string token,
+    string? turn = null,
+    string part = "pipe"
+  ) {
+    Block block = TestBlocks.Configure(
+      new Block(),
+      $"test:{part}-{token}",
+      1,
+      ("orientation", token)
+    );
+    return new AssemblyCandidate(
+      block,
+      token,
+      turn,
+      [.. token.Select(c => BlockFacing.FromFirstLetter(c)!)],
+      [],
+      1
+    );
+  }
+
+  // Fails when the arms are not turned with the anchor, or a half turn about the vertical turns up and down too.
+  [Fact]
+  public void Carried_TurnsTheArmsHalfWayWhenTheAnchorFacesTheOtherWay() {
+    string? carried = HandAssemblyStepper.Carried(
+      Bend("uw"),
+      BlockFacing.WEST,
+      BlockFacing.EAST,
+      [Bend("de"), Bend("ue")]
+    );
+
+    Assert.Equal("test:pipe-ue", carried);
+  }
+
+  // Fails when a quarter turn sends the arm on the new anchor's face to the old anchor instead of its opposite.
+  [Fact]
+  public void Carried_TurnsTheArmsAQuarterWhenTheAnchorTurnsAQuarter() {
+    string? carried = HandAssemblyStepper.Carried(
+      Bend("nw"),
+      BlockFacing.WEST,
+      BlockFacing.NORTH,
+      [Bend("nw"), Bend("ne")]
+    );
+
+    Assert.Equal("test:pipe-ne", carried);
+  }
+
+  // Fails when a turn about the vertical is taken for an anchor that went from up to down, which no one turn names.
+  [Fact]
+  public void Carried_GivesNothingWhenTheAnchorWentFromUpToDown() {
+    Assert.Null(
+      HandAssemblyStepper.Carried(
+        Bend("nu"),
+        BlockFacing.UP,
+        BlockFacing.DOWN,
+        [Bend("su"), Bend("nd")]
+      )
+    );
+  }
+
+  // Fails when a placement of another turn of the part is carried.
+  [Fact]
+  public void Carried_KeepsTheTurn() {
+    Assert.Null(
+      HandAssemblyStepper.Carried(
+        Bend("nw", "u"),
+        BlockFacing.WEST,
+        BlockFacing.EAST,
+        [Bend("se", "d")]
+      )
+    );
+  }
+
+  // Fails when a placement of another part with the turned arms is carried.
+  [Fact]
+  public void Carried_KeepsThePart() {
+    Assert.Null(
+      HandAssemblyStepper.Carried(
+        Bend("nw"),
+        BlockFacing.WEST,
+        BlockFacing.EAST,
+        [Bend("se", part: "valve")]
+      )
+    );
+  }
+
+  // Fails when a part with no arms carries any placement of the same part.
+  [Fact]
+  public void Carried_GivesNothingForAPartWithoutArms() {
+    var plain = new AssemblyCandidate(
+      TestBlocks.Configure(new Block(), "test:chair-n", 1, ("orientation", "n")),
+      "n",
+      null,
+      [],
+      [],
+      0
+    );
+    var other = plain with {
+      Block = TestBlocks.Configure(
+        new Block(),
+        "test:chair-s",
+        2,
+        ("orientation", "s")
+      ),
+      Token = "s",
+    };
+
+    Assert.Null(
+      HandAssemblyStepper.Carried(
+        plain,
+        BlockFacing.WEST,
+        BlockFacing.EAST,
+        [other]
+      )
+    );
   }
 
   #endregion
