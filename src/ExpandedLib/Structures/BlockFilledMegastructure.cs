@@ -236,6 +236,17 @@ public class BlockFilledMegastructure
       failureCode = "notenoughspace";
       return false;
     }
+    if (
+      StructureFillers.EntityInTheWay(
+        world,
+        this,
+        blockSel.Position,
+        ReservedCells(world, blockSel.Position)
+      ) != null
+    ) {
+      failureCode = "entityintersecting";
+      return false;
+    }
     return true;
   }
 
