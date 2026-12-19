@@ -74,10 +74,11 @@ public static class BillSources
       Worked.Add(blockCode);
   }
 
-  /// <summary>Registers exlib's own readers: the grid, construction and process sources.</summary>
+  /// <summary>Registers exlib's own readers: the grid, job, construction and process sources.</summary>
   internal static void RegisterCore()
   {
     Register("exlib:grid", new GridBillSource());
+    Register("exlib:jobs", new JobBillSource());
     Register("exlib:construction", new ConstructionBillSource());
     Register("exlib:process", new ProcessBillSource());
   }

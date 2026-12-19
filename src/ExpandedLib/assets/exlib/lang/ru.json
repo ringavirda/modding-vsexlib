@@ -213,6 +213,8 @@
   "handbook-operating-hotkey": "{0} + {1}",
   "handbook-operating-line": "{0}: {1}",
   "handbook-operating-control": "{0} - {1}",
+  "handbook-makes": "Изготавливает",
+  "handbook-makes-line": "{0} из {1}",
   "handbook-guide": "Руководство: {0}",
   "machine-tool-info-nojob": "{0}: здесь нет работы",
   "machine-tool-info-done": "{0}: готово, можно забрать",
