@@ -761,6 +761,9 @@ public class BeltMeshTests {
             );
   }
 
+  private static Vec3f Mid(Vec3f a, Vec3f b) =>
+    new((a.X + b.X) / 2f, (a.Y + b.Y) / 2f, (a.Z + b.Z) / 2f);
+
   // Whether `p` lies strictly inside the convex hull of the eight `points`.
   private static bool InsideHull(Vec3f p, Vec3f[] points) {
     const float margin = 1e-5f;
@@ -784,6 +787,64 @@ public class BeltMeshTests {
             return false;
         }
     return facets > 0;
+  }
+
+  // Fails when the twist turns a strap edge toward the pulley's axis faster than the run clears the rim: a run's edge then enters the rim's cylinder just past the tangent (a linear twist dips under it).
+  [Theory]
+  [InlineData(Small, Small, 5)]
+  [InlineData(Small, Large, 5)]
+  [InlineData(Large, Small, 5)]
+  [InlineData(Large, Large, 5)]
+  [InlineData(Small, Small, 3)]
+  [InlineData(Small, Small, 2)]
+  [InlineData(Small, Large, 3)]
+  [InlineData(Large, Small, 3)]
+  [InlineData(Large, Large, 3)]
+  public void No_vertex_of_a_crossed_belt_enters_a_rim(
+    float driver,
+    float driven,
+    int distance
+  ) {
+    MeshData mesh = BeltMesh.Build(
+      EnumAxis.X,
+      new Vec3i(0, distance, 0),
+      driver,
+      driven,
+      true
+    );
+    Vec3f[] corners = Vertices(mesh);
+    Vec3f[] vs = corners
+      .Concat(
+        Enumerable
+          .Range(0, corners.Length / QuadVertices)
+          .SelectMany(q =>
+            new[] { (0, 3), (1, 2) }.Select(e =>
+              Mid(corners[q * 4 + e.Item1], corners[q * 4 + e.Item2])
+            )
+          )
+      )
+      .ToArray();
+    (float Y, float Z, float Rim)[] rims =
+    [
+      (0.5f, 0.5f, driver),
+      (0.5f + distance, 0.5f, driven),
+    ];
+
+    float deepest = 0f;
+    int at = -1;
+    for (int i = 0; i < vs.Length; i++)
+      foreach ((float y, float z, float rim) in rims) {
+        float dip = rim - Radial(vs[i], y, z);
+        if (dip > deepest) {
+          deepest = dip;
+          at = i;
+        }
+      }
+
+    Assert.True(
+      deepest < 1e-5f,
+      $"deepest dip {deepest} blocks under a rim at vertex {at} (segment {at % (corners.Length) / SegmentVertices})"
+    );
   }
 
   // Fails when each twist section restarts V from the run's start instead of advancing it along the run.

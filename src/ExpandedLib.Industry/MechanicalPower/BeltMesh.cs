@@ -98,7 +98,7 @@ public static class BeltMesh {
   }
 
   /// <summary>Builds the belt: its two straight runs and the wrap round each rim, as boxes of <see cref="StrapWidth"/> by <see cref="StrapThickness"/>. The rim face lies on the rims: its chords stay at or outside the radius and its vertices stand under 0.05 voxel over it.
-  /// A crossed belt runs on the inner tangents; each run is built in twelve segments that turn the strap a half turn about the run's own line, flat on the rim at each end and at 90 degrees where the two runs cross, which they pass face to face, bowed apart by a half voxel.</summary>
+  /// A crossed belt runs on the inner tangents; each run is built in twelve segments that turn the strap a half turn about the run's own line, flat on the rim at each end, eased in so no edge enters the rim, and at 90 degrees where the two runs cross, which they pass face to face, bowed apart by a half voxel.</summary>
   /// <param name="axis">The shafts' axis.</param>
   /// <param name="offset">The driven pulley's cell minus the driving pulley's; the component along <paramref name="axis"/> is ignored. The in-plane distance must exceed the sum of the rim radii.</param>
   /// <param name="driverRim">The driving pulley's drawn rim radius, in blocks; over zero.</param>
@@ -397,7 +397,7 @@ public static class BeltMesh {
     );
   }
 
-  // One straight run of a crossed belt: sections along the run's line, turned about it from 0 at `from` to a half turn at `to`, a quarter turn where the run passes `crossing` (in-plane, the driving pulley's centre the origin). `sign` is the turn's sense, opposite for the two runs.
+  // One straight run of a crossed belt: sections along the run's line, turned about it from 0 at `from` to a half turn at `to`, a quarter turn where the run passes `crossing` (in-plane, the driving pulley's centre the origin). The angle grows as the square of the distance from the nearer tangent, so a strap edge turning toward the axis stays outside the rim. `sign` is the turn's sense, opposite for the two runs.
   private static void AddRun(
     MeshData mesh,
     EnumAxis axis,
@@ -447,7 +447,9 @@ public static class BeltMesh {
       float t = early
         ? at * j / TwistSegments
         : at + (1f - at) * (j - TwistSegments) / TwistSegments;
-      float theta = MathF.PI / 2f * j / TwistSegments;
+      float theta = early
+        ? MathF.PI / 2f * Square((float)j / TwistSegments)
+        : MathF.PI - MathF.PI / 2f * Square(2f - (float)j / TwistSegments);
       Vec3f[] section = new Vec3f[4];
       float cos = MathF.Cos(theta),
         sin = MathF.Sin(theta);
@@ -473,6 +475,8 @@ public static class BeltMesh {
       previousT = t;
     }
   }
+
+  private static float Square(float x) => x * x;
 
   private static void AddQuads(
     MeshData mesh,
