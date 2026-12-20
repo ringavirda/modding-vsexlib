@@ -64,6 +64,7 @@ see the git history.
 
 ### Fixed
 
+- **The shaft line stops turning while the game is paused.** The run-angle advancer, the mounted piece and the scrolling meshes take their frame time from `ClientFrame.Dt`, which is 0 while a client is paused, so shafts, belts, couplings and what turns with them hold their pose on the frame the menu opens and go on from it.
 - **A megablock can no longer be placed over a player or a creature.** Every filler cell of the footprint refuses the placement, as the principal's own cell does, when an entity that can be interacted with stands in the collision boxes the filler would have, with vanilla's "A creature or player is in the way" message; a dropped item does not refuse it.
 - **Hand assembly keeps the chosen placement when the aim slips.** A move of the aim to another cell or joint keeps the shown placement while it is still offered there, or, where only its sides differ, the one that stands the same way to the new joint as the shown one stood to the old; otherwise it starts at the first as before.
 - **A structure moved by a world edit no longer crashes the game.** A filler cell saves its principal as an offset beside the absolute position, so a moved or pasted structure keeps its links; a filler whose principal's position holds another filler answers for itself instead of following it, which ended in a stack overflow when a player looked at it.

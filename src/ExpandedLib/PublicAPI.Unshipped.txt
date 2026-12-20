@@ -1588,3 +1588,5 @@ override ExpandedLib.Networks.BlockNetworkNode.OnBlockInteractStop(float seconds
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractStep(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> bool
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractStop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> void
+ExpandedLib.Helpers.ClientFrame
+static ExpandedLib.Helpers.ClientFrame.Dt(Vintagestory.API.Common.ICoreAPI? api, float deltaTime) -> float

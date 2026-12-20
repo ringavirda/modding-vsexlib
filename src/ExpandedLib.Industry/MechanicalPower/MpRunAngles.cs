@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -138,8 +139,11 @@ internal sealed class MpRunAngles {
 
     public int RenderRange => 0;
 
-    public void OnRenderFrame(float deltaTime, EnumRenderStage stage) =>
-      angles.Advance(deltaTime, capi.ElapsedMilliseconds);
+    public void OnRenderFrame(float deltaTime, EnumRenderStage stage) {
+      float dt = ClientFrame.Dt(capi, deltaTime);
+      if (dt > 0f)
+        angles.Advance(dt, capi.ElapsedMilliseconds);
+    }
 
     public void Dispose() => capi.ObjectCache.Remove(CacheKey);
   }
