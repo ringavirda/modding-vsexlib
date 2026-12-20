@@ -1024,11 +1024,16 @@ ExpandedLib.Storage.StorageSpec.Layout.get -> string?
 ExpandedLib.Storage.StorageSpec.Layout.init -> void
 ExpandedLib.Storage.StorageSpec.Reason.get -> string?
 ExpandedLib.Storage.StorageSpec.Reason.init -> void
-ExpandedLib.Storage.StorageSpec.StorageSpec(ExpandedLib.Storage.StorageClass Class, string? Layout, int Capacity, double CollisionY2, int ItemsPerLayer = 0, double CbScaleYByLayer = 0, string? Reason = null) -> void
+ExpandedLib.Storage.StorageSpec.StorageSpec(ExpandedLib.Storage.StorageClass Class, string? Layout, int Capacity, double CollisionY2, int ItemsPerLayer = 0, double CbScaleYByLayer = 0, string? Reason = null, int Layers = 0, bool Crossed = false, bool UpSolid = false) -> void
+ExpandedLib.Storage.StorageSpec.Layers.get -> int
+ExpandedLib.Storage.StorageSpec.Layers.init -> void
+ExpandedLib.Storage.StorageSpec.Crossed.get -> bool
+ExpandedLib.Storage.StorageSpec.Crossed.init -> void
+ExpandedLib.Storage.StorageSpec.UpSolid.get -> bool
+ExpandedLib.Storage.StorageSpec.UpSolid.init -> void
 ExpandedLib.Storage.ExStorage
 const ExpandedLib.Storage.ExStorage.OneBlock = 17 -> double
 const ExpandedLib.Storage.ExStorage.LongestSingle = 24 -> double
-const ExpandedLib.Storage.ExStorage.PileCap = 64 -> int
 const ExpandedLib.Storage.ExStorage.LooseHeap = 12 -> int
 const ExpandedLib.Storage.ExStorage.LeanDegrees = 16 -> float
 const ExpandedLib.Storage.ExStorage.TooLongReason = "longer than 24 voxels, stays in inventories" -> string!
@@ -1041,6 +1046,21 @@ static ExpandedLib.Storage.ExStorage.ShelfFor(double a, double b, double c, Vint
 static ExpandedLib.Storage.ExStorage.Pose(Vintagestory.API.MathTools.Cuboidf! bounds, Vintagestory.API.MathTools.Cuboidf! slot) -> Vintagestory.API.Common.ModelTransform!
 static ExpandedLib.Storage.ExStorage.Lean(Vintagestory.API.MathTools.Cuboidf! bounds) -> Vintagestory.API.Common.ModelTransform!
 static ExpandedLib.Storage.ExStorage.Posed(Vintagestory.API.MathTools.Cuboidf! bounds, Vintagestory.API.Common.ModelTransform! transform) -> Vintagestory.API.MathTools.Cuboidf!
+const ExpandedLib.Storage.ExStorage.DefaultSound = "game:sounds/player/build" -> string!
+const ExpandedLib.Storage.ExStorage.ExemptKey = "exlibStorageExempt" -> string!
+const ExpandedLib.Storage.ExStorage.ScrollSection = 4 -> double
+static ExpandedLib.Storage.ExStorage.GroundProps(ExpandedLib.Storage.StorageSpec! spec, string? sound = null, string? stackingModel = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? stackingTextures = null) -> Newtonsoft.Json.Linq.JObject!
+static ExpandedLib.Storage.ExStorage.Exempt(ExpandedLib.Definitions.ExItemDef! def, string! reason) -> ExpandedLib.Definitions.ExItemDef!
+static ExpandedLib.Storage.ExStorage.PileModel(ExpandedLib.Storage.StorageFacts! facts, string! textureCode, string! texture) -> Newtonsoft.Json.Linq.JObject!
+static ExpandedLib.Storage.ExStorage.OnScrollRack(Vintagestory.API.MathTools.Cuboidf! bounds) -> Vintagestory.API.Common.ModelTransform?
+static ExpandedLib.Storage.ExStorage.ScrollRack(ExpandedLib.Definitions.ExItemDef! def, string! rolledShape, Vintagestory.API.MathTools.Cuboidf! rolledBounds) -> ExpandedLib.Definitions.ExItemDef!
+ExpandedLib.Storage.ExRolledSheet
+ExpandedLib.Storage.ExRolledSheet.ExRolledSheet(Vintagestory.API.Common.CollectibleObject! collObj) -> void
+ExpandedLib.Storage.ExRolledSheet.GenMesh(Vintagestory.API.Common.ItemSlot! slot, Vintagestory.API.Client.ITextureAtlasAPI! targetAtlas, Vintagestory.API.MathTools.BlockPos? atBlockPos = null) -> Vintagestory.API.Client.MeshData?
+ExpandedLib.Storage.ExRolledSheet.GetMeshCacheKey(Vintagestory.API.Common.ItemSlot! slot) -> string!
+const ExpandedLib.Storage.ExRolledSheet.DefaultShape = "game:item/lore/scroll-unbound" -> string!
+override ExpandedLib.Storage.ExRolledSheet.Initialize(Vintagestory.API.Datastructures.JsonObject! properties) -> void
+override ExpandedLib.Storage.ExRolledSheet.OnLoaded(Vintagestory.API.Common.ICoreAPI! api) -> void
 static ExpandedLib.Assembling.HandAssemblyEvents.OnFilled(Vintagestory.API.Common.ICoreAPI! api, System.Action<Vintagestory.API.Common.IPlayer!, Vintagestory.API.MathTools.BlockPos!>! handler) -> void
 ExpandedLib.Assembling.HandAssemblyEvents
 ExpandedLib.Assembling.AssemblyCandidate
