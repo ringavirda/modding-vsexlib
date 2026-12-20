@@ -1208,7 +1208,7 @@ ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.Work = 0 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.Store = 1 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.Kept = 2 -> ExpandedLib.Bills.BillLineKind
-ExpandedLib.Bills.BillLineKind.Leftover = 3 -> ExpandedLib.Bills.BillLineKind
+ExpandedLib.Bills.BillLineKind.Byproduct = 3 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.Any = 4 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.MadeBy = 5 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.NoRoute = 6 -> ExpandedLib.Bills.BillLineKind
@@ -1283,7 +1283,7 @@ ExpandedLib.Bills.BillLine.Seconds.get -> double
 ExpandedLib.Bills.BillLine.Seconds.init -> void
 ExpandedLib.Bills.BillLine.For.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>?
 ExpandedLib.Bills.BillLine.For.init -> void
-ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>? For = null, System.Collections.Generic.IReadOnlyList<string!>? Accepts = null) -> void
+ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>? For = null, System.Collections.Generic.IReadOnlyList<string!>? Accepts = null, double Needed = 0) -> void
 ExpandedLib.Bills.Bill
 ExpandedLib.Bills.BillSources
 static ExpandedLib.Bills.BillSources.Register(string! key, ExpandedLib.Bills.IBillSource! source) -> void
@@ -1559,6 +1559,8 @@ static ExpandedLib.Machines.RecipeDiagram.IsKept(Vintagestory.API.Common.Craftin
 ExpandedLib.Bills.BillEdge.Way.get -> string!
 ExpandedLib.Bills.BillLine.Accepts.get -> System.Collections.Generic.IReadOnlyList<string!>?
 ExpandedLib.Bills.BillLine.Accepts.init -> void
+ExpandedLib.Bills.BillLine.Needed.get -> double
+ExpandedLib.Bills.BillLine.Needed.init -> void
 static ExpandedLib.Bills.Bill.Items(Vintagestory.API.Common.IWorldAccessor! world, string! pattern) -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Bills.BillChoice
 ExpandedLib.Bills.BillChoice.Of.get -> string!

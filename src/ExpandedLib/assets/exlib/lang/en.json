@@ -195,7 +195,7 @@
   "bill-dept-stores": "Stores",
   "bill-dept-kept": "Needed once",
   "bill-seconds": "{0} s at rated speed",
-  "bill-leftover": "Left over: {0}",
+  "bill-byproduct": "Also makes: {0}",
   "bill-any": "{0}, any kind",
   "bill-madeby": "Made at {0}",
   "bill-anvil": "Anvil",

@@ -46,8 +46,8 @@ public enum BillLineKind
   /// <summary>An input used and kept, counted once.</summary>
   Kept,
 
-  /// <summary>A surplus a batch leaves, or a byproduct it yields.</summary>
-  Leftover,
+  /// <summary>A byproduct a batch yields besides its code.</summary>
+  Byproduct,
 
   /// <summary>A wildcard leaf: any code the pattern matches.</summary>
   Any,
@@ -81,7 +81,7 @@ public sealed record BillInput(
 /// <param name="Department">Where the work is done. An edge in <see cref="BillDepartment.Stores"/>
 /// is a machine's declared product: its code is a leaf reading <see cref="BillLineKind.MadeBy"/>.</param>
 /// <param name="Inputs">What one craft takes.</param>
-/// <param name="Byproducts">What one craft also yields, credited as left-overs.</param>
+/// <param name="Byproducts">What one craft also yields, listed as byproducts.</param>
 /// <param name="Station">The block or machine name the work is done at; for a declared product, the
 /// declaring source's own text.</param>
 /// <param name="Source">The reader's name for the edge, e.g. <c>grid</c>.</param>
@@ -189,7 +189,7 @@ public sealed record BillOption(
 /// <param name="Text">The station of a Work line, the declaring block of a MadeBy line; else empty.</param>
 /// <param name="Notes">The phrases the line reads with, or null for none; a Work line with notes
 /// reads them in place of its count.</param>
-/// <param name="Pieces">What a Work line's crafts make of the code, left-overs included; 0 for the
+/// <param name="Pieces">What a Work line's crafts make of the code, surplus included; 0 for the
 /// rest.</param>
 /// <param name="Seconds">Seconds a Work line's crafts take together at rated speed; 0 when unknown and
 /// for the rest.</param>
@@ -197,6 +197,8 @@ public sealed record BillOption(
 /// line nothing else needs.</param>
 /// <param name="Accepts">The patterns the line answers, as the recipes and structures name them; null for a
 /// line asked for by its exact code alone.</param>
+/// <param name="Needed">What the bill needs of a Work line's code, at most <paramref name="Pieces"/>; 0 for the
+/// rest.</param>
 public sealed record BillLine(
   BillDepartment Department,
   BillLineKind Kind,
@@ -207,7 +209,8 @@ public sealed record BillLine(
   double Pieces = 0,
   double Seconds = 0,
   IReadOnlyList<BillFor>? For = null,
-  IReadOnlyList<string>? Accepts = null
+  IReadOnlyList<string>? Accepts = null,
+  double Needed = 0
 );
 
 /// <summary>One line's need of another: the parent is the line of <paramref name="Kind"/> and

@@ -185,7 +185,7 @@ public static class BillText
   /// <param name="line">A line of a bill.</param>
   /// <param name="choices">The choices the bill was expanded with.</param>
   /// <returns>The sources in a fixed order of items, exactly one of them current; empty for a line with one
-  /// source, and for a leaf, a kept item, a left-over and a furnace's own lines.</returns>
+  /// source, and for a leaf, a kept item, a byproduct and a furnace's own lines.</returns>
   public static IReadOnlyList<BillOption> Options(
     IWorldAccessor world,
     BillLine line,
@@ -402,7 +402,7 @@ public static class BillText
         name
       ),
       BillLineKind.Work => Work(world, line, counted),
-      BillLineKind.Leftover => Lang.Get(ExlibLang.BillLeftover, counted),
+      BillLineKind.Byproduct => Lang.Get(ExlibLang.BillByproduct, counted),
       BillLineKind.Any when IsGraded(world, line.Code) => Lang.Get(
         ExlibLang.BillAny,
         counted

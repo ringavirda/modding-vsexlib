@@ -96,10 +96,7 @@ public class BillExpandTests : IDisposable
       l => l.Kind == BillLineKind.Work && l.Code == "t:bolt"
     );
     Assert.Equal(2, bolt.Count);
-    Assert.DoesNotContain(
-      bill,
-      l => l.Kind == BillLineKind.Leftover && l.Code == "t:bolt"
-    );
+    Assert.Single(bill, l => l.Code == "t:bolt");
     Assert.Equal(
       2,
       Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
@@ -277,9 +274,10 @@ public class BillExpandTests : IDisposable
     Assert.Equal([2d, 3d], note.Figures);
   }
 
-  // Fails when a leftover is not credited: 3 crafts of 2 for a need of 5 leave 1.
+  // Fails when a batch's surplus is listed as a line, or the work line loses the need it was rounded from: 3
+  // crafts of 2 for a need of 5 make 6 and list nothing else.
   [Fact]
-  public void A_batch_of_whole_crafts_leaves_its_surplus()
+  public void A_batch_of_whole_crafts_lists_no_surplus_and_keeps_its_need()
   {
     IReadOnlyList<BillLine> bill = Expand(
       "t:bolt",
@@ -291,10 +289,13 @@ public class BillExpandTests : IDisposable
       3,
       Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count
     );
-    Assert.Equal(
-      1,
-      Assert.Single(bill, l => l.Kind == BillLineKind.Leftover).Count
+    Assert.DoesNotContain(
+      bill,
+      l => l.Code == "t:bolt" && l.Kind != BillLineKind.Work
     );
+    BillLine work = Assert.Single(bill, l => l.Kind == BillLineKind.Work);
+    Assert.Equal(6, work.Pieces);
+    Assert.Equal(5, work.Needed);
     Assert.Equal(
       3,
       Assert.Single(bill, l => l.Code == "game:ingot-iron").Count
@@ -637,7 +638,7 @@ public class BillExpandTests : IDisposable
       Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count
     );
     Assert.DoesNotContain(bill, l => l.Code == "game:ingot-tin");
-    Assert.DoesNotContain(bill, l => l.Kind == BillLineKind.Leftover);
+    Assert.DoesNotContain(bill, l => l.Kind == BillLineKind.Byproduct);
   }
 
   // Fails when each Foundry line calls the melt for its own units: 100 and 150 read one call of 250.
