@@ -25,6 +25,18 @@ public class MpRunTests {
     public float DriveSlope(float speed) => -100f;
   }
 
+  private sealed class Flywheel : BlockEntity, IMpEnergyStorage {
+    public float Inertia => 10f;
+  }
+
+  private sealed class FlywheelMember : BEBehaviorNetworkMember {
+    public FlywheelMember(BlockEntity be)
+      : base(be) {
+      NetworkType = "mpshaft";
+      DeclareConnectors("we");
+    }
+  }
+
   private sealed class LoadNode : BlockEntity, IMpEnergyConsumer {
     public float Load { get; set; }
 
@@ -56,6 +68,22 @@ public class MpRunTests {
       net.NodeKeys.Add(Key(x));
     }
     return net;
+  }
+
+  // A registered run of two coasting cells at x 0 and 1, each with Seed's inertia.
+  private static MpShaftNetwork Coasting(TestWorld world) {
+    world.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
+    foreach (int x in new[] { 0, 1 }) {
+      var be = new Flywheel();
+      be.Behaviors.Add(new FlywheelMember(be));
+      world.Place(
+        Cell(x),
+        TestBlocks.Configure(new Block(), $"test:mprunfly{x}", 320 + x),
+        be
+      );
+      world.Initialize(be);
+    }
+    return (MpShaftNetwork)world.NetworkAt(Cell(0))!;
   }
 
   private static void Seed(MpShaftNetwork run, float speed) {
@@ -128,10 +156,7 @@ public class MpRunTests {
   [Fact]
   public void Read_ReversedRunKeepsItsSign() {
     var w = new TestWorld();
-    w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
-    foreach (int x in new[] { 0, 1 })
-      w.PlaceNode(Cell(x), "mpshaft", "we");
-    var net = (MpShaftNetwork)w.NetworkAt(Cell(0))!;
+    var net = Coasting(w);
     Seed(net, -3f);
 
     net.OnTick(w.Accessor, 0.2f, w.Networks);
@@ -145,10 +170,7 @@ public class MpRunTests {
   [Fact]
   public void Read_AngleIsSignedAndUnwrapped() {
     var w = new TestWorld();
-    w.RegisterNetwork("mpshaft", sys => new MpShaftNetwork(sys));
-    foreach (int x in new[] { 0, 1 })
-      w.PlaceNode(Cell(x), "mpshaft", "we");
-    var net = (MpShaftNetwork)w.NetworkAt(Cell(0))!;
+    var net = Coasting(w);
     Seed(net, -10f);
 
     for (int i = 0; i < 10; i++)

@@ -160,7 +160,11 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           : 0f;
       }
     foreach (var link in _slipping.Keys)
-      if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
+      if (
+        Store.Nodes.ContainsKey(link.From)
+        && Store.Nodes.ContainsKey(link.To)
+        && (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
+      )
         return MathF.Max(0f, SlipNm(link, SlipEnds(link).Delta));
     return 0f;
   }
@@ -183,7 +187,11 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           drag = MathF.Max(drag, MathF.Abs(torque / ratio));
       }
     foreach (var link in _slipping.Keys)
-      if (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
+      if (
+        Store.Nodes.ContainsKey(link.From)
+        && Store.Nodes.ContainsKey(link.To)
+        && (link.From.Pos.Equals(pos) || link.To.Pos.Equals(pos))
+      )
         drag = MathF.Max(drag, SlipNm(link, SlipEnds(link).Delta));
     return drag;
   }
@@ -1216,6 +1224,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     var kept = new MpShaftStore();
     kept.Take(Store, NodeKeys);
     Store = kept;
+    _edgesSolved = 0;
+    _links.Clear();
   }
 
   public override void OnMerge(BlockNetwork other, IBlockAccessor world) {
