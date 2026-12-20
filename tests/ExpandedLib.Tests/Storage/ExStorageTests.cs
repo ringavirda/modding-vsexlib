@@ -221,8 +221,8 @@ public class ExStorageTests {
   private static double[] At(JArray elements, int i, string key) =>
     [.. elements[i][key]!.Select(v => (double)v)];
 
-  // Fails when layers stop short of the top (mutant: y = layer * height), a crossed pile stops
-  // turning (mutant: turned false) or a plate pile turns (mutant: Crossed true for plates).
+  // Fails when layers stop short of the top (mutant: y = layer * height), a pile's layers stop
+  // turning (mutant: turned false) or a square plate pile turns (mutant: Crossed true).
   [Fact]
   public void The_pile_model_fills_its_block_layer_by_layer() {
     StorageFacts bars = Facts(9, 3, 2.5, 1, 64);
@@ -247,10 +247,45 @@ public class ExStorageTests {
       ExStorage.PileModel(plates, "metal", "game:t")["elements"]!;
     Assert.Equal(4 * 16, plated.Count);
     Assert.Equal(7, At(plated, 0, "to")[2] - At(plated, 0, "from")[2], 3);
-    Assert.Equal(7, At(plated, 4, "to")[2] - At(plated, 4, "from")[2], 3);
+    Assert.Equal(5.76, At(plated, 4, "to")[2] - At(plated, 4, "from")[2], 3);
     Assert.Throws<ArgumentException>(() =>
       ExStorage.PileModel(Facts(8, 8), "metal", "game:t")
     );
+  }
+
+  // Fails when a layer lies like the one below it (mutant: turned false), when only some layers turn
+  // (mutant: layer % 2 == 1 replaced by layer == 1) or when a pile of a piece as wide as long turns
+  // (mutant: Crossed true for every pile).
+  [Theory]
+  [InlineData(9, 3, 2.5, true)]
+  [InlineData(7, 6, 1, true)]
+  [InlineData(8, 8, 1, false)]
+  [InlineData(12, 4, 1, true)]
+  public void Every_layer_of_a_long_piece_turns_over_the_one_below(
+    double a,
+    double b,
+    double c,
+    bool crossed
+  ) {
+    StorageFacts facts = Facts(a, b, c, 1, 64);
+    StorageSpec spec = ExStorage.Classify(facts);
+    Assert.Equal(StorageClass.Pile, spec.Class);
+    Assert.Equal(crossed, spec.Crossed);
+    var elements = (JArray)
+      ExStorage.PileModel(facts, "metal", "game:t")["elements"]!;
+    for (int layer = 0; layer < spec.Layers; layer++) {
+      int i = layer * spec.ItemsPerLayer;
+      double dx = At(elements, i, "to")[0] - At(elements, i, "from")[0];
+      double dz = At(elements, i, "to")[2] - At(elements, i, "from")[2];
+      if (crossed)
+        Assert.Equal(layer % 2 == 0, dz > dx);
+      else
+        Assert.Equal(
+          At(elements, 0, "to")[0] - At(elements, 0, "from")[0],
+          dx,
+          3
+        );
+    }
   }
 
   #endregion

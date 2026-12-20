@@ -76,7 +76,7 @@ public static partial class ExStorage {
             perLayer,
             1.0 / perLayer,
             Layers: layers,
-            Crossed: bar,
+            Crossed: a > b + Eps,
             UpSolid: true
           );
       }
