@@ -1192,8 +1192,9 @@ ExpandedLib.Definitions.ExBlockDef.HandbookPage(string! pageCode) -> ExpandedLib
 ExpandedLib.Helpers.IHandbookOperatingHelp
 ExpandedLib.Helpers.IHandbookOperatingHelp.GetHandbookOperatingHelp(Vintagestory.API.Client.ICoreClientAPI! capi) -> ExpandedLib.Helpers.HandbookControl![]!
 ExpandedLib.Structures.AimedPlacement
-ExpandedLib.Structures.AimedPlacement.AimedPlacement(Vintagestory.API.Common.Block! placed, Vintagestory.API.MathTools.BlockPos! cell, string? refusal) -> void
+ExpandedLib.Structures.AimedPlacement.AimedPlacement(Vintagestory.API.Common.Block! placed, Vintagestory.API.MathTools.BlockPos! cell, string? refusal, Vintagestory.API.Client.MeshData? mesh = null) -> void
 ExpandedLib.Structures.AimedPlacement.Cell.get -> Vintagestory.API.MathTools.BlockPos!
+ExpandedLib.Structures.AimedPlacement.Mesh.get -> Vintagestory.API.Client.MeshData?
 ExpandedLib.Structures.AimedPlacement.Placed.get -> Vintagestory.API.Common.Block!
 ExpandedLib.Structures.AimedPlacement.Refusal.get -> string?
 static ExpandedLib.Structures.AimedPlacement.Preview(Vintagestory.API.Common.CollectibleObject! held, Vintagestory.API.Client.ICoreClientAPI! capi, System.Func<Vintagestory.API.Common.IPlayer!, Vintagestory.API.Common.BlockSelection!, ExpandedLib.Structures.AimedPlacement?>! aims) -> void

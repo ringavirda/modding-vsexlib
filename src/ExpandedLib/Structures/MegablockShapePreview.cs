@@ -139,7 +139,7 @@ internal sealed class MegablockShapePreview(
       );
     _drawing.DrawProjected(
       shader,
-      _drawing.Ghost(aim.Placed),
+      aim.Mesh is { } mesh ? _drawing.Ghost(mesh) : _drawing.Ghost(aim.Placed),
       HandAssemblyClient.GhostColor(
         aim.Placed.GetColor(capi, aim.Cell),
         aim.Refused

@@ -10,6 +10,9 @@ namespace ExpandedLib.Assembling;
 /// <summary>The drawing a placement projection shares: the translucent ghost of a block, the flange rings, and the standard shader they draw through. Owns the GPU meshes and the white texture it uploads; client side, render thread only.</summary>
 internal sealed class ProjectionDrawing(ICoreClientAPI capi) : IDisposable {
   private readonly Dictionary<int, MultiTextureMeshRef> _ghosts = [];
+  private readonly Dictionary<MeshData, MultiTextureMeshRef> _meshGhosts = new(
+    ReferenceEqualityComparer.Instance
+  );
   private readonly Matrixf _model = new();
   private readonly MeshRef?[] _rings = new MeshRef?[6];
   private LoadedTexture? _white;
@@ -108,6 +111,13 @@ internal sealed class ProjectionDrawing(ICoreClientAPI capi) : IDisposable {
     return uploaded;
   }
 
+  /// <summary>The uploaded <paramref name="mesh"/>, kept by instance until <see cref="Dispose"/>.</summary>
+  internal MultiTextureMeshRef Ghost(MeshData mesh) {
+    if (!_meshGhosts.TryGetValue(mesh, out MultiTextureMeshRef? uploaded))
+      _meshGhosts[mesh] = uploaded = capi.Render.UploadMultiTextureMesh(mesh);
+    return uploaded;
+  }
+
   /// <summary>Draws the see-through ring on each given face, with the cell at (<paramref name="x"/>, <paramref name="y"/>, <paramref name="z"/>) from the camera.</summary>
   /// <param name="shader">The shader <see cref="Begin"/> returned.</param>
   /// <param name="rings">The faces to ring; amber where <c>Open</c>, green where not.</param>
@@ -142,5 +152,8 @@ internal sealed class ProjectionDrawing(ICoreClientAPI capi) : IDisposable {
     foreach (MultiTextureMeshRef ghost in _ghosts.Values)
       ghost.Dispose();
     _ghosts.Clear();
+    foreach (MultiTextureMeshRef ghost in _meshGhosts.Values)
+      ghost.Dispose();
+    _meshGhosts.Clear();
   }
 }

@@ -14,8 +14,14 @@ namespace ExpandedLib.Structures;
 /// <param name="placed">The variant drawn, in its own turn.</param>
 /// <param name="cell">The cell it is drawn in, in world coordinates.</param>
 /// <param name="refusal">The failure code the click would be refused with; null when it would be taken.</param>
+/// <param name="mesh">What the ghost draws in place of <paramref name="placed"/>'s own mesh; null draws that.</param>
 [EditorBrowsable(EditorBrowsableState.Never)]
-public sealed class AimedPlacement(Block placed, BlockPos cell, string? refusal) {
+public sealed class AimedPlacement(
+  Block placed,
+  BlockPos cell,
+  string? refusal,
+  MeshData? mesh = null
+) {
   /// <summary>The variant drawn, in its own turn.</summary>
   public Block Placed { get; } = placed;
 
@@ -25,6 +31,11 @@ public sealed class AimedPlacement(Block placed, BlockPos cell, string? refusal)
   /// <summary>The failure code the click would be refused with; null when it would be taken. A refused ghost is
   /// drawn in the refusing colour.</summary>
   public string? Refusal { get; } = refusal;
+
+  /// <summary>What the ghost draws in place of <see cref="Placed"/>'s own mesh, in block units from the corner of
+  /// <see cref="Cell"/>, tinted by <see cref="Placed"/>'s colour; null draws that mesh. The ghost uploads each
+  /// instance once, so an answer that does not change returns the same instance.</summary>
+  public MeshData? Mesh { get; } = mesh;
 
   /// <summary>Draws the ghost of what <paramref name="aims"/> answers while the player holds
   /// <paramref name="held"/>, in the look of the hand assembly ghost. Client side only; run it once per
@@ -74,7 +85,14 @@ public sealed class AimedPlacement(Block placed, BlockPos cell, string? refusal)
       )
       : selection;
     return aims(player, at) is { } aim
-      ? new ShapeAim(aim.Placed, aim.Cell, aim.Refusal != null, null, [])
+      ? new ShapeAim(
+        aim.Placed,
+        aim.Cell,
+        aim.Refusal != null,
+        null,
+        [],
+        aim.Mesh
+      )
       : null;
   }
 }

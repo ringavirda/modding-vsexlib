@@ -561,13 +561,14 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
 
 /// <summary>What a shape preview draws: the variant placed, the cell it stands in, whether a footprint cell refuses
 /// it with the lang key that names why (set whenever refused), and the ports of the variant over its footprint
-/// with whether each joins.</summary>
+/// with whether each joins, and the mesh drawn in place of the variant's own (null for that).</summary>
 internal readonly record struct ShapeAim(
   Block Placed,
   BlockPos Cell,
   bool Refused,
   string? Reason,
-  IReadOnlyList<PreviewPort> Ports
+  IReadOnlyList<PreviewPort> Ports,
+  MeshData? Mesh = null
 );
 
 /// <summary>A ring a shape preview draws: the footprint cell, in world coordinates, the face of it the connector
