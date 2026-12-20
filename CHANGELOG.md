@@ -64,6 +64,8 @@ see the git history.
 
 ### Fixed
 
+- **A run with no inertia stops at once when nothing drives it.** A group whose nodes hold no inertia and no load now comes to rest when its drive does not exceed its resistance, zero included, where it kept its speed before.
+- **Taking a cell out of a belted or meshed run no longer throws.** The run's link list and solved-edge count are cleared when its store is replaced, and a slipping link whose port left the run is skipped, so reading the drag before the next tick is safe.
 - **A megablock can no longer be placed over a player or a creature.** Every filler cell of the footprint refuses the placement, as the principal's own cell does, when an entity that can be interacted with stands in the collision boxes the filler would have, with vanilla's "A creature or player is in the way" message; a dropped item does not refuse it.
 - **Hand assembly keeps the chosen placement when the aim slips.** A move of the aim to another cell or joint keeps the shown placement while it is still offered there, or, where only its sides differ, the one that stands the same way to the new joint as the shown one stood to the old; otherwise it starts at the first as before.
 - **A structure moved by a world edit no longer crashes the game.** A filler cell saves its principal as an offset beside the absolute position, so a moved or pasted structure keeps its links; a filler whose principal's position holds another filler answers for itself instead of following it, which ended in a stack overflow when a player looked at it.

@@ -74,6 +74,17 @@ public class MpShaftStepTests {
   }
 
   [Fact]
+  public void Step_NoInertiaGroupWithNothingOnItStops() {
+    var store = new MpShaftStore();
+    int group = store.AddGroup(3.35f);
+    store.AddNode(Key(0), group, 0f, 0f);
+
+    store.Step(0.2f, MaxSpeed);
+
+    Assert.Equal(0f, store.Speed(group));
+  }
+
+  [Fact]
   public void Step_StalledLoadNeverReverses() {
     var store = new MpShaftStore();
     int group = store.AddGroup(2f);

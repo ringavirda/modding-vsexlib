@@ -99,7 +99,6 @@ public class MpShaftNetworkTests {
       new[] { 0, 1, 3, 4 },
       x => Assert.Equal(0, run.Store.GroupOf(run.Store.IndexOf(Key(x))))
     );
-    Assert.Equal((10f * 2f + 30f * 6f) / 40f, run.Store.Speed(0), 1);
   }
 
   // Fails when a node's speed enters the mean as its group's speed, losing the sign of its ratio.

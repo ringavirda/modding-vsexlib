@@ -545,7 +545,8 @@ internal sealed partial class MpShaftStore {
   /// <summary>
   /// Advances every group by <paramref name="dt"/> with the declared drives, loads and meshes. Loads, standing
   /// torque and mesh loss only oppose motion: a group stops at zero and stays at rest while the drive does not exceed
-  /// them, a group with no inertia at once; an unopposed group with no inertia keeps its speed.
+  /// them, a group with no inertia at once, zero opposition included; a group with no inertia under a drive above its
+  /// opposition keeps its speed.
   /// </summary>
   /// <param name="dt">Step length in seconds, above zero.</param>
   /// <param name="maxSpeed">Speed limit of every group in rad/s, above zero.</param>
@@ -575,7 +576,7 @@ internal sealed partial class MpShaftStore {
       _rest[g] = false;
       float inertia = _inertiaSum[g];
       if (inertia <= 0f) {
-        if (_resist[g] > 0f && MathF.Abs(_active[g]) <= _resist[g]) {
+        if (MathF.Abs(_active[g]) <= _resist[g]) {
           _speed[g] = 0f;
           _rest[g] = true;
         }
