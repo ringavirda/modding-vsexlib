@@ -50,15 +50,15 @@ public static class PortRingLaw {
       foreach (Block block in previewed) {
         cases++;
         BlockPos at = sites.Next();
-        HashSet<(int X, int Y, int Z, BlockFacing Face)> rings =
-          block is IMegablockFootprint { PreviewsPlacedShape: true }
-            ?
-            [
-              .. CollectibleBehaviorMegablockPreview
-                .Ports(world.World, block, at)
-                .Select(p => Ring(at, p.Cell, p.Face)),
-            ]
-            : [];
+        HashSet<(int X, int Y, int Z, BlockFacing Face)> rings = block
+          is IMegablockFootprint { PreviewsPlacedShape: true }
+          ?
+          [
+            .. CollectibleBehaviorMegablockPreview
+              .Ports(world.World, block, at)
+              .Select(p => Ring(at, p.Cell, p.Face)),
+          ]
+          : [];
         try {
           world.Accessor.SetBlock(block.BlockId, at);
           block.OnBlockPlaced(world.World, at, new ItemStack(block));
@@ -102,13 +102,9 @@ public static class PortRingLaw {
           NetworkMembership.CouplesAt(world.Accessor, cell, face)
           || (
             world.GetBlock(cell) is IMechanicalPowerBlock power
-            && power.HasMechPowerConnectorAt(
-              world.World,
-              cell,
-              face
+            && power.HasMechPowerConnectorAt(world.World, cell, face
 #if GAME_GE_1_22
-              ,
-              null!
+            , null!
 #endif
             )
           )

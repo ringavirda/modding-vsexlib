@@ -417,9 +417,8 @@ public class MegablockPreviewTests {
     );
   }
 
-  // Fails when a hosted membership is not read (no ring), a face toward another cell of the footprint is ringed
-  // (the pass-through west face toward the principal), or the membership's declared network type is dropped, so
-  // the network across never joins it.
+  // Fails when a hosted membership is unread, a face toward another footprint cell is ringed, or its declared
+  // network type is dropped so the network across never joins it.
   [Fact]
   public void A_hosted_membership_rings_each_face_out_of_the_footprint() {
     var rig = ExOrientableRig.Megablock(
@@ -450,9 +449,8 @@ public class MegablockPreviewTests {
     );
   }
 
-  // Fails when a hosted mechanical-power behaviour is not read (no ring), its through face is dropped or a
-  // through: false port gets one, or the axle across is asked about the port's own face instead of the face
-  // toward it, so the coupled axle shows apart.
+  // Fails when a hosted axle port is unread, its through face is dropped or a through: false port gets one, or the
+  // axle across is asked about the port's own face, so the coupled axle shows apart.
   [Fact]
   public void A_hosted_axle_port_rings_its_face_and_its_through_face() {
     var rig = ExOrientableRig.Megablock(

@@ -153,12 +153,8 @@ public class BlockFilledMegastructure
   public virtual int PlacingLift(IWorldAccessor world, BlockPos placing) => 0;
 
   /// <summary>Whether the held block's placement preview draws the block <see cref="PlacedBlock"/> returns,
-  /// as it will stand, translucent at the placing cell, instead of tinting the footprint; red when a footprint
-  /// cell refuses it. Each face of a footprint cell that opens a connector out of the footprint once placed, a
-  /// network connector of the block, a filler port, a hosted network membership or a hosted mechanical-power
-  /// behaviour, gets a ring at that cell: green where the cell across joins it, amber where it does not. True by
-  /// default; a block
-  /// overrides it to false only to tint its footprint instead.</summary>
+  /// translucent at the placing cell and red when a footprint cell refuses it, ringing each port it opens out of
+  /// its footprint (green joined, amber apart); false only to tint the footprint instead. True by default.</summary>
   public virtual bool PreviewsPlacedShape => true;
 
   /// <summary>Whether the click of this block held on <paramref name="selection"/> acts on the aimed block

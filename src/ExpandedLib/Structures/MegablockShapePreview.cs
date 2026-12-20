@@ -125,7 +125,11 @@ internal sealed class MegablockShapePreview(
     previous?.Stop();
     IStandardShaderProgram shader = _drawing.Begin(aim.Cell);
 
-    foreach (IGrouping<BlockPos, PreviewPort> cell in aim.Ports.GroupBy(port => port.Cell))
+    foreach (
+      IGrouping<BlockPos, PreviewPort> cell in aim.Ports.GroupBy(port =>
+        port.Cell
+      )
+    )
       _drawing.DrawRings(
         shader,
         cell.Select(port => (port.Face, !port.Joined)),

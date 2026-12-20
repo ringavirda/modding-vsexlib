@@ -307,13 +307,9 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       open = true;
       joined |=
         neighbour is IMechanicalPowerBlock axle
-        && axle.HasMechPowerConnectorAt(
-          world,
-          across,
-          face.Opposite
+        && axle.HasMechPowerConnectorAt(world, across, face.Opposite
 #if GAME_GE_1_22
-          ,
-          null!
+          , null!
 #endif
         );
     }
