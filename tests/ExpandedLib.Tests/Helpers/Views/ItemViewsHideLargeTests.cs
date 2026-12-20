@@ -41,8 +41,12 @@ public class ItemViewsHideLargeTests {
   public void With_the_setting_on_a_long_item_and_a_multicell_block_draw_nothing_in_hand() {
     using var world = new TestWorld();
     world.LoadAsGame([Fixture]);
-    Item shaft = world.World.GetItem(new AssetLocation("viewsfixture:longshaft"));
-    Block wide = world.World.GetBlock(new AssetLocation("viewsfixture:wideblock"));
+    Item shaft = world.World.GetItem(
+      new AssetLocation("viewsfixture:longshaft")
+    );
+    Block wide = world.World.GetBlock(
+      new AssetLocation("viewsfixture:wideblock")
+    );
     string gui = ViewGates.TransformKey(shaft.GuiTransform);
     string ground = ViewGates.TransformKey(wide.GroundTransform);
     try {
@@ -67,8 +71,12 @@ public class ItemViewsHideLargeTests {
       ItemViewsPass.SetHideLarge(true);
       ItemViewsPass.Run(world.Api);
 
-      AssertDrawn(world.World.GetItem(new AssetLocation("viewsfixture:plainbar")));
-      AssertDrawn(world.World.GetBlock(new AssetLocation("viewsfixture:offsetblock")));
+      AssertDrawn(
+        world.World.GetItem(new AssetLocation("viewsfixture:plainbar"))
+      );
+      AssertDrawn(
+        world.World.GetBlock(new AssetLocation("viewsfixture:offsetblock"))
+      );
     } finally {
       ItemViewsPass.ResetForWorld();
     }
@@ -79,7 +87,9 @@ public class ItemViewsHideLargeTests {
   public void Switching_the_setting_off_again_gives_the_views_back() {
     using var world = new TestWorld();
     world.LoadAsGame([Fixture]);
-    Item shaft = world.World.GetItem(new AssetLocation("viewsfixture:longshaft"));
+    Item shaft = world.World.GetItem(
+      new AssetLocation("viewsfixture:longshaft")
+    );
     ModelTransform tp = shaft.TpHandTransform;
     try {
       ItemViewsPass.SetHideLarge(true);
@@ -101,7 +111,9 @@ public class ItemViewsHideLargeTests {
     Assert.Equal("off", new HideLargePreference().Default);
     using var world = new TestWorld();
     world.LoadAsGame([Fixture]);
-    Item shaft = world.World.GetItem(new AssetLocation("viewsfixture:longshaft"));
+    Item shaft = world.World.GetItem(
+      new AssetLocation("viewsfixture:longshaft")
+    );
 
     AssertDrawn(shaft);
     Assert.Equal("exlib-longcarry2", shaft.HeldRightTpIdleAnimation);
