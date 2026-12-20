@@ -64,6 +64,7 @@ see the git history.
 
 ### Fixed
 
+- **Large objects can be hidden in the hand** (ExpandedLib): `.exmod hidelarge on` hides every item longer than a long item, and every multi-cell block, in first and third person and clears its held animations, so no two-handed pose is taken, as a masonry structure is held; the slot and ground views stay. Off by default; the views are filled again at once on the client when the setting changes.
 - **A megablock can no longer be placed over a player or a creature.** Every filler cell of the footprint refuses the placement, as the principal's own cell does, when an entity that can be interacted with stands in the collision boxes the filler would have, with vanilla's "A creature or player is in the way" message; a dropped item does not refuse it.
 - **Hand assembly keeps the chosen placement when the aim slips.** A move of the aim to another cell or joint keeps the shown placement while it is still offered there, or, where only its sides differ, the one that stands the same way to the new joint as the shown one stood to the old; otherwise it starts at the first as before.
 - **A structure moved by a world edit no longer crashes the game.** A filler cell saves its principal as an offset beside the absolute position, so a moved or pasted structure keeps its links; a filler whose principal's position holds another filler answers for itself instead of following it, which ended in a stack overflow when a player looked at it.

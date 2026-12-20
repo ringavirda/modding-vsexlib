@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
@@ -27,13 +29,62 @@ internal static class ItemViewsPass {
     StringComparer.OrdinalIgnoreCase
   );
 
+  private sealed record Original(
+    ModelTransform Gui,
+    ModelTransform TpHand,
+    ModelTransform FpHand,
+    ModelTransform TpOffHand,
+    ModelTransform Ground,
+    string? RightIdle,
+    string? RightReady,
+    string? LeftIdle,
+    string? LeftReady,
+    string? Hit,
+    string? Use
+  );
+
+  // What each collectible held before the pass first touched it, so a run with another HideLarge starts from it.
+  private static readonly ConditionalWeakTable<
+    CollectibleObject,
+    Original
+  > Originals = new();
+
+  // The client the last run drew for; null before one has run and after a world starts loading.
+  private static ICoreClientAPI? _client;
+
+  // The HideLarge the last run applied.
+  private static bool _applied;
+
   private static readonly AssetLocation DefaultPlayerShape = new(
     "game:shapes/entity/humanoid/seraph-faceless.json"
   );
 
+  /// <summary>Whether the next run gives every collectible whose drawn box is longer than a long item the hidden
+  /// held views of a masonry structure. Set by <see cref="SetHideLarge"/>.</summary>
+  internal static bool HideLarge { get; private set; }
+
+  /// <summary>Sets <see cref="HideLarge"/> and, on a client whose views are already filled, runs the pass again so
+  /// the held views follow at once. Main thread.</summary>
+  /// <param name="hide">Whether large collectibles are hidden in the hand.</param>
+  internal static void SetHideLarge(bool hide) {
+    HideLarge = hide;
+    if (_client != null && _applied != hide)
+      Run(_client);
+  }
+
+  /// <summary>Forgets the client and the setting a world left behind; a world starting to load runs it through
+  /// ExWorldState.</summary>
+  internal static void ResetForWorld() {
+    _client = null;
+    _applied = false;
+    HideLarge = false;
+  }
+
   /// <summary>Replaces each default transform and fills each absent held clip, leaving authored ones, other domains and
   /// collectibles that cannot be computed as they are, with a warning or error naming the code. On the client it also
-  /// warns once per animation the player's entity type does not map to a clip of its shape.</summary>
+  /// warns once per animation the player's entity type does not map to a clip of its shape. Each run starts from what
+  /// the collectibles held before the first, and with <see cref="HideLarge"/> set gives every one whose views are drawn
+  /// from a box longer than a long item (a block: a multi-cell one) the hidden held views of a masonry structure.</summary>
   /// <param name="api">The api of either side, after the object loader.</param>
   internal static void Run(ICoreAPI api) {
     HashSet<string> domains =
@@ -46,6 +97,9 @@ internal static class ItemViewsPass {
     ];
     if (domains.Count == 0)
       return;
+    bool hide = HideLarge;
+    _applied = hide;
+    _client = api as ICoreClientAPI;
     foreach (
       CollectibleObject collectible in api
         .World.Blocks.Cast<CollectibleObject>()
@@ -58,6 +112,7 @@ internal static class ItemViewsPass {
         || CollectibleViews.OptedOut(collectible)
       )
         continue;
+      Restore(collectible);
       ItemViewSet? views;
       try {
         CollectibleViews.GripsOf(collectible);
@@ -83,10 +138,60 @@ internal static class ItemViewsPass {
         WarnUnloadedShape(api, collectible);
         continue;
       }
+      if (hide && IsLarge(collectible, views))
+        views = ItemViews.Hide(views);
       Apply(collectible, views);
     }
     if (api.Side == EnumAppSide.Client)
       WarnMissingClips(api, domains);
+  }
+
+  private static void Restore(CollectibleObject c) {
+    if (!Originals.TryGetValue(c, out Original? o)) {
+      Originals.Add(
+        c,
+        new Original(
+          c.GuiTransform,
+          c.TpHandTransform,
+          c.FpHandTransform,
+          c.TpOffHandTransform,
+          c.GroundTransform,
+          c.HeldRightTpIdleAnimation,
+          c.HeldRightReadyAnimation,
+          c.HeldLeftTpIdleAnimation,
+          c.HeldLeftReadyAnimation,
+          c.HeldTpHitAnimation,
+          c.HeldTpUseAnimation
+        )
+      );
+      return;
+    }
+    c.GuiTransform = o.Gui;
+    c.TpHandTransform = o.TpHand;
+    c.FpHandTransform = o.FpHand;
+    c.TpOffHandTransform = o.TpOffHand;
+    c.GroundTransform = o.Ground;
+    c.HeldRightTpIdleAnimation = o.RightIdle;
+    c.HeldRightReadyAnimation = o.RightReady;
+    c.HeldLeftTpIdleAnimation = o.LeftIdle;
+    c.HeldLeftReadyAnimation = o.LeftReady;
+    c.HeldTpHitAnimation = o.Hit;
+    c.HeldTpUseAnimation = o.Use;
+  }
+
+  private static bool IsLarge(CollectibleObject c, ItemViewSet views) {
+    if (views.BoxFrom == null || views.BoxTo == null)
+      return false;
+    if (c is Block)
+      return views.Kind == ItemViewKind.Multicell;
+    double longest = Math.Max(
+      Math.Abs(views.BoxTo.X - views.BoxFrom.X),
+      Math.Max(
+        Math.Abs(views.BoxTo.Y - views.BoxFrom.Y),
+        Math.Abs(views.BoxTo.Z - views.BoxFrom.Z)
+      )
+    );
+    return longest > ViewReferences.LongMinimum + ViewReferences.LongTolerance;
   }
 
   private static void WarnMissingClips(ICoreAPI api, HashSet<string> domains) {
