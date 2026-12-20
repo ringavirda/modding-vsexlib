@@ -867,99 +867,118 @@ public sealed partial class SetupScene : IDisposable
         _refusalMark = Refused().Count();
       foreach (var (code, count) in step.Draws)
         Draw(step.Path, code, count);
-      switch (step.Kind)
+      try
       {
-        case "place":
-          PlaceStep(step);
-          break;
-        case "complete":
-          Complete(
-            PositionOf((string)step.Body["of"]!),
-            step.Path,
-            step.Body["to"],
-            step.Body["materials"]
-          );
-          break;
-        case "fill":
-          FillStep(step);
-          break;
-        case "dig":
-          DigStep(step);
-          break;
-        case "run":
-          RunStep(step);
-          break;
-        case "insert":
-          InsertStep(step);
-          break;
-        case "set":
-          SetStep(step);
-          break;
-        case "call":
-          CallStep(step);
-          break;
-        case "power":
-          PowerStep(step);
-          break;
-        case "break":
-          BreakStep(step);
-          break;
-        case "interact":
-          InteractStep(step);
-          break;
-        case "use":
-          UseStep(step);
-          break;
-        case "window":
-          WindowStep(step);
-          break;
-        case "ignite":
-          IgniteStep(step);
-          break;
-        case "craft":
-          CraftStep(step);
-          break;
-        case "expect":
-          ExpectStep(step);
-          break;
-        case "wait":
-          WaitStep(step);
-          break;
-        case "advance":
-          AdvanceStep(step);
-          break;
-        case "fillInventory":
-          FillInventoryStep(step);
-          break;
-        case "select":
-          SelectStep(step);
-          break;
-        case "stand":
-          StandStep(step);
-          break;
-        case "repeat":
-          RepeatStep(step);
-          break;
-        case "assemble":
-          AssembleStep(step);
-          break;
-        case "takeoff":
-          TakeOffStep(step);
-          break;
-        case "cap":
-          CapStep(step);
-          break;
-        case "fit":
-          FitStep(step);
-          break;
-        case "pickup":
-          PickUpStep(step);
-          break;
+        Dispatch(step);
+      }
+      // The harness's own failures name their step already.
+      catch (Exception e)
+        when (e.TargetSite?.DeclaringType?.Assembly
+          != typeof(SetupScene).Assembly
+        )
+      {
+        throw new InvalidOperationException(
+          $"{_file.Name}: {step.Path}: {e.GetType().Name}: {e.Message}",
+          e
+        );
       }
       foreach (var (code, count) in step.Gives)
         _pack?.Give(code, count);
       GiveSpawns();
       Observer?.Invoke(this);
+    }
+  }
+
+  private void Dispatch(SetupStep step)
+  {
+    switch (step.Kind)
+    {
+      case "place":
+        PlaceStep(step);
+        break;
+      case "complete":
+        Complete(
+          PositionOf((string)step.Body["of"]!),
+          step.Path,
+          step.Body["to"],
+          step.Body["materials"]
+        );
+        break;
+      case "fill":
+        FillStep(step);
+        break;
+      case "dig":
+        DigStep(step);
+        break;
+      case "run":
+        RunStep(step);
+        break;
+      case "insert":
+        InsertStep(step);
+        break;
+      case "set":
+        SetStep(step);
+        break;
+      case "call":
+        CallStep(step);
+        break;
+      case "power":
+        PowerStep(step);
+        break;
+      case "break":
+        BreakStep(step);
+        break;
+      case "interact":
+        InteractStep(step);
+        break;
+      case "use":
+        UseStep(step);
+        break;
+      case "window":
+        WindowStep(step);
+        break;
+      case "ignite":
+        IgniteStep(step);
+        break;
+      case "craft":
+        CraftStep(step);
+        break;
+      case "expect":
+        ExpectStep(step);
+        break;
+      case "wait":
+        WaitStep(step);
+        break;
+      case "advance":
+        AdvanceStep(step);
+        break;
+      case "fillInventory":
+        FillInventoryStep(step);
+        break;
+      case "select":
+        SelectStep(step);
+        break;
+      case "stand":
+        StandStep(step);
+        break;
+      case "repeat":
+        RepeatStep(step);
+        break;
+      case "assemble":
+        AssembleStep(step);
+        break;
+      case "takeoff":
+        TakeOffStep(step);
+        break;
+      case "cap":
+        CapStep(step);
+        break;
+      case "fit":
+        FitStep(step);
+        break;
+      case "pickup":
+        PickUpStep(step);
+        break;
     }
   }
 
