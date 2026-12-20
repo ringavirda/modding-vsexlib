@@ -369,7 +369,10 @@ public class MpShaftSenseTests {
       Put(w, j, junction, "we");
       Put(w, p, producer, "w");
       Tick(w, p, 5);
-      Assert.Equal([-1, 1, 1], new[] { Seen(w, least), Seen(w, j), Seen(w, p) });
+      Assert.Equal(
+        [-1, 1, 1],
+        new[] { Seen(w, least), Seen(w, j), Seen(w, p) }
+      );
 
       w.RemoveNode(least);
       Tick(w, p, 5);
@@ -476,7 +479,9 @@ public class MpShaftSenseTests {
       Tick(w, A, 3);
 
       var store = Run(w, A).Store;
-      Assert.True(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A)))));
+      Assert.True(
+        store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A))))
+      );
       Assert.Equal(0f, Speed(w, A));
       Assert.Equal(0f, Speed(w, d));
       Assert.True(producer.MinSpeed >= 0f);
@@ -485,7 +490,9 @@ public class MpShaftSenseTests {
       Tick(w, A, 3);
 
       store = Run(w, A).Store;
-      Assert.False(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A)))));
+      Assert.False(
+        store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A))))
+      );
       Assert.True(Speed(w, A) > 0f);
       Assert.Equal(-1, Seen(w, d));
     }
@@ -511,7 +518,9 @@ public class MpShaftSenseTests {
       Tick(w, d, 5);
 
       var store = Run(w, d).Store;
-      Assert.True(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(d)))));
+      Assert.True(
+        store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(d))))
+      );
       Assert.Equal(0f, Speed(w, d));
       Assert.Equal(0f, Speed(w, A));
       Assert.True(producer.MinSpeed >= 0f);
@@ -609,5 +618,4 @@ public class MpShaftSenseTests {
       Assert.True(producer.MinSpeed >= 0f);
     }
   }
-
 }

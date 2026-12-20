@@ -67,7 +67,8 @@ internal static class MpShaftJoints {
             float keyRating = RatingAt(world, key.Pos, keyFace);
             float nearRating = RatingAt(world, beside, nearFace);
             int sign =
-              SenseAcross(world, key, keyFace) * SenseAcross(world, near, nearFace);
+              SenseAcross(world, key, keyFace)
+              * SenseAcross(world, near, nearFace);
             joints.Add(
               new MpShaftJoint(
                 pair.Item1,

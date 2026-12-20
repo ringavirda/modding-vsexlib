@@ -274,7 +274,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     [
       .. Enumerable.Range(0, Store.GroupCount).Select(Store.Jammed),
     ];
-    foreach (var key in _jamTold.Keys.Where(k => !Store.Nodes.ContainsKey(k)).ToList())
+    foreach (
+      var key in _jamTold.Keys.Where(k => !Store.Nodes.ContainsKey(k)).ToList()
+    )
       _jamTold.Remove(key);
     foreach (var (key, node) in Store.Nodes) {
       bool now = jammed[Store.GroupOf(node)];
@@ -472,7 +474,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         continue;
       (float apart, float apartGap) = (0f, left);
       (float crossed, float crossedGap) = (1f, carried);
-      float share = apart + (crossed - apart) * apartGap / (apartGap - crossedGap);
+      float share =
+        apart + (crossed - apart) * apartGap / (apartGap - crossedGap);
       for (int pass = 0; pass < MeetPasses; pass++) {
         float met = GapAt(share);
         if (MathF.Abs(met) <= MeetTolerance * MathF.Abs(gap))
