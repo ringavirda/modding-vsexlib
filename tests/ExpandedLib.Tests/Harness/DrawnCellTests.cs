@@ -145,6 +145,36 @@ public class DrawnCellTests
     Assert.Contains("stone", cell.TextureKeys);
   }
 
+  // Fails when an "all" of the block's own textures stands for no key, or for one only a second shape uses.
+  [Theory]
+  [InlineData("false", "cube", "all", null)]
+  [InlineData("second-shape:east", "cube", "all", null)]
+  [InlineData("second-shape:east", "oneface", "horizontals", null)]
+  [InlineData("second-shape:up", "oneface", "horizontals", "up")]
+  [InlineData("second-shape:plate", "cube", "all", "plate")]
+  [InlineData("second-shape:east", "oneface", "all", "east")]
+  public void A_group_key_declares_the_keys_the_game_spreads_it_over(
+    string mode,
+    string shape,
+    string declared,
+    string? white
+  )
+  {
+    using var world = DrawWorld();
+    ProbeEntity entity = Place(world, mode, shape);
+    entity.Block.Textures = Declaring(declared);
+
+    if (white == null)
+    {
+      Assert.Null(Draw(world).Threw);
+      return;
+    }
+    Assert.Contains(
+      $"draws texture key '{white}'",
+      Assert.Throws<InvalidOperationException>(() => Draw(world)).Message
+    );
+  }
+
   private static Dictionary<string, CompositeTexture> Declaring(string key) =>
     new()
     {

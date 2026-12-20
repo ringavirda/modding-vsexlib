@@ -325,6 +325,43 @@ public static class StructureFillers {
     return refusing;
   }
 
+  /// <summary>The first of <paramref name="cells"/> whose collision boxes, as its filler stands once
+  /// <paramref name="principal"/> is placed at <paramref name="principalPos"/>, an interactable entity
+  /// intersects: the rule vanilla's <c>Block.CanPlaceBlock</c> refuses its own cell by with
+  /// <c>entityintersecting</c>. A dropped item does not count.</summary>
+  /// <param name="world">The world whose entities are read.</param>
+  /// <param name="principal">The block being placed; its <c>fillerOffsets</c> rows give the boxes.</param>
+  /// <param name="principalPos">Where the principal goes.</param>
+  /// <param name="cells">The footprint cells the placement fills.</param>
+  /// <returns>Null when no cell holds such an entity or the filler block is not registered.</returns>
+  internal static BlockPos? EntityInTheWay(
+    IWorldAccessor world,
+    Block principal,
+    BlockPos principalPos,
+    IEnumerable<FillerCell> cells
+  ) {
+    Block? filler = ResolveFiller(world);
+    if (filler == null)
+      return null;
+    foreach (FillerCell cell in cells) {
+      Cuboidf[]? boxes =
+        ControlBoxes.PlacingCollision(principal, principalPos, cell.Pos)
+        ?? (
+          cell.CollisionBoxes is { Length: > 0 } own
+            ? own
+            : filler.CollisionBoxes
+        );
+      if (
+        boxes is { Length: > 0 }
+        && world
+          .GetIntersectingEntities(cell.Pos, boxes, e => e.IsInteractable)
+          .Length > 0
+      )
+        return cell.Pos;
+    }
+    return null;
+  }
+
   /// <summary>Places filler blocks at every cell and links each to the principal. Server-side only.</summary>
   public static void PlaceFillers(
     IWorldAccessor world,

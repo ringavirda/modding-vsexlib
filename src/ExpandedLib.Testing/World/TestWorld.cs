@@ -109,6 +109,10 @@ public sealed partial class TestWorld : IDisposable {
   /// under a temp directory.</summary>
   public ModConfigFiles ConfigFiles { get; } = new();
 
+  /// <summary>Does what a structure's anchor wants beside its construction stages before it counts as built, such
+  /// as the bands of a furnace hearth; null when a structure wants nothing more.</summary>
+  internal Action<BlockEntityMultiblockStructure>? FinishStructure { get; set; }
+
   private readonly Dictionary<long, TickListener> _tickListeners = new();
 
   // Sim-time (ms) accrued toward each listener's next fire; ignored by FireBlockEntityTicks.

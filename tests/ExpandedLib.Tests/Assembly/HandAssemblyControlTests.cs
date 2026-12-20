@@ -518,6 +518,28 @@ public class HandAssemblyControlTests {
     Assert.Empty(driver.Channel.Sent);
   }
 
+  // Fails when an aim that slips to a joint facing the other way starts at the first placement instead of the
+  // shown one turned with the anchor.
+  [Fact]
+  public void A_slipped_aim_keeps_the_shown_placement_turned_with_the_anchor() {
+    var scene = Scene.Standing(["nw", "sw", "ne", "se"]);
+    BlockPos west = Cell.AddCopy(BlockFacing.WEST);
+    BlockPos farEast = East.AddCopy(BlockFacing.EAST);
+    scene.Pipe(west, "we");
+    scene.Pipe(farEast, "we");
+    scene.Bolts(10);
+    BlockSelection onWest = Scene.Select(west, BlockFacing.EAST);
+    BlockSelection onFarEast = Scene.Select(farEast, BlockFacing.WEST);
+    var control = new HandAssemblyControl(new SentPackets(), (_, _) => { });
+    control.Refresh(scene.World.World, scene.Player.Player, onWest);
+    Assert.Equal("pipe-nw", control.Shown!.Block.Code.Path);
+
+    control.Refresh(scene.World.World, scene.Player.Player, onFarEast);
+
+    Assert.Equal("pipe-se", control.Shown!.Block.Code.Path);
+    Assert.Equal(1, control.Index);
+  }
+
   // Fails when a held refused press shows its refusal again on each repeat.
   [Fact]
   public void A_held_refused_press_shows_its_refusal_once() {

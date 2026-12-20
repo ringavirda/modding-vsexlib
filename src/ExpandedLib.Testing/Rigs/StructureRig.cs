@@ -245,13 +245,15 @@ public sealed class StructureRig {
   }
 
   /// <summary>
-  /// Sets every part <see cref="UnfinishedParts"/> names to its last stage, no player paying.
+  /// Sets every part <see cref="UnfinishedParts"/> names to its last stage, no player paying, then runs
+  /// <see cref="TestWorld.FinishStructure"/> over the anchor.
   /// </summary>
   /// <returns>This rig.</returns>
   internal StructureRig FinishParts() {
     foreach ((_, ExRightClickConstructable part) in UnfinishedParts().ToList())
       part.Construction.CurrentCompletedStage =
         part.Construction.Stages.Length - 1;
+    _world.FinishStructure?.Invoke(_anchor);
     return this;
   }
 

@@ -831,7 +831,7 @@ public class FillerControlBoxesTests {
     be.ToTreeAttributes(tree);
 
     Assert.Equal(
-      ["allowAttach", "cboxes", "cx", "cy", "cz"],
+      ["allowAttach", "cboxes", "cx", "cy", "cz", "ox", "oy", "oz"],
       tree.Keys.Where(k => !k.StartsWith("pos") && k != "blockCode")
         .OrderBy(k => k)
     );

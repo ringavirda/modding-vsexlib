@@ -70,8 +70,9 @@ internal sealed class DrawTextures : ITexPositionSource
 /// <summary>A collectible's texture source in the draw layer: answers like the <see cref="DrawTextures"/> it
 /// wraps, and records a key the collectible does not declare, which the game draws as a white face and logs as a
 /// missing mapping. A collectible declares the keys of its own textures, of the textures of its own shape (the game
-/// adds those to the collectible when it loads) and <c>all</c>; one declaring no textures at all is not checked, as a
-/// fixture that never loaded them.</summary>
+/// adds those to the collectible when it loads) and <c>all</c>; an <c>all</c> among its own textures stands for every
+/// key of an item, and of a block for every key its own shape's faces use. One declaring no textures at all is not
+/// checked, as a fixture that never loaded them.</summary>
 internal sealed class DeclaredTextures(
   DrawTextures inner,
   AssetLocation owner,
@@ -318,9 +319,42 @@ internal sealed class DrawTesselator : ITesselatorAPI
       key =>
         key == "all"
         || own.ContainsKey(key)
-        || shapes.Any(s => ShapeDeclares(s, key)),
+        || shapes.Any(s => ShapeDeclares(s, key))
+        || FaceGroups.Any(g =>
+          own.ContainsKey(g.Group) && g.Faces.Contains(key)
+        )
+        || (own.ContainsKey("all") && AllStandsFor(collectible, key)),
       Undeclared
     );
+  }
+
+  /// <summary>The texture keys the game spreads over a block's faces when it loads, and the faces.</summary>
+  private static readonly (string Group, string[] Faces)[] FaceGroups =
+  [
+    ("sides", ["north", "east", "south", "west", "up", "down"]),
+    ("horizontals", ["north", "east", "south", "west"]),
+    ("verticals", ["up", "down"]),
+    ("westeast", ["west", "east"]),
+    ("northsouth", ["north", "south"]),
+  ];
+
+  private bool AllStandsFor(CollectibleObject collectible, string key) =>
+    collectible is not Block block
+    || (block.Shape?.Base is { } shape && ShapeUses(shape, key));
+
+  private bool ShapeUses(AssetLocation shape, string key)
+  {
+    static bool Uses(ShapeElement element, string key) =>
+      element.FacesResolved?.Any(face => face?.Texture == key) == true
+      || element.Children?.Any(child => Uses(child, key)) == true;
+    try
+    {
+      return _shapeOf(shape)?.Elements?.Any(e => Uses(e, key)) == true;
+    }
+    catch (FileNotFoundException)
+    {
+      return false;
+    }
   }
 
   private bool ShapeDeclares(AssetLocation shape, string key)

@@ -110,6 +110,32 @@ public class StructureRigTests {
 
   #endregion
 
+  #region Finishing
+
+  // Fails when FinishParts leaves TestWorld.FinishStructure unrun.
+  [Fact]
+  public void A_part_with_a_reason_is_finished_by_the_worlds_finisher() {
+    var world = new TestWorld();
+    var at = new BlockPos(0, 10, 0);
+    var machine = new TestMegablock { ReasonAt = at, Reason = "bare" };
+    world.Place(
+      at,
+      TestBlocks.Configure(new Block(), "exlib:testmega-n", 1),
+      machine
+    );
+    world.Attach(machine);
+    var rig = StructureRig.Around(world, machine, Def());
+    rig.Raise().FinishParts();
+    Assert.Equal(1, rig.Missing);
+
+    world.FinishStructure = anchor => ((TestMegablock)anchor).Reason = null;
+    rig.FinishParts();
+
+    Assert.Equal(0, rig.Missing);
+  }
+
+  #endregion
+
   #region Fixture
 
   // A principal, a ring of solid cells, and a shaft cell satisfied by air.

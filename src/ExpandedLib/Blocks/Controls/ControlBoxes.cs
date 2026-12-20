@@ -887,6 +887,41 @@ public static class ControlBoxes {
       (row, angle, table.KeepEmpty)
     );
 
+  /// <summary>The collision boxes a filler at <paramref name="cell"/> stands with once <paramref name="principal"/>
+  /// is placed at <paramref name="principalPos"/>: its <c>fillerOffsets</c> row turned and every control shown,
+  /// at stage 0 when the block declares <see cref="ExRightClickConstructable"/>, else as it stands built.</summary>
+  /// <returns>Null when <paramref name="principal"/> is no <see cref="IFillerHost"/> or has no row with box keys
+  /// at the cell; empty when the row stands no collision then.</returns>
+  internal static Cuboidf[]? PlacingCollision(
+    Block principal,
+    BlockPos principalPos,
+    BlockPos cell
+  ) {
+    if (principal is not IFillerHost host)
+      return null;
+    int angle = ((host.StructureAngle % 360) + 360) % 360;
+    Vec3i north = ExOrientation.RotateOffset(
+      cell.X - principalPos.X,
+      cell.Y - principalPos.Y,
+      cell.Z - principalPos.Z,
+      (360 - angle) % 360
+    );
+    (int, int, int) key = (north.X, north.Y, north.Z);
+    RowTable table = TableOf(principal, host);
+    if (!table.North.TryGetValue(key, out CellBoxes? row))
+      return null;
+    bool constructed =
+      principal.BlockEntityBehaviors?.Any(b =>
+        b.Name == "ExRightClickConstructable"
+      ) ?? false;
+    CellBoxes turned = PlacedOf(table, key, row, angle).Boxes;
+    return Compose(
+      turned.At(constructed ? 0 : turned.LastChange),
+      _ => ControlState.Shown,
+      table.KeepEmpty
+    ).Collision;
+  }
+
   /// <summary>
   /// The collision boxes that stand in each cell of <paramref name="principal"/> at <paramref name="to"/> and
   /// did not at <paramref name="from"/>: its own cell and every filler cell of its <c>fillerOffsets</c>.
