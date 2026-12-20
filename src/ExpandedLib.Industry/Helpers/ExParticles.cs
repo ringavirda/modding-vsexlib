@@ -152,6 +152,56 @@ public static class ExParticles {
     world.SpawnParticles(particles);
   }
 
+  /// <summary>Spawns a quad cloud with its evolutions and shader flags, optionally passing through terrain and
+  /// propelled by its own velocity. Nothing while replaying.</summary>
+  /// <param name="vertexFlags">The particle vertex flags; the glow lives in the low bits (0 is unlit, 128 the brightest).</param>
+  /// <param name="terrainCollision">False when the quads pass through blocks.</param>
+  /// <param name="selfPropelled">True when each quad keeps moving at its own velocity instead of the wind's.</param>
+  public static void Quads(
+    IWorldAccessor world,
+    int color,
+    Vec3d minPos,
+    Vec3d maxPos,
+    Vec3f minVelocity,
+    Vec3f maxVelocity,
+    float minQuantity,
+    float maxQuantity,
+    float lifeLength,
+    float gravityEffect,
+    float minSize,
+    float maxSize,
+    EvolvingNatFloat opacityEvolve,
+    EvolvingNatFloat sizeEvolve,
+    byte vertexFlags = 0,
+    bool terrainCollision = true,
+    bool selfPropelled = false
+  ) {
+    if (FastForward.Replaying)
+      return;
+    world.SpawnParticles(
+      new SimpleParticleProperties(
+        minQuantity,
+        maxQuantity,
+        color,
+        minPos,
+        maxPos,
+        minVelocity,
+        maxVelocity,
+        lifeLength,
+        gravityEffect,
+        minSize,
+        maxSize,
+        EnumParticleModel.Quad
+      ) {
+        WithTerrainCollision = terrainCollision,
+        SelfPropelled = selfPropelled,
+        VertexFlags = vertexFlags,
+        OpacityEvolve = opacityEvolve,
+        SizeEvolve = sizeEvolve,
+      }
+    );
+  }
+
   /// <summary>Bright orange metal sparks thrown up from a world point where a pour lands, after the
   /// game's <c>bigMetalSparks</c>: hotter metal throws them faster and glows brighter.</summary>
   /// <param name="world">The world the particles spawn in.</param>
