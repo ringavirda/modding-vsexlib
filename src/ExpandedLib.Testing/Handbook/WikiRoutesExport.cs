@@ -17,7 +17,8 @@ namespace ExpandedLib.Testing;
 /// The wiki's <c>routes.json</c>: a step for each edge <see cref="Bill.Edges"/> reads that makes or takes a code of
 /// one domain, the ways <see cref="Bill.Routes"/> ranks behind another included.
 /// </summary>
-public static class WikiRoutesExport {
+public static class WikiRoutesExport
+{
   private const string AnvilBlock = "game:anvil-*";
 
   /// <summary>True when <c>EXLIB_EXPORT_WIKI_ROUTES=1</c>.</summary>
@@ -42,7 +43,8 @@ public static class WikiRoutesExport {
     System.Func<string, bool>? skip = null,
     System.Func<BillEdge, int?>? heatOf = null,
     System.Func<string, string?>? nameOf = null
-  ) {
+  )
+  {
     skip ??= _ => false;
     string prefix = domain + ":";
     bool Own(string code) =>
@@ -59,19 +61,22 @@ public static class WikiRoutesExport {
     var seen = new HashSet<string>(StringComparer.Ordinal);
     var forged = new HashSet<string>(StringComparer.Ordinal);
     var queue = new Queue<BillEdge>(
-      all.Where(e => {
+      all.Where(e =>
+      {
         string made = Plain(e.Output);
         return !skip(made)
           && !(e.Department == BillDepartment.Stores && worked.Contains(made))
           && (Own(made) || e.Inputs.Any(i => Own(Plain(i.Code))));
       })
     );
-    while (queue.Count > 0) {
+    while (queue.Count > 0)
+    {
       JObject? step = Step(world, queue.Dequeue(), Plain, heatOf);
       if (step == null || !seen.Add(Key(step)))
         continue;
       steps.Add(step);
-      foreach (JToken take in (JArray)step["takes"]!) {
+      foreach (JToken take in (JArray)step["takes"]!)
+      {
         string taken = (string)take["code"]!;
         if (
           taken.StartsWith("game:", StringComparison.Ordinal)
@@ -95,7 +100,8 @@ public static class WikiRoutesExport {
       )
         if (nameOf(code) is { } name)
           names[code] = name;
-    return new JObject {
+    return new JObject
+    {
       ["domain"] = domain,
       ["steps"] = new JArray(steps),
       ["names"] = names,
@@ -107,19 +113,16 @@ public static class WikiRoutesExport {
   /// <param name="modId">The mod id.</param>
   /// <param name="file">A file name such as <c>routes.json</c>.</param>
   public static string PathOf(string modId, string file) =>
-    System.IO.Path.Combine(
-      RepoPaths.Docs(modId),
-      "wiki",
-      "_generated",
-      file
-    );
+    System.IO.Path.Combine(RepoPaths.Docs(modId), "wiki", "_generated", file);
 
   /// <summary>Writes <paramref name="built"/> to <paramref name="path"/> when <see cref="ExportRequested"/>,
   /// else compares it with the file.</summary>
   /// <returns>Null when the file was written or matches; otherwise the problem.</returns>
-  public static string? Check(string path, JObject built) {
+  public static string? Check(string path, JObject built)
+  {
     string text = Render(built);
-    if (ExportRequested) {
+    if (ExportRequested)
+    {
       Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
       File.WriteAllText(path, text);
       return null;
@@ -140,11 +143,10 @@ public static class WikiRoutesExport {
       .Concat(
         ((JArray?)step["byproducts"] ?? []).Select(b => (string)b["code"]!)
       )
+      .Concat(step["station"] is { } s ? [(string)s!] : Array.Empty<string>())
       .Concat(
-        step["station"] is { } s ? [(string)s!] : Array.Empty<string>()
-      )
-      .Concat(
-        ((JArray?)step["work"] ?? []).Select(w => (string?)w["tool"]!)
+        ((JArray?)step["work"] ?? [])
+          .Select(w => (string?)w["tool"]!)
           .Where(t => t != null)
           .Select(t => t!)
       );
@@ -163,14 +165,16 @@ public static class WikiRoutesExport {
       step["work"]?.ToString(Formatting.None) ?? ""
     );
 
-  private static IEnumerable<JObject> Ided(List<JObject> steps) {
+  private static IEnumerable<JObject> Ided(List<JObject> steps)
+  {
     var used = new Dictionary<string, int>(StringComparer.Ordinal);
     foreach (
       JObject step in steps.OrderBy(
         s => (string)s["makes"]!["code"]!,
         StringComparer.Ordinal
       )
-    ) {
+    )
+    {
       string baseId = Slug((string)step["makes"]!["code"]!);
       if ((string?)step["station"] is { } station)
         baseId += "@" + Slug(station);
@@ -191,14 +195,19 @@ public static class WikiRoutesExport {
     BillEdge edge,
     System.Func<string, string> plain,
     System.Func<BillEdge, int?>? heatOf
-  ) {
+  )
+  {
     string liquid =
-      edge.Grid != null ? CraftBills.Liquid(edge.Grid)?.Content.ToString() ?? "" : "";
+      edge.Grid != null
+        ? CraftBills.Liquid(edge.Grid)?.Content.ToString() ?? ""
+        : "";
     var takes = new JArray();
-    foreach (BillInput input in edge.Inputs) {
+    foreach (BillInput input in edge.Inputs)
+    {
       if (input.Quantity <= 0)
         continue;
-      var take = new JObject {
+      var take = new JObject
+      {
         ["code"] = plain(input.Code),
         ["count"] = Number(input.Quantity),
       };
@@ -213,8 +222,10 @@ public static class WikiRoutesExport {
     if (takes.Count == 0)
       return null;
 
-    var step = new JObject {
-      ["makes"] = new JObject {
+    var step = new JObject
+    {
+      ["makes"] = new JObject
+      {
         ["code"] = plain(edge.Output),
         ["count"] = Math.Max(1, edge.Yield),
       },
@@ -223,7 +234,8 @@ public static class WikiRoutesExport {
     if (edge.Byproducts.Count > 0)
       step["byproducts"] = new JArray(
         edge.Byproducts.Where(b => b.Quantity > 0)
-          .Select(b => new JObject {
+          .Select(b => new JObject
+          {
             ["code"] = plain(b.Code),
             ["count"] = Number(b.Quantity),
           })
@@ -233,7 +245,8 @@ public static class WikiRoutesExport {
     step["mode"] = Machine(edge.Department) ? "machine" : "hand";
 
     var work = new JArray();
-    foreach (CraftStep s in edge.Sequence?.Steps ?? []) {
+    foreach (CraftStep s in edge.Sequence?.Steps ?? [])
+    {
       var w = new JObject();
       if (!string.IsNullOrEmpty(s.Tool))
         w["tool"] = s.Tool;
@@ -253,7 +266,11 @@ public static class WikiRoutesExport {
     return step;
   }
 
-  private static string? StationOf(string station, System.Func<string, string> plain) {
+  private static string? StationOf(
+    string station,
+    System.Func<string, string> plain
+  )
+  {
     string block = BillSources.BlockOf(station);
     if (block == GridBillSource.AnvilStation)
       return AnvilBlock;
@@ -270,7 +287,9 @@ public static class WikiRoutesExport {
         or BillDepartment.BlastFurnace;
 
   private static JToken Number(double value) =>
-    value == Math.Floor(value) ? new JValue((long)value) : new JValue(Math.Round(value, 3));
+    value == Math.Floor(value)
+      ? new JValue((long)value)
+      : new JValue(Math.Round(value, 3));
 
   private static string Faced(IWorldAccessor world, string code) =>
     !code.Contains('*')
