@@ -49,7 +49,8 @@ public static class WikiRoutesExport
     string prefix = domain + ":";
     bool Own(string code) =>
       code.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-    string Plain(string code) => Faced(world, code);
+    string Plain(string code) => Held(world, code);
+    string Placed(string code) => Faced(world, code);
 
     BillEdge[] all = [.. Bill.Edges(world)];
     HashSet<string> worked =
@@ -71,7 +72,7 @@ public static class WikiRoutesExport
     );
     while (queue.Count > 0)
     {
-      JObject? step = Step(world, queue.Dequeue(), Plain, heatOf);
+      JObject? step = Step(world, queue.Dequeue(), Plain, Placed, heatOf);
       if (step == null || !seen.Add(Key(step)))
         continue;
       steps.Add(step);
@@ -194,6 +195,7 @@ public static class WikiRoutesExport
     IWorldAccessor world,
     BillEdge edge,
     System.Func<string, string> plain,
+    System.Func<string, string> placed,
     System.Func<BillEdge, int?>? heatOf
   )
   {
@@ -240,7 +242,7 @@ public static class WikiRoutesExport
             ["count"] = Number(b.Quantity),
           })
       );
-    if (StationOf(edge.Station, plain) is { } station)
+    if (StationOf(edge.Station, placed) is { } station)
       step["station"] = station;
     step["mode"] = Machine(edge.Department) ? "machine" : "hand";
 
@@ -290,6 +292,28 @@ public static class WikiRoutesExport
     value == Math.Floor(value)
       ? new JValue((long)value)
       : new JValue(Math.Round(value, 3));
+
+  /// <summary>The code the player holds for <paramref name="code"/>. A block turned to a compass side is its north
+  /// variant; any other block is what it drops when broken, or itself when it drops nothing; any other code is
+  /// returned as it is.</summary>
+  /// <param name="world">A world with its blocks loaded.</param>
+  /// <param name="code">A full code, or a pattern, which is returned as it is.</param>
+  public static string Held(IWorldAccessor world, string code)
+  {
+    if (
+      code.Contains('*')
+      || code.Contains('{')
+      || world.GetBlock(new AssetLocation(code)) is not { Id: not 0 } block
+    )
+      return code;
+    string? turn = block.Variant?["side"] ?? block.Variant?["orientation"];
+    if (turn is "n" or "e" or "s" or "w")
+      return Faced(world, code);
+    return block
+        .Drops?.FirstOrDefault(d => d.ResolvedItemstack != null)
+        ?.ResolvedItemstack?.Collectible?.Code?.ToString()
+      ?? code;
+  }
 
   private static string Faced(IWorldAccessor world, string code) =>
     !code.Contains('*')
