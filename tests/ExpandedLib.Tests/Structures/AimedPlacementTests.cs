@@ -194,5 +194,35 @@ public class AimedPlacementTests
     renderer!.Dispose();
     Assert.All(_uploaded, mesh => Assert.True(mesh.Disposed));
   }
+
+  // Fails when an answer's mesh is drawn as its block's mesh, uploaded again on each frame, or kept past the
+  // client's teardown.
+  [Fact]
+  public void A_given_mesh_is_drawn_for_the_block_and_uploaded_once()
+  {
+    IRenderer? renderer = null;
+    Capi.Event.When(e =>
+        e.RegisterRenderer(
+          Arg.Any<IRenderer>(),
+          Arg.Any<EnumRenderStage>(),
+          Arg.Any<string>()
+        )
+      )
+      .Do(ci => renderer = ci.Arg<IRenderer>());
+    var sent = new List<MeshData>();
+    Capi.Render.When(r => r.UploadMultiTextureMesh(Arg.Any<MeshData>()))
+      .Do(ci => sent.Add(ci.Arg<MeshData>()));
+    var part = new MeshData(4, 6);
+    Preview(_held);
+
+    _answer = new AimedPlacement(_left, Aimed, null, part);
+    _world.StepClientFrames(0.06f, 5);
+    _answer = new AimedPlacement(_left, Aimed, "taken", part);
+    _world.StepClientFrames(0.06f, 5);
+
+    Assert.Same(part, Assert.Single(sent));
+    renderer!.Dispose();
+    Assert.True(Assert.Single(_uploaded).Disposed);
+  }
 }
 #endif
