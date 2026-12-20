@@ -873,6 +873,104 @@ static ExpandedLib.Networks.NodeKey.Centre(Vintagestory.API.MathTools.BlockPos! 
 static ExpandedLib.Networks.NodeKey.LaneOffset(int lane) -> int
 static ExpandedLib.Networks.NodeKey.OnFace(Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! face, int lane = 0) -> ExpandedLib.Networks.NodeKey
 static ExpandedLib.Networks.NodeKey.Port(Vintagestory.API.MathTools.BlockPos! pos, int index) -> ExpandedLib.Networks.NodeKey
+ExpandedLib.Structures.LayoutAsset
+ExpandedLib.Structures.LayoutAsset.Cells.get -> System.Collections.Generic.IReadOnlyDictionary<(int X, int Y, int Z), ExpandedLib.Structures.LayoutAssetCell!>!
+ExpandedLib.Structures.LayoutAsset.Cells.init -> void
+ExpandedLib.Structures.LayoutAsset.Controls.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutControl!>!
+ExpandedLib.Structures.LayoutAsset.Controls.init -> void
+ExpandedLib.Structures.LayoutAsset.File.get -> string!
+ExpandedLib.Structures.LayoutAsset.File.init -> void
+ExpandedLib.Structures.LayoutAsset.LayoutAsset(string! File, System.Collections.Generic.IReadOnlyList<string!>! StageOrder, System.Collections.Generic.IReadOnlyDictionary<(int X, int Y, int Z), ExpandedLib.Structures.LayoutAssetCell!>! Cells, System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutControl!>! Controls, System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutStage!>! Stages) -> void
+ExpandedLib.Structures.LayoutAsset.StageOrder.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Structures.LayoutAsset.StageOrder.init -> void
+ExpandedLib.Structures.LayoutAsset.Stages.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutStage!>!
+ExpandedLib.Structures.LayoutAsset.Stages.init -> void
+ExpandedLib.Structures.LayoutAsset.ToCellBoxes() -> System.Collections.Generic.IReadOnlyDictionary<(int X, int Y, int Z), ExpandedLib.Blocks.CellBoxes!>!
+ExpandedLib.Structures.LayoutAsset.ToTracks() -> System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Blocks.ControlTrack!>!
+ExpandedLib.Structures.LayoutAssetCell
+ExpandedLib.Structures.LayoutAssetCell.Collision.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutBox!>?
+ExpandedLib.Structures.LayoutAssetCell.Collision.init -> void
+ExpandedLib.Structures.LayoutAssetCell.Controls.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutCellControl!>?
+ExpandedLib.Structures.LayoutAssetCell.Controls.init -> void
+ExpandedLib.Structures.LayoutAssetCell.Doors.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutDoor!>?
+ExpandedLib.Structures.LayoutAssetCell.Doors.init -> void
+ExpandedLib.Structures.LayoutAssetCell.Emptied.get -> bool
+ExpandedLib.Structures.LayoutAssetCell.Emptied.init -> void
+ExpandedLib.Structures.LayoutAssetCell.LayoutAssetCell(bool Pinned = false, bool Emptied = false, System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutBox!>? Collision = null, System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutBox!>? Selection = null, System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutBox!>? Particle = null, System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutCellControl!>? Controls = null, System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutDoor!>? Doors = null, System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutReach!>? Reach = null) -> void
+ExpandedLib.Structures.LayoutAssetCell.Particle.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutBox!>?
+ExpandedLib.Structures.LayoutAssetCell.Particle.init -> void
+ExpandedLib.Structures.LayoutAssetCell.Pinned.get -> bool
+ExpandedLib.Structures.LayoutAssetCell.Pinned.init -> void
+ExpandedLib.Structures.LayoutAssetCell.Reach.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutReach!>?
+ExpandedLib.Structures.LayoutAssetCell.Reach.init -> void
+ExpandedLib.Structures.LayoutAssetCell.Selection.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutBox!>?
+ExpandedLib.Structures.LayoutAssetCell.Selection.init -> void
+ExpandedLib.Structures.LayoutBox
+ExpandedLib.Structures.LayoutBox.Box.get -> Vintagestory.API.MathTools.Cuboidf!
+ExpandedLib.Structures.LayoutBox.Box.init -> void
+ExpandedLib.Structures.LayoutBox.LayoutBox(Vintagestory.API.MathTools.Cuboidf! Box, string? Stage = null, string? Until = null, bool Pinned = false) -> void
+ExpandedLib.Structures.LayoutBox.Pinned.get -> bool
+ExpandedLib.Structures.LayoutBox.Pinned.init -> void
+ExpandedLib.Structures.LayoutBox.Stage.get -> string?
+ExpandedLib.Structures.LayoutBox.Stage.init -> void
+ExpandedLib.Structures.LayoutBox.Until.get -> string?
+ExpandedLib.Structures.LayoutBox.Until.init -> void
+ExpandedLib.Structures.LayoutCellControl
+ExpandedLib.Structures.LayoutCellControl.Box.get -> ExpandedLib.Structures.LayoutBox!
+ExpandedLib.Structures.LayoutCellControl.Box.init -> void
+ExpandedLib.Structures.LayoutCellControl.Id.get -> string!
+ExpandedLib.Structures.LayoutCellControl.Id.init -> void
+ExpandedLib.Structures.LayoutCellControl.LayoutCellControl(string! Id, ExpandedLib.Structures.LayoutBox! Box) -> void
+ExpandedLib.Structures.LayoutContext
+ExpandedLib.Structures.LayoutContext.Elements.get -> System.Collections.Generic.IReadOnlySet<string!>!
+ExpandedLib.Structures.LayoutContext.Elements.init -> void
+ExpandedLib.Structures.LayoutContext.Footprint.get -> System.Collections.Generic.IReadOnlySet<(int X, int Y, int Z)>!
+ExpandedLib.Structures.LayoutContext.Footprint.init -> void
+ExpandedLib.Structures.LayoutContext.LayoutContext(System.Collections.Generic.IReadOnlySet<(int X, int Y, int Z)>! Footprint, System.Collections.Generic.IReadOnlyList<string!>! StageNames, System.Collections.Generic.IReadOnlySet<string!>! Elements) -> void
+ExpandedLib.Structures.LayoutContext.StageNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Structures.LayoutContext.StageNames.init -> void
+ExpandedLib.Structures.LayoutControl
+ExpandedLib.Structures.LayoutControl.Id.get -> string!
+ExpandedLib.Structures.LayoutControl.Id.init -> void
+ExpandedLib.Structures.LayoutControl.LayoutControl(string! Id, ExpandedLib.Blocks.ControlTrack? Track = null) -> void
+ExpandedLib.Structures.LayoutControl.Track.get -> ExpandedLib.Blocks.ControlTrack?
+ExpandedLib.Structures.LayoutControl.Track.init -> void
+ExpandedLib.Structures.LayoutDoor
+ExpandedLib.Structures.LayoutDoor.Control.get -> string!
+ExpandedLib.Structures.LayoutDoor.Control.init -> void
+ExpandedLib.Structures.LayoutDoor.LayoutDoor(string! Control, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>! Shut, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>! Open, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>! Opening, bool OpenCollides, string? Within = null, bool Pinned = false) -> void
+ExpandedLib.Structures.LayoutDoor.Open.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+ExpandedLib.Structures.LayoutDoor.Open.init -> void
+ExpandedLib.Structures.LayoutDoor.OpenCollides.get -> bool
+ExpandedLib.Structures.LayoutDoor.OpenCollides.init -> void
+ExpandedLib.Structures.LayoutDoor.Opening.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+ExpandedLib.Structures.LayoutDoor.Opening.init -> void
+ExpandedLib.Structures.LayoutDoor.Pinned.get -> bool
+ExpandedLib.Structures.LayoutDoor.Pinned.init -> void
+ExpandedLib.Structures.LayoutDoor.Shut.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+ExpandedLib.Structures.LayoutDoor.Shut.init -> void
+ExpandedLib.Structures.LayoutDoor.Within.get -> string?
+ExpandedLib.Structures.LayoutDoor.Within.init -> void
+ExpandedLib.Structures.LayoutException
+ExpandedLib.Structures.LayoutException.Field.get -> string!
+ExpandedLib.Structures.LayoutException.File.get -> string!
+ExpandedLib.Structures.LayoutException.LayoutException(string! file, string! field, string! problem) -> void
+ExpandedLib.Structures.LayoutLoader
+static ExpandedLib.Structures.LayoutLoader.Locate(string! reference) -> Vintagestory.API.Common.AssetLocation!
+static ExpandedLib.Structures.LayoutLoader.Of(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.Structures.LayoutContext! context) -> ExpandedLib.Structures.LayoutAsset?
+static ExpandedLib.Structures.LayoutLoader.Parse(string! json, string! file, ExpandedLib.Structures.LayoutContext! context) -> ExpandedLib.Structures.LayoutAsset!
+ExpandedLib.Structures.LayoutReach
+ExpandedLib.Structures.LayoutReach.Cell.get -> ExpandedLib.Structures.LayoutAssetCell!
+ExpandedLib.Structures.LayoutReach.Cell.init -> void
+ExpandedLib.Structures.LayoutReach.LayoutReach(Vintagestory.API.MathTools.Vec3i! Offset, ExpandedLib.Structures.LayoutAssetCell! Cell) -> void
+ExpandedLib.Structures.LayoutReach.Offset.get -> Vintagestory.API.MathTools.Vec3i!
+ExpandedLib.Structures.LayoutReach.Offset.init -> void
+ExpandedLib.Structures.LayoutStage
+ExpandedLib.Structures.LayoutStage.Elements.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Structures.LayoutStage.Elements.init -> void
+ExpandedLib.Structures.LayoutStage.LayoutStage(string! Name, System.Collections.Generic.IReadOnlyList<string!>! Elements) -> void
+ExpandedLib.Structures.LayoutStage.Name.get -> string!
+ExpandedLib.Structures.LayoutStage.Name.init -> void
 static ExpandedLib.Structures.StructureFootprint.WithBoxes(this System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.FillerCellSpec>! cells, System.Collections.Generic.IReadOnlyDictionary<(int X, int Y, int Z), ExpandedLib.Blocks.CellBoxes!>! table) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.FillerCellSpec>!
 static readonly ExpandedLib.Helpers.ExCoursePreview.DefaultChangeColor -> int
 static readonly ExpandedLib.Helpers.ExCoursePreview.DefaultRefuseColor -> int

@@ -59,6 +59,11 @@
       PackagePath="build/"
     />
     <None
+      Include="../../build/schemas/layout.1.json"
+      Pack="true"
+      PackagePath="build/schemas/"
+    />
+    <None
       Include="../../build/LegacyUsings.cs"
       Pack="true"
       PackagePath="build/"

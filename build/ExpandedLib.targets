@@ -252,6 +252,7 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <AdditionalFiles Include="$(ModAssetsRoot)\$(AssetDomain)\lang\en.json" />
+    <AdditionalFiles Include="$(ModAssetsRoot)\$(AssetDomain)\layouts\**\*.json" />
     <!-- Without this, ExLangKeyGenerator's build_property.AssetDomain read is always empty and
          EXLIB0003 never fires; no test project sets $(AssetDomain), so every EXLIB0003 test fakes
          AnalyzerConfigOptionsProvider and would stay green if this line moved or were deleted. The
