@@ -285,16 +285,24 @@ public sealed partial class TestWorld : IDisposable {
   }
 
   /// <summary>Clears the calls every live substitute of this world, and of the latest player per
-  /// uid, has recorded and the values NSubstitute made up for their unconfigured calls, keeping what
-  /// they are configured to return.</summary>
-  /// <remarks>NSubstitute keeps a made-up value per distinct argument list and searches them all on
-  /// every unconfigured call, so a long run slows with every call it has made. An unconfigured call
-  /// answers a fresh value after this, not the one it answered before.</remarks>
+  /// uid, has recorded, keeping what they are configured to return.</summary>
   internal void ForgetCalls() {
     foreach (
       object made in _substitutes.Concat(_playerMade.Values.SelectMany(m => m))
-    ) {
+    )
       made.ClearSubstitute(ClearOptions.ReceivedCalls);
+  }
+
+  /// <summary>Clears the values NSubstitute made up for the unconfigured calls of every live substitute of
+  /// this world, and of the latest player per uid, keeping what they are configured to return.</summary>
+  /// <remarks>NSubstitute keeps a made-up value per distinct argument list and searches them all on every
+  /// unconfigured call, so a long run slows with every call it has made. An unconfigured call answers a fresh
+  /// value after this, a fresh substitute where it answered one, so a caller that keeps a made-up substitute
+  /// across this call no longer sees it answered.</remarks>
+  internal void ForgetMadeUpValues() {
+    foreach (
+      object made in _substitutes.Concat(_playerMade.Values.SelectMany(m => m))
+    ) {
       ICallRouter router = SubstitutionContext.Current.GetCallRouterFor(made);
       var state = (ISubstituteState)
         BoundedCallCollection

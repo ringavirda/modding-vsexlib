@@ -701,6 +701,7 @@ public static class StructureBreaks
     finally
     {
       site.World.ForgetCalls();
+      site.World.ForgetMadeUpValues();
     }
   }
 

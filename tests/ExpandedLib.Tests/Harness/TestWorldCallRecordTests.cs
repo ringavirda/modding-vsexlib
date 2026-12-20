@@ -59,22 +59,21 @@ public class TestWorldCallRecordTests {
     Assert.Single(world.Accessor.ReceivedCalls());
   }
 
-  // Fails under "ForgetCalls keeps the auto values": the unconfigured call then answers the array it
-  // made before, and every later unconfigured call searches past it.
+  // Fails under "ForgetMadeUpValues keeps the auto values": the unconfigured call then answers the array
+  // it made before, and every later unconfigured call searches past it.
   [Fact]
-  public void Forgetting_calls_forgets_the_values_made_up_for_unconfigured_calls() {
+  public void Forgetting_made_up_values_answers_an_unconfigured_call_afresh() {
     using var world = new TestWorld();
     Cuboidf[] boxes = [new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)];
     Entity[] first = world.World.GetIntersectingEntities(Cell, boxes, null);
     Assert.Same(first, world.World.GetIntersectingEntities(Cell, boxes, null));
 
-    world.ForgetCalls();
+    world.ForgetMadeUpValues();
 
     Assert.NotSame(
       first,
       world.World.GetIntersectingEntities(Cell, boxes, null)
     );
-    Assert.Empty(world.World.ReceivedCalls().Skip(1));
   }
 
   // Fails under "Delete without its found guard": removing a dropped call then throws.
