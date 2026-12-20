@@ -55,4 +55,42 @@ public class PlumeSizeTests {
     Assert.Equal(10f, p.MinQuantity, 3);
     Assert.Equal(15f, p.MinQuantity + p.AddQuantity, 3);
   }
+
+  // Fails when Quads drops terrainCollision, selfPropelled or the shader flags it is given.
+  [Fact]
+  public void Quads_CarriesItsFlagsAndEvolutions() {
+    SimpleParticleProperties p = Spawned(w =>
+      ExParticles.Quads(
+        w,
+        ExParticles.Smoke,
+        new Vec3d(),
+        new Vec3d(),
+        new Vec3f(),
+        new Vec3f(),
+        2,
+        3,
+        2f,
+        0f,
+        0.1f,
+        0.4f,
+        new EvolvingNatFloat(EnumTransformFunction.LINEAR, -7f),
+        new EvolvingNatFloat(EnumTransformFunction.LINEAR, 0.3f),
+        128,
+        terrainCollision: false,
+        selfPropelled: true
+      )
+    );
+    Assert.False(p.WithTerrainCollision);
+    Assert.True(p.SelfPropelled);
+    Assert.Equal(128, p.VertexFlags);
+    Assert.Equal(
+      new EvolvingNatFloat(EnumTransformFunction.LINEAR, -7f),
+      p.OpacityEvolve
+    );
+    Assert.Equal(
+      new EvolvingNatFloat(EnumTransformFunction.LINEAR, 0.3f),
+      p.SizeEvolve
+    );
+    Assert.Equal(0.4f, p.MaxSize, 3);
+  }
 }
