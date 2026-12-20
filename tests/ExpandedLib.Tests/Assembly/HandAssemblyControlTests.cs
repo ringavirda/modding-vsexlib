@@ -540,6 +540,54 @@ public class HandAssemblyControlTests {
     Assert.Equal(1, control.Index);
   }
 
+  // Fails when an aim over nothing drops the shown placement, so the return to the cell starts at the first.
+  [Fact]
+  public void An_aim_over_nothing_keeps_the_shown_placement_for_the_return() {
+    var scene = Scene.Standing(["ns", "we", "ne"]);
+    scene.Bolts(10);
+    BlockSelection aim = Scene.Select(Ground, BlockFacing.UP);
+    var control = new HandAssemblyControl(new SentPackets(), (_, _) => { });
+    control.Refresh(scene.World.World, scene.Player.Player, aim);
+    control.Press(scene.World.World, scene.Player.Player, aim, false);
+    control.Release();
+    control.Press(scene.World.World, scene.Player.Player, aim, false);
+    Assert.Equal(2, control.Index);
+
+    control.Refresh(scene.World.World, scene.Player.Player, null);
+    control.Refresh(scene.World.World, scene.Player.Player, null);
+    Assert.Null(control.Shown);
+    control.Refresh(scene.World.World, scene.Player.Player, aim);
+
+    Assert.Equal(2, control.Index);
+  }
+
+  // Fails when the placement kept across an aim over nothing is not turned with the anchor of the joint aimed next.
+  [Fact]
+  public void An_aim_over_nothing_keeps_the_placement_to_turn_at_the_next_joint() {
+    var scene = Scene.Standing(["nw", "sw", "ne", "se"]);
+    BlockPos west = Cell.AddCopy(BlockFacing.WEST);
+    BlockPos farEast = East.AddCopy(BlockFacing.EAST);
+    scene.Pipe(west, "we");
+    scene.Pipe(farEast, "we");
+    scene.Bolts(10);
+    var control = new HandAssemblyControl(new SentPackets(), (_, _) => { });
+    control.Refresh(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(west, BlockFacing.EAST)
+    );
+    Assert.Equal("pipe-nw", control.Shown!.Block.Code.Path);
+
+    control.Refresh(scene.World.World, scene.Player.Player, null);
+    control.Refresh(
+      scene.World.World,
+      scene.Player.Player,
+      Scene.Select(farEast, BlockFacing.WEST)
+    );
+
+    Assert.Equal("pipe-se", control.Shown!.Block.Code.Path);
+  }
+
   // Fails when a held refused press shows its refusal again on each repeat.
   [Fact]
   public void A_held_refused_press_shows_its_refusal_once() {
