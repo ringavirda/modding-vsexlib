@@ -70,7 +70,29 @@ public partial class BlockStructureFiller
     BlockFacing face
   ) =>
     world.GetBlockEntity(pos) is BlockEntityStructureFiller be
-    && be.PortFace == face.Code[0].ToString();
+    && PortsOn(be.PortFace, face);
+
+  /// <summary>Whether a cell whose passive port is <paramref name="portFace"/> exposes a connector on
+  /// <paramref name="face"/>.</summary>
+  /// <param name="portFace">The cell's port face as a single world-frame letter; null for no port.</param>
+  internal static bool PortsOn(string? portFace, BlockFacing face) =>
+    portFace == face.Code[0].ToString();
+
+  /// <summary>Whether the hosted behaviour <paramref name="hosted"/> couples a mechanical-power axle on
+  /// <paramref name="face"/>: its connector face, and the opposite face unless its properties set
+  /// <c>through: false</c>.</summary>
+  internal static bool CouplesMechPowerOn(
+    FillerBehavior hosted,
+    BlockFacing face
+  ) =>
+    hosted.ConnectorFace != null
+    && (
+      hosted.ConnectorFace == face
+      || (
+        hosted.ConnectorFace.Opposite == face
+        && (hosted.Properties?["through"].AsBool(true) ?? true)
+      )
+    );
 
   // A footprint cell becomes a mechanical-power intake when its fillerOffsets entry hosts an MP behaviour.
   private static BEBehaviorMPBase? MpBehaviorAt(
@@ -99,18 +121,8 @@ public partial class BlockStructureFiller
       || be.HostedBehaviors == null
     )
       return false;
-    // A port declared on one face also accepts its opposite face, unless `through: false`.
     foreach (FillerBehavior b in be.HostedBehaviors)
-      if (
-        b.ConnectorFace != null
-        && (
-          b.ConnectorFace == face
-          || (
-            b.ConnectorFace.Opposite == face
-            && (b.Properties?["through"].AsBool(true) ?? true)
-          )
-        )
-      )
+      if (CouplesMechPowerOn(b, face))
         return true;
     return false;
   }

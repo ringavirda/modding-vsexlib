@@ -154,8 +154,10 @@ public class BlockFilledMegastructure
 
   /// <summary>Whether the held block's placement preview draws the block <see cref="PlacedBlock"/> returns,
   /// as it will stand, translucent at the placing cell, instead of tinting the footprint; red when a footprint
-  /// cell refuses it. When that block is an <see cref="INetworkMember"/>, each face where it has a connector
-  /// gets a ring: green where the cell across joins it, amber where it does not. True by default; a block
+  /// cell refuses it. Each face of a footprint cell that opens a connector out of the footprint once placed, a
+  /// network connector of the block, a filler port, a hosted network membership or a hosted mechanical-power
+  /// behaviour, gets a ring at that cell: green where the cell across joins it, amber where it does not. True by
+  /// default; a block
   /// overrides it to false only to tint its footprint instead.</summary>
   public virtual bool PreviewsPlacedShape => true;
 
