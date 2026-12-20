@@ -14,7 +14,7 @@ using Xunit;
 namespace ExpandedLib.Tests;
 
 /// <summary>The reach check of the control law against small machines whose controls are, or are not,
-/// the first box a ray at one of their faces meets.</summary>
+/// the first box a look of a player standing beside them meets.</summary>
 public class ControlReachTests
 {
   private static readonly System.Reflection.Assembly[] Exlib =
@@ -136,7 +136,7 @@ public class ControlReachTests
     );
   }
 
-  // Fails when only the first of the six faces is cast at.
+  // Fails when only the first of the six faces is looked at.
   [Fact]
   public void A_control_reachable_from_one_face_only_is_reached()
   {
@@ -256,7 +256,7 @@ public class ControlReachTests
     Assert.All(found, f => Assert.Contains("cover in (1, 0, 0)", f));
   }
 
-  // Fails when a cell's boxes are not moved to its offset before the rays are cast.
+  // Fails when a cell's boxes are not moved to its offset before the looks are cast.
   [Fact]
   public void A_control_in_a_filler_cell_is_reached_past_a_wide_box_of_the_principal_cell()
   {
@@ -300,11 +300,11 @@ public class ControlReachTests
 
   // Fails when a ray is tried against every box of the block, not only the boxes of the cell it is in.
   [Fact]
-  public void A_control_hanging_out_of_its_cell_in_front_of_another_cells_body_is_named()
+  public void A_control_hanging_out_of_its_cell_behind_another_cells_body_is_named()
   {
     var knob = new ControlBox(
       "knob",
-      new Cuboidf(-0.8f, 0.3f, 1f, -0.2f, 0.7f, 1.3f)
+      new Cuboidf(-1.8f, 0.3f, 0.2f, -1.2f, 0.7f, 0.8f)
     );
     var cell = new CellBoxes(null, null, [knob]);
     var principal = new CellBoxes([new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)]);
@@ -346,6 +346,158 @@ public class ControlReachTests
           [new CellReach(new Vec3i(2, 0, 0), new CellBoxes([cap]))]
         )
       )
+    );
+  }
+
+  private static readonly Cuboidf Cube = new(0f, 0f, 0f, 1f, 1f, 1f);
+
+  private static string[] Doored(string code, Cuboidf shut, Cuboidf open)
+  {
+    var hatch = new DoorLeaf("hatch", [shut], [open], [], false);
+    var lever = new ControlBox(
+      "lever",
+      new Cuboidf(0.3f, 0.3f, 0.3f, 0.7f, 0.7f, 0.7f)
+    );
+    return Unreached(
+      Machine(
+        code,
+        new CellBoxes([], null, [lever], [hatch]),
+        Table(("lever", "valve", 0), ("hatch", "door", 0))
+      )
+    );
+  }
+
+  // Fails when a look stops at the box it is aimed at and does not go on into the cell that carries it.
+  [Fact]
+  public void An_open_leaf_over_the_next_cell_is_reached_through_it()
+  {
+    var hatch = new DoorLeaf(
+      "hatch",
+      [],
+      [new Cuboidf(1f, 0.5f, 0f, 1.2f, 1.5f, 1f)],
+      [],
+      false
+    );
+
+    Assert.Empty(
+      Unreached(
+        Machine(
+          "leafed",
+          new CellBoxes([Cube], null, null, [hatch]),
+          Table(("hatch", "door", 0))
+        )
+      )
+    );
+  }
+
+  // Fails when a control behind a shut door is named though the open door bares it.
+  [Fact]
+  public void A_control_behind_a_shut_door_is_judged_with_the_door_open() =>
+    Assert.Empty(
+      Doored("bared", Cube, new Cuboidf(1f, 0f, 0f, 1.1f, 1f, 0.1f))
+    );
+
+  // Fails when a shut door alone excuses the control behind it.
+  [Fact]
+  public void A_control_the_open_door_still_covers_is_named()
+  {
+    string[] found = Doored("covered", Cube, Cube);
+
+    Assert.NotEmpty(found);
+    Assert.All(found, f => Assert.Contains("control lever", f));
+  }
+
+  // Fails when a look from under the ground the player stands on counts.
+  [Fact]
+  public void A_control_open_to_the_ground_only_is_named()
+  {
+    var lever = new ControlBox(
+      "lever",
+      new Cuboidf(0.3f, 0f, 0.3f, 0.7f, 0.2f, 0.7f)
+    );
+    Cuboidf[] shell =
+    [
+      new(0f, 0.2f, 0f, 1f, 1f, 1f),
+      new(0f, 0f, 0f, 0.3f, 0.2f, 1f),
+      new(0.7f, 0f, 0f, 1f, 0.2f, 1f),
+      new(0.3f, 0f, 0f, 0.7f, 0.2f, 0.3f),
+      new(0.3f, 0f, 0.7f, 0.7f, 0.2f, 1f),
+    ];
+
+    string[] found = Unreached(
+      Machine(
+        "grounded",
+        new CellBoxes(shell, null, [lever]),
+        Table(("lever", "valve", 0))
+      )
+    );
+
+    Assert.NotEmpty(found);
+    Assert.All(found, f => Assert.Contains("control lever", f));
+  }
+
+  private static string[] Slit(string code, float width)
+  {
+    var lever = new ControlBox(
+      "lever",
+      new Cuboidf(0.45f, 0.1f, 0.4f, 0.85f, 0.9f, 0.6f)
+    );
+    float low = 0.5f - width / 2,
+      high = 0.5f + width / 2;
+    Cuboidf[] shell =
+    [
+      new(0f, 0f, 0.6f, 1f, 1f, 1f),
+      new(0f, 0f, 0f, low, 1f, 0.4f),
+      new(high, 0f, 0f, 1f, 1f, 0.4f),
+      new(0f, 0f, 0.4f, 0.45f, 1f, 0.6f),
+      new(0.85f, 0f, 0.4f, 1f, 1f, 0.6f),
+      new(0f, 0.9f, 0.4f, 1f, 1f, 0.6f),
+    ];
+    return Unreached(
+      Machine(
+        code,
+        new CellBoxes(shell, null, [lever]),
+        Table(("lever", "valve", 0))
+      )
+    );
+  }
+
+  // Fails when a look that meets the control through a crack counts with the aims beside it off.
+  [Fact]
+  public void A_control_seen_through_a_crack_is_named() =>
+    Assert.NotEmpty(Slit("cracked", 0.03f));
+
+  // Fails when the looks beside an aim are spread wider than a window.
+  [Fact]
+  public void A_control_seen_through_a_window_is_reached() =>
+    Assert.Empty(Slit("windowed", 0.5f));
+
+  // Fails when a part is asked to be met at each of its boxes, or not at all.
+  [Fact]
+  public void A_part_is_named_once_and_only_when_no_look_meets_any_of_its_boxes()
+  {
+    var buried = new ControlBox(
+      "frame",
+      new Cuboidf(0.4f, 0.4f, 0.4f, 0.6f, 0.6f, 0.6f)
+    );
+    var bare = new ControlBox(
+      "frame",
+      new Cuboidf(0.2f, 1f, 0.2f, 0.8f, 1.2f, 0.8f)
+    );
+    JArray table = Table(("frame", "part", 0));
+
+    Assert.Empty(
+      Unreached(
+        Machine("half", new CellBoxes([Cube], null, [buried, bare]), table)
+      )
+    );
+    string[] found = Unreached(
+      Machine("whole", new CellBoxes([Cube], null, [buried]), table)
+    );
+    Assert.Equal(4, found.Length);
+    Assert.All(
+      found,
+      f => Assert.Contains("cannot be reached in any state", f)
     );
   }
 }
