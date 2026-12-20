@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Util;
 
 namespace ExpandedLib.Testing;
 
@@ -51,6 +52,116 @@ public static class ShapeExtents {
       [.. Enumerable.Range(0, 3).Select(i => corners.Min(c => c[i]))],
       [.. Enumerable.Range(0, 3).Select(i => corners.Max(c => c[i]))]
     );
+  }
+
+  /// <summary>The posed extents and fill of a shape's drawn elements.</summary>
+  /// <param name="A">Longest extent in voxels.</param>
+  /// <param name="B">Middle extent in voxels.</param>
+  /// <param name="C">Thinnest extent in voxels.</param>
+  /// <param name="Fill">Share of the bounding box the elements cover, voxelised at a quarter voxel,
+  /// rounded to three places.</param>
+  public sealed record Measured(double A, double B, double C, double Fill);
+
+  /// <summary>
+  /// Measures the elements <paramref name="path"/> draws: the sorted extents of their composed
+  /// bounding box and how much of that box they fill.
+  /// </summary>
+  /// <param name="path">A shape file.</param>
+  /// <param name="selective">The shape's <c>selectiveElements</c> names, <c>*</c> wildcards allowed;
+  /// only an element with a matching name is drawn, its children each judged by their own name. Null
+  /// draws every element.</param>
+  /// <returns>The extents and fill; all zero when no element is drawn.</returns>
+  [CheckHelper("measures the sorted extents and the fill of a shape file")]
+  public static Measured Measure(
+    string path,
+    IReadOnlyList<string>? selective = null
+  ) {
+    var drawn = new List<(float[] Matrix, float[] Size)>();
+    JObject shape = JObject.Parse(File.ReadAllText(path));
+    foreach (JToken el in shape["elements"] ?? new JArray())
+      Collect(el, Mat4f.Create(), selective, drawn);
+    if (drawn.Count == 0)
+      return new Measured(0, 0, 0, 0);
+
+    var corners = new List<float[]>();
+    foreach (var (matrix, size) in drawn)
+      foreach (float x in new[] { 0f, size[0] })
+        foreach (float y in new[] { 0f, size[1] })
+          foreach (float z in new[] { 0f, size[2] })
+            corners.Add(Mat4f.MulWithVec4(matrix, x, y, z, 1f));
+    float[] min =
+    [
+      .. Enumerable.Range(0, 3).Select(i => corners.Min(c => c[i])),
+    ];
+    float[] max =
+    [
+      .. Enumerable.Range(0, 3).Select(i => corners.Max(c => c[i])),
+    ];
+    double[] extent =
+    [
+      .. Enumerable.Range(0, 3).Select(i => (double)(max[i] - min[i])),
+    ];
+
+    var inverses = drawn
+      .Select(d => (Inverse: Mat4f.Invert(Mat4f.Create(), d.Matrix), d.Size))
+      .ToList();
+    const float step = 0.25f;
+    int[] cells = [.. extent.Select(e => (int)Math.Round(e / step))];
+    long covered = 0;
+    for (int i = 0; i < cells[0]; i++)
+      for (int j = 0; j < cells[1]; j++)
+        for (int k = 0; k < cells[2]; k++) {
+          float x = min[0] + (i + 0.5f) * step;
+          float y = min[1] + (j + 0.5f) * step;
+          float z = min[2] + (k + 0.5f) * step;
+          if (inverses.Any(e => Inside(e.Inverse, e.Size, x, y, z)))
+            covered++;
+        }
+    long total = (long)cells[0] * cells[1] * cells[2];
+    double[] sorted =
+    [
+      .. extent.OrderDescending().Select(e => Math.Round(e, 3)),
+    ];
+    return new Measured(
+      sorted[0],
+      sorted[1],
+      sorted[2],
+      total == 0 ? 0 : Math.Round((double)covered / total, 3)
+    );
+  }
+
+  private static bool Inside(
+    float[] inverse,
+    float[] size,
+    float x,
+    float y,
+    float z
+  ) {
+    float[] p = Mat4f.MulWithVec4(inverse, x, y, z, 1f);
+    return p[0] >= 0
+      && p[0] <= size[0]
+      && p[1] >= 0
+      && p[1] <= size[1]
+      && p[2] >= 0
+      && p[2] <= size[2];
+  }
+
+  private static void Collect(
+    JToken element,
+    float[] parent,
+    IReadOnlyList<string>? selective,
+    List<(float[] Matrix, float[] Size)> drawn
+  ) {
+    float[] from = Point(element["from"]);
+    float[] to = Point(element["to"]);
+    float[] transform = Mat4f.Mul(Mat4f.Create(), parent, Local(element, from));
+    string name = (string?)element["name"] ?? "";
+    if (selective == null || selective.Any(w => WildcardUtil.Match(w, name)))
+      drawn.Add(
+        (transform, [to[0] - from[0], to[1] - from[1], to[2] - from[2]])
+      );
+    foreach (JToken child in element["children"] ?? new JArray())
+      Collect(child, transform, selective, drawn);
   }
 
   /// <summary>One element of a shape with the surface of its box sampled.</summary>

@@ -1,0 +1,15 @@
+{
+  "textures": {
+    "tex": "viewsfixture:block/tex"
+  },
+  "elements": [
+    {
+      "name": "wide",
+      "from": [ 0, 0, 0 ],
+      "to": [ 40, 8, 8 ],
+      "faces": {
+        "up": { "texture": "#tex", "uv": [ 0, 0, 16, 8 ] }
+      }
+    }
+  ]
+}

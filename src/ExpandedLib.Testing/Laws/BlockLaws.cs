@@ -44,6 +44,10 @@ public static class BlockLaws {
     /// the formed laws.</summary>
     public string Unit { get; init; } = "blocktypes";
 
+    /// <summary>What the law compared, one entry per item, for a law that reports it: the drive law's port lips, each
+    /// as "code face".</summary>
+    public IReadOnlyList<string> Compared { get; init; } = [];
+
     /// <summary>Wall time the law took to stand its world and run, set by <see cref="Run"/>.</summary>
     public TimeSpan Elapsed { get; init; }
 
@@ -106,7 +110,7 @@ public static class BlockLaws {
   /// <param name="prepare">Registers on each world the network types and mod systems the blocks
   /// need, before any is defined; may run on several threads at once.</param>
   /// <returns>In order, the laws <c>placement</c>, <c>break</c> (1.22 on), <c>occupied</c>, <c>multiblock</c>,
-  /// <c>megablock</c>, <c>draw</c> (1.22 on), <c>drive</c> (1.22 on), <c>control</c> (1.22 on), <c>box purpose</c> (1.22 on), <c>empty cell</c> (1.22 on), <c>help</c> (1.22 on), <c>readings</c> (1.22 on), <c>info</c>, <c>reload</c>, <c>neighbour</c>, <c>network</c>,
+  /// <c>megablock</c>, <c>port ring</c>, <c>draw</c> (1.22 on), <c>drive</c> (1.22 on), <c>control</c> (1.22 on), <c>box purpose</c> (1.22 on), <c>empty cell</c> (1.22 on), <c>help</c> (1.22 on), <c>readings</c> (1.22 on), <c>info</c>, <c>reload</c>, <c>neighbour</c>, <c>network</c>,
   /// <c>network port</c>, <c>interaction</c>, <c>container</c>, <c>formed interaction</c>, <c>formed
   /// container</c>.</returns>
   /// <exception cref="InvalidOperationException">No game install resolves, or a block's entity or
@@ -210,6 +214,14 @@ public static class BlockLaws {
           OnStood(
             Stand(all, assemblies, prepare),
             w => MegablockLaw.Run(w, domain)
+          )
+      ),
+      (
+        PortRingLaw.Name,
+        () =>
+          OnStood(
+            Stand(all, assemblies, prepare),
+            w => PortRingLaw.Run(w, domain)
           )
       ),
 #if GAME_GE_1_22

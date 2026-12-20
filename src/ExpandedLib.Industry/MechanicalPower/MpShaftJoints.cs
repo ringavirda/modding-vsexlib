@@ -8,8 +8,9 @@ using Vintagestory.API.MathTools;
 namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>One shaft joint the graph asks of an "mpshaft" run, as <see cref="MpShaftStore.TryAddEdge"/> takes it. A
-/// crossing joint carries the face each end crosses on its own cell and the rating each end's segment gives across
-/// it; a link joint has no face and a negative rating, which leaves the node's rating to apply.</summary>
+/// crossing joint carries the face each end crosses on its own cell, the rating each end's segment gives across it,
+/// and the product of the junction senses (<see cref="IMpEnergySense"/>) at its two ends as its sign; a link joint
+/// has no face and a negative rating, which leaves the node's rating to apply.</summary>
 internal readonly record struct MpShaftJoint(
   NodeKey Input,
   NodeKey Output,
@@ -65,12 +66,15 @@ internal static class MpShaftJoints {
             BlockFacing nearFace = back.Face;
             float keyRating = RatingAt(world, key.Pos, keyFace);
             float nearRating = RatingAt(world, beside, nearFace);
+            int sign =
+              SenseAcross(world, key, keyFace)
+              * SenseAcross(world, near, nearFace);
             joints.Add(
               new MpShaftJoint(
                 pair.Item1,
                 pair.Item2,
                 1f,
-                1,
+                sign,
                 Stiffness(world, key.Pos, beside),
                 null,
                 keyFirst ? keyFace : nearFace,
@@ -99,42 +103,18 @@ internal static class MpShaftJoints {
     return joints;
   }
 
-  /// <summary>Tries the joints a member would add at a cell, with every joint among the cells already there, on <paramref name="scratch"/>.</summary>
-  /// <param name="world">The accessor members and their block entities are read through.</param>
-  /// <param name="scratch">A store holding the run's nodes and joints, or empty; extended, so a copy.</param>
-  /// <param name="keys">The nodes of the cells already there.</param>
-  /// <param name="pos">The cell the member would fill.</param>
-  /// <param name="member">The member that would stand at <paramref name="pos"/>.</param>
-  /// <param name="links">The links the member would hold at <paramref name="pos"/>.</param>
-  /// <param name="memberAt">How the cell at another position takes part in the run, or null when it does not.</param>
-  /// <param name="linksAt">The links held at another position.</param>
-  /// <returns>True when a joint touching <paramref name="pos"/> closes a ring whose ratio or sign product is not 1.</returns>
-  internal static bool Jams(
+  // The junction sense the node's block entity, or its principal's, gives a joint across face; +1 where none answers.
+  private static int SenseAcross(
     IBlockAccessor world,
-    MpShaftStore scratch,
-    IEnumerable<NodeKey> keys,
-    BlockPos pos,
-    INetworkMember member,
-    IEnumerable<IMpEnergyLink> links,
-    System.Func<BlockPos, INetworkMember?> memberAt,
-    System.Func<BlockPos, IEnumerable<IMpEnergyLink>> linksAt
+    NodeKey key,
+    BlockFacing face
   ) {
-    var all = new HashSet<NodeKey>(keys);
-    foreach (byte slot in member.Slots(world, pos))
-      all.Add(new NodeKey(pos, slot));
-    foreach (var key in all)
-      if (!scratch.Nodes.ContainsKey(key))
-        scratch.AddNode(key, scratch.AddGroup(), 0f, 0f);
-    var joints = Gather(
-      world,
-      all,
-      p => p.Equals(pos) ? member : memberAt(p),
-      p => p.Equals(pos) ? links : linksAt(p)
-    );
-    bool Touches(MpShaftJoint j) =>
-      j.Input.Pos.Equals(pos) || j.Output.Pos.Equals(pos);
-    Apply(scratch, joints.Where(j => !Touches(j)));
-    return Apply(scratch, joints.Where(Touches)).Count > 0;
+    if (MpShaftNetwork.EntityOf(world, key.Pos) is not { } be)
+      return 1;
+    var sense =
+      be as IMpEnergySense
+      ?? be.Behaviors.OfType<IMpEnergySense>().FirstOrDefault();
+    return sense != null && sense.SenseAt(key.Slot, face) < 0 ? -1 : 1;
   }
 
   /// <summary>The links a placed cell holds: its block entity and the behaviours on it, and the links of each that is an <see cref="IMpEnergyLinkHolder"/>.</summary>
@@ -161,7 +141,7 @@ internal static class MpShaftJoints {
   /// <summary>Adds <paramref name="joints"/> to <paramref name="store"/> in order, skipping those it already holds.</summary>
   /// <param name="store">The store to extend; every key of a joint must be a node of it. A node meeting a joint of a ratio other than its group's must be alone in its group.</param>
   /// <param name="joints">The joints to add.</param>
-  /// <returns>The joints the store refused as closing a jamming ring; none of them was added.</returns>
+  /// <returns>The joints the store refused as closing a ring that cannot turn; none of them was added.</returns>
   public static List<MpShaftJoint> Apply(
     MpShaftStore store,
     IEnumerable<MpShaftJoint> joints

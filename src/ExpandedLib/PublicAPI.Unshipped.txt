@@ -67,7 +67,6 @@ const ExpandedLib.ExlibLang.IngameerrorConstructionMissingoffhand = "exlib:ingam
 const ExpandedLib.ExlibLang.IngameerrorConstructionMissingtool = "exlib:ingameerror-construction-missingtool" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibMoltenbarliquid = "game:ingameerror-exlib-moltenbarliquid" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibMoltenliquidbreak = "game:ingameerror-exlib-moltenliquidbreak" -> string!
-const ExpandedLib.ExlibLang.PlacefailureExlibMpshaftJam = "game:placefailure-exlib-mpshaft-jam" -> string!
 const ExpandedLib.ExlibLang.RccHoldTool = "exlib:rcc-hold-tool" -> string!
 const ExpandedLib.ExlibLang.RccOffhandTool = "exlib:rcc-offhand-tool" -> string!
 const ExpandedLib.Helpers.GameTime.MachineSecondsPerHour = 120 -> int
@@ -1122,11 +1121,16 @@ ExpandedLib.Storage.StorageSpec.Layout.get -> string?
 ExpandedLib.Storage.StorageSpec.Layout.init -> void
 ExpandedLib.Storage.StorageSpec.Reason.get -> string?
 ExpandedLib.Storage.StorageSpec.Reason.init -> void
-ExpandedLib.Storage.StorageSpec.StorageSpec(ExpandedLib.Storage.StorageClass Class, string? Layout, int Capacity, double CollisionY2, int ItemsPerLayer = 0, double CbScaleYByLayer = 0, string? Reason = null) -> void
+ExpandedLib.Storage.StorageSpec.StorageSpec(ExpandedLib.Storage.StorageClass Class, string? Layout, int Capacity, double CollisionY2, int ItemsPerLayer = 0, double CbScaleYByLayer = 0, string? Reason = null, int Layers = 0, bool Crossed = false, bool UpSolid = false) -> void
+ExpandedLib.Storage.StorageSpec.Layers.get -> int
+ExpandedLib.Storage.StorageSpec.Layers.init -> void
+ExpandedLib.Storage.StorageSpec.Crossed.get -> bool
+ExpandedLib.Storage.StorageSpec.Crossed.init -> void
+ExpandedLib.Storage.StorageSpec.UpSolid.get -> bool
+ExpandedLib.Storage.StorageSpec.UpSolid.init -> void
 ExpandedLib.Storage.ExStorage
 const ExpandedLib.Storage.ExStorage.OneBlock = 17 -> double
 const ExpandedLib.Storage.ExStorage.LongestSingle = 24 -> double
-const ExpandedLib.Storage.ExStorage.PileCap = 64 -> int
 const ExpandedLib.Storage.ExStorage.LooseHeap = 12 -> int
 const ExpandedLib.Storage.ExStorage.LeanDegrees = 16 -> float
 const ExpandedLib.Storage.ExStorage.TooLongReason = "longer than 24 voxels, stays in inventories" -> string!
@@ -1139,6 +1143,21 @@ static ExpandedLib.Storage.ExStorage.ShelfFor(double a, double b, double c, Vint
 static ExpandedLib.Storage.ExStorage.Pose(Vintagestory.API.MathTools.Cuboidf! bounds, Vintagestory.API.MathTools.Cuboidf! slot) -> Vintagestory.API.Common.ModelTransform!
 static ExpandedLib.Storage.ExStorage.Lean(Vintagestory.API.MathTools.Cuboidf! bounds) -> Vintagestory.API.Common.ModelTransform!
 static ExpandedLib.Storage.ExStorage.Posed(Vintagestory.API.MathTools.Cuboidf! bounds, Vintagestory.API.Common.ModelTransform! transform) -> Vintagestory.API.MathTools.Cuboidf!
+const ExpandedLib.Storage.ExStorage.DefaultSound = "game:sounds/player/build" -> string!
+const ExpandedLib.Storage.ExStorage.ExemptKey = "exlibStorageExempt" -> string!
+const ExpandedLib.Storage.ExStorage.ScrollSection = 4 -> double
+static ExpandedLib.Storage.ExStorage.GroundProps(ExpandedLib.Storage.StorageSpec! spec, string? sound = null, string? stackingModel = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? stackingTextures = null) -> Newtonsoft.Json.Linq.JObject!
+static ExpandedLib.Storage.ExStorage.Exempt(ExpandedLib.Definitions.ExItemDef! def, string! reason) -> ExpandedLib.Definitions.ExItemDef!
+static ExpandedLib.Storage.ExStorage.PileModel(ExpandedLib.Storage.StorageFacts! facts, string! textureCode, string! texture) -> Newtonsoft.Json.Linq.JObject!
+static ExpandedLib.Storage.ExStorage.OnScrollRack(Vintagestory.API.MathTools.Cuboidf! bounds) -> Vintagestory.API.Common.ModelTransform?
+static ExpandedLib.Storage.ExStorage.ScrollRack(ExpandedLib.Definitions.ExItemDef! def, string! rolledShape, Vintagestory.API.MathTools.Cuboidf! rolledBounds) -> ExpandedLib.Definitions.ExItemDef!
+ExpandedLib.Storage.ExRolledSheet
+ExpandedLib.Storage.ExRolledSheet.ExRolledSheet(Vintagestory.API.Common.CollectibleObject! collObj) -> void
+ExpandedLib.Storage.ExRolledSheet.GenMesh(Vintagestory.API.Common.ItemSlot! slot, Vintagestory.API.Client.ITextureAtlasAPI! targetAtlas, Vintagestory.API.MathTools.BlockPos? atBlockPos = null) -> Vintagestory.API.Client.MeshData?
+ExpandedLib.Storage.ExRolledSheet.GetMeshCacheKey(Vintagestory.API.Common.ItemSlot! slot) -> string!
+const ExpandedLib.Storage.ExRolledSheet.DefaultShape = "game:item/lore/scroll-unbound" -> string!
+override ExpandedLib.Storage.ExRolledSheet.Initialize(Vintagestory.API.Datastructures.JsonObject! properties) -> void
+override ExpandedLib.Storage.ExRolledSheet.OnLoaded(Vintagestory.API.Common.ICoreAPI! api) -> void
 static ExpandedLib.Assembling.HandAssemblyEvents.OnFilled(Vintagestory.API.Common.ICoreAPI! api, System.Action<Vintagestory.API.Common.IPlayer!, Vintagestory.API.MathTools.BlockPos!>! handler) -> void
 ExpandedLib.Assembling.HandAssemblyEvents
 ExpandedLib.Assembling.AssemblyCandidate
@@ -1271,8 +1290,9 @@ ExpandedLib.Definitions.ExBlockDef.HandbookPage(string! pageCode) -> ExpandedLib
 ExpandedLib.Helpers.IHandbookOperatingHelp
 ExpandedLib.Helpers.IHandbookOperatingHelp.GetHandbookOperatingHelp(Vintagestory.API.Client.ICoreClientAPI! capi) -> ExpandedLib.Helpers.HandbookControl![]!
 ExpandedLib.Structures.AimedPlacement
-ExpandedLib.Structures.AimedPlacement.AimedPlacement(Vintagestory.API.Common.Block! placed, Vintagestory.API.MathTools.BlockPos! cell, string? refusal) -> void
+ExpandedLib.Structures.AimedPlacement.AimedPlacement(Vintagestory.API.Common.Block! placed, Vintagestory.API.MathTools.BlockPos! cell, string? refusal, Vintagestory.API.Client.MeshData? mesh = null) -> void
 ExpandedLib.Structures.AimedPlacement.Cell.get -> Vintagestory.API.MathTools.BlockPos!
+ExpandedLib.Structures.AimedPlacement.Mesh.get -> Vintagestory.API.Client.MeshData?
 ExpandedLib.Structures.AimedPlacement.Placed.get -> Vintagestory.API.Common.Block!
 ExpandedLib.Structures.AimedPlacement.Refusal.get -> string?
 static ExpandedLib.Structures.AimedPlacement.Preview(Vintagestory.API.Common.CollectibleObject! held, Vintagestory.API.Client.ICoreClientAPI! capi, System.Func<Vintagestory.API.Common.IPlayer!, Vintagestory.API.Common.BlockSelection!, ExpandedLib.Structures.AimedPlacement?>! aims) -> void
@@ -1306,7 +1326,7 @@ ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.Work = 0 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.Store = 1 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.Kept = 2 -> ExpandedLib.Bills.BillLineKind
-ExpandedLib.Bills.BillLineKind.Leftover = 3 -> ExpandedLib.Bills.BillLineKind
+ExpandedLib.Bills.BillLineKind.Byproduct = 3 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.Any = 4 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.MadeBy = 5 -> ExpandedLib.Bills.BillLineKind
 ExpandedLib.Bills.BillLineKind.NoRoute = 6 -> ExpandedLib.Bills.BillLineKind
@@ -1381,7 +1401,7 @@ ExpandedLib.Bills.BillLine.Seconds.get -> double
 ExpandedLib.Bills.BillLine.Seconds.init -> void
 ExpandedLib.Bills.BillLine.For.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>?
 ExpandedLib.Bills.BillLine.For.init -> void
-ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>? For = null, System.Collections.Generic.IReadOnlyList<string!>? Accepts = null) -> void
+ExpandedLib.Bills.BillLine.BillLine(ExpandedLib.Bills.BillDepartment Department, ExpandedLib.Bills.BillLineKind Kind, string! Code, double Count, string! Text, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>? Notes = null, double Pieces = 0, double Seconds = 0, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillFor!>? For = null, System.Collections.Generic.IReadOnlyList<string!>? Accepts = null, double Needed = 0) -> void
 ExpandedLib.Bills.Bill
 ExpandedLib.Bills.BillSources
 static ExpandedLib.Bills.BillSources.Register(string! key, ExpandedLib.Bills.IBillSource! source) -> void
@@ -1657,6 +1677,8 @@ static ExpandedLib.Machines.RecipeDiagram.IsKept(Vintagestory.API.Common.Craftin
 ExpandedLib.Bills.BillEdge.Way.get -> string!
 ExpandedLib.Bills.BillLine.Accepts.get -> System.Collections.Generic.IReadOnlyList<string!>?
 ExpandedLib.Bills.BillLine.Accepts.init -> void
+ExpandedLib.Bills.BillLine.Needed.get -> double
+ExpandedLib.Bills.BillLine.Needed.init -> void
 static ExpandedLib.Bills.Bill.Items(Vintagestory.API.Common.IWorldAccessor! world, string! pattern) -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Bills.BillChoice
 ExpandedLib.Bills.BillChoice.Of.get -> string!
@@ -1686,3 +1708,26 @@ override ExpandedLib.Networks.BlockNetworkNode.OnBlockInteractStop(float seconds
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractStep(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> bool
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractStop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> void
+ExpandedLib.Storage.StorageMeasure
+ExpandedLib.Storage.StorageMeasure.A.get -> double
+ExpandedLib.Storage.StorageMeasure.A.init -> void
+ExpandedLib.Storage.StorageMeasure.B.get -> double
+ExpandedLib.Storage.StorageMeasure.B.init -> void
+ExpandedLib.Storage.StorageMeasure.C.get -> double
+ExpandedLib.Storage.StorageMeasure.C.init -> void
+ExpandedLib.Storage.StorageMeasure.Fill.get -> double
+ExpandedLib.Storage.StorageMeasure.Fill.init -> void
+ExpandedLib.Storage.StorageMeasure.StorageMeasure(double A, double B, double C, double Fill, string? Texture) -> void
+ExpandedLib.Storage.StorageMeasure.Texture.get -> string?
+ExpandedLib.Storage.StorageMeasure.Texture.init -> void
+ExpandedLib.Storage.StorageVariant
+ExpandedLib.Storage.StorageVariant.Path.get -> string!
+ExpandedLib.Storage.StorageVariant.Path.init -> void
+ExpandedLib.Storage.StorageVariant.Props.get -> Newtonsoft.Json.Linq.JObject?
+ExpandedLib.Storage.StorageVariant.Props.init -> void
+ExpandedLib.Storage.StorageVariant.Reason.get -> string?
+ExpandedLib.Storage.StorageVariant.Reason.init -> void
+ExpandedLib.Storage.StorageVariant.StorageVariant(string! Path, Newtonsoft.Json.Linq.JObject? Props = null, string? Reason = null) -> void
+static ExpandedLib.Storage.ExStorage.Store(ExpandedLib.Definitions.ExItemDef! def, System.Collections.Generic.IReadOnlyList<ExpandedLib.Storage.StorageVariant!>! variants) -> ExpandedLib.Definitions.ExItemDef!
+ExpandedLib.Helpers.ClientFrame
+static ExpandedLib.Helpers.ClientFrame.Dt(Vintagestory.API.Common.ICoreAPI? api, float deltaTime) -> float

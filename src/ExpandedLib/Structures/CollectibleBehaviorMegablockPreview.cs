@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
@@ -9,6 +10,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.GameContent.Mechanics;
 #if GAME_GE_1_22
 using ExpandedLib.Recording;
 #endif
@@ -200,45 +202,188 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
       placing.Position,
       reason != null,
       reason,
-      Ports(world.BlockAccessor, placed, placing.Position)
+      Ports(world, placed, placing.Position)
     );
   }
 
-  /// <summary>The faces of <paramref name="placed"/> standing at <paramref name="cell"/> that carry a network
-  /// connector, in <see cref="BlockFacing.ALLFACES"/> order, with whether the cell across joins it. A sealed face
-  /// shows open.</summary>
-  /// <param name="world">The world read for the cells across; the cell itself may be empty.</param>
-  /// <param name="placed">The block that will stand at <paramref name="cell"/>.</param>
-  /// <param name="cell">The placing cell.</param>
-  /// <returns>Empty when <paramref name="placed"/> is not an <see cref="INetworkMember"/>.</returns>
-  internal static IReadOnlyList<(BlockFacing Face, bool Joined)> Ports(
-    IBlockAccessor world,
+  /// <summary>The connectors <paramref name="placed"/> standing at <paramref name="principal"/> opens out of its
+  /// footprint, read as the placed machine joins by them: the principal's own <see cref="INetworkMember"/> answer,
+  /// and on each footprint cell its passive port, the network memberships it hosts and the mechanical-power
+  /// behaviours it hosts, all turned as placed. Each comes with whether the cell across joins it; a sealed face
+  /// shows open. A face toward another cell of the footprint is no port.</summary>
+  /// <param name="world">The world read for the cells across and the hosted behaviour classes; the footprint
+  /// cells may be empty.</param>
+  /// <param name="placed">The block that will stand at <paramref name="principal"/>.</param>
+  /// <param name="principal">The principal cell.</param>
+  /// <returns>The principal's ports, then each footprint cell's in the order
+  /// <see cref="IMegablockFootprint.ReservedCellsAt"/> gives the cells, faces in <see cref="BlockFacing.ALLFACES"/>
+  /// order; a new list, empty when nothing opens.</returns>
+  internal static IReadOnlyList<PreviewPort> Ports(
+    IWorldAccessor world,
     Block placed,
-    BlockPos cell
+    BlockPos principal
   ) {
-    List<(BlockFacing, bool)> ports = [];
-    if (placed is not INetworkMember member)
-      return ports;
-    foreach (BlockFacing face in BlockFacing.ALLFACES) {
-      if (!member.HasConnectorAt(world, cell, face))
-        continue;
-      BlockPos across = cell.AddCopy(face);
-      ports.Add(
-        (
-          face,
-          BlockNetworkModSystem.JoinsAcross(
-            world,
-            cell,
-            member,
-            placed,
-            world.GetBlock(across),
-            across,
-            face
+    IBlockAccessor accessor = world.BlockAccessor;
+    List<FillerCell> fillers = placed is IMegablockFootprint mega
+      ? mega.ReservedCellsAt(world, principal)
+      : [];
+    HashSet<BlockPos> footprint = [principal, .. fillers.Select(c => c.Pos)];
+    List<PreviewPort> ports = [];
+    if (placed is INetworkMember member)
+      foreach (BlockFacing face in BlockFacing.ALLFACES) {
+        BlockPos across = principal.AddCopy(face);
+        if (
+          footprint.Contains(across)
+          || !member.HasConnectorAt(accessor, principal, face)
+        )
+          continue;
+        ports.Add(
+          new PreviewPort(
+            principal.Copy(),
+            face,
+            BlockNetworkModSystem.JoinsAcross(
+              accessor,
+              principal,
+              member,
+              placed,
+              accessor.GetBlock(across),
+              across,
+              face
+            )
           )
+        );
+      }
+    Block filler = world.GetBlock(StructureFillers.FillerCode) ?? placed;
+    foreach (FillerCell cell in fillers) {
+      if (cell.Pos.Equals(principal))
+        continue;
+      var (members, power) = Hosted(world, principal, cell);
+      foreach (BlockFacing face in BlockFacing.ALLFACES) {
+        BlockPos across = cell.Pos.AddCopy(face);
+        if (
+          !footprint.Contains(across)
+          && FillerPortJoins(world, cell, members, power, filler, face)
+            is { } joined
+        )
+          ports.Add(new PreviewPort(cell.Pos.Copy(), face, joined));
+      }
+    }
+    return ports;
+  }
+
+  /// <summary>Whether the cell across <paramref name="face"/> of the footprint cell <paramref name="cell"/> joins
+  /// the connector the cell opens there, or null when it opens none: a connector of <paramref name="members"/>,
+  /// or an axle coupling of a mechanical-power behaviour of <paramref name="power"/>.</summary>
+  private static bool? FillerPortJoins(
+    IWorldAccessor world,
+    FillerCell cell,
+    List<INetworkMember> members,
+    List<FillerBehavior> power,
+    Block filler,
+    BlockFacing face
+  ) {
+    IBlockAccessor accessor = world.BlockAccessor;
+    BlockPos across = cell.Pos.AddCopy(face);
+    Block neighbour = accessor.GetBlock(across);
+    bool open = false;
+    bool joined = false;
+    foreach (INetworkMember member in members) {
+      if (!member.HasConnectorAt(accessor, cell.Pos, face))
+        continue;
+      open = true;
+      joined |= BlockNetworkModSystem.JoinsAcross(
+        accessor,
+        cell.Pos,
+        member,
+        filler,
+        neighbour,
+        across,
+        face
+      );
+    }
+    foreach (FillerBehavior hosted in power) {
+      if (!BlockStructureFiller.CouplesMechPowerOn(hosted, face))
+        continue;
+      open = true;
+      joined |=
+        neighbour is IMechanicalPowerBlock axle
+        && axle.HasMechPowerConnectorAt(world, across, face.Opposite
+#if GAME_GE_1_22
+          , null!
+#endif
+        );
+    }
+    return open ? joined : null;
+  }
+
+  /// <summary>What the footprint cell <paramref name="cell"/> couples by once placed. <c>Members</c>: its passive
+  /// port, and each network membership it hosts, configured from the cell as the placed filler configures it.
+  /// <c>Power</c>: the declarations of the mechanical-power behaviours it hosts.</summary>
+  private static (
+    List<INetworkMember> Members,
+    List<FillerBehavior> Power
+  ) Hosted(IWorldAccessor world, BlockPos principal, FillerCell cell) {
+    List<INetworkMember> members = [];
+    List<FillerBehavior> power = [];
+    if (cell.PortFace != null)
+      members.Add(
+        new HostedPort(
+          cell.PortNetworkType ?? "",
+          [
+            .. BlockFacing.ALLFACES.Where(face =>
+              BlockStructureFiller.PortsOn(cell.PortFace, face)
+            ),
+          ]
+        )
+      );
+    var detached = new BlockEntityStructureFiller {
+      Pos = cell.Pos.Copy(),
+      Principal = principal.Copy(),
+    };
+    foreach (FillerBehavior hosted in cell.Behaviors ?? []) {
+      BlockEntityBehavior? behavior =
+        world.Api.ClassRegistry.CreateBlockEntityBehavior(
+          detached,
+          hosted.Code
+        );
+      if (behavior is BEBehaviorMPBase)
+        power.Add(hosted);
+      if (behavior is not BEBehaviorNetworkMember member)
+        continue;
+      member.ConfigureFromFiller(
+        principal,
+        hosted.ConnectorFace,
+        hosted.Properties
+      );
+      if (member.Connectors.Length == 0)
+        member.DeclareConnectors(hosted.Properties?["connectors"].AsString());
+      members.Add(
+        new HostedPort(
+          member.NetworkType.Length > 0
+            ? member.NetworkType
+            : hosted.Properties?["networkType"].AsString() ?? "",
+          [
+            .. BlockFacing.ALLFACES.Where(face =>
+              member.HasConnectorAt(world.BlockAccessor, cell.Pos, face)
+            ),
+          ]
         )
       );
     }
-    return ports;
+    return (members, power);
+  }
+
+  /// <summary>A connector a footprint cell will carry, standing in for the filler and its membership before
+  /// either is placed.</summary>
+  private sealed class HostedPort(string networkType, BlockFacing[] faces)
+    : INetworkMember {
+    public string NetworkType => networkType;
+
+    public bool HasConnectorAt(
+      IBlockAccessor world,
+      BlockPos pos,
+      BlockFacing face
+    ) => System.Array.IndexOf(faces, face) >= 0;
   }
 
   /// <summary>Whether the held block's own click claims the aim, so no placement is previewed. A sneaking
@@ -415,12 +560,21 @@ public class CollectibleBehaviorMegablockPreview(CollectibleObject collObj)
 }
 
 /// <summary>What a shape preview draws: the variant placed, the cell it stands in, whether a footprint cell refuses
-/// it with the lang key that names why (set whenever refused), and the ports of the variant with whether each
-/// joins.</summary>
+/// it with the lang key that names why (set whenever refused), and the ports of the variant over its footprint
+/// with whether each joins, and the mesh drawn in place of the variant's own (null for that).</summary>
 internal readonly record struct ShapeAim(
   Block Placed,
   BlockPos Cell,
   bool Refused,
   string? Reason,
-  IReadOnlyList<(BlockFacing Face, bool Joined)> Ports
+  IReadOnlyList<PreviewPort> Ports,
+  MeshData? Mesh = null
+);
+
+/// <summary>A ring a shape preview draws: the footprint cell, in world coordinates, the face of it the connector
+/// opens on, and whether the cell across joins it.</summary>
+internal readonly record struct PreviewPort(
+  BlockPos Cell,
+  BlockFacing Face,
+  bool Joined
 );

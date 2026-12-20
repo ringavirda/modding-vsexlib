@@ -4,6 +4,7 @@ using ExpandedLib.Testing;
 using NSubstitute;
 using NSubstitute.Core;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -56,6 +57,23 @@ public class TestWorldCallRecordTests {
       world.Accessor.GetLightLevel(Cell, EnumLightLevelType.MaxLight)
     );
     Assert.Single(world.Accessor.ReceivedCalls());
+  }
+
+  // Fails under "ForgetMadeUpValues keeps the auto values": the unconfigured call then answers the array
+  // it made before, and every later unconfigured call searches past it.
+  [Fact]
+  public void Forgetting_made_up_values_answers_an_unconfigured_call_afresh() {
+    using var world = new TestWorld();
+    Cuboidf[] boxes = [new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)];
+    Entity[] first = world.World.GetIntersectingEntities(Cell, boxes, null);
+    Assert.Same(first, world.World.GetIntersectingEntities(Cell, boxes, null));
+
+    world.ForgetMadeUpValues();
+
+    Assert.NotSame(
+      first,
+      world.World.GetIntersectingEntities(Cell, boxes, null)
+    );
   }
 
   // Fails under "Delete without its found guard": removing a dropped call then throws.

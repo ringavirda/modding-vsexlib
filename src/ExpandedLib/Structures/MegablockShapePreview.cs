@@ -12,7 +12,7 @@ using ExpandedLib.Recording;
 
 namespace ExpandedLib.Structures;
 
-/// <summary>Draws what a click with the held collectible would place as it will stand, translucent at the placing cell, with a ring on each port. The held tick feeds it through <see cref="Update"/>; it draws only while its collectible is held.</summary>
+/// <summary>Draws what a click with the held collectible would place as it will stand, translucent at the placing cell, with a ring on each port of every footprint cell, at that cell's face. The held tick feeds it through <see cref="Update"/>; it draws only while its collectible is held.</summary>
 /// <param name="capi">The client API to draw with.</param>
 /// <param name="held">The collectible the preview is for.</param>
 /// <param name="aims">What the player's aim would place; null draws nothing.</param>
@@ -87,6 +87,7 @@ internal sealed class MegablockShapePreview(
       ["ports"] = new JArray(
         aim.Ports.Select(port => new JObject
         {
+          ["abs"] = PlacingProjections.Cell(port.Cell),
           ["face"] = port.Face.Code,
           ["joined"] = port.Joined,
         })
@@ -124,16 +125,21 @@ internal sealed class MegablockShapePreview(
     previous?.Stop();
     IStandardShaderProgram shader = _drawing.Begin(aim.Cell);
 
-    _drawing.DrawRings(
-      shader,
-      aim.Ports.Select(port => (port.Face, !port.Joined)),
-      x,
-      y,
-      z
-    );
+    foreach (
+      IGrouping<BlockPos, PreviewPort> cell in aim.Ports.GroupBy(port =>
+        port.Cell
+      )
+    )
+      _drawing.DrawRings(
+        shader,
+        cell.Select(port => (port.Face, !port.Joined)),
+        cell.Key.X - camera.X,
+        cell.Key.Y - camera.Y,
+        cell.Key.Z - camera.Z
+      );
     _drawing.DrawProjected(
       shader,
-      _drawing.Ghost(aim.Placed),
+      aim.Mesh is { } mesh ? _drawing.Ghost(mesh) : _drawing.Ghost(aim.Placed),
       HandAssemblyClient.GhostColor(
         aim.Placed.GetColor(capi, aim.Cell),
         aim.Refused

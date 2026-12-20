@@ -135,6 +135,13 @@ public class MpShaftSenseTests {
     return store.NodeSpeed(store.IndexOf(NodeKey.Centre(pos)));
   }
 
+  // The way a client draws the cell turning: its run's speed through the cell's drawn ratio; 0 at rest.
+  private static int Seen(TestWorld w, BlockPos pos) {
+    var store = Run(w, pos).Store;
+    int group = store.GroupOf(store.IndexOf(NodeKey.Centre(pos)));
+    return MathF.Sign(Drawn(w, pos) * store.Speed(group));
+  }
+
   private static readonly BlockPos A = new(0, 0, 0);
   private static readonly BlockPos J = new(1, 0, 0);
   private static readonly BlockPos B = new(1, 0, 1);
@@ -149,7 +156,7 @@ public class MpShaftSenseTests {
     return (w, junction);
   }
 
-  // Fails when RefreshAnchors passes the store's ratio alone, without the drawn sense.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the branch is then drawn the way the line is.
   [Fact]
   public void A_branch_past_a_junction_turns_with_the_junctions_sense() {
     var (w, _) = Branch();
@@ -162,9 +169,9 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when Read drops the drawn sense from DrawnSpeedRadS.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the branch then reads and turns the way the line does.
   [Fact]
-  public void The_drawn_speed_follows_the_drawn_sense() {
+  public void A_branch_past_a_reversing_junction_reads_the_way_it_turns() {
     var (w, _) = Branch();
     using (w) {
       Tick(w, A, 3);
@@ -175,14 +182,15 @@ public class MpShaftSenseTests {
 
       Assert.True(before.SpeedRadS > 0f);
       Assert.Equal(before.SpeedRadS, before.DrawnSpeedRadS);
-      Assert.True(past.SpeedRadS > 0f);
-      Assert.Equal(-past.SpeedRadS, past.DrawnSpeedRadS);
+      Assert.True(past.SpeedRadS < 0f);
+      Assert.Equal(past.SpeedRadS, past.DrawnSpeedRadS);
+      Assert.Equal(-1, Seen(w, B));
     }
   }
 
-  // Fails when Read leaves DrawnSense at +1, or takes it from the speed, which is 0 at rest.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): at rest the branch then holds the line's ratio.
   [Fact]
-  public void The_drawn_sense_reads_at_rest() {
+  public void A_branch_at_rest_holds_the_reversed_ratio() {
     var w = NewWorld();
     var junction = new Junction();
     junction.Senses[BlockFacing.SOUTH] = -1;
@@ -192,19 +200,23 @@ public class MpShaftSenseTests {
       Put(w, B, new Cell(), "n");
       Tick(w, A, 2);
       var run = Run(w, A);
+      var store = run.Store;
 
-      var before = run.Read(NodeKey.Centre(J));
       var past = run.Read(NodeKey.Centre(B));
 
       Assert.Equal(0f, past.SpeedRadS);
       Assert.Equal(0f, past.DrawnSpeedRadS);
-      Assert.Equal(1, before.DrawnSense);
-      Assert.Equal(-1, past.DrawnSense);
+      Assert.Equal(
+        -store.RatioOf(store.IndexOf(NodeKey.Centre(J))),
+        store.RatioOf(store.IndexOf(NodeKey.Centre(B)))
+      );
+      Assert.Equal(-1f, Drawn(w, B) * Drawn(w, J));
+      Assert.Equal(1, past.DrawnSense);
       Assert.Equal(1, MpRunReading.None.DrawnSense);
     }
   }
 
-  // Fails when DrawnAngleRad is AngleRad as solved, or negates it where the run is not reversed.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the branch's angle then runs with the line's.
   [Fact]
   public void The_drawn_angle_is_the_angle_a_client_draws() {
     var (w, _) = Branch();
@@ -215,14 +227,14 @@ public class MpShaftSenseTests {
       var before = run.Read(NodeKey.Centre(J));
       var past = run.Read(NodeKey.Centre(B));
 
-      Assert.True(past.AngleRad > 0d);
+      Assert.True(before.AngleRad > 0d);
+      Assert.Equal(-before.AngleRad, past.AngleRad, 6);
+      Assert.Equal(past.AngleRad, past.DrawnAngleRad);
       Assert.Equal(before.AngleRad, before.DrawnAngleRad);
-      Assert.Equal(-past.AngleRad, past.DrawnAngleRad);
-      Assert.Equal(past.DrawnSpeedRadS < 0f, past.DrawnAngleRad < 0d);
     }
   }
 
-  // Fails when BuildJoints leaves _anchorTopology as it was, so a rebuilt store with the same topology count keeps the old senses.
+  // Fails when a relinked junction keeps the joint sign it had (mutant: MpShaftJoints.Gather's crossing sign constant 1), or BuildJoints leaves _anchorTopology as it was, so the cells keep the old drawn ratio.
   [Fact]
   public void The_sense_reverses_with_the_through_end() {
     var (w, junction) = Branch();
@@ -230,23 +242,23 @@ public class MpShaftSenseTests {
       Tick(w, A, 3);
       var store = Run(w, A).Store;
       int branch = store.IndexOf(NodeKey.Centre(B));
-      float ratio = store.RatioOf(branch);
-      float speed = store.NodeSpeed(branch);
-      Assert.Equal(-1f, Drawn(w, B));
+      Assert.Equal(-1f, store.RatioOf(branch));
+      Assert.Equal(-1, Seen(w, B));
 
       junction.Senses[BlockFacing.SOUTH] = 1;
       w.Networks.Relink(w.Accessor, J);
       Tick(w, A);
 
-      Assert.Equal(1f, Drawn(w, B));
       store = Run(w, A).Store;
       branch = store.IndexOf(NodeKey.Centre(B));
-      Assert.Equal(ratio, store.RatioOf(branch));
+      Assert.Equal(1f, store.RatioOf(branch));
+      Assert.Equal(1f, Drawn(w, B));
+      Assert.Equal(1, Seen(w, B));
       Assert.True(store.NodeSpeed(branch) > 0f);
     }
   }
 
-  // Fails when KeepDrawnSenses leaves the senses walked from a new lower least key: every cell is drawn, and the producer driven, the other way.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): past the new lower least key the branch is then drawn the way the line is.
   [Fact]
   public void A_run_that_gains_its_least_key_keeps_every_cells_turning_direction() {
     var w = NewWorld();
@@ -275,7 +287,7 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when KeepDrawnSenses leaves the senses walked from the idle run's lower key, or picks its reference by key alone: the driven run is drawn, and its producer driven, the other way.
+  // Fails when the joined run takes the idle run's frame for the producer's (mutant: SetNodeData hands DriveTorque the group speed instead of the node's), or the joint across the junction is signed +1 (mutant: Gather's crossing sign constant 1): the driven run then turns the other way, or the idle cell with it.
   [Fact]
   public void Joining_an_idle_run_that_holds_a_lower_key_keeps_the_driven_runs_sense() {
     var w = NewWorld();
@@ -292,27 +304,20 @@ public class MpShaftSenseTests {
       Tick(w, p, 5);
       Tick(w, idle);
       Assert.NotSame(Run(w, p), Run(w, idle));
-      float turned = Speed(w, p);
-      Assert.Equal(
-        [1f, 1f, 1f],
-        new[] { Drawn(w, j), Drawn(w, p), Drawn(w, idle) }
-      );
+      Assert.Equal([1, 1], new[] { Seen(w, j), Seen(w, p) });
 
       Put(w, new BlockPos(5, 0, 0), new Cell(), "we");
       Tick(w, p, 5);
 
       Assert.Same(Run(w, p), Run(w, idle));
-      Assert.Equal(
-        [1f, 1f, -1f],
-        new[] { Drawn(w, j), Drawn(w, p), Drawn(w, idle) }
-      );
-      Assert.True(turned > 0f);
+      Assert.Equal([1, 1, -1], new[] { Seen(w, j), Seen(w, p), Seen(w, idle) });
       Assert.True(Speed(w, p) > 0f);
+      Assert.True(producer.MinSpeed >= 0f);
       Assert.True(producer.LastSpeed > 0f);
     }
   }
 
-  // Fails when OnMerge drops the absorbed run's drawn senses: the idle run's key is then the only one drawn before, and its new sense turns the driven run the other way.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the idle run joined past it then reads the way the driven run does.
   [Fact]
   public void Joining_an_idle_run_that_holds_a_higher_key_keeps_the_driven_runs_sense() {
     var w = NewWorld();
@@ -349,7 +354,7 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when KeepDrawnSenses leaves the senses walked from the new least key: the producer is driven the other way.
+  // Fails when the run left after its least key goes turns its producer the other way (mutant: SetNodeData hands DriveTorque the group speed instead of the node's).
   [Fact]
   public void Removing_a_runs_least_key_keeps_the_rests_sense() {
     var w = NewWorld();
@@ -364,21 +369,21 @@ public class MpShaftSenseTests {
       Put(w, j, junction, "we");
       Put(w, p, producer, "w");
       Tick(w, p, 5);
-      float turned = Speed(w, p);
-      Assert.Equal(-1f, Drawn(w, p));
-      Assert.True(turned < 0f);
+      Assert.Equal(
+        [-1, 1, 1],
+        new[] { Seen(w, least), Seen(w, j), Seen(w, p) }
+      );
 
       w.RemoveNode(least);
       Tick(w, p, 5);
 
-      Assert.Equal(-1f, Drawn(w, j));
-      Assert.Equal(-1f, Drawn(w, p));
-      Assert.True(Speed(w, p) < 0f);
-      Assert.True(producer.LastSpeed > 0f);
+      Assert.Equal([1, 1], new[] { Seen(w, j), Seen(w, p) });
+      Assert.True(Speed(w, p) > 0f);
+      Assert.True(producer.MinSpeed >= 0f);
     }
   }
 
-  // Fails when OnSplitFragment leaves the fragment's drawn senses behind: the fragment walks them from its own least key and its producer is driven the other way.
+  // Fails when a split fragment turns its producer the other way (mutant: SetNodeData hands DriveTorque the group speed instead of the node's).
   [Fact]
   public void Splitting_a_run_keeps_each_fragments_sense() {
     var w = NewWorld();
@@ -394,19 +399,18 @@ public class MpShaftSenseTests {
       Put(w, j, junction, "we");
       Put(w, p, producer, "w");
       Tick(w, p, 5);
-      Assert.Equal(-1f, Drawn(w, p));
+      Assert.Equal([-1, 1], new[] { Seen(w, seam), Seen(w, p) });
 
       w.RemoveNode(seam);
       Tick(w, p, 5);
 
-      Assert.Equal(-1f, Drawn(w, j));
-      Assert.Equal(-1f, Drawn(w, p));
-      Assert.True(Speed(w, p) < 0f);
-      Assert.True(producer.LastSpeed > 0f);
+      Assert.Equal([1, 1], new[] { Seen(w, j), Seen(w, p) });
+      Assert.True(Speed(w, p) > 0f);
+      Assert.True(producer.MinSpeed >= 0f);
     }
   }
 
-  // Fails when InheritStateFrom leaves the old run's drawn senses behind: the rebuilt run walks them from the joined run's lower key and its producer is driven the other way.
+  // Fails when the rebuilt run turns its producer the other way (mutant: SetNodeData hands DriveTorque the group speed instead of the node's), or the joint across the junction is signed +1 (mutant: Gather's crossing sign constant 1).
   [Fact]
   public void Rebuilding_a_joined_run_from_its_root_keeps_its_sense() {
     var w = NewWorld();
@@ -424,21 +428,18 @@ public class MpShaftSenseTests {
       Tick(w, idle);
       Put(w, new BlockPos(5, 0, 0), new Cell(), "we");
       Tick(w, p, 5);
-      Assert.Equal(1f, Drawn(w, p));
+      Assert.Equal(1, Seen(w, p));
 
       w.Networks.RebuildFromRoot(w.Accessor, p, "mpshaft");
       Tick(w, p, 5);
 
-      Assert.Equal(
-        [1f, 1f, -1f],
-        new[] { Drawn(w, j), Drawn(w, p), Drawn(w, idle) }
-      );
+      Assert.Equal([1, 1, -1], new[] { Seen(w, j), Seen(w, p), Seen(w, idle) });
       Assert.True(Speed(w, p) > 0f);
-      Assert.True(producer.LastSpeed > 0f);
+      Assert.True(producer.MinSpeed >= 0f);
     }
   }
 
-  // Fails when a junction's sense is taken without the drawn sense that reached it.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the second junction then reverses nothing.
   [Fact]
   public void Two_junctions_on_a_path_multiply() {
     var w = NewWorld();
@@ -460,34 +461,73 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when a later path overwrites the sense of a node already reached.
+  // Fails when the joint across a junction is signed +1 (mutant: Gather's crossing sign constant 1), when the refused joint marks nothing (mutant: BuildJoints leaves out SetJam), or when a marked group still turns (mutant: Step's jammed branch dropped): the ring then turns, or reads jammed while it turns.
   [Fact]
-  public void A_ring_that_disagrees_keeps_its_first_sense() {
+  public void A_ring_whose_senses_disagree_stands_jammed_until_a_piece_leaves() {
     var w = NewWorld();
     var f = new Junction();
     f.Senses[BlockFacing.SOUTH] = -1;
+    var producer = new Junction { Drive = 100f };
     var c = new BlockPos(0, 0, 1);
     var d = new BlockPos(1, 0, 1);
     using (w) {
-      Put(w, A, new Junction { Drive = 100f }, "es");
+      Put(w, A, producer, "es");
       Put(w, J, f, "ws");
       Put(w, d, new Junction(), "wn");
       Put(w, c, new Junction(), "ne");
 
       Tick(w, A, 3);
-      var signs = new[] { Drawn(w, A), Drawn(w, J), Drawn(w, c), Drawn(w, d) };
+
+      var store = Run(w, A).Store;
+      Assert.True(
+        store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A))))
+      );
+      Assert.Equal(0f, Speed(w, A));
+      Assert.Equal(0f, Speed(w, d));
+      Assert.True(producer.MinSpeed >= 0f);
+
+      w.RemoveNode(c);
       Tick(w, A, 3);
 
-      Assert.Equal([1f, 1f, 1f, 1f], signs);
-      Assert.Equal(
-        signs,
-        new[] { Drawn(w, A), Drawn(w, J), Drawn(w, c), Drawn(w, d) }
+      store = Run(w, A).Store;
+      Assert.False(
+        store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A))))
       );
-      Assert.True(Run(w, A).Speed > 0f);
+      Assert.True(Speed(w, A) > 0f);
+      Assert.Equal(-1, Seen(w, d));
     }
   }
 
-  // Fails when a link multiplies by the sense of the node it reaches instead of carrying the sense unchanged.
+  // Fails when the joint across a junction is signed +1 (mutant: Gather's crossing sign constant 1) the refused joint marks nothing (mutant: BuildJoints leaves out SetJam), or the closing rebuild keeps the speed its joints mixed (mutant: BuildJoints leaves out StopJammed): the ring, closed on a turning line with its producer off the run's least key, then turns or drives its producer backward.
+  [Fact]
+  public void A_ring_closed_on_a_turning_line_with_its_producer_at_the_far_corner_jams() {
+    var w = NewWorld();
+    var f = new Junction();
+    f.Senses[BlockFacing.SOUTH] = -1;
+    var producer = new Junction { Drive = 100f };
+    var c = new BlockPos(0, 0, 1);
+    var d = new BlockPos(1, 0, 1);
+    using (w) {
+      Put(w, A, new Junction(), "es");
+      Put(w, J, f, "ws");
+      Put(w, d, producer, "wn");
+      Tick(w, d, 5);
+      Assert.True(Speed(w, d) > 0f);
+
+      Put(w, c, new Junction(), "ne");
+      Tick(w, d, 5);
+
+      var store = Run(w, d).Store;
+      Assert.True(
+        store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(d))))
+      );
+      Assert.Equal(0f, Speed(w, d));
+      Assert.Equal(0f, Speed(w, A));
+      Assert.True(producer.MinSpeed >= 0f);
+    }
+  }
+
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the cell past the link then reads the way the line does.
   [Fact]
   public void A_link_carries_the_sense_unchanged() {
     var w = NewWorld();
@@ -525,27 +565,27 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when SetNodeData takes the producer's sense without the drawn sense of its node.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the line then turns the way the producer does.
   [Fact]
-  public void A_producer_past_a_reversing_junction_turns_with_the_drawn_sense() {
+  public void A_producer_past_a_reversing_junction_turns_the_line_the_other_way() {
     var w = NewWorld();
     var junction = new Junction();
     junction.Senses[BlockFacing.SOUTH] = -1;
+    var producer = new Cell { Drive = 50f };
     using (w) {
       Put(w, A, new Cell(), "e");
       Put(w, J, junction, "ws");
-      Put(w, B, new Cell { Drive = 50f }, "n");
+      Put(w, B, producer, "n");
 
       Tick(w, A, 5);
 
-      var store = Run(w, A).Store;
-      float speed = store.NodeSpeed(store.IndexOf(NodeKey.Centre(B)));
-      Assert.True(speed < 0f);
-      Assert.True(speed * Drawn(w, B) > 0f);
+      Assert.True(Speed(w, B) > 0f);
+      Assert.True(producer.MinSpeed >= 0f);
+      Assert.Equal([-1, -1, 1], new[] { Seen(w, A), Seen(w, J), Seen(w, B) });
     }
   }
 
-  // Fails when each run's anchor is seeded with drawn 1 again: the far run's cells then turn the other way once the link slips, and the driver past the junction is driven backward.
+  // Fails when the joint across a junction is signed +1 (mutant: Gather's crossing sign constant 1), or a run split by a slipping link turns a part of it the other way.
   [Fact]
   public void A_slipping_link_keeps_every_drawn_sense() {
     var w = NewWorld();
@@ -563,22 +603,19 @@ public class MpShaftSenseTests {
       Put(w, cells[3], new Cell { Inertia = 100f }, "ns");
       Put(w, cells[4], load, "n");
       Tick(w, A, 3);
-      float[] before = [.. cells.Select(c => Drawn(w, c))];
-      float speed = Run(w, A)
-        .Store.NodeSpeed(Run(w, A).Store.IndexOf(NodeKey.Centre(A)));
+      int[] before = [.. cells.Select(c => Seen(w, c))];
+      float speed = Speed(w, A);
       Assert.Equal(1, Run(w, A).Store.GroupCount);
 
       frame.CapNm = 10f;
       Tick(w, A, 10);
 
       Assert.True(Run(w, A).Store.GroupCount > 1);
-      Assert.Equal(before, cells.Select(c => Drawn(w, c)));
-      Assert.Equal(new float[] { 1f, 1f, -1f, -1f, -1f }, before);
+      Assert.Equal([1, 1, -1, -1, -1], before);
+      Assert.Equal(before, cells.Select(c => Seen(w, c)));
       Assert.True(speed > 0f);
-      Assert.True(
-        Run(w, A).Store.NodeSpeed(Run(w, A).Store.IndexOf(NodeKey.Centre(A)))
-          > speed
-      );
+      Assert.True(Speed(w, A) > speed);
+      Assert.True(producer.MinSpeed >= 0f);
     }
   }
 }

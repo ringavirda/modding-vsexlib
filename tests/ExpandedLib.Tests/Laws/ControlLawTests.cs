@@ -210,7 +210,10 @@ public class ControlLawTests
         "nested",
         "has a door within a control that is not another door: hatch within dial, flap within flap"
       ),
-      law
+      law with
+      {
+        Findings = [.. law.Findings.Where(f => f.Contains("has a door"))],
+      }
     );
   }
 

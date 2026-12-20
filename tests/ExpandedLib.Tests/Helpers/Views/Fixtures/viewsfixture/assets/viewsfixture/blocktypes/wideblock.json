@@ -1,0 +1,7 @@
+{
+  "code": "wideblock",
+  "class": "Block",
+  "shape": {
+    "base": "viewsfixture:block/wide"
+  }
+}

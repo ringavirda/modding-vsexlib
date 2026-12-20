@@ -346,7 +346,7 @@ public sealed partial class TestWorld {
 
   /// <summary>Vanilla's per-variant resolver of <c>*ByType</c> keys and <c>{group}</c>
   /// placeholders, the one the object loader runs on every variant.</summary>
-  private static readonly MethodInfo SolveByType =
+  internal static readonly MethodInfo SolveByType =
     typeof(RegistryObjectType).GetMethod(
       "solveByType",
       BindingFlags.Static | BindingFlags.NonPublic

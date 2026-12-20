@@ -167,6 +167,35 @@ public class HandAssemblyClientTests {
     Assert.Equal("ne", stepper.Shown);
   }
 
+  // Fails when an empty offer forgets the shown placement, so the offer that follows starts at the first.
+  [Fact]
+  public void Step_RestoresTheShownPlacementAfterAnEmptyOffer() {
+    var stepper = new HandAssemblyStepper();
+    stepper.Retarget("a", ["ns", "we", "ne"]);
+    stepper.Step();
+    stepper.Step();
+
+    stepper.Retarget("a", []);
+    stepper.Retarget("a", []);
+    stepper.Retarget("a", ["ns", "we", "ne"]);
+
+    Assert.Equal("ne", stepper.Shown);
+  }
+
+  // Fails when Forget leaves the shown placement to be restored.
+  [Fact]
+  public void Step_ForgetStartsTheNextOfferAtTheFirst() {
+    var stepper = new HandAssemblyStepper();
+    stepper.Retarget("a", ["ns", "we", "ne"]);
+    stepper.Step();
+    stepper.Retarget("a", []);
+
+    stepper.Forget();
+    stepper.Retarget("a", ["ns", "we", "ne"]);
+
+    Assert.Equal("ns", stepper.Shown);
+  }
+
   // Fails when a step with nothing offered returns a placement or throws.
   [Fact]
   public void Step_WithNothingOfferedShowsNothing() {
