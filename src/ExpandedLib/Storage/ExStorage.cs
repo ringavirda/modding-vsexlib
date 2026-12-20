@@ -11,15 +11,12 @@ namespace ExpandedLib.Storage;
 /// <see cref="StorageClass"/>, its pile and the transforms that seat its mesh. Every length is in
 /// voxels (16 is one block) unless a member says blocks.
 /// </summary>
-public static class ExStorage {
+public static partial class ExStorage {
   /// <summary>Longest posed extent of an item that lies in a cell by itself.</summary>
   public const double OneBlock = 17;
 
   /// <summary>Longest posed extent of an item set down singly, overhanging its cell.</summary>
   public const double LongestSingle = 24;
-
-  /// <summary>Most items a pile holds.</summary>
-  public const int PileCap = 64;
 
   /// <summary>Items in one loose heap.</summary>
   public const int LooseHeap = 12;
@@ -74,10 +71,13 @@ public static class ExStorage {
           return new StorageSpec(
             StorageClass.Pile,
             "Stacking",
-            Math.Min(PileCap, perLayer * layers),
-            y2,
+            perLayer * layers,
+            1.0 / layers,
             perLayer,
-            1.0 / perLayer
+            1.0 / perLayer,
+            Layers: layers,
+            Crossed: a > b + Eps,
+            UpSolid: true
           );
       }
     }
@@ -109,7 +109,8 @@ public static class ExStorage {
   /// <summary>The items in one layer and the layers of a pile of items posed <paramref name="a"/> x
   /// <paramref name="b"/> x <paramref name="c"/>. A bar of <paramref name="a"/> over 8 sits
   /// <c>floor(16/b)</c> side by side; a shorter bar, <c>floor(16/a) * floor(16/b)</c>; a plate,
-  /// <c>floor(16/a) * floor(16/b)</c>. Layers are <c>floor(16/c)</c>; 0 where nothing fits.</summary>
+  /// <c>floor(16/a) * floor(16/b)</c>. Layers are <c>floor(16/c)</c>, each <c>16 / layers</c> high so a
+  /// full pile reaches the top of its block; 0 where nothing fits.</summary>
   public static (int PerLayer, int Layers) Pile(
     double a,
     double b,

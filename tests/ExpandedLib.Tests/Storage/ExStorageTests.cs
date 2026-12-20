@@ -1,5 +1,8 @@
 using System;
+using System.Linq;
+using ExpandedLib.Definitions;
 using ExpandedLib.Storage;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Xunit;
@@ -159,10 +162,13 @@ public class ExStorageTests {
 
   #region Pile
 
-  // Fails when layers round up or the 64 cap is dropped.
+  // Fails when layers round up or the capacity is capped below a full block (mutant: Math.Min(64,
+  // perLayer * layers)).
   [Fact]
   public void Pile_capacity() {
-    Assert.Equal(64, ExStorage.Classify(Facts(15.25, 2, 1, 0.9, 64)).Capacity);
+    StorageSpec pigs = ExStorage.Classify(Facts(15.25, 2, 1, 0.9, 64));
+    Assert.Equal(128, pigs.Capacity);
+    Assert.Equal(16, pigs.Layers);
     Assert.Equal(16, ExStorage.Classify(Facts(12, 10, 1, 1, 64)).Capacity);
     Assert.Equal((8, 16), ExStorage.Pile(15.25, 2, 1, bar: true));
     Assert.Equal((1, 5), ExStorage.Pile(12, 10, 3, bar: false));
@@ -179,6 +185,242 @@ public class ExStorageTests {
     StorageSpec plates = ExStorage.Classify(Facts(12, 10, 2, 1, 64));
     Assert.Equal(1, plates.ItemsPerLayer);
     Assert.Equal(1.0, ExStorage.BoxHeight(plates, 8), 6);
+  }
+
+  // Fails when a pile whose thickness does not divide the block stops short of its top (mutant:
+  // CollisionY2 y2, the thickness), or a full pile is not solid on top (mutant: UpSolid false).
+  [Theory]
+  [InlineData(15.25, 2, 1)]
+  [InlineData(12, 4, 3)]
+  [InlineData(9, 3, 2.5)]
+  [InlineData(7, 6, 1.5)]
+  public void A_full_pile_reaches_the_top_of_its_block(
+    double a,
+    double b,
+    double c
+  ) {
+    StorageSpec pile = ExStorage.Classify(Facts(a, b, c, 1, 64));
+    Assert.Equal(StorageClass.Pile, pile.Class);
+    Assert.Equal(1.0, ExStorage.BoxHeight(pile, pile.Capacity), 6);
+    Assert.True(pile.CollisionY2 * 16 >= c - 1e-6);
+    Assert.True(pile.UpSolid);
+  }
+
+  // Fails when a class that cannot carry a block is marked solid on top (mutant: UpSolid true for
+  // the quadrant row).
+  [Fact]
+  public void Only_a_pile_is_solid_on_top() {
+    Assert.False(ExStorage.Classify(Facts(6, 6, 6, 1, 64)).UpSolid);
+    Assert.False(ExStorage.Classify(Facts(8, 8)).UpSolid);
+    Assert.False(ExStorage.Classify(Facts(16, 8.01)).UpSolid);
+    Assert.False(
+      ExStorage.Classify(Facts(30) with { UnderTools = true }).UpSolid
+    );
+  }
+
+  private static double[] At(JArray elements, int i, string key) =>
+    [.. elements[i][key]!.Select(v => (double)v)];
+
+  // Fails when layers stop short of the top (mutant: y = layer * height), a pile's layers stop
+  // turning (mutant: turned false) or a square plate pile turns (mutant: Crossed true).
+  [Fact]
+  public void The_pile_model_fills_its_block_layer_by_layer() {
+    StorageFacts bars = Facts(9, 3, 2.5, 1, 64);
+    StorageSpec spec = ExStorage.Classify(bars);
+    var elements = (JArray)
+      ExStorage.PileModel(bars, "metal", "game:t")["elements"]!;
+    Assert.Equal(spec.Capacity, elements.Count);
+    Assert.Equal(5, spec.ItemsPerLayer);
+    Assert.Equal(6, spec.Layers);
+    Assert.Equal(16, At(elements, elements.Count - 1, "to")[1], 3);
+    Assert.Equal(13.5 / 5, At(elements, 5, "from")[1], 3);
+    Assert.Equal(9, At(elements, 0, "to")[2] - At(elements, 0, "from")[2], 3);
+    Assert.Equal(9, At(elements, 5, "to")[0] - At(elements, 5, "from")[0], 3);
+    foreach (JToken e in elements) {
+      Assert.InRange((double)e["from"]![0]!, 0, 16);
+      Assert.InRange((double)e["to"]![2]!, 0, 16);
+      Assert.Equal("#metal", (string?)e["faces"]!["up"]!["texture"]);
+    }
+
+    StorageFacts plates = Facts(7, 6, 1, 1, 64);
+    var plated = (JArray)
+      ExStorage.PileModel(plates, "metal", "game:t")["elements"]!;
+    Assert.Equal(4 * 16, plated.Count);
+    Assert.Equal(7, At(plated, 0, "to")[2] - At(plated, 0, "from")[2], 3);
+    Assert.Equal(5.76, At(plated, 4, "to")[2] - At(plated, 4, "from")[2], 3);
+    Assert.Throws<ArgumentException>(() =>
+      ExStorage.PileModel(Facts(8, 8), "metal", "game:t")
+    );
+  }
+
+  // Fails when a layer lies like the one below it (mutant: turned false), when only some layers turn
+  // (mutant: layer % 2 == 1 replaced by layer == 1) or when a pile of a piece as wide as long turns
+  // (mutant: Crossed true for every pile).
+  [Theory]
+  [InlineData(9, 3, 2.5, true)]
+  [InlineData(7, 6, 1, true)]
+  [InlineData(8, 8, 1, false)]
+  [InlineData(12, 4, 1, true)]
+  public void Every_layer_of_a_long_piece_turns_over_the_one_below(
+    double a,
+    double b,
+    double c,
+    bool crossed
+  ) {
+    StorageFacts facts = Facts(a, b, c, 1, 64);
+    StorageSpec spec = ExStorage.Classify(facts);
+    Assert.Equal(StorageClass.Pile, spec.Class);
+    Assert.Equal(crossed, spec.Crossed);
+    var elements = (JArray)
+      ExStorage.PileModel(facts, "metal", "game:t")["elements"]!;
+    for (int layer = 0; layer < spec.Layers; layer++) {
+      int i = layer * spec.ItemsPerLayer;
+      double dx = At(elements, i, "to")[0] - At(elements, i, "from")[0];
+      double dz = At(elements, i, "to")[2] - At(elements, i, "from")[2];
+      if (crossed)
+        Assert.Equal(layer % 2 == 0, dz > dx);
+      else
+        Assert.Equal(
+          At(elements, 0, "to")[0] - At(elements, 0, "from")[0],
+          dx,
+          3
+        );
+    }
+  }
+
+  #endregion
+
+  #region Props
+
+  // Fails when a pile's props lose a key the game reads for it (mutant: stackingCapacity not
+  // written) or its box is the item's thickness (mutant: CollisionY2 y2).
+  [Fact]
+  public void A_pile_writes_its_whole_props() {
+    StorageSpec pigs = ExStorage.Classify(Facts(15.25, 2, 1, 0.9, 64));
+    JObject props = ExStorage.GroundProps(
+      pigs,
+      "game:sounds/block/ingot",
+      "iiex:block/pile/pig",
+      new System.Collections.Generic.Dictionary<string, string> {
+        ["metal"] = "game:block/metal/ingot/iron",
+      }
+    );
+    Assert.Equal("Stacking", (string?)props["layout"]);
+    Assert.Equal("game:sounds/block/ingot", (string?)props["placeRemoveSound"]);
+    Assert.True((bool)props["upSolid"]!);
+    Assert.Equal("iiex:block/pile/pig", (string?)props["stackingModel"]);
+    Assert.Equal(
+      "game:block/metal/ingot/iron",
+      (string?)props["stackingTextures"]!["metal"]
+    );
+    Assert.Equal(128, (int)props["stackingCapacity"]!);
+    Assert.Equal(1, (int)props["transferQuantity"]!);
+    Assert.Equal(4, (int)props["bulkTransferQuantity"]!);
+    Assert.Equal(0.125, (double)props["cbScaleYByLayer"]!, 6);
+    Assert.Equal(1.0 / 16, (double)props["collisionBox"]!["y2"]!, 6);
+    Assert.Throws<ArgumentException>(() => ExStorage.GroundProps(pigs));
+  }
+
+  // Fails when a leaning tool loses the wall keys (mutant: the Lean branch dropped), a plain item
+  // its box height, or a spec with no layout is written.
+  [Fact]
+  public void Lean_and_plain_props() {
+    JObject lean = ExStorage.GroundProps(
+      ExStorage.Classify(Facts(30) with { UnderTools = true })
+    );
+    Assert.Equal("WallHalves", (string?)lean["layout"]);
+    Assert.True((bool)lean["ctrlKey"]!);
+    Assert.Equal(1, (int)lean["wallOffY"]!);
+    Assert.Equal(0.1, (double)lean["selectionBox"]!["y2"]!, 6);
+    Assert.Equal(0, (double)lean["collisionBox"]!["x2"]!, 6);
+    Assert.Equal(ExStorage.DefaultSound, (string?)lean["placeRemoveSound"]);
+
+    JObject plain = ExStorage.GroundProps(
+      ExStorage.Classify(Facts(16, 8.01, 3))
+    );
+    Assert.Equal("SingleCenter", (string?)plain["layout"]);
+    Assert.False((bool)plain["upSolid"]!);
+    Assert.Equal(3.0 / 16, (double)plain["collisionBox"]!["y2"]!, 6);
+    Assert.Null(plain["stackingCapacity"]);
+    Assert.Null(plain["ctrlKey"]);
+
+    Assert.Throws<ArgumentException>(() =>
+      ExStorage.GroundProps(ExStorage.Classify(Facts(30)))
+    );
+  }
+
+  // Fails when the exemption is written under another key or a blank reason is let through
+  // (mutant: the blank check dropped).
+  [Fact]
+  public void An_exemption_names_its_reason() {
+    ExItemDef def = ExItemDef.Create("test", "thing");
+    ExStorage.Exempt(def, "a work item, as vanilla's");
+    Assert.Equal(
+      "a work item, as vanilla's",
+      (string?)def.ToJson()["attributes"]![ExStorage.ExemptKey]
+    );
+    Assert.Throws<ArgumentException>(() => ExStorage.Exempt(def, " "));
+  }
+
+  #endregion
+
+  #region Scroll rack
+
+  private static readonly Cuboidf Scroll = new(1.99f, 0, 7, 14, 2, 9.1f);
+
+  // Fails when the rolled mesh is not centred where the slot matrix puts the slot's middle (mutant:
+  // the Z target 0) or the long axis is left off X (mutant: identity turn kept).
+  [Fact]
+  public void A_rolled_sheet_lies_along_the_slot() {
+    ModelTransform t = ExStorage.OnScrollRack(Scroll)!;
+    Cuboidf posed = ExStorage.Posed(Scroll, t);
+    Assert.Equal(0, (posed.X1 + posed.X2) / 2, 3);
+    Assert.Equal(0, (posed.Y1 + posed.Y2) / 2, 3);
+    Assert.Equal(16, (posed.Z1 + posed.Z2) / 2, 3);
+    Assert.Equal(12.01, posed.X2 - posed.X1, 2);
+
+    Cuboidf alongZ = Box(7, 0, 2, 2, 2, 12);
+    Cuboidf turned = ExStorage.Posed(alongZ, ExStorage.OnScrollRack(alongZ)!);
+    Assert.Equal(12, turned.X2 - turned.X1, 3);
+  }
+
+  // Fails when the fit check lets a flat sheet, an over-thick roll or an over-long one through
+  // (mutant: each of the three checks dropped).
+  [Fact]
+  public void Only_what_fits_the_slot_goes_on_the_rack() {
+    Assert.Null(ExStorage.OnScrollRack(Box(0, 0, 0, 16, 0.5f, 14)));
+    Assert.Null(ExStorage.OnScrollRack(Box(0, 0, 0, 12, 4.01f, 2)));
+    Assert.Null(ExStorage.OnScrollRack(Box(0, 0, 0, 16.01f, 2, 2)));
+    Assert.NotNull(ExStorage.OnScrollRack(Box(0, 0, 0, 16, 4, 4)));
+  }
+
+  // Fails when the rack's flag, transform or rolled behaviour is not written, or a sheet that does
+  // not fit is given them.
+  [Fact]
+  public void A_scroll_rack_item_gets_flag_pose_and_roll() {
+    ExItemDef def = ExItemDef.Create("test", "sheet");
+    ExStorage.ScrollRack(def, ExRolledSheet.DefaultShape, Scroll);
+    JObject json = def.ToJson();
+    Assert.True((bool)json["attributes"]!["scrollrackable"]!);
+    Assert.Equal(
+      ExStorage.OnScrollRack(Scroll)!.Translation.Z,
+      (double)
+        json["attributes"]!["onscrollrackTransform"]!["translation"]!["z"]!,
+      3
+    );
+    JToken roll = json["behaviors"]!.Single();
+    Assert.Equal("exlib.ExRolledSheet", (string?)roll["name"]);
+    Assert.Equal(
+      ExRolledSheet.DefaultShape,
+      (string?)roll["properties"]!["rolledShape"]
+    );
+    Assert.Throws<ArgumentException>(() =>
+      ExStorage.ScrollRack(
+        ExItemDef.Create("test", "flat"),
+        "x",
+        Box(0, 0, 0, 16, 0.5f, 14)
+      )
+    );
   }
 
   #endregion
