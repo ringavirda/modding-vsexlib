@@ -35,6 +35,8 @@ internal sealed class HandAssemblyControl {
   private string _fitCode = "";
   private string _target = "";
   private BlockFacing? _anchor;
+  private AssemblyCandidate? _kept;
+  private BlockFacing? _keptAnchor;
   private int _slot;
   private bool _pressed;
 
@@ -150,8 +152,8 @@ internal sealed class HandAssemblyControl {
     IPlayer? player,
     BlockSelection? selection
   ) {
-    AssemblyCandidate? was = Shown;
-    BlockFacing? wasAnchor = _anchor;
+    AssemblyCandidate? was = Shown ?? _kept;
+    BlockFacing? wasAnchor = _anchor ?? _keptAnchor;
     string? carried = null;
     _anchor = null;
     Part = null;
@@ -251,6 +253,14 @@ internal sealed class HandAssemblyControl {
       [.. _candidates.Select(c => c.Block.Code.ToString())],
       carried
     );
+    if (Part == null) {
+      _stepper.Forget();
+      _kept = null;
+      _keptAnchor = null;
+    } else if (Shown != null && _anchor != null) {
+      _kept = Shown;
+      _keptAnchor = _anchor;
+    }
     Short =
       CapFace != null ? IsCapShort(player)
       : KeyAt != null ? IsKeyShort(player)

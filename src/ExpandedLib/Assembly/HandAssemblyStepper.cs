@@ -5,11 +5,12 @@ using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Assembling;
 
-/// <summary>Which of the offered placements the client shows: a click steps to the next, a recompute keeps the shown one while it is still offered. Used from one thread.</summary>
+/// <summary>Which of the offered placements the client shows: a click steps to the next, a recompute keeps the shown one while it is still offered, and an empty offer keeps it for the next offer. Used from one thread.</summary>
 internal sealed class HandAssemblyStepper {
   private string _target = "";
   private IReadOnlyList<string> _offered = [];
   private int _index;
+  private string? _last;
 
   /// <summary>How many placements are offered.</summary>
   public int Count => _offered.Count;
@@ -29,7 +30,7 @@ internal sealed class HandAssemblyStepper {
     IReadOnlyList<string> offered,
     string? carried = null
   ) {
-    string? shown = Shown;
+    string? shown = Shown ?? _last;
     List<string> codes = [.. offered];
     int at = shown == null ? -1 : codes.IndexOf(shown);
     if (at < 0 && target != _target && carried != null)
@@ -37,7 +38,11 @@ internal sealed class HandAssemblyStepper {
     _target = target;
     _offered = offered;
     _index = at < 0 ? 0 : at;
+    _last = Shown ?? shown;
   }
+
+  /// <summary>Drops the placement an empty offer kept, so the next offer starts at its first.</summary>
+  public void Forget() => _last = null;
 
   /// <summary>Moves to the next placement, wrapping after the last.</summary>
   /// <returns>The code now shown; null when none is offered.</returns>
