@@ -452,8 +452,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   }
 
   // A catch whose sides would cross within the step carries only the part that meets them at its end; after SetNodeData.
-  // The gap a step leaves is not linear in the share where standing torque holds a side, so the share is narrowed
-  // between a share that leaves the sides apart and one that crosses them.
+  // Standing torque that holds a side makes the gap a step leaves non-linear in the share; the share is narrowed
+  // between one that leaves the sides apart and one that crosses them.
   private void MeetCatches(float dt) {
     foreach (var link in _catch.Keys) {
       if (!_slipping.TryGetValue(link, out int heading))
