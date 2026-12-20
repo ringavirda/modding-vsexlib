@@ -380,6 +380,41 @@ public class BillTextTests : IDisposable
     }
   }
 
+  // Fails when a byproduct line reads with any key but the "also makes" one.
+  [Fact]
+  public void A_byproduct_reads_also_makes()
+  {
+    Name("t:chips", "Chips");
+    TestLang
+      .Service.Get(ExlibLang.BillByproduct, Arg.Any<object[]>())
+      .Returns(ci => ExlibLang.BillByproduct + "|" + ci.Arg<object[]>()[0]);
+    try
+    {
+      string text = BillText
+        .Lines(
+          _world.World,
+          [
+            new BillLine(
+              BillDepartment.Smithy,
+              BillLineKind.Byproduct,
+              "t:chips",
+              2,
+              "vice"
+            ),
+          ]
+        )[^1]
+        .Text;
+
+      Assert.StartsWith(ExlibLang.BillByproduct + "|", text);
+    }
+    finally
+    {
+      TestLang
+        .Service.Get(ExlibLang.BillByproduct, Arg.Any<object[]>())
+        .Returns(ci => ci.Arg<string>());
+    }
+  }
+
   // Fails when a pattern with a registered name is named by its matches or reads "any kind".
   [Fact]
   public void A_registered_name_is_printed_for_its_pattern()
@@ -838,7 +873,7 @@ public class BillTextTests : IDisposable
     Assert.Equal(2, Options(BillLineKind.Work));
     Assert.Equal(2, Options(BillLineKind.MadeBy, BillDepartment.Stores));
     Assert.Equal(0, Options(BillLineKind.Work, code: "t:one"));
-    Assert.Equal(0, Options(BillLineKind.Leftover));
+    Assert.Equal(0, Options(BillLineKind.Byproduct));
     Assert.Equal(0, Options(BillLineKind.Kept, BillDepartment.Kept));
     Assert.Equal(0, Options(BillLineKind.Store, BillDepartment.Stores));
     Assert.Equal(0, Options(BillLineKind.Work, BillDepartment.Cupola));

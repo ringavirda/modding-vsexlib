@@ -117,7 +117,7 @@ public class BillReaderTests : IDisposable
     IReadOnlyList<BillLine> bill = Bill("t:plate", 3);
 
     Assert.Equal(2, One(bill, BillLineKind.Work, "t:plate").Count);
-    Assert.Equal(1, One(bill, BillLineKind.Leftover, "t:plate").Count);
+    Assert.DoesNotContain(bill, l => l.Code == "t:plate" && l.Kind != BillLineKind.Work);
     Assert.Equal(6, One(bill, BillLineKind.Store, Iron).Count);
     BillLine kept = One(bill, BillLineKind.Kept, "game:hammer-iron");
     Assert.Equal(1, kept.Count);
@@ -559,7 +559,7 @@ public class BillReaderTests : IDisposable
     IReadOnlyList<BillLine> bill = Bill("t:bar", 3);
 
     Assert.Equal(2, One(bill, BillLineKind.Work, "t:bar").Count);
-    Assert.Equal(1, One(bill, BillLineKind.Leftover, "t:bar").Count);
+    Assert.DoesNotContain(bill, l => l.Code == "t:bar" && l.Kind != BillLineKind.Work);
     Assert.Equal(2, One(bill, BillLineKind.Store, Iron).Count);
     Assert.Equal(1, One(bill, BillLineKind.Kept, "t:shear").Count);
   }
@@ -622,7 +622,7 @@ public class BillReaderTests : IDisposable
       )
     );
     Assert.Equal(1, One(bill, BillLineKind.Work, "game:course-red").Count);
-    Assert.Equal(1, One(bill, BillLineKind.Leftover, "game:course-red").Count);
+    Assert.DoesNotContain(bill, l => l.Code == "game:course-red" && l.Kind != BillLineKind.Work);
     Assert.Equal(8, One(bill, BillLineKind.Store, "game:brick-red").Count);
     Assert.Equal(3, One(bill, BillLineKind.NoRoute, "t:hoop").Count);
   }

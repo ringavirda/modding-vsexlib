@@ -14,7 +14,7 @@ namespace ExpandedLib.Bills;
 
 /// <summary>Expands a product into its whole bill from the edges the registered
 /// <see cref="BillSources"/> read: work by department, Stores, the items kept once and the
-/// left-overs. Every quantity is read from the loaded world.</summary>
+/// byproducts. Every quantity is read from the loaded world.</summary>
 public static class Bill
 {
   private const string GameDomain = "game:";
@@ -332,24 +332,15 @@ public static class Bill
         crafts * yield,
         crafts * edge.Seconds,
         BillFor.Join(node.For),
-        node.AcceptsOrNull
+        node.AcceptsOrNull,
+        node.Need
       )
     );
-    if (crafts * yield > node.Need)
-      lines.Add(
-        new BillLine(
-          edge.Department,
-          BillLineKind.Leftover,
-          edge.Output,
-          crafts * yield - node.Need,
-          edge.Station
-        )
-      );
     foreach (BillInput by in edge.Byproducts.Where(b => b.Quantity > 0))
       lines.Add(
         new BillLine(
           edge.Department,
-          BillLineKind.Leftover,
+          BillLineKind.Byproduct,
           by.Code,
           crafts * by.Quantity,
           edge.Station

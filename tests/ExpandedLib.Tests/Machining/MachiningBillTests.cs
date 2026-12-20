@@ -97,7 +97,7 @@ public class MachiningBillTests : IDisposable
       Assert
         .Single(
           bill,
-          l => l.Kind == BillLineKind.Leftover && l.Code == "t:chips"
+          l => l.Kind == BillLineKind.Byproduct && l.Code == "t:chips"
         )
         .Count
     );

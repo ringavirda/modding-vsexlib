@@ -195,7 +195,7 @@
   "bill-dept-stores": "Склад",
   "bill-dept-kept": "Потрібно один раз",
   "bill-seconds": "{0} с на номінальній швидкості",
-  "bill-leftover": "Залишок: {0}",
+  "bill-byproduct": "Також дає: {0}",
   "bill-any": "{0}, будь-якого виду",
   "bill-madeby": "Виготовляється: {0}",
   "bill-anvil": "Ковадло",
