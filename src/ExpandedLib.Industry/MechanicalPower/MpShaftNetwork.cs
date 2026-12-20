@@ -452,27 +452,48 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   }
 
   // A catch whose sides would cross within the step carries only the part that meets them at its end; after SetNodeData.
+  // The gap a step leaves is not linear in the share where standing torque holds a side, so the share is narrowed
+  // between a share that leaves the sides apart and one that crosses them.
   private void MeetCatches(float dt) {
     foreach (var link in _catch.Keys) {
       if (!_slipping.TryGetValue(link, out int heading))
         continue;
       float gap = SlipEnds(link).Delta;
-      var full = Store.Clone();
-      full.Step(dt, float.PositiveInfinity);
-      float carried = GapIn(full, link);
+      float GapAt(float share) {
+        var stepped = Store.Clone();
+        if (share != 1f)
+          AddLinkSlip(stepped, link, heading, share - 1f);
+        stepped.Step(dt, float.PositiveInfinity);
+        return GapIn(stepped, link);
+      }
+      float carried = GapAt(1f);
       if (gap == 0f || carried * gap > 0f)
         continue;
-      var free = Store.Clone();
-      AddLinkSlip(free, link, heading, -1f);
-      free.Step(dt, float.PositiveInfinity);
-      float left = GapIn(free, link);
+      float left = GapAt(0f);
       if (left * gap <= 0f || left == carried)
         continue;
-      float share = left / (left - carried);
+      (float apart, float apartGap) = (0f, left);
+      (float crossed, float crossedGap) = (1f, carried);
+      float share = apart + (crossed - apart) * apartGap / (apartGap - crossedGap);
+      for (int pass = 0; pass < MeetPasses; pass++) {
+        float met = GapAt(share);
+        if (MathF.Abs(met) <= MeetTolerance * MathF.Abs(gap))
+          break;
+        if (met * gap > 0f)
+          (apart, apartGap) = (share, met);
+        else
+          (crossed, crossedGap) = (share, met);
+        share = apart + (crossed - apart) * apartGap / (apartGap - crossedGap);
+      }
       AddLinkSlip(Store, link, heading, share - 1f);
       _met[link] = share;
     }
   }
+
+  private const int MeetPasses = 4;
+
+  // The part of the gap a met catch may leave, or cross by, at the end of its step.
+  private const float MeetTolerance = 1e-3f;
 
   // Input over output speed in store, as SlipEnds reads it in the run.
   private float GapIn(MpShaftStore store, IMpEnergyLink link) {
