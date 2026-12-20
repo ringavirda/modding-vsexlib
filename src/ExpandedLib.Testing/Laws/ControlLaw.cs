@@ -254,7 +254,7 @@ public static class ControlLaw
       BlockPos[] standing = BlockLaws.FillersOf(world, at);
       int[] angles = block is BlockFilledMegastructure mega
         ? [mega.StructureAngle]
-        : Angles;
+        : [host.StructureAngle, .. Angles];
       foreach (int angle in angles)
       {
         List<FillerCell> footprint = StructureFillers.FootprintCells(
