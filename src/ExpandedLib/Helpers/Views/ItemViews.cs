@@ -44,17 +44,19 @@ public static class ItemViews {
   ) {
     bool hidden = HiddenHold(collectible);
     ItemViewSet? views = ComputeHeld(api, collectible, allowLong);
-    return hidden && views != null
-      ? views with {
-        TpHand = HiddenHand,
-        IdleClip = null,
-        ReadyClip = null,
-        HitClip = null,
-        UseClip = null,
-        Hidden = true,
-      }
-      : views;
+    return hidden && views != null ? Hide(views) : views;
   }
+
+  // The views of a collectible held as nothing: the slot and ground stay, the hand scales to nothing, no clips.
+  internal static ItemViewSet Hide(ItemViewSet views) =>
+    views with {
+      TpHand = HiddenHand,
+      IdleClip = null,
+      ReadyClip = null,
+      HitClip = null,
+      UseClip = null,
+      Hidden = true,
+    };
 
   // Scale 0 draws nothing in either hand; the game reads the hand transforms and leaves the pose to the idle clip.
   internal static ModelTransform HiddenHand {

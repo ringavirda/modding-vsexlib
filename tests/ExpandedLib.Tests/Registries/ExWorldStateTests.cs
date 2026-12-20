@@ -26,6 +26,7 @@ public class ExWorldStateTests {
   private static readonly Dictionary<string, string> Caches = new() {
     ["ExpandedLib.Helpers.ItemViewsPass.GameClips"] =
       "the game's own clip names, constants of the game that no world changes",
+    ["ExpandedLib.Helpers.ItemViewsPass.Originals"] = WeakByWorld,
     ["ExpandedLib.Structures.FreeCellCollisionPatch._owner"] = Scratch,
     ["ExpandedLib.Structures.FreeCellCollisionPatch._found"] = Scratch,
     ["ExpandedLib.Structures.FreeCellRayPatch._box"] = Scratch,

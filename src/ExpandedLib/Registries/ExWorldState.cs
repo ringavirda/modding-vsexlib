@@ -68,6 +68,7 @@ public static class ExWorldState {
     ProcessText.ResetForWorld();
     BayOccupancyRegistry.ResetForWorld();
     CollectibleViews.ResetForWorld();
+    ItemViewsPass.ResetForWorld();
 #if GAME_GE_1_22
     BillSources.ResetForWorld();
     BillText.ResetForWorld();
