@@ -136,7 +136,6 @@
   "command-record-player": "Записувати може лише гравець.",
   "command-record-failed": "Запис не вдався: {0}",
   "game:placefailure-exlib-noorientation": "Неможливо сформувати з'єднання - немає коректної орієнтації.",
-  "game:placefailure-exlib-mpshaft-jam": "Ці вали заклинить - з'єднання замикають кільце, яке не зможе обертатися.",
   "game:placefailure-exlib-belt-notparallel": "Шківи мають обертатися навколо паралельних осей.",
   "game:placefailure-exlib-belt-plane": "Шківи мають стояти в одній площині впоперек осі.",
   "game:placefailure-exlib-belt-reach": "Шківи надто далеко один від одного для паса.",

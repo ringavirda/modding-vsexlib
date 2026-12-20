@@ -28,10 +28,6 @@ public class RefusalTextGuards {
       "not one sentence; emptied by F1 stations",
     ["en: game:placefailure-exlib-noorientation: hyphen chain"] =
       "hyphen chain; emptied by F1 stations",
-    ["en: game:placefailure-exlib-mpshaft-jam: not one sentence"] =
-      "not one sentence; emptied by F5 power line",
-    ["en: game:placefailure-exlib-mpshaft-jam: hyphen chain"] =
-      "hyphen chain; emptied by F5 power line",
     ["en: game:placefailure-exlib-belt-notparallel: not one sentence"] =
       "not one sentence; emptied by F5 power line",
     ["en: game:placefailure-exlib-belt-plane: not one sentence"] =
@@ -129,10 +125,6 @@ public class RefusalTextGuards {
       "not one sentence; emptied by F1 stations",
     ["ru: game:placefailure-exlib-noorientation: hyphen chain"] =
       "hyphen chain; emptied by F1 stations",
-    ["ru: game:placefailure-exlib-mpshaft-jam: not one sentence"] =
-      "not one sentence; emptied by F5 power line",
-    ["ru: game:placefailure-exlib-mpshaft-jam: hyphen chain"] =
-      "hyphen chain; emptied by F5 power line",
     ["ru: game:placefailure-exlib-belt-notparallel: not one sentence"] =
       "not one sentence; emptied by F5 power line",
     ["ru: game:placefailure-exlib-belt-plane: not one sentence"] =
@@ -228,10 +220,6 @@ public class RefusalTextGuards {
       "not one sentence; emptied by F1 stations",
     ["uk: game:placefailure-exlib-noorientation: hyphen chain"] =
       "hyphen chain; emptied by F1 stations",
-    ["uk: game:placefailure-exlib-mpshaft-jam: not one sentence"] =
-      "not one sentence; emptied by F5 power line",
-    ["uk: game:placefailure-exlib-mpshaft-jam: hyphen chain"] =
-      "hyphen chain; emptied by F5 power line",
     ["uk: game:placefailure-exlib-belt-notparallel: not one sentence"] =
       "not one sentence; emptied by F5 power line",
     ["uk: game:placefailure-exlib-belt-plane: not one sentence"] =

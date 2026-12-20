@@ -266,24 +266,34 @@ internal sealed partial class MpShaftStore {
     return true;
   }
 
-  /// <summary>True when the joint <see cref="TryAddEdge"/> takes these arguments for would close a ring whose ratio
-  /// product is 1 and whose sign product is -1: the ring could turn but for its senses, which disagree.</summary>
+  /// <summary>True when <see cref="TryAddEdge"/> would refuse the joint these arguments name because it closes a ring
+  /// that cannot turn: the two nodes are in one group and their ratios disagree with the joint's ratio and sign.</summary>
   /// <param name="input">Index of the input node.</param>
   /// <param name="output">Index of the output node.</param>
   /// <param name="ratio">Input speed over output speed in magnitude, above zero.</param>
   /// <param name="sign">+1 when the output turns the same way as the input, -1 against it.</param>
   /// <returns>False when the two nodes are in different groups.</returns>
-  public bool Reverses(int input, int output, float ratio, int sign) {
+  public bool Refuses(int input, int output, float ratio, int sign) {
     if (_group[input] != _group[output])
       return false;
     float expected = _ratio[input] * (sign < 0 ? -1f : 1f) / ratio;
-    return MathF.Abs(_ratio[output] + expected)
-      <= 1e-4f * MathF.Max(1f, MathF.Abs(expected));
+    return MathF.Abs(_ratio[output] - expected)
+      > 1e-4f * MathF.Max(1f, MathF.Abs(expected));
   }
 
   /// <summary>Marks the node as standing in a ring that cannot turn, or clears the mark: <see cref="Step"/> holds the
   /// group of a marked node at rest. Copies of the store keep the mark; <see cref="TakeLoose"/> clears it.</summary>
   public void SetJam(int node, bool jammed) => _jam[node] = jammed;
+
+  /// <summary>Stops at once, angle kept, every group a node marked by <see cref="SetJam"/> stands in, so no node reads
+  /// the speed the joints mixed before the next <see cref="Step"/>.</summary>
+  public void StopJammed() {
+    for (int i = 0; i < _nodes; i++)
+      if (_jam[i]) {
+        _speed[_group[i]] = 0f;
+        _rest[_group[i]] = true;
+      }
+  }
 
   /// <summary>True when a node of the group is marked by <see cref="SetJam"/>.</summary>
   public bool Jammed(int group) {
@@ -576,10 +586,9 @@ internal sealed partial class MpShaftStore {
   }
 
   /// <summary>
-  /// Advances every group by <paramref name="dt"/> with the declared drives, loads and meshes. Loads, standing
-  /// torque and mesh loss only oppose motion: a group stops at zero and stays at rest while the drive does not exceed
-  /// them, a group with no inertia at once, zero opposition included; a group with no inertia under a drive above its
-  /// opposition keeps its speed. A jammed group (<see cref="SetJam"/>) stops at once and stays at rest.
+  /// Advances every group by <paramref name="dt"/>. Loads, standing torque and mesh loss only oppose motion: a group
+  /// stops at zero while the drive does not exceed them (with no inertia at once, zero opposition included), a jammed
+  /// group (<see cref="SetJam"/>) always; with no inertia under a larger drive it keeps its speed.
   /// </summary>
   /// <param name="dt">Step length in seconds, above zero.</param>
   /// <param name="maxSpeed">Speed limit of every group in rad/s, above zero.</param>
@@ -650,9 +659,8 @@ internal sealed partial class MpShaftStore {
 
   /// <summary>
   /// Finds for every group the reference speed where the drives, along their curves, equal the resistance at the
-  /// declared loads with <see cref="SetMeanLoad"/> means. Settles at the present speed with no inertia, 0 when the
-  /// drive cannot hold the group turning or the group is jammed, NaN when it outruns the resistance at every speed
-  /// searched.
+  /// declared loads with <see cref="SetMeanLoad"/> means. Settles at the present speed with no inertia, 0 when jammed
+  /// or when the drive cannot hold the group turning, NaN when it outruns the resistance at every speed searched.
   /// </summary>
   /// <param name="driveAt">Drive torque (N*m, signed as <see cref="SetDrive"/> stores it) of a node at a node speed (rad/s, signed); 0 for a node with no drive. Called at trial speeds, so it must change no state.</param>
   public void SolveSettling(Func<int, float, float> driveAt) {

@@ -1185,8 +1185,6 @@ static ExpandedLib.Industry.Casting.SandStationLogic.FeedFilling(ExpandedLib.Ind
 static ExpandedLib.Industry.Casting.SandStationLogic.MetalStateKey(float temperature, float meltingPoint, bool hardened, bool shakeoutReady = false) -> string!
 const ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.GlowCapTemperature = 1200f -> float
 static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.IncandescenceColor(float temperature) -> float[]!
-ExpandedLib.Industry.MechanicalPower.MpRingTrace
-static ExpandedLib.Industry.MechanicalPower.MpRingTrace.Jams(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, ExpandedLib.Networks.INetworkMember! member, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>! links, System.Collections.Generic.IEnumerable<Vintagestory.API.MathTools.BlockPos!>! others, System.Func<Vintagestory.API.MathTools.BlockPos!, System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!>! linksAt) -> bool
 static ExpandedLib.Industry.Heat.HeatBalanceHud.AppendLedger(Vintagestory.API.Common.Block? block, System.Text.StringBuilder! sb, in ExpandedLib.Industry.Heat.HeatBalance hb, float internalTemp, float thresholdTemp, in ExpandedLib.Industry.Heat.HeatBalanceLedgerKeys keys, System.Func<float, string!>! temp) -> void
 ExpandedLib.Industry.Metals.CollectibleBehaviorGrade
 ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.CollectibleBehaviorGrade(Vintagestory.API.Common.CollectibleObject! collObj) -> void

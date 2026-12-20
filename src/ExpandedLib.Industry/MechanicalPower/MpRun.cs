@@ -117,8 +117,8 @@ public static class MpRun {
   /// <param name="system">The network system; null reads as no run.</param>
   /// <param name="pos">The cell of a port of the link; of several such links slipping over their caps, the largest demand counts.</param>
   /// <returns>N*m at the link's input node's own speed, above its cap; 0 when the cell is on no "mpshaft" run or holds no
-  /// such link, while the link holds or is open, and while it slips for another reason than its cap: freewheeling,
-  /// engaged with its sides apart, or refused by the run. It never throws.</returns>
+  /// such link, while the link holds or is open, and while it slips for another reason than its cap: freewheeling or
+  /// engaged with its sides apart. It never throws.</returns>
   public static float DemandNm(BlockNetworkModSystem? system, BlockPos pos) =>
     (system?.GetNetworkAt(pos) as MpShaftNetwork)?.DemandNm(pos) ?? 0f;
 

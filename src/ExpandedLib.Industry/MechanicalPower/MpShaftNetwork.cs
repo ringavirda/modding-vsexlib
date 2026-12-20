@@ -16,8 +16,7 @@ namespace ExpandedLib.Industry.MechanicalPower;
 /// unloaded chunk holds still whole.
 /// </summary>
 internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
-  : BlockNetwork(system),
-    INetworkPlacementCheck
+  : BlockNetwork(system)
 #if GAME_GE_1_22
     ,
     ExpandedLib.Recording.IRecordedRun
@@ -936,7 +935,33 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         _catching.Add(link);
   }
 
-  // The store is rebuilt from the graph, so a joint whose crossing or link is gone is dropped and a merged run's seam joined. A joint that closes a ring whose senses disagree jams the group it would have closed; a link that closes a ring of another ratio slips.
+  // A link entering with its sides apart that would close a ring the other joints cannot turn with is taken out of
+  // the slipping again, so the rebuild refuses it and the ring jams; the rest of entering stays.
+  private void KeepRingClosers(
+    List<MpShaftJoint> joints,
+    List<IMpEnergyLink> entering
+  ) {
+    var trial = new MpShaftStore();
+    trial.TakeLoose(Store, NodeKeys);
+    MpShaftJoints.Apply(
+      trial,
+      joints.Where(j => j.Link == null || !_slipping.ContainsKey(j.Link))
+    );
+    foreach (var link in entering.ToList())
+      if (
+        trial.Refuses(
+          trial.IndexOf(link.From),
+          trial.IndexOf(link.To),
+          link.Ratio,
+          link.Sign
+        )
+      ) {
+        _slipping.Remove(link);
+        entering.Remove(link);
+      }
+  }
+
+  // The store is rebuilt from the graph, so a joint whose crossing or link is gone is dropped and a merged run's seam joined. A joint that closes a ring whose ratios or senses disagree, a link entering with its sides apart included, jams the group it would have closed.
   private void BuildJoints(IBlockAccessor world) {
     var joints = MpShaftJoints.Gather(
       world,
@@ -980,14 +1005,13 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
           MathF.Abs(Store.NodeSpeed(input)),
           MathF.Abs(Store.NodeSpeed(output) * link.Ratio)
         );
-        if (
-          MathF.Abs(delta) > 0.01f * scale
-          && !Store.Reverses(input, output, link.Ratio, link.Sign)
-        ) {
+        if (MathF.Abs(delta) > 0.01f * scale) {
           _slipping[link] = MathF.Sign(delta);
           entering.Add(link);
         }
       }
+    if (entering.Count > 0)
+      KeepRingClosers(joints, entering);
     _catching.Clear();
     foreach (var link in entering)
       _catch[link] = CatchBound(world, link, joints);
@@ -995,13 +1019,9 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     var rebuilt = new MpShaftStore();
     rebuilt.TakeLoose(Store, NodeKeys);
     foreach (var refused in MpShaftJoints.Apply(rebuilt, joints))
-      if (MpShaftJoints.Reverses(rebuilt, refused))
-        rebuilt.SetJam(rebuilt.IndexOf(refused.Input), true);
-      else if (refused.Link != null) {
-        _slipping[refused.Link] = 1;
-        _catch.Remove(refused.Link);
-      }
+      rebuilt.SetJam(rebuilt.IndexOf(refused.Input), true);
     rebuilt.Settle(apart);
+    rebuilt.StopJammed();
     Store = rebuilt;
     _edgesSolved = 0;
     _links.Clear();
@@ -1079,39 +1099,6 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
       }
     }
     return reached;
-  }
-
-  /// <summary>Tries the joints <paramref name="block"/> would add at <paramref name="pos"/>, with every joint the run already has, on a copy of the store; the run itself is not touched.</summary>
-  /// <param name="world">The accessor the joints are read through.</param>
-  /// <param name="pos">The cell the block would fill.</param>
-  /// <param name="block">The variant about to be placed; a block that is no network member is accepted.</param>
-  /// <param name="failureCode">Set to <c>exlib-mpshaft-jam</c> when a new joint closes a ring whose ratio product is not 1; empty otherwise.</param>
-  /// <returns>False when a new joint would close a ring of another ratio. A ring whose senses alone disagree is accepted, and the run holds it jammed at rest until a piece of the ring leaves.</returns>
-  public bool AcceptsMember(
-    IBlockAccessor world,
-    BlockPos pos,
-    Block block,
-    out string failureCode
-  ) {
-    failureCode = "";
-    if (block is not INetworkMember member)
-      return true;
-    var links = (block as IMpEnergyLinkSource)?.LinksAt(world, pos) ?? [];
-    if (
-      !MpShaftJoints.Jams(
-        world,
-        Store.Clone(),
-        NodeKeys,
-        pos,
-        member,
-        links,
-        p => NetworkMembership.Resolve(world, p, NetworkType),
-        p => MpShaftJoints.LinksOf(world, p)
-      )
-    )
-      return true;
-    failureCode = "exlib-mpshaft-jam";
-    return false;
   }
 
   public override void OnTopologyChanged() {

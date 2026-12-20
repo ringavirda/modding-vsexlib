@@ -7,7 +7,7 @@ using Vintagestory.API.Server;
 
 namespace ExpandedLib.Networks;
 
-/// <summary>Refuses, on the server, a placement the block's network type would not take, such as a shaft that closes a jamming ring, and tells the placing player why. Declared on the block as <c>{ "name": "ExNetworkPlacement" }</c>; <c>networkType</c> names the type to ask and is the block's own <see cref="INetworkMember.NetworkType"/> when left out. A <see cref="BlockNetworkNode"/> asks its own type without declaring this.</summary>
+/// <summary>Refuses, on the server, a placement the block's network type would not take, and tells the placing player why. Declared on the block as <c>{ "name": "ExNetworkPlacement" }</c>; <c>networkType</c> names the type to ask and is the block's own <see cref="INetworkMember.NetworkType"/> when left out. A <see cref="BlockNetworkNode"/> asks its own type without declaring this.</summary>
 [BlockBehaviorRegister("ExNetworkPlacement", PrefixModId = false)]
 public class BlockBehaviorExNetworkPlacement : BlockBehavior {
   /// <summary>Creates the behaviour for <paramref name="block"/>; <see cref="Initialize"/> reads the declared network type.</summary>

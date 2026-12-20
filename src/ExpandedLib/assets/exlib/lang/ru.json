@@ -136,7 +136,6 @@
   "command-record-player": "Записывать может только игрок.",
   "command-record-failed": "Запись не удалась: {0}",
   "game:placefailure-exlib-noorientation": "Невозможно сформировать соединение - нет подходящей ориентации.",
-  "game:placefailure-exlib-mpshaft-jam": "Эти валы заклинит - соединения замыкают кольцо, которое не сможет вращаться.",
   "game:placefailure-exlib-belt-notparallel": "Шкивы должны вращаться вокруг параллельных осей.",
   "game:placefailure-exlib-belt-plane": "Шкивы должны стоять в одной плоскости поперёк оси.",
   "game:placefailure-exlib-belt-reach": "Шкивы слишком далеко друг от друга для ремня.",

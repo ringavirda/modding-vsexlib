@@ -85,20 +85,6 @@ public class MpMeshLinkTests {
     }
   }
 
-  private sealed class GearBlock(IMpEnergyLink link)
-    : Block,
-      INetworkConnector,
-      IMpEnergyLinkSource {
-    public string NetworkType => "mpshaft";
-
-    public bool HasConnectorAt(BlockFacing face) => face == BlockFacing.NORTH;
-
-    public IEnumerable<IMpEnergyLink> LinksAt(
-      IBlockAccessor world,
-      BlockPos pos
-    ) => [link];
-  }
-
   private static readonly BlockPos A = new(0, 0, 0);
   private static readonly BlockPos B = new(0, 0, 4);
   private static readonly BlockPos F = new(1, 0, 0);
@@ -310,18 +296,21 @@ public class MpMeshLinkTests {
     Assert.NotSame(p.World.NetworkAt(A), p.World.NetworkAt(B));
   }
 
-  // Fails when a mesh closing a ring of sign product -1 is accepted (mutant: AcceptsMember skips links).
+  // Fails when the refused mesh joint marks nothing (mutant: BuildJoints leaves out SetJam): a mesh closing a ring of sign product -1 then leaves it turning.
   [Fact]
-  public void A_mesh_closing_a_ring_of_product_minus_one_jams() {
+  public void A_mesh_closing_a_ring_of_product_minus_one_fits_and_jams() {
     var w = NewWorld();
-    var a = new Cell(100f);
+    var a = new Cell(100f) { Drive = 100f };
     var d = new Cell(100f);
     var frame = new FrameEntity();
     Put(w, A, a, new CellMember(a, "es"));
     Put(w, F, frame, new FrameMember(frame));
-    Put(w, D, d, new CellMember(d, "wn"));
-    var host = new Host { Pos = C.Copy() };
-    var mesh = new BEBehaviorMpMesh(host);
+    Put(w, D, d, new CellMember(d, "wn"), new BEBehaviorMpMesh(d));
+    Tick(w);
+    Tick(w);
+    var gear = new Cell(100f);
+    var mesh = new BEBehaviorMpMesh(gear);
+    Put(w, C, gear, new CellMember(gear, "n"), mesh);
     mesh.Connect(
       NodeKey.Centre(C),
       NodeKey.Centre(D),
@@ -331,16 +320,12 @@ public class MpMeshLinkTests {
       Ultimate,
       1f
     );
-    var gear = TestBlocks.Configure(
-      new GearBlock(mesh.Links.Single()),
-      "test:gear",
-      4999
-    );
+    Tick(w);
+    Tick(w);
 
-    bool accepted = Run(w).AcceptsMember(w.Accessor, C, gear, out string code);
-
-    Assert.False(accepted);
-    Assert.Equal("exlib-mpshaft-jam", code);
+    var store = Run(w).Store;
+    Assert.True(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A)))));
+    Assert.Equal(0f, store.NodeSpeed(store.IndexOf(NodeKey.Centre(A))));
   }
 
   private static readonly BlockPos E = new(0, 0, 8);

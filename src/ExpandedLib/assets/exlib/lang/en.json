@@ -136,7 +136,6 @@
   "command-record-player": "Only a player can record.",
   "command-record-failed": "Recording failed: {0}",
   "game:placefailure-exlib-noorientation": "Cannot connect to the neighbouring blocks - no valid orientation here.",
-  "game:placefailure-exlib-mpshaft-jam": "These shafts would jam - the joints close a ring that cannot turn.",
   "game:placefailure-exlib-belt-notparallel": "The pulleys must turn about parallel axes.",
   "game:placefailure-exlib-belt-plane": "The pulleys must stand in one plane across their axis.",
   "game:placefailure-exlib-belt-reach": "The pulleys are too far apart for a belt.",

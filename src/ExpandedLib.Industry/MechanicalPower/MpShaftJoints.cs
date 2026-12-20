@@ -102,56 +102,6 @@ internal static class MpShaftJoints {
     return joints;
   }
 
-  /// <summary>Tries the joints a member would add at a cell, with every joint among the cells already there, on <paramref name="scratch"/>.</summary>
-  /// <param name="world">The accessor members and their block entities are read through.</param>
-  /// <param name="scratch">A store holding the run's nodes and joints, or empty; extended, so a copy.</param>
-  /// <param name="keys">The nodes of the cells already there.</param>
-  /// <param name="pos">The cell the member would fill.</param>
-  /// <param name="member">The member that would stand at <paramref name="pos"/>.</param>
-  /// <param name="links">The links the member would hold at <paramref name="pos"/>.</param>
-  /// <param name="memberAt">How the cell at another position takes part in the run, or null when it does not.</param>
-  /// <param name="linksAt">The links held at another position.</param>
-  /// <returns>True when a joint touching <paramref name="pos"/> closes a ring whose ratio product is not 1. A ring whose
-  /// ratio product is 1 and sign product -1 does not count: it fits, and the run holds it jammed.</returns>
-  internal static bool Jams(
-    IBlockAccessor world,
-    MpShaftStore scratch,
-    IEnumerable<NodeKey> keys,
-    BlockPos pos,
-    INetworkMember member,
-    IEnumerable<IMpEnergyLink> links,
-    System.Func<BlockPos, INetworkMember?> memberAt,
-    System.Func<BlockPos, IEnumerable<IMpEnergyLink>> linksAt
-  ) {
-    var all = new HashSet<NodeKey>(keys);
-    foreach (byte slot in member.Slots(world, pos))
-      all.Add(new NodeKey(pos, slot));
-    foreach (var key in all)
-      if (!scratch.Nodes.ContainsKey(key))
-        scratch.AddNode(key, scratch.AddGroup(), 0f, 0f);
-    var joints = Gather(
-      world,
-      all,
-      p => p.Equals(pos) ? member : memberAt(p),
-      p => p.Equals(pos) ? links : linksAt(p)
-    );
-    bool Touches(MpShaftJoint j) =>
-      j.Input.Pos.Equals(pos) || j.Output.Pos.Equals(pos);
-    Apply(scratch, joints.Where(j => !Touches(j)));
-    return Apply(scratch, joints.Where(Touches))
-      .Any(j => !Reverses(scratch, j));
-  }
-
-  /// <summary>True when <paramref name="store"/> refused <paramref name="joint"/> only because its ring's senses
-  /// disagree (<see cref="MpShaftStore.Reverses"/>).</summary>
-  internal static bool Reverses(MpShaftStore store, MpShaftJoint joint) =>
-    store.Reverses(
-      store.IndexOf(joint.Input),
-      store.IndexOf(joint.Output),
-      joint.Ratio,
-      joint.Sign
-    );
-
   // The junction sense the node's block entity, or its principal's, gives a joint across face; +1 where none answers.
   private static int SenseAcross(
     IBlockAccessor world,
@@ -190,7 +140,7 @@ internal static class MpShaftJoints {
   /// <summary>Adds <paramref name="joints"/> to <paramref name="store"/> in order, skipping those it already holds.</summary>
   /// <param name="store">The store to extend; every key of a joint must be a node of it. A node meeting a joint of a ratio other than its group's must be alone in its group.</param>
   /// <param name="joints">The joints to add.</param>
-  /// <returns>The joints the store refused as closing a jamming ring; none of them was added.</returns>
+  /// <returns>The joints the store refused as closing a ring that cannot turn; none of them was added.</returns>
   public static List<MpShaftJoint> Apply(
     MpShaftStore store,
     IEnumerable<MpShaftJoint> joints

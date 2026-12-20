@@ -7,12 +7,12 @@ namespace ExpandedLib.Tests;
 
 /// <summary>A coupling thrown out under a running line and engaged again, with a belt and a reversing junction on the driver side: <see cref="MpShaftNetwork"/> senses and slips.</summary>
 public class MpCouplingThrowTests {
-  // Fails when each run's anchor is seeded with drawn 1 again: once the coupling catches and the belt slips, the producer is driven backward and the belt reads its sides in mixed frames.
+  // Fails when, once the coupling catches and the belt slips, the producer is driven backward, a cell's drawn sense flips, or the belt reads its sides in different frames.
   [Fact]
   public void A_thrown_coupling_engaged_again_leaves_senses_and_the_producer_alone() {
     using var rig = new CouplingRig(30f, 2f, 100f, 400f, 120f);
     rig.Tick(50);
-    float steady = rig.SpeedAt(CouplingRig.Producer);
+    float steady = rig.OwnSpeedAt(CouplingRig.Producer);
     float[] senses = [.. CouplingRig.Cells.Select(rig.DrawnAt)];
     var (driver, driven) = rig.Inertia;
     Assert.True(steady > 0f);
@@ -32,7 +32,7 @@ public class MpCouplingThrowTests {
       rig.Tick();
       string at = $"step {step}";
       Assert.Equal(senses, CouplingRig.Cells.Select(rig.DrawnAt));
-      float producer = rig.SpeedAt(CouplingRig.Producer);
+      float producer = rig.OwnSpeedAt(CouplingRig.Producer);
       Assert.True(producer >= floor, $"{at}: the producer fell to {producer}");
       bool joined = rig.Joined(CouplingRig.BeltHost);
       slipped |= !joined;

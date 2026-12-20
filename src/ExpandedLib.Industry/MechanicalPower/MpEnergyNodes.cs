@@ -111,7 +111,7 @@ public interface IMpEnergySegment {
   /// (<see cref="MpSegmentReading.WriteTo"/>) and marks itself dirty. Does nothing by default.</summary>
   void StoreReading(MpSegmentReading reading) { }
 
-  /// <summary>Takes whether the segment stands in a run held at rest by a ring whose senses disagree, which frees
+  /// <summary>Takes whether the segment stands in a run held at rest by a ring whose ratios or senses disagree, which frees
   /// when a piece of the ring leaves. Called when the segment joins a run and whenever the answer changes; the block
   /// entity keeps it for its block info. Does nothing by default.</summary>
   /// <param name="jammed">True while the run is jammed.</param>
