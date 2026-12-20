@@ -289,7 +289,10 @@ public class BillExpandTests : IDisposable
       3,
       Assert.Single(bill, l => l.Kind == BillLineKind.Work).Count
     );
-    Assert.DoesNotContain(bill, l => l.Code == "t:bolt" && l.Kind != BillLineKind.Work);
+    Assert.DoesNotContain(
+      bill,
+      l => l.Code == "t:bolt" && l.Kind != BillLineKind.Work
+    );
     BillLine work = Assert.Single(bill, l => l.Kind == BillLineKind.Work);
     Assert.Equal(6, work.Pieces);
     Assert.Equal(5, work.Needed);
