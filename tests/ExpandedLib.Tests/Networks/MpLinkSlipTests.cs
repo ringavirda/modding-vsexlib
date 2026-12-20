@@ -188,9 +188,9 @@ public class MpLinkSlipTests {
     Assert.Equal(0f, MpRun.DemandNm(w.Networks, F));
   }
 
-  // Fails when a belt engaged at rest into a mismatched ring is not kept slipping once the run turns.
+  // Fails when a 1:2 belt engaged at rest into a ring of 1:1 joints leaves the ring turning (mutant: BuildJoints leaves out SetJam; Step's jammed branch dropped).
   [Fact]
-  public void Belt_InAMismatchedRingEngagedAtRestSlips() {
+  public void Belt_InAMismatchedRingEngagedAtRestJams() {
     var w = NewWorld();
     var a = new Cell(100f) { Drive = 1000f };
     var c = new Cell(100f);
@@ -207,11 +207,9 @@ public class MpLinkSlipTests {
     for (int i = 0; i < 20; i++)
       Tick(w);
 
-    float wa = SpeedAt(w, A);
-    Assert.True(
-      wa < 12f,
-      $"A {wa}; with no drag {1000f * 0.2f * 20 / 300f}; slipping at 312 N*m {(1000f - 312f) * 0.2f * 20 / 300f}"
-    );
+    var store = Run(w).Store;
+    Assert.True(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A)))));
+    Assert.Equal(0f, SpeedAt(w, A));
   }
 
   // Fails when a merge across a geared seam mixes the other run in at its old ratios instead of its own.

@@ -473,7 +473,7 @@ public class MpShaftJointTests {
     Assert.Equal(0f, SpeedAt(w, A));
   }
 
-  // Fails when a link whose ends already turn in one group at another ratio enters slipping (mutant: BuildJoints leaves out KeepRingClosers): the 1:2 link closing a turning ring then slips for ever instead of jamming it.
+  // Fails when the refused link marks nothing (mutant: BuildJoints leaves out SetJam) or a marked group still turns (mutant: Step's jammed branch dropped): the 1:2 link closing a turning ring then leaves it turning.
   [Fact]
   public void A_link_of_ratio_2_closing_a_turning_ring_jams() {
     var w = NewWorld();

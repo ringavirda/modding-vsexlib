@@ -434,7 +434,7 @@ public class MpOverrunTests {
     }
   }
 
-  // Fails when the refused bypass marks nothing (mutant: BuildJoints leaves out SetJam): a ratio-2 bypass engaged around a coupling that caught and locked then leaves the ring turning, slipping at the coupling.
+  // Fails when the refused bypass marks nothing (mutant: BuildJoints leaves out SetJam) or enters slipping (mutant: BuildJoints leaves out KeepRingClosers): a ratio-2 bypass engaged around a coupling that caught and locked then leaves the ring turning, slipping at the coupling.
   [Fact]
   public void A_ratio_2_bypass_engaged_around_a_caught_coupling_jams_the_ring() {
     var (w, driver, _, _) = Engaged(new Strong(100f, 5000f));

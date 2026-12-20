@@ -199,6 +199,9 @@ internal sealed class CouplingRig : IDisposable {
   /// <summary>Speed of the shaft at <paramref name="pos"/> in its group's reference sense, rad/s: the store's speed through the sign of its drawn ratio.</summary>
   public float OwnSpeedAt(BlockPos pos) => SpeedAt(pos) * DrawnAt(pos);
 
+  /// <summary>Speed of the producer in the sense it drives, rad/s: positive while it drives the line forward.</summary>
+  public float DriveSpeed => -SpeedAt(Producer);
+
   /// <summary>True while the two ports of the link block at <paramref name="host"/> are in one run.</summary>
   public bool Joined(BlockPos host) =>
     Run.Store.GroupOf(Run.Store.IndexOf(NodeKey.Port(host, 0)))

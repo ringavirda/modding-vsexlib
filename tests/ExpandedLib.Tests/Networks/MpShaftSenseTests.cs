@@ -156,7 +156,7 @@ public class MpShaftSenseTests {
     return (w, junction);
   }
 
-  // Fails when RefreshAnchors passes the store's ratio alone, without the drawn sense.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the branch is then drawn the way the line is.
   [Fact]
   public void A_branch_past_a_junction_turns_with_the_junctions_sense() {
     var (w, _) = Branch();
@@ -258,7 +258,7 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when KeepDrawnSenses leaves the senses walked from a new lower least key: every cell is drawn, and the producer driven, the other way.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): past the new lower least key the branch is then drawn the way the line is.
   [Fact]
   public void A_run_that_gains_its_least_key_keeps_every_cells_turning_direction() {
     var w = NewWorld();
@@ -317,7 +317,7 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when OnMerge drops the absorbed run's drawn senses: the idle run's key is then the only one drawn before, and its new sense turns the driven run the other way.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the idle run joined past it then reads the way the driven run does.
   [Fact]
   public void Joining_an_idle_run_that_holds_a_higher_key_keeps_the_driven_runs_sense() {
     var w = NewWorld();
@@ -436,7 +436,7 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when a junction's sense is taken without the drawn sense that reached it.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the second junction then reverses nothing.
   [Fact]
   public void Two_junctions_on_a_path_multiply() {
     var w = NewWorld();
@@ -491,7 +491,7 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when the joint across a junction is signed +1 (mutant: Gather's crossing sign constant 1) or the refused joint marks nothing (mutant: BuildJoints leaves out SetJam): the ring, closed on a turning line with its producer off the run's least key, then turns, and before the fix drove its producer backward.
+  // Fails when the joint across a junction is signed +1 (mutant: Gather's crossing sign constant 1) the refused joint marks nothing (mutant: BuildJoints leaves out SetJam), or the closing rebuild keeps the speed its joints mixed (mutant: BuildJoints leaves out StopJammed): the ring, closed on a turning line with its producer off the run's least key, then turns or drives its producer backward.
   [Fact]
   public void A_ring_closed_on_a_turning_line_with_its_producer_at_the_far_corner_jams() {
     var w = NewWorld();
@@ -518,7 +518,7 @@ public class MpShaftSenseTests {
     }
   }
 
-  // Fails when a link multiplies by the sense of the node it reaches instead of carrying the sense unchanged.
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the cell past the link then reads the way the line does.
   [Fact]
   public void A_link_carries_the_sense_unchanged() {
     var w = NewWorld();

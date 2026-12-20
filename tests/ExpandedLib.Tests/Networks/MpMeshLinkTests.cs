@@ -296,7 +296,7 @@ public class MpMeshLinkTests {
     Assert.NotSame(p.World.NetworkAt(A), p.World.NetworkAt(B));
   }
 
-  // Fails when the refused mesh joint marks nothing (mutant: BuildJoints leaves out SetJam): a mesh closing a ring of sign product -1 then leaves it turning.
+  // Fails when the refused mesh joint marks nothing (mutant: BuildJoints leaves out SetJam), or the mesh entering with its sides apart slips instead of being refused (mutant: BuildJoints leaves out KeepRingClosers): a mesh closing a ring of sign product -1 then leaves it turning.
   [Fact]
   public void A_mesh_closing_a_ring_of_product_minus_one_fits_and_jams() {
     var w = NewWorld();
