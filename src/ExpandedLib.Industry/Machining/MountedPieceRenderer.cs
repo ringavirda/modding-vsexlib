@@ -108,7 +108,7 @@ internal sealed class MountedPieceRenderer : IRenderer {
       _owner.SpindleAngleRad,
       _angleRad,
       spindle?.DegreesPerSecond ?? 0f,
-      deltaTime,
+      ClientFrame.Dt(_capi, deltaTime),
       _owner.IsCutting
     );
     MultiTextureMeshRef meshRef = ExMeshCache.GetOrCreateRef(

@@ -1630,3 +1630,5 @@ ExpandedLib.Storage.StorageVariant.Reason.get -> string?
 ExpandedLib.Storage.StorageVariant.Reason.init -> void
 ExpandedLib.Storage.StorageVariant.StorageVariant(string! Path, Newtonsoft.Json.Linq.JObject? Props = null, string? Reason = null) -> void
 static ExpandedLib.Storage.ExStorage.Store(ExpandedLib.Definitions.ExItemDef! def, System.Collections.Generic.IReadOnlyList<ExpandedLib.Storage.StorageVariant!>! variants) -> ExpandedLib.Definitions.ExItemDef!
+ExpandedLib.Helpers.ClientFrame
+static ExpandedLib.Helpers.ClientFrame.Dt(Vintagestory.API.Common.ICoreAPI? api, float deltaTime) -> float

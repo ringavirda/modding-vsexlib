@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Helpers;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
+using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
 using Xunit;
 
 namespace ExpandedLib.Tests;
@@ -236,6 +239,45 @@ public class MpShaftTurningTests {
 
     Assert.Equal(0f, run.Speed);
     Assert.Equal(1.0, run.Angle, 6);
+  }
+
+  // Fails when the advancer turns a run on a frame while the game is paused, or loses the angle it held on resuming.
+  [Fact]
+  public void A_paused_advancer_holds_every_angle_and_resumes_from_it() {
+    var angles = new MpRunAngles();
+    var key = new NodeKey(Anchor, 0);
+    angles.Receive(TurningFixtures.Packet(Anchor, 1.0, 2f), 0);
+    var capi = Substitute.For<ICoreClientAPI>();
+    var advancer = new MpRunAngles.Advancer(capi, angles);
+
+    advancer.OnRenderFrame(0.1f, EnumRenderStage.Before);
+    angles.TryGet(key, out var run);
+    Assert.Equal(1.2, run.Angle, 6);
+
+    capi.IsGamePaused.Returns(true);
+    advancer.OnRenderFrame(0.5f, EnumRenderStage.Before);
+    advancer.OnRenderFrame(0.5f, EnumRenderStage.Before);
+    Assert.Equal(1.2, run.Angle, 6);
+
+    capi.IsGamePaused.Returns(false);
+    advancer.OnRenderFrame(0.1f, EnumRenderStage.Before);
+    Assert.Equal(1.4, run.Angle, 6);
+  }
+
+  // Fails when a paused client's frame time is passed on, a running one's is changed, or a server api reads as paused.
+  [Fact]
+  public void The_client_frame_time_is_zero_only_while_paused() {
+    var capi = Substitute.For<ICoreClientAPI>();
+    capi.IsGamePaused.Returns(false);
+    Assert.Equal(0.25f, ClientFrame.Dt(capi, 0.25f));
+    Assert.Equal(0.25f, ClientFrame.Dt(null, 0.25f));
+    Assert.Equal(
+      0.25f,
+      ClientFrame.Dt(Substitute.For<ICoreServerAPI>(), 0.25f)
+    );
+
+    capi.IsGamePaused.Returns(true);
+    Assert.Equal(0f, ClientFrame.Dt(capi, 0.25f));
   }
 
   // Fails when a gap over a quarter turn is eased instead of snapped, or one under it snapped instead of eased.

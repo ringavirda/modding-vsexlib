@@ -126,7 +126,7 @@ public class ScrollingMeshRenderer : IRenderer {
     if (texId == 0)
       return;
 
-    Phase = Advance(Phase, Speed, deltaTime);
+    Phase = Advance(Phase, Speed, ClientFrame.Dt(_api, deltaTime));
     if (Phase != _drawnPhase) {
       Offset(_baseUv, _mesh.Uv, _mesh.VerticesCount, _axis, Phase);
       render.UpdateMesh(_meshRef, _uvOnly);
