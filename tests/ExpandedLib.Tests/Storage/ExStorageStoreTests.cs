@@ -62,12 +62,12 @@ public class ExStorageStoreTests {
       [V("bar-iron", Big), V("bar-copper", Big), V("bar-tin", Small)]
     );
     Assert.Equal(["Other"], Names(def.ToJson()));
-    Assert.Equal(
-      ["GroundStorable", "Other"],
-      Names(Solved(def, "bar-tin"))
-    );
+    Assert.Equal(["GroundStorable", "Other"], Names(Solved(def, "bar-tin")));
     Assert.Equal(Small, Solved(def, "bar-tin")["behaviors"]![0]!["properties"]);
-    Assert.Equal(Big, Solved(def, "bar-copper")["behaviors"]![0]!["properties"]);
+    Assert.Equal(
+      Big,
+      Solved(def, "bar-copper")["behaviors"]![0]!["properties"]
+    );
   }
 
   // Fails when a wildcard spills onto a variant of another outcome or one with none (mutant: the
@@ -91,23 +91,28 @@ public class ExStorageStoreTests {
     );
     JObject map = (JObject)def.ToJson()["behaviorsByType"]!;
     Assert.Contains("*-iron-*", map.Properties().Select(p => p.Name));
-    foreach (var (path, props) in new (string, JObject?)[] {
-      ("bar-iron-thin", Big),
-      ("bar-iron-wide", Big),
-      ("bar-copper-thin", Small),
-      ("bar-copper-wide", Big),
-      ("bar-tin-thin", null),
-      ("bar-tin-wide", null),
-    }) {
+    foreach (
+      var (path, props) in new (string, JObject?)[]
+      {
+        ("bar-iron-thin", Big),
+        ("bar-iron-wide", Big),
+        ("bar-copper-thin", Small),
+        ("bar-copper-wide", Big),
+        ("bar-tin-thin", null),
+        ("bar-tin-wide", null),
+      }
+    ) {
       JObject solved = Solved(def, path);
       Assert.Equal(
         props,
-        solved["behaviors"]?.FirstOrDefault(b => (string?)b["name"] == "GroundStorable")?[
-          "properties"
-        ]
+        solved["behaviors"]
+          ?.FirstOrDefault(b => (string?)b["name"] == "GroundStorable")
+          ?["properties"]
       );
     }
-    Assert.Null(Solved(def, "bar-tin-thin")["attributes"]?[ExStorage.ExemptKey]);
+    Assert.Null(
+      Solved(def, "bar-tin-thin")["attributes"]?[ExStorage.ExemptKey]
+    );
     Assert.Equal(
       "too soft",
       (string?)Solved(def, "bar-tin-wide")["attributes"]![ExStorage.ExemptKey]
@@ -120,7 +125,11 @@ public class ExStorageStoreTests {
   public void One_reason_for_every_variant_is_a_plain_attribute() {
     ExItemDef def = ExStorage.Store(
       Def(),
-      [V("bar-iron", reason: "a"), V("bar-copper", reason: "a"), V("bar-tin", reason: "a")]
+      [
+        V("bar-iron", reason: "a"),
+        V("bar-copper", reason: "a"),
+        V("bar-tin", reason: "a"),
+      ]
     );
     JObject json = def.ToJson();
     Assert.Equal("a", (string?)json["attributes"]![ExStorage.ExemptKey]);
@@ -131,7 +140,8 @@ public class ExStorageStoreTests {
   // Fails when a def with a behaviorsByType key of its own is edited (mutant: the guard removed).
   [Fact]
   public void A_def_with_behaviorsByType_is_refused() {
-    ExItemDef def = Def().RootKeyByType("behaviorsByType", "*-iron", new JArray());
+    ExItemDef def = Def()
+      .RootKeyByType("behaviorsByType", "*-iron", new JArray());
     Assert.Throws<InvalidOperationException>(() =>
       ExStorage.Store(def, [V("bar-iron", Big)])
     );

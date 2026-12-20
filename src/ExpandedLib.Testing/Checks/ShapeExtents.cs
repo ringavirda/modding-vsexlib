@@ -89,9 +89,18 @@ public static class ShapeExtents {
         foreach (float y in new[] { 0f, size[1] })
           foreach (float z in new[] { 0f, size[2] })
             corners.Add(Mat4f.MulWithVec4(matrix, x, y, z, 1f));
-    float[] min = [.. Enumerable.Range(0, 3).Select(i => corners.Min(c => c[i]))];
-    float[] max = [.. Enumerable.Range(0, 3).Select(i => corners.Max(c => c[i]))];
-    double[] extent = [.. Enumerable.Range(0, 3).Select(i => (double)(max[i] - min[i]))];
+    float[] min =
+    [
+      .. Enumerable.Range(0, 3).Select(i => corners.Min(c => c[i])),
+    ];
+    float[] max =
+    [
+      .. Enumerable.Range(0, 3).Select(i => corners.Max(c => c[i])),
+    ];
+    double[] extent =
+    [
+      .. Enumerable.Range(0, 3).Select(i => (double)(max[i] - min[i])),
+    ];
 
     var inverses = drawn
       .Select(d => (Inverse: Mat4f.Invert(Mat4f.Create(), d.Matrix), d.Size))
@@ -109,7 +118,10 @@ public static class ShapeExtents {
             covered++;
         }
     long total = (long)cells[0] * cells[1] * cells[2];
-    double[] sorted = [.. extent.OrderDescending().Select(e => Math.Round(e, 3))];
+    double[] sorted =
+    [
+      .. extent.OrderDescending().Select(e => Math.Round(e, 3)),
+    ];
     return new Measured(
       sorted[0],
       sorted[1],
@@ -118,11 +130,20 @@ public static class ShapeExtents {
     );
   }
 
-  private static bool Inside(float[] inverse, float[] size, float x, float y, float z) {
+  private static bool Inside(
+    float[] inverse,
+    float[] size,
+    float x,
+    float y,
+    float z
+  ) {
     float[] p = Mat4f.MulWithVec4(inverse, x, y, z, 1f);
-    return p[0] >= 0 && p[0] <= size[0]
-      && p[1] >= 0 && p[1] <= size[1]
-      && p[2] >= 0 && p[2] <= size[2];
+    return p[0] >= 0
+      && p[0] <= size[0]
+      && p[1] >= 0
+      && p[1] <= size[1]
+      && p[2] >= 0
+      && p[2] <= size[2];
   }
 
   private static void Collect(
@@ -136,7 +157,9 @@ public static class ShapeExtents {
     float[] transform = Mat4f.Mul(Mat4f.Create(), parent, Local(element, from));
     string name = (string?)element["name"] ?? "";
     if (selective == null || selective.Any(w => WildcardUtil.Match(w, name)))
-      drawn.Add((transform, [to[0] - from[0], to[1] - from[1], to[2] - from[2]]));
+      drawn.Add(
+        (transform, [to[0] - from[0], to[1] - from[1], to[2] - from[2]])
+      );
     foreach (JToken child in element["children"] ?? new JArray())
       Collect(child, transform, selective, drawn);
   }

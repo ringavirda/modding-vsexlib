@@ -71,7 +71,9 @@ public static partial class ExStorage {
           Exempt(def, first.Reason!);
         continue;
       }
-      foreach (string wildcard in Wildcards([.. group.Select(v => v.Path)], all))
+      foreach (
+        string wildcard in Wildcards([.. group.Select(v => v.Path)], all)
+      )
         if (behaviors != null)
           def.RootKeyByType("behaviorsByType", wildcard, behaviors);
         else
@@ -81,9 +83,7 @@ public static partial class ExStorage {
   }
 
   private static string Outcome(StorageVariant v) =>
-    v.Props != null
-      ? "p" + v.Props.ToString(Formatting.None)
-      : "r" + v.Reason;
+    v.Props != null ? "p" + v.Props.ToString(Formatting.None) : "r" + v.Reason;
 
   private static JArray Behaviors(JObject json, JObject props) {
     var list = new JArray(
@@ -97,10 +97,7 @@ public static partial class ExStorage {
 
   // The fewest literal segments of a group member's code path that match no path outside the group;
   // one wildcard for each member, equal ones merged.
-  private static IEnumerable<string> Wildcards(
-    string[] members,
-    string[] all
-  ) {
+  private static IEnumerable<string> Wildcards(string[] members, string[] all) {
     var found = new List<string>();
     foreach (string member in members) {
       string[] parts = member.Split('-');

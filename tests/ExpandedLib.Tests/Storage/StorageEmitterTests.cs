@@ -13,7 +13,9 @@ namespace ExpandedLib.Tests;
 /// fill, and the drift check.
 /// </summary>
 public class StorageEmitterTests : IDisposable {
-  private readonly string _dir = Directory.CreateTempSubdirectory("storage").FullName;
+  private readonly string _dir = Directory
+    .CreateTempSubdirectory("storage")
+    .FullName;
 
   public void Dispose() => Directory.Delete(_dir, true);
 
@@ -43,7 +45,10 @@ public class StorageEmitterTests : IDisposable {
     );
     var m = ShapeExtents.Measure(path);
     Assert.Equal([12, 4, 3], [m.A, m.B, m.C]);
-    Assert.Equal(Math.Round((2 * 3 * 12 + 2 * 1 * 3) / (4.0 * 3 * 12), 3), m.Fill);
+    Assert.Equal(
+      Math.Round((2 * 3 * 12 + 2 * 1 * 3) / (4.0 * 3 * 12), 3),
+      m.Fill
+    );
   }
 
   // Fails when a rotated element is counted as its unrotated box (mutant: the inverse transform
@@ -89,8 +94,14 @@ public class StorageEmitterTests : IDisposable {
       "Test",
       Resolve
     );
-    Assert.Contains("[\"test:bar-l\"] = new(12, 2, 2, 1, \"test:item/l\")", source);
-    Assert.Contains("[\"test:bar-s\"] = new(8, 2, 2, 1, \"test:item/s\")", source);
+    Assert.Contains(
+      "[\"test:bar-l\"] = new(12, 2, 2, 1, \"test:item/l\")",
+      source
+    );
+    Assert.Contains(
+      "[\"test:bar-s\"] = new(8, 2, 2, 1, \"test:item/s\")",
+      source
+    );
   }
 
   // Fails when an item with no shape gets a row (mutant: skipped check removed).

@@ -34,11 +34,7 @@ public static class StorageLaw {
     foreach (JObject item in items) {
       types++;
       string code = (string)item["code"]!;
-      List<(string Path, JObject Json)>? variants = Resolve(
-        item,
-        code,
-        domain
-      );
+      List<(string Path, JObject Json)>? variants = Resolve(item, code, domain);
       if (variants == null) {
         findings.Add(
           $"{domain}:{code} has variant groups with no states the law can expand"
