@@ -285,12 +285,23 @@ public sealed partial class TestWorld : IDisposable {
   }
 
   /// <summary>Clears the calls every live substitute of this world, and of the latest player per
-  /// uid, has recorded, keeping what they are configured to return.</summary>
+  /// uid, has recorded and the values NSubstitute made up for their unconfigured calls, keeping what
+  /// they are configured to return.</summary>
+  /// <remarks>NSubstitute keeps a made-up value per distinct argument list and searches them all on
+  /// every unconfigured call, so a long run slows with every call it has made. An unconfigured call
+  /// answers a fresh value after this, not the one it answered before.</remarks>
   internal void ForgetCalls() {
     foreach (
       object made in _substitutes.Concat(_playerMade.Values.SelectMany(m => m))
-    )
+    ) {
       made.ClearSubstitute(ClearOptions.ReceivedCalls);
+      ICallRouter router = SubstitutionContext.Current.GetCallRouterFor(made);
+      var state = (ISubstituteState)
+        BoundedCallCollection
+          .FieldOf<ISubstituteState>(router)
+          .GetValue(router)!;
+      state.AutoValuesCallResults.Clear();
+    }
   }
 
   /// <summary>Registers <paramref name="handler"/> as a custom call handler of

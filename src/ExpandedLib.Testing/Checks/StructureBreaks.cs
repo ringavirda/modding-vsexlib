@@ -107,7 +107,8 @@ public static class StructureBreaks
   /// when <paramref name="maxDegreeOfParallelism"/> is above 1.</param>
   /// <param name="maxDegreeOfParallelism">The most variants broken at once; 1 breaks them one after
   /// the other on the calling thread. Values below 1 count as 1.</param>
-  /// <param name="sample">Which definitions and breaks are covered; all of them when null.</param>
+  /// <param name="sample">Which definitions and breaks are covered, and which stages of a definition it
+  /// breaks in part (<see cref="BreakSample.Parts"/>); all of them when null.</param>
   public static Result Run(
     IEnumerable<ExBlockDef> defs,
     IReadOnlyList<Assembly> assemblies,
@@ -192,6 +193,7 @@ public static class StructureBreaks
           Shape shape = BreakVariant(
             variant.Code,
             stages,
+            built => sample.TakesStage(def, built),
             () =>
               new Site(
                 world,
@@ -286,6 +288,7 @@ public static class StructureBreaks
       BreakVariant(
         block.Code.ToString(),
         HasConstruction(block),
+        _ => true,
         () =>
           new Site(
             world,
@@ -311,6 +314,82 @@ public static class StructureBreaks
       tally.Spawned
     );
   }
+
+  /// <summary>The most breaks a code-first <see cref="Run(IEnumerable{ExBlockDef}, IReadOnlyList{Assembly}, Action{TestWorld}?, int, BreakSample?)"/>
+  /// under <paramref name="sample"/> counts for <paramref name="def"/>, read from the definition alone: every
+  /// variant at every stage it declares and the sample takes, each with the most filler cells any of its
+  /// <c>fillerOffsets</c> lists.</summary>
+  /// <remarks>A run counts fewer where a stage stands with fewer cells or a cell has no selection box.</remarks>
+  /// <param name="def">The definition.</param>
+  /// <param name="sample">Which breaks are covered; every break when null.</param>
+  /// <returns>0 when <paramref name="def"/> is not in scope (<see cref="InScope(ExBlockDef)"/>) or the sample
+  /// does not take its type.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="def"/> is null.</exception>
+  public static int CaseBound(ExBlockDef def, BreakSample? sample = null)
+  {
+    ArgumentNullException.ThrowIfNull(def);
+    sample ??= BreakSample.Whole;
+    if (!InScope(def) || !sample.Takes($"{def.Domain}:{def.Code}"))
+      return 0;
+    JObject json = def.ToJson();
+    int cells = MostFillerCells(json);
+    int top = Math.Max(StagesDeclared(json), 1);
+    int bound = 0;
+    int variants = DefinitionCodes.Expand(def).Count();
+    for (int at = 0; at < variants; at++)
+    {
+      Coverage coverage = sample.CoverageOf(at == 0);
+      for (int built = 0; built < top; built++)
+        if (sample.TakesStage(def, built))
+          foreach (
+            (Payment? _, bool principalOnly) in PaymentsAt(coverage, built, top)
+          )
+            bound += principalOnly ? 1 : cells + 1;
+    }
+    return bound;
+  }
+
+  /// <summary>The fewest parts (<see cref="BreakSample.WithPart"/>) <paramref name="def"/>'s stages deal
+  /// into under <paramref name="sample"/> with no part's <see cref="CaseBound"/> above
+  /// <paramref name="cap"/>.</summary>
+  /// <param name="def">The definition.</param>
+  /// <param name="sample">Which breaks are covered; a part it already gives <paramref name="def"/> is
+  /// replaced.</param>
+  /// <param name="cap">The most cases a part may hold, 1 or more.</param>
+  /// <returns>1 when the whole definition fits; its stage count, one stage a part, when one stage alone
+  /// passes <paramref name="cap"/>.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="def"/> or <paramref name="sample"/> is
+  /// null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="cap"/> is below 1.</exception>
+  public static int PartsFor(ExBlockDef def, BreakSample sample, int cap)
+  {
+    ArgumentNullException.ThrowIfNull(def);
+    ArgumentNullException.ThrowIfNull(sample);
+    ArgumentOutOfRangeException.ThrowIfLessThan(cap, 1);
+    int top = Math.Max(StagesDeclared(def.ToJson()), 1);
+    for (int of = 1; of < top; of++)
+      if (
+        Enumerable
+          .Range(0, of)
+          .All(part => CaseBound(def, sample.WithPart(def, part, of)) <= cap)
+      )
+        return of;
+    return top;
+  }
+
+  private static int MostFillerCells(JObject json) =>
+    new[] { json["attributes"]?["fillerOffsets"] }
+      .Concat(
+        (json["attributesByType"] as JObject)
+          ?.Properties()
+          .Select(p => p.Value["fillerOffsets"])
+          ?? []
+      )
+      .Select(offsets => (offsets as JArray)?.Count ?? 0)
+      .Max();
+
+  private static int StagesDeclared(JObject json) =>
+    (RccProperties(json)?["stages"] as JArray)?.Count ?? 0;
 
   private static string TypeOf(Block block) =>
     $"{block.Code.Domain}:{block.CodeWithoutParts(block.Variant.Count)}";
@@ -438,14 +517,15 @@ public static class StructureBreaks
     public int Breaks { get; set; }
   }
 
-  /// <summary>Breaks the variant <paramref name="code"/> as <paramref name="coverage"/> asks, each
-  /// stage past 0 paid in a <see cref="Payment"/>, the stage count taken from the structure
+  /// <summary>Breaks the variant <paramref name="code"/> as <paramref name="coverage"/> asks at each
+  /// stage <paramref name="takesStage"/> takes, each stage past 0 paid in a <see cref="Payment"/>, the stage count taken from the structure
   /// stood up at the first <paramref name="stand"/> site and each break at a fresh one, whose own
   /// filler count bounds the cells broken at its stage and payment.</summary>
   /// <returns>The stage count and the most filler cells a structure stood up with.</returns>
   private static Shape BreakVariant(
     string code,
     bool declaresStages,
+    System.Func<int, bool> takesStage,
     System.Func<Site> stand,
     Tally tally,
     Coverage coverage
@@ -458,20 +538,16 @@ public static class StructureBreaks
     int mostCells = 0;
     for (int built = 0; built < top; built++)
     {
-      if (coverage == Coverage.Principal && built != 0 && built != top - 1)
+      if (!takesStage(built))
         continue;
-      Payment?[] payments =
-        built == 0 ? [null]
-        : coverage == Coverage.Principal ? [Payment.Survival]
-        : [.. Enum.GetValues<Payment>()];
-      foreach (Payment? payment in payments)
+      foreach (
+        (Payment? payment, bool principalOnly) in PaymentsAt(
+          coverage,
+          built,
+          top
+        )
+      )
       {
-        bool principalOnly =
-          coverage == Coverage.Principal
-          || (
-            coverage == Coverage.Cells
-            && payment is not (null or Payment.Survival)
-          );
         int cells = 0;
         for (int cell = -1; cell < cells; cell++)
         {
@@ -502,6 +578,32 @@ public static class StructureBreaks
       }
     }
     return new Shape(stages, mostCells);
+  }
+
+  /// <summary>The payments <paramref name="coverage"/> breaks stage <paramref name="built"/> of
+  /// <paramref name="top"/> in, null for stage 0, each with whether only the principal is broken; none
+  /// when it skips the stage.</summary>
+  private static IEnumerable<(Payment? Payment, bool PrincipalOnly)> PaymentsAt(
+    Coverage coverage,
+    int built,
+    int top
+  )
+  {
+    if (coverage == Coverage.Principal && built != 0 && built != top - 1)
+      yield break;
+    Payment?[] payments =
+      built == 0 ? [null]
+      : coverage == Coverage.Principal ? [Payment.Survival]
+      : [.. Enum.GetValues<Payment>()];
+    foreach (Payment? payment in payments)
+      yield return (
+        payment,
+        coverage == Coverage.Principal
+          || (
+            coverage == Coverage.Cells
+            && payment is not (null or Payment.Survival)
+          )
+      );
   }
 
   /// <summary>The number of construction stages the variant at <paramref name="site"/> stands up

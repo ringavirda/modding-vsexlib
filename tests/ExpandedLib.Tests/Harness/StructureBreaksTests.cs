@@ -694,6 +694,126 @@ public class StructureBreaksTests
     }
   }
 
+  private static string[] Cases(StructureBreaks.Result result) =>
+    [
+      .. result
+        .Spawned.Select(s => $"{s.Code} {s.Stage} {s.Cell} {s.Paid}")
+        .Order(StringComparer.Ordinal),
+    ];
+
+  // Fails when a part breaks stages outside its own (TakesStage ignoring the part): the two parts then
+  // break stage 1 twice and their cases outnumber the whole run's.
+  [Fact]
+  public void The_parts_of_a_definition_break_each_of_its_cases_once_between_them()
+  {
+    ExBlockDef def = Sided("parted");
+    StructureBreaks.Result whole = Sampled(BreakSample.Reduced, def);
+
+    StructureBreaks.Result[] parts =
+    [
+      .. Enumerable
+        .Range(0, 2)
+        .Select(part =>
+          Sampled(BreakSample.Reduced.WithPart(def, part, 2), def)
+        ),
+    ];
+
+    Assert.Empty(whole.Failures);
+    Assert.All(parts, part => Assert.Empty(part.Failures));
+    Assert.All(parts, part => Assert.NotEqual(0, part.Breaks));
+    Assert.Equal(
+      Cases(whole),
+      parts.SelectMany(Cases).Order(StringComparer.Ordinal)
+    );
+    Assert.Equal([1], parts[1].Spawned.Select(s => s.Stage).Distinct());
+  }
+
+  // Fails when the bound counts a principal-only payment at the cell count, or drops the principal from
+  // a payment that breaks every cell: it then misses the run's 19 reduced or 84 whole breaks.
+  [Fact]
+  public void The_case_bound_of_a_sided_construction_is_the_breaks_its_run_counts()
+  {
+    ExBlockDef def = Sided("bounded");
+
+    Assert.Equal(19, StructureBreaks.CaseBound(def, BreakSample.Reduced));
+    Assert.Equal(
+      Sampled(BreakSample.Reduced, def).Breaks,
+      StructureBreaks.CaseBound(def, BreakSample.Reduced)
+    );
+    Assert.Equal(84, StructureBreaks.CaseBound(def));
+    Assert.Equal(
+      Sampled(BreakSample.Reduced.WithPart(def, 1, 2), def).Breaks,
+      StructureBreaks.CaseBound(def, BreakSample.Reduced.WithPart(def, 1, 2))
+    );
+  }
+
+  // Fails when the bound skips the scope or the sample's block types: a plain block, or one the sample
+  // leaves out, then counts breaks.
+  [Fact]
+  public void A_definition_out_of_scope_or_left_out_of_the_sample_bounds_no_case()
+  {
+    Assert.Equal(
+      0,
+      StructureBreaks.CaseBound(ExBlockDef.Create("test", "plain"))
+    );
+    Assert.Equal(
+      0,
+      StructureBreaks.CaseBound(
+        Sided("left"),
+        BreakSample.Parse(null, "test:other")
+      )
+    );
+  }
+
+  // Fails when the fewest parts are not searched from one, or a stage that passes the cap alone asks for
+  // more parts than stages: the sided construction then parts at 19, 14 or 1 otherwise than 1, 2, 3.
+  [Fact]
+  public void A_definition_parts_into_the_fewest_parts_under_the_cap()
+  {
+    ExBlockDef def = Sided("capped");
+
+    Assert.Equal(1, StructureBreaks.PartsFor(def, BreakSample.Reduced, 19));
+    Assert.Equal(2, StructureBreaks.PartsFor(def, BreakSample.Reduced, 14));
+    Assert.Equal(3, StructureBreaks.PartsFor(def, BreakSample.Reduced, 13));
+    Assert.Equal(3, StructureBreaks.PartsFor(def, BreakSample.Reduced, 1));
+  }
+
+  // Fails when a part outside its range is taken: a negative part, or one at or past the part count,
+  // then breaks no stage at all.
+  [Fact]
+  public void A_part_outside_its_range_is_refused()
+  {
+    ExBlockDef def = Sided("ranged");
+
+    Assert.Throws<ArgumentOutOfRangeException>(() =>
+      BreakSample.Reduced.WithPart(def, -1, 2)
+    );
+    Assert.Throws<ArgumentOutOfRangeException>(() =>
+      BreakSample.Reduced.WithPart(def, 2, 2)
+    );
+  }
+
+  // Fails when the bound or the parts take a null or a cap below one: a null definition or sample then throws
+  // NullReferenceException, and a cap of 0 parts the definition into its stages.
+  [Fact]
+  public void A_null_definition_or_sample_or_a_cap_below_one_is_refused()
+  {
+    ExBlockDef def = Sided("refused");
+
+    Assert.Throws<ArgumentNullException>(() =>
+      StructureBreaks.CaseBound(null!)
+    );
+    Assert.Throws<ArgumentNullException>(() =>
+      StructureBreaks.PartsFor(null!, BreakSample.Reduced, 19)
+    );
+    Assert.Throws<ArgumentNullException>(() =>
+      StructureBreaks.PartsFor(def, null!, 19)
+    );
+    Assert.Throws<ArgumentOutOfRangeException>(() =>
+      StructureBreaks.PartsFor(def, BreakSample.Reduced, 0)
+    );
+  }
+
   // Fails when a payment mode is dropped at the principal of the first variant: stages 1 and 2 are
   // then broken in survival alone.
   [Fact]
