@@ -513,33 +513,46 @@ public class BeltMeshTests {
       true
     );
     Vec3f[] vs = Vertices(mesh);
+    (float Y, float Z, float Rim)[] rims =
+    [
+      (0.5f, 0.5f, driver),
+      (0.5f + distance, 0.5f, driven),
+    ];
     float centre = 0.5f + distance * driver / (driver + driven);
-    int runs = 0;
 
-    for (int s = 0; s < Segments(mesh); s++) {
-      Vec3f[] seg = Enumerable
-        .Range(0, SegmentVertices)
-        .Select(c => vs[s * SegmentVertices + c])
-        .Where(v => v.X < 0.5f)
-        .ToArray();
-      Vec3f[] onDriver = seg.Where(v =>
-          MathF.Abs(Radial(v, 0.5f, 0.5f) - driver) < 1e-5f
-        )
-        .ToArray();
-      Vec3f[] onDriven = seg.Where(v =>
-          MathF.Abs(Radial(v, 0.5f + distance, 0.5f) - driven) < 1e-5f
-        )
-        .ToArray();
-      if (onDriver.Length == 0 || onDriven.Length == 0)
-        continue;
-      runs++;
-      Vec3f p = onDriver[0],
-        q = onDriven[0];
+    int[][] runs = RunsOf(vs, rims);
+
+    Assert.Equal(2, runs.Length);
+    for (int r = 0; r < 2; r++) {
+      int[] run = runs[r];
+      Vec3f p = OnRim(Corners(vs, run[0], false), rims[r]),
+        q = OnRim(Corners(vs, run[^1], true), rims[1 - r]);
       // Where the line through the two rim points crosses the line of centres.
       float at = p.Z + (centre - p.Y) * (q.Z - p.Z) / (q.Y - p.Y);
       Assert.Equal(0.5f, at, 1e-4f);
     }
-    Assert.Equal(2, runs);
+  }
+
+  private static Vec3f OnRim(
+    Vec3f[] corners,
+    (float Y, float Z, float Rim) rim
+  ) => corners.MinBy(v => Radial(v, rim.Y, rim.Z));
+
+  // The segments of each straight run, in order, grouped by run.
+  private static int[][] RunsOf(
+    Vec3f[] vs,
+    (float Y, float Z, float Rim)[] rims
+  ) {
+    int n = vs.Length / SegmentVertices;
+    int[] straight = Enumerable
+      .Range(0, n)
+      .Where(s => ArcOf(vs, s, rims) < 0)
+      .ToArray();
+    return straight
+      .Select((s, k) => (s, group: s - k))
+      .GroupBy(x => x.group)
+      .Select(g => g.Select(x => x.s).ToArray())
+      .ToArray();
   }
 
   // Fails when Section ignores Turn: the driven arc's rim face is then face 0 and its outer face winds inward.
@@ -623,37 +636,184 @@ public class BeltMeshTests {
           Tolerance
         );
     }
-    int[] runs = Enumerable
-      .Range(0, n)
-      .Where(s => ArcOf(vs, s, rims) < 0)
-      .ToArray();
+    int[][] runs = RunsOf(vs, rims);
     Assert.Equal(2, runs.Length);
-    Assert.All(
-      runs,
-      s => Assert.True(uv[At(s, 0, 3) * 2 + 1] > uv[At(s, 0, 0) * 2 + 1])
+    Assert.All(runs, r => Assert.Equal(12, r.Length));
+    Assert.True(
+      uv[At(runs[1][0], 0, 0) * 2 + 1] > uv[At(runs[0][^1], 0, 3) * 2 + 1]
     );
-    Assert.True(uv[At(runs[1], 0, 0) * 2 + 1] > uv[At(runs[0], 0, 3) * 2 + 1]);
     float tiles = uv[At(n - 1, 0, 3) * 2 + 1];
     Assert.Equal(MathF.Round(tiles), tiles, Tolerance);
   }
 
-  // Fails when RunInset is 0: the return run's edge faces then share the first run's planes.
-  [Fact]
-  public void Crossed_runs_share_no_edge_plane() {
-    MeshData mesh = BeltMesh.Build(EnumAxis.X, Apart, Small, Small, true);
-    Vec3f[] vs = Vertices(mesh);
-    int n = Segments(mesh);
-    float half = BeltMesh.StrapWidth / 2f;
+  private static (float Y, float Z, float Rim)[] CrossedRims(
+    float driver,
+    float driven
+  ) => Rims(driver, driven);
 
-    Vec3f[] returnRun = Enumerable
-      .Range(0, SegmentVertices)
-      .Select(c => vs[(n - 1) * SegmentVertices + c])
+  // The four corners at the start (`end` false) or the end of a segment.
+  private static Vec3f[] Corners(Vec3f[] vs, int segment, bool end) =>
+    Enumerable
+      .Range(0, 4)
+      .Select(k => vs[At(segment, k, end ? 3 : 0)])
       .ToArray();
-    Assert.All(
-      returnRun,
-      v => Assert.True(MathF.Abs(v.X - 0.5f) < half - 1e-3f / 16f)
+
+  // Fails when the twist does not start at zero or does not end at a half turn: a run's end sections then stand tilted to the rim.
+  [Theory]
+  [InlineData(Small, Small)]
+  [InlineData(Small, Large)]
+  [InlineData(Large, Small)]
+  public void Crossed_run_ends_lie_flat_on_the_rims(float driver, float driven) {
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, Apart, driver, driven, true);
+    Vec3f[] vs = Vertices(mesh);
+    (float Y, float Z, float Rim)[] rims = CrossedRims(driver, driven);
+
+    int[][] runs = RunsOf(vs, rims);
+    for (int r = 0; r < 2; r++) {
+      int[] run = runs[r];
+      for (int end = 0; end < 2; end++) {
+        Vec3f[] ends =
+          end == 0 ? Corners(vs, run[0], false) : Corners(vs, run[^1], true);
+        (float y, float z, float rim) = rims[end == 0 ? r : 1 - r];
+        float[] radial = ends.Select(v => Radial(v, y, z)).ToArray();
+        Assert.Equal(2, radial.Count(r => MathF.Abs(r - rim) < 1e-5f));
+        Assert.Equal(
+          2,
+          radial.Count(r =>
+            MathF.Abs(r - rim - BeltMesh.StrapThickness) < 1e-3f * Voxel
+          )
+        );
+        Assert.Equal(
+          BeltMesh.StrapWidth,
+          ends.Max(v => v.X) - ends.Min(v => v.X),
+          Tolerance
+        );
+      }
+    }
+  }
+
+  // Fails when the quarter turn sits at the middle of each run instead of where the runs cross (unequal rims put the crossing off the middle).
+  [Theory]
+  [InlineData(Small, Small)]
+  [InlineData(Small, Large)]
+  [InlineData(Large, Small)]
+  public void Crossed_runs_stand_at_ninety_degrees_where_they_cross(
+    float driver,
+    float driven
+  ) {
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, Apart, driver, driven, true);
+    Vec3f[] vs = Vertices(mesh);
+    float crossY = 0.5f + Gap * driver / (driver + driven);
+
+    foreach (int[] run in RunsOf(vs, CrossedRims(driver, driven))) {
+      Vec3f[] section = Corners(vs, run[5], true);
+      Assert.Equal(
+        BeltMesh.StrapThickness,
+        section.Max(v => v.X) - section.Min(v => v.X),
+        Tolerance
+      );
+      Assert.Equal(
+        BeltMesh.StrapWidth,
+        Dist(section[0], section[1]),
+        Tolerance
+      );
+      Assert.Equal(crossY, section.Average(v => v.Y), 1e-3f);
+      Assert.Equal(0.5f, section.Average(v => v.Z), 1e-3f);
+    }
+  }
+
+  // Fails when both runs bow the same way, or the turn is the same sense on both and the gap is lost: a vertex of one run then lies inside the other's strap.
+  [Theory]
+  [InlineData(Small, Small, 5)]
+  [InlineData(Small, Large, 5)]
+  [InlineData(Large, Small, 5)]
+  [InlineData(Small, Small, 3)]
+  public void No_vertex_of_a_crossed_run_lies_inside_the_other(
+    float driver,
+    float driven,
+    int distance
+  ) {
+    MeshData mesh = BeltMesh.Build(
+      EnumAxis.X,
+      new Vec3i(0, distance, 0),
+      driver,
+      driven,
+      true
     );
-    Assert.Equal(half, vs.Max(v => MathF.Abs(v.X - 0.5f)), Tolerance);
+    Vec3f[] vs = Vertices(mesh);
+    (float Y, float Z, float Rim)[] rims =
+    [
+      (0.5f, 0.5f, driver),
+      (0.5f + distance, 0.5f, driven),
+    ];
+    int[][] runs = RunsOf(vs, rims);
+
+    for (int r = 0; r < 2; r++)
+      foreach (int s in runs[r])
+        foreach (Vec3f v in Corners(vs, s, true).Concat(Corners(vs, s, false)))
+          foreach (int other in runs[1 - r])
+            Assert.False(
+              InsideHull(
+                v,
+                Corners(vs, other, false).Concat(Corners(vs, other, true)).ToArray()
+              ),
+              $"run {r} segment {s} vertex {v.X},{v.Y},{v.Z} is inside segment {other}"
+            );
+  }
+
+  // Whether `p` lies strictly inside the convex hull of the eight `points`.
+  private static bool InsideHull(Vec3f p, Vec3f[] points) {
+    const float margin = 1e-5f;
+    int facets = 0;
+    for (int a = 0; a < 8; a++)
+      for (int b = a + 1; b < 8; b++)
+        for (int c = b + 1; c < 8; c++) {
+          Vec3f n = Cross(points[b] - points[a], points[c] - points[a]);
+          float len = MathF.Sqrt(Dot(n, n));
+          if (len < 1e-9f)
+            continue;
+          n = new Vec3f(n.X / len, n.Y / len, n.Z / len);
+          float[] side = points.Select(q => Dot(n, q - points[a])).ToArray();
+          bool outward = side.All(d => d <= margin);
+          bool inward = side.All(d => d >= -margin);
+          if (!outward && !inward)
+            continue;
+          facets++;
+          float d = Dot(n, p - points[a]);
+          if (outward ? d >= -margin : d <= margin)
+            return false;
+        }
+    return facets > 0;
+  }
+
+  // Fails when each twist section restarts V from the run's start instead of advancing it along the run.
+  [Fact]
+  public void Crossed_twist_keeps_v_and_positions_continuous() {
+    MeshData mesh = BeltMesh.Build(EnumAxis.X, Apart, Small, Large, true);
+    Vec3f[] vs = Vertices(mesh);
+    float[] uv = Uvs(mesh);
+
+    int n = Segments(mesh);
+    for (int s = 0; s + 1 < n; s++)
+      for (int k = 0; k < 4; k++) {
+        Assert.Equal(
+          uv[At(s, k, 3) * 2 + 1],
+          uv[At(s + 1, k, 0) * 2 + 1],
+          Tolerance
+        );
+      }
+    for (int s = 0; s < n; s++)
+      foreach (Vec3f end in Corners(vs, s, true))
+        Assert.Contains(
+          Corners(vs, (s + 1) % n, false),
+          start => Dist(end, start) < Tolerance
+        );
+    foreach (int[] run in RunsOf(vs, Rims(Small, Large))) {
+      float first = uv[At(run[0], 0, 0) * 2 + 1];
+      float last = uv[At(run[^1], 0, 3) * 2 + 1];
+      float mid = uv[At(run[5], 0, 3) * 2 + 1];
+      Assert.True(first < mid && mid < last);
+    }
   }
 
   // Hash of the 1:2 open belt's positions, UVs and indices at 5 decimals, recorded before the crossed form existed.
