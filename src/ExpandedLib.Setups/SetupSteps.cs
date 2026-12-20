@@ -123,6 +123,7 @@ internal static class SetupSteps {
       "control",
       "hit",
       "eye",
+      "aim",
       "keep",
     ],
     ["use"] =
@@ -328,6 +329,11 @@ internal static class SetupSteps {
         throw at.In("hit")
           .Fail("aims at a control's box and needs \"control\".");
       ValidateAim(o["hit"]!, at.In("hit"));
+    }
+    if (kind == "interact" && o["aim"] != null) {
+      string aim = SetupJson.String(o["aim"], at.In("aim"));
+      if (aim is not ("direct" or "ray"))
+        throw at.In("aim").Fail($"\"{aim}\" is not \"direct\" or \"ray\".");
     }
     if (kind is "interact" or "expect" && o["eye"] != null)
       ValidateAim(o["eye"]!, at.In("eye"));

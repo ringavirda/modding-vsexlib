@@ -271,7 +271,7 @@ public sealed partial class SetupScene : IDisposable
         throw Fail(step.Path, $"\"{step.Kind}\" is refused: {lacks}.");
       if (body is JObject && body["eye"] != null)
       {
-        if (Model.Aim != "ray")
+        if (step.Kind == "interact" ? !RaysStep(step) : Model.Aim != "ray")
           throw Fail(
             step.Path,
             "\"eye\" aims a ray and needs \"aim\": \"ray\"."
