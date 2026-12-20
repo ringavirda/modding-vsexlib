@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Definitions;
 
 namespace ExpandedLib.Testing;
 
@@ -65,6 +66,45 @@ public sealed record BreakSample(bool Full, IReadOnlySet<string>? Blocks)
     Blocks == null
     || Blocks.Contains(type)
     || Blocks.Contains(type[(type.IndexOf(':') + 1)..]);
+
+  /// <summary>The definitions broken in part, each with the part of its stages a code-first run breaks: the
+  /// stages whose index modulo <c>Of</c> is <c>Part</c>; every other definition is broken at every stage. Null
+  /// breaks every definition whole.</summary>
+  /// <remarks>The parts <c>0</c> to <c>Of - 1</c> of one definition, each run in a sample of its own, break each
+  /// of its cases once between them. A run over the blocks a world loaded breaks them whole.</remarks>
+  public IReadOnlyDictionary<
+    ExBlockDef,
+    (int Part, int Of)
+  >? Parts { get; init; }
+
+  /// <summary>This sample with <paramref name="def"/> broken only at its stages whose index modulo
+  /// <paramref name="of"/> is <paramref name="part"/>, replacing a part given it before.</summary>
+  /// <param name="def">The definition broken in part.</param>
+  /// <param name="part">Which part, from 0 to <paramref name="of"/> - 1.</param>
+  /// <param name="of">How many parts its stages are dealt into, above <paramref name="part"/>.</param>
+  /// <returns>A new sample; this one is unchanged.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="def"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is outside 0 to
+  /// <paramref name="of"/> - 1.</exception>
+  public BreakSample WithPart(ExBlockDef def, int part, int of)
+  {
+    ArgumentOutOfRangeException.ThrowIfNegative(part);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(part, of);
+    var parts = new Dictionary<ExBlockDef, (int Part, int Of)>(
+      Parts ?? new Dictionary<ExBlockDef, (int Part, int Of)>()
+    )
+    {
+      [def] = (part, of),
+    };
+    return this with { Parts = parts };
+  }
+
+  /// <summary>Whether a run breaks <paramref name="def"/> at the stage <paramref name="built"/>; true for
+  /// every stage when <paramref name="def"/> is not broken in part.</summary>
+  internal bool TakesStage(ExBlockDef def, int built) =>
+    Parts == null
+    || !Parts.TryGetValue(def, out (int Part, int Of) part)
+    || built % part.Of == part.Part;
 
   internal StructureBreaks.Coverage CoverageOf(bool firstVariant) =>
     Full ? StructureBreaks.Coverage.Full
