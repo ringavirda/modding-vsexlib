@@ -152,6 +152,45 @@ internal static partial class DrivePorts
       : null;
   }
 
+  /// <summary>The angle about the port's axis of the lip half the machine draws at <paramref name="port"/> and of the
+  /// half the shaft twin <paramref name="shaft"/> draws there, as <see cref="Judge"/> reads them.</summary>
+  /// <param name="animator">The machine twin's animator, posed this frame.</param>
+  /// <param name="model">The machine's model matrix, as <see cref="Model"/> gives it.</param>
+  /// <param name="drawnBy">The element paths the machine's mesh holds; null for the whole shape.</param>
+  /// <returns>Each angle in rad in (-pi, pi]; null for a side that draws no single lip half at the joint.</returns>
+  internal static (double? Machine, double? Shaft) Angles(
+    TestWorld world,
+    AnimatorBase animator,
+    float[] model,
+    string[]? drawnBy,
+    BlockEntity shaft,
+    Port port
+  )
+  {
+    Vec3f normal = port.Face.Normalf;
+    double[] axis = [normal.X, normal.Y, normal.Z];
+    double[] centre =
+    [
+      port.Cell.X - port.Origin.X + 0.5 + axis[0] / 2,
+      port.Cell.Y - port.Origin.Y + 0.5 + axis[1] / 2,
+      port.Cell.Z - port.Origin.Z + 0.5 + axis[2] / 2,
+    ];
+    double[]? drawn = Direction(
+      Machine(animator, model, drawnBy),
+      centre,
+      axis
+    ).Direction;
+    double[]? beside = Direction(
+      Shaft(world, shaft, port.Origin),
+      centre,
+      axis
+    ).Direction;
+    return (
+      drawn == null ? null : Angle(drawn, axis),
+      beside == null ? null : Angle(beside, axis)
+    );
+  }
+
   /// <summary>The model matrix the twin's animatable renderer draws with, less the translation to the camera:
   /// its custom transform, or the block's turn about the vertical through the cell's centre.</summary>
   internal static float[] Model(BlockEntity twin)
