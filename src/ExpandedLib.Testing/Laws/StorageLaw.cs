@@ -86,7 +86,8 @@ public static class StorageLaw {
         found =
         [
           .. found.SelectMany(v =>
-            states.Select(s => {
+            states.Select(s =>
+            {
               var next = new Groups();
               foreach (var (k, value) in v.States)
                 next[k] = value;

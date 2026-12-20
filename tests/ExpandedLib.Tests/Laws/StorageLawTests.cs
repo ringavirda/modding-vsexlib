@@ -53,7 +53,10 @@ public class StorageLawTests {
         "behaviorsByType",
         "bar-short",
         new JArray(
-          new JObject { ["name"] = "GroundStorable", ["properties"] = new JObject() }
+          new JObject {
+            ["name"] = "GroundStorable",
+            ["properties"] = new JObject(),
+          }
         )
       );
     BlockLaws.Law law = Run(def);
@@ -70,10 +73,9 @@ public class StorageLawTests {
   public void A_blank_reason_and_an_unexpandable_group_are_named() {
     BlockLaws.Law law = Run(
       ExItemDef.Create("test", "blank").Attribute(ExStorage.ExemptKey, ""),
-      ExItemDef.Create("test", "metal").VariantGroupFromProperties(
-        "metal",
-        "block/metal"
-      )
+      ExItemDef
+        .Create("test", "metal")
+        .VariantGroupFromProperties("metal", "block/metal")
     );
     Assert.Equal(
       [

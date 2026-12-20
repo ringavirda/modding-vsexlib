@@ -34,8 +34,7 @@ public class ExRolledSheetTests {
     asset
       .ToObject<Shape>(Arg.Any<JsonSerializerSettings>())
       .Returns(new Shape { Textures = [] });
-    capi
-      .Assets.TryGet(
+    capi.Assets.TryGet(
         Arg.Is<AssetLocation>(l =>
           l.ToString() == "game:shapes/item/lore/scroll-unbound.json"
         ),
@@ -72,7 +71,10 @@ public class ExRolledSheetTests {
   public void The_rolled_shape_comes_from_the_properties() {
     var other = Sheet(new BlockEntityScrollRack(), "test:item/roll");
     Assert.Null(other.Sheet.GenMesh(other.Slot, null!, At));
-    Assert.Equal("test:diagram-test:item/roll", other.Sheet.GetMeshCacheKey(other.Slot));
+    Assert.Equal(
+      "test:diagram-test:item/roll",
+      other.Sheet.GetMeshCacheKey(other.Slot)
+    );
 
     var plain = Sheet(null);
     Assert.Equal(

@@ -88,7 +88,10 @@ public static partial class ExStorage {
   /// <exception cref="ArgumentException"><paramref name="reason"/> is blank.</exception>
   public static ExItemDef Exempt(ExItemDef def, string reason) {
     if (string.IsNullOrWhiteSpace(reason))
-      throw new ArgumentException("An exemption names its reason.", nameof(reason));
+      throw new ArgumentException(
+        "An exemption names its reason.",
+        nameof(reason)
+      );
     return def.Attribute(ExemptKey, reason);
   }
 
@@ -118,8 +121,7 @@ public static partial class ExStorage {
     double length = facts.A;
     double width = facts.B;
     double height = facts.C;
-    double pitch =
-      spec.Layers > 1 ? (Block - height) / (spec.Layers - 1) : 0;
+    double pitch = spec.Layers > 1 ? (Block - height) / (spec.Layers - 1) : 0;
     int cols = Whole(Block / width);
     int rows = spec.ItemsPerLayer / cols;
     var boxes = new JArray();
@@ -128,8 +130,7 @@ public static partial class ExStorage {
       int col = i % spec.ItemsPerLayer % cols;
       int row = i % spec.ItemsPerLayer / cols;
       bool turned = spec.Crossed && layer % 2 == 1;
-      double across =
-        Block / 2 - cols * width / 2 + col * width + width * 0.02;
+      double across = Block / 2 - cols * width / 2 + col * width + width * 0.02;
       double wide = width * 0.96;
       double along = Block / 2 - rows * length / 2 + row * length;
       (double x, double z, double dx, double dz) = turned

@@ -272,10 +272,7 @@ public class ExStorageTests {
       }
     );
     Assert.Equal("Stacking", (string?)props["layout"]);
-    Assert.Equal(
-      "game:sounds/block/ingot",
-      (string?)props["placeRemoveSound"]
-    );
+    Assert.Equal("game:sounds/block/ingot", (string?)props["placeRemoveSound"]);
     Assert.True((bool)props["upSolid"]!);
     Assert.Equal("iiex:block/pile/pig", (string?)props["stackingModel"]);
     Assert.Equal(
@@ -349,10 +346,7 @@ public class ExStorageTests {
     Assert.Equal(12.01, posed.X2 - posed.X1, 2);
 
     Cuboidf alongZ = Box(7, 0, 2, 2, 2, 12);
-    Cuboidf turned = ExStorage.Posed(
-      alongZ,
-      ExStorage.OnScrollRack(alongZ)!
-    );
+    Cuboidf turned = ExStorage.Posed(alongZ, ExStorage.OnScrollRack(alongZ)!);
     Assert.Equal(12, turned.X2 - turned.X1, 3);
   }
 
