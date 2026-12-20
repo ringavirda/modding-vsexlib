@@ -986,6 +986,7 @@ ExpandedLib.Industry.Molten.MoltenSurfaceRenderer
 ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.FillRatio -> float
 ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.MetalStack -> Vintagestory.API.Common.ItemStack?
 ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.MoltenSurfaceRenderer(Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.MathTools.Cuboidf![]! footprintBoxes, float rotationY = 0, float fillStartY = 0.125, float fillHeightLevels = 12, bool combine = false) -> void
+ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.SetSolids(Vintagestory.API.MathTools.Cuboidf![]! boxes) -> void
 ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.Temperature -> float
 ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.TextureName -> Vintagestory.API.Common.AssetLocation?
 override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.BindSurfaceTexture(Vintagestory.API.Client.IRenderAPI! render) -> bool

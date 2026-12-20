@@ -45,6 +45,10 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
   // Footprint boxes as rects in block space after the rotation: x1, z1, x2, z2 in blocks, four floats a box.
   private readonly float[] _rects;
   private readonly bool _combine;
+  private readonly float _rotationY;
+
+  // Solid boxes of the block: x1, z1, x2, z2 as rects in block space, then y1, y2 in blocks, six floats a box.
+  private float[] _solids = [];
   private readonly List<MoltenStep> _steps = [];
   private readonly Matrixf _stepMat = new();
   private MeshRef? _stepMesh;
@@ -86,6 +90,7 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
     _fillHeightLevels = fillHeightLevels - 0.01f;
 
     _combine = combine;
+    _rotationY = rotationY;
     _rects = RectsOf(footprintBoxes, rotationY);
     _key = (pos.X, pos.Y, pos.Z);
     Dictionary<(int, int, int), List<MoltenSurfaceRenderer>> at =
@@ -93,6 +98,71 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
     if (!at.TryGetValue(_key, out List<MoltenSurfaceRenderer>? here))
       at[_key] = here = [];
     here.Add(this);
+  }
+
+  /// <summary>
+  /// Names the solid parts of the block, whose faces the metal's steps do not show: a step face that stands inside a box,
+  /// off its boundary, is not drawn.
+  /// </summary>
+  /// <param name="boxes">Solid boxes in 0-16 pixel space, in the frame the footprint boxes were given in, turned by the
+  /// rotation this renderer was created with. Replaces any set before; empty clears.</param>
+  public void SetSolids(Cuboidf[] boxes) {
+    float[] rects = RectsOf(boxes, _rotationY);
+    float[] solids = new float[6 * boxes.Length];
+    for (int i = 0; i < boxes.Length; i++) {
+      Array.Copy(rects, 4 * i, solids, 6 * i, 4);
+      solids[6 * i + 4] = boxes[i].Y1 / 16f;
+      solids[6 * i + 5] = boxes[i].Y2 / 16f;
+    }
+    _solids = solids;
+  }
+
+  // Whether the face from (x1, z1) to (x2, z2) between the levels low and high stands inside a solid box, off its
+  // boundary across the face and within its plan along it, at a height the box reaches.
+  private bool InSolid(
+    float x1,
+    float z1,
+    float x2,
+    float z2,
+    float low,
+    float high
+  ) {
+    bool alongZ = x1 == x2;
+    for (int i = 0; i < _solids.Length; i += 6) {
+      float bx1 = Pos.X + _solids[i],
+        bz1 = Pos.Z + _solids[i + 1],
+        bx2 = Pos.X + _solids[i + 2],
+        bz2 = Pos.Z + _solids[i + 3];
+      bool plan = alongZ
+        ? x1 > bx1 + Tolerance
+          && x1 < bx2 - Tolerance
+          && z1 >= bz1 - Tolerance
+          && z2 <= bz2 + Tolerance
+        : z1 > bz1 + Tolerance
+          && z1 < bz2 - Tolerance
+          && x1 >= bx1 - Tolerance
+          && x2 <= bx2 + Tolerance;
+      if (
+        plan
+        && low < Pos.Y + _solids[i + 5] - Tolerance
+        && high > Pos.Y + _solids[i + 4] + Tolerance
+      )
+        return true;
+    }
+    return false;
+  }
+
+  private void AddStep(
+    List<MoltenStep> into,
+    float x1,
+    float z1,
+    float x2,
+    float z2,
+    float low,
+    float high
+  ) {
+    if (!InSolid(x1, z1, x2, z2, low, high))
+      into.Add(new MoltenStep(x1, z1, x2, z2, low, high));
   }
 
   private static float[] RectsOf(Cuboidf[] boxes, float rotationY) {
@@ -134,9 +204,8 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
 
   /// <summary>
   /// Collects the faces this renderer draws now: one along each edge of its drawn surface that ends over or against a
-  /// lower drawn surface, as long as the two share along the edge, from the lower level up to this one. The lower
-  /// surface is another renderer of the same block, or one in the block beside this one at its height or one block
-  /// above or below. Nothing while this draws no surface.
+  /// lower drawn surface, over the length the two share, from the lower level up to this one. The lower surface is
+  /// another renderer of the same block, or one beside it at its height or a block above or below. None while it draws nothing.
   /// </summary>
   /// <param name="into">Receives the faces; cleared first.</param>
   internal void CollectSteps(List<MoltenStep> into) {
@@ -218,17 +287,17 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
     float z2 = MathF.Min(mz2, oz2);
     if (z2 - z1 > Tolerance) {
       if (Reaches(ox1, ox2, mx2, outward: 1))
-        into.Add(new MoltenStep(mx2, z1, mx2, z2, low, high));
+        AddStep(into, mx2, z1, mx2, z2, low, high);
       if (Reaches(ox1, ox2, mx1, outward: -1))
-        into.Add(new MoltenStep(mx1, z1, mx1, z2, low, high));
+        AddStep(into, mx1, z1, mx1, z2, low, high);
     }
     float x1 = MathF.Max(mx1, ox1);
     float x2 = MathF.Min(mx2, ox2);
     if (x2 - x1 > Tolerance) {
       if (Reaches(oz1, oz2, mz2, outward: 1))
-        into.Add(new MoltenStep(x1, mz2, x2, mz2, low, high));
+        AddStep(into, x1, mz2, x2, mz2, low, high);
       if (Reaches(oz1, oz2, mz1, outward: -1))
-        into.Add(new MoltenStep(x1, mz1, x2, mz1, low, high));
+        AddStep(into, x1, mz1, x2, mz1, low, high);
     }
   }
 
