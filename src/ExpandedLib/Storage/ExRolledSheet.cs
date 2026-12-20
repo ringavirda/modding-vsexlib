@@ -8,10 +8,9 @@ using Vintagestory.GameContent;
 namespace ExpandedLib.Storage;
 
 /// <summary>
-/// Draws a sheet item rolled while it lies in a vanilla scroll rack, as vanilla's paper does, and
-/// as itself everywhere else. Property <c>rolledShape</c> names the rolled shape, default
-/// <see cref="DefaultShape"/>; <see cref="ExStorage.ScrollRack"/> adds it with the rack's flag and
-/// transform.
+/// Draws a sheet item rolled while it lies in a vanilla scroll rack, as itself elsewhere. Property
+/// <c>rolledShape</c> names the rolled shape, default <see cref="DefaultShape"/>;
+/// <see cref="ExStorage.ScrollRack"/> adds it with the rack's flag and transform.
 /// </summary>
 [CollectibleBehaviorRegister]
 public class ExRolledSheet(CollectibleObject collObj)

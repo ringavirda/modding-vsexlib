@@ -34,7 +34,7 @@ public static class StorageLaw {
     foreach (JObject item in items) {
       types++;
       string code = (string)item["code"]!;
-      List<(string Path, Groups States)>? variants = Variants(
+      List<(string Path, JObject Json)>? variants = Resolve(
         item,
         code,
         domain
@@ -45,11 +45,8 @@ public static class StorageLaw {
         );
         continue;
       }
-      foreach (var (path, states) in variants) {
+      foreach (var (path, json) in variants) {
         cases++;
-        var json = (JObject)item.DeepClone();
-        json.Remove("variantgroups");
-        TestWorld.SolveByType.Invoke(null, [json, path, states]);
         if (Storable(json))
           continue;
         JToken? reason = json["attributes"]?[ExStorage.ExemptKey];
@@ -69,6 +66,27 @@ public static class StorageLaw {
   private static bool Storable(JObject json) =>
     json["behaviors"] is JArray behaviors
     && behaviors.Any(b => (string?)b["name"] == "GroundStorable");
+
+  /// <summary>Each variant of <paramref name="item"/>, less skipVariants and outside allowedVariants,
+  /// as the game's loader resolves it: its code path and the itemtype with every <c>*ByType</c> key
+  /// and placeholder solved; null when a variant group carries no states.</summary>
+  internal static List<(string Path, JObject Json)>? Resolve(
+    JObject item,
+    string code,
+    string domain
+  ) {
+    List<(string Path, Groups States)>? variants = Variants(item, code, domain);
+    if (variants == null)
+      return null;
+    var resolved = new List<(string Path, JObject Json)>();
+    foreach (var (path, states) in variants) {
+      var json = (JObject)item.DeepClone();
+      json.Remove("variantgroups");
+      TestWorld.SolveByType.Invoke(null, [json, path, states]);
+      resolved.Add((path, json));
+    }
+    return resolved;
+  }
 
   // Every variant's code path and its group states, less skipVariants and outside
   // allowedVariants; null when a group carries no states.

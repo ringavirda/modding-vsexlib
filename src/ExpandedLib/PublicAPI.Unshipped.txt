@@ -1608,3 +1608,24 @@ override ExpandedLib.Networks.BlockNetworkNode.OnBlockInteractStop(float seconds
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractCancel(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.EnumItemUseCancelReason cancelReason) -> bool
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractStep(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> bool
 override ExpandedLib.Structures.BlockFilledMegastructure.OnBlockInteractStop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> void
+ExpandedLib.Storage.StorageMeasure
+ExpandedLib.Storage.StorageMeasure.A.get -> double
+ExpandedLib.Storage.StorageMeasure.A.init -> void
+ExpandedLib.Storage.StorageMeasure.B.get -> double
+ExpandedLib.Storage.StorageMeasure.B.init -> void
+ExpandedLib.Storage.StorageMeasure.C.get -> double
+ExpandedLib.Storage.StorageMeasure.C.init -> void
+ExpandedLib.Storage.StorageMeasure.Fill.get -> double
+ExpandedLib.Storage.StorageMeasure.Fill.init -> void
+ExpandedLib.Storage.StorageMeasure.StorageMeasure(double A, double B, double C, double Fill, string? Texture) -> void
+ExpandedLib.Storage.StorageMeasure.Texture.get -> string?
+ExpandedLib.Storage.StorageMeasure.Texture.init -> void
+ExpandedLib.Storage.StorageVariant
+ExpandedLib.Storage.StorageVariant.Path.get -> string!
+ExpandedLib.Storage.StorageVariant.Path.init -> void
+ExpandedLib.Storage.StorageVariant.Props.get -> Newtonsoft.Json.Linq.JObject?
+ExpandedLib.Storage.StorageVariant.Props.init -> void
+ExpandedLib.Storage.StorageVariant.Reason.get -> string?
+ExpandedLib.Storage.StorageVariant.Reason.init -> void
+ExpandedLib.Storage.StorageVariant.StorageVariant(string! Path, Newtonsoft.Json.Linq.JObject? Props = null, string? Reason = null) -> void
+static ExpandedLib.Storage.ExStorage.Store(ExpandedLib.Definitions.ExItemDef! def, System.Collections.Generic.IReadOnlyList<ExpandedLib.Storage.StorageVariant!>! variants) -> ExpandedLib.Definitions.ExItemDef!

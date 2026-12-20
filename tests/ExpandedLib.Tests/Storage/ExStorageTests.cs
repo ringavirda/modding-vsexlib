@@ -221,9 +221,8 @@ public class ExStorageTests {
   private static double[] At(JArray elements, int i, string key) =>
     [.. elements[i][key]!.Select(v => (double)v)];
 
-  // Fails when the model's layers sit at the thickness and stop short of the top (mutant: y =
-  // layer * height), a crossed pile stops turning (mutant: turned false) or a plate pile turns (mutant:
-  // Crossed true for plates).
+  // Fails when layers stop short of the top (mutant: y = layer * height), a crossed pile stops
+  // turning (mutant: turned false) or a plate pile turns (mutant: Crossed true for plates).
   [Fact]
   public void The_pile_model_fills_its_block_layer_by_layer() {
     StorageFacts bars = Facts(9, 3, 2.5, 1, 64);

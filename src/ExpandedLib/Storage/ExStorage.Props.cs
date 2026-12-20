@@ -96,11 +96,10 @@ public static partial class ExStorage {
   }
 
   /// <summary>The pile model of the item <paramref name="facts"/> describe, as a shape: one box an
-  /// item, <see cref="StorageSpec.Capacity"/> boxes in order of placing, layer by layer from the
-  /// floor. A layer is a grid centred on the cell, the item's length along Z and its width across
-  /// X with a 2% gap each side; the layers stand evenly spaced from the floor to the top of the
-  /// block, the last box's top at 16 voxels when the pile has more than one layer. A crossed pile
-  /// turns every second layer a quarter turn.</summary>
+  /// item, <see cref="StorageSpec.Capacity"/> boxes layer by layer from the floor. A layer is a
+  /// grid centred on the cell, the item's length along Z, a 2% gap each side; layers stand evenly
+  /// spaced so the last box ends at 16 voxels (a one-layer pile stops at the item's thickness). A
+  /// crossed pile turns every second layer a quarter turn.</summary>
   /// <param name="facts">An item <see cref="Classify"/> puts in <see cref="StorageClass.Pile"/>.</param>
   /// <param name="textureCode">The texture code every face names, bound by the item's
   /// <c>stackingTextures</c>.</param>
