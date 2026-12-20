@@ -253,9 +253,8 @@ public class ExStorageTests {
     );
   }
 
-  // Fails when a layer lies like the one below it (mutant: turned false), when only some layers turn
-  // (mutant: layer % 2 == 1 replaced by layer == 1) or when a pile of a piece as wide as long turns
-  // (mutant: Crossed true for every pile).
+  // Fails when a layer lies like the one below it (mutant: turned false), only some layers turn (layer % 2 == 1
+  // replaced by layer == 1) or a pile of a piece as wide as long turns (Crossed true for every pile).
   [Theory]
   [InlineData(9, 3, 2.5, true)]
   [InlineData(7, 6, 1, true)]

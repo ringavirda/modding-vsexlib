@@ -92,23 +92,21 @@ public static class StructureBreaks
   /// <summary>Blocks along X between the principals a run over one world places.</summary>
   private const int Stride = 32;
 
-  /// <summary>Breaks each definition in <paramref name="defs"/> that declares <c>fillerOffsets</c>
-  /// (plain or by type) or an <c>ExRightClickConstructable</c> behaviour, in every variant it
-  /// registers.</summary>
-  /// <remarks>Each variant is stood up in a world of its own, every break at a site of its own, so
-  /// variants may be broken side by side; the result lists them in the order the serial run would.
-  /// When the environment variable <see cref="MatrixVariable"/> names a file, the run writes it as
-  /// a table of each definition's variants, filler cells, stages, breaks and seconds, replacing
-  /// the file at the process's first run.</remarks>
-  /// <param name="assemblies">The assemblies whose registered classes the definitions name, exlib's
-  /// own included; exlib's structure filler is taken from them.</param>
-  /// <param name="prepare">Runs on each fresh world before the structure is placed, to register the
-  /// network types and mod systems its block entities need; it may run on several threads at once
-  /// when <paramref name="maxDegreeOfParallelism"/> is above 1.</param>
-  /// <param name="maxDegreeOfParallelism">The most variants broken at once; 1 breaks them one after
-  /// the other on the calling thread. Values below 1 count as 1.</param>
-  /// <param name="sample">Which definitions and breaks are covered, and which stages of a definition it
-  /// breaks in part (<see cref="BreakSample.Parts"/>); all of them when null.</param>
+  /// <summary>Breaks each definition in <paramref name="defs"/> that declares <c>fillerOffsets</c> (plain or by type)
+  /// or an <c>ExRightClickConstructable</c> behaviour, in every variant it registers.</summary>
+  /// <remarks>Each variant is stood up in a world of its own, every break at a site of its own, so variants may be
+  /// broken side by side; the result lists them in the order the serial run would. When the environment variable <see
+  /// cref="MatrixVariable"/> names a file, the run writes it as a table of each definition's variants, filler cells,
+  /// stages, breaks and seconds, replacing the file at the process's first run.</remarks>
+  /// <param name="assemblies">The assemblies whose registered classes the definitions name, exlib's own included;
+  /// exlib's structure filler is taken from them.</param>
+  /// <param name="prepare">Runs on each fresh world before the structure is placed, to register the network types and
+  /// mod systems its block entities need; it may run on several threads at once when <paramref
+  /// name="maxDegreeOfParallelism"/> is above 1.</param>
+  /// <param name="maxDegreeOfParallelism">The most variants broken at once; 1 breaks them one after the other on the
+  /// calling thread. Values below 1 count as 1.</param>
+  /// <param name="sample">Which definitions and breaks are covered, and which stages of a definition it breaks in part
+  /// (<see cref="BreakSample.Parts"/>); all of them when null.</param>
   public static Result Run(
     IEnumerable<ExBlockDef> defs,
     IReadOnlyList<Assembly> assemblies,

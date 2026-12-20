@@ -22,23 +22,23 @@ public static class ControlLaw
 
   private static readonly int[] Angles = [0, 90, 180, 270];
 
-  /// <summary>Reads the <c>controls</c> table, <c>principalCell</c> and <c>fillerOffsets</c> boxes of every
-  /// block of <paramref name="domain"/> that declares a control, a principal cell or a cell row with selection,
-  /// control or door keys, places each variant and reads every control cell's selection.</summary>
-  /// <remarks>One finding per check and variant: a control or door id a cell names that the table lacks; a door
-  /// on a control whose kind is not <c>door</c>; a table id no box and no door carries; an alsoId that is a table
-  /// id; in one cell, a control box overlapping the box of another control or a body box (the selection boxes that are
-  /// no control's, or the collision boxes when the cell declares no selection) by more than 1e-4 on every axis;
-  /// top-level collision or selection boxes beside <c>principalCell</c> other than the default cube; a placed cell
-  /// whose selection lacks a control's id; a control or door leaf box no look of a player standing round the block meets
+  /// <summary>Reads the <c>controls</c>, <c>principalCell</c> and <c>fillerOffsets</c> boxes of every block of
+  /// <paramref name="domain"/> that declares a control, a principal cell or a cell row with selection, control or door
+  /// keys, placing each variant.</summary>
+  /// <remarks>One finding per check and variant: a control or door id a cell names that the table lacks; a door on a
+  /// control whose kind is not <c>door</c>; a table id no box and no door carries; an alsoId that is a table id; in one
+  /// cell, a control box overlapping the box of another control or a body box (the selection boxes that are no
+  /// control's, or the collision boxes when the cell declares no selection) by more than 1e-4 on every axis; top-level
+  /// collision or selection boxes beside <c>principalCell</c> other than the default cube; a placed cell whose
+  /// selection lacks a control's id; a control or door leaf box no look of a player standing round the block meets
   /// first, in the states placed, all open and each door open alone, a box behind a shut door judged with that door
-  /// open and a control of kind <c>part</c> by any one of its boxes. A control of <c>stage</c> above 0 is hidden at placement:
-  /// it skips the selection check and the reach check's placed state; an unplaceable variant is not judged.</remarks>
-  /// <param name="world">A world holding every variant of the blocks judged and exlib's structure
-  /// filler (<see cref="BlockLaws.Run"/> stands one).</param>
+  /// open and a control of kind <c>part</c> by any one of its boxes. A control of <c>stage</c> above 0 is hidden at
+  /// placement: it skips the selection check and the reach check's placed state; an unplaceable variant is not
+  /// judged.</remarks>
+  /// <param name="world">A world holding every variant of the blocks judged and exlib's structure filler (<see
+  /// cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are judged.</param>
-  /// <returns>The law's blocktypes, variants judged and findings, each keyed by the variant's
-  /// code.</returns>
+  /// <returns>The law's blocktypes, variants judged and findings, each keyed by the variant's code.</returns>
   public static BlockLaws.Law Run(TestWorld world, string domain)
   {
     var findings = new List<string>();

@@ -187,18 +187,15 @@ public sealed record BillOption(
 /// <param name="Code">The collectible code, or the pattern of an Any line.</param>
 /// <param name="Count">Crafts for Work; items, litres or units for the rest.</param>
 /// <param name="Text">The station of a Work line, the declaring block of a MadeBy line; else empty.</param>
-/// <param name="Notes">The phrases the line reads with, or null for none; a Work line with notes
-/// reads them in place of its count.</param>
+/// <param name="Notes">The phrases the line reads with, or null; a Work line with notes reads them, not its count.</param>
 /// <param name="Pieces">What a Work line's crafts make of the code, surplus included; 0 for the
 /// rest.</param>
-/// <param name="Seconds">Seconds a Work line's crafts take together at rated speed; 0 when unknown and
-/// for the rest.</param>
+/// <param name="Seconds">Seconds a Work line's crafts take at rated speed; 0 when unknown and for the rest.</param>
 /// <param name="For">The lines this line is for, each with what it adds to this line's need; null for a
 /// line nothing else needs.</param>
 /// <param name="Accepts">The patterns the line answers, as the recipes and structures name them; null for a
 /// line asked for by its exact code alone.</param>
-/// <param name="Needed">What the bill needs of a Work line's code, at most <paramref name="Pieces"/>; 0 for the
-/// rest.</param>
+/// <param name="Needed">What the bill needs of a Work line's code, at most <paramref name="Pieces"/>; else 0.</param>
 public sealed record BillLine(
   BillDepartment Department,
   BillLineKind Kind,
