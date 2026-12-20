@@ -27,8 +27,9 @@ internal readonly record struct MoltenStep(
 );
 
 /// <summary>
-/// Renders the glowing liquid-metal surface inside sand stations, canals, taps and ladles. Where its surface touches the
-/// surface of another renderer at the edge of the block and stands higher, it draws the face down to the lower one.
+/// Renders the glowing liquid-metal surface inside sand stations, canals, taps and ladles. Where its surface ends over or
+/// against a lower surface of another renderer, in its own block or across the block's side, it draws the face down to
+/// the lower one.
 /// </summary>
 public class MoltenSurfaceRenderer : SurfaceRenderer {
   // Surfaces closer than this in y, and edges closer than this in x or z, count as equal, in blocks.
@@ -132,9 +133,10 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
   private float Level => Pos.Y + SurfaceY;
 
   /// <summary>
-  /// Collects the faces this renderer draws now: one against each joined neighbour whose drawn surface stands lower, along
-  /// the edge they share at the block's side, from the neighbour's level up to this one. A neighbour is a renderer in the
-  /// block beside this one, at its height or one block above or below. Nothing while this draws no surface.
+  /// Collects the faces this renderer draws now: one along each edge of its drawn surface that ends over or against a
+  /// lower drawn surface, as long as the two share along the edge, from the lower level up to this one. The lower
+  /// surface is another renderer of the same block, or one in the block beside this one at its height or one block
+  /// above or below. Nothing while this draws no surface.
   /// </summary>
   /// <param name="into">Receives the faces; cleared first.</param>
   internal void CollectSteps(List<MoltenStep> into) {
@@ -150,6 +152,8 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
 
     float level = Level;
     (int first, int count) = Drawn();
+    if (at.TryGetValue(_key, out List<MoltenSurfaceRenderer>? here))
+      StepsDownTo(into, here, first, count, level);
     for (int side = 0; side < 4; side++) {
       int dx =
         side == 0 ? 1
@@ -159,38 +163,45 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
         side == 2 ? 1
         : side == 3 ? -1
         : 0;
-      for (int dy = -1; dy <= 1; dy++) {
+      for (int dy = -1; dy <= 1; dy++)
         if (
-          !at.TryGetValue(
+          at.TryGetValue(
             (_key.X + dx, _key.Y + dy, _key.Z + dz),
             out List<MoltenSurfaceRenderer>? beside
           )
         )
-          continue;
-        for (int n = 0; n < beside.Count; n++) {
-          MoltenSurfaceRenderer other = beside[n];
-          if (!other.ShouldRender)
-            continue;
-          float low = other.Level;
-          if (level - low <= Tolerance)
-            continue;
-          (int otherFirst, int otherCount) = other.Drawn();
-          for (int i = first; i < first + count; i++)
-            for (int j = otherFirst; j < otherFirst + otherCount; j++)
-              Meet(into, i, other, j, dx, dz, low, level);
-        }
-      }
+          StepsDownTo(into, beside, first, count, level);
     }
   }
 
-  // Adds the face of rect i against rect j of the neighbour at (dx, dz), when they share an edge on the block's side.
+  private void StepsDownTo(
+    List<MoltenStep> into,
+    List<MoltenSurfaceRenderer> others,
+    int first,
+    int count,
+    float level
+  ) {
+    for (int n = 0; n < others.Count; n++) {
+      MoltenSurfaceRenderer other = others[n];
+      if (!other.ShouldRender)
+        continue;
+      float low = other.Level;
+      if (level - low <= Tolerance)
+        continue;
+      (int otherFirst, int otherCount) = other.Drawn();
+      for (int i = first; i < first + count; i++)
+        for (int j = otherFirst; j < otherFirst + otherCount; j++)
+          Meet(into, i, other, j, low, level);
+    }
+  }
+
+  // Adds a face on each edge of rect i that rect j of the other surface reaches past, outward from rect i, over the
+  // length the two share along that edge.
   private void Meet(
     List<MoltenStep> into,
     int i,
     MoltenSurfaceRenderer other,
     int j,
-    int dx,
-    int dz,
     float low,
     float high
   ) {
@@ -203,22 +214,29 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
       ox2 = other.Pos.X + other._rects[4 * j + 2],
       oz2 = other.Pos.Z + other._rects[4 * j + 3];
 
-    if (dx != 0) {
-      float edge = dx > 0 ? mx2 : mx1;
-      float theirs = dx > 0 ? ox1 : ox2;
-      float z1 = MathF.Max(mz1, oz1);
-      float z2 = MathF.Min(mz2, oz2);
-      if (MathF.Abs(edge - theirs) < Tolerance && z2 - z1 > Tolerance)
-        into.Add(new MoltenStep(edge, z1, edge, z2, low, high));
-    } else {
-      float edge = dz > 0 ? mz2 : mz1;
-      float theirs = dz > 0 ? oz1 : oz2;
-      float x1 = MathF.Max(mx1, ox1);
-      float x2 = MathF.Min(mx2, ox2);
-      if (MathF.Abs(edge - theirs) < Tolerance && x2 - x1 > Tolerance)
-        into.Add(new MoltenStep(x1, edge, x2, edge, low, high));
+    float z1 = MathF.Max(mz1, oz1);
+    float z2 = MathF.Min(mz2, oz2);
+    if (z2 - z1 > Tolerance) {
+      if (Reaches(ox1, ox2, mx2, outward: 1))
+        into.Add(new MoltenStep(mx2, z1, mx2, z2, low, high));
+      if (Reaches(ox1, ox2, mx1, outward: -1))
+        into.Add(new MoltenStep(mx1, z1, mx1, z2, low, high));
+    }
+    float x1 = MathF.Max(mx1, ox1);
+    float x2 = MathF.Min(mx2, ox2);
+    if (x2 - x1 > Tolerance) {
+      if (Reaches(oz1, oz2, mz2, outward: 1))
+        into.Add(new MoltenStep(x1, mz2, x2, mz2, low, high));
+      if (Reaches(oz1, oz2, mz1, outward: -1))
+        into.Add(new MoltenStep(x1, mz1, x2, mz1, low, high));
     }
   }
+
+  // Whether the span o1..o2 holds the edge at e, touching it included, and runs on past it in the outward direction.
+  private static bool Reaches(float o1, float o2, float e, int outward) =>
+    outward > 0
+      ? o1 <= e + Tolerance && o2 > e + Tolerance
+      : o2 >= e - Tolerance && o1 < e - Tolerance;
 
   protected override void DrawBeyond(
     IRenderAPI render,
