@@ -430,9 +430,9 @@ public static class DriveLaw
   {
     double most = 0;
     foreach (double? a in angles)
-      foreach (double? b in angles)
-        if (a != null && b != null)
-          most = Math.Max(most, Math.Abs(DrivePorts.Wrap(a.Value - b.Value)));
+    foreach (double? b in angles)
+      if (a != null && b != null)
+        most = Math.Max(most, Math.Abs(DrivePorts.Wrap(a.Value - b.Value)));
     return most;
   }
 
