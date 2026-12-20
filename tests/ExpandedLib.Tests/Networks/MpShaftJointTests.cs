@@ -53,6 +53,13 @@ public class MpShaftJointTests {
     public float Inertia => 100f;
   }
 
+  private sealed class JunctionCell : Cell, IMpEnergySense {
+    public Dictionary<BlockFacing, int> Senses { get; } = [];
+
+    public int SenseAt(byte slot, BlockFacing face) =>
+      Senses.GetValueOrDefault(face, 1);
+  }
+
   private sealed class FrameEntity : BlockEntity, IMpEnergyLink {
     public NodeKey From => NodeKey.Port(Pos, 0);
 
@@ -100,7 +107,7 @@ public class MpShaftJointTests {
   }
 
   private sealed class RingBlock : Block, INetworkConnector {
-    public string NetworkType => "mpshaft";
+    public string NetworkType { get; init; } = "mpshaft";
 
     public bool HasConnectorAt(BlockFacing face) =>
       face == BlockFacing.EAST || face == BlockFacing.NORTH;
@@ -218,8 +225,38 @@ public class MpShaftJointTests {
   private static void Tick(TestWorld w) =>
     Run(w).OnTick(w.Accessor, 0.2f, w.Networks);
 
-  private static Block Closer(string json = "{}") {
-    var block = TestBlocks.Configure(new RingBlock(), "test:closer", 499);
+  // Closes Line's ring with a cell at C crossing east to D and north to A.
+  private static void Close(TestWorld w, Cell? cell = null) {
+    cell ??= new Cell();
+    Put(w, C, cell, new CellMember(cell, "en"));
+  }
+
+  private static float SpeedAt(TestWorld w, BlockPos pos) {
+    var store = Run(w).Store;
+    return store.NodeSpeed(store.IndexOf(NodeKey.Centre(pos)));
+  }
+
+  private static bool Jammed(TestWorld w) {
+    var store = Run(w).Store;
+    return store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A))));
+  }
+
+  // A "counting" cell at A whose run refuses every member placed beside it with test-refused.
+  private static TestWorld Refusing() {
+    var w = NewWorld();
+    w.RegisterNetwork("counting", sys => new CountingNetwork(sys));
+    var a = new Cell();
+    Put(w, A, a, new CellMemberOf(a, "es", "counting"));
+    ((CountingNetwork)w.NetworkAt(A)!).Code = "test-refused";
+    return w;
+  }
+
+  private static Block Closer(string json = "{}", string type = "mpshaft") {
+    var block = TestBlocks.Configure(
+      new RingBlock { NetworkType = type },
+      "test:closer",
+      499
+    );
     var behaviour = new BlockBehaviorExNetworkPlacement(block);
     behaviour.Initialize(new JsonObject(JToken.Parse(json)));
     block.BlockBehaviors = [behaviour];
@@ -361,93 +398,133 @@ public class MpShaftJointTests {
 
   #region Placement
 
-  // Fails when a placement that closes a ring of ratio 2 is accepted.
+  // Fails when the refused joint marks nothing (mutant: BuildJoints leaves out SetJam), or a marked group still turns (mutant: Step's jammed branch dropped), or the closing cell is refused.
   [Fact]
-  public void Place_JammingRingRefused() {
-    var (w, _, _, _) = Line(ratio: 2f);
+  public void A_ring_of_ratio_2_fits_and_stands_jammed_until_a_piece_leaves() {
+    var (w, _, _, _) = Line(ratio: 2f, drive: 100f);
+    Tick(w);
+    Tick(w);
+    Assert.True(SpeedAt(w, A) > 0f);
+
+    Assert.True(CanPlaceAt(w, Closer(), out string code));
+    Assert.Equal("", code);
+    Close(w);
+    Tick(w);
     Tick(w);
 
-    Assert.False(CanPlaceAt(w, Closer(), out string code));
-    Assert.Equal("exlib-mpshaft-jam", code);
-  }
+    Assert.True(Jammed(w));
+    Assert.Equal(0f, SpeedAt(w, A));
+    Assert.Equal(0f, SpeedAt(w, D));
 
-  // Fails when the sign of the link is left out of the ring's product.
-  [Fact]
-  public void Place_CrossedRingRefused() {
-    var (w, _, _, _) = Line(sign: -1);
+    w.RemoveNode(C);
+    Tick(w);
     Tick(w);
 
-    Assert.False(CanPlaceAt(w, Closer(), out string code));
-    Assert.Equal("exlib-mpshaft-jam", code);
+    Assert.False(Jammed(w));
+    Assert.True(SpeedAt(w, A) > 0f);
   }
 
-  // Fails when a ring whose ratio and sign product is 1 is refused.
+  // Fails when the refused joint marks nothing (mutant: BuildJoints leaves out SetJam): the ring whose link alone reverses then turns.
+  [Fact]
+  public void A_crossed_ring_fits_and_stands_jammed() {
+    var (w, _, _, _) = Line(sign: -1, drive: 100f);
+    Tick(w);
+
+    Assert.True(CanPlaceAt(w, Closer(), out string code));
+    Close(w);
+    Tick(w);
+    Tick(w);
+
+    Assert.Equal("", code);
+    Assert.True(Jammed(w));
+    Assert.Equal(0f, SpeedAt(w, A));
+  }
+
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the crossed link and the junction's reversal then disagree and the ring jams.
+  [Fact]
+  public void A_crossed_ring_through_a_reversing_junction_turns() {
+    var (w, _, _, _) = Line(sign: -1, drive: 100f);
+    var junction = new JunctionCell();
+    junction.Senses[BlockFacing.EAST] = -1;
+    Tick(w);
+
+    Close(w, junction);
+    for (int i = 0; i < 5; i++)
+      Tick(w);
+
+    Assert.False(Jammed(w));
+    Assert.True(SpeedAt(w, A) > 0f);
+    Assert.True(SpeedAt(w, D) < 0f);
+  }
+
+  // Fails when the joint across a junction is signed +1 whatever its senses (mutant: MpShaftJoints.Gather's crossing sign constant 1): the open link and the junction's reversal then seem to agree and the ring turns.
+  [Fact]
+  public void An_open_ring_through_a_reversing_junction_stands_jammed() {
+    var (w, _, _, _) = Line(drive: 100f);
+    var junction = new JunctionCell();
+    junction.Senses[BlockFacing.EAST] = -1;
+    Tick(w);
+
+    Close(w, junction);
+    Tick(w);
+    Tick(w);
+
+    Assert.True(Jammed(w));
+    Assert.Equal(0f, SpeedAt(w, A));
+  }
+
+  // Fails when the refused link marks nothing (mutant: BuildJoints leaves out SetJam) or a marked group still turns (mutant: Step's jammed branch dropped): the 1:2 link closing a turning ring then leaves it turning.
+  [Fact]
+  public void A_link_of_ratio_2_closing_a_turning_ring_jams() {
+    var w = NewWorld();
+    var a = new Cell { Drive = 100f };
+    Put(w, A, a, new CellMember(a, "es"));
+    Close(w);
+    var d = new Cell();
+    Put(w, D, d, new CellMember(d, "wn"));
+    Tick(w);
+    Tick(w);
+    Assert.True(SpeedAt(w, D) > 0f);
+
+    var frame = new FrameEntity { Ratio = 2f };
+    Put(w, F, frame, new FrameMember(frame, "ws"));
+    Tick(w);
+    Tick(w);
+
+    Assert.True(Jammed(w));
+    Assert.Equal(0f, SpeedAt(w, A));
+  }
+
+  // Fails when a ring whose ratio and sign product is 1 is refused or jammed.
   [Fact]
   public void Place_MatchedRingAccepted() {
-    var (w, _, _, _) = Line();
+    var (w, _, _, _) = Line(drive: 100f);
     Tick(w);
 
     Assert.True(CanPlaceAt(w, Closer(), out string code));
     Assert.Equal("", code);
-  }
-
-  // Fails when the check joins the new cell into the live store instead of a copy.
-  [Fact]
-  public void Place_LeavesTheLiveStoreAsItWas() {
-    var (w, _, _, _) = Line(ratio: 2f);
+    Close(w);
     Tick(w);
-    var store = Run(w).Store;
-    var before = (
-      store.NodeCount,
-      store.EdgeCount,
-      store.GroupCount,
-      store.Speed(0)
-    );
+    Tick(w);
 
-    CanPlaceAt(w, Closer(), out _);
-    var refused = (
-      store.NodeCount,
-      store.EdgeCount,
-      store.GroupCount,
-      store.Speed(0)
-    );
-
-    Assert.Equal(before, refused);
-    var (w2, _, _, _) = Line();
-    Tick(w2);
-    var store2 = Run(w2).Store;
-    var before2 = (
-      store2.NodeCount,
-      store2.EdgeCount,
-      store2.GroupCount,
-      store2.Speed(0)
-    );
-    CanPlaceAt(w2, Closer(), out _);
-    Assert.Equal(
-      before2,
-      (store2.NodeCount, store2.EdgeCount, store2.GroupCount, store2.Speed(0))
-    );
-  }
-
-  // Fails when the check reads only the nodes the live store already holds, which a run not yet ticked has none of.
-  [Fact]
-  public void Place_RefusesBeforeTheRunHasTicked() {
-    var (w, _, _, _) = Line(ratio: 2f);
-
-    Assert.False(CanPlaceAt(w, Closer(), out string code));
-    Assert.Equal("exlib-mpshaft-jam", code);
+    Assert.False(Jammed(w));
+    Assert.True(SpeedAt(w, A) > 0f);
   }
 
   // Fails when the behaviour ignores its declared network type, or asks the type of the block when it declares none.
   [Fact]
   public void Placement_AsksTheDeclaredNetworkTypeAndDefaultsToTheBlocksOwn() {
-    var (w, _, _, _) = Line(ratio: 2f);
-    Tick(w);
+    var w = Refusing();
 
     Assert.Null(new BlockBehaviorExNetworkPlacement(new Block()).NetworkType);
-    Assert.False(CanPlaceAt(w, Closer(), out _));
+    Assert.False(CanPlaceAt(w, Closer(type: "counting"), out string refused));
+    Assert.Equal("test-refused", refused);
     Assert.True(
-      CanPlaceAt(w, Closer("""{"networkType":"other"}"""), out string code)
+      CanPlaceAt(
+        w,
+        Closer("""{"networkType":"other"}""", "counting"),
+        out string code
+      )
     );
     Assert.Equal("", code);
   }
@@ -455,8 +532,7 @@ public class MpShaftJointTests {
   // Fails when a block that declares no type and is no network member is refused.
   [Fact]
   public void Placement_ABlockWithNoTypeIsAccepted() {
-    var (w, _, _, _) = Line(ratio: 2f);
-    Tick(w);
+    var w = Refusing();
     var plain = TestBlocks.Configure(new Block(), "test:plain", 498);
     var behaviour = new BlockBehaviorExNetworkPlacement(plain);
     behaviour.Initialize(new JsonObject(JToken.Parse("{}")));
@@ -470,19 +546,14 @@ public class MpShaftJointTests {
   // Fails when a refusal is not sent to the placing player with its failure code.
   [Fact]
   public void Place_RefusalIsSentToThePlayer() {
-    var (w, _, _, _) = Line(ratio: 2f);
-    Tick(w);
+    var w = Refusing();
     var player = Substitute.For<IServerPlayer>();
 
-    Assert.False(CanPlaceAt(w, Closer(), out _, player));
+    Assert.False(CanPlaceAt(w, Closer(type: "counting"), out _, player));
 
     player
       .Received(1)
-      .SendIngameError(
-        "exlib-mpshaft-jam",
-        Arg.Any<string>(),
-        Arg.Any<object[]>()
-      );
+      .SendIngameError("test-refused", Arg.Any<string>(), Arg.Any<object[]>());
   }
 
   // Fails when an accepted placement sends the player an error.
@@ -562,18 +633,6 @@ public class MpShaftJointTests {
       w.Networks.CanPlaceMember(w.Accessor, C, new Block(), "plain", ref code)
     );
     Assert.Equal("", code);
-  }
-
-  // Fails when a block that is no network member is refused by the mpshaft check.
-  [Fact]
-  public void Place_APlainBlockIsAccepted() {
-    var (w, _, _, _) = Line(ratio: 2f);
-    Tick(w);
-    string code = "";
-
-    Assert.True(
-      w.Networks.CanPlaceMember(w.Accessor, C, new Block(), "mpshaft", ref code)
-    );
   }
 
   private static TestNetworkBlock RefusingFamily(

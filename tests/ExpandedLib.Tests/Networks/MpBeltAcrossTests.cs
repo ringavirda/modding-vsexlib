@@ -79,20 +79,6 @@ public class MpBeltAcrossTests {
     }
   }
 
-  private sealed class PulleyBlock(IMpEnergyLink link)
-    : Block,
-      INetworkConnector,
-      IMpEnergyLinkSource {
-    public string NetworkType => "mpshaft";
-
-    public bool HasConnectorAt(BlockFacing face) => face == BlockFacing.NORTH;
-
-    public IEnumerable<IMpEnergyLink> LinksAt(
-      IBlockAccessor world,
-      BlockPos pos
-    ) => [link];
-  }
-
   private static readonly BlockPos A = new(0, 0, 0);
   private static readonly BlockPos B = new(0, 0, 4);
   private static readonly BlockPos F = new(1, 0, 0);
@@ -232,45 +218,45 @@ public class MpBeltAcrossTests {
     Assert.Equal(kept, SpeedAt(p.World, B), 3);
   }
 
-  /// <summary>Cells A, F (a 1:1 frame), D on one run, and the pulley block that would close the ring at C with a belt to D.</summary>
-  private static (TestWorld World, Block Pulley) Ring(int toSize) {
+  /// <summary>Cells A (driven), F (a 1:1 frame) and D on one run, turning, closed into a ring by a pulley at C crossing
+  /// north to A with a belt to D, then run on.</summary>
+  private static TestWorld Ring(int toSize) {
     var w = NewWorld();
-    var a = new Cell(100f);
+    var a = new Cell(100f) { Drive = 100f };
     var d = new Cell(100f);
     var frame = new FrameEntity();
     Put(w, A, a, new CellMember(a, "es"));
     Put(w, F, frame, new FrameMember(frame));
     Put(w, D, d, new CellMember(d, "wn"));
-    var host = new Host { Pos = C.Copy() };
-    var belt = new BEBehaviorMpBelt(host);
+    Tick(w, A);
+    Tick(w, A);
+    var pulley = new Cell(100f);
+    var belt = new BEBehaviorMpBelt(pulley);
+    Put(w, C, pulley, new CellMember(pulley, "n"), belt);
     belt.Connect(NodeKey.Centre(C), NodeKey.Centre(D), 1, toSize);
-    var pulley = TestBlocks.Configure(
-      new PulleyBlock(belt),
-      "test:pulley",
-      2999
-    );
-    return (w, pulley);
+    for (int i = 0; i < 3; i++)
+      Tick(w, A);
+    return w;
   }
 
-  private static bool Accepts(TestWorld w, Block pulley, out string code) =>
-    Run(w, A).AcceptsMember(w.Accessor, C, pulley, out code);
-
-  // Fails when the placement check skips the links that reach another cell.
+  // Fails when the refused belt joint marks nothing (mutant: BuildJoints leaves out SetJam): the 1:2 belt closing the ring then leaves it turning.
   [Fact]
-  public void Ring_at_1_to_2_jams() {
-    var (w, pulley) = Ring(toSize: 2);
+  public void Ring_at_1_to_2_fits_and_jams() {
+    var w = Ring(toSize: 2);
 
-    Assert.False(Accepts(w, pulley, out string code));
-    Assert.Equal("exlib-mpshaft-jam", code);
+    var store = Run(w, A).Store;
+    Assert.True(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A)))));
+    Assert.Equal(0f, SpeedAt(w, A));
   }
 
-  // Fails when every ring a far belt closes is refused.
+  // Fails when every ring a far belt closes is jammed.
   [Fact]
   public void Ring_at_1_to_1_runs() {
-    var (w, pulley) = Ring(toSize: 1);
+    var w = Ring(toSize: 1);
 
-    Assert.True(Accepts(w, pulley, out string code));
-    Assert.Equal("", code);
+    var store = Run(w, A).Store;
+    Assert.False(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A)))));
+    Assert.True(SpeedAt(w, A) > 0f);
   }
 
   // Fails when the far cell is left out of the saved belt, so a reloaded pair joins nothing.

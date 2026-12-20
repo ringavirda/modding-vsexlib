@@ -434,9 +434,9 @@ public class MpOverrunTests {
     }
   }
 
-  // Fails when a catch outlives its lock into a ring refusal: a coupling that caught, locked and is then refused by a ratio-2 bypass closing a ring slips at its catch, bound at 5000 by the driven segment's rating, instead of 0.8 of the cap. Mutation: the catch left in place at the relock and at the refusal.
+  // Fails when the refused bypass marks nothing (mutant: BuildJoints leaves out SetJam) or enters slipping (mutant: BuildJoints leaves out KeepRingClosers): a ratio-2 bypass engaged around a coupling that caught and locked then leaves the ring turning, slipping at the coupling.
   [Fact]
-  public void A_caught_coupling_refused_at_a_ring_slips_at_point_eight_of_cap() {
+  public void A_ratio_2_bypass_engaged_around_a_caught_coupling_jams_the_ring() {
     var (w, driver, _, _) = Engaged(new Strong(100f, 5000f));
     for (
       int i = 0;
@@ -453,7 +453,10 @@ public class MpOverrunTests {
     driver.Drive = 40000f;
     Tick(w);
 
-    Assert.Equal(13600f, Run(w).CarriedNm(F), 136f);
+    var store = Run(w).Store;
+    Assert.True(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A)))));
+    Assert.Equal(0f, SpeedAt(w, A));
+    Assert.Equal(0f, SpeedAt(w, D));
   }
 
   // Fails when a coupling overloaded after it caught slips at its catch, bound at 5000 by the driven segment's rating, instead of 0.8 of the cap. Mutation: the catch left in place at the relock.

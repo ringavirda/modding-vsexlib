@@ -67,7 +67,6 @@ const ExpandedLib.ExlibLang.IngameerrorConstructionMissingoffhand = "exlib:ingam
 const ExpandedLib.ExlibLang.IngameerrorConstructionMissingtool = "exlib:ingameerror-construction-missingtool" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibMoltenbarliquid = "game:ingameerror-exlib-moltenbarliquid" -> string!
 const ExpandedLib.ExlibLang.IngameerrorExlibMoltenliquidbreak = "game:ingameerror-exlib-moltenliquidbreak" -> string!
-const ExpandedLib.ExlibLang.PlacefailureExlibMpshaftJam = "game:placefailure-exlib-mpshaft-jam" -> string!
 const ExpandedLib.ExlibLang.RccHoldTool = "exlib:rcc-hold-tool" -> string!
 const ExpandedLib.ExlibLang.RccOffhandTool = "exlib:rcc-offhand-tool" -> string!
 const ExpandedLib.Helpers.GameTime.MachineSecondsPerHour = 120 -> int

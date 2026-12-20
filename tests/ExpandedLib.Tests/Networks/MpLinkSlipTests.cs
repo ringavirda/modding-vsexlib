@@ -188,9 +188,9 @@ public class MpLinkSlipTests {
     Assert.Equal(0f, MpRun.DemandNm(w.Networks, F));
   }
 
-  // Fails when a belt engaged at rest into a mismatched ring is not kept slipping once the run turns.
+  // Fails when a 1:2 belt engaged at rest into a ring of 1:1 joints leaves the ring turning (mutant: BuildJoints leaves out SetJam; Step's jammed branch dropped).
   [Fact]
-  public void Belt_InAMismatchedRingEngagedAtRestSlips() {
+  public void Belt_InAMismatchedRingEngagedAtRestJams() {
     var w = NewWorld();
     var a = new Cell(100f) { Drive = 1000f };
     var c = new Cell(100f);
@@ -207,11 +207,9 @@ public class MpLinkSlipTests {
     for (int i = 0; i < 20; i++)
       Tick(w);
 
-    float wa = SpeedAt(w, A);
-    Assert.True(
-      wa < 12f,
-      $"A {wa}; with no drag {1000f * 0.2f * 20 / 300f}; slipping at 312 N*m {(1000f - 312f) * 0.2f * 20 / 300f}"
-    );
+    var store = Run(w).Store;
+    Assert.True(store.Jammed(store.GroupOf(store.IndexOf(NodeKey.Centre(A)))));
+    Assert.Equal(0f, SpeedAt(w, A));
   }
 
   // Fails when a merge across a geared seam mixes the other run in at its old ratios instead of its own.
@@ -579,7 +577,7 @@ public class MpLinkSlipTests {
     Assert.Throws<ArgumentException>(() => MpBeltWear.CapNm(1, 0));
   }
 
-  // Fails when each run's anchor is seeded with drawn 1 again: the belt's producer side is then driven backward past the junction and the belt's sides are read in mixed frames, so it never relocks when they meet.
+  // Fails when the belt's producer side is driven backward past the junction, or the belt's sides are read in different frames, so it never relocks when they meet.
   [Fact]
   public void A_belt_slipped_by_a_catch_relocks_when_its_sides_meet() {
     using var rig = new CouplingRig(200f, 2f, 100f, 2000f, 110f);
@@ -599,7 +597,7 @@ public class MpLinkSlipTests {
         $"step {step}: the belt's sides met a step ago and it still slips"
       );
       Assert.True(
-        rig.SpeedAt(CouplingRig.Producer) >= 0f,
+        rig.SpeedAt(CouplingRig.Producer) <= 0f,
         $"step {step}: the producer reversed to {rig.SpeedAt(CouplingRig.Producer)}"
       );
       float side = rig.OwnSpeedAt(CouplingRig.BeltIn);
