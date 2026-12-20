@@ -27,8 +27,11 @@ public static class BeltMesh {
   /// <summary>The belt length one texture tile covers, in blocks: the strap's width, so a tile is square across the strap's face.</summary>
   public const float TileLength = StrapWidth;
 
-  // Half the width a belt's return run is laid at where it crosses the first run, so their edge faces share no plane.
-  private const float RunInset = 0.05f * Voxel;
+  // Segments each side of the crossing a crossed belt's run is built in.
+  private const int TwistSegments = 6;
+
+  // How far a crossed run's strap stands off the shafts' mid plane at the crossing, in blocks; the two runs bow opposite ways, so they pass face to face with this much between them.
+  private const float TwistGap = 0.5f * Voxel;
 
   // Turn is +1 where the path circles its centre counter-clockwise, -1 clockwise.
   private readonly record struct Sample(
@@ -95,7 +98,7 @@ public static class BeltMesh {
   }
 
   /// <summary>Builds the belt: its two straight runs and the wrap round each rim, as boxes of <see cref="StrapWidth"/> by <see cref="StrapThickness"/>. The rim face lies on the rims: its chords stay at or outside the radius and its vertices stand under 0.05 voxel over it.
-  /// A crossed belt runs on the inner tangents; its slab shifts sideways by <see cref="StrapThickness"/> along each run, so the face on one rim is the outer face on the other, and its return run is laid slightly narrower where it crosses the first.</summary>
+  /// A crossed belt runs on the inner tangents; each run is built in twelve segments that turn the strap a half turn about the run's own line, flat on the rim at each end, eased in so no edge enters the rim, and at 90 degrees where the two runs cross, which they pass face to face, bowed apart by a half voxel.</summary>
   /// <param name="axis">The shafts' axis.</param>
   /// <param name="offset">The driven pulley's cell minus the driving pulley's; the component along <paramref name="axis"/> is ignored. The in-plane distance must exceed the sum of the rim radii.</param>
   /// <param name="driverRim">The driving pulley's drawn rim radius, in blocks; over zero.</param>
@@ -173,20 +176,35 @@ public static class BeltMesh {
       crossed
     );
 
+    float share = driverRim / (driverRim + drivenRim);
     MeshData mesh = new(16, 24);
-    for (int i = 0; i < path.Count; i++)
-      AddSegment(
-        mesh,
-        axis,
-        origin,
-        path[i],
-        path[(i + 1) % path.Count],
-        along[i] * scale,
-        along[i + 1] * scale,
-        crossed && i == path.Count - 1
-          ? StrapWidth / 2f - RunInset
-          : StrapWidth / 2f
-      );
+    for (int i = 0; i < path.Count; i++) {
+      Sample from = path[i],
+        to = path[(i + 1) % path.Count];
+      if (crossed && (from.Cu != to.Cu || from.Cv != to.Cv))
+        AddRun(
+          mesh,
+          axis,
+          origin,
+          from,
+          to,
+          (du * share, dv * share),
+          i == path.Count - 1 ? -1f : 1f,
+          along[i] * scale,
+          along[i + 1] * scale
+        );
+      else
+        AddSegment(
+          mesh,
+          axis,
+          origin,
+          from,
+          to,
+          along[i] * scale,
+          along[i + 1] * scale,
+          StrapWidth / 2f
+        );
+    }
     mesh.Rgba.Fill(byte.MaxValue);
     return mesh;
   }
@@ -320,6 +338,20 @@ public static class BeltMesh {
 
   // The four corners of the strap's cross-section at one path sample, in blocks, `half` the width over two. The first two
   // lie on the left of travel round a counter-clockwise arc and on the right round a clockwise one.
+  private static Vec3f Place(EnumAxis axis, float u, float v, float a) =>
+    axis switch {
+      EnumAxis.X => new Vec3f(a, u, v),
+      EnumAxis.Y => new Vec3f(u, a, v),
+      _ => new Vec3f(u, v, a),
+    };
+
+  private static float AxisOf(EnumAxis axis, Vec3f p) =>
+    axis switch {
+      EnumAxis.X => p.X,
+      EnumAxis.Y => p.Y,
+      _ => p.Z,
+    };
+
   private static Vec3f[] Section(
     EnumAxis axis,
     Vec3f origin,
@@ -327,11 +359,7 @@ public static class BeltMesh {
     float half
   ) {
     (float ou, float ov) = InPlane(axis, origin.X, origin.Y, origin.Z);
-    float oa = axis switch {
-      EnumAxis.X => origin.X,
-      EnumAxis.Y => origin.Y,
-      _ => origin.Z,
-    };
+    float oa = AxisOf(axis, origin);
     float inner = sample.Inner;
     float outer = inner + StrapThickness;
     float cos = MathF.Cos(sample.Angle),
@@ -345,11 +373,7 @@ public static class BeltMesh {
       float u = ou + sample.Cu + corners[i].R * cos;
       float v = ov + sample.Cv + corners[i].R * sin;
       float a = oa + corners[i].A;
-      section[i] = axis switch {
-        EnumAxis.X => new Vec3f(a, u, v),
-        EnumAxis.Y => new Vec3f(u, a, v),
-        _ => new Vec3f(u, v, a),
-      };
+      section[i] = Place(axis, u, v, a);
     }
     return section;
   }
@@ -364,8 +388,103 @@ public static class BeltMesh {
     float v1,
     float half
   ) {
-    Vec3f[] a = Section(axis, origin, from, half),
-      b = Section(axis, origin, to, half);
+    AddQuads(
+      mesh,
+      Section(axis, origin, from, half),
+      Section(axis, origin, to, half),
+      v0,
+      v1
+    );
+  }
+
+  // One straight run of a crossed belt: sections along the run's line, turned about it from 0 at `from` to a half turn at `to`, a quarter turn where the run passes `crossing` (in-plane, the driving pulley's centre the origin). The angle grows as the square of the distance from the nearer tangent, so a strap edge turning toward the axis stays outside the rim. `sign` is the turn's sense, opposite for the two runs.
+  private static void AddRun(
+    MeshData mesh,
+    EnumAxis axis,
+    Vec3f origin,
+    Sample from,
+    Sample to,
+    (float U, float V) crossing,
+    float sign,
+    float v0,
+    float v1
+  ) {
+    (float ou, float ov) = InPlane(axis, origin.X, origin.Y, origin.Z);
+    float oa = AxisOf(axis, origin);
+    float half = StrapWidth / 2f;
+    (float pu, float pv) = InnerPoint(from);
+    (float qu, float qv) = InnerPoint(to);
+    float du = qu - pu,
+      dv = qv - pv;
+    float at = Math.Clamp(
+      ((crossing.U - pu) * du + (crossing.V - pv) * dv) / (du * du + dv * dv),
+      0.05f,
+      0.95f
+    );
+    float nu = MathF.Cos(from.Angle),
+      nv = MathF.Sin(from.Angle);
+    (float N, float A)[] corners =
+      from.Turn > 0
+        ?
+        [
+          (0f, -half),
+          (0f, half),
+          (StrapThickness, half),
+          (StrapThickness, -half),
+        ]
+        :
+        [
+          (StrapThickness, -half),
+          (StrapThickness, half),
+          (0f, half),
+          (0f, -half),
+        ];
+
+    Vec3f[] previous = [];
+    float previousT = 0f;
+    for (int j = 0; j <= 2 * TwistSegments; j++) {
+      bool early = j <= TwistSegments;
+      float t = early
+        ? at * j / TwistSegments
+        : at + (1f - at) * (j - TwistSegments) / TwistSegments;
+      float theta = early
+        ? MathF.PI / 2f * Square((float)j / TwistSegments)
+        : MathF.PI - MathF.PI / 2f * Square(2f - (float)j / TwistSegments);
+      Vec3f[] section = new Vec3f[4];
+      float cos = MathF.Cos(theta),
+        sin = MathF.Sin(theta);
+      for (int k = 0; k < 4; k++) {
+        float n = corners[k].N * cos - sign * corners[k].A * sin;
+        float a = corners[k].A * cos + sign * corners[k].N * sin;
+        section[k] = Place(
+          axis,
+          ou + pu + du * t + n * nu,
+          ov + pv + dv * t + n * nv,
+          oa + a + sign * TwistGap * sin
+        );
+      }
+      if (j > 0)
+        AddQuads(
+          mesh,
+          previous,
+          section,
+          v0 + (v1 - v0) * previousT,
+          v0 + (v1 - v0) * t
+        );
+      previous = section;
+      previousT = t;
+    }
+  }
+
+  private static float Square(float x) => x * x;
+
+  private static void AddQuads(
+    MeshData mesh,
+    Vec3f[] a,
+    Vec3f[] b,
+    float v0,
+    float v1
+  ) {
     float edge = StrapThickness / StrapWidth;
     // Per face: U at the quad's first and second corner. Inner and outer run 0 to 1 across the width; the edges 0 at the inner side.
     (float, float)[] us = [(0f, 1f), (0f, edge), (1f, 0f), (edge, 0f)];
