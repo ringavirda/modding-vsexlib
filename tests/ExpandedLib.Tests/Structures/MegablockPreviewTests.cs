@@ -1,4 +1,5 @@
 using System.Linq;
+using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
@@ -7,6 +8,7 @@ using NSubstitute;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
+using Vintagestory.GameContent.Mechanics;
 using Xunit;
 #if GAME_GE_1_22
 using ExpandedLib.Recording;
@@ -366,7 +368,10 @@ public class MegablockPreviewTests {
     var joined = rig.ShapeAimLooking("north")!.Value.Ports;
 
     Assert.Equal(
-      [(BlockFacing.NORTH, true), (BlockFacing.SOUTH, false)],
+      [
+        new PreviewPort(Origin, BlockFacing.NORTH, true),
+        new PreviewPort(Origin, BlockFacing.SOUTH, false),
+      ],
       joined
     );
 
@@ -375,9 +380,134 @@ public class MegablockPreviewTests {
     var apart = rig.ShapeAimLooking("north")!.Value.Ports;
 
     Assert.Equal(
-      [(BlockFacing.NORTH, false), (BlockFacing.SOUTH, false)],
+      [
+        new PreviewPort(Origin, BlockFacing.NORTH, false),
+        new PreviewPort(Origin, BlockFacing.SOUTH, false),
+      ],
       apart
     );
+  }
+
+  // Fails when Ports reads the principal alone (no ring), draws a filler's ring at the principal cell, reads the
+  // port face unturned (east looking west) or reports a filler port joined whatever stands across.
+  [Fact]
+  public void A_filler_port_rings_its_own_cell_turned_as_placed() {
+    var rig = ExOrientableRig.Megablock(
+      """[{ "x": 1, "y": 0, "z": 0, "portFace": "e", "portNetwork": "test" }]"""
+    );
+    rig.World.RegisterNetwork("test", sys => new StubNetwork(sys));
+
+    Assert.Equal(
+      [new PreviewPort(Origin.AddCopy(1, 0, 0), BlockFacing.EAST, false)],
+      rig.ShapeAimLooking("north")!.Value.Ports
+    );
+    Assert.Equal(
+      [new PreviewPort(Origin.AddCopy(0, 0, -1), BlockFacing.NORTH, false)],
+      rig.ShapeAimLooking("west")!.Value.Ports
+    );
+
+    rig.World.Place(
+      Origin.AddCopy(2, 0, 0),
+      TestNetworkBlock.Create("test", "we", 101)
+    );
+
+    Assert.Equal(
+      [new PreviewPort(Origin.AddCopy(1, 0, 0), BlockFacing.EAST, true)],
+      rig.ShapeAimLooking("north")!.Value.Ports
+    );
+  }
+
+  // Fails when a hosted membership is unread, a face toward another footprint cell is ringed, or its declared
+  // network type is dropped so the network across never joins it.
+  [Fact]
+  public void A_hosted_membership_rings_each_face_out_of_the_footprint() {
+    var rig = ExOrientableRig.Megablock(
+      """
+      [{ "x": 1, "y": 0, "z": 0, "behaviors": [{ "code": "test.member", "face": "east",
+        "properties": { "networkType": "test", "passThrough": true } }] }]
+      """
+    );
+    rig.World.RegisterNetwork("test", sys => new StubNetwork(sys));
+    rig.World.RegisterBlockEntityBehaviorFactory(
+      "test.member",
+      be => new BEBehaviorNetworkMember(be)
+    );
+
+    Assert.Equal(
+      [new PreviewPort(Origin.AddCopy(1, 0, 0), BlockFacing.EAST, false)],
+      rig.ShapeAimLooking("north")!.Value.Ports
+    );
+
+    rig.World.Place(
+      Origin.AddCopy(2, 0, 0),
+      TestNetworkBlock.Create("test", "we", 101)
+    );
+
+    Assert.Equal(
+      [new PreviewPort(Origin.AddCopy(1, 0, 0), BlockFacing.EAST, true)],
+      rig.ShapeAimLooking("north")!.Value.Ports
+    );
+  }
+
+  // Fails when a hosted axle port is unread, its through face is dropped or a through: false port gets one, or the
+  // axle across is asked about the port's own face, so the coupled axle shows apart.
+  [Fact]
+  public void A_hosted_axle_port_rings_its_face_and_its_through_face() {
+    var rig = ExOrientableRig.Megablock(
+      """
+      [{ "x": 1, "y": 0, "z": 0, "behaviors": [{ "code": "test.mp", "face": "north" }] },
+       { "x": -1, "y": 0, "z": 0, "behaviors": [{ "code": "test.mp", "face": "north",
+         "properties": { "through": false } }] }]
+      """
+    );
+    rig.World.RegisterBlockEntityBehaviorFactory(
+      "test.mp",
+      be => new BEBehaviorMPFillerPort(be)
+    );
+    BlockPos east = Origin.AddCopy(1, 0, 0);
+    BlockPos west = Origin.AddCopy(-1, 0, 0);
+
+    Assert.Equal(
+      [
+        new PreviewPort(east, BlockFacing.NORTH, false),
+        new PreviewPort(east, BlockFacing.SOUTH, false),
+        new PreviewPort(west, BlockFacing.NORTH, false),
+      ],
+      rig.ShapeAimLooking("north")!.Value.Ports
+    );
+
+    rig.World.Place(
+      east.NorthCopy(),
+      TestBlocks.Configure(new AxleStub(), "exlib:axlestub", 102)
+    );
+
+    Assert.Equal(
+      [
+        new PreviewPort(east, BlockFacing.NORTH, true),
+        new PreviewPort(east, BlockFacing.SOUTH, false),
+        new PreviewPort(west, BlockFacing.NORTH, false),
+      ],
+      rig.ShapeAimLooking("north")!.Value.Ports
+    );
+  }
+
+  /// <summary>An axle on the north-south axis: couples on its south face only.</summary>
+  private sealed class AxleStub : Block, IMechanicalPowerBlock {
+    public MechanicalNetwork? GetNetwork(IWorldAccessor world, BlockPos pos) =>
+      null;
+
+    public bool HasMechPowerConnectorAt(
+      IWorldAccessor world,
+      BlockPos pos,
+      BlockFacing face,
+      BlockMPBase forBlock
+    ) => face == BlockFacing.SOUTH;
+
+    public void DidConnectAt(
+      IWorldAccessor world,
+      BlockPos pos,
+      BlockFacing face
+    ) { }
   }
 
 #if GAME_GE_1_22
@@ -436,6 +566,52 @@ public class MegablockPreviewTests {
     );
 
     Assert.Null(shape.Drawn());
+  }
+
+  // Fails when the recorder's entry places every ring at the principal cell instead of the footprint cell that
+  // carries it.
+  [Fact]
+  public void The_recorder_names_the_cell_of_each_ring()
+  {
+    var rig = ExOrientableRig.Megablock(
+      """[{ "x": 1, "y": 0, "z": 0, "portFace": "e", "portNetwork": "test" }]"""
+    );
+    var shape = new MegablockShapePreview(rig.World.ClientApi, rig.Held);
+    TestPlayer player = rig.World.Player();
+    player.Entity.Pos.SetPos(Origin.X + 0.5, Origin.Y + 0.5, Origin.Z + 5.5);
+    player.Entity.LocalEyePos = new Vec3d(0, 0, 0);
+    player.Player.CurrentBlockSelection.Returns(
+      new BlockSelection
+      {
+        Position = Origin.Copy(),
+        Face = BlockFacing.UP,
+        HitPosition = new Vec3d(0.5, 0.5, 0.5),
+      }
+    );
+    rig.World.ClientApi.World.Player.InventoryManager.ActiveHotbarSlot.Returns(
+      new DummySlot(new ItemStack(rig.Held))
+    );
+    IBlockAccessor blocks = rig.World.World.BlockAccessor;
+    rig.World.ClientApi.World.BlockAccessor.Returns(blocks);
+    shape.Update(player.Player);
+
+    JObject ring = (JObject)Assert.Single((JArray)shape.Drawn()!["ports"]!);
+
+    ShapeAim aim = CollectibleBehaviorMegablockPreview
+      .Aim(
+        rig.World.World,
+        rig.Held,
+        player.Player,
+        player.Player.CurrentBlockSelection
+      )!
+      .Value;
+    PreviewPort port = Assert.Single(aim.Ports);
+    Assert.NotEqual(aim.Cell, port.Cell);
+    Assert.Equal(
+      new JArray(port.Cell.X, port.Cell.Y, port.Cell.Z).ToString(),
+      ring["abs"]!.ToString()
+    );
+    Assert.Equal(port.Face.Code, (string?)ring["face"]);
   }
 #endif
 
