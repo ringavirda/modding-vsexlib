@@ -42,6 +42,10 @@ public static class DriveLaw
   /// <summary>The run's angle, in rad, when the walked twin is stood.</summary>
   internal const double StartRad = 0.9;
 
+  /// <summary>Least turn of the run across a walk, in rad, that a drawn lip must follow for a lip drawn constant to
+  /// be a finding.</summary>
+  private const double Turned = 0.5;
+
   /// <summary>Largest gap between two drawn matrices' entries that counts as the same pose: rotation terms are
   /// unitless, translations in blocks.</summary>
   private const float Tolerance = 1e-3f;
@@ -115,6 +119,7 @@ public static class DriveLaw
     Block solid = BlockLaws.Solid(world);
     var sites = new BlockLaws.Sites();
     var findings = new List<string>();
+    var lips = new List<string>();
     int blocks = 0,
       cases = 0;
     foreach (
@@ -210,6 +215,7 @@ public static class DriveLaw
             cases++;
           }
           findings.AddRange(walked.Findings);
+          lips.AddRange(walked.Lips ?? []);
         }
 
         void Logged(string key, int logged)
@@ -235,16 +241,19 @@ public static class DriveLaw
       if (driven)
         blocks++;
     }
-    return new BlockLaws.Law(Name, blocks, cases, findings);
+    return new BlockLaws.Law(Name, blocks, cases, findings) { Compared = lips };
   }
 
   /// <summary>The elements a walk found driven and what it found wrong with them.</summary>
   /// <param name="Elements">The driven elements, by name, in joint order; empty when the animator draws none
   /// from the run, or the entity has no run or no animator.</param>
   /// <param name="Findings">One line per driven element drawn off the run's angle, keyed by the code.</param>
+  /// <param name="Lips">The ports, as "code face", whose lip the machine and its shaft both drew at every leg of
+  /// the walk and were compared.</param>
   internal sealed record Walked(
     IReadOnlyList<string> Elements,
-    IReadOnlyList<string> Findings
+    IReadOnlyList<string> Findings,
+    IReadOnlyList<string>? Lips = null
   );
 
   /// <summary>Walks a twin of <paramref name="server"/> along <see cref="Legs"/> from <see cref="StartRad"/>,
@@ -287,6 +296,9 @@ public static class DriveLaw
     HashSet<int> idle;
     var findings = new List<string>();
     var lips = new HashSet<DrivePorts.Port>();
+    var lineAt = new List<double?>();
+    var machineAt = ports.Select(_ => new List<double?>()).ToArray();
+    var shaftAt = ports.Select(_ => new List<double?>()).ToArray();
     ClientTwin walked = Stand(world, server);
     ClientTwin[] shafts = [];
     try
@@ -315,6 +327,20 @@ public static class DriveLaw
           is { } util
           ? ConstructedAnimator.DrawnBy(util)
           : null;
+        lineAt.Add(angle);
+        for (int i = 0; i < ports.Count; i++)
+        {
+          (double? turned, double? line) = DrivePorts.Angles(
+            world,
+            animator,
+            model,
+            drawnBy,
+            shafts[i].Twin,
+            ports[i]
+          );
+          machineAt[i].Add(turned);
+          shaftAt[i].Add(line);
+        }
         for (int i = 0; i < ports.Count; i++)
           if (
             !lips.Contains(ports[i])
@@ -342,6 +368,24 @@ public static class DriveLaw
         world.ReleaseClientTwin(shaft.Twin);
       world.ReleaseClientTwin(walked.Twin);
     }
+    var compared = new List<string>();
+    double turn = Spread(lineAt);
+    if (turn > Turned)
+      for (int i = 0; i < ports.Count; i++)
+      {
+        string at = $"{code} {ports[i].Face.Code}";
+        if (machineAt[i].Contains(null) || shaftAt[i].Contains(null))
+          continue;
+        compared.Add(at);
+        if (Spread(machineAt[i]) < DrivePorts.Tolerance)
+          findings.Add(
+            $"{at} port's lip is drawn at a constant angle while its run turns {Number(turn)} rad"
+          );
+        if (Spread(shaftAt[i]) < DrivePorts.Tolerance)
+          findings.Add(
+            $"{at} port's shaft draws its lip at a constant angle while its run turns {Number(turn)} rad"
+          );
+      }
     int[] driven =
     [
       .. joints
@@ -378,7 +422,18 @@ public static class DriveLaw
           );
       }
     }
-    return new Walked([.. driven.Select(j => joints[j])], findings);
+    return new Walked([.. driven.Select(j => joints[j])], findings, compared);
+  }
+
+  /// <summary>The largest turn between two of <paramref name="angles"/>, in rad, each folded to (-pi, pi].</summary>
+  private static double Spread(IReadOnlyList<double?> angles)
+  {
+    double most = 0;
+    foreach (double? a in angles)
+      foreach (double? b in angles)
+        if (a != null && b != null)
+          most = Math.Max(most, Math.Abs(DrivePorts.Wrap(a.Value - b.Value)));
+    return most;
   }
 
   /// <summary>Names each "mpshaft" node on the cells of the structure at <paramref name="at"/> to

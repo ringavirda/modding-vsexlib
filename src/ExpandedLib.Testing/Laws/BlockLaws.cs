@@ -44,6 +44,10 @@ public static class BlockLaws {
     /// the formed laws.</summary>
     public string Unit { get; init; } = "blocktypes";
 
+    /// <summary>What the law compared, one entry per item, for a law that reports it: the drive law's port lips, each
+    /// as "code face".</summary>
+    public IReadOnlyList<string> Compared { get; init; } = [];
+
     /// <summary>Wall time the law took to stand its world and run, set by <see cref="Run"/>.</summary>
     public TimeSpan Elapsed { get; init; }
 
