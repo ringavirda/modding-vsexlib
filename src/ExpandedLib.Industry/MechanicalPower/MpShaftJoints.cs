@@ -8,8 +8,9 @@ using Vintagestory.API.MathTools;
 namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>One shaft joint the graph asks of an "mpshaft" run, as <see cref="MpShaftStore.TryAddEdge"/> takes it. A
-/// crossing joint carries the face each end crosses on its own cell and the rating each end's segment gives across
-/// it; a link joint has no face and a negative rating, which leaves the node's rating to apply.</summary>
+/// crossing joint carries the face each end crosses on its own cell, the rating each end's segment gives across it,
+/// and the product of the junction senses (<see cref="IMpEnergySense"/>) at its two ends as its sign; a link joint
+/// has no face and a negative rating, which leaves the node's rating to apply.</summary>
 internal readonly record struct MpShaftJoint(
   NodeKey Input,
   NodeKey Output,
@@ -65,12 +66,14 @@ internal static class MpShaftJoints {
             BlockFacing nearFace = back.Face;
             float keyRating = RatingAt(world, key.Pos, keyFace);
             float nearRating = RatingAt(world, beside, nearFace);
+            int sign =
+              SenseAcross(world, key, keyFace) * SenseAcross(world, near, nearFace);
             joints.Add(
               new MpShaftJoint(
                 pair.Item1,
                 pair.Item2,
                 1f,
-                1,
+                sign,
                 Stiffness(world, key.Pos, beside),
                 null,
                 keyFirst ? keyFace : nearFace,
@@ -108,7 +111,8 @@ internal static class MpShaftJoints {
   /// <param name="links">The links the member would hold at <paramref name="pos"/>.</param>
   /// <param name="memberAt">How the cell at another position takes part in the run, or null when it does not.</param>
   /// <param name="linksAt">The links held at another position.</param>
-  /// <returns>True when a joint touching <paramref name="pos"/> closes a ring whose ratio or sign product is not 1.</returns>
+  /// <returns>True when a joint touching <paramref name="pos"/> closes a ring whose ratio product is not 1. A ring whose
+  /// ratio product is 1 and sign product -1 does not count: it fits, and the run holds it jammed.</returns>
   internal static bool Jams(
     IBlockAccessor world,
     MpShaftStore scratch,
@@ -134,7 +138,32 @@ internal static class MpShaftJoints {
     bool Touches(MpShaftJoint j) =>
       j.Input.Pos.Equals(pos) || j.Output.Pos.Equals(pos);
     Apply(scratch, joints.Where(j => !Touches(j)));
-    return Apply(scratch, joints.Where(Touches)).Count > 0;
+    return Apply(scratch, joints.Where(Touches))
+      .Any(j => !Reverses(scratch, j));
+  }
+
+  /// <summary>True when <paramref name="store"/> refused <paramref name="joint"/> only because its ring's senses
+  /// disagree (<see cref="MpShaftStore.Reverses"/>).</summary>
+  internal static bool Reverses(MpShaftStore store, MpShaftJoint joint) =>
+    store.Reverses(
+      store.IndexOf(joint.Input),
+      store.IndexOf(joint.Output),
+      joint.Ratio,
+      joint.Sign
+    );
+
+  // The junction sense the node's block entity, or its principal's, gives a joint across face; +1 where none answers.
+  private static int SenseAcross(
+    IBlockAccessor world,
+    NodeKey key,
+    BlockFacing face
+  ) {
+    if (MpShaftNetwork.EntityOf(world, key.Pos) is not { } be)
+      return 1;
+    var sense =
+      be as IMpEnergySense
+      ?? be.Behaviors.OfType<IMpEnergySense>().FirstOrDefault();
+    return sense != null && sense.SenseAt(key.Slot, face) < 0 ? -1 : 1;
   }
 
   /// <summary>The links a placed cell holds: its block entity and the behaviours on it, and the links of each that is an <see cref="IMpEnergyLinkHolder"/>.</summary>

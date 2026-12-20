@@ -592,6 +592,7 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.Size.get -> ExpandedLib.In
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StandingNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StiffnessNmPerRad.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StoreReading(ExpandedLib.Industry.MechanicalPower.MpSegmentReading reading) -> void
+ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StoreJammed(bool jammed) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.Strain.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.Strain.set -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.UltimateNm.get -> float

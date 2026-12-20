@@ -8,7 +8,7 @@ namespace ExpandedLib.Industry.MechanicalPower;
 
 /// <summary>Asks whether joints a placement would add close a ring that cannot turn, for a side that holds no "mpshaft" run: the shafts and links around the cell are read from the loaded blocks, and the joints are tried by the same code <see cref="BlockNetwork"/> runs of type "mpshaft" try them with.</summary>
 public static class MpRingTrace {
-  /// <summary>True when a run, found by following the placed shafts and links from the cells, holds two or more of them and the links close a ring in it whose ratio or sign product is not 1.</summary>
+  /// <summary>True when a run, found by following the placed shafts and links from the cells, holds two or more of them and the links close a ring in it whose ratio product is not 1. A ring whose senses alone disagree fits; the run holds it jammed.</summary>
   /// <param name="world">The accessor members and block entities are read through.</param>
   /// <param name="pos">The cell the links start from; a member of the "mpshaft" network already stands there.</param>
   /// <param name="member">The member that would stand at <paramref name="pos"/>, answering the links as <paramref name="links"/> says.</param>
