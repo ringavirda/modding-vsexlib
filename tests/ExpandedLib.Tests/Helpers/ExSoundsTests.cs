@@ -139,13 +139,27 @@ public class ExSoundsTests : IDisposable {
     Assert.Empty(Plays(world));
   }
 
-  // Fails when the MachineVolume setter stops clamping.
+  // Fails when the MachineVolume setter stops clamping, or clamps the top at 1.
   [Fact]
-  public void The_machine_volume_is_clamped_to_zero_to_one() {
-    ExSounds.MachineVolume = 3f;
-    Assert.Equal(1f, ExSounds.MachineVolume);
+  public void The_machine_volume_is_clamped_to_zero_to_three() {
+    ExSounds.MachineVolume = 2.5f;
+    Assert.Equal(2.5f, ExSounds.MachineVolume);
+    ExSounds.MachineVolume = 4f;
+    Assert.Equal(3f, ExSounds.MachineVolume);
     ExSounds.MachineVolume = -1f;
     Assert.Equal(0f, ExSounds.MachineVolume);
+  }
+
+  // Fails when PlayOnClient caps the scaled volume at 1.
+  [Fact]
+  public void A_client_play_louder_than_the_recording_passes_the_full_factor() {
+    IWorldAccessor world = ClientWorld(out Func<long> _, out Action<long> _);
+    ExSounds.MachineVolume = 3f;
+
+    ExSounds.PlayLocal(world, At, ExSounds.Latch, 0.8f);
+
+    object?[] args = Assert.Single(Plays(world));
+    Assert.Equal(2.4f, (float)args[^1]!, 3);
   }
 
   // Fails when the client handler skips MachineVolume, or Emit sends through the channel and
@@ -391,7 +405,54 @@ public class ExSoundsTests : IDisposable {
     Assert.Equal(EnumCommandStatus.Success, shown.Status);
     Assert.Equal("exlib:command-pref-current", shown.StatusMessage);
     Assert.Equal(EnumCommandStatus.Error, bad.Status);
+    Assert.Equal("exlib:command-sound-invalid", bad.StatusMessage);
     Assert.Equal(0.3f, ExSounds.MachineVolume, 3);
+
+    TextCommandResult loud = SoundSubCommand.Dispatch("uid-sound", pref, "2.5");
+    TextCommandResult louder = SoundSubCommand.Dispatch(
+      "uid-sound",
+      pref,
+      "3.1"
+    );
+
+    Assert.Equal(EnumCommandStatus.Success, loud.Status);
+    Assert.Equal(2.5f, ExSounds.MachineVolume, 3);
+    Assert.Equal("2.5", ExPreferences.GetForPlayer("uid-sound", "sound"));
+    Assert.Equal(EnumCommandStatus.Error, louder.Status);
+    Assert.Equal(2.5f, ExSounds.MachineVolume, 3);
+  }
+
+  // Fails when the options stop at 1, skip a tenth, or leave the default out.
+  [Fact]
+  public void The_sound_options_are_every_tenth_from_zero_to_three() {
+    var pref = new SoundVolumePreference();
+
+    Assert.Equal(31, pref.Options.Count);
+    Assert.Equal("0", pref.Options[0]);
+    Assert.Equal("0.7", pref.Options[7]);
+    Assert.Equal("3", pref.Options[^1]);
+    Assert.Contains(pref.Default, pref.Options);
+  }
+
+  // Fails when Apply parses with float.Parse (throws on text), lets a non-finite value through, or
+  // stops clamping.
+  [Theory]
+  [InlineData("abc", 1f)]
+  [InlineData("NaN", 1f)]
+  [InlineData("Infinity", 1f)]
+  [InlineData("", 1f)]
+  [InlineData("9", 3f)]
+  [InlineData("-2", 0f)]
+  [InlineData("1.7", 1.7f)]
+  public void A_stored_sound_value_is_applied_without_throwing(
+    string stored,
+    float expected
+  ) {
+    ExSounds.MachineVolume = 0.5f;
+
+    new SoundVolumePreference().Apply(stored);
+
+    Assert.Equal(expected, ExSounds.MachineVolume, 3);
   }
 
   #endregion

@@ -60,6 +60,7 @@ see the git history.
 
 ### Changed
 
+- **Machine-sound volume** (ExpandedLib.Industry): `ExSounds.MachineVolume` and `.exmod sound` take any tenth from 0 to 3, so a player can make machines louder than recorded; 1 stays the default and saved values keep their meaning. A refused value answers with the range, a saved value outside it is clamped and one that is not a number plays at 1.
 - **`AimedPlacement`** (ExpandedLib): can draw a given mesh in place of the block's own.
 - Game 1.20 is no longer a supported series: `exmod.json` lists 1.22 and 1.21, `AllGameTfms` drops net7.0 and the legacy CI matrix drops its 1.20 row. The 1.20 guards in the code stay.
 - **`PlacedDescriptionPatch`** (ExpandedLib): the placed-block info of every block of exlib and of any mod whose modinfo lists exlib no longer carries the block's description; the item tooltip alone carries it.

@@ -152,8 +152,8 @@ public static class ExSounds {
     "game:sounds/effect/smallexplosion"
   );
 
-  /// <summary>Client-side multiplier (0-1) on every sound these helpers and <see cref="ExSoundLoop"/>
-  /// play, set from the player's <c>.exmod sound</c> preference; 1 by default. Values outside 0-1
+  /// <summary>Client-side multiplier (0-3) on every sound these helpers and <see cref="ExSoundLoop"/>
+  /// play, set from the player's <c>.exmod sound</c> preference; 1 by default. Values outside 0-3
   /// are clamped.</summary>
   /// <remarks>Setting it re-applies the volume to every loaded, undisposed
   /// <see cref="ExSoundLoop"/> before it returns, so a playing machine follows at once. Set it on the
@@ -162,11 +162,14 @@ public static class ExSounds {
   public static float MachineVolume {
     get => _machineVolume;
     set {
-      _machineVolume = Math.Clamp(value, 0f, 1f);
+      _machineVolume = Math.Clamp(value, 0f, MaxMachineVolume);
       foreach (ExSoundLoop loop in LoadedLoops())
         loop.ApplyVolume();
     }
   }
+
+  /// <summary>The top of <see cref="MachineVolume"/>.</summary>
+  internal const float MaxMachineVolume = 3f;
 
   private static float _machineVolume = 1f;
 
