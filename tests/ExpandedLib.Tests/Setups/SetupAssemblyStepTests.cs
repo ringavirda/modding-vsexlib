@@ -733,6 +733,37 @@ public class SetupAssemblyStepTests
     Assert.Equal(0, scene.World.GetBlock(new BlockPos(1, 0, 0)).Id);
   }
 
+  // Fails when a bare assemble still holds the part's tool in the off hand, so the step is fixed, not refused for the tool.
+  [Fact]
+  public void A_bare_assemble_is_refused_for_want_of_the_tool()
+  {
+    using SetupScene scene = BuildInline(
+      """
+      [{ "assemble": { "code": "setupasm:pipe-straight-we", "at": [0, 0, 0], "arms": "ew", "bare": true, "fails": "exlib-handassembly-needstool" } }]
+      """
+    );
+
+    Assert.Equal(0, scene.World.GetBlock(new BlockPos(0, 0, 0)).Id);
+  }
+
+  // Fails when a run is laid from the spot of an earlier stand step: the cells 20 blocks from it are then refused as out of range.
+  [Fact]
+  public void A_run_after_a_stand_is_laid_from_beside_each_cell()
+  {
+    using SetupScene scene = BuildInline(
+      """
+      [{ "stand": { "at": [0, 0, 0] } },
+       { "run": { "id": "r", "code": "setupasm:pipe-straight-we",
+         "from": [20, 0, 0], "to": [22, 0, 0],
+         "family": ["setupasm:pipe-straight-*"],
+         "open": [{ "at": [20, 0, 0], "face": "w" }, { "at": [22, 0, 0], "face": "e" }] } }]
+      """
+    );
+
+    for (int x = 20; x < 23; x++)
+      Assert.True(RecordAt(scene, x, 0, 0).Fixed);
+  }
+
   // Fails when the setup runner answers harness-nocandidate for a part that refused every placement itself, instead of asking the part's own refusal.
   [Fact]
   public void An_assemble_the_part_refuses_in_every_placement_expects_its_named_refusal()

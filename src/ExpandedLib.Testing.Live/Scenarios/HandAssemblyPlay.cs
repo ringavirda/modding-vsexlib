@@ -54,7 +54,9 @@ internal static class HandAssemblyPlay {
     slot.Itemstack = new ItemStack(part);
     LiveOffHand.Put(
       offhand,
-      PackLedger.Tool(ctx, $"hand assembly of {part.Code}", spec.Tool)
+      pick.Bare
+        ? null
+        : PackLedger.Tool(ctx, $"hand assembly of {part.Code}", spec.Tool)
     );
     try {
       BlockPos aimed = Aimed(world, part, at, face);

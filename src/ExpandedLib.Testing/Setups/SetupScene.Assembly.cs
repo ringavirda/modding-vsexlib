@@ -25,7 +25,8 @@ public sealed partial class SetupScene
     var pick = new AssemblyPick(
       Arms: (string?)step.Body["arms"],
       Turn: (string?)step.Body["turn"],
-      Steps: (int?)step.Body["steps"] ?? 0
+      Steps: (int?)step.Body["steps"] ?? 0,
+      Bare: (bool?)step.Body["bare"] ?? false
     );
     AssemblyResult? refused = Assemble(
       step.Path,
@@ -409,7 +410,7 @@ public sealed partial class SetupScene
       HandAssemblySpec.Of(part)
       ?? throw Fail(where, $"{part.Code} does not declare handAssembly.");
     Player.Hold(new ItemStack(part));
-    Player.HoldOffHand(ToolFor(where, spec));
+    Player.HoldOffHand(pick.Bare ? null : ToolFor(where, spec));
     try
     {
       BlockPos aimed = World

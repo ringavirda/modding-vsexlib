@@ -14,11 +14,13 @@ namespace ExpandedLib.Scenarios;
 /// <param name="Arms">The faces the variant couples on as letters in <see cref="BlockFacing.ALLFACES"/> order (n e s w u d), or null for any.</param>
 /// <param name="Turn">The face letter a fitting's part points to, or null for any.</param>
 /// <param name="Steps">Right-clicks before the fix, 0 or more.</param>
+/// <param name="Bare">Whether the player's off hand holds no tool for the click.</param>
 internal sealed record AssemblyPick(
   string? Block = null,
   string? Arms = null,
   string? Turn = null,
-  int Steps = 0
+  int Steps = 0,
+  bool Bare = false
 )
 {
   /// <summary>The refusal code of a click that offers no candidate a pick names.</summary>

@@ -302,6 +302,7 @@ internal sealed class RunStep : ScenarioStep {
       .. (o["via"] as JArray ?? []).Select(v => ctx.Position(step, v, "via")),
     ];
     List<BlockPos> cells = Path(from, via, to);
+    player.Walk();
     Lay(ctx, Placer(ctx, player), [.. cells.Select(_ => block)], cells);
     yield return true;
     foreach (JToken each in o["open"] as JArray ?? [])
