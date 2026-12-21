@@ -52,6 +52,35 @@ public static class CodeRelocation {
     }
   }
 
+  /// <summary>The item counterpart of
+  /// <see cref="Remap(ICoreServerAPI, string, string, string, string, bool)"/>: pairs every live
+  /// <c>{newDomain}:{newBase}[-variants]</c> item with its historical
+  /// <c>{oldDomain}:{oldBase}[-variants]</c> code, for <see cref="IItemCodeMigration"/>.</summary>
+  public static IEnumerable<(
+    AssetLocation oldCode,
+    AssetLocation newCode
+  )> RemapItems(
+    ICoreServerAPI api,
+    string oldDomain,
+    string oldBase,
+    string newDomain,
+    string newBase
+  ) {
+    foreach (Item item in api.World.Items) {
+      if (item?.Code is not { } code || code.Domain != newDomain)
+        continue;
+
+      string path = code.Path;
+      if (path == newBase)
+        yield return (new AssetLocation(oldDomain, oldBase), code.Clone());
+      else if (path.StartsWith(newBase + "-", StringComparison.Ordinal))
+        yield return (
+          new AssetLocation(oldDomain, oldBase + path[newBase.Length..]),
+          code.Clone()
+        );
+    }
+  }
+
   /// <summary>The block's code suffix with its <c>side</c> letter written back out as the full word
   /// the old code carried; anything else is returned untouched.</summary>
   private static string WithSideSpeltOut(Block block, string suffix) {

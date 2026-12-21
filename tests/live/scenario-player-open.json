@@ -6,7 +6,7 @@
     {
       "run": {
         "id": "line",
-        "code": "platedpipes:pipe-plated-straight-we",
+        "code": "rivetedpipes:pipe-riveted-straight-we",
         "from": [0, 0, 0],
         "to": [3, 0, 0],
         "open": [

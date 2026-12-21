@@ -340,9 +340,9 @@ public class LayoutWalkTests {
   }
 
   private const string PipeRun = """
-    "P": { "run": "main", "code": "platedpipes:pipe-plated-straight-we",
-      "family": ["platedpipes:pipe-plated-straight-*", "platedpipes:pipe-plated-bend-*",
-                 "platedpipes:pipe-plated-tjunction-*", "platedpipes:pipe-plated-xjunction-*"] },
+    "P": { "run": "main", "code": "rivetedpipes:pipe-riveted-straight-we",
+      "family": ["rivetedpipes:pipe-riveted-straight-*", "rivetedpipes:pipe-riveted-bend-*",
+                 "rivetedpipes:pipe-riveted-tjunction-*", "rivetedpipes:pipe-riveted-xjunction-*"] },
     "o": { "open": true }
     """;
 
@@ -358,7 +358,7 @@ public class LayoutWalkTests {
   private static LiveFixture PipeFixture() {
     LiveFixture fixture = LiveFixture.WithSamples();
     foreach (Block block in fixture.Test.World.Blocks.ToArray())
-      if (block is { Id: not 0, Code.Domain: "platedpipes" })
+      if (block is { Id: not 0, Code.Domain: "rivetedpipes" })
         StructureBreaks.Ready(fixture.Test, block);
     return fixture;
   }
@@ -473,11 +473,11 @@ public class LayoutWalkTests {
       wrench
     );
     Assert.Equal(
-      "platedpipes:pipe-plated-straight-we",
+      "rivetedpipes:pipe-riveted-straight-we",
       BlockAt(fixture, 1, -1, 0).Code.ToString()
     );
     Assert.Equal(
-      "platedpipes:pipe-plated-straight-we",
+      "rivetedpipes:pipe-riveted-straight-we",
       BlockAt(fixture, 2, -1, 0).Code.ToString()
     );
     AssertOneNetwork(fixture, (1, -1, 0), (2, -1, 0));
@@ -494,7 +494,7 @@ public class LayoutWalkTests {
       Drawing(
         "{ legend: { "
           + PipeRun
-          + ", \"I\": { \"code\": \"platedpipes:pipe-plated-straight-we\" } },"
+          + ", \"I\": { \"code\": \"rivetedpipes:pipe-riveted-straight-we\" } },"
           + " layers: { \"1\": [\".o\"], \"0\": [\".PI\"] } }"
       ),
       place,

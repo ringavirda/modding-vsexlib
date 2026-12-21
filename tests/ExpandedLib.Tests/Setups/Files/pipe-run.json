@@ -1,17 +1,17 @@
 {
   "setup": "pipe-run",
-  "description": "Three plated pipe cells between two open ends.",
-  "mods": ["platedpipes"],
+  "description": "Three riveted pipe cells between two open ends.",
+  "mods": ["rivetedpipes"],
   "layout": {
     "legend": {
       "P": {
         "run": "main",
-        "code": "platedpipes:pipe-plated-straight-we",
+        "code": "rivetedpipes:pipe-riveted-straight-we",
         "family": [
-          "platedpipes:pipe-plated-straight-*",
-          "platedpipes:pipe-plated-bend-*",
-          "platedpipes:pipe-plated-tjunction-*",
-          "platedpipes:pipe-plated-xjunction-*"
+          "rivetedpipes:pipe-riveted-straight-*",
+          "rivetedpipes:pipe-riveted-bend-*",
+          "rivetedpipes:pipe-riveted-tjunction-*",
+          "rivetedpipes:pipe-riveted-xjunction-*"
         ]
       },
       "o": { "open": true }

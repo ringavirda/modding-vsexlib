@@ -13,7 +13,7 @@ namespace ExpandedLib.Tests.Scenarios.Live;
 
 /// <summary>A plot at (100, 50, 100) in a <see cref="TestWorld"/> that knows <c>game:stone</c>, with a
 /// clock the test moves and the lines the steps print. <see cref="WithSamples"/> adds the twin-tub
-/// blower and the plated pipes.</summary>
+/// blower and the riveted pipes.</summary>
 internal sealed class LiveFixture {
   public static readonly BlockPos Origin = new(100, 50, 100);
 
@@ -44,7 +44,7 @@ internal sealed class LiveFixture {
     if (samples) {
       Test.LoadAssets([
         Path.Combine(RepoPaths.Root, "samples", "TwinTubBlower"),
-        Path.Combine(RepoPaths.Root, "samples", "PlatedPipes"),
+        Path.Combine(RepoPaths.Root, "samples", "RivetedPipes"),
       ]);
       Test.StartModSystem<MechanicalPowerMod>();
     }

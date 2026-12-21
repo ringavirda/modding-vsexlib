@@ -200,10 +200,10 @@ public class MultiblockFacingsTests {
   #region A pinned network node is unrepresentable
 
   [Theory]
-  [InlineData("iiex:pipe-plated-straight-ns")]
+  [InlineData("iiex:pipe-riveted-straight-ns")]
   [InlineData("iiex:mpenergy-shaft-we")]
-  [InlineData("iiex:pipe-plated-bend-nw")]
-  [InlineData("iiex:pipe-plated-tjunction-uns")]
+  [InlineData("iiex:pipe-riveted-bend-nw")]
+  [InlineData("iiex:pipe-riveted-tjunction-uns")]
   [InlineData("iiex:molten-canal-brick-xjunction-nswe")]
   public void A_legend_pinning_a_network_token_is_refused(string code) {
     // A multi-letter direction token names only a network node's self-picked orientation.
@@ -220,7 +220,7 @@ public class MultiblockFacingsTests {
   public void LegendAnyFacing_is_the_documented_way_out() {
     // The opt-out stays lax: a code meant literally, at every angle, is still expressible.
     JToken? facings = Facings(l =>
-      l.LegendAnyFacing('p', "iiex:pipe-plated-straight-ns").Layer(0, "p")
+      l.LegendAnyFacing('p', "iiex:pipe-riveted-straight-ns").Layer(0, "p")
     );
 
     Assert.Null(facings);

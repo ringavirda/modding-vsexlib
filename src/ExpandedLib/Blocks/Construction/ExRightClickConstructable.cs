@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using ExpandedLib.Assembling;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
+using ExpandedLib.Migrations;
 using ExpandedLib.Registries;
 using ExpandedLib.Structures;
 using Vintagestory.API.Client;
@@ -29,7 +30,8 @@ public class ExRightClickConstructable
 #endif
     ILongInteractable,
     IProductionReadiness,
-    IControlStates {
+    IControlStates,
+    IStoredCodeHolder {
   private readonly ExRightClickConstruction rcc = new();
   private float brokenDropsRatio = 1f;
   private string[]? brokenDropsLost;
@@ -52,6 +54,12 @@ public class ExRightClickConstructable
 
   /// <summary>The construction state behind this behavior: its stages and stored variants.</summary>
   internal ExRightClickConstruction Construction => rcc;
+
+  /// <inheritdoc/>
+  public int RelocateStored(
+    System.Func<string, string?> code,
+    System.Func<ItemStack, ItemStack?> stack
+  ) => rcc.RelocateStored(code);
 
   /// <summary>The variant stored under <paramref name="key"/>, by a paid stage's wildcard or by
   /// <see cref="StoreVariant"/>.</summary>

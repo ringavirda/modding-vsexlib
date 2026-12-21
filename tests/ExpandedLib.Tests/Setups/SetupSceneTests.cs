@@ -24,23 +24,23 @@ public class SetupSceneTests : IDisposable
 
   #region Fixtures
 
-  private const string Plated = "platedpipes:pipe-plated-";
+  private const string Riveted = "rivetedpipes:pipe-riveted-";
 
-  private const string PlatedFamily =
+  private const string RivetedFamily =
     "[\""
-    + Plated
+    + Riveted
     + "straight-*\", \""
-    + Plated
+    + Riveted
     + "bend-*\", \""
-    + Plated
+    + Riveted
     + "tjunction-*\", \""
-    + Plated
+    + Riveted
     + "xjunction-*\"]";
 
   private static string ModPath(string id) =>
     id switch
     {
-      "platedpipes" => Path.Combine(RepoPaths.Root, "samples", "PlatedPipes"),
+      "rivetedpipes" => Path.Combine(RepoPaths.Root, "samples", "RivetedPipes"),
       "twintubblower" => Path.Combine(
         RepoPaths.Root,
         "samples",
@@ -112,9 +112,9 @@ public class SetupSceneTests : IDisposable
     char glyph,
     string id,
     string code,
-    string family = PlatedFamily
+    string family = RivetedFamily
   ) =>
-    $"\"{glyph}\": {{\"run\": \"{id}\", \"code\": \"{Plated}{code}\", \"family\": {family}}}";
+    $"\"{glyph}\": {{\"run\": \"{id}\", \"code\": \"{Riveted}{code}\", \"family\": {family}}}";
 
   private const string Open = "\"o\": {\"open\": true}";
 
@@ -141,7 +141,11 @@ public class SetupSceneTests : IDisposable
     Assert.Equal("pipe", first!.NetworkType);
     Assert.All(cells, c => Assert.Same(first, scene.World.NetworkAt(c)));
     Assert.Equal(
-      [Plated + "straight-we", Plated + "straight-we", Plated + "straight-we"],
+      [
+        Riveted + "straight-we",
+        Riveted + "straight-we",
+        Riveted + "straight-we",
+      ],
       cells.Select(c => scene.World.GetBlock(c).Code.ToString())
     );
   }
@@ -209,7 +213,7 @@ public class SetupSceneTests : IDisposable
   public void A_run_corner_is_placed_as_the_bend_whose_faces_are_its_joins()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
         Run('P', "main", "straight-we") + ", " + Open,
         "oPP.",
@@ -234,9 +238,9 @@ public class SetupSceneTests : IDisposable
   public void A_shape_no_family_ships_fails_the_load_naming_the_cell()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
-        Run('P', "main", "straight-we", "\"" + Plated + "straight-*\"")
+        Run('P', "main", "straight-we", "\"" + Riveted + "straight-*\"")
           + ", "
           + Open,
         "oPP.",
@@ -258,9 +262,9 @@ public class SetupSceneTests : IDisposable
   public void Two_blocks_of_a_family_with_the_cells_faces_fail_the_load_naming_both()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
-        Run('P', "main", "straight-we", "\"" + Plated + "*\"") + ", " + Open,
+        Run('P', "main", "straight-we", "\"" + Riveted + "*\"") + ", " + Open,
         "oPo"
       )
     );
@@ -269,8 +273,8 @@ public class SetupSceneTests : IDisposable
 
     Assert.Contains("cell (1, 0, 0)", message);
     Assert.Contains("both have them", message);
-    Assert.Contains(Plated + "straight-we", message);
-    Assert.Contains(Plated + "passthrough", message);
+    Assert.Contains(Riveted + "straight-we", message);
+    Assert.Contains(Riveted + "passthrough", message);
   }
 
   // Fails when rule 2 does not open a run cell toward a neighbouring block entry whose block has
@@ -279,11 +283,11 @@ public class SetupSceneTests : IDisposable
   public void A_run_cell_opens_toward_a_connector_piece_taking_that_face()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
         Run('P', "main", "straight-we")
           + ", \"V\": {\"code\": \""
-          + Plated
+          + Riveted
           + "straight-ns\"}, "
           + Open,
         "..V..",
@@ -305,11 +309,11 @@ public class SetupSceneTests : IDisposable
   public void A_run_cell_stays_closed_beside_a_piece_with_no_connector_on_that_face()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
         Run('P', "main", "straight-we")
           + ", \"V\": {\"code\": \""
-          + Plated
+          + Riveted
           + "straight-we\"}, "
           + Open,
         "..V..",
@@ -319,7 +323,7 @@ public class SetupSceneTests : IDisposable
 
     using SetupScene scene = Build(file);
 
-    Assert.Equal(Plated + "straight-we", CodeAt(scene, 2, 0, 1));
+    Assert.Equal(Riveted + "straight-we", CodeAt(scene, 2, 0, 1));
   }
 
   // Fails when rule 2 opens a run cell toward a cell of another run: the two runs then merge into
@@ -328,7 +332,7 @@ public class SetupSceneTests : IDisposable
   public void A_run_cell_stays_closed_beside_another_run()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
         Run('P', "main", "straight-we")
           + ", "
@@ -342,7 +346,7 @@ public class SetupSceneTests : IDisposable
 
     using SetupScene scene = Build(file);
 
-    Assert.Equal(Plated + "straight-we", CodeAt(scene, 2, 0, 1));
+    Assert.Equal(Riveted + "straight-we", CodeAt(scene, 2, 0, 1));
   }
 
   #endregion
@@ -503,9 +507,9 @@ public class SetupSceneTests : IDisposable
   public void A_family_no_loaded_block_takes_fails_the_load_naming_it()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
-        Run('P', "main", "straight-we", "\"" + Plated + "nothing-*\"")
+        Run('P', "main", "straight-we", "\"" + Riveted + "nothing-*\"")
           + ", "
           + Open,
         "oPo"
@@ -599,7 +603,7 @@ public class SetupSceneTests : IDisposable
     string run = Run('P', "main", "straight-we");
     string block = "\"G\": {\"code\": \"setupgate:" + gate + "\"}";
     return SetupFile.Parse(
-      "{\"setup\": \"t\", \"description\": \"d\", \"mods\": [\"platedpipes\", \"setupgate\"], "
+      "{\"setup\": \"t\", \"description\": \"d\", \"mods\": [\"rivetedpipes\", \"setupgate\"], "
         + "\"layout\": "
         + Pipes(
           Open + ", " + (gateFirst ? block + ", " + run : run + ", " + block),
@@ -619,7 +623,10 @@ public class SetupSceneTests : IDisposable
       GateBesideARun("gatepos", gateFirst: true)
     );
 
-    Assert.Equal("platedpipes:pipe-plated-straight-we", CodeAt(scene, 1, 0, 0));
+    Assert.Equal(
+      "rivetedpipes:pipe-riveted-straight-we",
+      CodeAt(scene, 1, 0, 0)
+    );
   }
 
   // Fails when a run asks a neighbour that is not placed yet for its connector by position, so a
@@ -631,7 +638,10 @@ public class SetupSceneTests : IDisposable
       GateBesideARun("gateless", gateFirst: false)
     );
 
-    Assert.Equal("platedpipes:pipe-plated-straight-we", CodeAt(scene, 1, 0, 0));
+    Assert.Equal(
+      "rivetedpipes:pipe-riveted-straight-we",
+      CodeAt(scene, 1, 0, 0)
+    );
   }
 
   // Fails when a complete step on a block that is neither a multiblock nor a construction is
@@ -640,7 +650,7 @@ public class SetupSceneTests : IDisposable
   public void Completing_a_block_with_nothing_to_complete_fails_naming_it()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(Run('P', "main", "straight-we") + ", " + Open, "oPo"),
       "[{\"complete\": {\"of\": \"main\"}}]"
     );
@@ -718,7 +728,7 @@ public class SetupSceneTests : IDisposable
         foreach (
           TestNetworkBlock wire in TestNetworkBlock.Family(
             "molten",
-            "platedpipes:wire",
+            "rivetedpipes:wire",
             "Axis",
             ["ns", "we"],
             firstId: 9000
@@ -771,13 +781,13 @@ public class SetupSceneTests : IDisposable
   public void A_wildcard_game_code_loads_the_file_it_matches()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
         Run(
           'P',
           "main",
           "straight-we",
-          "[\"" + Plated + "straight-*\", \"game:charcoalpile-*\"]"
+          "[\"" + Riveted + "straight-*\", \"game:charcoalpile-*\"]"
         )
           + ", "
           + Open,
@@ -818,13 +828,13 @@ public class SetupSceneTests : IDisposable
   )
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
         Run(
           'P',
           "main",
           "straight-we",
-          "[\"" + Plated + "straight-*\", \"" + wildcard + "\"]"
+          "[\"" + Riveted + "straight-*\", \"" + wildcard + "\"]"
         )
           + ", "
           + Open,
@@ -846,9 +856,9 @@ public class SetupSceneTests : IDisposable
   public void A_run_cell_stays_closed_beside_a_connector_of_another_network_type()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
-        "\"W\": {\"code\": \"platedpipes:wire-ns\"}, "
+        "\"W\": {\"code\": \"rivetedpipes:wire-ns\"}, "
           + Run('P', "main", "straight-we")
           + ", "
           + Open,
@@ -859,7 +869,7 @@ public class SetupSceneTests : IDisposable
 
     using SetupScene scene = BuildWithWires(file);
 
-    Assert.Equal(Plated + "straight-we", CodeAt(scene, 1, 0, 1));
+    Assert.Equal(Riveted + "straight-we", CodeAt(scene, 1, 0, 1));
   }
 
   // Fails when a family holding blocks of two network types is accepted.
@@ -867,13 +877,13 @@ public class SetupSceneTests : IDisposable
   public void A_family_of_two_network_types_fails_the_load_naming_both()
   {
     SetupFile file = Inline(
-      "platedpipes",
+      "rivetedpipes",
       Pipes(
         Run(
           'P',
           "main",
           "straight-we",
-          "[\"" + Plated + "straight-*\", \"platedpipes:wire-*\"]"
+          "[\"" + Riveted + "straight-*\", \"rivetedpipes:wire-*\"]"
         )
           + ", "
           + Open,

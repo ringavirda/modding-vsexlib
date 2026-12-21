@@ -1,6 +1,6 @@
 {
   "setup": "scenario-player-pack-short-craft",
-  "description": "The pack holds the strips but no plate, so the craft of the plated pipe fails at its step.",
+  "description": "The pack holds the strips but no plate, so the craft of the riveted pipe fails at its step.",
   "mods": [],
   "pack": {
     "scope": "all",
@@ -9,7 +9,7 @@
     }
   },
   "steps": [
-    { "craft": { "output": "platedpipes:pipe-plated-straight-ns" } }
+    { "craft": { "output": "rivetedpipes:pipe-riveted-straight-ns" } }
   ],
   "seconds": 8,
   "record": {}

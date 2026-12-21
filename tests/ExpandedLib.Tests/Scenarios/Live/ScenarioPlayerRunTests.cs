@@ -93,11 +93,11 @@ public class ScenarioPlayerRunTests {
     string? failure = RunStep.OpenFailure(
       new BlockPos(3, 0, 2),
       BlockFacing.SOUTH,
-      "platedpipes:pipe-plated-straight-we",
+      "rivetedpipes:pipe-riveted-straight-we",
       f => f == BlockFacing.WEST
     );
     Assert.Equal(
-      "face south of [3, 0, 2] is not a connector of platedpipes:pipe-plated-straight-we.",
+      "face south of [3, 0, 2] is not a connector of rivetedpipes:pipe-riveted-straight-we.",
       failure
     );
   }

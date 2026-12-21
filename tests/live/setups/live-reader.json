@@ -1,7 +1,7 @@
 {
   "setup": "live-reader",
-  "description": "A twin-tub blower with a run of three plated pipe cells and open ends, the first beside its origin cell, and a second blower with no run.",
-  "mods": ["platedpipes", "twintubblower"],
+  "description": "A twin-tub blower with a run of three riveted pipe cells and open ends, the first beside its origin cell, and a second blower with no run.",
+  "mods": ["rivetedpipes", "twintubblower"],
   "config": { "twintubblower": { "TwinTubBlowerMaxSpeed": 1.2 } },
   "layout": {
     "legend": {
@@ -11,12 +11,12 @@
       "c": { "cells": "blower2" },
       "P": {
         "run": "main",
-        "code": "platedpipes:pipe-plated-straight-we",
+        "code": "rivetedpipes:pipe-riveted-straight-we",
         "family": [
-          "platedpipes:pipe-plated-straight-*",
-          "platedpipes:pipe-plated-bend-*",
-          "platedpipes:pipe-plated-tjunction-*",
-          "platedpipes:pipe-plated-xjunction-*"
+          "rivetedpipes:pipe-riveted-straight-*",
+          "rivetedpipes:pipe-riveted-bend-*",
+          "rivetedpipes:pipe-riveted-tjunction-*",
+          "rivetedpipes:pipe-riveted-xjunction-*"
         ]
       },
       "o": { "open": true }

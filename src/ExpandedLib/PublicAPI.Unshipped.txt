@@ -867,6 +867,7 @@ static ExpandedLib.Machines.RecipeDiagram.IsDiagram(Vintagestory.API.Common.Coll
 static ExpandedLib.Machines.RecipeDiagram.MadeAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.CollectibleObject! product) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Machines.DiagramUse!>!
 static ExpandedLib.Machines.RecipeDiagram.Makes(Vintagestory.API.Common.IWorldAccessor! world, string! diagram) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.GridRecipe!>!
 static ExpandedLib.Machines.RecipeDiagram.Of(Vintagestory.API.Common.GridRecipe! recipe) -> string?
+static ExpandedLib.Migrations.CodeRelocation.RemapItems(Vintagestory.API.Server.ICoreServerAPI! api, string! oldDomain, string! oldBase, string! newDomain, string! newBase) -> System.Collections.Generic.IEnumerable<(Vintagestory.API.Common.AssetLocation! oldCode, Vintagestory.API.Common.AssetLocation! newCode)>!
 static ExpandedLib.Networks.NodeKey.BendOffsets(int lane) -> (int Low, int High)
 static ExpandedLib.Networks.NodeKey.Centre(Vintagestory.API.MathTools.BlockPos! pos) -> ExpandedLib.Networks.NodeKey
 static ExpandedLib.Networks.NodeKey.LaneOffset(int lane) -> int

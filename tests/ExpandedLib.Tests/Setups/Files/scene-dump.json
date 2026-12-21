@@ -1,7 +1,7 @@
 {
   "setup": "scene-dump",
-  "description": "Two blowers back to back, a plated run off the first blower's outlet to an open end, two lone pipes placed out of cell order and a connector block standing alone.",
-  "mods": ["twintubblower", "platedpipes", "setupgate"],
+  "description": "Two blowers back to back, a riveted run off the first blower's outlet to an open end, two lone pipes placed out of cell order and a connector block standing alone.",
+  "mods": ["twintubblower", "rivetedpipes", "setupgate"],
   "layout": {
     "legend": {
       "A": { "id": "first", "code": "twintubblower:blower-twintubblower-n" },
@@ -13,12 +13,12 @@
       "c": { "cells": "moved" },
       "P": {
         "run": "feed",
-        "code": "platedpipes:pipe-plated-straight-ns",
+        "code": "rivetedpipes:pipe-riveted-straight-ns",
         "family": [
-          "platedpipes:pipe-plated-straight-*",
-          "platedpipes:pipe-plated-bend-*",
-          "platedpipes:pipe-plated-tjunction-*",
-          "platedpipes:pipe-plated-xjunction-*"
+          "rivetedpipes:pipe-riveted-straight-*",
+          "rivetedpipes:pipe-riveted-bend-*",
+          "rivetedpipes:pipe-riveted-tjunction-*",
+          "rivetedpipes:pipe-riveted-xjunction-*"
         ]
       },
       "G": { "code": "setupgate:gatepos" },
@@ -31,8 +31,8 @@
     "origin": [0, -6]
   },
   "steps": [
-    { "place": { "id": "low-east", "code": "platedpipes:pipe-plated-straight-we", "at": [5, 0, 0] } },
-    { "place": { "id": "low-west", "code": "platedpipes:pipe-plated-straight-we", "at": [2, 0, 0] } }
+    { "place": { "id": "low-east", "code": "rivetedpipes:pipe-riveted-straight-we", "at": [5, 0, 0] } },
+    { "place": { "id": "low-west", "code": "rivetedpipes:pipe-riveted-straight-we", "at": [2, 0, 0] } }
   ],
   "seconds": 10,
   "record": {},

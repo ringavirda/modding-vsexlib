@@ -1,6 +1,6 @@
 {
   "setup": "scenario-player-pack",
-  "description": "The scenario player places a chest from the pack, puts four iron ingots in it and takes them back, then crafts two plated pipes from the plate and strips the pack holds.",
+  "description": "The scenario player places a chest from the pack, puts four iron ingots in it and takes them back, then crafts two riveted pipes from the plate and strips the pack holds.",
   "mods": [],
   "pack": {
     "scope": "all",
@@ -12,7 +12,7 @@
       "game:stick": 1
     },
     "ends": {
-      "stacks": { "game:ingot-iron": 4, "game:stick": 1, "platedpipes:pipe-plated-straight-ns": 2 },
+      "stacks": { "game:ingot-iron": 4, "game:stick": 1, "rivetedpipes:pipe-riveted-straight-ns": 2 },
       "standing": [ "game:chest-east" ]
     }
   },
@@ -31,7 +31,7 @@
       "draws": { "game:stick": 1 },
       "gives": { "game:stick": 1 }
     },
-    { "craft": { "output": "platedpipes:pipe-plated-straight-ns" } }
+    { "craft": { "output": "rivetedpipes:pipe-riveted-straight-ns" } }
   ],
   "seconds": 8,
   "record": {}

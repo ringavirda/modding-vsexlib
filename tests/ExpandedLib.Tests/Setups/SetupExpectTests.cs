@@ -48,7 +48,7 @@ public class SetupExpectTests : IDisposable
         "Fixtures",
         "SetupPulse"
       ),
-      "platedpipes" => Fixture("samples", "PlatedPipes"),
+      "rivetedpipes" => Fixture("samples", "RivetedPipes"),
       "twintubblower" => Fixture("samples", "TwinTubBlower"),
       _ => throw new ArgumentOutOfRangeException(nameof(id), id, "no such mod"),
     };
@@ -326,8 +326,8 @@ public class SetupExpectTests : IDisposable
   }
 
   private const string PipeLayout =
-    "{\"legend\": {\"P\": {\"run\": \"main\", \"code\": \"platedpipes:pipe-plated-straight-we\", "
-    + "\"family\": [\"platedpipes:pipe-plated-straight-*\", \"platedpipes:pipe-plated-bend-*\"]}, \"o\": {\"open\": true}}, "
+    "{\"legend\": {\"P\": {\"run\": \"main\", \"code\": \"rivetedpipes:pipe-riveted-straight-we\", "
+    + "\"family\": [\"rivetedpipes:pipe-riveted-straight-*\", \"rivetedpipes:pipe-riveted-bend-*\"]}, \"o\": {\"open\": true}}, "
     + "\"layers\": {\"0\": [\"oPPPo\"]}}";
 
   private const string Charge =
@@ -339,7 +339,7 @@ public class SetupExpectTests : IDisposable
   {
     using SetupScene scene = Build(
       Inline(
-        "platedpipes",
+        "rivetedpipes",
         "["
           + Charge
           + ", {\"expect\": {\"at\": [1, 0, 0], \"network\": \"pipe\"}}, "
@@ -352,7 +352,7 @@ public class SetupExpectTests : IDisposable
       .Throws<InvalidOperationException>(() =>
         Build(
           Inline(
-            "platedpipes",
+            "rivetedpipes",
             "["
               + Charge
               + ", {\"expect\": {\"at\": [1, 0, 0], \"network\": \"pipe\", \"member\": \"MediumType\", \"equals\": \"Water\"}}]",
@@ -366,7 +366,7 @@ public class SetupExpectTests : IDisposable
       .Throws<InvalidOperationException>(() =>
         Build(
           Inline(
-            "platedpipes",
+            "rivetedpipes",
             "[{\"expect\": {\"at\": [1, 0, 0], \"network\": \"molten\"}}]",
             PipeLayout
           )
@@ -386,7 +386,7 @@ public class SetupExpectTests : IDisposable
   {
     using SetupScene scene = Build(
       Inline(
-        "platedpipes",
+        "rivetedpipes",
         "[{\"expect\": {\"at\": [1, 0, 0], \"network\": \"pipe\", \"same\": [3, 0, 0]}}]",
         PipeLayout
       )
@@ -395,7 +395,7 @@ public class SetupExpectTests : IDisposable
       .Throws<InvalidOperationException>(() =>
         Build(
           Inline(
-            "platedpipes",
+            "rivetedpipes",
             "[{\"expect\": {\"at\": [1, 0, 0], \"network\": \"pipe\", \"same\": [9, 0, 0]}}]",
             PipeLayout
           )

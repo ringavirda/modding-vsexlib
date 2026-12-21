@@ -24,7 +24,11 @@ public class ExlibParitySetupTests : IDisposable
     ModFolder = id =>
       id switch
       {
-        "platedpipes" => Path.Combine(RepoPaths.Root, "samples", "PlatedPipes"),
+        "rivetedpipes" => Path.Combine(
+          RepoPaths.Root,
+          "samples",
+          "RivetedPipes"
+        ),
         "twintubblower" => Path.Combine(
           RepoPaths.Root,
           "samples",

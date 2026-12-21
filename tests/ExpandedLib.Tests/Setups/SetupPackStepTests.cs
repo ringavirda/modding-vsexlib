@@ -305,20 +305,20 @@ public class SetupPackStepTests : IDisposable
   public void A_run_cell_draws_its_held_kind()
   {
     const string layout =
-      "{\"legend\": {\"P\": {\"run\": \"main\", \"code\": \"platedpipes:pipe-plated-straight-we\", \"family\": [\"platedpipes:pipe-plated-straight-*\", \"platedpipes:pipe-plated-bend-*\"]}, \"o\": {\"open\": true}}, \"layers\": {\"0\": [\"oPPPo\"]}}";
+      "{\"legend\": {\"P\": {\"run\": \"main\", \"code\": \"rivetedpipes:pipe-riveted-straight-we\", \"family\": [\"rivetedpipes:pipe-riveted-straight-*\", \"rivetedpipes:pipe-riveted-bend-*\"]}, \"o\": {\"open\": true}}, \"layers\": {\"0\": [\"oPPPo\"]}}";
     SetupFile File(int pipes) =>
       SetupFile.Parse(
-        "{\"setup\": \"t\", \"description\": \"d\", \"mods\": [\"platedpipes\"], \"layout\": "
+        "{\"setup\": \"t\", \"description\": \"d\", \"mods\": [\"rivetedpipes\"], \"layout\": "
           + layout
           + ", \"steps\": [], \"seconds\": 10, \"record\": {}, \"pack\": "
           + Gathered(
             "all",
-            "{\"platedpipes:pipe-plated-straight-*\": " + pipes + "}"
+            "{\"rivetedpipes:pipe-riveted-straight-*\": " + pipes + "}"
           )
           + "}",
         "t.json"
       );
-    string[] path = [Path.Combine(RepoPaths.Root, "samples", "PlatedPipes")];
+    string[] path = [Path.Combine(RepoPaths.Root, "samples", "RivetedPipes")];
 
     using SetupScene scene = SetupScene.Build(File(3), path);
     Assert.Equal(3, scene.CellsOf("main").Count);
@@ -327,7 +327,7 @@ public class SetupPackStepTests : IDisposable
       .Throws<InvalidOperationException>(() => SetupScene.Build(File(2), path))
       .Message;
     Assert.Equal(
-      "t.json: run \"main\" legend \"P\": the pack holds 0 of platedpipes:pipe-plated-straight-we; the step takes 1.",
+      "t.json: run \"main\" legend \"P\": the pack holds 0 of rivetedpipes:pipe-riveted-straight-we; the step takes 1.",
       message
     );
   }

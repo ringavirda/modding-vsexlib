@@ -9,7 +9,7 @@
   "samples": {
     "twintubblower": { "path": "samples/TwinTubBlower", "tests": "samples/TwinTubBlower/tests" },
     "burdenmaker":   { "path": "samples/BurdenMaker",   "tests": "samples/BurdenMaker/tests" },
-    "platedpipes":   { "path": "samples/PlatedPipes",   "tests": "samples/PlatedPipes/tests" },
+    "rivetedpipes":   { "path": "samples/RivetedPipes",   "tests": "samples/RivetedPipes/tests" },
     "smokestack":    { "path": "samples/SmokeStack",    "tests": "samples/SmokeStack/tests" },
     "sashweights":   { "path": "samples/SashWeights",   "tests": "samples/SashWeights/tests" },
     "washerpunch":   { "path": "samples/WasherPunch",   "tests": "samples/WasherPunch/tests" }
@@ -20,7 +20,7 @@
     "ExpandedLib.Tests":   { "heapGb": 8 },
     "TwinTubBlower.Tests": { "heapGb": 2 },
     "BurdenMaker.Tests":   { "heapGb": 2 },
-    "PlatedPipes.Tests":   { "heapGb": 2 },
+    "RivetedPipes.Tests":   { "heapGb": 2 },
     "SmokeStack.Tests":    { "heapGb": 2 },
     "SashWeights.Tests":   { "heapGb": 2 },
     "WasherPunch.Tests":   { "heapGb": 2 }

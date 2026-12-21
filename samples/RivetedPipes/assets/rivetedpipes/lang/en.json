@@ -1,0 +1,17 @@
+{
+  "game:tabname-rivetedpipes": "Riveted Pipes",
+
+  "block-pipe-riveted-straight*": "Riveted Piping (Straight)",
+  "block-pipe-riveted-bend*": "Riveted Piping (Bend)",
+  "block-pipe-riveted-tjunction*": "Riveted Piping (T-Junction)",
+  "block-pipe-riveted-xjunction*": "Riveted Piping (X-Junction)",
+  "block-pipe-riveted-passthrough-*": "Riveted Pipe Passthrough (Straight)",
+  "block-pipe-riveted-passthroughbend-*": "Riveted Pipe Passthrough (Bend)",
+
+  "blockdesc-pipe-riveted-straight*": "Carries gases or water.",
+  "blockdesc-pipe-riveted-bend*": "A 90 degree bend in a pipe run.",
+  "blockdesc-pipe-riveted-tjunction*": "A three-way pipe junction.",
+  "blockdesc-pipe-riveted-xjunction*": "A four-way pipe junction.",
+  "blockdesc-pipe-riveted-passthrough-*": "A riveted pipe set in masonry - carries the flow through a wall without leaking.",
+  "blockdesc-pipe-riveted-passthroughbend-*": "A bent riveted pipe set in masonry."
+}
