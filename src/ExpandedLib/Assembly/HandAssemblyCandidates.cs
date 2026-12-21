@@ -236,7 +236,11 @@ public static class HandAssemblyCandidates {
       connector.NetworkTypeAt(world, cell)
     );
     if (neighbour == null)
-      return Crossing.None;
+      return
+        part is BlockNetworkNode node
+        && node.IsValidNonNetworkConnection(world, cell, neighbourBlock, face)
+        ? Crossing.Mates
+        : Crossing.None;
     bool connects = neighbour.HasConnectorAt(
       world,
       neighbourPos,

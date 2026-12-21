@@ -241,6 +241,7 @@ internal sealed class HandAssemblyControl {
     } else if (
         selection != null
         && HandAssemblySpec.Of(accessor.GetBlock(selection.Position)) is { } aimed
+        && !aimed.Laid
         && HandAssemblyServer.HoldsTool(main, aimed.TakeOffTool)
         && IsFixed(accessor, selection.Position)
       ) {
@@ -508,7 +509,7 @@ internal sealed class HandAssemblyControl {
     if (
       main.Itemstack?.Item == null
       || accessor.GetBlock(pos) is not BlockNetworkNode node
-      || HandAssemblySpec.Of(node) is not { } spec
+      || HandAssemblySpec.Of(node) is not { Laid: false } spec
       || !HandAssemblyServer.HoldsTool(main, spec.Fastener)
       || BEBehaviorAssembled.At(accessor, pos) is not { Fixed: true }
     )
@@ -638,11 +639,11 @@ internal sealed class HandAssemblyControl {
     if (HandAssemblyGate.IsCreative(player))
       return false;
     HandAssemblySpec spec = Spec!;
+    int cost = shown.Joints * spec.PerJoint;
     return !HandAssemblyServer.HoldsTool(
         player.Entity.LeftHandItemSlot,
         spec.Tool
-      )
-      || ExCarried.Count(player, spec.Fastener) < shown.Joints * spec.PerJoint;
+      ) || (cost > 0 && ExCarried.Count(player, spec.Fastener) < cost);
   }
 
   private void Send() {

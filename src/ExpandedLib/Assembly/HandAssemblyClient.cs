@@ -364,8 +364,10 @@ internal sealed class HandAssemblyClient : IRenderer
         joins,
         shown.OpenArms,
         cost,
-        HandAssemblyServer.FastenerName(_capi.World, spec.Fastener),
-        ExCarried.Count(Player!, spec.Fastener)
+        cost > 0
+          ? HandAssemblyServer.FastenerName(_capi.World, spec.Fastener)
+          : "",
+        cost > 0 ? ExCarried.Count(Player!, spec.Fastener) : 0
       )
     );
   }

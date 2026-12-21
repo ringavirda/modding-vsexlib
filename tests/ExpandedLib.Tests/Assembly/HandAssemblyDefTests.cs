@@ -105,6 +105,56 @@ public class HandAssemblyDefTests {
     Assert.Null(plain["attributes"]!["handAssembly"]!["perFit"]);
   }
 
+  // Fails when the laid form writes a fastener, drops the laid mark, or the behaviour is not put first.
+  [Fact]
+  public void A_laid_def_writes_the_tool_and_the_mark_and_no_fastener() {
+    JObject json = ExBlockDef
+      .Create("test", "c")
+      .Behavior("Lockable")
+      .HandLaid("game:trowel-*")
+      .ToJson();
+
+    Assert.Equal("HandAssembly", (string?)json["behaviors"]![0]!["name"]);
+    var spec = json["attributes"]!["handAssembly"]!;
+    Assert.Equal("game:trowel-*", (string?)spec["tool"]);
+    Assert.True((bool?)spec["laid"]);
+    Assert.Null(spec["fastener"]);
+    Assert.Null(spec["perJoint"]);
+  }
+
+  // Fails when Of returns null for a spec with no fastener, or reads a laid spec's fastener and count as anything but empty and 0.
+  [Fact]
+  public void Spec_ReadsALaidPartWithNoFastener() {
+    var laid = new Block {
+      Attributes = new JsonObject(
+        JToken.Parse("""{"handAssembly":{"tool":"t","laid":true}}""")
+      ),
+    };
+    var fixing = new Block {
+      Attributes = new JsonObject(
+        JToken.Parse(
+          """{"handAssembly":{"tool":"t","fastener":"f","perJoint":1}}"""
+        )
+      ),
+    };
+
+    HandAssemblySpec read = HandAssemblySpec.Of(laid)!;
+    Assert.Equal("t", read.Tool);
+    Assert.Equal("", read.Fastener);
+    Assert.Equal(0, read.PerJoint);
+    Assert.True(read.Laid);
+    Assert.False(HandAssemblySpec.Of(fixing)!.Laid);
+    Assert.Null(
+      HandAssemblySpec.Of(
+        new Block {
+          Attributes = new JsonObject(
+            JToken.Parse("""{"handAssembly":{"fastener":"f"}}""")
+          ),
+        }
+      )
+    );
+  }
+
   // Fails when a negative perFit is accepted.
   [Fact]
   public void A_fit_cannot_spend_a_negative_count() {

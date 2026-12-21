@@ -91,6 +91,29 @@ public class HandAssemblyHelpTests {
     );
   }
 
+  // Fails when a laid piece lists the take-off or the wrench's turn, fixed or not.
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void PlacedHelp_ALaidPieceListsNeitherTakeOffNorRotate(bool fixedPiece) {
+    var scene = Scene.Standing(
+      fixedPiece,
+      """{"handAssembly":{"tool":"test:wrench-*","laid":true}}"""
+    );
+    scene.Player.Hold(new ItemStack(scene.Wrench));
+
+    WorldInteraction[] help = scene.Help(BlockFacing.UP);
+
+    Assert.DoesNotContain(
+      help,
+      w => w.ActionLangCode == ExlibLang.BlockhelpHandassemblyTakeoff
+    );
+    Assert.DoesNotContain(
+      help,
+      w => w.ActionLangCode == "exlib:blockhelp-rotate"
+    );
+  }
+
   // Fails when the cap take-off is listed whenever the piece has any cap, whatever end is aimed.
   [Fact]
   public void PlacedHelp_CapOffOnlyAtACappedEnd() {

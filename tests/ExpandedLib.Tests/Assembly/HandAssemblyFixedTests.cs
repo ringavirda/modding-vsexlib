@@ -10,6 +10,7 @@ using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
 using Xunit;
 using Scene = ExpandedLib.Tests.HandAssemblyFixTests.Scene;
 
@@ -22,6 +23,9 @@ public class HandAssemblyFixedTests {
   private static readonly BlockPos Cell = new(64, 16, 64, 0);
   private static readonly BlockPos Ground = new(64, 15, 64, 0);
   private static readonly BlockPos North = Cell.AddCopy(BlockFacing.NORTH);
+
+  private const string LaidSpec =
+    """{"handAssembly":{"tool":"test:wrench-*","laid":true}}""";
 
   private const string SpecJson =
     """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":2}}""";
@@ -92,6 +96,59 @@ public class HandAssemblyFixedTests {
           && (string)call.GetArguments()[0]! == HandAssemblyServer.Fixed
         )
     );
+  }
+
+  // Fails when a laid piece is turned by a neighbour, or when the helper reads the record's Fixed (false here) instead of the block's spec.
+  [Fact]
+  public void A_laid_piece_set_by_code_keeps_its_token_when_a_neighbour_that_would_turn_it_changes() {
+    var scene = Nodes.Standing("ns", fixedPiece: false, spec: LaidSpec);
+    scene.World.PlaceNode(new BlockPos(1, 0, 0), "test", "we", id: 50);
+
+    scene.NeighbourChanged();
+
+    Assert.Equal("test:node-ns", scene.CodeAtCentre);
+  }
+
+  // Fails when the early return of a laid piece is dropped, so a piece left with no neighbour and no surface breaks.
+  [Fact]
+  public void A_laid_piece_left_unsupported_stands() {
+    var scene = Nodes.Standing(
+      "ns",
+      fixedPiece: false,
+      ground: false,
+      spec: LaidSpec
+    );
+
+    scene.NeighbourChanged();
+
+    Assert.Equal("test:node-ns", scene.CodeAtCentre);
+  }
+
+  // Fails when the wrench interface is answered for a laid piece, so a wrench takes wear on it, or withheld from a fixed one.
+  [Fact]
+  public void A_laid_piece_answers_no_wrench_interface_and_a_fixed_one_does() {
+    var laid = Nodes.Standing("ns", fixedPiece: true, spec: LaidSpec);
+    var fixedPiece = Nodes.Standing("ns", fixedPiece: true);
+
+    Assert.Null(
+      laid.Block.GetInterface<IWrenchOrientable>(laid.World.World, Centre)
+    );
+    Assert.NotNull(
+      fixedPiece.Block.GetInterface<IWrenchOrientable>(
+        fixedPiece.World.World,
+        Centre
+      )
+    );
+  }
+
+  // Fails when Rotate still cycles a laid piece that is not fixed.
+  [Fact]
+  public void The_wrench_does_not_cycle_a_laid_piece() {
+    var scene = Nodes.Standing("ns", fixedPiece: false, spec: LaidSpec);
+
+    scene.Wrench();
+
+    Assert.Equal("test:node-ns", scene.CodeAtCentre);
   }
 
   // Fails when a piece set with no stored choice is recomputed and left free instead of fixed on its token.
@@ -705,7 +762,8 @@ public class HandAssemblyFixedTests {
       bool fixedPiece,
       bool ground = true,
       bool placed = true,
-      bool optedIn = true
+      bool optedIn = true,
+      string? spec = null
     ) {
       var world = new TestWorld();
       world.RegisterNetwork("test", sys => new StubNetwork(sys));
@@ -725,7 +783,7 @@ public class HandAssemblyFixedTests {
       );
       foreach (TestNetworkBlock block in family) {
         if (optedIn)
-          block.Attributes = new JsonObject(JToken.Parse(SpecJson));
+          block.Attributes = new JsonObject(JToken.Parse(spec ?? SpecJson));
         world.Register(block);
       }
 
