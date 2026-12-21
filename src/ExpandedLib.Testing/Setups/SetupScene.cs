@@ -968,15 +968,17 @@ public sealed partial class SetupScene : IDisposable
     Block block = Resolve((string)step.Body["code"]!, step.Path);
     BlockPos at = At(step, "at");
     Block placed = block;
-    if (HandAssemblySpec.Of(block) != null)
+    if (HandAssemblySpec.Of(block) is { } spec)
     {
       PutByHand(
         block,
         at,
         step.Path,
-        new AssemblyPick(
-          Arms: (string?)step.Body["arms"],
-          Turn: (string?)step.Body["turn"]
+        AssemblyPick.OfPlace(
+          spec,
+          block,
+          (string?)step.Body["arms"],
+          (string?)step.Body["turn"]
         ),
         FaceOf(step, (string?)step.Body["face"])
       );

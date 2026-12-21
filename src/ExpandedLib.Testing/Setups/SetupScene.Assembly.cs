@@ -504,12 +504,15 @@ public sealed partial class SetupScene
     return tool;
   }
 
-  private void Supply(string where, HandAssemblySpec spec, int cost) =>
-    SupplyItem(
-      where,
-      spec.Fastener,
-      cost - ExCarried.Count(Player.Player, spec.Fastener)
-    );
+  private void Supply(string where, HandAssemblySpec spec, int cost)
+  {
+    if (cost > 0)
+      SupplyItem(
+        where,
+        spec.Fastener,
+        cost - ExCarried.Count(Player.Player, spec.Fastener)
+      );
+  }
 
   /// <summary>Puts into the pack what a fit's companion needs beyond what is carried, counting the held
   /// item when the companion's code matches it.</summary>

@@ -292,4 +292,112 @@ public class ScenarioPlayerAssemblyTests {
     Assert.NotNull(scene.World.World.BlockAccessor.GetBlockEntity(Cell));
     Assert.NotEqual(0, scene.World.GetBlock(Cell).Id);
   }
+
+  private const string LaidSpec =
+    """{"handAssembly":{"tool":"test:wrench-*","laid":true}}""";
+
+  private static BlockSelection Aim() =>
+    new() {
+      Position = Ground.Copy(),
+      Face = BlockFacing.UP,
+      HitPosition = new Vec3d(0.5, 0.5, 0.5),
+    };
+
+  // Fails when a laid part with neither arms nor turn is not picked by its own code, so the first candidate stands.
+  [Fact]
+  public void OfPlace_names_the_variant_of_a_laid_part_with_no_arms_or_turn() {
+    var scene = HandAssemblyFixTests.Scene.Standing(
+      ["ns", "we"],
+      spec: LaidSpec
+    );
+    Block we = scene.Part("we");
+
+    AssemblyPick pick = AssemblyPick.OfPlace(
+      HandAssemblySpec.Of(we)!,
+      we,
+      null,
+      null
+    );
+
+    Assert.Equal("test:pipe-we", pick.Block);
+    Assert.Null(pick.Arms);
+    Assert.Null(pick.Turn);
+  }
+
+  // Fails when the laid rule swallows an explicit arms or turn, or a part with a fastener is picked by its code.
+  [Theory]
+  [InlineData(true, "ew", null)]
+  [InlineData(true, null, "e")]
+  [InlineData(false, null, null)]
+  public void OfPlace_leaves_the_rest_to_arms_and_turn(
+    bool laid,
+    string? arms,
+    string? turn
+  ) {
+    var scene = laid
+      ? HandAssemblyFixTests.Scene.Standing(["ns", "we"], spec: LaidSpec)
+      : HandAssemblyFixTests.Scene.Standing(["ns", "we"]);
+    Block we = scene.Part("we");
+
+    AssemblyPick pick = AssemblyPick.OfPlace(
+      HandAssemblySpec.Of(we)!,
+      we,
+      arms,
+      turn
+    );
+
+    Assert.Null(pick.Block);
+    Assert.Equal(arms, pick.Arms);
+    Assert.Equal(turn, pick.Turn);
+  }
+
+  // Fails when a laid part is paid a fastener: the pack is asked for the empty code and the run throws, or a grant is printed.
+  [Fact]
+  public void Place_of_a_laid_part_stands_as_named_and_asks_for_no_fastener() {
+    var scene = HandAssemblyFixTests.Scene.Standing(
+      ["ns", "we"],
+      spec: LaidSpec
+    );
+    var lines = new List<string>();
+    Block we = scene.Part("we");
+
+    AssemblyResult? refused = HandAssemblyPlay.Place(
+      Context(scene, lines),
+      scene.World.World,
+      scene.Player.Player,
+      we,
+      Cell,
+      BlockFacing.UP,
+      ScenarioPlayer.Hit(BlockFacing.UP),
+      AssemblyPick.OfPlace(HandAssemblySpec.Of(we)!, we, null, null)
+    );
+
+    Assert.Null(refused);
+    Assert.Equal("test:pipe-we", scene.World.GetBlock(Cell).Code.ToString());
+    Assert.Empty(lines.Where(l => l.StartsWith("granted")));
+    Assert.Equal(0, scene.Carried);
+  }
+
+  // Fails when the placement law asks the world for the empty fastener of a laid part and refuses it as not loaded.
+  [Fact]
+  public void PlacementLaw_places_a_laid_part_by_hand() {
+    var scene = HandAssemblyFixTests.Scene.Standing(
+      ["ns", "we"],
+      spec: LaidSpec
+    );
+    Block part = scene.Part("ns");
+
+    bool went = PlacementLaw.PlaceByHand(
+      scene.World,
+      scene.Player,
+      part,
+      HandAssemblySpec.Of(part)!,
+      Aim(),
+      out string failure
+    );
+
+    Assert.True(went, failure);
+    Assert.NotEqual(0, scene.World.GetBlock(Cell).Id);
+    Assert.Equal(0, scene.Carried);
+  }
 }

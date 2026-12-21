@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Assembling;
+using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Scenarios;
@@ -22,6 +23,21 @@ internal sealed record AssemblyPick(
 {
   /// <summary>The refusal code of a click that offers no candidate a pick names.</summary>
   public const string NoCandidate = "harness-nocandidate";
+
+  /// <summary>The pick of a <c>place</c> step: a laid part with neither <paramref name="arms"/> nor <paramref name="turn"/> takes the variant <paramref name="part"/> is, and any other part takes what those two name, the first candidate when both are null.</summary>
+  /// <param name="spec">The part's hand assembly declaration.</param>
+  /// <param name="part">The block the step names.</param>
+  /// <param name="arms">The step's <c>arms</c>, or null.</param>
+  /// <param name="turn">The step's <c>turn</c>, or null.</param>
+  public static AssemblyPick OfPlace(
+    HandAssemblySpec spec,
+    Block part,
+    string? arms,
+    string? turn
+  ) =>
+    spec.Laid && arms == null && turn == null
+      ? new AssemblyPick(Block: part.Code.ToString())
+      : new AssemblyPick(Arms: arms, Turn: turn);
 
   /// <summary>The candidate this pick names among <paramref name="candidates"/>.</summary>
   /// <returns>The candidate, or null when the pick's filters leave none.</returns>

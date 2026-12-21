@@ -207,14 +207,20 @@ public static class PlacementLaw {
     Item? tool = world
       .World.SearchItems(new AssetLocation(spec.Tool))
       ?.FirstOrDefault();
-    Item? fastener = world.World.GetItem(new AssetLocation(spec.Fastener));
-    if (tool == null || fastener == null) {
+    Item? fastener = spec.Laid
+      ? null
+      : world.World.GetItem(new AssetLocation(spec.Fastener));
+    if (tool == null || (fastener == null && !spec.Laid)) {
       failure = $"{(tool == null ? spec.Tool : spec.Fastener)} is not loaded";
       return false;
     }
     player.Hold(new ItemStack(held));
     player.HoldOffHand(new ItemStack(tool));
-    player.Hotbar[1].Itemstack = new ItemStack(fastener, fastener.MaxStackSize);
+    if (fastener != null)
+      player.Hotbar[1].Itemstack = new ItemStack(
+        fastener,
+        fastener.MaxStackSize
+      );
     IReadOnlyList<AssemblyCandidate> offered = HandAssemblyCandidates.Of(
       world.World,
       player.Player,

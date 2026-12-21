@@ -339,14 +339,16 @@ internal static class HandAssemblyPlay {
     IPlayer player,
     HandAssemblySpec spec,
     int cost
-  ) =>
-    SupplyItem(
-      ctx,
-      world,
-      player,
-      spec.Fastener,
-      cost - ExCarried.Count(player, spec.Fastener)
-    );
+  ) {
+    if (cost > 0)
+      SupplyItem(
+        ctx,
+        world,
+        player,
+        spec.Fastener,
+        cost - ExCarried.Count(player, spec.Fastener)
+      );
+  }
 
   private static void SupplyCompanion(
     ScenarioContext ctx,
