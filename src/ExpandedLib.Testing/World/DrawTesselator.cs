@@ -68,11 +68,9 @@ internal sealed class DrawTextures : ITexPositionSource
 }
 
 /// <summary>A collectible's texture source in the draw layer: answers like the <see cref="DrawTextures"/> it
-/// wraps, and records a key the collectible does not declare, which the game draws as a white face and logs as a
-/// missing mapping. A collectible declares the keys of its own textures, of the textures of its own shape (the game
-/// adds those to the collectible when it loads) and <c>all</c>; an <c>all</c> among its own textures stands for every
-/// key of an item, and of a block for every key its own shape's faces use. One declaring no textures at all is not
-/// checked, as a fixture that never loaded them.</summary>
+/// wraps, and records a key the collectible does not declare, which the game draws as a white face. A collectible
+/// declares the keys of its own textures, of its own shape's textures and <c>all</c>, which stands for every key of an
+/// item and for every key its shape's faces use on a block. One declaring no textures is not checked.</summary>
 internal sealed class DeclaredTextures(
   DrawTextures inner,
   AssetLocation owner,
