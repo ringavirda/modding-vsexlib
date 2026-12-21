@@ -171,6 +171,69 @@ public class SetupAssemblyStepTests
     Assert.Contains("harness-nocandidate", e.Message);
   }
 
+  // Fails when a place of a laid part with no arms takes the first candidate, so the variant the step names is not the one that stands.
+  [Fact]
+  public void A_place_of_a_laid_part_stands_as_the_variant_named()
+  {
+    using SetupScene scene = BuildInline(
+      """[{ "place": { "code": "setupasm:laid-straight-ud", "at": [0, 0, 0] } }]"""
+    );
+
+    Assert.Equal(
+      "setupasm:laid-straight-ud",
+      scene.World.GetBlock(new BlockPos(0, 0, 0)).Code.ToString()
+    );
+  }
+
+  // Fails when the named-variant pick is applied to a part that has a fastener, so a pipe with no arms stops taking the first candidate.
+  [Fact]
+  public void A_place_of_a_pipe_with_no_arms_still_takes_the_first_candidate()
+  {
+    using SetupScene scene = BuildInline(
+      """[{ "place": { "code": "setupasm:pipe-straight-ud", "at": [0, 0, 0] } }]"""
+    );
+
+    Assert.NotEqual(
+      "setupasm:pipe-straight-ud",
+      scene.World.GetBlock(new BlockPos(0, 0, 0)).Code.ToString()
+    );
+  }
+
+  // Fails when a laid part is supplied a fastener its spec does not have: the pack grants a stand-in or the empty code throws.
+  [Fact]
+  public void A_place_of_a_laid_part_supplies_nothing()
+  {
+    using SetupScene scene = BuildInline(
+      """
+      [{ "place": { "code": "setupasm:laid-straight-ns", "at": [0, 0, 0] } }]
+      """,
+      "\"pack\": { \"scope\": \"all\", \"gathered\": { \"setupasm:wrench\": 1, \"setupasm:laid-straight-ns\": 1 } }, "
+    );
+
+    Assert.Empty(scene.StandIns);
+    Assert.Equal(
+      "setupasm:laid-straight-ns",
+      scene.World.GetBlock(new BlockPos(0, 0, 0)).Code.ToString()
+    );
+  }
+
+  // Fails when a variant the aim does not offer is laid anyway, or the failure leaves out the variants offered.
+  [Fact]
+  public void A_place_of_a_laid_variant_the_aim_does_not_offer_names_what_is_offered()
+  {
+    Exception e = Assert.ThrowsAny<Exception>(() =>
+      BuildInline(
+        """
+        [{ "place": { "code": "setupasm:laid-straight-ns", "at": [0, 0, 0] } },
+         { "place": { "code": "setupasm:laid-straight-we", "at": [0, 0, 1], "face": "s" } }]
+        """
+      )
+    );
+
+    Assert.Contains("harness-nocandidate", e.Message);
+    Assert.Contains("setupasm:laid-straight-ns", e.Message);
+  }
+
   private const string WePipe =
     """{ "place": { "id": "first", "code": "setupasm:pipe-straight-we", "at": [0, 0, 0], "face": "u", "arms": "ew" } }""";
 
@@ -668,6 +731,37 @@ public class SetupAssemblyStepTests
     );
 
     Assert.Equal(0, scene.World.GetBlock(new BlockPos(1, 0, 0)).Id);
+  }
+
+  // Fails when a bare assemble still holds the part's tool in the off hand, so the step is fixed, not refused for the tool.
+  [Fact]
+  public void A_bare_assemble_is_refused_for_want_of_the_tool()
+  {
+    using SetupScene scene = BuildInline(
+      """
+      [{ "assemble": { "code": "setupasm:pipe-straight-we", "at": [0, 0, 0], "arms": "ew", "bare": true, "fails": "exlib-handassembly-needstool" } }]
+      """
+    );
+
+    Assert.Equal(0, scene.World.GetBlock(new BlockPos(0, 0, 0)).Id);
+  }
+
+  // Fails when a run is laid from the spot of an earlier stand step: the cells 20 blocks from it are then refused as out of range.
+  [Fact]
+  public void A_run_after_a_stand_is_laid_from_beside_each_cell()
+  {
+    using SetupScene scene = BuildInline(
+      """
+      [{ "stand": { "at": [0, 0, 0] } },
+       { "run": { "id": "r", "code": "setupasm:pipe-straight-we",
+         "from": [20, 0, 0], "to": [22, 0, 0],
+         "family": ["setupasm:pipe-straight-*"],
+         "open": [{ "at": [20, 0, 0], "face": "w" }, { "at": [22, 0, 0], "face": "e" }] } }]
+      """
+    );
+
+    for (int x = 20; x < 23; x++)
+      Assert.True(RecordAt(scene, x, 0, 0).Fixed);
   }
 
   // Fails when the setup runner answers harness-nocandidate for a part that refused every placement itself, instead of asking the part's own refusal.

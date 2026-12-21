@@ -243,6 +243,10 @@ internal sealed class ScenarioPlayer : IHandRelease {
     MoveTo(_park);
   }
 
+  /// <summary>Forgets the spot of the last <c>stand</c>, so the next gestures are made from beside their
+  /// cells, as one who walks a run lays it.</summary>
+  public void Walk() => _stood = null;
+
   /// <summary>Empties the hotbar, off hand, backpack and mouse slot and makes the first hotbar slot the active
   /// one, so the next case starts with the hands a new player has.</summary>
   public void Empty() {

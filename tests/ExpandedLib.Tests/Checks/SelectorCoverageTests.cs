@@ -89,4 +89,24 @@ public class SelectorCoverageTests {
       Assert.Empty(shapeByType);
     }
   }
+
+  // Fails when a blocktype shipped under assets/<domain> is resolved against no domain.
+  [Fact]
+  public void A_shipped_asset_blocktype_resolves_its_selectors_against_its_own_domain() {
+    var files = new PlantedFiles();
+    string path = files.Write(
+      "assets/exlib/blocktypes/lamp.json",
+      """
+      {
+        "code": "lamp",
+        "attributes": { "handbook": { "groupBy": ["structurefiller"] } }
+      }
+      """
+    );
+    using (files) {
+      var (_, groupBy) = SelectorCoverage.Check(path);
+
+      Assert.Empty(groupBy);
+    }
+  }
 }

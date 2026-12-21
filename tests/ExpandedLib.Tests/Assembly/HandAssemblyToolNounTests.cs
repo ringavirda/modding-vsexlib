@@ -95,8 +95,8 @@ public class HandAssemblyToolNounTests : IDisposable {
   // Fails when the noun is the name of the first matching item, a metal and all.
   [Theory]
   [InlineData("en", "Needs a wrench in the off hand.")]
-  [InlineData("ru", "Нужен гаечный ключ во второй руке.")]
-  [InlineData("uk", "Потрібен гайковий ключ у другій руці.")]
+  [InlineData("ru", "Во второй руке нужно держать: гаечный ключ.")]
+  [InlineData("uk", "У другій руці треба тримати: гайковий ключ.")]
   public void ToolNoun_WrenchPatternReadsWrench(string locale, string sentence) {
     UseShippedLang(locale);
     var scene = Scene.Standing(["ns"]);
@@ -126,6 +126,31 @@ public class HandAssemblyToolNounTests : IDisposable {
     Assert.Equal(
       noun,
       HandAssemblyServer.ToolNoun(scene.World.World, "game:crowbar-*", locale)
+    );
+  }
+
+  // Fails when the trowel has no entry in a shipped lang, or an agreeing line leaves the feminine noun in the wrong case.
+  [Theory]
+  [InlineData("en", "Needs a trowel in the off hand.")]
+  [InlineData("ru", "Во второй руке нужно держать: кельма.")]
+  [InlineData("uk", "У другій руці треба тримати: кельма.")]
+  public void ToolNoun_TrowelPatternReadsTrowelInTheToolLine(
+    string locale,
+    string sentence
+  ) {
+    UseShippedLang(locale);
+    var scene = Scene.Standing(["ns"]);
+    scene.World.RegisterItem("game:trowel-iron");
+
+    string noun = HandAssemblyServer.ToolNoun(
+      scene.World.World,
+      "game:trowel-*",
+      locale
+    );
+
+    Assert.Equal(
+      sentence,
+      HandAssemblyServer.Line(locale, HandAssemblyServer.NeedsTool, noun)
     );
   }
 
@@ -195,7 +220,7 @@ public class HandAssemblyToolNounTests : IDisposable {
       call =>
         call.GetMethodInfo().Name == "SendIngameError"
         && (string)call.GetArguments()[1]!
-          == "Нужен гаечный ключ во второй руке."
+          == "Во второй руке нужно держать: гаечный ключ."
     );
   }
 }

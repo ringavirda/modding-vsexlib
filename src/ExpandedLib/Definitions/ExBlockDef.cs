@@ -853,6 +853,15 @@ public sealed class ExBlockDef : IExDef {
       spec["perFit"] = perFit;
     if (takeOff != null)
       spec["takeOff"] = takeOff;
+    return DeclareHandAssembly(spec);
+  }
+
+  /// <summary>Declares this block as a laid part: placed only by hand assembly with the tool in the off hand, spending the part and one use of the tool and no fastener. A laid part is never taken off, turned by a wrench or broken loose by a neighbour's change; a pickaxe breaks it and it drops itself. Writes <c>attributes.handAssembly</c> as <c>{ tool, laid: true }</c> and the same behaviour and block entity as <see cref="HandAssembly"/>. Call it after <see cref="EntityClass(string)"/>.</summary>
+  /// <param name="tool">Item code of the tool held in the off hand, wildcards allowed.</param>
+  public ExBlockDef HandLaid(string tool) =>
+    DeclareHandAssembly(new JObject { ["tool"] = tool, ["laid"] = true });
+
+  private ExBlockDef DeclareHandAssembly(JObject spec) {
     Attribute(Assembling.HandAssemblySpec.AttributeKey, spec);
     NestedArray("behaviors")
       .Insert(0, new JObject { ["name"] = "HandAssembly" });

@@ -288,6 +288,7 @@ internal static class HandAssemblyServer {
     BEBehaviorAssembled? record = BEBehaviorAssembled.At(accessor, cell);
     if (
       HandAssemblySpec.Of(block) is not { } spec
+      || spec.Laid
       || (block is BlockNetworkNode && record is not { Fixed: true })
     )
       return Refusal(NotFixed);
@@ -747,6 +748,7 @@ internal static class HandAssemblyServer {
       accessor.GetBlock(pos) is not BlockNetworkNode node
       || HandAssemblySpec.Of(node) is not { } spec
       || BEBehaviorAssembled.At(accessor, pos) is not { Fixed: true } record
+      || spec.Laid
       || !HoldsTool(keySlot, spec.Fastener)
       || System.Array.IndexOf(node.GetConnectorFaces() ?? [], face) < 0
     )

@@ -490,13 +490,13 @@ public abstract class BlockNetworkNode
       .Distinct()
       .Count() == 1;
 
-  /// <summary>Recalculates this block's valid orientations when a neighbour changes, unless hand assembly fixed it, and breaks it when unsupported: no connected network neighbours and no solid surface to attach to.</summary>
+  /// <summary>Recalculates this block's valid orientations when a neighbour changes, unless hand assembly fixed it, and breaks it when unsupported: no connected network neighbours and no solid surface to attach to. A laid part does neither.</summary>
   public override void OnNeighbourBlockChange(
     IWorldAccessor world,
     BlockPos pos,
     BlockPos neighbour
   ) {
-    if (Orientation == null)
+    if (Orientation == null || HandAssemblySpec.IsLaid(this))
       return;
 
     RecalculateAndSyncOrientations(world, pos);
@@ -557,13 +557,13 @@ public abstract class BlockNetworkNode
   #endregion
 
   #region IWrenchOrientable
-  /// <summary>Cycles the block's orientation through <see cref="GetWrenchOrientations"/> and re-registers the node in the network graph. On a fixed piece it cycles nothing: a server click without sneak that is not a weep re-make takes off the cap of the end nearest the hit point, and tells the player a refusal.</summary>
+  /// <summary>Cycles the block's orientation through <see cref="GetWrenchOrientations"/> and re-registers the node in the network graph. On a laid part it does nothing. On a fixed piece it cycles nothing: a server click without sneak that is not a weep re-make takes off the cap of the end nearest the hit point, and tells the player a refusal.</summary>
   public virtual void Rotate(
     EntityAgent byEntity,
     BlockSelection blockSel,
     int dir
   ) {
-    if (Type == null || Orientation == null)
+    if (Type == null || Orientation == null || HandAssemblySpec.IsLaid(this))
       return;
 
     IWorldAccessor world = byEntity.World;
@@ -759,6 +759,9 @@ public abstract class BlockNetworkNode
     WorldInteraction[] baseHelp =
       base.GetPlacedBlockInteractionHelp(world, selection, forPlayer) ?? [];
 
+    if (HandAssemblySpec.IsLaid(this))
+      return baseHelp;
+
     IBlockAccessor accessor = world.BlockAccessor;
     if (
       BEBehaviorAssembled.At(accessor, selection.Position)
@@ -942,14 +945,22 @@ public abstract class BlockNetworkNode
       : base.GetSelectionBoxes(blockAccessor, pos);
   }
 
+  /// <summary>Answers no <see cref="IWrenchOrientable"/> for a laid part, so a wrench takes no wear on it, and, on 1.22, <see cref="ICustomSelectionBoxRender"/> only when the block has a <c>controls</c>
+  /// table, so a block without one is outlined as vanilla outlines it.</summary>
+  public override T GetInterface<T>(IWorldAccessor world, BlockPos pos) {
+    if (typeof(T) == typeof(IWrenchOrientable) && HandAssemblySpec.IsLaid(this))
+      return null!;
 #if GAME_GE_1_22
-  /// <summary>Answers <see cref="ICustomSelectionBoxRender"/> only when the block has a <c>controls</c>
-  /// table, so a block without one is outlined as vanilla outlines it. Available on 1.22 only.</summary>
-  public override T GetInterface<T>(IWorldAccessor world, BlockPos pos) =>
-    typeof(T) == typeof(ICustomSelectionBoxRender)
-    && BlockControls.Of(this).Count == 0
-      ? null!
-      : base.GetInterface<T>(world, pos);
+    if (
+      typeof(T) == typeof(ICustomSelectionBoxRender)
+      && BlockControls.Of(this).Count == 0
+    )
+      return null!;
+#endif
+    return base.GetInterface<T>(world, pos);
+  }
+
+#if GAME_GE_1_22
 
   /// <summary>Outlines the hit control whole through <see cref="ControlOutline"/>.</summary>
   public void RenderSelectionBoxes(

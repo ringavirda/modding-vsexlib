@@ -147,10 +147,10 @@ public static class SelectorCoverage {
     return [.. groups.EnumerateArray().Select(g => g.GetString() ?? "")];
   }
 
-  // goldens/<domain>/blocktypes/... - the golden JSON carries the bare code, not the domain.
+  // goldens/<domain>/blocktypes/... or assets/<domain>/blocktypes/... - the JSON carries the bare code, not the domain.
   private static string DomainOf(string repoRelativePath) {
     string[] parts = repoRelativePath.Split('/');
-    int i = Array.IndexOf(parts, "goldens");
+    int i = Array.FindIndex(parts, p => p is "goldens" or "assets");
     return i >= 0 && i + 1 < parts.Length ? parts[i + 1] : "";
   }
 

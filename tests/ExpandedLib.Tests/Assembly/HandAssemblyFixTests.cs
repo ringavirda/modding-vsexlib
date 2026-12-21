@@ -546,14 +546,17 @@ public class HandAssemblyFixTests {
   internal sealed class AsmPipe : BlockNetworkNode, IHandAssemblyPart {
     private readonly string? _refusing;
     private readonly string? _refusalCode;
+    private readonly string? _joins;
 
     public AsmPipe(
       string token,
       string[] tokens,
       string? refusing,
-      string? refusalCode
+      string? refusalCode,
+      string? joins = null
     ) {
       Type = "mixed";
+      _joins = joins;
       Orientation = token;
       _refusing = refusing;
       _refusalCode = refusalCode;
@@ -563,6 +566,11 @@ public class HandAssemblyFixTests {
     public override string NetworkType => "test";
 
     public bool Cracked { get; set; }
+
+    public override bool IsValidNonNetworkConnection(
+      Block neighborBlock,
+      BlockFacing face
+    ) => _joins != null && neighborBlock.Code?.ToString() == _joins;
 
     public override Dictionary<string, string[]> AllowedOrientations { get; }
 
@@ -638,7 +646,9 @@ public class HandAssemblyFixTests {
     public static Scene Standing(
       string[] tokens,
       string? refusing = null,
-      string? refusalCode = "refused"
+      string? refusalCode = "refused",
+      string spec = SpecJson,
+      string? joins = null
     ) {
       TestWorld world = Fresh();
       TestPlayer player = world.Player();
@@ -649,13 +659,13 @@ public class HandAssemblyFixTests {
       int id = 100;
       foreach (string token in tokens) {
         var pipe = TestBlocks.Configure(
-          new AsmPipe(token, tokens, refusing, refusalCode),
+          new AsmPipe(token, tokens, refusing, refusalCode, joins),
           $"test:pipe-{token}",
           id++,
           ("orientation", token)
         );
         pipe.EntityClass = Factory;
-        pipe.Attributes = new JsonObject(JToken.Parse(SpecJson));
+        pipe.Attributes = new JsonObject(JToken.Parse(spec));
         world.Register(pipe);
         variants[token] = pipe;
       }

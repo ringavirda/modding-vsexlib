@@ -92,7 +92,8 @@ internal sealed class AssembleStep : ScenarioStep {
     var pick = new AssemblyPick(
       Arms: (string?)o["arms"],
       Turn: (string?)o["turn"],
-      Steps: (int?)o["steps"] ?? 0
+      Steps: (int?)o["steps"] ?? 0,
+      Bare: (bool?)o["bare"] ?? false
     );
     string? failure = Fix(
       ctx,

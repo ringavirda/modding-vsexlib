@@ -54,7 +54,9 @@ internal static class HandAssemblyPlay {
     slot.Itemstack = new ItemStack(part);
     LiveOffHand.Put(
       offhand,
-      PackLedger.Tool(ctx, $"hand assembly of {part.Code}", spec.Tool)
+      pick.Bare
+        ? null
+        : PackLedger.Tool(ctx, $"hand assembly of {part.Code}", spec.Tool)
     );
     try {
       BlockPos aimed = Aimed(world, part, at, face);
@@ -339,14 +341,16 @@ internal static class HandAssemblyPlay {
     IPlayer player,
     HandAssemblySpec spec,
     int cost
-  ) =>
-    SupplyItem(
-      ctx,
-      world,
-      player,
-      spec.Fastener,
-      cost - ExCarried.Count(player, spec.Fastener)
-    );
+  ) {
+    if (cost > 0)
+      SupplyItem(
+        ctx,
+        world,
+        player,
+        spec.Fastener,
+        cost - ExCarried.Count(player, spec.Fastener)
+      );
+  }
 
   private static void SupplyCompanion(
     ScenarioContext ctx,

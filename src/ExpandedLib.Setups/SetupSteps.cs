@@ -195,6 +195,7 @@ internal static class SetupSteps {
       "fails",
       "arms",
       "turn",
+      "bare",
     ],
     ["takeoff"] = ["at", "hit"],
     ["cap"] = ["id", "at", "face", "fails"],

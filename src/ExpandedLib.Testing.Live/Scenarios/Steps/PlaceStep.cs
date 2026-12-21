@@ -13,7 +13,7 @@ namespace ExpandedLib.Testing.Live;
 /// <summary><c>place</c> by the world: the block accessor sets the block with a stack of it, so
 /// its entity is created and a megablock fills its footprint. A block that declares
 /// <c>handAssembly</c> is fixed by the scenario player instead, on the click <c>face</c> (up by
-/// default), taking the first candidate or the one <c>arms</c> and <c>turn</c> name.</summary>
+/// default), taking the first candidate or the one <c>arms</c> and <c>turn</c> name; a laid part with neither takes the variant the step's <c>code</c> names.</summary>
 internal sealed class PlaceStep : ScenarioStep {
   public override string Kind => "place";
 
@@ -73,7 +73,7 @@ internal sealed class PlaceStep : ScenarioStep {
     Block block = ctx.BlockOf(code);
     BlockPos local = ctx.Position(step, o["at"], "at");
     List<BlockPos> cells;
-    if (ctx.Player is { } player && HandAssemblySpec.Of(block) != null) {
+    if (ctx.Player is { } player && HandAssemblySpec.Of(block) is { } spec) {
       string? failure = AssembleStep.Fix(
         ctx,
         player,
@@ -81,7 +81,12 @@ internal sealed class PlaceStep : ScenarioStep {
         code,
         local,
         AssembleStep.Face((string?)o["face"]),
-        new AssemblyPick(Arms: (string?)o["arms"], Turn: (string?)o["turn"]),
+        AssemblyPick.OfPlace(
+          spec,
+          block,
+          (string?)o["arms"],
+          (string?)o["turn"]
+        ),
         out _
       );
       if (failure != null)

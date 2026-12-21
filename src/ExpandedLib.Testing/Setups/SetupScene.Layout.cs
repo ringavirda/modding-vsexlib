@@ -259,10 +259,19 @@ public sealed partial class SetupScene
         }
       }
     var laid = new List<BlockPos>();
-    foreach (BlockPos cell in path.Distinct())
+    Vec3d? stood = _stood;
+    _stood = null;
+    try
     {
-      LayCell(family, faces[cell], cell, step.Path, code);
-      laid.Add(cell);
+      foreach (BlockPos cell in path.Distinct())
+      {
+        LayCell(family, faces[cell], cell, step.Path, code);
+        laid.Add(cell);
+      }
+    }
+    finally
+    {
+      _stood = stood;
     }
     if (step.Id != null)
       _placed[step.Id] = new SetupPlacement(laid[0], laid);
