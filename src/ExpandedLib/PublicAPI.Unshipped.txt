@@ -885,6 +885,7 @@ ExpandedLib.Structures.LayoutAsset.StageOrder.init -> void
 ExpandedLib.Structures.LayoutAsset.Stages.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutStage!>!
 ExpandedLib.Structures.LayoutAsset.Stages.init -> void
 ExpandedLib.Structures.LayoutAsset.ToCellBoxes() -> System.Collections.Generic.IReadOnlyDictionary<(int X, int Y, int Z), ExpandedLib.Blocks.CellBoxes!>!
+ExpandedLib.Structures.LayoutAsset.ToControls() -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.BlockControl!>!
 ExpandedLib.Structures.LayoutAsset.ToTracks() -> System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Blocks.ControlTrack!>!
 ExpandedLib.Structures.LayoutAssetCell
 ExpandedLib.Structures.LayoutAssetCell.Collision.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.LayoutBox!>?
@@ -921,17 +922,21 @@ ExpandedLib.Structures.LayoutCellControl.Id.get -> string!
 ExpandedLib.Structures.LayoutCellControl.Id.init -> void
 ExpandedLib.Structures.LayoutCellControl.LayoutCellControl(string! Id, ExpandedLib.Structures.LayoutBox! Box) -> void
 ExpandedLib.Structures.LayoutContext
-ExpandedLib.Structures.LayoutContext.Elements.get -> System.Collections.Generic.IReadOnlySet<string!>!
-ExpandedLib.Structures.LayoutContext.Elements.init -> void
-ExpandedLib.Structures.LayoutContext.Footprint.get -> System.Collections.Generic.IReadOnlySet<(int X, int Y, int Z)>!
-ExpandedLib.Structures.LayoutContext.Footprint.init -> void
-ExpandedLib.Structures.LayoutContext.LayoutContext(System.Collections.Generic.IReadOnlySet<(int X, int Y, int Z)>! Footprint, System.Collections.Generic.IReadOnlyList<string!>! StageNames, System.Collections.Generic.IReadOnlySet<string!>! Elements) -> void
+ExpandedLib.Structures.LayoutContext.BehaviourCells.get -> System.Collections.Generic.IReadOnlySet<(int X, int Y, int Z)>!
+ExpandedLib.Structures.LayoutContext.BehaviourCells.init -> void
+ExpandedLib.Structures.LayoutContext.LayoutContext(System.Collections.Generic.IReadOnlySet<(int X, int Y, int Z)>! BehaviourCells, System.Collections.Generic.IReadOnlyList<string!>! StageNames) -> void
 ExpandedLib.Structures.LayoutContext.StageNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Structures.LayoutContext.StageNames.init -> void
 ExpandedLib.Structures.LayoutControl
 ExpandedLib.Structures.LayoutControl.Id.get -> string!
 ExpandedLib.Structures.LayoutControl.Id.init -> void
-ExpandedLib.Structures.LayoutControl.LayoutControl(string! Id, ExpandedLib.Blocks.ControlTrack? Track = null) -> void
+ExpandedLib.Structures.LayoutControl.AlsoIds.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExpandedLib.Structures.LayoutControl.AlsoIds.init -> void
+ExpandedLib.Structures.LayoutControl.Kind.get -> string!
+ExpandedLib.Structures.LayoutControl.Kind.init -> void
+ExpandedLib.Structures.LayoutControl.LayoutControl(string! Id, string! Kind = "", System.Collections.Generic.IReadOnlyList<string!>? AlsoIds = null, string? Stage = null, ExpandedLib.Blocks.ControlTrack? Track = null) -> void
+ExpandedLib.Structures.LayoutControl.Stage.get -> string?
+ExpandedLib.Structures.LayoutControl.Stage.init -> void
 ExpandedLib.Structures.LayoutControl.Track.get -> ExpandedLib.Blocks.ControlTrack?
 ExpandedLib.Structures.LayoutControl.Track.init -> void
 ExpandedLib.Structures.LayoutDoor
@@ -956,7 +961,6 @@ ExpandedLib.Structures.LayoutException.File.get -> string!
 ExpandedLib.Structures.LayoutException.LayoutException(string! file, string! field, string! problem) -> void
 ExpandedLib.Structures.LayoutLoader
 static ExpandedLib.Structures.LayoutLoader.Locate(string! reference) -> Vintagestory.API.Common.AssetLocation!
-static ExpandedLib.Structures.LayoutLoader.Of(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.ICoreAPI! api, ExpandedLib.Structures.LayoutContext! context) -> ExpandedLib.Structures.LayoutAsset?
 static ExpandedLib.Structures.LayoutLoader.Parse(string! json, string! file, ExpandedLib.Structures.LayoutContext! context) -> ExpandedLib.Structures.LayoutAsset!
 ExpandedLib.Structures.LayoutReach
 ExpandedLib.Structures.LayoutReach.Cell.get -> ExpandedLib.Structures.LayoutAssetCell!
@@ -967,7 +971,9 @@ ExpandedLib.Structures.LayoutReach.Offset.init -> void
 ExpandedLib.Structures.LayoutStage
 ExpandedLib.Structures.LayoutStage.Elements.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Structures.LayoutStage.Elements.init -> void
-ExpandedLib.Structures.LayoutStage.LayoutStage(string! Name, System.Collections.Generic.IReadOnlyList<string!>! Elements) -> void
+ExpandedLib.Structures.LayoutStage.LayoutStage(string! Name, System.Collections.Generic.IReadOnlyList<string!>! Elements, System.Collections.Generic.IReadOnlyList<string!>? Removes = null) -> void
+ExpandedLib.Structures.LayoutStage.Removes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExpandedLib.Structures.LayoutStage.Removes.init -> void
 ExpandedLib.Structures.LayoutStage.Name.get -> string!
 ExpandedLib.Structures.LayoutStage.Name.init -> void
 static ExpandedLib.Structures.StructureFootprint.WithBoxes(this System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.FillerCellSpec>! cells, System.Collections.Generic.IReadOnlyDictionary<(int X, int Y, int Z), ExpandedLib.Blocks.CellBoxes!>! table) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Structures.FillerCellSpec>!

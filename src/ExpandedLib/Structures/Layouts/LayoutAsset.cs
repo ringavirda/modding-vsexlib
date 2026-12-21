@@ -66,14 +66,29 @@ public sealed record LayoutAssetCell(
 
 /// <summary>A control the layout places, with its track when it moves with the machine's pose.</summary>
 /// <param name="Id">The control id, unique in the layout.</param>
+/// <param name="Kind">As <see cref="BlockControl.Kind"/>; empty when the file names none.</param>
+/// <param name="AlsoIds">As <see cref="BlockControl.AlsoIds"/>; null for none.</param>
+/// <param name="Stage">The name of the stage that builds the control's part, or null for the first.</param>
 /// <param name="Track">The box track in voxels of the north frame, or null for a control whose boxes are
 /// fixed in its cells.</param>
-public sealed record LayoutControl(string Id, ControlTrack? Track = null);
+public sealed record LayoutControl(
+  string Id,
+  string Kind = "",
+  IReadOnlyList<string>? AlsoIds = null,
+  string? Stage = null,
+  ControlTrack? Track = null
+);
 
 /// <summary>A construction stage of the layout and the shape elements it draws.</summary>
 /// <param name="Name">A stage name of the definition.</param>
-/// <param name="Elements">Element names of the shape.</param>
-public sealed record LayoutStage(string Name, IReadOnlyList<string> Elements);
+/// <param name="Elements">Paths of the shape's elements from its root (<c>Root/Base</c>), each drawn with
+/// everything below it.</param>
+/// <param name="Removes">Paths an earlier stage drew that this one draws no more; null for none.</param>
+public sealed record LayoutStage(
+  string Name,
+  IReadOnlyList<string> Elements,
+  IReadOnlyList<string>? Removes = null
+);
 
 /// <summary>
 /// A layout file, checked against its block by <see cref="LayoutLoader"/>: the cells a block occupies, each
@@ -82,7 +97,7 @@ public sealed record LayoutStage(string Name, IReadOnlyList<string> Elements);
 /// </summary>
 /// <param name="File">The file name the asset was read from.</param>
 /// <param name="StageOrder">The definition's stage names in stage order; a box's stage name is its index here.</param>
-/// <param name="Cells">The cells that carry boxes, north frame.</param>
+/// <param name="Cells">The cells the block occupies, north frame, the principal at (0, 0, 0).</param>
 /// <param name="Controls">The controls the cells and doors name.</param>
 /// <param name="Stages">The elements each stage draws, one entry per stage of the definition.</param>
 public sealed record LayoutAsset(
@@ -105,6 +120,19 @@ public sealed record LayoutAsset(
   /// <summary>The tracks of the controls that have one, by control id.</summary>
   public IReadOnlyDictionary<string, ControlTrack> ToTracks() =>
     Controls.Where(c => c.Track != null).ToDictionary(c => c.Id, c => c.Track!);
+
+  /// <summary>The controls as rows of the block's table, each stage name as its index in
+  /// <see cref="StageOrder"/>.</summary>
+  public IReadOnlyList<BlockControl> ToControls() =>
+    [
+      .. Controls.Select(c => new BlockControl(
+        c.Id,
+        c.Kind,
+        [.. c.AlsoIds ?? []],
+        c.Stage == null ? 0 : IndexOf(c.Stage),
+        c.Track
+      )),
+    ];
 
   private JObject Row(LayoutAssetCell cell) {
     var row = new JObject();

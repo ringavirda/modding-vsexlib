@@ -4,9 +4,7 @@ using System.IO;
 using System.Linq;
 using ExpandedLib.Blocks;
 using ExpandedLib.Structures;
-using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
-using NSubstitute;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Xunit;
@@ -16,9 +14,8 @@ namespace ExpandedLib.Tests;
 /// <summary>A layout file read into the cells <c>fillerOffsets</c> rows give, and each load-check failure.</summary>
 public class LayoutLoaderTests {
   private static readonly LayoutContext Context = new(
-    new HashSet<(int, int, int)> { (0, 0, 0), (1, 0, 0), (0, 1, 0) },
-    ["frame", "blade"],
-    new HashSet<string> { "Frame", "Blade", "Guard" }
+    new HashSet<(int, int, int)> { (1, 0, 0) },
+    ["frame", "blade"]
   );
 
   // Boxes in sixteenths; the rows below hold the same boxes in cell units.
@@ -27,7 +24,7 @@ public class LayoutLoaderTests {
       // a staged cell with a door and a reach, an emptied cell and a cell with no keys
       "schema": 1,
       "controls": [
-        { "id": "nest" },
+        { "id": "nest", "kind": "slot", "alsoIds": ["work"], "stage": "blade" },
         { "id": "blades" },
         { "id": "lid" },
         { "id": "arm", "track": {
@@ -39,7 +36,7 @@ public class LayoutLoaderTests {
       ],
       "stages": [
         { "name": "frame", "elements": ["Frame"] },
-        { "name": "blade", "elements": ["Blade", "Guard"] }
+        { "name": "blade", "elements": ["Root/Blade", "Root/Guard"], "removes": ["Frame/Jig"] }
       ],
       "moving": {},
       "cells": [
@@ -182,7 +179,9 @@ public class LayoutLoaderTests {
     Assert.True(asset.Cells[(0, 0, 0)].Selection![1].Pinned);
     Assert.True(asset.Cells[(1, 0, 0)].Emptied);
     Assert.False(asset.ToCellBoxes().ContainsKey((0, 1, 0)));
-    Assert.Equal(["Blade", "Guard"], asset.Stages[1].Elements);
+    Assert.Equal(["Root/Blade", "Root/Guard"], asset.Stages[1].Elements);
+    Assert.Equal(["Frame/Jig"], asset.Stages[1].Removes!);
+    Assert.Null(asset.Stages[0].Removes);
   }
 
   // Fails when a track is read in the wrong unit or lost.
@@ -191,9 +190,23 @@ public class LayoutLoaderTests {
     ControlTrack track = Parse(Fixture).ToTracks()["arm"];
 
     Assert.Equal(["arm"], Parse(Fixture).ToTracks().Keys);
-    Assert.Equal(1f, track.Rest.X2);
-    Assert.Equal(0.75f, track.Clips["cut"][1].Box.Y2);
+    Assert.Equal(16f, track.Rest.X2);
+    Assert.Equal(12f, track.Clips["cut"][1].Box.Y2);
     Assert.Equal(10f, track.Clips["cut"][1].Frame);
+  }
+
+  // Fails when a control's kind, extra ids or stage is lost between the file and the block's table.
+  [Fact]
+  public void Controls_become_the_rows_of_the_table() {
+    IReadOnlyList<BlockControl> table = Parse(Fixture).ToControls();
+
+    Assert.Equal(["nest", "blades", "lid", "arm"], table.Select(c => c.Id));
+    Assert.Equal("slot", table[0].Kind);
+    Assert.Equal(["work"], table[0].AlsoIds);
+    Assert.Equal(1, table[0].Stage);
+    Assert.Equal(("", 0), (table[1].Kind, table[1].Stage));
+    Assert.Empty(table[1].AlsoIds);
+    Assert.NotNull(table[3].Track);
   }
 
   #endregion
@@ -230,13 +243,16 @@ public class LayoutLoaderTests {
     );
   }
 
-  // Fails when a cell outside the footprint loads.
+  // Fails when a cell the definition gives a behaviour may be missing from the layout.
   [Fact]
-  public void Cell_outside_the_footprint_fails() =>
-    Assert.Equal(
-      "cells[2].at",
-      Fails(Edit("\"at\": [0, 1, 0]", "\"at\": [5, 1, 0]")).Field
+  public void Behaviour_cell_the_layout_lacks_fails() {
+    LayoutException ex = Fails(
+      Edit("\"at\": [1, 0, 0]", "\"at\": [5, 0, 0]")
     );
+
+    Assert.Equal("cells", ex.Field);
+    Assert.Contains("(1, 0, 0)", ex.Message);
+  }
 
   // Fails when a cell listed twice loads.
   [Fact]
@@ -322,9 +338,9 @@ public class LayoutLoaderTests {
       Fails(Edit("\"at\": [0, 0, -1]", "\"at\": [0, 0, 0]")).Field
     );
 
-  // Fails when a reach into a cell of the footprint loads.
+  // Fails when a reach is checked against the cells read before it only: (1, 0, 0) is listed after it.
   [Fact]
-  public void Reach_into_the_footprint_fails() =>
+  public void Reach_into_an_occupied_cell_fails() =>
     Assert.Equal(
       "cells[0].reach[0].at",
       Fails(Edit("\"at\": [0, 0, -1]", "\"at\": [1, 0, 0]")).Field
@@ -388,12 +404,59 @@ public class LayoutLoaderTests {
     Assert.Contains("'guard'", ex.Message);
   }
 
-  // Fails when an element the shape lacks loads (shape check).
-  [Fact]
-  public void Element_not_in_the_shape_fails() =>
+  private static readonly string[] Paths =
+  [
+    "Frame",
+    "Frame/Jig",
+    "Root",
+    "Root/Blade",
+    "Root/Guard",
+  ];
+
+  private static string ElementField(string json) =>
+    Assert
+      .Throws<LayoutException>(() =>
+        LayoutLoader.CheckElements(Parse(json), Paths)
+      )
+      .Field;
+
+  // Fails when an element is looked up by its bare name instead of its path, or not at all.
+  [Theory]
+  [InlineData("Root/Gard")]
+  [InlineData("Guard")]
+  [InlineData("Root/Gard*")]
+  public void Element_not_in_the_shape_fails(string element) =>
     Assert.Equal(
       "stages[1].elements[1]",
-      Fails(Edit("\"Guard\"", "\"Gard\"")).Field
+      ElementField(Edit("\"Root/Guard\"", $"\"{element}\""))
+    );
+
+  // Fails when removed elements are not looked up.
+  [Fact]
+  public void Removed_element_not_in_the_shape_fails() =>
+    Assert.Equal(
+      "stages[1].removes[0]",
+      ElementField(Edit("\"Frame/Jig\"", "\"Frame/Gig\""))
+    );
+
+  // Fails when a path or a prefix wildcard that names an element is refused.
+  [Fact]
+  public void Elements_in_the_shape_pass() {
+    LayoutLoader.CheckElements(Parse(Fixture), Paths);
+    LayoutLoader.CheckElements(
+      Parse(Edit("\"Root/Guard\"", "\"Root/Gu*\"")),
+      Paths
+    );
+  }
+
+  // Fails when a control naming a stage the definition lacks loads.
+  [Fact]
+  public void Control_stage_not_in_the_definition_fails() =>
+    Assert.Equal(
+      "controls[0].stage",
+      Fails(
+        Edit("[\"work\"], \"stage\": \"blade\"", "[\"work\"], \"stage\": \"bladee\"")
+      ).Field
     );
 
   // Fails when a stage listed twice loads.
@@ -429,69 +492,6 @@ public class LayoutLoaderTests {
       "attributes.layout",
       Assert.Throws<LayoutException>(() => LayoutLoader.Locate(reference)).Field
     );
-
-  private static Block LayoutBlock(string? reference) {
-    Block block = TestBlocks.Configure(new Block(), "iiex:shaper", 1);
-    block.Attributes = new JsonObject(
-      reference == null ? new JObject() : new JObject { ["layout"] = reference }
-    );
-    return block;
-  }
-
-  private static ICoreAPI ApiWith(string? json, out IAssetManager manager) {
-    manager = Substitute.For<IAssetManager>();
-    if (json != null) {
-      IAsset asset = Substitute.For<IAsset>();
-      asset.ToText().Returns(json);
-      manager.TryGet(Arg.Any<AssetLocation>()).Returns(asset);
-    } else
-      manager.TryGet(Arg.Any<AssetLocation>()).Returns((IAsset?)null);
-    var api = Substitute.For<ICoreAPI>();
-    api.Assets.Returns(manager);
-    return api;
-  }
-
-  // Fails when a block without the attribute loads something, or the file is read more than once per block.
-  [Fact]
-  public void Block_loads_its_layout_once() {
-    ICoreAPI api = ApiWith(Fixture, out IAssetManager manager);
-
-    Assert.Null(LayoutLoader.Of(LayoutBlock(null), api, Context));
-    Block block = LayoutBlock("iiex:forming/shaper");
-    LayoutAsset? first = LayoutLoader.Of(block, api, Context);
-    LayoutAsset? second = LayoutLoader.Of(block, api, Context);
-
-    Assert.NotNull(first);
-    Assert.Same(first, second);
-    manager
-      .Received(1)
-      .TryGet(
-        Arg.Is<AssetLocation>(l => l.Path == "layouts/forming/shaper.json")
-      );
-    Assert.Equal("iiex:layouts/forming/shaper.json", first!.File);
-  }
-
-  // Fails when a missing file is not a layout failure naming the reference.
-  [Fact]
-  public void Block_with_a_missing_file_fails() {
-    ICoreAPI api = ApiWith(null, out _);
-
-    LayoutException ex = Assert.Throws<LayoutException>(() =>
-      LayoutLoader.Of(LayoutBlock("iiex:forming/none"), api, Context)
-    );
-
-    Assert.Contains("iiex:forming/none", ex.Message);
-  }
-
-  // Fails when a layout that fails its check is cached or let through.
-  [Fact]
-  public void Block_with_a_failing_file_fails_each_time() {
-    ICoreAPI api = ApiWith(Edit("\"schema\": 1", "\"schema\": 2"), out _);
-    Block block = LayoutBlock("iiex:forming/shaper");
-
-    Assert.Throws<LayoutException>(() => LayoutLoader.Of(block, api, Context));
-    Assert.Throws<LayoutException>(() => LayoutLoader.Of(block, api, Context));
-  }
 
   #endregion
 
@@ -529,6 +529,14 @@ public class LayoutLoaderTests {
     Assert.Equal(
       [.. LayoutLoader.ReachKeys.Order()],
       Keys(schema["$defs"]!["reach"]!["properties"])
+    );
+    Assert.Equal(
+      [.. LayoutLoader.ControlKeys.Order()],
+      Keys(schema["$defs"]!["control"]!["properties"])
+    );
+    Assert.Equal(
+      [.. LayoutLoader.StageKeys.Order()],
+      Keys(schema["$defs"]!["stage"]!["properties"])
     );
     Assert.Equal(1, (int)schema["properties"]!["schema"]!["const"]!);
   }

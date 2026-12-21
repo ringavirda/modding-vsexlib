@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://exlib/schemas/layout.1.json",
   "title": "Expanded layout, schema 1",
-  "description": "The resolved layout of a block that does not fill its cell: cells, boxes by stage and state, controls with tracks, doors, reaches and the elements each construction stage draws. Boxes are in sixteenths of a cell (voxels), north frame, the principal cell at [0, 0, 0]. A box that crosses a cell face is cut into one box per cell.",
+  "description": "The resolved layout of a block that does not fill its cell: cells, boxes by stage and state, controls with tracks, doors, reaches and the elements each construction stage draws. Boxes are in sixteenths of a cell (voxels), north frame, the principal cell at [0, 0, 0]. A derived box of a filler cell or a reach is cut at the cell faces, one box per cell; a box of the principal cell and a pinned box may run past 0..16.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -32,6 +32,7 @@
       "maxProperties": 0
     },
     "cells": {
+      "description": "Every cell the block occupies; a cell with no box key is a full cube.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/cell"
@@ -235,6 +236,24 @@
           "type": "string",
           "minLength": 1
         },
+        "kind": {
+          "description": "What the control is: door, instrument, valve; part is a fixed piece outlined on its own and hit as the body.",
+          "type": "string",
+          "minLength": 1
+        },
+        "alsoIds": {
+          "description": "Ids a click on the control may also act as, in the order they are tried.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "stage": {
+          "description": "The stage that builds the control's part; the control is hidden before it.",
+          "type": "string",
+          "minLength": 1
+        },
         "track": {
           "description": "Boxes in voxels of the north frame from the principal cell's min corner.",
           "type": "object",
@@ -286,6 +305,15 @@
           "minLength": 1
         },
         "elements": {
+          "description": "Paths of the shape's elements from its root, each drawn with everything below it.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "removes": {
+          "description": "Paths an earlier stage drew that this stage draws no more.",
           "type": "array",
           "items": {
             "type": "string",
