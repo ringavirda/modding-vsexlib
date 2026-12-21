@@ -246,9 +246,7 @@ public class LayoutLoaderTests {
   // Fails when a cell the definition gives a behaviour may be missing from the layout.
   [Fact]
   public void Behaviour_cell_the_layout_lacks_fails() {
-    LayoutException ex = Fails(
-      Edit("\"at\": [1, 0, 0]", "\"at\": [5, 0, 0]")
-    );
+    LayoutException ex = Fails(Edit("\"at\": [1, 0, 0]", "\"at\": [5, 0, 0]"));
 
     Assert.Equal("cells", ex.Field);
     Assert.Contains("(1, 0, 0)", ex.Message);
@@ -455,7 +453,10 @@ public class LayoutLoaderTests {
     Assert.Equal(
       "controls[0].stage",
       Fails(
-        Edit("[\"work\"], \"stage\": \"blade\"", "[\"work\"], \"stage\": \"bladee\"")
+        Edit(
+          "[\"work\"], \"stage\": \"blade\"",
+          "[\"work\"], \"stage\": \"bladee\""
+        )
       ).Field
     );
 

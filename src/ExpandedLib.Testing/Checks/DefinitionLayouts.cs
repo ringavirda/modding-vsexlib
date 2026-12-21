@@ -28,7 +28,12 @@ public static class DefinitionLayouts {
     var stages = Construction(json)?["stages"] as JArray;
     var named = (JArray?)stages?.DeepClone();
     if (json["attributesByType"] is JObject byType)
-      foreach (JObject own in byType.Properties().Select(p => p.Value).OfType<JObject>()) {
+      foreach (
+        JObject own in byType
+          .Properties()
+          .Select(p => p.Value)
+          .OfType<JObject>()
+      ) {
         var whole = (JObject?)shared?.DeepClone() ?? new JObject();
         // The game's own merge of a type into the shared attributes.
         whole.Merge(own);

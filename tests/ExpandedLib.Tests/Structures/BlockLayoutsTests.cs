@@ -20,11 +20,13 @@ namespace ExpandedLib.Tests;
 /// <summary>A block's cells, boxes, controls and stage elements read from its layout, from its attributes
 /// without one, and each refusal of a definition that holds what the layout does.</summary>
 [Collection("WorldState")]
-public class BlockLayoutsTests {
+public class BlockLayoutsTests
+{
   private static readonly ConcurrentDictionary<string, string> Files = new();
   private static int _next;
 
-  static BlockLayoutsTests() {
+  static BlockLayoutsTests()
+  {
     System.Func<AssetLocation, string?>? repository = LayoutTexts.Fallback;
     LayoutTexts.Fallback = at =>
       Files.TryGetValue(at.ToString(), out string? text)
@@ -58,9 +60,11 @@ public class BlockLayoutsTests {
     }
     """;
 
-  private const string Stages = """[{ "name": "frame" }, { "name": "blade" }]""";
+  private const string Stages =
+    """[{ "name": "frame" }, { "name": "blade" }]""";
 
-  private static string Named(string json) {
+  private static string Named(string json)
+  {
     string name = "f" + System.Threading.Interlocked.Increment(ref _next);
     Files[$"layouttest:layouts/{name}.json"] = json;
     return "layouttest:" + name;
@@ -69,14 +73,16 @@ public class BlockLayoutsTests {
   private static BlockFilledMegastructure Stand(
     JObject attributes,
     string? stages
-  ) {
+  )
+  {
     var block = new BlockFilledMegastructure();
     TestBlocks.Configure(block, "layouttest:bench", 1);
     block.Attributes = new JsonObject(attributes);
     if (stages != null)
       block.BlockEntityBehaviors =
       [
-        new BlockEntityBehaviorType {
+        new BlockEntityBehaviorType
+        {
           Name = nameof(ExRightClickConstructable),
           properties = new JsonObject(
             new JObject { ["stages"] = JArray.Parse(stages) }
@@ -92,7 +98,8 @@ public class BlockLayoutsTests {
     string? stages = Stages
   ) =>
     Stand(
-      new JObject {
+      new JObject
+      {
         ["layout"] = Named(json),
         ["fillerOffsets"] = JArray.Parse(rows),
       },
@@ -103,7 +110,8 @@ public class BlockLayoutsTests {
 
   // Fails when the accessor ignores the layout: the block then has its behaviour rows only and no boxes.
   [Fact]
-  public void Layout_gives_every_cell_box_and_control() {
+  public void Layout_gives_every_cell_box_and_control()
+  {
     BlockFilledMegastructure block = Bench(
       rows: """[{ "x": 2, "y": 0, "z": 0, "portFace": "e", "portNetwork": "steam" }]"""
     );
@@ -122,7 +130,8 @@ public class BlockLayoutsTests {
 
   // Fails when a control's stage is dropped: the nest would then stand from stage 0.
   [Fact]
-  public void Layout_control_keeps_its_stage_and_ids() {
+  public void Layout_control_keeps_its_stage_and_ids()
+  {
     BlockControl nest = BlockControls.Find(Bench(), "nest")!;
 
     Assert.Equal(1, nest.Stage);
@@ -132,7 +141,8 @@ public class BlockLayoutsTests {
 
   // Fails when the loader divides a track by 16, as it does a cell's boxes: ControlBoxes divides it.
   [Fact]
-  public void Tracked_control_of_a_layout_moves_with_the_pose() {
+  public void Tracked_control_of_a_layout_moves_with_the_pose()
+  {
     using var world = new TestWorld();
     Block block = Bench();
     var entity = new TrackScene.PoseEntity();
@@ -152,7 +162,8 @@ public class BlockLayoutsTests {
 
   // Fails when a stage's elements are not taken by its name, or its removes are lost.
   [Fact]
-  public void Stages_draw_the_elements_of_their_name() {
+  public void Stages_draw_the_elements_of_their_name()
+  {
     ExConstructionStage[] stages =
     [
       new() { Name = "blade" },
@@ -168,7 +179,8 @@ public class BlockLayoutsTests {
   // Fails when the merge loses or swaps a cell, a box, an attach face or a behaviour: the cold blast hearth's
   // 94 rows, split into a layout and the definition's half, must read back as they were.
   [Fact]
-  public void Hearth_rows_split_and_merged_read_back() {
+  public void Hearth_rows_split_and_merged_read_back()
+  {
     var rows = JArray.Parse(
       File.ReadAllText(
         Path.Combine(
@@ -184,8 +196,10 @@ public class BlockLayoutsTests {
       ))
     );
     string[] stages = [.. Enumerable.Range(0, 13).Select(i => $"s{i}")];
-    JObject Box(JToken b) {
-      var box = new JObject {
+    JObject Box(JToken b)
+    {
+      var box = new JObject
+      {
         ["box"] = new JArray(
           new[] { "x1", "y1", "z1", "x2", "y2", "z2" }.Select(k =>
             (float)b[k]! * 16f
@@ -198,8 +212,10 @@ public class BlockLayoutsTests {
       return box;
     }
     var cells = new JArray(
-      rows.Select(r => {
-        var cell = new JObject {
+      rows.Select(r =>
+      {
+        var cell = new JObject
+        {
           ["at"] = new JArray(r["x"]!, r["y"]!, r["z"]!),
         };
         if (r["collisionBox"] is { } one)
@@ -210,7 +226,8 @@ public class BlockLayoutsTests {
           cell["selection"] = new JArray(selection.Select(Box));
         if (r["controls"] is JArray controls)
           cell["controls"] = new JArray(
-            controls.Select(c => new JObject {
+            controls.Select(c => new JObject
+            {
               ["id"] = c["id"]!,
               ["box"] = Box(c["box"]!),
             })
@@ -218,13 +235,15 @@ public class BlockLayoutsTests {
         return cell;
       })
     );
-    var layout = new JObject {
+    var layout = new JObject
+    {
       ["schema"] = 1,
       ["controls"] = JArray.Parse(
         """[{ "id": "irontap" }, { "id": "slagnotch" }]"""
       ),
       ["stages"] = new JArray(
-        stages.Select(s => new JObject {
+        stages.Select(s => new JObject
+        {
           ["name"] = s,
           ["elements"] = new JArray(),
         })
@@ -241,7 +260,8 @@ public class BlockLayoutsTests {
     Assert.Null(BlockLayouts.FailureOf(block));
     JToken[] merged = [.. BlockLayouts.FillerOffsets(block)!.Token];
     Assert.Equal(94, merged.Length);
-    for (int i = 0; i < merged.Length; i++) {
+    for (int i = 0; i < merged.Length; i++)
+    {
       // CellBoxes.Read appends a control box that no selection box names.
       var expected = (JObject)rows[i].DeepClone();
       expected.Remove("collisionBox");
@@ -259,7 +279,8 @@ public class BlockLayoutsTests {
 
   // Fails when a block with no layout stops reading its live attributes.
   [Fact]
-  public void Block_without_a_layout_reads_its_attributes() {
+  public void Block_without_a_layout_reads_its_attributes()
+  {
     JObject attributes = JObject.Parse(
       """
       { "fillerOffsets": [{ "x": 1, "y": 0, "z": 0 }],
@@ -274,7 +295,10 @@ public class BlockLayoutsTests {
     Assert.Same(attributes["fillerOffsets"], block.FillerOffsets!.Token);
     Assert.Empty(ControlBoxes.PrincipalRow(block)!.Collision!);
     Assert.Equal(2, BlockControls.Of(block).Single().Stage);
-    Assert.Equal(["Root"], BlockLayouts.FillStages(block, stages)![0].AddElements!);
+    Assert.Equal(
+      ["Root"],
+      BlockLayouts.FillStages(block, stages)![0].AddElements!
+    );
   }
 
   #endregion
@@ -288,7 +312,8 @@ public class BlockLayoutsTests {
   [Theory]
   [InlineData("principalCell", "{ \"collisionBoxes\": [] }")]
   [InlineData("controls", "[]")]
-  public void Old_table_beside_a_layout_fails(string key, string value) {
+  public void Old_table_beside_a_layout_fails(string key, string value)
+  {
     Block block = Bench();
     block.Attributes.Token[key] = JToken.Parse(value);
 
@@ -334,13 +359,14 @@ public class BlockLayoutsTests {
 
   // Fails when a missing file is not a failure that names the reference.
   [Fact]
-  public void Missing_file_fails() {
-    Block block = Stand(
-      new JObject { ["layout"] = "layouttest:none" },
-      null
-    );
+  public void Missing_file_fails()
+  {
+    Block block = Stand(new JObject { ["layout"] = "layouttest:none" }, null);
 
-    Assert.Contains("'layouttest:none'", BlockLayouts.FailureOf(block)!.Message);
+    Assert.Contains(
+      "'layouttest:none'",
+      BlockLayouts.FailureOf(block)!.Message
+    );
   }
 
   #endregion
@@ -355,27 +381,33 @@ public class BlockLayoutsTests {
     "Root/Blade",
   ];
 
-  private static string? ShapeField(string[] paths, string[]? unbuilt) {
+  private static string? ShapeField(string[] paths, string[]? unbuilt)
+  {
     Block block = Bench();
-    block.Shape = new CompositeShape {
+    block.Shape = new CompositeShape
+    {
       Base = new AssetLocation("layouttest:block/bench"),
       SelectiveElements = unbuilt,
     };
-    try {
+    try
+    {
       BlockLayouts.CheckShape(
         block,
         BlockLayouts.Of(block)!,
         at => at.Path == "shapes/block/bench.json" ? paths : null
       );
       return null;
-    } catch (LayoutException failure) {
+    }
+    catch (LayoutException failure)
+    {
       return failure.Field;
     }
   }
 
   // Fails when the elements are not checked, or the unbuilt shape is not compared with the first stage.
   [Fact]
-  public void Shape_must_hold_the_elements_and_draw_the_first_stage() {
+  public void Shape_must_hold_the_elements_and_draw_the_first_stage()
+  {
     Assert.Null(ShapeField(Paths, null));
     Assert.Null(ShapeField(Paths, ["Root/Jig/*", "Root/Frame/*"]));
     Assert.Equal("stages[1].elements[0]", ShapeField(Paths[..3], null));
@@ -389,7 +421,8 @@ public class BlockLayoutsTests {
   // Fails when a second registration replaces the instance the asset manager compares by reference, or the
   // category misses a side.
   [Fact]
-  public void Category_is_registered_once_for_both_sides() {
+  public void Category_is_registered_once_for_both_sides()
+  {
     AssetCategory first = LayoutTexts.Category();
 
     Assert.Same(first, LayoutTexts.Category());
@@ -399,7 +432,8 @@ public class BlockLayoutsTests {
 
   // Fails when the files are not read, a failure is logged per variant, or a new world keeps the old files.
   [Fact]
-  public void World_reads_the_files_and_logs_a_failure_once() {
+  public void World_reads_the_files_and_logs_a_failure_once()
+  {
     IAsset asset = Substitute.For<IAsset>();
     asset.Location.Returns(new AssetLocation("layoutworld:layouts/one.json"));
     asset.ToText().Returns(Fixture.Replace("\"schema\": 1", "\"schema\": 2"));
@@ -411,18 +445,15 @@ public class BlockLayoutsTests {
     var attributes = new JObject { ["layout"] = "layoutworld:one" };
 
     LayoutTexts.Load(api);
-    try {
+    try
+    {
       for (int i = 0; i < 2; i++)
-        Assert.Equal(
-          "schema",
-          FieldOf(Stand(attributes, Stages))
-        );
-      string line = Assert.Single(
-        log.Errors,
-        e => e.Contains("layoutworld")
-      );
+        Assert.Equal("schema", FieldOf(Stand(attributes, Stages)));
+      string line = Assert.Single(log.Errors, e => e.Contains("layoutworld"));
       Assert.Contains("schema", line);
-    } finally {
+    }
+    finally
+    {
       LayoutTexts.ResetForWorld();
     }
     Assert.Null(LayoutTexts.Read(new("layoutworld:layouts/one.json")));
@@ -434,9 +465,11 @@ public class BlockLayoutsTests {
 
   // Fails when a definition loses its reference or stage names, or the resolved one lacks what the file gives.
   [Fact]
-  public void Definition_resolves_with_its_layout() {
+  public void Definition_resolves_with_its_layout()
+  {
     string reference = Named(Fixture);
-    ExBlockDef def = ExBlockDef.Create("layouttest", "bench")
+    ExBlockDef def = ExBlockDef
+      .Create("layouttest", "bench")
       .Layout(reference)
       .Construction(c =>
         c.Stage("frame", _ => { }).Stage("blade", s => s.OpensPorts())
@@ -466,12 +499,12 @@ public class BlockLayoutsTests {
 
   // Fails when the layout of one type is not read under that type.
   [Fact]
-  public void Definition_resolves_a_layout_by_type() {
+  public void Definition_resolves_a_layout_by_type()
+  {
     string one = """{ "schema": 1, "cells": [{ "at": [0, 1, 0] }] }""";
-    ExBlockDef def = ExBlockDef.Create("layouttest", "flask").LayoutByType(
-      "*-large",
-      Named(one)
-    );
+    ExBlockDef def = ExBlockDef
+      .Create("layouttest", "flask")
+      .LayoutByType("*-large", Named(one));
 
     JToken own = DefinitionLayouts.Resolved(def)["attributesByType"]![
       "*-large"
@@ -482,7 +515,8 @@ public class BlockLayoutsTests {
 
   // Fails when a reference the loader would refuse is written.
   [Fact]
-  public void Definition_refuses_a_bad_reference() {
+  public void Definition_refuses_a_bad_reference()
+  {
     var def = ExBlockDef.Create("layouttest", "bench");
 
     Assert.Throws<LayoutException>(() => def.Layout("bench"));

@@ -126,8 +126,7 @@ public static class BlockLayouts {
   private static JArray? StagesOf(Block block) =>
     block
       .BlockEntityBehaviors?.FirstOrDefault(b => b.Name == Construction)
-      ?.properties?["stages"]
-      .Token as JArray;
+      ?.properties?["stages"].Token as JArray;
 
   #endregion
 

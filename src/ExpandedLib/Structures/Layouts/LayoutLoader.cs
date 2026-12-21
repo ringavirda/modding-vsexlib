@@ -279,9 +279,7 @@ public static class LayoutLoader {
         if (offset == (0, 0, 0))
           throw Fail(r, "at", "reaches the cell itself");
         if (
-          occupied.Contains(
-            (at.X + offset.X, at.Y + offset.Y, at.Z + offset.Z)
-          )
+          occupied.Contains((at.X + offset.X, at.Y + offset.Y, at.Z + offset.Z))
         )
           throw Fail(
             r,
