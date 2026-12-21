@@ -1216,6 +1216,30 @@ public sealed class ExBlockDef : IExDef {
     return this;
   }
 
+  /// <summary>Sets <c>attributes.layout</c>: the block's cells, boxes, controls and stage elements stand in
+  /// the layout file it names (<see cref="BlockLayouts"/>).</summary>
+  /// <remarks>Beside it the definition sets no <see cref="PrincipalCell"/>, <see cref="Controls"/> or stage
+  /// element, names every construction stage (<see cref="ConstructionStages.Stage(string, Action{ConstructionStage})"/>), and
+  /// gives <see cref="FillerOffsets"/> only the cells that attach, host a behaviour or carry a port, with no
+  /// box. Anything else fails the block's layout at load.</remarks>
+  /// <param name="reference"><c>domain:group/name</c> for the asset
+  /// <c>domain:layouts/group/name.json</c>.</param>
+  /// <exception cref="LayoutException">The reference is of another form.</exception>
+  public ExBlockDef Layout(string reference) {
+    LayoutLoader.Locate(reference);
+    Nested("attributes")["layout"] = reference;
+    return this;
+  }
+
+  /// <summary>Per-type layout: sets <c>attributesByType.{typeWildcard}.layout</c>, as
+  /// <see cref="Layout"/>. Accumulates; call once per type wildcard.</summary>
+  /// <exception cref="LayoutException">The reference is of another form.</exception>
+  public ExBlockDef LayoutByType(string typeWildcard, string reference) {
+    LayoutLoader.Locate(reference);
+    ByType(typeWildcard)["layout"] = reference;
+    return this;
+  }
+
   /// <summary>Sets <c>attributes.principalCell</c>, the boxes of the principal's own cell: the keys of a
   /// <c>fillerOffsets</c> row without offset, behaviours or ports. A def with a principal cell has no
   /// top-level <c>collisionboxes</c> or <c>selectionboxes</c>.</summary>
@@ -1255,7 +1279,7 @@ public sealed class ExBlockDef : IExDef {
     return row;
   }
 
-  private static JArray ControlRows(IEnumerable<BlockControl> controls) =>
+  internal static JArray ControlRows(IEnumerable<BlockControl> controls) =>
     new(
       controls.Select(c => {
         var row = new JObject {

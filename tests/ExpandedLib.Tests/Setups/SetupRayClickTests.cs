@@ -65,9 +65,12 @@ public class SetupRayClickTests
 
   private static readonly BlockPos At = new(0, 1, 0);
 
-  private static (Fixture Block, ItemStack Stack, TestWorld World, TestPlayer Player) StandWithBrick(
-    bool blockTakes
-  )
+  private static (
+    Fixture Block,
+    ItemStack Stack,
+    TestWorld World,
+    TestPlayer Player
+  ) StandWithBrick(bool blockTakes)
   {
     var world = new TestWorld();
     var block = TestBlocks.Configure(new Fixture(), "test:fixture", 1);
@@ -217,7 +220,12 @@ public class SetupRayClickTests
     var (_, stack, world, player) = StandWithBrick(blockTakes: false);
     player.Entity.Controls.ShiftKey = true;
 
-    bool placed = ClientClick.PlacesLast(world.World, player.Player, Top(), out _);
+    bool placed = ClientClick.PlacesLast(
+      world.World,
+      player.Player,
+      Top(),
+      out _
+    );
 
     Assert.False(placed);
     Assert.Equal(2, stack.StackSize);

@@ -16,7 +16,7 @@ public static class JsonMultiblockLayout {
   // The value TryAdd needs but this table never reads back.
   private static readonly object _marker = new();
 
-  /// <summary>Resolves <paramref name="block"/>'s <c>multiblockLayout</c> attribute, if any, into <c>multiblockStructure</c> and a derived footprint. Idempotent per block instance.</summary>
+  /// <summary>Resolves <paramref name="block"/>'s <c>multiblockLayout</c> attribute, if any, into <c>multiblockStructure</c> and, for a block with neither <c>fillerOffsets</c> nor a <c>layout</c>, a derived footprint. Idempotent per block instance.</summary>
   public static void Resolve(Block block, ILogger logger) {
     if (!_resolved.TryAdd(block, _marker))
       return;
@@ -32,7 +32,10 @@ public static class JsonMultiblockLayout {
       JObject structure = Build(layout);
       attrs["multiblockStructure"] = structure;
 
-      if (attrs["fillerOffsets"] == null)
+      if (
+        attrs["fillerOffsets"] == null
+        && BlockLayouts.ReferenceOf(attrs) == null
+      )
         attrs["fillerOffsets"] = ExBlockDef.SerializeFillerCells(
           DerivedFillerCells(structure)
         );

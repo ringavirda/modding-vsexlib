@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using ExpandedLib.Blocks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -12,12 +11,9 @@ namespace ExpandedLib.Structures;
 
 /// <summary>
 /// Reads a layout file and checks it against its block. The file shape is <c>build/schemas/layout.1.json</c>;
-/// every box of the file is in sixteenths of its cell.
+/// every box of the file is in sixteenths of its cell, a track's in voxels, the same unit.
 /// </summary>
 public static class LayoutLoader {
-  private static readonly ConditionalWeakTable<Block, LayoutAsset> Loaded =
-    new();
-
   internal static readonly string[] RootKeys =
   [
     "schema",
@@ -26,6 +22,15 @@ public static class LayoutLoader {
     "moving",
     "cells",
   ];
+  internal static readonly string[] ControlKeys =
+  [
+    "id",
+    "kind",
+    "alsoIds",
+    "stage",
+    "track",
+  ];
+  internal static readonly string[] StageKeys = ["name", "elements", "removes"];
   internal static readonly string[] CellKeys =
   [
     "at",
@@ -49,37 +54,6 @@ public static class LayoutLoader {
     "controls",
   ];
 
-  /// <summary>The layout the block's <c>attributes.layout</c> names, read once per block and checked against
-  /// <paramref name="context"/>.</summary>
-  /// <param name="block">The block whose attributes are read.</param>
-  /// <param name="api">The api that serves the asset.</param>
-  /// <param name="context">What the layout is checked against.</param>
-  /// <returns>Null when the block has no <c>layout</c> attribute.</returns>
-  /// <exception cref="LayoutException">The attribute is not <c>domain:path</c>, the file is missing, or it fails
-  /// <see cref="Parse"/>. Nothing is cached then.</exception>
-  public static LayoutAsset? Of(
-    Block block,
-    ICoreAPI api,
-    LayoutContext context
-  ) {
-    if (Loaded.TryGetValue(block, out LayoutAsset? done))
-      return done;
-    string? reference = block.Attributes?["layout"].AsString();
-    if (reference == null)
-      return null;
-    AssetLocation location = Locate(reference);
-    IAsset asset =
-      api.Assets.TryGet(location)
-      ?? throw new LayoutException(
-        location.ToString(),
-        "",
-        $"no such file (named by attributes.layout '{reference}' of {block.Code})"
-      );
-    LayoutAsset layout = Parse(asset.ToText(), location.ToString(), context);
-    Loaded.AddOrUpdate(block, layout);
-    return layout;
-  }
-
   /// <summary>The asset location of a layout reference: <c>domain:group/name</c> is
   /// <c>domain:layouts/group/name.json</c>.</summary>
   /// <exception cref="LayoutException">The reference has no domain, an empty path, or a path with an empty
@@ -101,8 +75,9 @@ public static class LayoutLoader {
   }
 
   /// <summary>Parses a layout file and checks it against <paramref name="context"/>: the shape of every
-  /// field, cells inside the footprint, reaches into free cells, control ids declared, stage names equal to
-  /// the definition's, elements in the shape.</summary>
+  /// field, every behaviour cell occupied, reaches into free cells, control ids declared, stage names equal to
+  /// the definition's.</summary>
+  /// <remarks>The elements are not checked: the shape is not known here.</remarks>
   /// <param name="json">The file text; comments are allowed.</param>
   /// <param name="file">The name the failures carry.</param>
   /// <param name="context">What the layout is checked against.</param>
@@ -128,8 +103,50 @@ public static class LayoutLoader {
     return check.Root(root);
   }
 
+  /// <summary>Checks that every element path of <paramref name="layout"/>'s stages names an element of the
+  /// shape.</summary>
+  /// <param name="layout">A parsed layout.</param>
+  /// <param name="paths">The path of every element of the shape from its root, such as
+  /// <c>Root/Base</c>.</param>
+  /// <exception cref="LayoutException">The first path that names none, with its file and field.</exception>
+  internal static void CheckElements(
+    LayoutAsset layout,
+    IReadOnlyCollection<string> paths
+  ) {
+    for (int s = 0; s < layout.Stages.Count; s++) {
+      Named(layout.Stages[s].Elements, $"stages[{s}].elements");
+      Named(layout.Stages[s].Removes ?? [], $"stages[{s}].removes");
+    }
+
+    void Named(IReadOnlyList<string> elements, string field) {
+      for (int i = 0; i < elements.Count; i++)
+        if (!paths.Any(path => Matches(elements[i], path)))
+          throw new LayoutException(
+            layout.File,
+            $"{field}[{i}]",
+            $"element '{elements[i]}' is not in the shape"
+          );
+    }
+  }
+
+  // A segment that ends in * matches by prefix, as the game's selective elements do.
+  private static bool Matches(string element, string path) {
+    if (!element.Contains('*'))
+      return element == path;
+    string[] want = element.Split('/');
+    string[] have = path.Split('/');
+    return want.Length == have.Length
+      && want.Zip(have)
+        .All(pair =>
+          pair.First.EndsWith('*')
+            ? pair.Second.StartsWith(pair.First[..^1], StringComparison.Ordinal)
+            : pair.First == pair.Second
+        );
+  }
+
   private sealed class Check(string file, LayoutContext context) {
     private readonly HashSet<string> controlIds = [];
+    private readonly HashSet<(int X, int Y, int Z)> occupied = [];
 
     private LayoutException Fail(JToken at, string problem) =>
       new(file, at.Path, problem);
@@ -154,11 +171,23 @@ public static class LayoutLoader {
 
       if (root["cells"] is not JArray cellRows)
         throw Fail(root, "cells", "must be an array");
-      var cells = new Dictionary<(int X, int Y, int Z), LayoutAssetCell>();
       foreach (JToken row in cellRows) {
-        var at = Cell(row, out LayoutAssetCell cell);
-        if (!cells.TryAdd(at, cell))
+        var at = Triple(Object(row), "at");
+        if (!occupied.Add(at))
           throw Fail(row, "at", $"cell {at} is listed twice");
+      }
+      foreach (var at in context.BehaviourCells)
+        if (!occupied.Contains(at))
+          throw Fail(
+            root,
+            "cells",
+            $"has no cell {at}, which the definition's fillerOffsets give a behaviour"
+          );
+      var cells = new Dictionary<(int X, int Y, int Z), LayoutAssetCell>();
+      foreach (JObject row in cellRows.Cast<JObject>()) {
+        Known(row, CellKeys, "a cell");
+        var at = Triple(row, "at");
+        cells.Add(at, Body(row, at));
       }
       return new LayoutAsset(
         file,
@@ -173,17 +202,6 @@ public static class LayoutLoader {
       foreach (JProperty property in node.Properties())
         if (!keys.Contains(property.Name))
           throw Fail(property, $"'{property.Name}' is not a key of {what}");
-    }
-
-    private (int X, int Y, int Z) Cell(JToken row, out LayoutAssetCell cell) {
-      if (row is not JObject obj)
-        throw Fail(row, "must be an object");
-      Known(obj, CellKeys, "a cell");
-      (int X, int Y, int Z) at = Triple(obj, "at");
-      if (!context.Footprint.Contains(at))
-        throw Fail(obj, "at", $"cell {at} is not in the footprint");
-      cell = Body(obj, at);
-      return at;
     }
 
     private LayoutAssetCell Body(JObject obj, (int X, int Y, int Z) at) {
@@ -261,14 +279,12 @@ public static class LayoutLoader {
         if (offset == (0, 0, 0))
           throw Fail(r, "at", "reaches the cell itself");
         if (
-          context.Footprint.Contains(
-            (at.X + offset.X, at.Y + offset.Y, at.Z + offset.Z)
-          )
+          occupied.Contains((at.X + offset.X, at.Y + offset.Y, at.Z + offset.Z))
         )
           throw Fail(
             r,
             "at",
-            $"reaches {offset} from {at}, a cell of the footprint"
+            $"reaches {offset} from {at}, a cell the layout occupies"
           );
         reaches.Add(
           new LayoutReach(new Vec3i(offset.X, offset.Y, offset.Z), Body(r, at))
@@ -334,7 +350,11 @@ public static class LayoutLoader {
       return [.. rows.Select(Sixteenths)];
     }
 
-    private Cuboidf Sixteenths(JToken node) {
+    private Cuboidf Sixteenths(JToken node) => Six(node, 1f / 16f);
+
+    private Cuboidf Voxels(JToken node) => Six(node, 1f);
+
+    private Cuboidf Six(JToken node, float scale) {
       if (
         node is not JArray { Count: 6 } six
         || six.Any(v =>
@@ -342,7 +362,7 @@ public static class LayoutLoader {
         )
       )
         throw Fail(node, "must be six numbers");
-      float[] v = [.. six.Select(n => (float)n / 16f)];
+      float[] v = [.. six.Select(n => (float)n * scale)];
       if (v[0] >= v[3] || v[1] >= v[4] || v[2] >= v[5])
         throw Fail(node, "has a corner that is not below its opposite");
       return new Cuboidf(v[0], v[1], v[2], v[3], v[4], v[5]);
@@ -371,6 +391,20 @@ public static class LayoutLoader {
         ? s
         : throw Fail(owner, key, "must be a non-empty string");
 
+    private IReadOnlyList<string> Texts(JObject owner, string key) {
+      if (owner[key] is not JArray rows)
+        throw Fail(owner, key, "must be an array");
+      return
+      [
+        .. rows.Select(row =>
+          row is JValue { Type: JTokenType.String } v
+          && (string?)v is { Length: > 0 } s
+            ? s
+            : throw Fail(row, "must be a non-empty string")
+        ),
+      ];
+    }
+
     private bool Flag(JObject owner, string key) =>
       owner[key] == null ? false
       : owner[key] is JValue { Type: JTokenType.Boolean } v ? (bool)v
@@ -385,12 +419,18 @@ public static class LayoutLoader {
         throw Fail(node, "must be an array");
       foreach (JToken row in rows) {
         JObject c = Object(row);
-        Known(c, ["id", "track"], "a control");
+        Known(c, ControlKeys, "a control");
         string id = Text(c, "id");
         if (!seen.Add(id))
           throw Fail(c, "id", $"control '{id}' is declared twice");
         list.Add(
-          new LayoutControl(id, c["track"] == null ? null : Track(c, "track"))
+          new LayoutControl(
+            id,
+            c["kind"] == null ? "" : Text(c, "kind"),
+            c["alsoIds"] == null ? null : Texts(c, "alsoIds"),
+            c["stage"] == null ? null : StageName(c, "stage"),
+            c["track"] == null ? null : Track(c, "track")
+          )
         );
       }
       return list;
@@ -400,7 +440,7 @@ public static class LayoutLoader {
       JObject track =
         owner[key] as JObject ?? throw Fail(owner, key, "must be an object");
       Known(track, ["rest", "clips"], "a track");
-      Cuboidf rest = Sixteenths(
+      Cuboidf rest = Voxels(
         track["rest"] ?? throw Fail(track, "rest", "is missing")
       );
       var clips = new Dictionary<string, ControlTrackKey[]>();
@@ -431,7 +471,7 @@ public static class LayoutLoader {
             list.Add(
               new ControlTrackKey(
                 frame,
-                Sixteenths(key2["box"] ?? throw Fail(key2, "box", "is missing"))
+                Voxels(key2["box"] ?? throw Fail(key2, "box", "is missing"))
               )
             );
           }
@@ -448,7 +488,7 @@ public static class LayoutLoader {
           throw Fail(node, "must be an array");
         foreach (JToken row in rows) {
           JObject s = Object(row);
-          Known(s, ["name", "elements"], "a stage");
+          Known(s, StageKeys, "a stage");
           string name = Text(s, "name");
           if (list.Any(x => x.Name == name))
             throw Fail(s, "name", $"stage '{name}' is listed twice");
@@ -458,20 +498,13 @@ public static class LayoutLoader {
               "name",
               $"stage '{name}' is not a stage of the definition"
             );
-          var elements = new List<string>();
-          if (s["elements"] is not JArray names)
-            throw Fail(s, "elements", "must be an array");
-          foreach (JToken e in names) {
-            if (
-              e is not JValue { Type: JTokenType.String } v
-              || (string?)v is not { Length: > 0 } element
+          list.Add(
+            new LayoutStage(
+              name,
+              Texts(s, "elements"),
+              s["removes"] == null ? null : Texts(s, "removes")
             )
-              throw Fail(e, "must be a non-empty string");
-            if (!context.Elements.Contains(element))
-              throw Fail(e, $"element '{element}' is not in the shape");
-            elements.Add(element);
-          }
-          list.Add(new LayoutStage(name, elements));
+          );
         }
       }
       foreach (string name in context.StageNames)

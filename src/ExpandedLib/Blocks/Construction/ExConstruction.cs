@@ -22,6 +22,10 @@ namespace ExpandedLib.Blocks;
 /// <summary>One construction stage: shape elements it adds/removes and the materials it needs, and
 /// optionally the tools in hand for the click that pays it.</summary>
 public class ExConstructionStage {
+  /// <summary>The stage's name, unique in its construction, by which the block's layout refers to it; null
+  /// for a block with no layout.</summary>
+  public string? Name;
+
   public string[]? AddElements;
   public string[]? RemoveElements;
   public ExConstructionIngredient[]? RequireStacks;

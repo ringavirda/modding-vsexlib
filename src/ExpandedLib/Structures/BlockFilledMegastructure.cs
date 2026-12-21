@@ -25,8 +25,9 @@ public class BlockFilledMegastructure
 #endif
     IFillerHost,
     IMegablockFootprint {
-  /// <summary>The block's <c>fillerOffsets</c> attribute, or null if none.</summary>
-  public virtual JsonObject? FillerOffsets => Attributes?["fillerOffsets"];
+  /// <summary>The filler cells of the block's layout, or its <c>fillerOffsets</c> attribute; null if
+  /// none.</summary>
+  public virtual JsonObject? FillerOffsets => BlockLayouts.FillerOffsets(this);
 
   /// <summary>Rotation applied to the north-orientation footprint offsets to reach the placed orientation.</summary>
   public virtual int StructureAngle =>

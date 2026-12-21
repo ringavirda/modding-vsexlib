@@ -28,6 +28,7 @@ public class ExpandedLibModSystem : ModSystem {
   public override double ExecuteOrder() => 0.06;
 
   public override void StartPre(ICoreAPI api) {
+    LayoutTexts.Category();
     _incompatible = IncompatibleMods.Message(api.ModLoader, Mod.Info.Version);
     if (_incompatible != null)
       Mod.Logger.Error(_incompatible);
@@ -72,12 +73,21 @@ public class ExpandedLibModSystem : ModSystem {
       NoSnowCells.Attach(sapi);
   }
 
+  /// <summary>Reads the layout files, after the asset patches (0.05) and before the object loader's blocks
+  /// (0.2); a singleplayer client reads its own server's
+  /// (<see cref="ExWorldState.ResetsOnLoad"/>).</summary>
+  public override void AssetsLoaded(ICoreAPI api) {
+    if (ExWorldState.ResetsOnLoad(api))
+      LayoutTexts.Load(api);
+  }
+
   /// <summary>Loads the shared catalogues (liquids, material roles, process routes, process jobs, craft sequences, bay
   /// occupancy) from every domain's <c>config/</c> after the asset patches; a singleplayer client reads its
   /// own server's (<see cref="ExWorldState.ResetsOnLoad"/>). A server notes the recipes its registries hold
   /// before any mod's <c>StartServerSide</c> removes one. Either side then fills the item views of dependent mods.</summary>
   public override void AssetsFinalize(ICoreAPI api) {
     Blocks.PlacedDescriptionPatch.Resolve(api.ModLoader);
+    BlockLayouts.Check(api);
     if (api.Side == EnumAppSide.Server)
       Checks.AssetCheckSource.NoteHeldRecipes(api);
     if (ExWorldState.ResetsOnLoad(api))

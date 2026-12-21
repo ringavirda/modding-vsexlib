@@ -59,6 +59,7 @@ public static class ExWorldState {
     StructureFillers.ResetForWorld();
     FreeCellReach.ResetForWorld();
     ControlBoxes.ResetForWorld();
+    LayoutTexts.ResetForWorld();
 
     ExLiquids.ResetForWorld();
     MaterialRoleRegistry.ResetForWorld();

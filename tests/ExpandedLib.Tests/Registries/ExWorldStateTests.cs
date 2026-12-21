@@ -35,6 +35,9 @@ public class ExWorldStateTests {
     ["ExpandedLib.Structures.FreeCellRayPatch._piece"] = Scratch,
     ["ExpandedLib.Structures.CellSplitBlocks.Judged"] = WeakByWorld,
     ["ExpandedLib.Structures.CellSplitBlocks.Ids"] = WeakByWorld,
+    ["ExpandedLib.Structures.BlockLayouts.Read"] = WeakByWorld,
+    ["ExpandedLib.Structures.LayoutTexts.<Fallback>k__BackingField"] =
+      "the harness's own reader of the repository's files, set once per process",
     ["ExpandedLib.Blocks.ConstructedAnimator.Drawn"] = WeakByWorld,
     ["ExpandedLib.DevTools.RecorderLoad.lightChanges"] =
       "a count since the process started, read by difference",
