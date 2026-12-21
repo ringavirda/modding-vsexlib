@@ -66,9 +66,8 @@ public static class DefinitionLayouts {
           );
       }
     if (shared != null && BlockLayouts.ReferenceOf(shared) != null) {
-      var named = (JArray?)(
-        sharedStages ?? ownStages.Values.FirstOrDefault()
-      )?.DeepClone();
+      var named = (JArray?)
+        (sharedStages ?? ownStages.Values.FirstOrDefault())?.DeepClone();
       BlockLayouts.Tables tables = BlockLayouts.Resolve(shared, named);
       foreach (JArray own in ownStages.Values.Where(o => o != sharedStages))
         WriteStages(
