@@ -59,7 +59,11 @@ public static class Premise {
       SelectorCoverage
         .GoldenBlocktypes(domain)
         .Select(p =>
-          p[(p.IndexOf("/goldens/", StringComparison.Ordinal) + 9)..]
+          p[
+            (
+              p.IndexOf($"/{domain}/blocktypes/", StringComparison.Ordinal) + 1
+            )..
+          ]
         ),
       $"golden blocktypes of {domain}"
     );
