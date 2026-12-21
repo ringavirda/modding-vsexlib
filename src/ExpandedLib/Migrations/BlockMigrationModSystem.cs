@@ -75,14 +75,16 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
 
     int migrated = 0;
     // Snapshot the values first - VisitCell's ReplaceBlock may have mutated this collection.
-    foreach (BlockEntity be in chunk.BlockEntities.Values.ToArray())
-      if (be is IBlockEntityContainer { Inventory: { } inv }) {
-        int n = RemapInventory(inv);
-        if (n > 0) {
-          be.MarkDirty(true);
-          migrated += n;
-        }
+    foreach (BlockEntity be in chunk.BlockEntities.Values.ToArray()) {
+      int n = be is IBlockEntityContainer { Inventory: { } inv }
+        ? RemapInventory(inv)
+        : 0;
+      n += RelocateStoredCodes(be);
+      if (n > 0) {
+        be.MarkDirty(true);
+        migrated += n;
       }
+    }
 
     return migrated;
   }
@@ -151,6 +153,49 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
       slot.MarkDirty();
       changed++;
     }
+    return changed;
+  }
+
+  /// <summary>The replacement of <paramref name="stack"/> when a remap names its collectible, with its
+  /// size and attributes kept; null when none does or the remap is a removal.</summary>
+  internal ItemStack? RelocatedStack(ItemStack stack) {
+    if (stack.Collectible?.Code is not { } code)
+      return null;
+
+    ItemStack replacement;
+    if (stack.Class == EnumItemClass.Block) {
+      if (!_remap.TryGetValue(code, out RemapEntry entry) || entry.NewBlock == null)
+        return null;
+      replacement = new ItemStack(entry.NewBlock, stack.StackSize);
+    } else {
+      if (!_itemRemap.TryGetValue(code, out ItemRemapEntry entry))
+        return null;
+      replacement = new ItemStack(entry.NewItem, stack.StackSize);
+    }
+
+    if (stack.Attributes is { Count: > 0 })
+      replacement.Attributes = stack.Attributes.Clone();
+    return replacement;
+  }
+
+  /// <summary>The replacement of a stored full code such as <c>iiex:old-item</c>; null when no remap
+  /// names it.</summary>
+  internal string? RelocatedCode(string code) {
+    var location = new AssetLocation(code);
+    if (_itemRemap.TryGetValue(location, out ItemRemapEntry item))
+      return item.NewCode.ToString();
+    if (_remap.TryGetValue(location, out RemapEntry block) && block.NewCode != null)
+      return block.NewCode.ToString();
+    return null;
+  }
+
+  /// <summary>Offers the remaps to each <see cref="IStoredCodeHolder"/> behavior of
+  /// <paramref name="be"/>; returns how many stored codes or stacks changed.</summary>
+  internal int RelocateStoredCodes(BlockEntity be) {
+    int changed = 0;
+    foreach (BlockEntityBehavior behavior in be.Behaviors)
+      if (behavior is IStoredCodeHolder holder)
+        changed += holder.RelocateStored(RelocatedCode, RelocatedStack);
     return changed;
   }
 

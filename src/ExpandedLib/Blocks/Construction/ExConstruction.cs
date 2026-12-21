@@ -817,6 +817,19 @@ public class ExRightClickConstruction {
       );
   }
 
+  /// <summary>Rewrites each stored variant that is a full code <paramref name="code"/> replaces.</summary>
+  /// <param name="code">The replacement of a stored code, or null for a value that is not a remapped code.</param>
+  /// <returns>How many stored variants changed.</returns>
+  internal int RelocateStored(System.Func<string, string?> code) {
+    int changed = 0;
+    foreach ((string key, string value) in StoredWildCards.ToArray())
+      if (code(value) is { } replacement) {
+        StoredWildCards[key] = replacement;
+        changed++;
+      }
+    return changed;
+  }
+
   public void ToTreeAttributes(ITreeAttribute tree) {
     var wildcards = new TreeAttribute();
     foreach (var wc in StoredWildCards)

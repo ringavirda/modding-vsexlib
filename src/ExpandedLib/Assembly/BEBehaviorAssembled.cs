@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
+using ExpandedLib.Migrations;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -11,7 +13,8 @@ namespace ExpandedLib.Assembling;
 /// <summary>Holds what hand assembly records on a placed part: whether it is fixed, the fasteners each joint spent, which joints were made in creative and are owed nothing, and the cap fitted to each face with the fasteners its joint spent. Absent records read as not fixed, with no fasteners, no free joints and no caps.</summary>
 [BlockEntityBehaviorRegister]
 public class BEBehaviorAssembled(BlockEntity blockentity)
-  : BlockEntityBehavior(blockentity) {
+  : BlockEntityBehavior(blockentity),
+    IStoredCodeHolder {
   private const string FixedKey = "asmFixed";
   private const string JointKey = "asmFast";
   private const string FreeKey = "asmFree";
@@ -104,6 +107,28 @@ public class BEBehaviorAssembled(BlockEntity blockentity)
 
   /// <summary>The fasteners the fitted caps' joints spent.</summary>
   internal IReadOnlyCollection<ItemStack> CapSpent => [.. _capFasteners.Values];
+
+  /// <inheritdoc/>
+  public int RelocateStored(
+    System.Func<string, string?> code,
+    System.Func<ItemStack, ItemStack?> stack
+  ) =>
+    Relocate(_fasteners, stack)
+    + Relocate(_caps, stack)
+    + Relocate(_capFasteners, stack);
+
+  private static int Relocate(
+    Dictionary<string, ItemStack> held,
+    System.Func<ItemStack, ItemStack?> stack
+  ) {
+    int changed = 0;
+    foreach ((string key, ItemStack value) in held.ToArray())
+      if (stack(value) is { } replacement) {
+        held[key] = replacement;
+        changed++;
+      }
+    return changed;
+  }
 
   private static string FaceKey(BlockFacing face) => JointKey + face.Code;
 
