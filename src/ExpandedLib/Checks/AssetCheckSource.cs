@@ -18,7 +18,7 @@ namespace ExpandedLib.Checks;
 
 /// <summary>The in-game <see cref="ICheckSource"/> and <see cref="ILoadedGame"/>: codes and recipes
 /// from <see cref="ICoreAPI.Assets"/>, recipes but those a mod removed after loading, definitions
-/// from <see cref="ExDefinitions"/>, collectibles and recipe outputs from the world. A domain is exlib and every mod that depends on it.</summary>
+/// from <see cref="ExDefinitions"/> and the blocktype files beside them, collectibles and recipe outputs from the world. A domain is exlib and every mod that depends on it.</summary>
 /// <remarks>The blocks and items the game fills in for codes a save maps and nothing registers
 /// (<see cref="CollectibleObject.IsMissing"/>) are left out of every code and collectible it
 /// yields.</remarks>
@@ -168,8 +168,21 @@ public sealed class AssetCheckSource(ICoreAPI api) : ILoadedGame {
   }
 
   /// <inheritdoc/>
-  public IEnumerable<ExBlockDef> BlockDefinitions(string domain) =>
-    ExDefinitions.Blocks.Where(d => d.Domain == domain);
+  /// <remarks>The registered definitions, then one for each enabled blocktype file of the domain
+  /// whose location no registered definition holds.</remarks>
+  public IEnumerable<ExBlockDef> BlockDefinitions(string domain) {
+    List<ExBlockDef> registered =
+    [
+      .. ExDefinitions.Blocks.Where(d => d.Domain == domain),
+    ];
+    HashSet<AssetLocation> injected = [.. registered.Select(d => d.Location)];
+    return registered.Concat(
+      BlockTypes(domain)
+        .Where(t => !injected.Contains(t.File))
+        .Select(t => ExDefFile.Read(t.File, t.Json))
+        .OfType<ExBlockDef>()
+    );
+  }
 
   /// <inheritdoc/>
   public IEnumerable<(AssetLocation File, JObject Json)> BlockTypes(

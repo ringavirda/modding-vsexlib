@@ -59,14 +59,14 @@ public sealed partial class SetupScene
     try
     {
       answer =
-        Model.Aim == "ray"
+        RaysStep(step)
           ? Player.Click(
             Ray(at, control, face, aim, eye),
             keys.Contains("sneak"),
             keys.Contains("ctrl"),
             keys.Contains("sprint"),
             seconds,
-            TickSecond
+            TickSlices
           )
         : control == null
           ? Player.Interact(
@@ -77,7 +77,7 @@ public sealed partial class SetupScene
             keys.Contains("sprint"),
             seconds,
             face,
-            TickSecond
+            TickSlices
           )
         : Player.UseControl(
           at,
@@ -88,7 +88,7 @@ public sealed partial class SetupScene
           keys.Contains("sprint"),
           seconds,
           face,
-          TickSecond,
+          TickSlices,
           aim
         );
     }
@@ -108,6 +108,9 @@ public sealed partial class SetupScene
       Player.Hold(null);
     Player.HoldOffHand(null);
   }
+
+  private bool RaysStep(SetupStep step) =>
+    ((string?)step.Body["aim"] ?? Model.Aim) == "ray";
 
   private static Vec3d? EyeOf(SetupStep step) =>
     step.Body["eye"] is JArray point
@@ -230,7 +233,7 @@ public sealed partial class SetupScene
       keys.Contains("ctrl"),
       keys.Contains("sprint"),
       seconds,
-      TickSecond,
+      TickSlices,
       offHand
     );
     string heldCode =
@@ -290,12 +293,12 @@ public sealed partial class SetupScene
       );
     float seconds = (float?)step.Body["seconds"] ?? 5f;
     EnumIgniteState? answer = null;
-    float held = TestPlayer.HoldSteps(
+    float held = Player.HoldSteps(
       seconds,
       used =>
         (answer = ignitable.OnTryIgniteBlock(Player.Entity, at, used))
         == EnumIgniteState.Ignitable,
-      TickSecond
+      TickSlices
     );
     if (answer == EnumIgniteState.IgniteNow)
     {
@@ -420,16 +423,14 @@ public sealed partial class SetupScene
   /// <summary>The most game hours one <c>advance</c> tick moves the calendar by.</summary>
   private const double AdvanceChunkHours = 1.0;
 
-  private void TickSecond() => TickSecond(TestWorld.GameHoursPerSecond);
-
-  private void TickSecond(double hours) => TickSecond(hours, _lineListeners);
+  private void TickSlices(int count) =>
+    RunSlices(count, TestWorld.GameHoursPerSecond, _lineListeners);
 
   /// <summary>Runs 1000 ms of the world from where the running second has got, in
   /// <see cref="TestWorld.SliceMs"/> slices through <see cref="RunSlices"/>.</summary>
   /// <param name="hours">Game hours the calendar moves when a second opens.</param>
-  /// <param name="except">Ids of the listeners that do not fire; the line listeners belong in it.</param>
-  private void TickSecond(double hours, IReadOnlySet<long> except) =>
-    RunSlices(1000 / TestWorld.SliceMs, hours, except);
+  private void TickSecond(double hours) =>
+    RunSlices(1000 / TestWorld.SliceMs, hours, _lineListeners);
 
   // Set when a wait's last slice closed the second and nothing has run since.
   private bool _waitClosedSecond;

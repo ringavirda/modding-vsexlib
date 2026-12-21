@@ -60,6 +60,7 @@ public class SetupHoldTests
       .RegisterClass("SetupHoldEmber", typeof(SetupHoldEmber))
       .RegisterBlockEntityFactory("SetupHoldEmber", () => new SetupHoldEmber())
       .RegisterClass("SetupHoldWand", typeof(SetupHoldWand))
+      .RegisterClass("SetupHoldFaulty", typeof(SetupHoldFaulty))
       .RegisterClass("SetupHoldPlacer", typeof(SetupHoldPlacer))
       .RegisterClass("SetupHoldGiver", typeof(SetupHoldGiver))
       .RegisterClass("SetupHoldBox", typeof(SetupHoldBox))
@@ -108,6 +109,31 @@ public class SetupHoldTests
     );
 
     Assert.Equal(HoldCalls(20, 2f), BlockAt(scene, "dial").Calls);
+    Assert.Equal(2, EntityAt(scene, "dial").Fires);
+  }
+
+  // Fails when a hold begun inside a second takes all its steps of a held second before the world runs any of it,
+  // so the clock passes a second's end with no step after it until the next held second.
+  [Fact]
+  public void A_hold_begun_inside_a_second_steps_on_from_that_seconds_end()
+  {
+    using SetupScene scene = Build(
+      "["
+        + Dial
+        + ", {\"wait\": {\"seconds\": 0.3}}"
+        + ", {\"interact\": {\"at\": {\"of\": \"dial\"}, \"seconds\": 2}}]"
+    );
+
+    Assert.Equal(HoldCalls(20, 2f), BlockAt(scene, "dial").Calls);
+    Assert.Equal(
+      [
+        .. Enumerable.Repeat(0L, 7),
+        .. Enumerable.Repeat(1000L, 10),
+        .. Enumerable.Repeat(2000L, 3),
+      ],
+      BlockAt(scene, "dial").StepMs
+    );
+    Assert.Equal(300, scene.World.MsIntoSecond);
     Assert.Equal(2, EntityAt(scene, "dial").Fires);
   }
 

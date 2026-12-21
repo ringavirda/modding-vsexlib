@@ -129,6 +129,7 @@ public class SetupRunTests : IDisposable
             () => new SetupHoldEmber()
           )
           .RegisterClass("SetupHoldWand", typeof(SetupHoldWand))
+          .RegisterClass("SetupHoldFaulty", typeof(SetupHoldFaulty))
           .RegisterClass("SetupHoldPlacer", typeof(SetupHoldPlacer))
           .RegisterClass("SetupHoldGiver", typeof(SetupHoldGiver))
           .RegisterClass("SetupHoldBox", typeof(SetupHoldBox))

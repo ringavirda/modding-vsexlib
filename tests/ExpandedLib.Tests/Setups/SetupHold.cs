@@ -1,4 +1,5 @@
 #if GAME_GE_1_22
+using System;
 using System.Collections.Generic;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Machines;
@@ -19,6 +20,7 @@ internal sealed class SetupHoldWand : Item
   public readonly List<EnumHandInteract> HandUses = [];
   public readonly List<string?> OffHands = [];
   public readonly List<BlockFacing> Facings = [];
+  public readonly List<BlockSelection?> Aims = [];
 
   public override void OnHeldInteractStart(
     ItemSlot slot,
@@ -64,7 +66,20 @@ internal sealed class SetupHoldWand : Item
   {
     Calls.Add("stop");
     Seconds.Add(secondsUsed);
+    Aims.Add(((EntityPlayer)byEntity).Player.CurrentBlockSelection);
   }
+}
+
+internal sealed class SetupHoldFaulty : Item
+{
+  public override void OnHeldInteractStart(
+    ItemSlot slot,
+    EntityAgent byEntity,
+    BlockSelection blockSel,
+    EntitySelection entitySel,
+    bool firstEvent,
+    ref EnumHandHandling handling
+  ) => throw new NullReferenceException("faulty");
 }
 
 internal sealed class SetupHoldPlacer : Item
@@ -147,6 +162,7 @@ internal sealed class SetupHoldBlock : Block, IIgnitable
 {
   public readonly List<string> Calls = [];
   public readonly List<float> Overs = [];
+  public readonly List<long> StepMs = [];
   public int Tries;
   public bool SneakAtStart;
   public bool CtrlAtStart;
@@ -180,6 +196,7 @@ internal sealed class SetupHoldBlock : Block, IIgnitable
   )
   {
     Calls.Add($"step {secondsUsed:0.0}");
+    StepMs.Add(world.ElapsedMilliseconds);
     return secondsUsed
       < (Attributes?["declinesAt"].AsFloat(float.MaxValue) ?? float.MaxValue);
   }

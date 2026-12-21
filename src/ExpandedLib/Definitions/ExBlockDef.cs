@@ -28,6 +28,14 @@ public sealed class ExBlockDef : IExDef {
     _root["code"] = code;
   }
 
+  // Of an existing asset file; `root` holds its `code` and becomes the def's own.
+  internal ExBlockDef(string domain, string assetName, JObject root) {
+    _domain = domain;
+    _code = (string)root["code"]!;
+    _assetName = assetName;
+    _root = root;
+  }
+
   /// <summary>Starts a block definition for <paramref name="code"/> in <paramref name="domain"/>.
   /// The synthetic asset is placed at <c>blocktypes/{code}.json</c>.</summary>
   public static ExBlockDef Create(string domain, string code) =>

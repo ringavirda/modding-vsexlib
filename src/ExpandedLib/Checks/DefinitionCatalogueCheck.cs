@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Definitions;
@@ -8,7 +9,7 @@ using Vintagestory.API.Util;
 namespace ExpandedLib.Checks;
 
 /// <summary>
-/// Checks that every code-first block definition a domain declares produced a registered block,
+/// Checks that every block definition a domain declares produced a registered block,
 /// matching its code and variant groups against <see cref="ICheckSource.BlockCodes"/>.
 /// </summary>
 public static class DefinitionCatalogueCheck {
@@ -34,7 +35,7 @@ public static class DefinitionCatalogueCheck {
   }
 
   // Code patterns a block or item def expands into via its variant groups; a property group stands
-  // in as a wildcard.
+  // in as a wildcard, and so do all groups of a def that combines one other than by multiplying.
   internal static IEnumerable<string> Patterns(
     string domain,
     string code,
@@ -42,10 +43,16 @@ public static class DefinitionCatalogueCheck {
   ) {
     var groups = new List<string[]>();
     if (json["variantgroups"] is JArray vg)
-      foreach (JToken g in vg)
+      foreach (JToken g in vg) {
+        if (
+          (string?)g["combine"] is { } combine
+          && !combine.Equals("multiply", StringComparison.OrdinalIgnoreCase)
+        )
+          return [$"{domain}:{code}-*"];
         groups.Add(
           g["states"] is JArray arr ? [.. arr.Select(s => (string)s!)] : ["*"]
         );
+      }
 
     IEnumerable<string> codes = [$"{domain}:{code}"];
     foreach (string[] states in groups)

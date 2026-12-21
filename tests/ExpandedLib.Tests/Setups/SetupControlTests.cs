@@ -307,6 +307,57 @@ public class SetupControlTests
     Assert.Equal("handle", Valved(scene).Seen);
   }
 
+  // Fails when a step's own "aim": "ray" is ignored in a direct file: the blocked control is clicked.
+  [Fact]
+  public void A_step_aim_ray_in_a_direct_file_is_blocked_by_the_wall_above()
+  {
+    InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
+      Build(
+        "["
+          + Valve
+          + ", "
+          + Wall(0, 1)
+          + Click(
+            ", \"control\": \"handle\", \"face\": \"u\", \"aim\": \"ray\""
+          )
+          + "]"
+      )
+    );
+
+    Assert.Contains("up: handle of (0, 1, 0) (setupcontrol:wall", e.Message);
+  }
+
+  // Fails when a step's "aim": "direct" is ignored in a ray file: the wall above stops the click.
+  [Fact]
+  public void A_step_aim_direct_in_a_ray_file_clicks_the_blocked_control()
+  {
+    using SetupScene scene = Build(
+      "["
+        + Valve
+        + ", "
+        + Wall(0, 1)
+        + Click(
+          ", \"control\": \"handle\", \"face\": \"u\", \"aim\": \"direct\""
+        )
+        + "]",
+      Ray
+    );
+
+    Assert.Equal("handle", Valved(scene).Seen);
+  }
+
+  // Fails when a step aim other than direct or ray is accepted.
+  [Fact]
+  public void An_unknown_step_aim_fails_preflight_naming_both()
+  {
+    Exception e = Assert.ThrowsAny<Exception>(() =>
+      Build("[" + Valve + Click(", \"aim\": \"laser\"") + "]")
+    );
+
+    Assert.Contains("interact).aim:", e.Message);
+    Assert.Contains("\"laser\" is not \"direct\" or \"ray\"", e.Message);
+  }
+
   // Fails when an aim other than direct or ray is accepted.
   [Fact]
   public void An_unknown_aim_fails_preflight_naming_both()
@@ -469,6 +520,36 @@ public class SetupControlTests
   {
     InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
       Build("[" + Valve + Eyed("[3, 0.9, 0.375]") + "]")
+    );
+
+    Assert.Contains("needs \"aim\": \"ray\"", e.Message);
+  }
+
+  // Fails when the eye's ray check reads the file's aim only: a step's own ray aim in a direct file is refused.
+  [Fact]
+  public void An_eye_with_the_steps_own_ray_aim_is_accepted_in_a_direct_file()
+  {
+    using SetupScene scene = Build(
+      "["
+        + Valve
+        + ", "
+        + Wall(0, 1)
+        + Eyed("[3, 0.9, 0.375]", ", \"aim\": \"ray\"")
+        + "]"
+    );
+
+    Assert.Equal(BlockFacing.EAST, Valved(scene).Face);
+  }
+
+  // Fails when the eye's ray check reads the file's aim only: a step's direct aim in a ray file is accepted.
+  [Fact]
+  public void An_eye_with_the_steps_own_direct_aim_is_refused_in_a_ray_file()
+  {
+    InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
+      Build(
+        "[" + Valve + Eyed("[3, 0.9, 0.375]", ", \"aim\": \"direct\"") + "]",
+        Ray
+      )
     );
 
     Assert.Contains("needs \"aim\": \"ray\"", e.Message);
