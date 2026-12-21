@@ -329,7 +329,7 @@ public static class StructureBreaks
     sample ??= BreakSample.Whole;
     if (!InScope(def) || !sample.Takes($"{def.Domain}:{def.Code}"))
       return 0;
-    JObject json = def.ToJson();
+    JObject json = DefinitionLayouts.Resolved(def);
     int cells = MostFillerCells(json);
     int top = Math.Max(StagesDeclared(json), 1);
     int bound = 0;
@@ -396,7 +396,7 @@ public static class StructureBreaks
   /// stages.</summary>
   public static bool InScope(ExBlockDef def)
   {
-    JObject json = def.ToJson();
+    JObject json = DefinitionLayouts.Resolved(def);
     bool fillers =
       json["attributes"]?["fillerOffsets"] != null
       || (json["attributesByType"] as JObject)
@@ -406,7 +406,7 @@ public static class StructureBreaks
   }
 
   private static bool InScope(Block block) =>
-    block.Attributes?["fillerOffsets"].Exists == true || HasConstruction(block);
+    BlockLayouts.FillerOffsets(block)?.Exists == true || HasConstruction(block);
 
   private static bool HasConstruction(Block block) =>
     block.BlockEntityBehaviors?.Any(b => b.Name == "ExRightClickConstructable")

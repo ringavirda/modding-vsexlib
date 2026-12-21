@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using ExpandedLib.Definitions;
+using ExpandedLib.Structures;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -764,6 +765,7 @@ public sealed partial class TestWorld {
     AssetCategory.patches,
     AssetCategory.lang,
     AssetCategory.config,
+    LayoutTexts.Category(),
   ];
 
   /// <summary>Finds the mod's compiled assembly under <c>modPath/bin/</c>: the first dll (recursive

@@ -182,6 +182,7 @@ public sealed partial class TestWorld {
   /// <param name="variant">One of <see cref="DefinitionCodes.Expand"/>'s results for
   /// <paramref name="def"/>.</param>
   /// <exception cref="InvalidOperationException"><see cref="RegisterClasses"/> has not run.</exception>
+  /// <exception cref="LayoutException">The block's layout fails its load check.</exception>
   public Block DefineBlock(ExBlockDef def, DefinitionCodes.Registered variant) {
     Block block = Build(def, variant);
     Finish(block);
@@ -334,6 +335,8 @@ public sealed partial class TestWorld {
     // The engine assigns the api when it registers the block; OnLoaded does not.
     ReflectionHelpers.SetField(block, "api", Api);
     GameStatics.Load(block, Api);
+    if (BlockLayouts.FailureOf(block) is { } failure)
+      throw failure;
   }
 
   private static bool IsRegistrable(Type type) =>

@@ -29,7 +29,7 @@ public static class SelectiveElements {
 
   /// <summary>Runs the rule over every <c>selectiveElements</c> array in <paramref name="defs"/>,
   /// and over the <c>addElements</c> and <c>removeElements</c> names of each <c>stages</c> table
-  /// judged as <c>name/*</c>, against the <c>base</c> shapes of the object that carries them.</summary>
+  /// judged as <c>name/*</c>, a layout's elements among them, against the <c>base</c> shapes of the object that carries them.</summary>
   /// <remarks>A path ending in <c>/*</c> or in a prefix wildcard such as <c>Axle*</c> names the
   /// subtree and passes; an exact name is a finding when that element has children. A shape of
   /// another domain is not read. On a definition with <c>shapebytype</c>, a list beside no
@@ -75,7 +75,9 @@ public static class SelectiveElements {
     }
 
     foreach (IExDef def in defs) {
-      JToken json = def.ToJson();
+      JToken json = def is ExBlockDef block
+        ? DefinitionLayouts.Resolved(block)
+        : def.ToJson();
       string golden = DefinitionGoldens.RelativePath(def);
       Visit(
         json,

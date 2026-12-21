@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Definitions;
+using ExpandedLib.Structures;
 
 namespace ExpandedLib.Testing;
 
@@ -90,9 +91,15 @@ internal static class HarnessModuleInitializer {
   internal static void Init() {
     VsAssemblyResolver.Register();
     ShipAll();
+    ReadLayouts();
   }
 
   // Separate method: the JIT resolves ExReleases only after the resolver is registered.
   [MethodImpl(MethodImplOptions.NoInlining)]
   private static void ShipAll() => ExReleases.Override = "*";
+
+  // Separate method, as ShipAll.
+  [MethodImpl(MethodImplOptions.NoInlining)]
+  private static void ReadLayouts() =>
+    LayoutTexts.Fallback = DefinitionLayouts.RepositoryText;
 }
