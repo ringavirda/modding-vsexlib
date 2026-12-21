@@ -141,7 +141,11 @@ public class SetupSceneTests : IDisposable
     Assert.Equal("pipe", first!.NetworkType);
     Assert.All(cells, c => Assert.Same(first, scene.World.NetworkAt(c)));
     Assert.Equal(
-      [Riveted + "straight-we", Riveted + "straight-we", Riveted + "straight-we"],
+      [
+        Riveted + "straight-we",
+        Riveted + "straight-we",
+        Riveted + "straight-we",
+      ],
       cells.Select(c => scene.World.GetBlock(c).Code.ToString())
     );
   }
@@ -619,7 +623,10 @@ public class SetupSceneTests : IDisposable
       GateBesideARun("gatepos", gateFirst: true)
     );
 
-    Assert.Equal("rivetedpipes:pipe-riveted-straight-we", CodeAt(scene, 1, 0, 0));
+    Assert.Equal(
+      "rivetedpipes:pipe-riveted-straight-we",
+      CodeAt(scene, 1, 0, 0)
+    );
   }
 
   // Fails when a run asks a neighbour that is not placed yet for its connector by position, so a
@@ -631,7 +638,10 @@ public class SetupSceneTests : IDisposable
       GateBesideARun("gateless", gateFirst: false)
     );
 
-    Assert.Equal("rivetedpipes:pipe-riveted-straight-we", CodeAt(scene, 1, 0, 0));
+    Assert.Equal(
+      "rivetedpipes:pipe-riveted-straight-we",
+      CodeAt(scene, 1, 0, 0)
+    );
   }
 
   // Fails when a complete step on a block that is neither a multiblock nor a construction is

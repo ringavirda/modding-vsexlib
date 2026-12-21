@@ -254,7 +254,11 @@ public class DrawRulePinTests
   // A generic's full name carries the assembly identity of its arguments, version included.
   private static string? TypeText(Type? type) =>
     type?.FullName is { } name
-      ? Regex.Replace(name, @", Version=[\d.]+, Culture=\w+, PublicKeyToken=\w+", "")
+      ? Regex.Replace(
+        name,
+        @", Version=[\d.]+, Culture=\w+, PublicKeyToken=\w+",
+        ""
+      )
       : null;
 
   private static IEnumerable<(OpCode Op, MemberInfo? Member)> Instructions(

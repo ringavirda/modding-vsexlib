@@ -71,6 +71,9 @@ public class RivetedPipeNetworkTests : IDisposable {
       RivetedPipesValues.RivetedPipeBurstPressure,
       segment.BurstPressure
     );
-    Assert.Equal(RivetedPipesValues.RivetedPipeThroughput, segment.MaxThroughput);
+    Assert.Equal(
+      RivetedPipesValues.RivetedPipeThroughput,
+      segment.MaxThroughput
+    );
   }
 }

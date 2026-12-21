@@ -12,7 +12,8 @@ namespace RivetedPipes.Tests;
 /// </summary>
 public class GoldenTests {
   private const string Domain = "rivetedpipes";
-  private static readonly Assembly Mod = typeof(RivetedPipeDefinitions).Assembly;
+  private static readonly Assembly Mod =
+    typeof(RivetedPipeDefinitions).Assembly;
   private static readonly string GoldenRoot = System.IO.Path.Combine(
     RepoPaths.Mod("rivetedpipes"),
     "tests",

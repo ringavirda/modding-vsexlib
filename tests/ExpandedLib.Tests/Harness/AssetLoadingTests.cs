@@ -250,7 +250,11 @@ public class AssetLoadingTests
     {
       first.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "RivetedPipes"));
       MetalRegistry.Register(
-        new MetalDef { Code = "rivetedsteel", MoltenItem = "rivetedpipes:molten" }
+        new MetalDef
+        {
+          Code = "rivetedsteel",
+          MoltenItem = "rivetedpipes:molten",
+        }
       );
       var preference = Substitute.For<IExPreference>();
       preference.Key.Returns("rivetedpipes-units");

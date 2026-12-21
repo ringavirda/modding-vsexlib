@@ -208,7 +208,10 @@ public class SetupRunStepTests : IDisposable
     );
 
     Assert.Contains("steps[0]", e.Message);
-    Assert.Contains(Riveted + "wire\" is not registered by the load", e.Message);
+    Assert.Contains(
+      Riveted + "wire\" is not registered by the load",
+      e.Message
+    );
   }
 
   // Fails when the orientation group of the code is not turned into a wildcard: the run along z

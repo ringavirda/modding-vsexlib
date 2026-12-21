@@ -877,7 +877,11 @@ public class BillExpandTests : IDisposable
       new Fake([
         Edge("t:head", 1, [Take("t:pipe-*", 1), Take("t:part", 1)]),
         Edge("t:pipe-cast", 1, [Take("game:clay", 1)]),
-        Edge("t:pipe-riveted", 1, [Take("game:plate", 1), Take("game:nail", 1)]),
+        Edge(
+          "t:pipe-riveted",
+          1,
+          [Take("game:plate", 1), Take("game:nail", 1)]
+        ),
         Edge("t:rod", 1, [Take("game:stick", 1)]),
         .. TwoWays("t:part"),
       ])

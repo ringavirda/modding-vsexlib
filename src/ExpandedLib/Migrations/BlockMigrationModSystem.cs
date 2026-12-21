@@ -164,7 +164,10 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
 
     ItemStack replacement;
     if (stack.Class == EnumItemClass.Block) {
-      if (!_remap.TryGetValue(code, out RemapEntry entry) || entry.NewBlock == null)
+      if (
+        !_remap.TryGetValue(code, out RemapEntry entry)
+        || entry.NewBlock == null
+      )
         return null;
       replacement = new ItemStack(entry.NewBlock, stack.StackSize);
     } else {
@@ -184,7 +187,10 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
     var location = new AssetLocation(code);
     if (_itemRemap.TryGetValue(location, out ItemRemapEntry item))
       return item.NewCode.ToString();
-    if (_remap.TryGetValue(location, out RemapEntry block) && block.NewCode != null)
+    if (
+      _remap.TryGetValue(location, out RemapEntry block)
+      && block.NewCode != null
+    )
       return block.NewCode.ToString();
     return null;
   }
