@@ -4,6 +4,7 @@ using System.Linq;
 using ExpandedLib.Scenarios;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 using Xunit;
 
 namespace ExpandedLib.Tests.Setups;
@@ -129,6 +130,47 @@ public class SetupUseTests
 
     Assert.Contains("an empty hand did not take the use at", e.Message);
     Assert.Contains("(0, 0, 0)", e.Message);
+  }
+
+  // Fails when UseHeld leaves CurrentBlockSelection where the last click left it.
+  [Fact]
+  public void A_use_aims_the_player_at_the_face_it_uses()
+  {
+    using SetupScene scene = SetupHoldTests.Build(
+      Use(
+        "\"with\": {\"stack\": \"setuphold:wand\"}, \"face\": \"e\", \"seconds\": 0"
+      )
+    );
+
+    BlockSelection aim = Assert.Single(Wand(scene).Aims)!;
+    Assert.Equal(scene.PositionOf("dial"), aim.Position);
+    Assert.Equal(BlockFacing.EAST, aim.Face);
+  }
+
+  // Fails when RunSteps lets an exception from outside the harness pass without the step's path.
+  [Fact]
+  public void A_fault_in_the_held_items_code_names_its_step()
+  {
+    InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
+      SetupHoldTests.Build(
+        Use("\"with\": {\"stack\": \"setuphold:faulty\"}, \"seconds\": 0")
+      )
+    );
+
+    Assert.Equal("t.json: steps[1]: NullReferenceException: faulty", e.Message);
+    Assert.IsType<NullReferenceException>(e.InnerException);
+  }
+
+  // Fails when RunSteps wraps the harness's own refusals, which name their step already.
+  [Fact]
+  public void A_harness_refusal_is_not_wrapped_again()
+  {
+    InvalidOperationException e = Assert.Throws<InvalidOperationException>(() =>
+      SetupHoldTests.Build(Use("\"seconds\": 1"))
+    );
+
+    Assert.StartsWith("t.json: steps[1]: an empty hand", e.Message);
+    Assert.Null(e.InnerException);
   }
 
   private static string HitRefusal(string hit) =>

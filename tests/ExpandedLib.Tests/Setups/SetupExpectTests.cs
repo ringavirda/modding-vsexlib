@@ -89,6 +89,7 @@ public class SetupExpectTests : IDisposable
           )
           .RegisterClass("SetupHoldBlock", typeof(SetupHoldBlock))
           .RegisterClass("SetupHoldWand", typeof(SetupHoldWand))
+          .RegisterClass("SetupHoldFaulty", typeof(SetupHoldFaulty))
           .RegisterClass("SetupHoldPlacer", typeof(SetupHoldPlacer))
           .RegisterClass("SetupHoldGiver", typeof(SetupHoldGiver))
           .RegisterClass("SetupHoldBox", typeof(SetupHoldBox))

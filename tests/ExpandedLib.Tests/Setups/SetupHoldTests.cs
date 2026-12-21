@@ -60,6 +60,7 @@ public class SetupHoldTests
       .RegisterClass("SetupHoldEmber", typeof(SetupHoldEmber))
       .RegisterBlockEntityFactory("SetupHoldEmber", () => new SetupHoldEmber())
       .RegisterClass("SetupHoldWand", typeof(SetupHoldWand))
+      .RegisterClass("SetupHoldFaulty", typeof(SetupHoldFaulty))
       .RegisterClass("SetupHoldPlacer", typeof(SetupHoldPlacer))
       .RegisterClass("SetupHoldGiver", typeof(SetupHoldGiver))
       .RegisterClass("SetupHoldBox", typeof(SetupHoldBox))

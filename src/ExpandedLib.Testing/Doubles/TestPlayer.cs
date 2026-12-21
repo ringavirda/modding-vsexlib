@@ -333,9 +333,9 @@ public sealed class TestPlayer {
   /// <see cref="CollectibleObject.OnHeldUseStart"/>, then, when it takes the use,
   /// <see cref="CollectibleObject.OnHeldUseStep"/> every <see cref="InteractStepSeconds"/> while it answers
   /// other than <see cref="EnumHandInteract.None"/>, and <see cref="CollectibleObject.OnHeldUseStop"/> once.</summary>
-  /// <remarks>A spectator, a player the claims refuse use of the cell, and an empty hand get nothing. No
-  /// world ticks run; the keys last for the call, and <c>Controls.HandUse</c> is
-  /// <see cref="EnumHandInteract.HeldItemInteract"/> for the hold. The block's own interaction is not run.</remarks>
+  /// <remarks>A spectator, a player the claims refuse use of the cell, and an empty hand get nothing. No world
+  /// ticks run; the keys last for the call, <c>Controls.HandUse</c> is <see cref="EnumHandInteract.HeldItemInteract"/>
+  /// for the hold, and the aimed face is <c>CurrentBlockSelection</c> from the start on. The block's own interaction is not run.</remarks>
   /// <param name="pos">The cell the use is aimed at.</param>
   /// <param name="held">Put in <see cref="ActiveSlot"/> first; null leaves the hand.</param>
   /// <param name="hit">The point in the cell, each axis 0 to 1; null for the centre of <paramref name="face"/>.</param>
@@ -387,6 +387,7 @@ public sealed class TestPlayer {
     BlockSelection selection = FaceSelection(pos, face ?? BlockFacing.UP);
     if (hit != null)
       selection.HitPosition = hit;
+    Player.CurrentBlockSelection.Returns(selection);
     Action release = PressKeys(sneak, ctrl, sprint);
     try {
       return HoldItem(slot, selection, seconds, eachSecond);
@@ -661,6 +662,8 @@ public sealed class TestPlayer {
         return true;
       if (heldFirst && ItemUse())
         return true;
+      if (!sneak && ClientClick.PlacesLast(_world.World, Player, selection, out _))
+        return false;
       if (sneak && block.PlacedPriorityInteract && BlockUse())
         return true;
       if (ClientClick.PlacesFirst(_world.World, Player, selection, out _))

@@ -59,7 +59,7 @@ public sealed partial class SetupScene
     try
     {
       answer =
-        Model.Aim == "ray"
+        RaysStep(step)
           ? Player.Click(
             Ray(at, control, face, aim, eye),
             keys.Contains("sneak"),
@@ -108,6 +108,9 @@ public sealed partial class SetupScene
       Player.Hold(null);
     Player.HoldOffHand(null);
   }
+
+  private bool RaysStep(SetupStep step) =>
+    ((string?)step.Body["aim"] ?? Model.Aim) == "ray";
 
   private static Vec3d? EyeOf(SetupStep step) =>
     step.Body["eye"] is JArray point
