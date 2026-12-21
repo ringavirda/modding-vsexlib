@@ -8,7 +8,7 @@ using Vintagestory.API.Config;
 namespace ExpandedLib.Industry.Helpers;
 
 /// <summary>
-/// Attaches <c>.exmod sound [0-1]</c> to the shared <c>.exmod</c> root: shows or sets the player's
+/// Attaches <c>.exmod sound [0-3]</c> to the shared <c>.exmod</c> root: shows or sets the player's
 /// machine-sound volume, persisted through <see cref="ExPreferences"/>. Client-only.
 /// </summary>
 [SubCommandRegister(Side = EnumAppSide.Client)]
@@ -54,12 +54,7 @@ internal sealed class SoundSubCommand : IExSubCommand {
       ) || pref.Options.FirstOrDefault(o => Parse(o) == asked) is not { } option
     )
       return TextCommandResult.Error(
-        Lang.Get(
-          "exlib:command-pref-invalid",
-          word,
-          label,
-          string.Join(", ", pref.Options)
-        )
+        Lang.Get("exlib:command-sound-invalid", word, label)
       );
 
     ExPreferences.SetForPlayer(playerUid, pref.Key, option);
