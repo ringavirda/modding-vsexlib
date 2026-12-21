@@ -244,7 +244,8 @@ internal sealed class MemberReading(SetupPosition at, string path, object? or)
   public override string Describe => path;
 }
 
-/// <summary><c>{ at, tree: key, or? }</c>: a key of the block entity's saved tree.</summary>
+/// <summary><c>{ at, tree: key, or? }</c>: a key of the block entity's saved tree, walked by dots into the trees it
+/// holds. A key of the saved tree that itself has dots is read before the walk.</summary>
 internal sealed class TreeReading(SetupPosition at, string key, object? or)
   : Reading {
   public override object Read(ReadingContext ctx) {
@@ -255,13 +256,20 @@ internal sealed class TreeReading(SetupPosition at, string key, object? or)
         ?? throw new SetupReadingException($"No block entity at {pos}.");
     var tree = new TreeAttribute();
     be.ToTreeAttributes(tree);
-    IAttribute? value = tree[key];
+    IAttribute? value = tree[key] ?? Walk(tree, key.Split('.'));
     if (value == null)
       return or
         ?? throw new SetupReadingException(
           $"{be.GetType().Name} at {pos} has no tree key \"{key}\"."
         );
     return SetupValues.Normalize(value.GetValue());
+  }
+
+  private static IAttribute? Walk(IAttribute root, string[] path) {
+    IAttribute? value = root;
+    foreach (string segment in path)
+      value = (value as ITreeAttribute)?[segment];
+    return value;
   }
 
   public override string Describe => "tree " + key;

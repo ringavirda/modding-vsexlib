@@ -49,6 +49,13 @@ public class SetupReadingTests {
     public override void ToTreeAttributes(ITreeAttribute tree) {
       base.ToTreeAttributes(tree);
       tree.SetFloat("heat", Heat);
+      tree.SetFloat("heat.peak", 9f);
+      var place = new TreeAttribute();
+      place.SetItemstack("s0", new ItemStack(new Item { Code = "test:bar" }));
+      place.SetInt("n", 1);
+      var stock = new TreeAttribute();
+      stock["p2"] = place;
+      tree["stock"] = stock;
     }
   }
 
@@ -179,6 +186,35 @@ public class SetupReadingTests {
       0f,
       Read("""{ "at": [0, 0, 0], "tree": "cold", "or": 0 }""", world)
     );
+  }
+
+  // Fails when a dotted key is read at the top level only, when a path that breaks off or runs past a value reads
+  // anything but "or", or when a key with a dot of its own is no longer read.
+  [Fact]
+  public void A_dotted_tree_key_walks_the_nested_trees() {
+    var (world, _) = World();
+
+    Assert.Equal(
+      1f,
+      Read("""{ "at": [0, 0, 0], "tree": "stock.p2.n" }""", world)
+    );
+    Assert.Contains(
+      "test:bar",
+      (string)Read("""{ "at": [0, 0, 0], "tree": "stock.p2.s0" }""", world)
+    );
+    Assert.Equal(
+      9f,
+      Read("""{ "at": [0, 0, 0], "tree": "heat.peak" }""", world)
+    );
+    foreach (string gone in (string[])["stock.p3.n", "stock.p2.s1", "heat.n"]) {
+      Assert.Equal(
+        "",
+        Read($$"""{ "at": [0, 0, 0], "tree": "{{gone}}", "or": "" }""", world)
+      );
+      Assert.Throws<SetupReadingException>(() =>
+        Read($$"""{ "at": [0, 0, 0], "tree": "{{gone}}" }""", world)
+      );
+    }
   }
 
   // Fails when a block reading ignores its wildcard or the cell, or reads air as no block.
