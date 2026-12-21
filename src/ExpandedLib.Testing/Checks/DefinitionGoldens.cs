@@ -105,8 +105,7 @@ public static class DefinitionGoldens {
     Assembly asm
   ) {
     if (
-      !asm.GetCustomAttributes<ExDomainAttribute>()
-        .Any(a => a.Domain == domain)
+      !asm.GetCustomAttributes<ExDomainAttribute>().Any(a => a.Domain == domain)
     )
       return provided;
     var defs = new List<IExDef>(provided);
@@ -130,8 +129,7 @@ public static class DefinitionGoldens {
             $"{location} is both a code-first definition and the file {file}"
           );
         if (
-          ExDefFile.Read(location, JToken.Parse(File.ReadAllText(file)))
-          is { } def
+          ExDefFile.Read(location, JToken.Parse(File.ReadAllText(file))) is { } def
         )
           defs.Add(def);
       }

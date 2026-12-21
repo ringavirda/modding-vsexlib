@@ -97,10 +97,7 @@ public sealed class DefinitionFilesTests : IDisposable {
   public void Collect_reads_the_definition_files_of_the_domains_own_assembly() {
     Plant("blocktypes/forming/press.json", PressFile);
     Plant("itemtypes/ore/lump.json", """{ "code": "lump" }""");
-    Plant(
-      "recipes/grid/press.json",
-      """[{ "name": "a" }, { "name": "b" }]"""
-    );
+    Plant("recipes/grid/press.json", """[{ "name": "a" }, { "name": "b" }]""");
     Assembly asm = ModAssembly();
 
     foreach (
@@ -177,14 +174,9 @@ public sealed class DefinitionFilesTests : IDisposable {
 
     Assert.Equal(
       _files.Path($"assets/{_domain}/blocktypes/forming/press.json"),
-      System.IO.Path.GetFullPath(
-        System.IO.Path.Combine(RepoPaths.Root, listed)
-      )
+      System.IO.Path.GetFullPath(System.IO.Path.Combine(RepoPaths.Root, listed))
     );
-    Premise.Covers(
-      [$"{_domain}/blocktypes/forming/press.json"],
-      _domain
-    );
+    Premise.Covers([$"{_domain}/blocktypes/forming/press.json"], _domain);
   }
 
   private TestWorld Loaded(params (string Path, string Text)[] blocktypes) {

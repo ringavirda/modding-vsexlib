@@ -44,8 +44,15 @@ public sealed class ExpandDefinitions : Task {
         )
         .Write();
       foreach (var (path, _) in written)
-        Log.LogMessage(MessageImportance.High, "Expanded definition written: {0}", path);
-      Created = [.. written.Where(w => w.Created).Select(w => new TaskItem(w.Path))];
+        Log.LogMessage(
+          MessageImportance.High,
+          "Expanded definition written: {0}",
+          path
+        );
+      Created =
+      [
+        .. written.Where(w => w.Created).Select(w => new TaskItem(w.Path)),
+      ];
     } catch (DefException e) {
       foreach (var f in e.Findings)
         Log.LogError(

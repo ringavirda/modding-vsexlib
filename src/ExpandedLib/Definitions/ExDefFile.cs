@@ -48,10 +48,10 @@ internal static class ExDefFile {
         foreach (
           string key in new[]
           {
-            "code",
-            "states",
-            "loadFromProperties",
-            "combine",
+          "code",
+          "states",
+          "loadFromProperties",
+          "combine",
           }
         )
           Rename(group, key);
