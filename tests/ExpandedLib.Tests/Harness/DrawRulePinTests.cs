@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Text;
+using System.Text.RegularExpressions;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
 using Xunit;
@@ -247,8 +248,14 @@ public class DrawRulePinTests
 
   private static string MemberText(MemberInfo member) =>
     member is Type type
-      ? type.FullName ?? type.Name
-      : $"{member.DeclaringType?.FullName}::{member.Name}";
+      ? TypeText(type) ?? type.Name
+      : $"{TypeText(member.DeclaringType)}::{member.Name}";
+
+  // A generic's full name carries the assembly identity of its arguments, version included.
+  private static string? TypeText(Type? type) =>
+    type?.FullName is { } name
+      ? Regex.Replace(name, @", Version=[\d.]+, Culture=\w+, PublicKeyToken=\w+", "")
+      : null;
 
   private static IEnumerable<(OpCode Op, MemberInfo? Member)> Instructions(
     MethodBase method
