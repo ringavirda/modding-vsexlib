@@ -1,0 +1,55 @@
+<Project>
+  <!-- The definition build step: before a mod's assets are collected, the compact definitions of
+       its defs/ folder (beside assets/) are expanded into assets/<domain>/{blocktypes,itemtypes,
+       recipes}, which the repository tracks. Not in the package: ExpandedLib.targets imports this
+       file only when it exists, which is a build against an exlib checkout. A mod without a defs/
+       folder is unaffected. -->
+  <PropertyGroup>
+    <ModDefsRoot Condition="'$(ModDefsRoot)' == ''">$(ModAssetsRoot)\..\defs</ModDefsRoot>
+    <_ExpandsDefinitions
+      Condition="'$(AssetDomain)' != '' and Exists('$(ModDefsRoot)')"
+      >true</_ExpandsDefinitions>
+    <_ExpandedLibBuildProject>$(MSBuildThisFileDirectory)..\src\ExpandedLib.Build\ExpandedLib.Build.csproj</_ExpandedLibBuildProject>
+    <!-- UsingTask takes no item, so the project's output path is spelled out. -->
+    <_ExpandedLibBuildAssembly>$(MSBuildThisFileDirectory)..\src\ExpandedLib.Build\bin\$(Configuration)\net10.0\ExpandedLib.Build.dll</_ExpandedLibBuildAssembly>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_ExpandsDefinitions)' == 'true'">
+    <ProjectReference
+      Include="$(_ExpandedLibBuildProject)"
+      ReferenceOutputAssembly="false"
+      Private="false"
+    />
+  </ItemGroup>
+
+  <UsingTask
+    TaskName="ExpandedLib.Build.ExpandDefinitions"
+    AssemblyFile="$(_ExpandedLibBuildAssembly)"
+  />
+
+  <!-- The Content glob is evaluated before any target runs, so a file created here is added to it. -->
+  <Target
+    Name="ExpandModDefinitions"
+    BeforeTargets="AssignTargetPaths"
+    DependsOnTargets="ResolveProjectReferences"
+    Condition="'$(_ExpandsDefinitions)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+  >
+    <ExpandDefinitions
+      Domain="$(AssetDomain)"
+      DefsRoot="$(ModDefsRoot)"
+      AssetsRoot="$(ModAssetsRoot)"
+      SchemaFile="$(MSBuildThisFileDirectory)schemas\def.1.json"
+    >
+      <Output TaskParameter="Created" ItemName="_CreatedDefinition" />
+    </ExpandDefinitions>
+    <PropertyGroup>
+      <_ModAssetsFull>$([System.IO.Path]::GetFullPath('$(ModAssetsRoot)'))</_ModAssetsFull>
+    </PropertyGroup>
+    <ItemGroup>
+      <Content Include="@(_CreatedDefinition)">
+        <Link>assets$([System.String]::Copy('%(FullPath)').Substring($(_ModAssetsFull.Length)))</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </Content>
+    </ItemGroup>
+  </Target>
+</Project>

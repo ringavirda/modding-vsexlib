@@ -27,6 +27,9 @@
     <!-- The config/lang source generators; netstandard2.0 only, ships nothing. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
 
+    <!-- The task base class of ExpandedLib.Build; MSBuild supplies its own copy when the task runs. -->
+    <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="17.14.28" />
+
     <!-- Public-surface tracking for ExpandedLib and ExpandedLib.Industry (PublicAPI.*.txt); ships nothing. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" />
 

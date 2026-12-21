@@ -262,6 +262,12 @@
     <CompilerVisibleProperty Include="AssetDomain" />
   </ItemGroup>
 
+  <!-- Compact definitions expanded into the asset tree; the file exists in a checkout only. -->
+  <Import
+    Project="$(MSBuildThisFileDirectory)ExpandedLib.Defs.targets"
+    Condition="Exists('$(MSBuildThisFileDirectory)ExpandedLib.Defs.targets')"
+  />
+
   <!-- One shared legacy-usings shim for every project that compiles mod code: the five mod projects,
        all of which set $(AssetDomain), and ExpandedLib.Industry, which is mod code in a second
        assembly and deliberately sets none (exlib's own project already globs the assets they share,
