@@ -162,6 +162,7 @@ internal sealed class SetupHoldBlock : Block, IIgnitable
 {
   public readonly List<string> Calls = [];
   public readonly List<float> Overs = [];
+  public readonly List<long> StepMs = [];
   public int Tries;
   public bool SneakAtStart;
   public bool CtrlAtStart;
@@ -195,6 +196,7 @@ internal sealed class SetupHoldBlock : Block, IIgnitable
   )
   {
     Calls.Add($"step {secondsUsed:0.0}");
+    StepMs.Add(world.ElapsedMilliseconds);
     return secondsUsed
       < (Attributes?["declinesAt"].AsFloat(float.MaxValue) ?? float.MaxValue);
   }
