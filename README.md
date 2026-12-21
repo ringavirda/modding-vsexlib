@@ -99,6 +99,7 @@ public, but it is the family's own content layer and changes without notice.
 src/ExpandedLib/            the mod: ExpandedLib.csproj, modinfo.json, modicon.png, assets/, the framework sources
 src/ExpandedLib.Industry/   the family's content layer, packaged alongside the framework
 src/ExpandedLib.Testing/    the headless xUnit harness
+src/ExpandedLib.Build/      the definition build step's MSBuild task; checkout builds only, needs extools beside
 src/ExpandedLib.Generators/ the config/lang source generators, referenced as an analyzer
 tests/ExpandedLib.Tests/    the suite this repo's own gate runs
 build/                      the MSBuild plumbing the package ships (GamePath resolution, provisioning, asset globs)

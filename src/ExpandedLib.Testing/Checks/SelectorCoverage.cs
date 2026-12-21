@@ -58,9 +58,9 @@ public static class SelectorCoverage {
     return (shapeByType, groupBy);
   }
 
-  /// <summary>Every golden blocktype JSON <paramref name="domain"/> ships, repo-relative and
-  /// forward-slashed.</summary>
-  [CheckHelper("lists a domain's golden blocktype files, which Check reads")]
+  /// <summary>Every golden blocktype JSON <paramref name="domain"/> ships, then every blocktype file
+  /// of its asset folder, repo-relative and forward-slashed.</summary>
+  [CheckHelper("lists a domain's blocktype files, which Check reads")]
   public static IReadOnlyList<string> GoldenBlocktypes(string domain) {
     string root = RepoPaths.Root;
     var marker = $"/goldens/{domain}/blocktypes/";
@@ -84,6 +84,14 @@ public static class SelectorCoverage {
         files.Add(rel);
       }
     }
+    string assets = Path.Combine(RepoPaths.Assets(domain), "blocktypes");
+    if (Directory.Exists(assets))
+      files.AddRange(
+        Directory
+          .EnumerateFiles(assets, "*.json", SearchOption.AllDirectories)
+          .Order(StringComparer.Ordinal)
+          .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+      );
     return files;
   }
 

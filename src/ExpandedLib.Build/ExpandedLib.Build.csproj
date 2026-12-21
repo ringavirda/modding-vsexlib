@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The MSBuild tasks of the build step in build/ExpandedLib.Defs.targets. Source mode only: the
+       package does not carry it, and a package consumer builds from the expanded files its
+       repository tracks. The definition expander is extools' asset library. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- MSBuild loads the task from this output folder, so what it depends on lies beside it. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!-- $(ExtoolsRoot) - the extools checkout, with a trailing slash: EXTOOLS_HOME, else the nearest
+       extools/ holding exmod.ps1 from this repository upward. -->
+  <PropertyGroup Condition="'$(ExtoolsRoot)' == ''">
+    <ExtoolsRoot Condition="'$(EXTOOLS_HOME)' != ''">$(EXTOOLS_HOME)/</ExtoolsRoot>
+    <_ExtoolsParent Condition="'$(ExtoolsRoot)' == ''"
+      >$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'extools/exmod.ps1'))</_ExtoolsParent>
+    <ExtoolsRoot Condition="'$(_ExtoolsParent)' != ''">$(_ExtoolsParent)/extools/</ExtoolsRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference
+      Include="Microsoft.Build.Utilities.Core"
+      ExcludeAssets="runtime"
+      PrivateAssets="all"
+    />
+    <ProjectReference
+      Include="$(ExtoolsRoot)assets/ExlibAssets/ExlibAssets.csproj"
+    />
+  </ItemGroup>
+
+  <Target
+    Name="_CheckExtoolsRoot"
+    BeforeTargets="ResolveProjectReferences;PrepareForBuild"
+  >
+    <Error
+      Condition="!Exists('$(ExtoolsRoot)assets/ExlibAssets/DefTree.cs')"
+      Text="The definition build step needs an extools checkout with the asset library (ExtoolsRoot='$(ExtoolsRoot)'). Clone extools beside this repository or set EXTOOLS_HOME."
+    />
+  </Target>
+</Project>

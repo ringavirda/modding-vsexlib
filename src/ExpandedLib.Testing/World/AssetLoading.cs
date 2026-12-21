@@ -45,13 +45,12 @@ public sealed partial class TestWorld {
   public TestWorld LoadAssets(string modPath, string? gamePath = null) =>
     LoadAssets([modPath], gamePath);
 
-  /// <summary>Loads several mods as one game does: every listed mod's assets in one asset manager,
-  /// every listed mod in <see cref="Mods"/> before any system starts, then the game's own patch loader
-  /// and object loader, each run once over them all.</summary>
+  /// <summary>Loads several mods as one game does: their assets in one asset manager, each in <see cref="Mods"/>
+  /// before any system starts, then the game's patch loader and object loader once over them all.</summary>
   /// <remarks>A patch's <c>dependsOn</c> is met by exlib, the listed mods and any id <see cref="Mods"/>
   /// held before, never by <c>game</c>; its <c>condition</c> reads <see cref="Config"/>'s <c>Tree</c>.
-  /// Each <c>game:</c> file a patch names without a wildcard is read from <c>assets/survival</c>
-  /// whatever its conditions; a file the install lacks is logged as not found. A listed mod's
+  /// Each <c>game:</c> file a patch names without a wildcard is read from <c>assets/survival</c>; a file the
+  /// install lacks is logged as not found. A listed mod's
   /// <c>modinfo.json</c> dependencies besides <c>game</c>, <c>survival</c> and <c>creative</c> load
   /// before it, once, from <see cref="RepoPaths.Assets"/>'s folder; an unreadable one is skipped.
   /// <c>Api.Assets</c> answers the listed mods' shapes, as a server's does.</remarks>
