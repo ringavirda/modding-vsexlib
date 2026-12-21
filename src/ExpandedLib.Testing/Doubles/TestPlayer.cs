@@ -662,7 +662,9 @@ public sealed class TestPlayer {
         return true;
       if (heldFirst && ItemUse())
         return true;
-      if (!sneak && ClientClick.PlacesLast(_world.World, Player, selection, out _))
+      if (
+        !sneak && ClientClick.PlacesLast(_world.World, Player, selection, out _)
+      )
         return false;
       if (sneak && block.PlacedPriorityInteract && BlockUse())
         return true;
