@@ -316,7 +316,7 @@ public sealed class TestPlayer {
     bool sprint,
     float seconds,
     BlockFacing? face,
-    Action? eachSecond
+    Action<int>? slices
   ) =>
     Use(
       pos,
@@ -326,7 +326,7 @@ public sealed class TestPlayer {
       sprint,
       seconds,
       FaceSelection(pos, face ?? BlockFacing.UP),
-      eachSecond
+      slices
     );
 
   /// <summary>Uses the held item on the cell at <paramref name="pos"/> as the server handles a held use:
@@ -364,7 +364,7 @@ public sealed class TestPlayer {
     bool ctrl,
     bool sprint,
     float seconds,
-    Action? eachSecond,
+    Action<int>? slices,
     ItemStack? offHand
   ) {
     if (!(seconds >= 0f))
@@ -390,7 +390,7 @@ public sealed class TestPlayer {
     Player.CurrentBlockSelection.Returns(selection);
     Action release = PressKeys(sneak, ctrl, sprint);
     try {
-      return HoldItem(slot, selection, seconds, eachSecond);
+      return HoldItem(slot, selection, seconds, slices);
     } finally {
       release();
     }
@@ -400,7 +400,7 @@ public sealed class TestPlayer {
     ItemSlot slot,
     BlockSelection selection,
     float seconds,
-    Action? eachSecond
+    Action<int>? slices
   ) {
     EnumHandInteract handUse = Entity.Controls.HandUse;
     Entity.Controls.HandUse = EnumHandInteract.HeldItemInteract;
@@ -423,7 +423,7 @@ public sealed class TestPlayer {
         s =>
           item.OnHeldUseStep(s, slot, Entity, selection, null)
           != EnumHandInteract.None,
-        eachSecond
+        slices
       );
       item.OnHeldUseStop(
         used,
@@ -589,7 +589,7 @@ public sealed class TestPlayer {
     bool sprint,
     float seconds,
     BlockFacing? face,
-    Action? eachSecond,
+    Action<int>? slices,
     Vec3d? hit = null
   ) =>
     Use(
@@ -600,7 +600,7 @@ public sealed class TestPlayer {
       sprint,
       seconds,
       ControlAim.Selection(_world.Accessor, pos, control, face, hit),
-      eachSecond
+      slices
     );
 
   /// <summary>Makes control <paramref name="control"/> of the block at <paramref name="pos"/> the player's
@@ -629,7 +629,7 @@ public sealed class TestPlayer {
     bool ctrl,
     bool sprint,
     float seconds,
-    Action? eachSecond
+    Action<int>? slices
   )
   {
     if (!(seconds >= 0f))
@@ -653,9 +653,9 @@ public sealed class TestPlayer {
       bool holding = !slot.Empty;
       bool heldFirst =
         holding && (!sneak || slot.Itemstack.Collectible.HeldPriorityInteract);
-      bool BlockUse() => BeginBlockUse(block, selection, seconds, eachSecond);
+      bool BlockUse() => BeginBlockUse(block, selection, seconds, slices);
       bool ItemUse() =>
-        HoldItem(slot, selection, seconds, eachSecond)
+        HoldItem(slot, selection, seconds, slices)
         != EnumHandHandling.NotHandled;
 
       if (!sneak && BlockUse())
@@ -682,7 +682,7 @@ public sealed class TestPlayer {
     Block block,
     BlockSelection selection,
     float seconds,
-    Action? eachSecond
+    Action<int>? slices
   )
   {
     if (!block.OnBlockInteractStart(_world.World, Player, selection))
@@ -690,7 +690,7 @@ public sealed class TestPlayer {
     float used = HoldSteps(
       seconds,
       s => block.OnBlockInteractStep(s, _world.World, Player, selection),
-      eachSecond
+      slices
     );
     block.OnBlockInteractStop(used, _world.World, Player, selection);
     return true;
@@ -708,7 +708,7 @@ public sealed class TestPlayer {
     bool sprint,
     float seconds,
     BlockSelection selection,
-    Action? eachSecond
+    Action<int>? slices
   ) {
     if (!(seconds >= 0f))
       throw new ArgumentOutOfRangeException(
@@ -734,7 +734,7 @@ public sealed class TestPlayer {
       float used = HoldSteps(
         seconds,
         s => block.OnBlockInteractStep(s, _world.World, Player, selection),
-        eachSecond
+        slices
       );
       block.OnBlockInteractStop(used, _world.World, Player, selection);
       return true;
@@ -754,19 +754,40 @@ public sealed class TestPlayer {
       ),
     };
 
-  internal static float HoldSteps(
+  /// <summary>Calls <paramref name="step"/> every <see cref="InteractStepSeconds"/> of a hold and runs the
+  /// world a held second at a time.</summary>
+  /// <remarks>A held second that spans the end of the world's running second runs in two parts, split where
+  /// that second ends, so the steps after it are taken with the clock past it.</remarks>
+  /// <param name="seconds">The hold in seconds, 0 or more.</param>
+  /// <param name="step">Takes the seconds held; false ends the hold.</param>
+  /// <param name="slices">Runs the given number of <see cref="TestWorld.SliceMs"/> slices of the world; null
+  /// runs none.</param>
+  /// <returns>The seconds held when <paramref name="step"/> ended the hold, else <paramref name="seconds"/>.</returns>
+  internal float HoldSteps(
     float seconds,
     System.Func<float, bool> step,
-    Action? eachSecond
+    Action<int>? slices
   ) {
     int perSecond = (int)Math.Round(1f / InteractStepSeconds);
     int steps = (int)Math.Floor(seconds / InteractStepSeconds + 1e-4);
+    int whole = steps - steps % perSecond;
+    int second = 1000 / TestWorld.SliceMs;
+    int ran = 0;
     for (int i = 1; i <= steps; i++) {
       float used = i * InteractStepSeconds;
       if (!step(used))
         return used;
-      if (eachSecond != null && i % perSecond == 0)
-        eachSecond();
+      if (slices == null || i > whole)
+        continue;
+      int held = (i - 1) % perSecond + 1;
+      int left = second - _world.MsIntoSecond / TestWorld.SliceMs;
+      if (held == perSecond) {
+        slices(second - ran);
+        ran = 0;
+      } else if (ran == 0 && held * second == left * perSecond) {
+        slices(left);
+        ran = left;
+      }
     }
     return seconds;
   }

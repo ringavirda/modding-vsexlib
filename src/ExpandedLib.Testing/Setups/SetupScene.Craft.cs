@@ -406,7 +406,8 @@ public sealed partial class SetupScene
   )
   {
     HashSet<long> silent = ListenersBesides(entity.Pos);
-    void Second() => TickSecond(TestWorld.GameHoursPerSecond, silent);
+    void Slices(int count) =>
+      RunSlices(count, TestWorld.GameHoursPerSecond, silent);
     for (int n = 0; n < sequence.Steps.Length; n++)
     {
       CraftStep step = sequence.Steps[n];
@@ -431,7 +432,7 @@ public sealed partial class SetupScene
               false,
               seconds,
               null,
-              Second
+              Slices
             )
           )
             throw Fail(where, $"{station} does not take the hold of {label}.");
