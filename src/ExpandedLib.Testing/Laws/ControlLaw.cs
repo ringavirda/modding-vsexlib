@@ -32,9 +32,8 @@ public static class ControlLaw
   /// collision or selection boxes beside <c>principalCell</c> other than the default cube; a placed cell whose
   /// selection lacks a control's id; a control or door leaf box no look of a player standing round the block meets
   /// first, in the states placed, all open and each door open alone, a box behind a shut door judged with that door
-  /// open and a control of kind <c>part</c> by any one of its boxes. A control of <c>stage</c> above 0 is hidden at
-  /// placement: it skips the selection check and the reach check's placed state; an unplaceable variant is not
-  /// judged.</remarks>
+  /// open and a control of kind <c>part</c> by any one of its boxes. A control of <c>stage</c> above 0 skips the
+  /// selection check and the reach check's placed state; an unplaceable variant is not judged.</remarks>
   /// <param name="world">A world holding every variant of the blocks judged and exlib's structure filler (<see
   /// cref="BlockLaws.Run"/> stands one).</param>
   /// <param name="domain">The domain whose blocks are judged.</param>
