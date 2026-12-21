@@ -409,7 +409,11 @@ public class ExSoundsTests : IDisposable {
     Assert.Equal(0.3f, ExSounds.MachineVolume, 3);
 
     TextCommandResult loud = SoundSubCommand.Dispatch("uid-sound", pref, "2.5");
-    TextCommandResult louder = SoundSubCommand.Dispatch("uid-sound", pref, "3.1");
+    TextCommandResult louder = SoundSubCommand.Dispatch(
+      "uid-sound",
+      pref,
+      "3.1"
+    );
 
     Assert.Equal(EnumCommandStatus.Success, loud.Status);
     Assert.Equal(2.5f, ExSounds.MachineVolume, 3);
