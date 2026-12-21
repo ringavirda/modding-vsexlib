@@ -513,6 +513,23 @@ public class BlockLayoutsTests
     Assert.Equal(1, (int)own["fillerOffsets"]!.Single()["y"]!);
   }
 
+  // Fails when the JSON of a definition is read without its layout, or is written into.
+  [Fact]
+  public void Definition_json_resolves_as_its_definition_does()
+  {
+    string one = """{ "schema": 1, "cells": [{ "at": [0, 1, 0] }] }""";
+    ExBlockDef def = ExBlockDef
+      .Create("layouttest", "flask")
+      .Layout(Named(one));
+    JObject golden = JObject.Parse(def.ToJson().ToString());
+
+    JObject resolved = DefinitionLayouts.Resolved(golden);
+
+    Assert.Single((JArray)resolved["attributes"]!["fillerOffsets"]!);
+    Assert.True(JToken.DeepEquals(DefinitionLayouts.Resolved(def), resolved));
+    Assert.True(JToken.DeepEquals(def.ToJson(), golden));
+  }
+
   // Fails when a reference the loader would refuse is written.
   [Fact]
   public void Definition_refuses_a_bad_reference()

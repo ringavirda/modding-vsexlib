@@ -23,7 +23,19 @@ public static class DefinitionLayouts {
   /// which one <c>stages</c> table cannot hold.</exception>
   public static JObject Resolved(ExBlockDef def) {
     ArgumentNullException.ThrowIfNull(def);
-    JObject json = def.ToJson();
+    return Resolved(def.ToJson());
+  }
+
+  /// <summary>A blocktype's JSON, a golden file's for one, with its layouts read into it as
+  /// <see cref="Resolved(ExBlockDef)"/> does.</summary>
+  /// <param name="definition">The blocktype as a definition writes it; not changed.</param>
+  /// <returns>A new object, equal to <paramref name="definition"/> when it names no layout.</returns>
+  /// <exception cref="LayoutException">The layout fails its load check.</exception>
+  /// <exception cref="InvalidOperationException">Two types' layouts draw different elements at one stage,
+  /// which one <c>stages</c> table cannot hold.</exception>
+  public static JObject Resolved(JObject definition) {
+    ArgumentNullException.ThrowIfNull(definition);
+    var json = (JObject)definition.DeepClone();
     var shared = json["attributes"] as JObject;
     var stages = Construction(json)?["stages"] as JArray;
     var named = (JArray?)stages?.DeepClone();
