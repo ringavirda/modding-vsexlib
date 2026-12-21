@@ -513,6 +513,66 @@ public class BlockLayoutsTests
     Assert.Equal(1, (int)own["fillerOffsets"]!.Single()["y"]!);
   }
 
+  private static JArray BuiltBy(params string[] names) =>
+    (JArray)
+      ExBlockDef
+        .Create("layouttest", "flask")
+        .Construction(c =>
+        {
+          foreach (string name in names)
+            c.Stage(name, _ => { });
+        })
+        .ToJson()["entityBehaviors"]!;
+
+  private static IEnumerable<string> Drawn(JToken behaviors) =>
+    behaviors.SelectTokens("$..stages[*].addElements[*]").Select(e => (string)e!);
+
+  // Fails when a type's layout is read against the shared construction instead of the one its entityBehaviorsByType
+  // row holds, or the shared construction is written to.
+  [Fact]
+  public void Definition_resolves_a_layout_against_the_construction_of_its_type()
+  {
+    string deep = """{ "schema": 1, "cells": [{ "at": [0, -1, 0] }], "stages": [{ "name": "bed", "elements": ["Bed", "Deep"] }] }""";
+    string flat = """{ "schema": 1, "cells": [{ "at": [1, 0, 0] }], "stages": [{ "name": "sand", "elements": ["Bed"] }] }""";
+    ExBlockDef def = ExBlockDef
+      .Create("layouttest", "flask")
+      .LayoutByType("*-deep-*", Named(deep))
+      .LayoutByType("*-flat-*", Named(flat))
+      .Construction(c => c.Stage("other", _ => { }))
+      .RootKeyByType("entityBehaviorsByType", "*-deep-*", BuiltBy("bed"))
+      .RootKeyByType("entityBehaviorsByType", "*-flat-*", BuiltBy("sand"));
+
+    JObject resolved = DefinitionLayouts.Resolved(def);
+
+    var byType = (JObject)resolved["entityBehaviorsByType"]!;
+    Assert.Equal(["Bed", "Deep"], Drawn(byType["*-deep-*"]!));
+    Assert.Equal(["Bed"], Drawn(byType["*-flat-*"]!));
+    Assert.Empty(Drawn(resolved["entityBehaviors"]!));
+    Assert.Equal(
+      -1,
+      (int)resolved["attributesByType"]!["*-deep-*"]!["fillerOffsets"]!.Single()["y"]!
+    );
+  }
+
+  // Fails when a layout of the shared attributes leaves a type's own construction without its elements.
+  [Fact]
+  public void Definition_resolves_a_shared_layout_into_every_construction()
+  {
+    string one = """{ "schema": 1, "cells": [{ "at": [0, 1, 0] }], "stages": [{ "name": "bed", "elements": ["Bed"] }] }""";
+    ExBlockDef def = ExBlockDef
+      .Create("layouttest", "flask")
+      .Layout(Named(one))
+      .RootKeyByType("entityBehaviorsByType", "*-deep-*", BuiltBy("bed"))
+      .RootKeyByType("entityBehaviorsByType", "*-flat-*", BuiltBy("bed"));
+
+    JObject resolved = DefinitionLayouts.Resolved(def);
+
+    var byType = (JObject)resolved["entityBehaviorsByType"]!;
+    Assert.Equal(["Bed"], Drawn(byType["*-deep-*"]!));
+    Assert.Equal(["Bed"], Drawn(byType["*-flat-*"]!));
+    Assert.Single((JArray)resolved["attributes"]!["fillerOffsets"]!);
+  }
+
   // Fails when the JSON of a definition is read without its layout, or is written into.
   [Fact]
   public void Definition_json_resolves_as_its_definition_does()

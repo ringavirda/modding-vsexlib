@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Blocks;
@@ -16,7 +17,8 @@ public static class DefinitionLayouts {
   /// <c>attributesByType</c> replaced by the <c>fillerOffsets</c>, <c>principalCell</c> and <c>controls</c> it
   /// stands for, and its elements written into the construction's stages.</summary>
   /// <remarks>The file is read from the repository's assets. A definition with no layout is returned as its
-  /// <c>ToJson</c> gives it.</remarks>
+  /// <c>ToJson</c> gives it. A type's layout fills the construction its <c>entityBehaviorsByType</c> row holds,
+  /// or the shared one when it has none; a layout of the shared attributes fills every such row too.</remarks>
   /// <param name="def">The definition; not changed.</param>
   /// <exception cref="LayoutException">The layout fails its load check.</exception>
   /// <exception cref="InvalidOperationException">Two types' layouts draw different elements at one stage,
@@ -37,15 +39,19 @@ public static class DefinitionLayouts {
     ArgumentNullException.ThrowIfNull(definition);
     var json = (JObject)definition.DeepClone();
     var shared = json["attributes"] as JObject;
-    var stages = Construction(json)?["stages"] as JArray;
-    var named = (JArray?)stages?.DeepClone();
+    JArray? sharedStages = Stages(json["entityBehaviors"]);
+    var ownStages = new Dictionary<string, JArray>();
+    foreach (
+      JProperty row in (json["entityBehaviorsByType"] as JObject)?.Properties()
+        ?? []
+    )
+      if (Stages(row.Value) is { } own)
+        ownStages[row.Name] = own;
     if (json["attributesByType"] is JObject byType)
-      foreach (
-        JObject own in byType
-          .Properties()
-          .Select(p => p.Value)
-          .OfType<JObject>()
-      ) {
+      foreach (JProperty type in byType.Properties()) {
+        if (type.Value is not JObject own)
+          continue;
+        JArray? stages = ownStages.GetValueOrDefault(type.Name) ?? sharedStages;
         var whole = (JObject?)shared?.DeepClone() ?? new JObject();
         // The game's own merge of a type into the shared attributes.
         whole.Merge(own);
@@ -53,10 +59,24 @@ public static class DefinitionLayouts {
           BlockLayouts.ReferenceOf(whole) != null
           && (own["layout"] ?? own["fillerOffsets"]) != null
         )
-          Write(own, BlockLayouts.Resolve(whole, named), stages);
+          Write(
+            own,
+            BlockLayouts.Resolve(whole, (JArray?)stages?.DeepClone()),
+            stages
+          );
       }
-    if (shared != null && BlockLayouts.ReferenceOf(shared) != null)
-      Write(shared, BlockLayouts.Resolve(shared, named), stages);
+    if (shared != null && BlockLayouts.ReferenceOf(shared) != null) {
+      var named = (JArray?)(
+        sharedStages ?? ownStages.Values.FirstOrDefault()
+      )?.DeepClone();
+      BlockLayouts.Tables tables = BlockLayouts.Resolve(shared, named);
+      foreach (JArray own in ownStages.Values.Where(o => o != sharedStages))
+        WriteStages(
+          BlockLayouts.Resolve(shared, (JArray?)own.DeepClone()).Asset!,
+          own
+        );
+      Write(shared, tables, sharedStages);
+    }
     return json;
   }
 
@@ -76,8 +96,13 @@ public static class DefinitionLayouts {
     }
     if (tables.Controls.Count > 0)
       attributes["controls"] = ExBlockDef.ControlRows(tables.Controls);
-    foreach (LayoutStage drawn in tables.Asset!.Stages) {
-      JToken stage = stages!.First(s => (string?)s["name"] == drawn.Name);
+    if (stages != null)
+      WriteStages(tables.Asset!, stages);
+  }
+
+  private static void WriteStages(LayoutAsset asset, JArray stages) {
+    foreach (LayoutStage drawn in asset.Stages) {
+      JToken stage = stages.First(s => (string?)s["name"] == drawn.Name);
       Fill(stage, "addElements", new JArray(drawn.Elements));
       if (drawn.Removes is { Count: > 0 } removes)
         Fill(stage, "removeElements", new JArray(removes));
@@ -92,12 +117,12 @@ public static class DefinitionLayouts {
     stage[key] = elements;
   }
 
-  private static JToken? Construction(JObject json) =>
-    (json["entityBehaviors"] as JArray)
+  private static JArray? Stages(JToken? behaviors) =>
+    (behaviors as JArray)
       ?.FirstOrDefault(b =>
         (string?)b["name"] == nameof(ExRightClickConstructable)
       )
-      ?["properties"];
+      ?["properties"]?["stages"] as JArray;
 
   /// <summary>The text of a layout file of this repository's assets, or null when there is none.</summary>
   internal static string? RepositoryText(AssetLocation location) {
