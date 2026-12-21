@@ -29,6 +29,18 @@ public sealed class ExRecipeDef : IExDef {
     string assetName
   ) => new(domain, category, assetName);
 
+  // Of an existing asset file; the def keeps `json`.
+  internal static ExRecipeDef OfFile(
+    string domain,
+    string category,
+    string assetName,
+    JToken json
+  ) =>
+    new(domain, category, assetName) {
+      _recipes = json as JArray,
+      _single = json is JArray ? null : json,
+    };
+
   /// <summary>The mod id / asset domain this recipe file belongs to.</summary>
   public string Domain => _domain;
 

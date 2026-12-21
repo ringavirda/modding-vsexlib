@@ -54,29 +54,88 @@ public static class DefinitionGoldens {
     Lazy<IReadOnlyList<IExDef>>
   > _collected = new();
 
-  /// <summary>Every code-first def (blocks, items, recipes) <paramref name="asm"/> declares for
-  /// <paramref name="domain"/>, without registering into the process-wide registry.</summary>
+  private static readonly ConcurrentDictionary<
+    (string Domain, Assembly Asm),
+    Lazy<IReadOnlyList<IExDef>>
+  > _provided = new();
+
+  /// <summary>Every def (blocks, items, recipes) <paramref name="asm"/> declares for
+  /// <paramref name="domain"/>, without registering into the process-wide registry, then, when
+  /// <paramref name="asm"/> carries <c>[assembly: ExDomain(domain)]</c>, one for each JSON file of
+  /// the domain's <c>blocktypes</c>, <c>itemtypes</c> and <c>recipes</c> asset folders.</summary>
   /// <remarks>Built once per process for each domain and assembly; callers share the list and its
   /// defs and read them without changing them; a caller that changes them takes
-  /// <see cref="CollectOwned"/>.</remarks>
-  [CheckHelper("collects a domain's code-first definitions")]
+  /// <see cref="CollectOwned"/>. A file's def is not decorated, and the golden checks leave it
+  /// out.</remarks>
+  /// <exception cref="InvalidOperationException">A code-first def and a file hold one
+  /// location.</exception>
+  [CheckHelper("collects a domain's definitions")]
   public static IReadOnlyList<IExDef> Collect(string domain, Assembly asm) =>
     _collected
+      .GetOrAdd(
+        (domain, asm),
+        key => new Lazy<IReadOnlyList<IExDef>>(() =>
+          WithFiles(Provided(key.Domain, key.Asm), key.Domain, key.Asm)
+        )
+      )
+      .Value;
+
+  /// <summary>As <see cref="Collect"/>, built afresh on every call: the list and its defs are the
+  /// caller's to change, and no other caller sees them.</summary>
+  /// <exception cref="InvalidOperationException">A code-first def and a file hold one
+  /// location.</exception>
+  [CheckHelper("collects a domain's definitions for one caller to change")]
+  public static IReadOnlyList<IExDef> CollectOwned(
+    string domain,
+    Assembly asm
+  ) => WithFiles(Build(domain, asm), domain, asm);
+
+  // The code-first defs alone, which are the ones a golden stands for.
+  private static IReadOnlyList<IExDef> Provided(string domain, Assembly asm) =>
+    _provided
       .GetOrAdd(
         (domain, asm),
         key => new Lazy<IReadOnlyList<IExDef>>(() => Build(key.Domain, key.Asm))
       )
       .Value;
 
-  /// <summary>As <see cref="Collect"/>, built afresh on every call: the list and its defs are the
-  /// caller's to change, and no other caller sees them.</summary>
-  [CheckHelper(
-    "collects a domain's code-first definitions for one caller to change"
-  )]
-  public static IReadOnlyList<IExDef> CollectOwned(
+  private static IReadOnlyList<IExDef> WithFiles(
+    IReadOnlyList<IExDef> provided,
     string domain,
     Assembly asm
-  ) => Build(domain, asm);
+  ) {
+    if (
+      !asm.GetCustomAttributes<ExDomainAttribute>().Any(a => a.Domain == domain)
+    )
+      return provided;
+    var defs = new List<IExDef>(provided);
+    var held = provided.Select(d => d.Location).ToHashSet();
+    string assets = RepoPaths.Assets(domain);
+    foreach (string folder in new[] { "blocktypes", "itemtypes", "recipes" }) {
+      string root = Path.Combine(assets, folder);
+      if (!Directory.Exists(root))
+        continue;
+      foreach (
+        string file in Directory
+          .EnumerateFiles(root, "*.json", SearchOption.AllDirectories)
+          .Order(StringComparer.Ordinal)
+      ) {
+        var location = new AssetLocation(
+          domain,
+          Path.GetRelativePath(assets, file).Replace('\\', '/')
+        );
+        if (held.Contains(location))
+          throw new InvalidOperationException(
+            $"{location} is both a code-first definition and the file {file}"
+          );
+        if (
+          ExDefFile.Read(location, JToken.Parse(File.ReadAllText(file))) is { } def
+        )
+          defs.Add(def);
+      }
+    }
+    return defs;
+  }
 
   private static IReadOnlyList<IExDef> Build(string domain, Assembly asm) {
     var defs = new List<IExDef>();
@@ -120,10 +179,10 @@ public static class DefinitionGoldens {
   public static string RelativePath(IExDef def) =>
     def.Location.Domain + "/" + def.Location.Path;
 
-  /// <summary>One xUnit theory case per def, keyed by its <see cref="RelativePath"/>.</summary>
+  /// <summary>One xUnit theory case per code-first def, keyed by its <see cref="RelativePath"/>.</summary>
   [CheckHelper("feeds a theory the golden paths")]
   public static IEnumerable<object[]> Cases(string domain, Assembly asm) =>
-    Collect(domain, asm)
+    Provided(domain, asm)
       .Select(d => RelativePath(d))
       .OrderBy(p => p)
       .Select(p => new object[] { p });
@@ -146,7 +205,7 @@ public static class DefinitionGoldens {
     string goldenRoot,
     string? series
   ) {
-    IExDef def = Collect(domain, asm)
+    IExDef def = Provided(domain, asm)
       .Single(d => RelativePath(d) == relativePath);
     string file = FullPath(goldenRoot, def);
     if (
@@ -189,7 +248,7 @@ public static class DefinitionGoldens {
     string goldenRoot,
     string? series
   ) {
-    var defs = Collect(domain, asm);
+    var defs = Provided(domain, asm);
     string? seriesRoot = series == null ? null : SeriesRoot(goldenRoot, series);
 
     var missing = defs.Where(d =>
@@ -314,7 +373,7 @@ public static class DefinitionGoldens {
     string? series
   ) {
     IReadOnlyList<string> only = WriteFilter(value);
-    IReadOnlyList<IExDef> defs = Collect(domain, asm);
+    IReadOnlyList<IExDef> defs = Provided(domain, asm);
     string[] absent =
       series == null ? [] : [.. Orphans(defs, domain, goldenRoot, goldenRoot)];
 

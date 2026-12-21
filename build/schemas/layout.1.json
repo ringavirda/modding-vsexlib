@@ -1,0 +1,298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://exlib/schemas/layout.1.json",
+  "title": "Expanded layout, schema 1",
+  "description": "The resolved layout of a block that does not fill its cell: cells, boxes by stage and state, controls with tracks, doors, reaches and the elements each construction stage draws. Boxes are in sixteenths of a cell (voxels), north frame, the principal cell at [0, 0, 0]. A box that crosses a cell face is cut into one box per cell.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "cells"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/control"
+      }
+    },
+    "stages": {
+      "description": "One entry per construction stage of the definition, under the stage name the definition uses.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stage"
+      }
+    },
+    "moving": {
+      "description": "Reserved; empty in schema 1.",
+      "type": "object",
+      "maxProperties": 0
+    },
+    "cells": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cell"
+      }
+    }
+  },
+  "$defs": {
+    "triple": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "sixteenths": {
+      "description": "x1, y1, z1, x2, y2, z2 with each corner below its opposite.",
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 6,
+      "maxItems": 6
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/box"
+      }
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "box"
+      ],
+      "properties": {
+        "box": {
+          "$ref": "#/$defs/sixteenths"
+        },
+        "stage": {
+          "description": "First stage the box stands at.",
+          "type": "string",
+          "minLength": 1
+        },
+        "until": {
+          "description": "First stage the box is gone at.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pinned": {
+          "type": "boolean"
+        }
+      }
+    },
+    "cellControl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "box"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "box": {
+          "$ref": "#/$defs/box"
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/triple"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "emptied": {
+          "type": "boolean"
+        },
+        "collision": {
+          "$ref": "#/$defs/boxes"
+        },
+        "selection": {
+          "$ref": "#/$defs/boxes"
+        },
+        "particle": {
+          "$ref": "#/$defs/boxes"
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cellControl"
+          }
+        },
+        "doors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/door"
+          }
+        },
+        "reach": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reach"
+          }
+        }
+      }
+    },
+    "reach": {
+      "description": "Pieces the cell carries over a free cell; at is the offset from the carrying cell.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/triple"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "emptied": {
+          "type": "boolean"
+        },
+        "collision": {
+          "$ref": "#/$defs/boxes"
+        },
+        "selection": {
+          "$ref": "#/$defs/boxes"
+        },
+        "particle": {
+          "$ref": "#/$defs/boxes"
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cellControl"
+          }
+        }
+      }
+    },
+    "door": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control"
+      ],
+      "properties": {
+        "control": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shut": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sixteenths"
+          }
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sixteenths"
+          }
+        },
+        "opening": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sixteenths"
+          }
+        },
+        "openCollides": {
+          "type": "boolean"
+        },
+        "within": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pinned": {
+          "type": "boolean"
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "track": {
+          "description": "Boxes in voxels of the north frame from the principal cell's min corner.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rest"
+          ],
+          "properties": {
+            "rest": {
+              "$ref": "#/$defs/sixteenths"
+            },
+            "clips": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "frame",
+                    "box"
+                  ],
+                  "properties": {
+                    "frame": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "box": {
+                      "$ref": "#/$defs/sixteenths"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "elements"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
