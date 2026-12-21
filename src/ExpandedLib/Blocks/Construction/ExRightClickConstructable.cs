@@ -128,7 +128,10 @@ public class ExRightClickConstructable
     paidBindings =
       properties["paidTextures"].AsObject<Dictionary<string, string>>(null)
       ?? [];
-    var stages = properties["stages"].AsObject<ExConstructionStage[]>(null);
+    var stages = BlockLayouts.FillStages(
+      Block,
+      properties["stages"].AsObject<ExConstructionStage[]>(null)
+    );
     rcc.LateInit(
       stages,
       api,

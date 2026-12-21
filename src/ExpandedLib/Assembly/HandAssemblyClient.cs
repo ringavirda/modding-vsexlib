@@ -4,6 +4,7 @@ using System.Linq;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
 using ExpandedLib.Machines;
+using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -536,11 +537,14 @@ internal sealed class HandAssemblyClient : IRenderer
   /// <summary>The mesh of <paramref name="block"/> as the world draws it: <c>block.Shape</c> with the variant's rotation, never <c>ShapeInventory</c>. A block with construction stages draws the elements of every stage, the finished look.</summary>
   internal static MeshData GhostMesh(ITesselatorAPI tesselator, Block block) {
     if (
-      block
-        .BlockEntityBehaviors?.FirstOrDefault(b =>
-          b.Name == nameof(ExRightClickConstructable)
-        )
-        ?.properties?["stages"].AsObject<ExConstructionStage[]>(null)
+      BlockLayouts.FillStages(
+        block,
+        block
+          .BlockEntityBehaviors?.FirstOrDefault(b =>
+            b.Name == nameof(ExRightClickConstructable)
+          )
+          ?.properties?["stages"].AsObject<ExConstructionStage[]>(null)
+      )
         is { Length: > 0 } stages
       && block.Shape?.Base != null
     ) {

@@ -174,7 +174,7 @@ public partial class BlockTwinTubMPBlower
   #region Footprint
 
   /// <summary>The block's <c>fillerOffsets</c> attribute (from the injected code-first def).</summary>
-  public JsonObject? FillerOffsets => Attributes?["fillerOffsets"];
+  public JsonObject? FillerOffsets => BlockLayouts.FillerOffsets(this);
 
   /// <summary>Rotation applied to the north-frame footprint to reach the placed orientation,
   /// per <see cref="ExOrientation.AngleFromSide"/>.</summary>

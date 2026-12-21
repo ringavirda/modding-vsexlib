@@ -1055,11 +1055,10 @@ public static class ControlBoxes {
       b => new PrincipalTable(PrincipalRow(b), BlockControls.HasParts(b))
     );
 
-  /// <summary>The block's own cell from <c>attributes.principalCell</c>, or null without one.</summary>
-  internal static CellBoxes? PrincipalRow(Block block) {
-    JsonObject? node = block.Attributes?["principalCell"];
-    return node != null && node.Exists ? CellBoxes.Read(node) : null;
-  }
+  /// <summary>The block's own cell from its layout or <c>attributes.principalCell</c>, or null without
+  /// one.</summary>
+  internal static CellBoxes? PrincipalRow(Block block) =>
+    BlockLayouts.PrincipalCell(block);
 
   private static PlacedCell? PlacedFor(Block block, out int angle) {
     angle =
