@@ -762,7 +762,7 @@ public class SetupPreflightTests : IDisposable
   public void A_variants_steps_after_a_layout_run_are_walked_with_the_steps()
   {
     string ghost =
-      "{\"place\": {\"code\": \"platedpipes:ghost\", \"at\": [0, 2, 0]}}";
+      "{\"place\": {\"code\": \"rivetedpipes:ghost\", \"at\": [0, 2, 0]}}";
     var file = Newtonsoft.Json.Linq.JObject.Parse(
       File.ReadAllText(
         Path.Combine(
@@ -783,7 +783,7 @@ public class SetupPreflightTests : IDisposable
       .Throws<InvalidOperationException>(() =>
         SetupScene.Build(
           SetupFile.Parse(file.ToString(), "t.json").ForVariant("v"),
-          [Path.Combine(RepoPaths.Root, "samples", "PlatedPipes")]
+          [Path.Combine(RepoPaths.Root, "samples", "RivetedPipes")]
         )
       )
       .Message;

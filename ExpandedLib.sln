@@ -27,9 +27,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TwinTubBlower.Tests", "samp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BurdenMaker.Tests", "samples\BurdenMaker\tests\BurdenMaker.Tests.csproj", "{D458BF07-8F51-45CF-8D11-E444FA060888}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PlatedPipes", "samples\PlatedPipes\src\PlatedPipes.csproj", "{01707496-661D-43FC-A9EA-313B0ADBF746}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RivetedPipes", "samples\RivetedPipes\src\RivetedPipes.csproj", "{01707496-661D-43FC-A9EA-313B0ADBF746}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PlatedPipes.Tests", "samples\PlatedPipes\tests\PlatedPipes.Tests.csproj", "{D97A5BBC-D6A6-4631-A23E-32043AF26632}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RivetedPipes.Tests", "samples\RivetedPipes\tests\RivetedPipes.Tests.csproj", "{D97A5BBC-D6A6-4631-A23E-32043AF26632}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SashWeights", "samples\SashWeights\src\SashWeights.csproj", "{56F8CFE1-AEE6-489D-B1E3-F02A45481876}"
 EndProject

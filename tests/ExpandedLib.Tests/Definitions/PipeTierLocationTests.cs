@@ -36,7 +36,7 @@ public class PipeTierLocationTests {
   public void Two_tiers_in_one_domain_share_no_definition_location() {
     string[] shared =
     [
-      .. Tier(BlockPipe.PlatedTier)
+      .. Tier(BlockPipe.RivetedTier)
         .Select(d => d.Location.ToString())
         .Intersect(Tier(BlockPipe.CastTier).Select(d => d.Location.ToString()))
         .OrderBy(p => p),
@@ -44,7 +44,7 @@ public class PipeTierLocationTests {
 
     Assert.True(
       shared.Length == 0,
-      $"{shared.Length} definition location(s) are claimed by both the plated and the cast tier. "
+      $"{shared.Length} definition location(s) are claimed by both the riveted and the cast tier. "
         + "Under one domain the second def loaded replaces the first in ExDefinitions, last-writer-wins "
         + "and unlogged, so one whole tier stops existing while every code-level guard stays green:\n  "
         + string.Join("\n  ", shared)
@@ -54,18 +54,18 @@ public class PipeTierLocationTests {
   [Fact]
   public void Every_tier_declares_the_same_number_of_definitions() {
     // Guards the assertion above against a tier that collapsed to nothing.
-    int plated = Tier(BlockPipe.PlatedTier).Count;
+    int riveted = Tier(BlockPipe.RivetedTier).Count;
 
-    Assert.True(plated > 0, "the plated tier declares no definitions at all");
-    Assert.Equal(plated, Tier(BlockPipe.CastTier).Count);
-    Assert.Equal(plated, Tier(BlockPipe.RolledTier).Count);
+    Assert.True(riveted > 0, "the riveted tier declares no definitions at all");
+    Assert.Equal(riveted, Tier(BlockPipe.CastTier).Count);
+    Assert.Equal(riveted, Tier(BlockPipe.RolledTier).Count);
   }
 
   [Fact]
   public void Two_tiers_in_one_domain_share_no_segment_shape() {
     string[] shared =
     [
-      .. ShapesOf(Segments(BlockPipe.PlatedTier))
+      .. ShapesOf(Segments(BlockPipe.RivetedTier))
         .Intersect(ShapesOf(Segments(BlockPipe.CastTier)))
         .OrderBy(p => p),
     ];
@@ -83,7 +83,7 @@ public class PipeTierLocationTests {
     // Fails when a tiered passthrough or bend is drawn with the shared exlib shape again.
     string[] shared =
     [
-      .. ShapesOf(Passthroughs(BlockPipe.PlatedTier))
+      .. ShapesOf(Passthroughs(BlockPipe.RivetedTier))
         .Intersect(ShapesOf(Passthroughs(BlockPipe.CastTier)))
         .OrderBy(p => p),
     ];
@@ -121,7 +121,7 @@ public class PipeTierLocationTests {
     [
       .. new[]
       {
-        BlockPipe.PlatedTier,
+        BlockPipe.RivetedTier,
         BlockPipe.CastTier,
         BlockPipe.RolledTier,
       }

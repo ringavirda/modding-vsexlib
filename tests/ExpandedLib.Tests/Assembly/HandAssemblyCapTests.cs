@@ -32,8 +32,8 @@ public class HandAssemblyCapTests
   private const string CastSpec =
     """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":4,"cap":"test:cap-cast"}}""";
 
-  private const string PlatedSpec =
-    """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt-bundle","perJoint":2,"cap":"test:cap-plated"}}""";
+  private const string RivetedSpec =
+    """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt-bundle","perJoint":2,"cap":"test:cap-riveted"}}""";
 
   private const string NoCapSpec =
     """{"handAssembly":{"tool":"test:wrench-*","fastener":"test:bolt","perJoint":4}}""";
@@ -201,9 +201,9 @@ public class HandAssemblyCapTests
 
   // Fails when the fasteners are spent as one, not as the def's perJoint, or the def's own fastener is not the one spent.
   [Fact]
-  public void FitCap_PlatedFitSpendsTwoBoltBundles()
+  public void FitCap_RivetedFitSpendsTwoBoltBundles()
   {
-    var scene = CapScene.Standing(PlatedSpec, cap: "plated");
+    var scene = CapScene.Standing(RivetedSpec, cap: "riveted");
     scene.Give(scene.Bundle, 5);
 
     Assert.Null(scene.Fit(BlockFacing.NORTH));
@@ -211,7 +211,7 @@ public class HandAssemblyCapTests
     Assert.Equal(3, scene.Carried(scene.Bundle));
     Assert.Equal(2, scene.Record.CapFastenersAt(BlockFacing.NORTH)!.StackSize);
     Assert.Equal(
-      "test:cap-plated",
+      "test:cap-riveted",
       scene.Record.CapAt(BlockFacing.NORTH)!.Collectible.Code.ToString()
     );
   }
@@ -949,10 +949,10 @@ public class HandAssemblyCapTests
       Bolt = world.RegisterItem("test:bolt");
       Bundle = world.RegisterItem("test:bolt-bundle");
       CastCap = world.RegisterItem("test:cap-cast");
-      PlatedCap = world.RegisterItem("test:cap-plated");
+      RivetedCap = world.RegisterItem("test:cap-riveted");
       Player.Hold(
-        cap == "plated"
-          ? new ItemStack(PlatedCap, 2)
+        cap == "riveted"
+          ? new ItemStack(RivetedCap, 2)
           : new ItemStack(CastCap, 2)
       );
       Player.Hotbar[1].Itemstack =
@@ -971,7 +971,7 @@ public class HandAssemblyCapTests
     public Item Bolt { get; }
     public Item Bundle { get; }
     public Item CastCap { get; }
-    public Item PlatedCap { get; }
+    public Item RivetedCap { get; }
     public BEBehaviorAssembled Record { get; private set; } = null!;
 
     public static CapScene Standing(

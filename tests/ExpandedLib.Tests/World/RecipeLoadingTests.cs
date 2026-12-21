@@ -12,7 +12,7 @@ namespace ExpandedLib.Tests;
 /// <summary>The game's own grid recipes in <see cref="TestWorld.LoadRecipes"/>.</summary>
 public class RecipeLoadingTests
 {
-  private static readonly string[] Plated =
+  private static readonly string[] Riveted =
   [
     "game:metalplate-*",
     "game:metalnailsandstrips-*",
@@ -23,9 +23,9 @@ public class RecipeLoadingTests
   {
     var world = new TestWorld();
     world.LoadAssets(
-      [Path.Combine(RepoPaths.Root, "samples", "PlatedPipes")],
+      [Path.Combine(RepoPaths.Root, "samples", "RivetedPipes")],
       null,
-      [.. Plated, .. vanilla]
+      [.. Riveted, .. vanilla]
     );
     return world;
   }

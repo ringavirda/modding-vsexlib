@@ -72,7 +72,7 @@ public class PipeFlowTests {
     for (int i = 0; i < 8; i++) {
       int a = rng.Next(0, nodes);
       int b = (a + 1 + rng.Next(0, nodes - 1)) % nodes;
-      store.AddEdge(a, b, 0.05, 3, FlowPipeClass.Plated);
+      store.AddEdge(a, b, 0.05, 3, FlowPipeClass.Riveted);
     }
     double start = store.TotalGasKg();
 
@@ -146,7 +146,7 @@ public class PipeFlowTests {
     var store = new PipeFlowStore();
     Add(store, 0, 50, volume: 1000);
     Add(store, 1, 45, volume: 1000);
-    int edge = store.AddEdge(0, 1, 0.1, 4, FlowPipeClass.Plated, 0.5);
+    int edge = store.AddEdge(0, 1, 0.1, 4, FlowPipeClass.Riveted, 0.5);
     double dh = store.PressurePa(0) - store.PressurePa(1);
     double rho = 50d / 1000;
     double expected =
@@ -164,10 +164,10 @@ public class PipeFlowTests {
     Assert.Equal(expected, store.FlowKgPerSecond(edge), expected * 1e-3);
   }
 
-  // Fails when the friction factors are not 0.03 cast, 0.025 plated, 0.02 rolled and wrought.
+  // Fails when the friction factors are not 0.03 cast, 0.025 riveted, 0.02 rolled and wrought.
   [Theory]
   [InlineData((int)FlowPipeClass.Cast, 0.03)]
-  [InlineData((int)FlowPipeClass.Plated, 0.025)]
+  [InlineData((int)FlowPipeClass.Riveted, 0.025)]
   [InlineData((int)FlowPipeClass.Rolled, 0.02)]
   [InlineData((int)FlowPipeClass.Wrought, 0.02)]
   public void Friction_ByClass(int pipeClass, double friction) {
@@ -218,7 +218,7 @@ public class PipeFlowTests {
     var store = new PipeFlowStore();
     store.AddNode(NodeKey.Centre(new BlockPos(0, 0, 0)), 1000, 0, 1000, 400);
     store.AddNode(NodeKey.Centre(new BlockPos(1, 0, 0)), 1000, 3000, 2200, 20);
-    int edge = store.AddEdge(0, 1, 0.1, 4, FlowPipeClass.Plated, 0.5);
+    int edge = store.AddEdge(0, 1, 0.1, 4, FlowPipeClass.Riveted, 0.5);
     double dp = store.PressurePa(0) - store.PressurePa(1);
     double rho = 2.2;
     double drop = dp + rho * 9.80665 * (0 - 3000);
@@ -607,7 +607,7 @@ public class PipeFlowTests {
     var store = new PipeFlowStore();
     AddAtPressure(store, 0, 2 * Atm, volume: 0.001);
     AddAtPressure(store, 1, Atm, volume: 0.001);
-    edge = store.AddEdge(0, 1, 0.1, 4, FlowPipeClass.Plated);
+    edge = store.AddEdge(0, 1, 0.1, 4, FlowPipeClass.Riveted);
     return store;
   }
 
@@ -635,7 +635,7 @@ public class PipeFlowTests {
     var calm = new PipeFlowStore();
     Add(calm, 0, 50, volume: 1000);
     Add(calm, 1, 45, volume: 1000);
-    calm.AddEdge(0, 1, 0.1, 4, FlowPipeClass.Plated);
+    calm.AddEdge(0, 1, 0.1, 4, FlowPipeClass.Riveted);
     calm.Step(0.01);
     calm.Step(0.01);
     Assert.Equal(1, calm.LastStepPasses);

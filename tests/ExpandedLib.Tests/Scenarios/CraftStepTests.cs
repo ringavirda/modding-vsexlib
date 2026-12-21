@@ -262,13 +262,13 @@ internal sealed class CraftFixtureChest : BlockEntity
 [Collection("Setups")]
 public class CraftStepTests : IDisposable
 {
-  private const string Straight = "platedpipes:pipe-plated-straight-ns";
+  private const string Straight = "rivetedpipes:pipe-riveted-straight-ns";
   private const string Frame = "setupcraft:frame";
 
-  private static readonly string PlatedPath = Path.Combine(
+  private static readonly string RivetedPath = Path.Combine(
     RepoPaths.Root,
     "samples",
-    "PlatedPipes"
+    "RivetedPipes"
   );
 
   private static readonly string BenchPath = Path.Combine(
@@ -362,11 +362,11 @@ public class CraftStepTests : IDisposable
 
   // Fails when ConsumeInput is skipped.
   [Fact]
-  public void Craft_in_the_hand_grid_makes_the_plated_straight()
+  public void Craft_in_the_hand_grid_makes_the_riveted_straight()
   {
     using SetupScene scene = Build(
-      "platedpipes",
-      PlatedPath,
+      "rivetedpipes",
+      RivetedPath,
       "[{\"craft\": {\"output\": \"" + Straight + "\"}}]"
     );
 
@@ -380,8 +380,8 @@ public class CraftStepTests : IDisposable
   public void A_setup_file_with_a_craft_step_loads_the_recipes()
   {
     using SetupScene scene = Build(
-      "platedpipes",
-      PlatedPath,
+      "rivetedpipes",
+      RivetedPath,
       "[{\"craft\": {\"output\": \"" + Straight + "\"}}]"
     );
 
@@ -396,8 +396,8 @@ public class CraftStepTests : IDisposable
   public void A_setup_loads_the_vanilla_codes_a_recipe_names()
   {
     using SetupScene scene = Build(
-      "platedpipes",
-      PlatedPath,
+      "rivetedpipes",
+      RivetedPath,
       "[{\"craft\": {\"output\": \"" + Straight + "\"}}]"
     );
 

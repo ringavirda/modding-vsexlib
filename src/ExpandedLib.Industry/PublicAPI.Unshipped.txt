@@ -1364,3 +1364,5 @@ virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnOver() -> bool
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnTurnDue(ExpandedLib.Industry.Machining.MachiningJob! job) -> void
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnInfoKey.get -> string!
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceTurn.get -> (System.Numerics.Vector3 Offset, float AngleRad)
+*REMOVED*const ExpandedLib.Industry.Pipes.BlockPipe.PlatedTier = "plated" -> string!
+const ExpandedLib.Industry.Pipes.BlockPipe.RivetedTier = "riveted" -> string!

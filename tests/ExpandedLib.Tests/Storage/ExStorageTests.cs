@@ -243,11 +243,11 @@ public class ExStorageTests {
     }
 
     StorageFacts plates = Facts(7, 6, 1, 1, 64);
-    var plated = (JArray)
+    var riveted = (JArray)
       ExStorage.PileModel(plates, "metal", "game:t")["elements"]!;
-    Assert.Equal(4 * 16, plated.Count);
-    Assert.Equal(7, At(plated, 0, "to")[2] - At(plated, 0, "from")[2], 3);
-    Assert.Equal(5.76, At(plated, 4, "to")[2] - At(plated, 4, "from")[2], 3);
+    Assert.Equal(4 * 16, riveted.Count);
+    Assert.Equal(7, At(riveted, 0, "to")[2] - At(riveted, 0, "from")[2], 3);
+    Assert.Equal(5.76, At(riveted, 4, "to")[2] - At(riveted, 4, "from")[2], 3);
     Assert.Throws<ArgumentException>(() =>
       ExStorage.PileModel(Facts(8, 8), "metal", "game:t")
     );

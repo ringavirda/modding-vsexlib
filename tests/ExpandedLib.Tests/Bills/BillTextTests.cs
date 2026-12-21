@@ -783,7 +783,7 @@ public class BillTextTests : IDisposable
       string code in new[]
       {
         "t:pipe-cast",
-        "t:pipe-plated",
+        "t:pipe-riveted",
         "t:iron",
         "t:sand",
       }
@@ -794,11 +794,11 @@ public class BillTextTests : IDisposable
       new Fake(
         Edge("t:head", BillDepartment.Bench, "t:pipe-*"),
         Edge("t:pipe-cast", BillDepartment.Foundry, "t:sand"),
-        Edge("t:pipe-plated", BillDepartment.Bench, "t:iron") with
+        Edge("t:pipe-riveted", BillDepartment.Bench, "t:iron") with
         {
           Station = "vice",
         },
-        Edge("t:pipe-plated", BillDepartment.Bench, "t:iron") with
+        Edge("t:pipe-riveted", BillDepartment.Bench, "t:iron") with
         {
           Station = "planer",
         }
@@ -836,8 +836,8 @@ public class BillTextTests : IDisposable
     Assert.Equal(
       [
         "t:pipe-cast t:bench",
-        "t:pipe-plated vice",
-        "t:pipe-plated planer",
+        "t:pipe-riveted vice",
+        "t:pipe-riveted planer",
         "t:pipe-cast t:bench",
       ],
       seen

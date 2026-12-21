@@ -27,9 +27,9 @@ public partial class BlockPipe
 
   #region Code-first definitions
 
-  /// <summary>Tier name of the plated pipe family - the early loop's bootstrap rung, 2.5 atm and
+  /// <summary>Tier name of the riveted pipe family - the early loop's bootstrap rung, 2.5 atm and
   /// flanged.</summary>
-  public const string PlatedTier = "plated";
+  public const string RivetedTier = "riveted";
 
   /// <summary>Tier name of the cast pipe family - the steam-era main, 4.5 atm and flanged.</summary>
   public const string CastTier = "cast";

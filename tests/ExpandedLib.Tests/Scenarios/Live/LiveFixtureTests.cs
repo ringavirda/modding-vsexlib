@@ -8,14 +8,14 @@ namespace ExpandedLib.Tests.Scenarios.Live;
 public class LiveFixtureTests {
   // Fails when the fixture loads game:stone only.
   [Fact]
-  public void The_world_holds_the_blower_a_plated_pipe_and_stone() {
+  public void The_world_holds_the_blower_a_riveted_pipe_and_stone() {
     var fixture = LiveFixture.WithSamples();
 
     Block blower = fixture.Test.World.GetBlock(
       new AssetLocation("twintubblower:blower-twintubblower-n")
     );
     Block pipe = fixture.Test.World.GetBlock(
-      new AssetLocation("platedpipes:pipe-plated-straight-we")
+      new AssetLocation("rivetedpipes:pipe-riveted-straight-we")
     );
 
     Assert.Equal("blower-twintubblower-n", blower.Code.Path);

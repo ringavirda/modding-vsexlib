@@ -1,9 +1,9 @@
 {
   "setup": "parity-drain-tick",
-  "description": "A twin-tub blower turned by a creative rotor at speed 20 through one axle feeds a four-cell plated pipe run north of a tier-3 smoke stack that draws 10 L a production tick. The blower's 1000 ms tick pushes air up to 2.2 atm, the stack's 1000 ms tick draws it, and the pipe network's 200 ms tick moves its flow; the run's stored air, flow and the stack's intake are recorded each second. The axle is broken at second 18, stopping the blower; the stack drains the run from then on.",
+  "description": "A twin-tub blower turned by a creative rotor at speed 20 through one axle feeds a four-cell riveted pipe run north of a tier-3 smoke stack that draws 10 L a production tick. The blower's 1000 ms tick pushes air up to 2.2 atm, the stack's 1000 ms tick draws it, and the pipe network's 200 ms tick moves its flow; the run's stored air, flow and the stack's intake are recorded each second. The axle is broken at second 18, stopping the blower; the stack drains the run from then on.",
   "mods": [
     "twintubblower",
-    "platedpipes",
+    "rivetedpipes",
     "smokestack"
   ],
   "config": {
@@ -68,7 +68,7 @@
     {
       "place": {
         "id": "main",
-        "code": "platedpipes:pipe-plated-straight-ns",
+        "code": "rivetedpipes:pipe-riveted-straight-ns",
         "at": [
           5,
           1,
@@ -79,7 +79,7 @@
     {
       "place": {
         "id": "main2",
-        "code": "platedpipes:pipe-plated-straight-ns",
+        "code": "rivetedpipes:pipe-riveted-straight-ns",
         "at": [
           5,
           1,
@@ -90,7 +90,7 @@
     {
       "place": {
         "id": "main3",
-        "code": "platedpipes:pipe-plated-straight-ns",
+        "code": "rivetedpipes:pipe-riveted-straight-ns",
         "at": [
           5,
           1,
@@ -101,7 +101,7 @@
     {
       "place": {
         "id": "main4",
-        "code": "platedpipes:pipe-plated-straight-ns",
+        "code": "rivetedpipes:pipe-riveted-straight-ns",
         "at": [
           5,
           1,

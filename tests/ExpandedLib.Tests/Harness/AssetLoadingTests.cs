@@ -163,11 +163,11 @@ public class AssetLoadingTests
   {
     using var world = new TestWorld();
 
-    world.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "PlatedPipes"));
+    world.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "RivetedPipes"));
 
     Assert.IsType<BlockPipe>(
       world.World.GetBlock(
-        new AssetLocation("platedpipes:pipe-plated-straight-ns")
+        new AssetLocation("rivetedpipes:pipe-riveted-straight-ns")
       )
     );
   }
@@ -193,15 +193,15 @@ public class AssetLoadingTests
   {
     using var world = new TestWorld();
 
-    world.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "PlatedPipes"));
+    world.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "RivetedPipes"));
 
-    ModSystem plated = world.LoadedSystems.Single(s =>
-      s.GetType().Name == "PlatedPipesModSystem"
+    ModSystem riveted = world.LoadedSystems.Single(s =>
+      s.GetType().Name == "RivetedPipesModSystem"
     );
     Assert.Null(
       typeof(ExModSystem)
         .GetField("_modules", BindingFlags.Instance | BindingFlags.NonPublic)!
-        .GetValue(plated)
+        .GetValue(riveted)
     );
   }
 
@@ -211,7 +211,7 @@ public class AssetLoadingTests
   {
     using var world = new TestWorld();
 
-    world.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "PlatedPipes"));
+    world.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "RivetedPipes"));
 
     Assert.DoesNotContain(
       Harmony.GetAllPatchedMethods(),
@@ -243,31 +243,31 @@ public class AssetLoadingTests
   [Fact]
   public void A_world_loaded_after_another_holds_nothing_of_a_mod_it_lacks()
   {
-    var platedPipe = new BlockPipe();
-    platedPipe.VariantStrict["tier"] = BlockPipe.PlatedTier;
-    platedPipe.Variant = new(platedPipe.VariantStrict);
+    var rivetedPipe = new BlockPipe();
+    rivetedPipe.VariantStrict["tier"] = BlockPipe.RivetedTier;
+    rivetedPipe.Variant = new(rivetedPipe.VariantStrict);
     using (var first = new TestWorld())
     {
-      first.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "PlatedPipes"));
+      first.LoadAssets(Path.Combine(RepoPaths.Root, "samples", "RivetedPipes"));
       MetalRegistry.Register(
-        new MetalDef { Code = "platedsteel", MoltenItem = "platedpipes:molten" }
+        new MetalDef { Code = "rivetedsteel", MoltenItem = "rivetedpipes:molten" }
       );
       var preference = Substitute.For<IExPreference>();
-      preference.Key.Returns("platedpipes-units");
+      preference.Key.Returns("rivetedpipes-units");
       ExPreferences.Register(preference);
 
-      Assert.Equal(2.5f, platedPipe.BurstPressure);
+      Assert.Equal(2.5f, rivetedPipe.BurstPressure);
       Assert.Contains(
         ExDefinitions.Blocks,
-        d => d.Location.Domain == "platedpipes"
+        d => d.Location.Domain == "rivetedpipes"
       );
       Assert.Contains(
         ExDefinitions.Recipes,
-        d => d.Location.Domain == "platedpipes"
+        d => d.Location.Domain == "rivetedpipes"
       );
-      Assert.True(ExConfigProfiles.TryGet("platedpipes", out _));
-      Assert.True(MetalRegistry.TryGet("platedpipes:molten", out _));
-      Assert.NotNull(ExPreferences.Find("platedpipes-units"));
+      Assert.True(ExConfigProfiles.TryGet("rivetedpipes", out _));
+      Assert.True(MetalRegistry.TryGet("rivetedpipes:molten", out _));
+      Assert.NotNull(ExPreferences.Find("rivetedpipes-units"));
     }
     using var second = new TestWorld();
 
@@ -275,24 +275,24 @@ public class AssetLoadingTests
 
     Assert.DoesNotContain(
       ExDefinitions.Blocks,
-      d => d.Location.Domain == "platedpipes"
+      d => d.Location.Domain == "rivetedpipes"
     );
     Assert.DoesNotContain(
       ExDefinitions.Items,
-      d => d.Location.Domain == "platedpipes"
+      d => d.Location.Domain == "rivetedpipes"
     );
     Assert.DoesNotContain(
       ExDefinitions.Recipes,
-      d => d.Location.Domain == "platedpipes"
+      d => d.Location.Domain == "rivetedpipes"
     );
     Assert.DoesNotContain(
       second.World.Blocks,
-      b => b.Code?.Domain == "platedpipes"
+      b => b.Code?.Domain == "rivetedpipes"
     );
-    Assert.False(MetalRegistry.TryGet("platedpipes:molten", out _));
-    Assert.False(ExConfigProfiles.TryGet("platedpipes", out _));
-    Assert.Null(ExPreferences.Find("platedpipes-units"));
-    Assert.NotEqual(2.5f, platedPipe.BurstPressure);
+    Assert.False(MetalRegistry.TryGet("rivetedpipes:molten", out _));
+    Assert.False(ExConfigProfiles.TryGet("rivetedpipes", out _));
+    Assert.Null(ExPreferences.Find("rivetedpipes-units"));
+    Assert.NotEqual(2.5f, rivetedPipe.BurstPressure);
     Assert.Empty(second.Log.Warnings);
     Assert.Empty(second.Log.Errors);
   }

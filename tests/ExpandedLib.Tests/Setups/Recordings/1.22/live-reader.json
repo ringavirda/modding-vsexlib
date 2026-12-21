@@ -1,4 +1,4 @@
-{"schema":1,"setup":"live-reader","game":"1.22","mods":{"exlib":"0.8.4","platedpipes":"1.0.0","twintubblower":"1.0.0"},"seconds":20,"steady":[14,20],
+{"schema":1,"setup":"live-reader","game":"1.22","mods":{"exlib":"0.8.4","rivetedpipes":"1.0.0","twintubblower":"1.0.0"},"seconds":20,"steady":[14,20],
 "runs":{"main":{"at":[2,1,0],"units":{"flow":"l/s","pressure":"atm","temperature":"C","volume":"L"},
 "series":{"medium":[[0,""]],
 "flow":[[0,0.00]],

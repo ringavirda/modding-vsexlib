@@ -1,4 +1,4 @@
-// PlatedPipes builds only for the current game version.
+// RivetedPipes builds only for the current game version.
 #if GAME_GE_1_22
 using System.IO;
 using System.Linq;
@@ -14,7 +14,7 @@ namespace ExpandedLib.Tests;
 /// <see cref="TestWorld.LoadRecipes"/>, resolve, and match as the game matches them.</summary>
 public class HarnessRecipesTests
 {
-  private const string Straight = "platedpipes:pipe-plated-straight-ns";
+  private const string Straight = "rivetedpipes:pipe-riveted-straight-ns";
 
   private static readonly string[] Vanilla =
   [
@@ -27,7 +27,7 @@ public class HarnessRecipesTests
   {
     var world = new TestWorld();
     world.LoadAssets(
-      [Path.Combine(RepoPaths.Root, "samples", "PlatedPipes")],
+      [Path.Combine(RepoPaths.Root, "samples", "RivetedPipes")],
       null,
       Vanilla
     );
@@ -63,7 +63,7 @@ public class HarnessRecipesTests
 
   // Fails when the loader's delegate keeps nothing.
   [Fact]
-  public void LoadRecipes_resolves_the_plated_straight()
+  public void LoadRecipes_resolves_the_riveted_straight()
   {
     using TestWorld world = Loaded();
 

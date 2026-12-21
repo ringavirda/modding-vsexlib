@@ -72,7 +72,7 @@ is a third-party mod written against this library end to end: a mega-block reser
 for a mechanical-power port, and a gas-pipe node that produces into the network it stands in.
 `samples/BurdenMaker` is a second, unrelated mod alongside it: a 9-cell mega-block stock house raised
 through a five-stage right-click construction and rendered through a permanent pose animation.
-`samples/PlatedPipes` is the network example, one pipe tier with its own burst pressure and
+`samples/RivetedPipes` is the network example, one pipe tier with its own burst pressure and
 throughput (its wall passthroughs are also the example of a block wearing texture variants, and
 of `ExlibChecks.Exempt`: no recipe makes them, and the sample exempts that finding), and
 `samples/SmokeStack` the multiblock example, a 72-cell chimney that draws gas off the
@@ -103,7 +103,7 @@ src/ExpandedLib.Build/      the definition build step's MSBuild task; checkout b
 src/ExpandedLib.Generators/ the config/lang source generators, referenced as an analyzer
 tests/ExpandedLib.Tests/    the suite this repo's own gate runs
 build/                      the MSBuild plumbing the package ships (GamePath resolution, provisioning, asset globs)
-samples/                    TwinTubBlower, BurdenMaker, PlatedPipes, SmokeStack, SashWeights and WasherPunch, third-party mods written against this library
+samples/                    TwinTubBlower, BurdenMaker, RivetedPipes, SmokeStack, SashWeights and WasherPunch, third-party mods written against this library
 templates/                  the `dotnet new` templates a consumer installs (block, item, recipe, config, tests, ...)
 scripts/                    the exmod launchers this repo checks in
 dist/                       release output (zips, NuGet packages) - not checked in

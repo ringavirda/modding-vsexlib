@@ -108,10 +108,10 @@ public class BillExpandTests : IDisposable
   [Fact]
   public void A_wildcard_takes_the_first_part_that_needs_no_melt()
   {
-    foreach (string code in new[] { "t:pipe-cast", "t:pipe-plated" })
+    foreach (string code in new[] { "t:pipe-cast", "t:pipe-riveted" })
       _world.RegisterItem(code);
     BillSources.RegisterMelt("t:molten", new FakeMelt());
-    BillEdge head = Edge("t:head", 1, [Take("t:@(pipe-(cast|plated))", 2)]);
+    BillEdge head = Edge("t:head", 1, [Take("t:@(pipe-(cast|riveted))", 2)]);
     BillEdge cast = Edge("t:pipe-cast", 1, [Take("t:casting", 1)]);
     BillEdge casting = Edge("t:casting", 1, [Take("t:molten", 100)]);
 
@@ -121,10 +121,10 @@ public class BillExpandTests : IDisposable
       head,
       cast,
       casting,
-      Edge("t:pipe-plated", 1, [Take("game:plate-iron", 1)])
+      Edge("t:pipe-riveted", 1, [Take("game:plate-iron", 1)])
     );
 
-    Assert.Equal(2, Assert.Single(bill, l => l.Code == "t:pipe-plated").Count);
+    Assert.Equal(2, Assert.Single(bill, l => l.Code == "t:pipe-riveted").Count);
     Assert.DoesNotContain(bill, l => l.Code == "t:pipe-cast");
 
     Assert.Contains(
@@ -134,7 +134,7 @@ public class BillExpandTests : IDisposable
         head,
         cast,
         casting,
-        Edge("t:pipe-plated", 1, [Take("t:molten", 1)])
+        Edge("t:pipe-riveted", 1, [Take("t:molten", 1)])
       ),
       l => l.Code == "t:pipe-cast"
     );
@@ -870,14 +870,14 @@ public class BillExpandTests : IDisposable
   [Fact]
   public void A_choice_the_world_does_not_offer_reads_as_the_default()
   {
-    foreach (string code in new[] { "t:pipe-cast", "t:pipe-plated", "t:rod" })
+    foreach (string code in new[] { "t:pipe-cast", "t:pipe-riveted", "t:rod" })
       _world.RegisterItem(code);
     BillSources.Register(
       "t:fake",
       new Fake([
         Edge("t:head", 1, [Take("t:pipe-*", 1), Take("t:part", 1)]),
         Edge("t:pipe-cast", 1, [Take("game:clay", 1)]),
-        Edge("t:pipe-plated", 1, [Take("game:plate", 1), Take("game:nail", 1)]),
+        Edge("t:pipe-riveted", 1, [Take("game:plate", 1), Take("game:nail", 1)]),
         Edge("t:rod", 1, [Take("game:stick", 1)]),
         .. TwoWays("t:part"),
       ])
@@ -902,7 +902,7 @@ public class BillExpandTests : IDisposable
   public void A_chosen_item_answers_its_pattern_at_every_depth()
   {
     _world.RegisterItem("t:pipe-cast");
-    _world.RegisterItem("t:pipe-plated");
+    _world.RegisterItem("t:pipe-riveted");
     BillSources.Register(
       "t:fake",
       new Fake(
@@ -910,7 +910,7 @@ public class BillExpandTests : IDisposable
         Edge("t:frame", 1, [Take("t:wall", 1)]),
         Edge("t:wall", 1, [Take("t:pipe-*", 2)]),
         Edge("t:pipe-cast", 1, [Take("game:clay", 1)]),
-        Edge("t:pipe-plated", 1, [Take("game:plate", 1), Take("game:nail", 1)])
+        Edge("t:pipe-riveted", 1, [Take("game:plate", 1), Take("game:nail", 1)])
       )
     );
 
@@ -921,13 +921,13 @@ public class BillExpandTests : IDisposable
       );
 
     Assert.Equal(
-      ["t:pipe-cast", "t:pipe-plated"],
+      ["t:pipe-cast", "t:pipe-riveted"],
       Bill.Items(_world.World, "t:pipe-*")
     );
     Assert.Equal(("t:pipe-cast", 3d), (Pipe().Code, Pipe().Count));
-    BillLine plated = Pipe(new BillChoice("t:pipe-*", "t:pipe-plated"));
-    Assert.Equal(("t:pipe-plated", 3d), (plated.Code, plated.Count));
-    Assert.Equal(["t:pipe-*"], plated.Accepts);
+    BillLine riveted = Pipe(new BillChoice("t:pipe-*", "t:pipe-riveted"));
+    Assert.Equal(("t:pipe-riveted", 3d), (riveted.Code, riveted.Count));
+    Assert.Equal(["t:pipe-*"], riveted.Accepts);
   }
 
   // Fails when a built head standing in another's structure is added to it, when the surplus over what stands

@@ -175,7 +175,7 @@ public class PipeSteamTests {
 
   #region Hammer
 
-  // Fails when a non-cast class takes the crack, or the 10 m/s, 25 % liquid or saturation condition is dropped, so a plated run cracks, a dry or warm node bangs, a slow entry bangs, or a subcooled node with a wall below its steam's saturation does not.
+  // Fails when a non-cast class takes the crack, or the 10 m/s, 25 % liquid or saturation condition is dropped, so a riveted run cracks, a dry or warm node bangs, a slow entry bangs, or a subcooled node with a wall below its steam's saturation does not.
   [Theory]
   [InlineData(0, true, 0.3, 20, true)]
   [InlineData(1, false, 0.3, 20, true)]

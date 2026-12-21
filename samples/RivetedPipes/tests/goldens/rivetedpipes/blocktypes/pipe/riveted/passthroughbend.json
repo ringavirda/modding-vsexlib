@@ -1,0 +1,167 @@
+{
+  "code": "pipe",
+  "class": "exlib.BlockPipePassthrough",
+  "entityClass": "exlib.BlockEntityPipePassthrough",
+  "blockmaterial": "Ceramic",
+  "sounds": {
+    "walk": "game:walk/stone",
+    "place": "game:block/ceramicplace",
+    "byTool": {
+      "Pickaxe": {
+        "hit": "game:block/rock-hit-pickaxe",
+        "break": "game:block/rock-break-pickaxe"
+      }
+    }
+  },
+  "maxstacksize": 1,
+  "creativeinventory": {
+    "general": [
+      "*-passthroughbend-*-nw"
+    ],
+    "rivetedpipes": [
+      "*-passthroughbend-*-nw"
+    ]
+  },
+  "attributes": {
+    "handbook": {
+      "groupBy": [
+        "pipe-riveted-passthroughbend-*"
+      ]
+    }
+  },
+  "behaviors": [
+    {
+      "name": "Lockable"
+    },
+    {
+      "name": "ExOrientable",
+      "properties": {
+        "mode": "network",
+        "scheme": "PipeBend"
+      }
+    }
+  ],
+  "texturesByType": {
+    "*": {
+      "front1": {
+        "base": "game:block/clay/brick/four/running/cream1",
+        "overlays": [
+          "game:block/clay/brick/four/running/{brick}1"
+        ]
+      }
+    }
+  },
+  "textures": {
+    "normal4": {
+      "base": "game:block/metal/corroded/normal4"
+    }
+  },
+  "renderpass": "OpaqueNoCull",
+  "faceCullMode": "NeverCull",
+  "lightAbsorption": 0,
+  "sidesolid": {
+    "all": true
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "variantgroups": [
+    {
+      "code": "tier",
+      "states": [
+        "riveted"
+      ]
+    },
+    {
+      "code": "type",
+      "states": [
+        "passthroughbend"
+      ]
+    },
+    {
+      "code": "brick",
+      "states": [
+        "fire",
+        "black",
+        "brown",
+        "cream",
+        "gray",
+        "orange",
+        "red",
+        "tan"
+      ]
+    },
+    {
+      "code": "orientation",
+      "states": [
+        "nw",
+        "se",
+        "en",
+        "ws",
+        "un",
+        "us",
+        "uw",
+        "ue",
+        "dn",
+        "ds",
+        "dw",
+        "de"
+      ]
+    }
+  ],
+  "shapebytype": {
+    "*-passthroughbend-*-nw": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend"
+    },
+    "*-passthroughbend-*-en": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 270
+    },
+    "*-passthroughbend-*-se": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 180
+    },
+    "*-passthroughbend-*-ws": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 90
+    },
+    "*-passthroughbend-*-dn": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateZ": 90
+    },
+    "*-passthroughbend-*-de": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 270,
+      "rotateZ": 90
+    },
+    "*-passthroughbend-*-ds": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 180,
+      "rotateZ": 90
+    },
+    "*-passthroughbend-*-dw": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 90,
+      "rotateZ": 90
+    },
+    "*-passthroughbend-*-un": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateZ": 270
+    },
+    "*-passthroughbend-*-ue": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 270,
+      "rotateZ": 270
+    },
+    "*-passthroughbend-*-us": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 180,
+      "rotateZ": 270
+    },
+    "*-passthroughbend-*-uw": {
+      "base": "rivetedpipes:pipe/riveted/passthroughbend",
+      "rotateY": 90,
+      "rotateZ": 270
+    }
+  }
+}

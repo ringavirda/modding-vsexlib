@@ -59,19 +59,19 @@ public class FlowCellTests {
     public WeakCellEntity() => Behaviors.Add(new WeakCell(this));
   }
 
-  private sealed class PlatedCell(BlockEntity be) : BEBehaviorPipeFlowCell(be) {
+  private sealed class RivetedCell(BlockEntity be) : BEBehaviorPipeFlowCell(be) {
     public override FlowBore? Bore => WeakMain;
 
-    internal override FlowPipeClass PipeClass => FlowPipeClass.Plated;
+    internal override FlowPipeClass PipeClass => FlowPipeClass.Riveted;
   }
 
-  private sealed class PlatedCellEntity : BlockEntityNetworkNode {
+  private sealed class RivetedCellEntity : BlockEntityNetworkNode {
     public override string NetworkType {
       get => "pipeflow";
       set { }
     }
 
-    public PlatedCellEntity() => Behaviors.Add(new PlatedCell(this));
+    public RivetedCellEntity() => Behaviors.Add(new RivetedCell(this));
   }
 
   private sealed class FlowCellEntity : BlockEntityNetworkNode {
@@ -463,10 +463,10 @@ public class FlowCellTests {
 
   // Fails when every reconciled edge is laid as cast.
   [Fact]
-  public void Edge_TakesThePlatedClass() {
+  public void Edge_TakesTheRivetedClass() {
     var w = NewWorld();
     Lay(w, 40, Entry(2));
-    Lay(w, 41, Entry(2, WeakMain), new PlatedCellEntity());
+    Lay(w, 41, Entry(2, WeakMain), new RivetedCellEntity());
     var store = RunAt(w, 40).Store;
 
     Tick(w, 40);
@@ -475,12 +475,12 @@ public class FlowCellTests {
       store.IndexOf(Key(40)),
       store.IndexOf(Key(41))
     );
-    Assert.Equal(FlowPipeClass.Plated, store.ClassOf(edge));
+    Assert.Equal(FlowPipeClass.Riveted, store.ClassOf(edge));
   }
 
   // Fails when a tier maps to the wrong class.
   [Theory]
-  [InlineData(BlockPipe.PlatedTier, "Plated")]
+  [InlineData(BlockPipe.RivetedTier, "Riveted")]
   [InlineData(BlockPipe.CastTier, "Cast")]
   [InlineData(BlockPipe.RolledTier, "Rolled")]
   [InlineData(null, "Cast")]

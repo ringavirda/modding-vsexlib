@@ -36,7 +36,7 @@ public class SetupSceneDumpTests : IDisposable
       : Path.Combine(
         RepoPaths.Root,
         "samples",
-        id == "platedpipes" ? "PlatedPipes" : "TwinTubBlower"
+        id == "rivetedpipes" ? "RivetedPipes" : "TwinTubBlower"
       );
 
   private static SetupScene Build(string? variant)

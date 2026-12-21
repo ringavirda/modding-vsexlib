@@ -18,22 +18,22 @@ public class SetupRunStepTests : IDisposable
 {
   public void Dispose() => SetupPlacers.Clear();
 
-  private const string Plated = "platedpipes:pipe-plated-";
+  private const string Riveted = "rivetedpipes:pipe-riveted-";
 
   private const string Family =
-    "[\"platedpipes:pipe-plated-straight-*\", \"platedpipes:pipe-plated-bend-*\", \"platedpipes:pipe-plated-tjunction-*\", \"platedpipes:pipe-plated-xjunction-*\"]";
+    "[\"rivetedpipes:pipe-riveted-straight-*\", \"rivetedpipes:pipe-riveted-bend-*\", \"rivetedpipes:pipe-riveted-tjunction-*\", \"rivetedpipes:pipe-riveted-xjunction-*\"]";
 
   private static SetupScene Build(string layout, string steps) =>
     SetupScene.Build(
       SetupFile.Parse(
-        "{\"setup\": \"t\", \"description\": \"d\", \"mods\": [\"platedpipes\"], "
+        "{\"setup\": \"t\", \"description\": \"d\", \"mods\": [\"rivetedpipes\"], "
           + (layout == "" ? "" : "\"layout\": " + layout + ", ")
           + "\"steps\": "
           + steps
           + ", \"seconds\": 10, \"record\": {}}",
         "t.json"
       ),
-      [Path.Combine(RepoPaths.Root, "samples", "PlatedPipes")]
+      [Path.Combine(RepoPaths.Root, "samples", "RivetedPipes")]
     );
 
   private const string EndsWe =
@@ -41,7 +41,7 @@ public class SetupRunStepTests : IDisposable
 
   private static string Step(string body, string family = Family) =>
     "[{\"run\": {\"code\": \""
-    + Plated
+    + Riveted
     + "straight-we\", \"family\": "
     + family
     + ", "
@@ -63,7 +63,7 @@ public class SetupRunStepTests : IDisposable
     );
 
     Assert.Equal(
-      [.. Enumerable.Repeat(Plated + "straight-we", 4)],
+      [.. Enumerable.Repeat(Riveted + "straight-we", 4)],
       Codes(scene, "lane")
     );
     Assert.Equal([0, 1, 2, 3], scene.CellsOf("lane").Select(c => c.X));
@@ -90,9 +90,9 @@ public class SetupRunStepTests : IDisposable
     string[] codes = Codes(scene, "lane");
 
     Assert.Equal(5, codes.Length);
-    Assert.Equal(Plated + "straight-we", codes[0]);
-    Assert.Equal(Plated + "bend-ws", codes[2]);
-    Assert.Equal(Plated + "straight-ns", codes[4]);
+    Assert.Equal(Riveted + "straight-we", codes[0]);
+    Assert.Equal(Riveted + "bend-ws", codes[2]);
+    Assert.Equal(Riveted + "straight-ns", codes[4]);
   }
 
   // Fails when a run that comes back to its first cell lays and reports that cell twice.
@@ -108,7 +108,7 @@ public class SetupRunStepTests : IDisposable
 
     Assert.Equal(8, scene.CellsOf("ring").Count);
     Assert.Equal(8, scene.CellsOf("ring").Distinct().Count());
-    Assert.Equal(Plated + "bend-se", Codes(scene, "ring")[0]);
+    Assert.Equal(Riveted + "bend-se", Codes(scene, "ring")[0]);
   }
 
   // Fails when an open face does not join the run to a cell of an earlier run, or that cell does
@@ -118,7 +118,7 @@ public class SetupRunStepTests : IDisposable
   {
     string layout =
       "{\"legend\": {\"P\": {\"run\": \"base\", \"code\": \""
-      + Plated
+      + Riveted
       + "straight-we\", \"family\": "
       + Family
       + "}, \"o\": {\"open\": true}}, \"layers\": {\"0\": [\"oPPPo\"]}}";
@@ -131,11 +131,11 @@ public class SetupRunStepTests : IDisposable
     );
 
     Assert.Equal(
-      Plated + "tjunction-wne",
+      Riveted + "tjunction-wne",
       scene.World.GetBlock(new BlockPos(2, 0, 0)).Code.ToString()
     );
     Assert.Equal(
-      Plated + "straight-ns",
+      Riveted + "straight-ns",
       scene.World.GetBlock(new BlockPos(2, 0, -2)).Code.ToString()
     );
     Assert.Same(
@@ -202,13 +202,13 @@ public class SetupRunStepTests : IDisposable
       Build(
         "",
         "[{\"run\": {\"code\": \""
-          + Plated
+          + Riveted
           + "wire\", \"from\": [0, 0, 0], \"to\": [1, 0, 0]}}]"
       )
     );
 
     Assert.Contains("steps[0]", e.Message);
-    Assert.Contains(Plated + "wire\" is not registered by the load", e.Message);
+    Assert.Contains(Riveted + "wire\" is not registered by the load", e.Message);
   }
 
   // Fails when the orientation group of the code is not turned into a wildcard: the run along z
@@ -219,13 +219,13 @@ public class SetupRunStepTests : IDisposable
     using SetupScene scene = Build(
       "",
       "[{\"run\": {\"id\": \"lane\", \"code\": \""
-        + Plated
+        + Riveted
         + "straight-we\", \"from\": [0, 0, 0], \"to\": [0, 0, 3], "
         + "\"open\": [{\"at\": [0, 0, 0], \"face\": \"n\"}, {\"at\": [0, 0, 3], \"face\": \"s\"}]}}]"
     );
 
     Assert.Equal(
-      [.. Enumerable.Repeat(Plated + "straight-ns", 4)],
+      [.. Enumerable.Repeat(Riveted + "straight-ns", 4)],
       Codes(scene, "lane")
     );
   }
@@ -236,13 +236,13 @@ public class SetupRunStepTests : IDisposable
   {
     using SetupScene scene = Build(
       "{\"legend\": {\"P\": {\"run\": \"base\", \"code\": \""
-        + Plated
+        + Riveted
         + "straight-we\"}, \"o\": {\"open\": true}}, \"layers\": {\"0\": [\"oPPo\"]}}",
       "[]"
     );
 
     Assert.Equal(
-      [.. Enumerable.Repeat(Plated + "straight-we", 2)],
+      [.. Enumerable.Repeat(Riveted + "straight-we", 2)],
       Codes(scene, "base")
     );
   }
@@ -288,7 +288,7 @@ public class SetupRunStepTests : IDisposable
         "",
         Step(
           "\"from\": [0, 0, 0], \"via\": [[1, 0, 0]], \"to\": [1, 0, 1], \"open\": [{\"at\": [0, 0, 0], \"face\": \"w\"}]",
-          "\"" + Plated + "straight-*\""
+          "\"" + Riveted + "straight-*\""
         )
       )
     );
