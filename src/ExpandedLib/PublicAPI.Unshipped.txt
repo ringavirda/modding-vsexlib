@@ -1737,3 +1737,14 @@ ExpandedLib.Storage.StorageVariant.StorageVariant(string! Path, Newtonsoft.Json.
 static ExpandedLib.Storage.ExStorage.Store(ExpandedLib.Definitions.ExItemDef! def, System.Collections.Generic.IReadOnlyList<ExpandedLib.Storage.StorageVariant!>! variants) -> ExpandedLib.Definitions.ExItemDef!
 ExpandedLib.Helpers.ClientFrame
 static ExpandedLib.Helpers.ClientFrame.Dt(Vintagestory.API.Common.ICoreAPI? api, float deltaTime) -> float
+ExpandedLib.Blocks.ExConstructionStage.Name -> string?
+ExpandedLib.Definitions.ConstructionStages.Stage(string! name, System.Action<ExpandedLib.Definitions.ConstructionStage!>! configure) -> ExpandedLib.Definitions.ConstructionStages!
+ExpandedLib.Definitions.ExBlockDef.Layout(string! reference) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Definitions.ExBlockDef.LayoutByType(string! typeWildcard, string! reference) -> ExpandedLib.Definitions.ExBlockDef!
+ExpandedLib.Structures.BlockLayouts
+static ExpandedLib.Structures.BlockLayouts.Controls(Vintagestory.API.Common.Block! block) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.BlockControl!>!
+static ExpandedLib.Structures.BlockLayouts.FillerOffsets(Vintagestory.API.Common.Block! block) -> Vintagestory.API.Datastructures.JsonObject?
+static ExpandedLib.Structures.BlockLayouts.FillStages(Vintagestory.API.Common.Block! block, ExpandedLib.Blocks.ExConstructionStage![]? stages) -> ExpandedLib.Blocks.ExConstructionStage![]?
+static ExpandedLib.Structures.BlockLayouts.Of(Vintagestory.API.Common.Block! block) -> ExpandedLib.Structures.LayoutAsset?
+static ExpandedLib.Structures.BlockLayouts.PrincipalCell(Vintagestory.API.Common.Block! block) -> ExpandedLib.Blocks.CellBoxes?
+override ExpandedLib.ExpandedLibModSystem.AssetsLoaded(Vintagestory.API.Common.ICoreAPI! api) -> void

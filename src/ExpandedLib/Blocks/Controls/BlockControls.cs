@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -28,17 +29,18 @@ public sealed record BlockControl(
   ControlTrack? Track = null
 );
 
-/// <summary>Reads a block's <c>attributes.controls</c> table.</summary>
+/// <summary>Reads a block's control table: the controls of its layout, or <c>attributes.controls</c> of a
+/// block with none.</summary>
 public static class BlockControls {
   private static readonly ConditionalWeakTable<
     Block,
     IReadOnlyList<BlockControl>
   > Tables = new();
 
-  /// <summary>The <c>controls</c> rows of <paramref name="block"/>'s attributes, parsed once per block;
+  /// <summary>The controls of <paramref name="block"/> (<see cref="BlockLayouts.Controls"/>), read once per block;
   /// the list is shared and is not changed by callers. Empty when the block has no table.</summary>
   public static IReadOnlyList<BlockControl> Of(Block block) =>
-    Tables.GetValue(block, Parse);
+    Tables.GetValue(block, BlockLayouts.Controls);
 
   internal const string PartKind = "part";
 
@@ -49,8 +51,8 @@ public static class BlockControls {
   public static BlockControl? Find(Block block, string id) =>
     Of(block).FirstOrDefault(c => c.Id == id);
 
-  private static IReadOnlyList<BlockControl> Parse(Block block) {
-    JsonObject? node = block.Attributes?["controls"];
+  /// <summary>The rows of a <c>controls</c> node; empty for none.</summary>
+  internal static IReadOnlyList<BlockControl> Parse(JsonObject? node) {
     if (node == null || !node.Exists)
       return [];
     var rows = new List<BlockControl>();

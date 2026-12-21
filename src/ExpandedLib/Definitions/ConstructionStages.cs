@@ -40,6 +40,19 @@ public sealed class ConstructionStages {
     return this;
   }
 
+  /// <summary>Appends one build stage under <paramref name="name"/>, by which the block's layout file refers
+  /// to it: the elements it draws and the boxes that stand from it on are the layout's.</summary>
+  /// <param name="name">The stage's name, unique in the construction. Written to <c>name</c>.</param>
+  /// <param name="configure">Configures the stage as <see cref="Stage(Action{ConstructionStage})"/> does.</param>
+  public ConstructionStages Stage(
+    string name,
+    Action<ConstructionStage> configure
+  ) =>
+    Stage(stage => {
+      stage.Named(name);
+      configure(stage);
+    });
+
   /// <summary>Declares <paramref name="key"/> as a variant the placement stores through
   /// <see cref="Blocks.ExRightClickConstructable.StoreVariant"/>, so every stage may take it as
   /// <c>{key}</c> and the stage check reads it as stored before stage 1. Writes the top-level
@@ -125,6 +138,8 @@ public sealed class ConstructionStage {
     _stored = stored;
     _index = index;
   }
+
+  internal void Named(string name) => _stage["name"] = name;
 
   /// <summary>The shape elements this stage reveals. Sets <c>addElements</c>.</summary>
   public ConstructionStage AddElements(params string[] elements) {
