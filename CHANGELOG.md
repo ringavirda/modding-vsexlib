@@ -62,6 +62,7 @@ see the git history.
 
 ### Changed
 
+- **A setup's `complete` with a `to` below the last stage leaves a multiblock's layout alone** (ExpandedLib.Testing, ExpandedLib.Testing.Live): only the construction stages up to `to` are paid; no cell is raised and no completion is asked.
 - **`FlowPipeClass.Riveted` and `BlockPipe.RivetedTier`** (ExpandedLib.Industry): the plated pipe class and tier are renamed riveted, tier value `riveted`; `Plated` and `PlatedTier` are gone, and the `PlatedPipes` sample is `RivetedPipes`. A friction factor of 0.025 is unchanged.
 - **Definitions in asset files are checked too** (ExpandedLib, ExpandedLib.Testing): `AssetCheckSource.BlockDefinitions` yields a domain's enabled blocktype files beside its registered definitions, so `/exmod verify` judges a JSON block as it does a code-first one. `DefinitionGoldens.Collect` and `CollectOwned` read the blocktype, itemtype and recipe files of a mod whose assembly carries `ExDomain`, and throw when a file and a code-first definition hold one location; the golden checks still cover the code-first ones only. `SelectorCoverage.GoldenBlocktypes` lists the blocktype files as well.
 - **Machine-sound volume** (ExpandedLib.Industry): `ExSounds.MachineVolume` and `.exmod sound` take any tenth from 0 to 3, so a player can make machines louder than recorded; 1 stays the default and saved values keep their meaning. A refused value answers with the range, a saved value outside it is clamped and one that is not a number plays at 1.

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using ExpandedLib.Blocks;
 using ExpandedLib.Definitions;
 using ExpandedLib.Scenarios;
@@ -422,6 +423,49 @@ public class StructureStepTests {
           scene.Fixture.Context.Setup.BlockEntityAt(new BlockPos(0, 10, 0))!
       ).StructureComplete
     );
+  }
+
+  /// <summary>Fails when a "to" below the last stage still raises the layout and waits for it, or
+  /// when a "to" of the last stage no longer does.</summary>
+  [Theory]
+  [InlineData(2, false)]
+  [InlineData(1, true)]
+  public void Complete_below_the_last_stage_raises_nothing(
+    int stages,
+    bool raised
+  ) {
+    var scene = new Scene();
+    IReadOnlyList<SetupStep> steps = scene.Steps(
+      """
+      [
+        { "place": { "id": "n", "code": "exlib:probe-node-n", "at": [0, 10, 1] } },
+        { "place": { "id": "m", "code": "exlib:probe-n", "at": [0, 10, 0] } },
+        { "complete": { "of": "m", "to": 0 } }
+      ]
+      """
+    );
+    scene.Run(steps.Take(2));
+    BlockEntity machine = scene.Fixture.Context.Setup.BlockEntityAt(
+      new BlockPos(0, 10, 0)
+    )!;
+    var constructable = new ExRightClickConstructable(machine);
+    ReflectionHelpers.SetField(
+      constructable,
+      "rcc",
+      new ExRightClickConstruction {
+        Stages = [
+          .. Enumerable.Range(0, stages).Select(_ => new ExConstructionStage()),
+        ],
+      }
+    );
+    machine.Behaviors.Add(constructable);
+    scene.Fixture.Context.Player = (ScenarioPlayer)
+      RuntimeHelpers.GetUninitializedObject(typeof(ScenarioPlayer));
+
+    scene.Run(steps.Skip(2));
+
+    Assert.Equal(raised ? scene.Brick.Id : 0, scene.Block(1, 10, 0).Id);
+    Assert.Equal(raised, ((TestMegablock)machine).StructureComplete);
   }
 
   /// <summary>Fails when a block with no layout reports ok (V72), or a construction is told it has
