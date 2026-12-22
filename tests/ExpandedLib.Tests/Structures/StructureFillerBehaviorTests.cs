@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Industry.MechanicalPower;
@@ -17,6 +18,58 @@ namespace ExpandedLib.Tests;
 /// filler hosts on the principal's behalf, such as a mechanical-power intake at the cell where an axle
 /// couples.</summary>
 public class StructureFillerBehaviorTests {
+  #region Held footprint
+
+  private static JsonObject HeldRows(int x) =>
+    new(
+      JToken.Parse(
+        $"[{{ \"x\": {x}, \"y\": 0, \"z\": 0, \"collisionBox\": "
+          + "{ \"x1\": 0, \"y1\": 0, \"z1\": 0, \"x2\": 1, \"y2\": 0.5, \"z2\": 1 }, "
+          + "\"behaviors\": [ { \"code\": \"test.X\", \"properties\": { \"n\": 1 } } ] }]"
+      )
+    );
+
+  private static FillerCell HeldCell(JsonObject rows) =>
+    Assert.Single(
+      StructureFillers.FootprintCells(new Host(rows), new BlockPos(0, 0, 0), 0)
+    );
+
+  [Fact]
+  public void A_footprint_is_parsed_once_for_its_attributes() {
+    JsonObject rows = HeldRows(1);
+    Assert.Equal(1, HeldCell(rows).Pos.X);
+
+    rows.Token[0]!["x"] = 5;
+
+    Assert.Equal(1, HeldCell(new JsonObject(rows.Token)).Pos.X);
+  }
+
+  [Fact]
+  public void Attributes_loaded_anew_are_parsed_anew() {
+    Assert.Equal(1, HeldCell(HeldRows(1)).Pos.X);
+    Assert.Equal(2, HeldCell(HeldRows(2)).Pos.X);
+  }
+
+  [Fact]
+  public void A_caller_cannot_write_the_held_footprint() {
+    JsonObject rows = HeldRows(1);
+    FillerCell first = HeldCell(rows);
+
+    first.CollisionBoxes![0].Y2 = 1;
+    first.Behaviors![0].Properties!.Token = new JObject();
+    first.Behaviors[0] = first.Behaviors[0] with { Code = "test.Y" };
+
+    FillerCell again = HeldCell(rows);
+    Assert.Equal(0.5f, again.CollisionBoxes![0].Y2);
+    Assert.Equal("test.X", again.Behaviors![0].Code);
+    Assert.Equal(1, again.Behaviors[0].Properties!["n"].AsInt());
+    Assert.Throws<NotSupportedException>(() =>
+      ((IList<FillerOffset>)StructureFillers.Offsets(rows)).Clear()
+    );
+  }
+
+  #endregion
+
   #region Parsing
 
   [Fact]
