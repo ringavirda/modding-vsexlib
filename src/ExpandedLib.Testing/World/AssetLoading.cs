@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using ExpandedLib.Definitions;
+using ExpandedLib.Rendering;
 using ExpandedLib.Structures;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -807,6 +808,7 @@ public sealed partial class TestWorld {
     AssetCategory.lang,
     AssetCategory.config,
     LayoutTexts.Category(),
+    ShapeSurfaces.Category(),
   ];
 
   /// <summary>Finds the mod's compiled assembly under <c>modPath/bin/</c>: the first dll (recursive

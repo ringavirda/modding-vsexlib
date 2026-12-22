@@ -2,6 +2,7 @@ using System.ComponentModel;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Helpers;
 using ExpandedLib.Registries;
+using ExpandedLib.Rendering;
 using ExpandedLib.Structures;
 using HarmonyLib;
 using Vintagestory.API.Client;
@@ -29,6 +30,7 @@ public class ExpandedLibModSystem : ModSystem {
 
   public override void StartPre(ICoreAPI api) {
     LayoutTexts.Category();
+    ShapeSurfaces.Category();
     HandbookPageFiles.Category();
     _incompatible = IncompatibleMods.Message(api.ModLoader, Mod.Info.Version);
     if (_incompatible != null)
@@ -74,12 +76,14 @@ public class ExpandedLibModSystem : ModSystem {
       NoSnowCells.Attach(sapi);
   }
 
-  /// <summary>Reads the layout files, after the asset patches (0.05) and before the object loader's blocks
-  /// (0.2); a singleplayer client reads its own server's
+  /// <summary>Reads the layout and surface files, after the asset patches (0.05) and before the object loader's
+  /// blocks (0.2); a singleplayer client reads its own server's
   /// (<see cref="ExWorldState.ResetsOnLoad"/>).</summary>
   public override void AssetsLoaded(ICoreAPI api) {
-    if (ExWorldState.ResetsOnLoad(api))
+    if (ExWorldState.ResetsOnLoad(api)) {
       LayoutTexts.Load(api);
+      ShapeSurfaces.Load(api);
+    }
   }
 
   /// <summary>Loads the shared catalogues (liquids, material roles, process routes, process jobs, craft sequences, bay
@@ -89,6 +93,7 @@ public class ExpandedLibModSystem : ModSystem {
   public override void AssetsFinalize(ICoreAPI api) {
     Blocks.PlacedDescriptionPatch.Resolve(api.ModLoader);
     BlockLayouts.Check(api);
+    ShapeSurfaces.Check(api);
     if (api.Side == EnumAppSide.Server)
       Checks.AssetCheckSource.NoteHeldRecipes(api);
     if (ExWorldState.ResetsOnLoad(api))
