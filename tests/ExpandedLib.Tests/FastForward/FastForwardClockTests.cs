@@ -129,7 +129,8 @@ public class FastForwardClockTests {
       w.Networks.ServerTick(w.Accessor, 0.2f);
 
     Assert.Equal(
-      IndustryValues.LitresPerPipe - IndustryValues.EvaporationLitresPerDay / 4f,
+      IndustryValues.LitresPerPipe
+        - IndustryValues.EvaporationLitresPerDay / 4f,
       run.State!.Volume,
       3
     );

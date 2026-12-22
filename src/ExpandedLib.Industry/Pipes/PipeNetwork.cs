@@ -483,7 +483,8 @@ public class PipeNetwork : BlockNetwork {
     int origCount = Math.Max(
       1,
       origPipe.State.MaxVolume > 0f
-        ? (int)MathF.Round(origPipe.State.MaxVolume / IndustryValues.LitresPerPipe)
+        ? (int)
+          MathF.Round(origPipe.State.MaxVolume / IndustryValues.LitresPerPipe)
         : original.Nodes.Count
     );
     float maxVolume = Nodes.Count * IndustryValues.LitresPerPipe;

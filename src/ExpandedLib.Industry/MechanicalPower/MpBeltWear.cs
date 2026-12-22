@@ -84,7 +84,9 @@ public sealed class MpBeltWear {
       : ToSize;
 
   private static float GripNm(int size) =>
-    size == 2 ? IndustryValues.MpBeltCapSize2Nm : IndustryValues.MpBeltCapSize1Nm;
+    size == 2
+      ? IndustryValues.MpBeltCapSize2Nm
+      : IndustryValues.MpBeltCapSize1Nm;
 
   /// <summary>Wears the belt by the energy it slipped; does nothing for no slip, no time or a belt with no life.</summary>
   /// <param name="slipPowerW">Power (W) the belt dissipated slipping.</param>

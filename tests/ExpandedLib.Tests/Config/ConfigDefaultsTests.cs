@@ -198,8 +198,8 @@ public class ConfigDefaultsTests {
 
   // The stores the two generated accessors declare, loaded in the order the mod systems run.
   private static (ExlibConfig, IndustryConfig) LoadBoth(Disk disk) {
-    var declared = (ExConfigRegister<IndustryConfig>)
-      Store(typeof(IndustryValues));
+    var declared =
+      (ExConfigRegister<IndustryConfig>)Store(typeof(IndustryValues));
     var core = new ExConfigRegister<ExlibConfig>("ex_values.json", "exlib");
     var industry = new ExConfigRegister<IndustryConfig>(
       declared.FileName,

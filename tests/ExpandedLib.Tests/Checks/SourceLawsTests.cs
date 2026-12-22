@@ -724,13 +724,22 @@ public class SourceLawsTests(ITestOutputHelper output) {
   public void A_value_no_source_reads_is_named() {
     IReadOnlyList<string> found = Unreads();
 
-    Assert.Contains("Planted0.cs:2: IndustryValues.GasLeakRate" + Unread, found);
-    Assert.Contains("Planted0.cs:3: IndustryValues.LitresPerPipe" + Unread, found);
+    Assert.Contains(
+      "Planted0.cs:2: IndustryValues.GasLeakRate" + Unread,
+      found
+    );
+    Assert.Contains(
+      "Planted0.cs:3: IndustryValues.LitresPerPipe" + Unread,
+      found
+    );
     Assert.Contains(
       "Planted0.cs:5: ExlibValues.AmbientTemperature" + Unread,
       found
     );
-    Assert.Contains("Planted0.cs:1: IndustryValues.MpIdleTorque" + Unread, found);
+    Assert.Contains(
+      "Planted0.cs:1: IndustryValues.MpIdleTorque" + Unread,
+      found
+    );
   }
 
   // Fails when UnreadTunables names a value read through the accessor, a config instance, a

@@ -87,8 +87,7 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
     TConfig config = Read(doc, api);
 
     string current =
-      api.ModLoader.GetMod(_modId.Split('.')[0])?.Info?.Version
-      ?? string.Empty;
+      api.ModLoader.GetMod(_modId.Split('.')[0])?.Info?.Version ?? string.Empty;
     ApplyMigrations(config, current, api.Logger);
     Sanitize(config, api.Logger);
     config.ConfigVersion = current;

@@ -31,7 +31,9 @@ public static class MoltenCooling {
     CoolingContact contact = CoolingContact.Lined
   ) =>
     surfaceOverVolume > 0f
-      ? IndustryValues.MoltenCoolingConstant * Factor(contact) * surfaceOverVolume
+      ? IndustryValues.MoltenCoolingConstant
+        * Factor(contact)
+        * surfaceOverVolume
       : 0f;
 
   /// <summary>The multiplier <paramref name="contact"/> puts on the rate.</summary>

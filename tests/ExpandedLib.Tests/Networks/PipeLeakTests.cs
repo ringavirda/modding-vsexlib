@@ -69,7 +69,11 @@ public class PipeLeakTests {
 
     w.Tick();
 
-    Assert.Equal(charged - 2f * IndustryValues.GasLeakRate, run.State!.Volume, 3);
+    Assert.Equal(
+      charged - 2f * IndustryValues.GasLeakRate,
+      run.State!.Volume,
+      3
+    );
   }
 
   // Fails when the gas loss ignores the tick's dt.

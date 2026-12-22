@@ -658,7 +658,10 @@ public class SandStationTests : IDisposable {
     scene.Pour(40, 250f);
     scene.Interact(null);
 
-    Assert.Equal(IndustryValues.MoltenCooldownDefault, scene.Molten.CooldownSpeed);
+    Assert.Equal(
+      IndustryValues.MoltenCooldownDefault,
+      scene.Molten.CooldownSpeed
+    );
   }
 
   // Fails when AfterShakeOut returns Empty, or the pieces yield is not the batch count.

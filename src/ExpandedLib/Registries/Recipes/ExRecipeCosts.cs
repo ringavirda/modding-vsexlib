@@ -107,10 +107,7 @@ public static class ExRecipeCosts {
   ) {
     bool changed = false;
     if (source.Ingredients is { Count: > 0 })
-      changed |= AddMissing(
-        target.Ingredients ??= new(),
-        source.Ingredients
-      );
+      changed |= AddMissing(target.Ingredients ??= new(), source.Ingredients);
     if (source.ReturnedStacks is { Count: > 0 })
       changed |= AddMissing(
         target.ReturnedStacks ??= new(),

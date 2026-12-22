@@ -102,7 +102,9 @@ public class ExRecipeCostsTests {
   private sealed class Catalogue : IExVersionedConfig {
     public string? ConfigVersion { get; set; }
     public Dictionary<string, RecipeCostEntry> Recipes { get; set; } =
-      new() { ["x"] = new() { Type = "grid", Match = "m:x" } };
+      new() {
+        ["x"] = new() { Type = "grid", Match = "m:x" },
+      };
   }
 
   // One server load over the file as it stands, with the live recipe taking these quantities.

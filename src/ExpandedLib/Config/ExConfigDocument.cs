@@ -80,7 +80,9 @@ public sealed class ExConfigDocument {
     var next = JObject.FromObject(value);
     if (_doc[modId] is JObject old)
       foreach (var prop in old.Properties())
-        if (next.GetValue(prop.Name, StringComparison.OrdinalIgnoreCase) == null)
+        if (
+          next.GetValue(prop.Name, StringComparison.OrdinalIgnoreCase) == null
+        )
           next[prop.Name] = prop.Value;
     _doc[modId] = next;
   }

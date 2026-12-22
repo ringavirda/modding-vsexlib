@@ -34,7 +34,8 @@ public static class MoltenMetal {
   public static float LiquidThreshold => IndustryValues.MetalLiquidThreshold;
 
   /// <summary>Fraction of the melting point below which metal counts as fully hardened.</summary>
-  public static float HardenedThreshold => IndustryValues.MetalHardenedThreshold;
+  public static float HardenedThreshold =>
+    IndustryValues.MetalHardenedThreshold;
 
   /// <summary>Below this temperature ( deg C) hot metal emits no block light.</summary>
   public static float GlowMinTemp => IndustryValues.MetalGlowMinTemp;
@@ -59,7 +60,10 @@ public static class MoltenMetal {
     var stack = new ItemStack(item, 1);
     // SetTemperature first: creates the "temperature" tree SetCooldownSpeed writes into.
     SetTemperature(world, stack, temperature);
-    SetCooldownSpeed(stack, cooldownSpeed ?? IndustryValues.MoltenCooldownDefault);
+    SetCooldownSpeed(
+      stack,
+      cooldownSpeed ?? IndustryValues.MoltenCooldownDefault
+    );
     return stack;
   }
 

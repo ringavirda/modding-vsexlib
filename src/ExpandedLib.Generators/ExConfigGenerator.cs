@@ -181,9 +181,9 @@ public sealed class ExConfigGenerator : IIncrementalGenerator {
       .Any(m => m.IsStatic && m is IFieldSymbol or IPropertySymbol);
 
     var movedKeysFrom =
-      attr
-        .NamedArguments.FirstOrDefault(na => na.Key == "MovedKeysFrom")
-        .Value.Value as string;
+      attr.NamedArguments.FirstOrDefault(na =>
+        na.Key == "MovedKeysFrom"
+      ).Value.Value as string;
 
     bool resetUnrecorded =
       attr
