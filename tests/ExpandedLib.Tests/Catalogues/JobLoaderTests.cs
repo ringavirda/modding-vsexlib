@@ -473,7 +473,12 @@ public sealed class JobLoaderTests {
   public void A_bill_takes_the_ways_of_a_domain_in_id_order() {
     using var world = new TestWorld();
     foreach (
-      string code in new[] { "fanblower:fanboss", "fanblower:castfanboss", "fanblower:chips" }
+      string code in new[]
+      {
+        "fanblower:fanboss",
+        "fanblower:castfanboss",
+        "fanblower:chips",
+      }
     )
       world.RegisterItem(code);
     var registry = new JobRegistry();
