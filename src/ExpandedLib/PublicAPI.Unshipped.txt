@@ -757,6 +757,7 @@ static ExpandedLib.Catalogues.CraftSequenceRegistry.Shared.get -> ExpandedLib.Ca
 static ExpandedLib.Catalogues.CraftSequenceSet.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Catalogues.CraftSequenceSet? set, out string? error) -> bool
 static ExpandedLib.Catalogues.CraftToolDefault.Hammer.get -> ExpandedLib.Catalogues.CraftToolDefault!
 static ExpandedLib.Checks.ExlibChecks.CraftingGrid(string! domain, int size, string! station) -> void
+static ExpandedLib.Checks.ExlibChecks.Drafts(string! at, params string![]! from) -> void
 static ExpandedLib.Checks.ExlibChecks.Gathered(string! domain, string! pattern, string! how) -> void
 static ExpandedLib.Checks.ExlibChecks.Produces(string! domain, string! code, string! source, string! at, params string![]! from) -> void
 static ExpandedLib.Checks.ExlibChecks.Runs(string! domain, string! machine, string! blockCode) -> void

@@ -978,6 +978,47 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     );
   }
 
+  // Fails when a drafting declaration fires no edge for a design item, fires one for an item without
+  // the attribute, or does not wait on its block.
+  [Fact]
+  public void A_design_item_is_drafted_at_the_declared_table()
+  {
+    _files.Write("assets/walk/itemtypes/press.json", Plain("press"));
+    _files.Write(
+      "assets/walk/itemtypes/plan.json",
+      "{ \"code\": \"plan\", \"attributes\": { \"design\": { } }, "
+        + "\"creativeinventory\": { \"general\": [\"*\"] } }"
+    );
+    using TestWorld reached = Planted(
+      ["blank"],
+      [Recipe(Stick, "press")],
+      Stick
+    );
+    ExlibChecks.Drafts("walk:press", Stick);
+    string finding = Assert.Single(Walk(reached).Findings);
+    Assert.StartsWith("walk:blank | ", finding);
+
+    using TestWorld unreached = Planted([], [], Stick);
+    ExlibChecks.Drafts("walk:press", Stick);
+    Assert.Contains(
+      Walk(unreached).Findings,
+      f => f.StartsWith("walk:plan | ") && f.Contains("waits on walk:press,")
+    );
+  }
+
+  [Fact]
+  public void A_drafting_declaration_names_an_input_and_is_kept_once()
+  {
+    Assert.Throws<ArgumentException>(() => ExlibChecks.Drafts("walk:press"));
+
+    ExlibChecks.Drafts("walk:press", Stick);
+    ExlibChecks.Drafts("walk:press", Stick);
+    Assert.Single(ExlibChecks.Drafted());
+
+    ExlibChecks.ClearDeclarations();
+    Assert.Empty(ExlibChecks.Drafted());
+  }
+
   [Fact]
   public void A_gathered_declaration_starts_the_walk_from_its_block()
   {
