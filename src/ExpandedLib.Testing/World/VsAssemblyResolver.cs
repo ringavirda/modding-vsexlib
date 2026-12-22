@@ -3,8 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using ExpandedLib.Rendering;
 using ExpandedLib.Definitions;
+using ExpandedLib.Rendering;
 using ExpandedLib.Structures;
 
 namespace ExpandedLib.Testing;

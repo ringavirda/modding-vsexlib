@@ -105,7 +105,10 @@ public static class SurfaceLoader {
 
     public SurfaceAsset Asset(JObject root) {
       Known(root, RootKeys, "a surface file");
-      if (root["schema"]?.Type != JTokenType.Integer || (int)root["schema"]! != 1)
+      if (
+        root["schema"]?.Type != JTokenType.Integer
+        || (int)root["schema"]! != 1
+      )
         throw Fail("schema", "must be 1");
       var regions = new List<SurfaceRegion>();
       var names = new HashSet<string>();
@@ -135,8 +138,7 @@ public static class SurfaceLoader {
           throw Fail(rows, "must be an array");
         boxes.AddRange(array.Select(Box));
       }
-      SurfaceFill? fill =
-        obj["fill"] is { } node ? Fill(Object(node)) : null;
+      SurfaceFill? fill = obj["fill"] is { } node ? Fill(Object(node)) : null;
       int covers =
         (elements.Count > 0 ? 1 : 0)
         + (boxes.Count > 0 ? 1 : 0)
@@ -276,7 +278,8 @@ public static class SurfaceLoader {
             $"the code asks for no region '{region.Name}'"
           );
         foreach (
-          (string? value, string field) in new[] {
+          (string? value, string field) in new[]
+          {
             (region.Fill?.Value, "fill.value"),
             (region.Material, "material"),
             (region.Temperature, "temperature"),
@@ -285,7 +288,10 @@ public static class SurfaceLoader {
           if (value == null)
             continue;
           if (!context.Values.Contains(value))
-            throw Fail($"{at}.{field}", $"the code supplies no value '{value}'");
+            throw Fail(
+              $"{at}.{field}",
+              $"the code supplies no value '{value}'"
+            );
           used.Add(value);
         }
         if (context.Elements == null)
@@ -319,8 +325,7 @@ public static class SurfaceLoader {
     }
 
     private void Forms(SurfaceAsset asset, SurfaceContext context) {
-      var wanted =
-        context.Forms ?? new Dictionary<string, SurfaceFormFields>();
+      var wanted = context.Forms ?? new Dictionary<string, SurfaceFormFields>();
       foreach (string name in asset.Forms.Keys)
         if (!wanted.ContainsKey(name))
           throw Fail($"forms.{name}", "the code reads no such form");

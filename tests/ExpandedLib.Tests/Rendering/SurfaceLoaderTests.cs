@@ -227,8 +227,20 @@ public class SurfaceLoaderTests {
 
   // Fails when the index is read as a letter of the name, or a number is lost or taken from another path.
   [Theory]
-  [InlineData(new[] { "Metal/Piece0", "Metal/Piece1", "Metal/Pieces", "Metal/Piece1/Lip" }, new[] { 0, 1 })]
-  [InlineData(new[] { "Metal/Piece3", "Metal/Piece12", "Slag/Piece4" }, new[] { 3, 12 })]
+  [InlineData(
+    new[]
+    {
+      "Metal/Piece0",
+      "Metal/Piece1",
+      "Metal/Pieces",
+      "Metal/Piece1/Lip",
+    },
+    new[] { 0, 1 }
+  )]
+  [InlineData(
+    new[] { "Metal/Piece3", "Metal/Piece12", "Slag/Piece4" },
+    new[] { 3, 12 }
+  )]
   public void An_indexed_path_names_one_element_per_number(
     string[] elements,
     int[] numbers
@@ -236,14 +248,8 @@ public class SurfaceLoaderTests {
     var found = SurfaceLoader.Expand("Metal/Piece{n}/*", elements);
 
     Assert.Equal(numbers, found.Keys);
-    Assert.Equal(
-      numbers.Select(n => $"Metal/Piece{n}/*"),
-      found.Values
-    );
-    Load(
-      PieceFile,
-      new SurfaceContext(["fill"], ["piece"], elements)
-    );
+    Assert.Equal(numbers.Select(n => $"Metal/Piece{n}/*"), found.Values);
+    Load(PieceFile, new SurfaceContext(["fill"], ["piece"], elements));
   }
 
   // Fails when an index nothing matches, or a second index, passes the check.
@@ -271,7 +277,11 @@ public class SurfaceLoaderTests {
   [InlineData("extra", "1", "extra")]
   [InlineData("regions", "{}", "regions")]
   [InlineData("regions[0].boxes", "[[7, 0, 0, 9, 16]]", "regions[0].boxes[0]")]
-  [InlineData("regions[0].boxes", "[[9, 0, 0, 7, 16, 16]]", "regions[0].boxes[0]")]
+  [InlineData(
+    "regions[0].boxes",
+    "[[9, 0, 0, 7, 16, 16]]",
+    "regions[0].boxes[0]"
+  )]
   [InlineData("regions[0].elements", "[\"Vessel\"]", "regions[0]")]
   [InlineData("regions[0].fill", "{ \"value\": \"fill\" }", "regions[0].fill")]
   [InlineData("regions[0].fill.travel", "1", "regions[0].fill")]
@@ -287,9 +297,7 @@ public class SurfaceLoaderTests {
   ) {
     string text = With(root => {
       int dot = path.LastIndexOf('.');
-      var owner = (JObject)(
-        dot < 0 ? root : root.SelectToken(path[..dot])!
-      );
+      var owner = (JObject)(dot < 0 ? root : root.SelectToken(path[..dot])!);
       owner[path[(dot + 1)..]] = JToken.Parse(value);
     });
 
@@ -315,7 +323,8 @@ public class SurfaceLoaderTests {
   public void Schema_file_holds_the_keys_the_loader_accepts() {
     var dir = new DirectoryInfo(AppContext.BaseDirectory);
     while (
-      dir != null && !System.IO.File.Exists(Path.Combine(dir.FullName, "ExpandedLib.sln"))
+      dir != null
+      && !System.IO.File.Exists(Path.Combine(dir.FullName, "ExpandedLib.sln"))
     )
       dir = dir.Parent;
     var schema = JObject.Parse(
@@ -469,7 +478,8 @@ public class SurfaceLoaderTests {
     api.Assets.GetMany("surfaces/", Arg.Any<string>(), Arg.Any<bool>())
       .Returns(files);
     foreach (
-      (string shape, string element) in new[] {
+      (string shape, string element) in new[]
+      {
         ("one", "Piece0"),
         ("two", "Piece7"),
         ("bare", "Gate"),

@@ -26,11 +26,7 @@ public sealed record SurfaceAsset(
   public SurfaceForm Form(string name) =>
     Forms.TryGetValue(name, out SurfaceForm? form)
       ? form
-      : throw new SurfaceException(
-        File,
-        "forms",
-        $"no form is named '{name}'"
-      );
+      : throw new SurfaceException(File, "forms", $"no form is named '{name}'");
 }
 
 /// <summary>One surface of a shape: the elements or boxes it covers and what it varies with. It has elements

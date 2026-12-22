@@ -1,4 +1,3 @@
-using ExpandedLib.Rendering;
 using ExpandedLib.Bills;
 using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
@@ -7,6 +6,7 @@ using ExpandedLib.Config;
 using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
+using ExpandedLib.Rendering;
 using ExpandedLib.Structures;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
