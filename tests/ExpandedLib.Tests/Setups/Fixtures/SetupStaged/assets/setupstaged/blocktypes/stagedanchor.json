@@ -20,6 +20,11 @@
             "requireStacks": [
               { "type": "item", "code": "game:stick", "quantity": 2 }
             ]
+          },
+          {
+            "requireStacks": [
+              { "type": "item", "code": "game:stick", "quantity": 1 }
+            ]
           }
         ]
       }
