@@ -39,8 +39,7 @@ public readonly record struct DriveClip(int Frames, double DriveRadPerPass) {
 /// <summary>
 /// The one function from a drive shaft's angle to the pose of what it drives: the sense the drawn part turns in for
 /// the block's rotation, its phase through a clip, the clip's frame, and how far the shaft still turns to a frame.
-/// It uses no game types and reads no world, so the server, the client renderer and an editor give the same answer
-/// for the same angle.
+/// It uses no game types and reads no world.
 /// </summary>
 /// <remarks>
 /// The phase is the drive's angle times the sense, folded into one pass of the clip and written as radians of that

@@ -6,6 +6,12 @@ using Vintagestory.API.Common;
 
 namespace ExpandedLib.Catalogues;
 
+/// <summary>Why a job was refused.</summary>
+/// <param name="Job">The job.</param>
+/// <param name="Field">The field at fault, as a path from the file's root.</param>
+/// <param name="Text">What is wrong with it.</param>
+public sealed record JobProblem(Job Job, string Field, string Text);
+
 /// <summary>
 /// Every machine's jobs and the machines that declare them, merged across mods: the first declaration of an id or a
 /// machine stands. Filled by <see cref="JobLoader"/>; read by machines, the handbook and the progress text.
@@ -84,37 +90,16 @@ public sealed class JobRegistry {
 
   /// <summary>
   /// Adds jobs, then hands each machine's accepted jobs to its work schema. A job is refused when its machine is not
-  /// declared, its seat is not one the machine offers, its work fails the machine's schema, or its id or an alias is
-  /// already held.
+  /// declared, its seat is not one the machine offers, it holds a field the machine's schema does not read, its work
+  /// fails that schema, or its id or an alias is already held.
   /// </summary>
-  /// <returns>One message per refused job.</returns>
-  public IReadOnlyList<string> Contribute(IEnumerable<Job> jobs) {
-    var problems = new List<string>();
+  /// <returns>One problem per refused job.</returns>
+  public IReadOnlyList<JobProblem> Contribute(IEnumerable<Job> jobs) {
+    var problems = new List<JobProblem>();
     var accepted = new List<Job>();
     foreach (Job job in jobs) {
-      if (Machine(job.Machine) is not { } machine) {
-        problems.Add($"{job.Id}: names machine '{job.Machine}', which no config/jobmachines file declares");
-        continue;
-      }
-      if (
-        job.Show.Seat != null
-        && machine.Seats.Length > 0
-        && !machine.Seats.Contains(job.Show.Seat, StringComparer.OrdinalIgnoreCase)
-      ) {
-        problems.Add($"{job.Id}: seat '{job.Show.Seat}' is not one {machine.Key} offers ({string.Join(", ", machine.Seats)})");
-        continue;
-      }
-      if (Schema(machine.Work) is not { } schema) {
-        problems.Add($"{job.Id}: {machine.Key} names work schema '{machine.Work}', which is not defined");
-        continue;
-      }
-      if (!schema.Check(job, out string? error)) {
-        problems.Add(error ?? $"{job.Id}: its work is refused");
-        continue;
-      }
-      string? taken = ((string[])[job.Id, .. job.Aliases]).FirstOrDefault(_byKey.ContainsKey);
-      if (taken != null) {
-        problems.Add($"{job.Id}: '{taken}' already names job {_byKey[taken].Id}; the first declaration stands");
+      if (Problem(job) is { } problem) {
+        problems.Add(problem);
         continue;
       }
       _jobs.Add(job);
@@ -129,6 +114,48 @@ public sealed class JobRegistry {
     lock (_resolveLock)
       _resolved.Clear();
     return problems;
+  }
+
+  private JobProblem? Problem(Job job) {
+    if (Machine(job.Machine) is not { } machine) {
+      string known = NameHints.DidYouMean(job.Machine, _machines.Values.Select(m => m.Key));
+      return new(job, "machine", job.Machine.Contains(':')
+        ? $"no config/jobmachines file declares '{job.Machine}'{known}"
+        : $"'{job.Machine}' names no domain{known}");
+    }
+    JobShow show = job.Show;
+    if (show.Seat != null && !machine.Seats.ContainsKey(show.Seat))
+      return new(job, "show.seat", $"'{show.Seat}' is not one {machine.Key} offers ({string.Join(", ", machine.Seats.Keys)})");
+    if (Schema(machine.Work) is not { } schema)
+      return new(job, "machine", $"{machine.Key} names work schema '{machine.Work}', which is not defined ({string.Join(", ", _schemas.Keys)})");
+    if (Held(job).FirstOrDefault(f => !schema.Reads.Contains(f)) is { } unread)
+      return new(job, unread, $"{machine.Key} does not read it; it reads {string.Join(", ", schema.Reads)}");
+    if (!schema.Check(job, out string? field, out string? error))
+      return new(job, field ?? "work", error ?? "refused");
+    if (((string[])[job.Id, .. job.Aliases]).FirstOrDefault(_byKey.ContainsKey) is { } taken)
+      return new(job, taken == job.Id ? "id" : "aliases", $"'{taken}' already names job {_byKey[taken].Id}; the first declaration stands");
+    return null;
+  }
+
+  // The optional envelope fields the job sets, by the names IJobWorkSchema.Reads uses.
+  private static IEnumerable<string> Held(Job job) {
+    (string Field, bool Set)[] fields = [
+      ("show.seat", job.Show.Seat != null),
+      ("show.pose", job.Show.Pose != null),
+      ("show.turned", job.Show.Turned),
+      ("show.boxes", job.Show.BlankBoxes != null || job.Show.OutputBoxes != null),
+      ("show.help", job.Show.Help != null),
+      ("show.carrier", job.Show.Carrier != null),
+      ("show.clip", job.Show.Clip != null),
+      ("show.stroke", job.Show.Stroke != 0f),
+      ("show.tooling", job.Show.Tooling != null),
+      ("show.filling", job.Show.Filling != null),
+      ("needs.tool", job.Needs.Tool != null),
+      ("needs.tier", job.Needs.Tier != 0),
+      ("needs.torque", job.Needs.Torque != 0f),
+      ("needs.temperature", job.Needs.Temperature != 0f),
+    ];
+    return fields.Where(f => f.Set).Select(f => f.Field);
   }
 
   /// <summary>A job's stacks resolved against <paramref name="world"/>, cached per world.</summary>

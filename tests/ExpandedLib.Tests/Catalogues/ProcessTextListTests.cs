@@ -79,7 +79,7 @@ public sealed class ProcessTextListTests {
       With(
         "t:blank",
         "t:plate",
-        "exlib:processtext-machine-workbench-vice",
+        "exlib:processtext-machine-workbench",
         true,
         new ProcessDetail("exlib:processtext-steps", "5")
       )
@@ -91,7 +91,7 @@ public sealed class ProcessTextListTests {
 
     Assert.Equal(["in 2 steps", "in 5 steps"], entry.Details);
     Assert.Equal(
-      "a blank, worked at the lathe or worked at the vice bench",
+      "a blank, worked at the lathe or worked at the workbench",
       entry.Head
     );
   }

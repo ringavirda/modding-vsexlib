@@ -7,9 +7,9 @@ using Vintagestory.API.Datastructures;
 namespace ExpandedLib.Catalogues;
 
 /// <summary>One stack a job takes or gives, as its file declares it.</summary>
-/// <param name="Type"><c>item</c> or <c>block</c>.</param>
-/// <param name="Code">Collectible code; wildcards allowed on an input only.</param>
-/// <param name="Quantity">How many. At least one.</param>
+/// <param name="Type"><c>item</c>, <c>block</c> or <see cref="Metal"/>.</param>
+/// <param name="Code">Collectible code, wildcards allowed on an input only; the bare metal key for a metal.</param>
+/// <param name="Quantity">How many, units for a metal. At least one.</param>
 /// <param name="Name">Name the wildcard's match is stored under, as a grid recipe names it; null for none.</param>
 /// <param name="AllowedVariants">The variants the wildcard may match; null for any.</param>
 public sealed record JobStack(
@@ -19,7 +19,13 @@ public sealed record JobStack(
   string? Name = null,
   string[]? AllowedVariants = null
 ) {
-  /// <summary>The engine ingredient the stack stands for, unresolved. A wildcard that allows one variant stands for
+  /// <summary>The <see cref="Type"/> of a molten metal counted in units.</summary>
+  public const string Metal = "metal";
+
+  /// <summary>Whether the stack is a molten metal, which no collectible stands for.</summary>
+  public bool IsMetal => Type == Metal;
+
+  /// <summary>The engine ingredient the stack stands for, unresolved; never resolve a metal's. A wildcard that allows one variant stands for
   /// that variant's code, as the game expands such a grid recipe, so it resolves to a stack.</summary>
   public CraftingRecipeIngredient ToIngredient() =>
     Code.Contains('*') && AllowedVariants is [string only]
@@ -53,13 +59,23 @@ public sealed record JobPose(float[] Origin, float[] Rotation, float[]? Output);
 /// <param name="BlankBoxes">Selection boxes of the piece while worked, voxels of the machine's frame; null for none.</param>
 /// <param name="OutputBoxes">Selection boxes of the finished part; null for none.</param>
 /// <param name="Help">Lang key of a line the machine shows for the job; null for none.</param>
+/// <param name="Carrier">Shape that holds the piece on the machine; null for none.</param>
+/// <param name="Clip">Animation the machine plays while the job is worked; null for the machine's own.</param>
+/// <param name="Stroke">Travel of the machine's moving part, voxels; 0 for the machine's own.</param>
+/// <param name="Tooling">Shape or item drawn as the tooling; null for none.</param>
+/// <param name="Filling">Shape drawn as the piece's filling; null for none.</param>
 public sealed record JobShow(
   string? Seat = null,
   JobPose? Pose = null,
   bool Turned = false,
   float[][]? BlankBoxes = null,
   float[][]? OutputBoxes = null,
-  string? Help = null
+  string? Help = null,
+  string? Carrier = null,
+  string? Clip = null,
+  float Stroke = 0f,
+  string? Tooling = null,
+  string? Filling = null
 ) {
   /// <summary>The show of a job that declares none.</summary>
   public static JobShow None { get; } = new();
@@ -127,7 +143,7 @@ public sealed record Job(
 /// <summary>A job's stacks resolved against one world.</summary>
 /// <param name="Job">The job.</param>
 /// <param name="Inputs">The inputs as engine ingredients, in the job's order; an input that resolved to nothing is kept
-/// with a null <see cref="CraftingRecipeIngredient.ResolvedItemStack"/>.</param>
+/// with a null <see cref="CraftingRecipeIngredient.ResolvedItemStack"/>, as a metal is.</param>
 /// <param name="Outputs">The outputs, likewise.</param>
 /// <param name="Byproducts">The byproducts, likewise.</param>
 public sealed record ResolvedJob(
@@ -144,7 +160,7 @@ public sealed record ResolvedJob(
 
   /// <summary>Whether <paramref name="stack"/> can be the job's worked piece; the count is not checked.</summary>
   public bool Takes(ItemStack? stack) =>
-    stack?.Collectible != null && Piece.SatisfiesAsIngredient(stack, false);
+    stack?.Collectible != null && !Job.Piece.IsMetal && Piece.SatisfiesAsIngredient(stack, false);
 
   /// <summary>Whether <paramref name="stack"/> is the job's made part, by collectible code.</summary>
   public bool Makes(ItemStack? stack) =>
@@ -165,7 +181,8 @@ public sealed record ResolvedJob(
     IWorldAccessor world
   ) {
     CraftingRecipeIngredient ingredient = stack.ToIngredient();
-    ingredient.Resolve(world, "job " + job.Id);
+    if (!stack.IsMetal)
+      ingredient.Resolve(world, "job " + job.Id);
     return ingredient;
   }
 }

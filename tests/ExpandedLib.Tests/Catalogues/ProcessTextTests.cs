@@ -64,7 +64,7 @@ public sealed class ProcessTextTests {
         FakeTextSource.Edge(
           "t:blank",
           "t:plate",
-          station: "exlib:processtext-machine-workbench-vice",
+          station: "exlib:processtext-machine-workbench",
           hand: true
         ),
         Rolled("t:bar")
@@ -74,7 +74,7 @@ public sealed class ProcessTextTests {
     string line = text.UsedFor("t:blank", ProcessTextWords.Of(Names))!;
 
     Assert.Equal(
-      "Used for: worked at the lathe or worked at the vice bench, into a plate, or worked at the lathe, into a bar",
+      "Used for: worked at the lathe or worked at the workbench, into a plate, or worked at the lathe, into a bar",
       line
     );
   }
@@ -88,14 +88,14 @@ public sealed class ProcessTextTests {
         FakeTextSource.Edge(
           "t:blank",
           "t:plate",
-          station: "exlib:processtext-machine-workbench-vice",
+          station: "exlib:processtext-machine-workbench",
           hand: true
         )
       )
     );
 
     Assert.Equal(
-      "Used for: worked at the vice bench, into a plate",
+      "Used for: worked at the workbench, into a plate",
       text.UsedFor("t:blank", ProcessTextWords.Of(Names))
     );
   }

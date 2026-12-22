@@ -107,9 +107,10 @@ public sealed record BillEdge(
 )
 {
   /// <summary>What tells this way from the others of its <see cref="Output"/> in a saved
-  /// <see cref="BillChoice"/>: the station and the codes it takes, sorted, without their quantities.</summary>
+  /// <see cref="BillChoice"/>: the station and the codes it takes, sorted, without their quantities. A job's
+  /// station stands without its domain, as saved choices hold it.</summary>
   public string Way =>
-    Station
+    (Job == null ? Station : Station[(Station.IndexOf(':') + 1)..])
     + "|"
     + string.Join(
       ",",

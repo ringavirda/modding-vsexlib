@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://exlib/schemas/jobmachines.1.json",
+  "title": "Expanded job machine, schema 1",
+  "description": "One machine that works jobs, one file a machine in config/jobmachines.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "machine",
+    "name",
+    "action",
+    "blocks",
+    "work"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "dependsOn": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "modid"
+        ],
+        "properties": {
+          "modid": {
+            "type": "string"
+          },
+          "invert": {
+            "type": "boolean"
+          }
+        }
+      },
+      "description": "The file is skipped unless every mod named is loaded; invert asks for its absence. As in a vanilla patch."
+    },
+    "machine": {
+      "description": "The key jobs name, in the file's own domain.",
+      "$ref": "#/$defs/code"
+    },
+    "name": {
+      "description": "Lang key of the machine's name as a process line says it.",
+      "$ref": "#/$defs/code"
+    },
+    "action": {
+      "description": "Lang key of the line that sends a player to it; argument 0 is the number of steps.",
+      "$ref": "#/$defs/code"
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/code"
+      },
+      "minItems": 1,
+      "description": "Blocks that work the machine's jobs, wildcards allowed; a bill draws the first."
+    },
+    "department": {
+      "description": "The bill's department the work stands under; bench when absent.",
+      "enum": [
+        "erecting",
+        "bench",
+        "machineshop",
+        "mill",
+        "smithy",
+        "bloomery",
+        "puddling",
+        "foundry",
+        "cupola",
+        "blastfurnace"
+      ]
+    },
+    "work": {
+      "description": "Id of the work schema its jobs follow, such as craftsteps.",
+      "type": "string",
+      "minLength": 1
+    },
+    "seats": {
+      "description": "The places a job's show.seat may name, by name.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/seat"
+      }
+    },
+    "parts": {
+      "description": "Parts a clip of another mod may move.",
+      "$ref": "#/$defs/names"
+    },
+    "data": {
+      "description": "The machine's own values for its work schema.",
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "code": {
+      "description": "A code or key with its domain.",
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+:.+$"
+    },
+    "triple": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 6,
+        "maxItems": 6
+      },
+      "description": "x1, y1, z1, x2, y2, z2, voxels of the machine's frame facing north."
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "seat": {
+      "description": "Origin is where the centre of a piece without a pose of its own stands, voxels; rotation its turn about X, Y, Z in degrees.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/triple"
+        },
+        "rotation": {
+          "$ref": "#/$defs/triple"
+        },
+        "clamp": {
+          "type": "string",
+          "minLength": 1
+        },
+        "boxes": {
+          "$ref": "#/$defs/boxes"
+        }
+      }
+    }
+  }
+}

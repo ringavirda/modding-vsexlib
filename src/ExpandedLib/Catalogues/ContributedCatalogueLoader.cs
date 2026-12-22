@@ -9,7 +9,7 @@ namespace ExpandedLib.Catalogues;
 
 /// <summary>
 /// Base for a JSON catalogue with C# contributors: reads every domain's files under one asset
-/// path, audits their keys, parses each once, merges into the registry, invokes the contributors.
+/// path, skips one whose root <c>dependsOn</c> names a mod that is not loaded, audits their keys, parses each once, merges into the registry, invokes the contributors.
 /// </summary>
 /// <typeparam name="TSet">One file's parsed declaration (a route, a job set, an occupancy set).</typeparam>
 /// <typeparam name="TRegistry">The instance registry the parsed sets merge into.</typeparam>
@@ -54,7 +54,8 @@ public abstract class ContributedCatalogueLoader<TSet, TRegistry> {
   // The per-file cycle: JSON syntax, the schema's key audit, then the domain parse.
   private List<Parsed> ParseInternal(
     IEnumerable<(string Source, string Json)> files,
-    List<string> errors
+    List<string> errors,
+    System.Func<string, bool>? hasMod = null
   ) {
     var parsed = new List<Parsed>();
     foreach ((string source, string json) in files) {
@@ -63,6 +64,12 @@ public abstract class ContributedCatalogueLoader<TSet, TRegistry> {
         token = JToken.Parse(json);
       } catch (Exception e) {
         errors.Add($"{source}: not readable as JSON - {e.Message}");
+        continue;
+      }
+
+      if (!FileDependency.Met(token, hasMod, out string? depends)) {
+        if (depends != null)
+          errors.Add($"{source}: {depends}");
         continue;
       }
 
@@ -127,7 +134,7 @@ public abstract class ContributedCatalogueLoader<TSet, TRegistry> {
   protected CatalogueLoadReport LoadCatalogue(ICoreAPI api, TRegistry registry) {
     List<(string Source, string Json)> files = ReadAssets(api);
     var errors = new List<string>();
-    List<Parsed> parsed = ParseInternal(files, errors);
+    List<Parsed> parsed = ParseInternal(files, errors, id => api.ModLoader.IsModEnabled(id));
 
     Clear(registry);
     int entries = 0;

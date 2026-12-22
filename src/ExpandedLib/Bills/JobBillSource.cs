@@ -38,6 +38,11 @@ internal sealed class JobBillSource(
       job.Job.Machine,
       job.Job.Id
     );
+    BillDepartment department =
+      (jobs ?? JobRegistry.Shared).Machine(job.Job.Machine) is { } machine
+      && System.Enum.TryParse(machine.Department, true, out BillDepartment named)
+        ? named
+        : BillDepartment.Bench;
     List<BillInput> inputs = GridBillSource.Inputs(job.Inputs);
     foreach (CraftStep step in sequence?.Steps ?? [])
     foreach (string? tool in new[] { step.Tool, step.Offhand })
@@ -46,7 +51,7 @@ internal sealed class JobBillSource(
     return new BillEdge(
       made.Collectible.Code.ToString(),
       made.StackSize,
-      BillDepartment.Bench,
+      department,
       [
         .. inputs
           .GroupBy(i => (i.Code, i.Use))

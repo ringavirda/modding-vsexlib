@@ -116,7 +116,7 @@ public sealed class ProcessTextSourcesTests
     );
     ProcessText text = Built(
       new CraftSequenceTextSource(
-        Sequences("workbench-vice", "t:saddle (vice)", 4)
+        Sequences("workbench", "t:saddle (vice)", 4)
       ),
       world
     );
@@ -124,7 +124,7 @@ public sealed class ProcessTextSourcesTests
     string line = text.MadeFrom("t:saddle", ProcessTextWords.Of(Names))!;
 
     Assert.Equal(
-      "Made from: a saddle casting, worked at the vice bench in 4 steps",
+      "Made from: a saddle casting, worked at the workbench in 4 steps",
       line
     );
   }
@@ -275,7 +275,7 @@ public sealed class ProcessTextSourcesTests
     );
 
     var edges = new CraftSequenceTextSource(
-      Sequences("workbench-vice", "t:both", 2)
+      Sequences("workbench", "t:both", 2)
     ).Edges(world.World);
 
     Assert.Empty(edges);
@@ -339,12 +339,12 @@ public sealed class ProcessTextSourcesTests
     );
 
     ProcessEdge edge = new CraftSequenceTextSource(
-      Sequences("workbench-vice", "t:saddle (vice)", 4)
+      Sequences("workbench", "t:saddle (vice)", 4)
     )
       .Edges(world.World)
       .Single();
 
-    Assert.Equal("exlib:processtext-action-craft-workbench-vice", edge.Action);
+    Assert.Equal("exlib:processtext-action-craft-workbench", edge.Action);
     Assert.Equal([4], edge.ActionArgs);
   }
 

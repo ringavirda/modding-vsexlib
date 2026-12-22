@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://exlib/schemas/jobs.1.json",
+  "title": "Expanded job, schema 1",
+  "description": "One way a machine makes or uses an item, one file a job in config/jobs. A machine refuses the show and needs fields its work schema does not read.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "machine",
+    "inputs",
+    "outputs"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "dependsOn": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "modid"
+        ],
+        "properties": {
+          "modid": {
+            "type": "string"
+          },
+          "invert": {
+            "type": "boolean"
+          }
+        }
+      },
+      "description": "The file is skipped unless every mod named is loaded; invert asks for its absence. As in a vanilla patch."
+    },
+    "id": {
+      "description": "Stable key in the file's own domain; a part-worked piece stores it.",
+      "$ref": "#/$defs/code"
+    },
+    "name": {
+      "description": "Plain name for logs and tools.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aliases": {
+      "description": "Older keys a saved piece may hold.",
+      "$ref": "#/$defs/names"
+    },
+    "machine": {
+      "description": "The key of a config/jobmachines file.",
+      "$ref": "#/$defs/code"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stack"
+      },
+      "minItems": 1,
+      "description": "The worked piece first."
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stack"
+      },
+      "minItems": 1,
+      "description": "The made part first."
+    },
+    "byproducts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stack"
+      }
+    },
+    "needs": {
+      "$ref": "#/$defs/needs"
+    },
+    "show": {
+      "$ref": "#/$defs/show"
+    },
+    "work": {
+      "description": "The machine's own part. For craftsteps: steps, chips and teeth.",
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "code": {
+      "description": "A code or key with its domain.",
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+:.+$"
+    },
+    "triple": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 6,
+        "maxItems": 6
+      },
+      "description": "x1, y1, z1, x2, y2, z2, voxels of the machine's frame facing north."
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "stack": {
+      "description": "A metal's code is its bare key and its quantity its units, which it must give.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "item",
+            "block",
+            "metal"
+          ]
+        },
+        "code": {
+          "description": "Wildcards on an input only.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "allowedVariants": {
+          "description": "What a wildcard stands for; without it no page lists the job.",
+          "$ref": "#/$defs/names"
+        }
+      }
+    },
+    "needs": {
+      "description": "Tool is an item code, wildcards allowed; torque in N m; temperature in degrees C.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tier": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "torque": {
+          "type": "number",
+          "minimum": 0
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "show": {
+      "description": "What is seen while the job is worked. Stroke in voxels; help is a lang key.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pose": {
+          "$ref": "#/$defs/pose"
+        },
+        "turned": {
+          "type": "boolean"
+        },
+        "boxes": {
+          "description": "Of the piece while worked, and of the finished part.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "blank": {
+              "$ref": "#/$defs/boxes"
+            },
+            "output": {
+              "$ref": "#/$defs/boxes"
+            }
+          }
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1
+        },
+        "carrier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clip": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stroke": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tooling": {
+          "type": "string",
+          "minLength": 1
+        },
+        "filling": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "pose": {
+      "description": "Origin is where the centre of the piece's shape stands, voxels of the machine's frame facing north; rotation its turn about X, Y, Z in degrees; output the finished part's further turn.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "rotation"
+      ],
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/triple"
+        },
+        "rotation": {
+          "$ref": "#/$defs/triple"
+        },
+        "output": {
+          "$ref": "#/$defs/triple"
+        }
+      }
+    }
+  }
+}

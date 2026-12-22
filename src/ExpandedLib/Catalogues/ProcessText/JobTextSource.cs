@@ -21,9 +21,11 @@ public sealed class JobTextSource(JobRegistry? jobs = null) : IProcessTextSource
   public IEnumerable<ProcessEdge> Edges(IWorldAccessor world) {
     JobRegistry registry = jobs ?? JobRegistry.Shared;
     foreach (Job job in registry.Jobs) {
-      int steps = registry.Schema(registry.Machine(job.Machine)?.Work)?.Steps(job) ?? 0;
+      if (registry.Machine(job.Machine) is not { } machine)
+        continue;
+      int steps = registry.Schema(machine.Work)?.Steps(job) ?? 0;
       foreach (string piece in Pieces(job.Piece))
-        yield return Edge(job, piece, steps);
+        yield return Edge(job, machine, piece, steps);
     }
   }
 
@@ -35,8 +37,8 @@ public sealed class JobTextSource(JobRegistry? jobs = null) : IProcessTextSource
     : [];
 
   /// <summary>The edge of one job from <paramref name="piece"/>, a code its worked piece stands for, to its first
-  /// output; later inputs show as extras.</summary>
-  public static ProcessEdge Edge(Job job, string piece, int steps) {
+  /// output at <paramref name="machine"/>, in the machine's words; later inputs show as extras.</summary>
+  public static ProcessEdge Edge(Job job, JobMachine machine, string piece, int steps) {
     var details = new List<ProcessDetail>();
     if (steps > 0)
       details.Add(new ProcessDetail(ExlibLang.ProcesstextSteps, steps.ToString()));
@@ -50,10 +52,10 @@ public sealed class JobTextSource(JobRegistry? jobs = null) : IProcessTextSource
       job.Product.Quantity,
       SourceId,
       ExlibLang.ProcesstextCraft,
-      ProcessText.StationKey(job.Machine),
+      machine.Name,
       false,
       [.. details],
-      Action: ProcessText.ActionKey("craft", job.Machine),
+      Action: machine.Action,
       ActionArgs: [steps]
     );
   }
