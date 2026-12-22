@@ -97,7 +97,7 @@ public static class RepoPaths {
   /// exist.</exception>
   public static string Wiki => Path.Combine(DocsRoot ?? Root, "wiki");
 
-  /// <summary>The absolute path to a mod's docs (handbook, screenshots, moddb pages):
+  /// <summary>The absolute path to a mod's docs (screenshots, moddb pages):
   /// <c>&lt;DocsRoot&gt;/&lt;modId&gt;</c> when <c>exmod.json</c> names a docs root, else
   /// <c>&lt;mod path&gt;/docs</c>.</summary>
   /// <exception cref="DirectoryNotFoundException">The configured docs root does not

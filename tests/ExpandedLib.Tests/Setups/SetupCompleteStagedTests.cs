@@ -16,17 +16,27 @@ namespace ExpandedLib.Tests.Setups;
 [Collection("Setups")]
 public class SetupCompleteStagedTests
 {
+  private static string Placed(string id, string code, int x) =>
+    "{\"place\": {\"id\": \""
+    + id
+    + "\", \"code\": \"setupstaged:"
+    + code
+    + "\", \"at\": ["
+    + x
+    + ", 0, 0]}}, ";
+
   private static SetupScene Build(string anchor, string part) =>
+    Run(
+      Placed("anchor", anchor, 0)
+        + Placed("part", part, 1)
+        + "{\"complete\": {\"of\": \"anchor\"}}"
+    );
+
+  private static SetupScene Run(string steps) =>
     SetupScene.Build(
       SetupFile.Parse(
         "{\"setup\": \"t\", \"description\": \"d\", \"mods\": [\"setupstaged\"], \"steps\": ["
-          + "{\"place\": {\"id\": \"anchor\", \"code\": \"setupstaged:"
-          + anchor
-          + "\", \"at\": [0, 0, 0]}}, "
-          + "{\"place\": {\"id\": \"part\", \"code\": \"setupstaged:"
-          + part
-          + "\", \"at\": [1, 0, 0]}}, "
-          + "{\"complete\": {\"of\": \"anchor\"}}"
+          + steps
           + "], \"seconds\": 10, \"record\": {}}",
         "t.json"
       ),
@@ -73,6 +83,36 @@ public class SetupCompleteStagedTests
       scene.World.GetBlockEntity(scene.PositionOf("anchor"))!;
     Assert.True(ConstructionAt(scene, "anchor").IsComplete);
     Assert.True(anchor.StructureComplete);
+  }
+
+  // Fails when a "to" below the last stage still raises the layout and asks for completion, or when
+  // the last stage no longer raises it.
+  [Theory]
+  [InlineData("1", 1, false)]
+  [InlineData("2", 2, true)]
+  [InlineData("\"all\"", 2, true)]
+  public void Complete_BelowLastStageRaisesNothing(
+    string to,
+    int stage,
+    bool raised
+  )
+  {
+    using SetupScene scene = Run(
+      Placed("anchor", "stagedanchor", 0)
+        + "{\"complete\": {\"of\": \"anchor\", \"to\": "
+        + to
+        + "}}"
+    );
+
+    BlockPos at = scene.PositionOf("anchor");
+    var anchor = (BlockEntityMultiblockStructure)
+      scene.World.GetBlockEntity(at)!;
+    Assert.Equal(
+      stage,
+      ConstructionAt(scene, "anchor").Construction.CurrentCompletedStage
+    );
+    Assert.Equal(raised, scene.World.GetBlock(at.AddCopy(1, 0, 0)).Id != 0);
+    Assert.Equal(raised, anchor.StructureComplete);
   }
 
   // Fails when the cells the layout holds are not completed after the raise, so the staged part

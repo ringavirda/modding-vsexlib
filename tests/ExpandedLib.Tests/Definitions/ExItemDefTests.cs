@@ -448,6 +448,8 @@ public class ExItemDefTests {
     // Hand assembly is placing a block.
     ["HandAssembly(String,String,Int32,String,Int32,String)"] =
       "hand assembly is a block placement behaviour: items are not placed",
+    ["HandLaid(String)"] =
+      "a laid part is placed by hand assembly as a block; items are not placed",
     // BlockType-only fields (verified absent from CollectibleType/ItemType).
     ["Material(EnumBlockMaterial)"] =
       "BlockType-only field, absent from CollectibleType/ItemType",
@@ -546,6 +548,10 @@ public class ExItemDefTests {
       "megablocks are blocks; items cannot be part of one",
     ["FillerOffsetsByType(String,IEnumerable<FillerCellSpec>)"] =
       "megablocks are blocks; items cannot be part of one",
+    ["Layout(String)"] =
+      "a layout file holds a placed block's cells, boxes, controls and stages; items have none",
+    ["LayoutByType(String,String)"] =
+      "a layout file holds a placed block's cells, boxes, controls and stages; items have none",
     ["PrincipalCell(CellBoxes)"] =
       "a principal's cell boxes; items have no cells",
     ["PrincipalCellByType(String,CellBoxes)"] =
