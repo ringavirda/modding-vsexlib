@@ -90,6 +90,7 @@ public sealed record BillInput(
 /// <param name="Sequence">The craft sequence of the grid recipe, or null.</param>
 /// <param name="Describe">The notes of a Work line of this edge for a given number of crafts, or null
 /// when the line reads as its code, station and seconds alone.</param>
+/// <param name="Job">The id of the job behind the edge in the shared job format, or null.</param>
 public sealed record BillEdge(
   string Output,
   int Yield,
@@ -101,7 +102,8 @@ public sealed record BillEdge(
   double Seconds = 0,
   GridRecipe? Grid = null,
   CraftSequence? Sequence = null,
-  System.Func<int, IReadOnlyList<BillNote>>? Describe = null
+  System.Func<int, IReadOnlyList<BillNote>>? Describe = null,
+  string? Job = null
 )
 {
   /// <summary>What tells this way from the others of its <see cref="Output"/> in a saved

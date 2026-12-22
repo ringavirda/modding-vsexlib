@@ -217,6 +217,8 @@
   "handbook-operating-hotkey": "{0} + {1}",
   "handbook-operating-line": "{0}: {1}",
   "handbook-operating-control": "{0} - {1}",
+  "handbook-makes": "Виготовляє",
+  "handbook-makes-line": "{0} з {1}",
   "handbook-guide": "Посібник: {0}",
   "machine-tool-info-nojob": "{0}: тут немає роботи",
   "machine-tool-info-done": "{0}: готово, можна забрати",
