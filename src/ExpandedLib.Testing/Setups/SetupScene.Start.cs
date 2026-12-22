@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using ExpandedLib.Blocks;
+using ExpandedLib.Industry.Molten;
 using ExpandedLib.Machines;
 using ExpandedLib.Scenarios;
 using ExpandedLib.Structures;
@@ -64,6 +65,7 @@ public sealed partial class SetupScene
 
     // What a chisel breaks out of a set cell; the walk does not know the metal.
     private const string Bits = "*:metalbit-*";
+    private const int UnitsPerBit = 5;
 
     private readonly Dictionary<
       (int X, int Y, int Z),
@@ -139,14 +141,17 @@ public sealed partial class SetupScene
         if (IsChisel(held))
           _chiselled.Add(cell);
       }
-      if (step.Kind != "expect" || body["equals"] is not JValue { Value: { } equal })
+      if (
+        step.Kind != "expect"
+        || body["equals"] is not JValue { Value: { } equal }
+      )
         return;
       if (
         equal is false
         && (string?)body["member"] == "Solidified"
-        && _chiselled.Contains(cell)
+        && _chiselled.Remove(cell)
       )
-        Made(Bits, Plenty);
+        Made(Bits, BitsAt(at));
       if (
         equal is string piece
         && _worked.TryGetValue(owner, out string? laid)
@@ -159,6 +164,13 @@ public sealed partial class SetupScene
         scene._pack?.Give(piece, 1);
       }
     }
+
+    // The most bits a set cell gives; the walk does not know how full it stood.
+    private int BitsAt(BlockPos at) =>
+      OwnerAt(at) is { Principal: true } own
+      && scene.World.NewBlockEntityFor(own.Block) is IMoltenCell cell
+        ? Math.Max(1, cell.MaxUnitCapacity / UnitsPerBit)
+        : Plenty;
 
     private void Made(string code, int count)
     {
@@ -248,7 +260,8 @@ public sealed partial class SetupScene
             .Select(t => t.Parent)
             .OfType<JProperty>()
             .FirstOrDefault()
-            ?.Name ?? "";
+            ?.Name
+          ?? "";
         if (key is "lang" or "fails")
         {
           string line = key == "lang" ? text : "game:placefailure-" + text;
@@ -303,12 +316,10 @@ public sealed partial class SetupScene
           Reads(reading, where);
       }
       foreach (SetupCheck check in Model.Checks)
-        foreach (
-          Reading reading in (check.Test?.Readings ?? []).SelectMany(r =>
-            r.All()
-          )
-        )
-          Reads(reading, $"check {check.Id}");
+      foreach (
+        Reading reading in (check.Test?.Readings ?? []).SelectMany(r => r.All())
+      )
+        Reads(reading, $"check {check.Id}");
     }
 
     private void Reads(Reading reading, string where)
@@ -339,13 +350,14 @@ public sealed partial class SetupScene
         angle,
         SetupStructureCheck.Footprint(scene.World.World, host, at, angle),
         SetupStructureCheck.IsMultiblock(block, be)
-          ? o => ExpandedLib.Helpers.ExOrientation.GlobalPos(
-            at,
-            o.X,
-            o.Y,
-            o.Z,
-            angle
-          )
+          ? o =>
+            ExpandedLib.Helpers.ExOrientation.GlobalPos(
+              at,
+              o.X,
+              o.Y,
+              o.Z,
+              angle
+            )
           : null
       );
     }
@@ -479,10 +491,7 @@ public sealed partial class SetupScene
         Dictionary<string, string> materials;
         try
         {
-          target = SetupConstruction.Target(
-            body?["to"],
-            stages.Length
-          );
+          target = SetupConstruction.Target(body?["to"], stages.Length);
           materials = SetupConstruction.Materials(body?["materials"]);
         }
         catch (SetupFileException e)
@@ -495,20 +504,22 @@ public sealed partial class SetupScene
           return;
         int from = _built.GetValueOrDefault(cell) + 1;
         _built[cell] = Math.Max(target, from - 1);
-        for (int i = from; i <= target; i++)
-          StageTools(where, stages[i], i, at);
+        int paid = target;
+        for (int i = target; i >= from; i--)
+          if (!StageTools(where, stages[i], i, at))
+            paid = i - 1;
         scene.DrawStages(
           where,
           stages,
           from,
           Describe(at),
           at,
-          target,
+          paid,
           materials
         );
       });
 
-    private void StageTools(
+    private bool StageTools(
       string where,
       ExConstructionStage stage,
       int index,
@@ -584,10 +595,9 @@ public sealed partial class SetupScene
     )
     {
       string[] segments = path.Split('.');
-      BlockEntity? be =
-        owner is { Principal: true } own
-          ? scene.World.NewBlockEntityFor(own.Block)
-          : null;
+      BlockEntity? be = owner is { Principal: true } own
+        ? scene.World.NewBlockEntityFor(own.Block)
+        : null;
       if (be != null)
       {
         if (!StartMembers.Reach(be, segments))
@@ -603,10 +613,9 @@ public sealed partial class SetupScene
       int dot = method.IndexOf('.');
       string? behaviour = dot < 0 ? null : method[..dot];
       string name = method[(dot + 1)..];
-      BlockEntity? be =
-        OwnerAt(Resolved(step, "at")) is { Principal: true } own
-          ? scene.World.NewBlockEntityFor(own.Block)
-          : null;
+      BlockEntity? be = OwnerAt(Resolved(step, "at")) is { Principal: true } own
+        ? scene.World.NewBlockEntityFor(own.Block)
+        : null;
       if (be != null && SmithingStandIn.Takes(be, method))
         Smithed(step);
       else if (be != null && behaviour == null)

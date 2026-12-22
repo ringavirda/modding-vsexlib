@@ -87,13 +87,7 @@ public sealed partial class SetupScene
       return;
     for (int i = from; i <= target; i++)
     {
-      foreach (
-        string? tool in new[]
-        {
-          stages[i].Tool,
-          stages[i].OffHandTool,
-        }
-      )
+      foreach (string? tool in new[] { stages[i].Tool, stages[i].OffHandTool })
         if (
           tool != null
           && !_pack.HeldKeys.Any(k => WildcardUtil.Match(tool, k))
@@ -102,10 +96,7 @@ public sealed partial class SetupScene
             where,
             $"the pack holds no {tool} for stage {i} of {pin}."
           );
-      foreach (
-        ExConstructionIngredient need in stages[i].RequireStacks
-          ?? []
-      )
+      foreach (ExConstructionIngredient need in stages[i].RequireStacks ?? [])
         Draw(
           where,
           SetupConstruction.DrawnCode(need.Code.ToString(), materials),

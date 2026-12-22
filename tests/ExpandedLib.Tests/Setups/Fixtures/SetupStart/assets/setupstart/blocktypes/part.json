@@ -1,0 +1,22 @@
+{
+  "code": "part",
+  "entityClass": "SetupStartPress",
+  "entityBehaviors": [
+    {
+      "name": "ExRightClickConstructable",
+      "properties": {
+        "stages": [
+          {},
+          {
+            "tool": "setupstart:crowbar-*",
+            "offHandTool": "setupstart:wrench-*",
+            "requireStacks": [
+              { "type": "item", "code": "setupstart:bolt", "quantity": 2 },
+              { "type": "item", "code": "setupstart:rivet", "quantity": 3 }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Blocks;
+using ExpandedLib.Industry.Molten;
 using ExpandedLib.Testing;
 using ExpandedLib.Tests.Scenarios;
 using Vintagestory.API.Common;
@@ -18,6 +19,8 @@ internal sealed class SetupStartPress : BlockEntity
 
   public int Level;
 
+  public string Piece = "";
+
   public int Last { get; private set; }
 
   public void Turn(int by) => Last = Level + by + StartPacket;
@@ -28,6 +31,38 @@ internal sealed class SetupStartPress : BlockEntity
 internal sealed class SetupStartSlide : BlockEntity, IControlBoxSource
 {
   public IReadOnlyList<Cuboidf> ControlBoxesOf(string id) => [];
+}
+
+internal sealed class SetupStartCanal : BlockEntity, IMoltenCell
+{
+  public int CellAmount => 0;
+
+  public string CellMetalType => "";
+
+  public float CellTemperature => 0f;
+
+  public int MaxUnitCapacity => 20;
+
+  public bool Sealed => false;
+
+  public bool Solidified => false;
+
+  public bool IsFlowSource => false;
+
+  public bool AcceptsSubMinimumFlow => false;
+
+  public void EnsureMetalStack(IWorldAccessor world) { }
+
+  public int PushMetalRaw(
+    int amount,
+    string metalType,
+    float temperature,
+    IWorldAccessor world
+  ) => 0;
+
+  public int DrainMetal(int amount) => 0;
+
+  public void UpdateThermal(IWorldAccessor world) { }
 }
 
 internal sealed class SetupStartPlacer : ISetupPlacer
@@ -99,10 +134,9 @@ public class SetupStartsTests : IDisposable
       name
     );
 
-  private static readonly SetupRunOptions Options = new()
+  internal static readonly SetupRunOptions Options = new()
   {
-    ModFolder = id =>
-      Fixture(id == "setupcraft" ? "SetupCraft" : "SetupStart"),
+    ModFolder = id => Fixture(id == "setupcraft" ? "SetupCraft" : "SetupStart"),
     Recordings = "unread",
     ExlibVersion = "0.8.4",
     DrawnControls = new HashSet<string> { "painted" },
@@ -114,6 +148,7 @@ public class SetupStartsTests : IDisposable
           typeof(ExRightClickConstructable)
         )
         .RegisterClass("SetupStartPress", typeof(SetupStartPress))
+        .RegisterClass("SetupStartCanal", typeof(SetupStartCanal))
         .RegisterClass("SetupStartSlide", typeof(SetupStartSlide));
     },
   };
@@ -126,10 +161,10 @@ public class SetupStartsTests : IDisposable
     return starts.Faults(path);
   }
 
-  private static void None(IReadOnlyList<string> faults) =>
+  internal static void None(IReadOnlyList<string> faults) =>
     Assert.True(faults.Count == 0, string.Join("\n", faults));
 
-  private static void One(string fault, IReadOnlyList<string> faults) =>
+  internal static void One(string fault, IReadOnlyList<string> faults) =>
     Assert.True(
       faults.Count == 1 && faults[0].Contains(fault, StringComparison.Ordinal),
       string.Join("\n", faults)
@@ -142,8 +177,7 @@ public class SetupStartsTests : IDisposable
   }
 
   [Fact]
-  public void A_file_whose_names_all_exist_has_no_fault() =>
-    None(Faults(Good));
+  public void A_file_whose_names_all_exist_has_no_fault() => None(Faults(Good));
 
   [Fact]
   public void A_control_code_draws_is_taken_as_existing() =>
@@ -193,6 +227,21 @@ public class SetupStartsTests : IDisposable
     "\"cell\": [2, 0, 0]",
     "\"cell\": [1, 0, 0]",
     "has no control \"hatch\"; it is at (2, 0, 0)."
+  )]
+  [InlineData(
+    "{\"expect\": {\"refusal\"",
+    "{\"interact\": {\"at\": [9, 9, 9], \"control\": \"crank\"}}, {\"expect\": {\"refusal\"",
+    "no loaded block has a control \"crank\"."
+  )]
+  [InlineData(
+    "{\"expect\": {\"refusal\"",
+    "{\"set\": {\"at\": [9, 9, 9], \"member\": {\"Bend\": 3}}}, {\"expect\": {\"refusal\"",
+    "no loaded block entity has a member \"Bend\"."
+  )]
+  [InlineData(
+    "{\"expect\": {\"refusal\"",
+    "{\"call\": {\"at\": [9, 9, 9], \"method\": \"Bend\", \"args\": []}}, {\"expect\": {\"refusal\"",
+    "no loaded block entity has a public method Bend taking 0 arguments."
   )]
   [InlineData("\"to\": 2", "\"to\": 3", "steps[2]")]
   [InlineData(
@@ -260,30 +309,47 @@ public class SetupStartsTests : IDisposable
 
     Assert.Contains(
       "has no order that makes setupcraft:gone",
-      string.Join("\n", Faults(Planted("\"output\": \"setupcraft:frame\"", "\"output\": \"setupcraft:gone\"")))
+      string.Join(
+        "\n",
+        Faults(
+          Planted(
+            "\"output\": \"setupcraft:frame\"",
+            "\"output\": \"setupcraft:gone\""
+          )
+        )
+      )
     );
   }
 
   [Fact]
   public void A_control_a_box_source_moves_is_taken_at_any_cell() =>
-    None(Faults(
+    None(
+      Faults(
         Planted(
-          "{\"set\"",
-          "{\"place\": {\"id\": \"slide\", \"code\": \"setupstart:slide\", \"at\": [8, 0, 0]}}, "
-            + "{\"interact\": {\"at\": {\"of\": \"slide\", \"cell\": [2, 0, 0]}, \"control\": \"lever\"}}, {\"set\""
-        ).Replace("\"setupcraft:bench\": 1", "\"setupcraft:bench\": 1, \"setupstart:slide\": 1")
+            "{\"set\"",
+            "{\"place\": {\"id\": \"slide\", \"code\": \"setupstart:slide\", \"at\": [8, 0, 0]}}, "
+              + "{\"interact\": {\"at\": {\"of\": \"slide\", \"cell\": [2, 0, 0]}, \"control\": \"lever\"}}, {\"set\""
+          )
+          .Replace(
+            "\"setupcraft:bench\": 1",
+            "\"setupcraft:bench\": 1, \"setupstart:slide\": 1"
+          )
       )
     );
 
   [Fact]
   public void A_control_with_a_track_is_taken_at_any_cell() =>
-    None(Faults(
+    None(
+      Faults(
         Planted("\"control\": \"lever\"", "\"control\": \"wheel\"")
           .Replace(
             "{\"complete\"",
             "{\"place\": {\"code\": \"setupstart:post\", \"at\": [8, 0, 0]}}, {\"complete\""
           )
-          .Replace("\"setupcraft:bench\": 1", "\"setupcraft:bench\": 1, \"setupstart:post\": 1")
+          .Replace(
+            "\"setupcraft:bench\": 1",
+            "\"setupcraft:bench\": 1, \"setupstart:post\": 1"
+          )
       )
     );
 
@@ -292,7 +358,8 @@ public class SetupStartsTests : IDisposable
 
   [Fact]
   public void A_selected_stack_the_pack_never_held_came_out_of_play() =>
-    None(Faults(
+    None(
+      Faults(
         Planted("\"setupcraft:plate\": 4,", "").Replace("{\"complete\"", Select)
       )
     );

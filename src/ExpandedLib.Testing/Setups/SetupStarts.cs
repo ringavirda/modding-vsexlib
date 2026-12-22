@@ -101,7 +101,8 @@ public sealed class SetupStarts : IDisposable
   /// <returns>One argument array per row, holding the file name without its extension.</returns>
   /// <exception cref="DirectoryNotFoundException"><paramref name="folder"/> does not exist.</exception>
   public static IEnumerable<object[]> Rows(string folder) =>
-    Files(folder).Select(p => new object[] { Path.GetFileNameWithoutExtension(p) });
+    Files(folder)
+      .Select(p => new object[] { Path.GetFileNameWithoutExtension(p) });
 
   /// <summary>Every fault of the file's main case and of each variant.</summary>
   /// <param name="path">The setup file.</param>

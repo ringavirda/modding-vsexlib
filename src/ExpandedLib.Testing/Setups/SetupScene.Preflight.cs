@@ -95,9 +95,7 @@ public sealed partial class SetupScene
         string text = e.Message.StartsWith(prefix, StringComparison.Ordinal)
           ? e.Message[prefix.Length..]
           : e.Message;
-        if (
-          !LedgerShort.IsMatch(text) || _starts || !_unknown
-        )
+        if (!LedgerShort.IsMatch(text) || _starts || !_unknown)
           _problems.Add(text);
         return false;
       }
