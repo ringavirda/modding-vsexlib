@@ -1,5 +1,6 @@
 {
   "setup": "live-clock",
+  "live": "reload",
   "description": "One block, the plot reloaded one game hour on, then the calendar run at 600 times speed for five seconds of server clock.",
   "mods": [],
   "steps": [

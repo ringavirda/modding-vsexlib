@@ -41,7 +41,8 @@ internal sealed class CompleteStep : ScenarioStep {
   /// <summary>Brings the block at plot-local <paramref name="cell"/> up to <paramref name="to"/>:
   /// its layout when it is a multiblock structure, then its construction stages when it carries
   /// <see cref="ExRightClickConstructable"/>.</summary>
-  /// <param name="to">The stage to stop at, or "all" or null for the last.</param>
+  /// <param name="to">The stage to stop at, or "all" or null for the last. Below the last, a
+  /// multiblock gets only its construction stages: no cell is raised and no completion waited for.</param>
   /// <param name="materials">The variant each stored wildcard key is supplied in, or null.</param>
   /// <exception cref="StepFailure">The block has neither part, a stage needs the scenario player
   /// that is not there, or a part does not complete.</exception>
@@ -69,7 +70,10 @@ internal sealed class CompleteStep : ScenarioStep {
     } catch (SetupFileException e) {
       throw new StepFailure(e.Message, Suspect.Scenario, e);
     }
-    if (structure != null)
+    bool stopsShort =
+      construction?.Construction is { } rcc
+      && ConstructionWalk.Target(to, rcc.Stages.Length) < rcc.Stages.Length - 1;
+    if (structure != null && !stopsShort)
       foreach (bool wait in Raise(ctx, cell, structure, report))
         yield return wait;
     if (construction != null) {

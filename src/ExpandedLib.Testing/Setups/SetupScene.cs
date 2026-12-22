@@ -806,6 +806,13 @@ public sealed partial class SetupScene : IDisposable
     {
       var multiblock = (BlockEntityMultiblockStructure)be;
       CompleteConstruction(be, pos, where, to, materials);
+      if (
+        be.GetBehavior<ExRightClickConstructable>()?.Construction
+          is { } anchorRcc
+        && SetupConstruction.Target(to, anchorRcc.Stages.Length)
+          < anchorRcc.Stages.Length - 1
+      )
+        return;
       StructureRig rig = StructureRig
         .Around(World, multiblock, multiblock.LayoutAngle)
         .Raise();
