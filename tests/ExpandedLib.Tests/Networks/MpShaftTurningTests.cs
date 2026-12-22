@@ -153,11 +153,7 @@ public class MpShaftTurningTests {
 
     BlockPos[] sides = [CouplingRig.CouplingIn, CouplingRig.CouplingOut];
     MpRunReading[] Read() =>
-      [
-        .. sides.Select(p =>
-          MpRun.Read(rig.World.Networks, NodeKey.Centre(p))
-        ),
-      ];
+      [.. sides.Select(p => MpRun.Read(rig.World.Networks, NodeKey.Centre(p)))];
 
     MpRunReading[] before = Read();
     for (int i = 0; i < 100 && !rig.Joined(CouplingRig.CouplingHost); i++) {
@@ -171,8 +167,7 @@ public class MpShaftTurningTests {
     for (int side = 0; side < 2; side++) {
       double turned = after[side].TurnedRad - before[side].TurnedRad;
       double most =
-        0.2
-        * before.Concat(after).Max(r => (double)MathF.Abs(r.SpeedRadS));
+        0.2 * before.Concat(after).Max(r => (double)MathF.Abs(r.SpeedRadS));
       Assert.InRange(Math.Abs(turned), 0d, most);
       jump = Math.Max(
         jump,
