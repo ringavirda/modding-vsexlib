@@ -6,6 +6,7 @@ using ExpandedLib.Config;
 using ExpandedLib.Definitions;
 using ExpandedLib.Helpers;
 using ExpandedLib.Networks;
+using ExpandedLib.Rendering;
 using ExpandedLib.Structures;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -60,6 +61,7 @@ public static class ExWorldState {
     FreeCellReach.ResetForWorld();
     ControlBoxes.ResetForWorld();
     LayoutTexts.ResetForWorld();
+    ShapeSurfaces.ResetForWorld();
 
     ExLiquids.ResetForWorld();
     MaterialRoleRegistry.ResetForWorld();
