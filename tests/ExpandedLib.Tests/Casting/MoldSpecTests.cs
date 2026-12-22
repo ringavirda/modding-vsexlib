@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Industry.Casting;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
@@ -148,26 +150,26 @@ public class MoldSpecTests {
   private const string Box =
     """{ "x1": 1, "y1": 1, "z1": 3, "x2": 3, "y2": 4, "z2": 13 }""";
 
-  // Fails when an entry count other than pieces is accepted, or the report drops the pattern, the station,
-  // either number or the cure.
+  // Fails when a filling with another number of pieces than the entry's is accepted, or the report drops the file,
+  // the element or the entry's number.
   [Theory]
   [InlineData(
     $$""", "cavity": [ {{Box}}, {{Box}} ]""",
-    "station 'testflask': 'cavity' has 2 entries for 1 piece: several boxes of one piece go in one inner list"
+    "test:shapes/casting/piece.json: element 'Metal/Piece2' is one too many: the pattern says 1 piece"
   )]
   [InlineData(
     $$""", "pieces": 2, "cavity": [ [ {{Box}}, {{Box}} ] ]""",
-    "station 'testflask': 'cavity' has 1 entry for 2 pieces: each piece needs an entry of its own"
+    "test:shapes/casting/piece.json: element 'Metal/Piece2' is missing: the pattern says 2 pieces"
   )]
   [InlineData(
     $$""", "right": { "cavity": [ {{Box}}, {{Box}} ] }""",
-    "right: station 'testflask': 'cavity' has 2 entries for 1 piece: several boxes of one piece go in one inner list"
+    "right: test:shapes/casting/piece-right.json: element 'Metal/Piece2' is one too many: the pattern says 1 piece"
   )]
   [InlineData(
     """, "right": { "pieces": 2 }""",
-    "right: station 'testflask': 'cavity' has 1 entry for 2 pieces: each piece needs an entry of its own"
+    "right: test:shapes/casting/piece-right.json: element 'Metal/Piece2' is missing: the pattern says 2 pieces"
   )]
-  public void A_cavity_that_disagrees_with_pieces_is_reported(
+  public void A_filling_that_disagrees_with_pieces_is_reported(
     string extra,
     string fault
   ) {
@@ -211,7 +213,57 @@ public class MoldSpecTests {
     );
 
     Assert.False(ok);
-    Assert.Contains("no boxes", error);
+    Assert.Contains("'Metal/Piece1' is missing", error);
+  }
+
+  // Fails when an entry that still types its boxes is read without them, or the line does not say where they stand now.
+  [Theory]
+  [InlineData("cavity", false)]
+  [InlineData("feeds", false)]
+  [InlineData("cavity", true)]
+  [InlineData("feeds", true)]
+  public void Boxes_in_the_pattern_are_refused(string key, bool right) {
+    JsonObject mold = CastingTestData.Mold("testflask");
+    var entry = (JObject)mold.Token["stations"]![0]!;
+    var typed = new JObject { [key] = new JArray() };
+    if (right)
+      entry["right"] = typed;
+    else
+      entry.Merge(typed);
+
+    Assert.False(
+      MoldSpec.TryParseAll(
+        mold,
+        out _,
+        out string? error,
+        CastingTestData.Registry(CastingTestData.TestFlaskFile)
+      )
+    );
+    Assert.Equal(
+      $"{(right ? "right: " : "")}'{key}' is not read: the boxes of the metal stand in the filling's shape, under its top-level group 'Metal'",
+      error
+    );
+  }
+
+  // Fails when a pattern whose filling has no file, or no metal, is accepted, or the line does not name it.
+  [Fact]
+  public void A_filling_with_no_file_or_no_metal_is_named() {
+    CastingStationRegistry registry = CastingTestData.Registry(
+      CastingTestData.TestFlaskFile
+    );
+    JsonObject mold = CastingTestData.Mold("testflask");
+
+    FillingShapes.Declare("test:casting/piece", null);
+    Assert.False(
+      MoldSpec.TryParseAll(mold, out _, out string? missing, registry)
+    );
+    Assert.Equal("the filling 'test:casting/piece' is missing", missing);
+
+    FillingShapes.Declare("test:casting/piece", """{ "elements": [] }""");
+    Assert.False(
+      MoldSpec.TryParseAll(mold, out _, out string? empty, registry)
+    );
+    Assert.Contains("element 'Metal' is missing", empty);
   }
 
   private static MoldSpec CoredSpec(string extra) {

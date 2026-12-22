@@ -72,20 +72,16 @@ public class SandStationFeedTests : IDisposable {
     int share = 0,
     string mould = "open",
     JObject? right = null
-  ) {
-    ItemStack stack = scene.PatternStack(
+  ) =>
+    scene.PatternStack(
       "run",
       pieces: pieces,
       share: share,
       mould: mould,
-      cavityJson: cavity
+      cavityJson: cavity,
+      feeds: JArray.Parse(feeds),
+      right: right
     );
-    var entry = (JObject)stack.Item.Attributes.Token["mold"]!["stations"]![0]!;
-    entry["feeds"] = JArray.Parse(feeds);
-    if (right != null)
-      entry["right"] = right;
-    return stack;
-  }
 
   private sealed class View {
     public SandStationScene Scene { get; }
@@ -527,29 +523,7 @@ public class SandStationFeedTests : IDisposable {
     Assert.Equal([1, 0], MoldFeedRun.Run(feeds[..2], 0).Order);
   }
 
-  // Fails when a malformed feed or right entry is accepted, or its fault is not named.
-  [Theory]
-  [InlineData(
-    """[{ "kind": "moat", "boxes": [[0, 0, 0, 1, 1, 1]] }]""",
-    "invalid feed kind 'moat'"
-  )]
-  [InlineData("""[{ "kind": "tap" }]""", "a 'tap' feed needs boxes")]
-  [InlineData(
-    """[{ "kind": "tap", "boxes": [[0, 1, 0, 1, 1, 1]] }]""",
-    "a 'tap' feed needs boxes"
-  )]
-  [InlineData(
-    """[{ "kind": "gate", "boxes": [[0, 0, 0, 1, 1, 1]], "into": 3 }]""",
-    "a gate runs into piece 3 of 2"
-  )]
-  public void A_malformed_feed_is_refused(string feeds, string fault) {
-    var scene = SandStationScene.Build();
-    JsonObject mold = Pattern(scene, feeds, LeftCavity).Item.Attributes["mold"];
-
-    Assert.False(MoldSpec.TryParseAll(mold, out _, out string? error));
-    Assert.Contains(fault, error);
-  }
-
+  // Fails when a malformed right entry is accepted, or its fault is not named.
   [Fact]
   public void A_right_entry_may_change_only_how_the_pour_is_laid() {
     var scene = SandStationScene.Build();

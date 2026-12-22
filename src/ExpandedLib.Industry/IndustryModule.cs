@@ -41,6 +41,8 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
     if (ExWorldState.ResetsOnLoad(api)) {
       MetalRegistry.ResetForWorld();
       CastingStationRegistry.ResetForWorld();
+      FillingShapes.ResetForWorld();
+      FillingSurfaces.ResetForWorld();
       BlockEntitySandStation.ResetForWorld();
       MoldFitRegistry.ResetForWorld();
       StockFormRegistry.ResetForWorld();
@@ -137,7 +139,7 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
   /// <summary>Populates <see cref="MetalRegistry"/> from the loaded metal worldproperties and
   /// every domain's <c>config/metals</c>. A singleplayer client loads nothing: it reads the metals its
   /// own server has just loaded in the same process (<see cref="ExWorldState.ResetsOnLoad"/>). The same
-  /// guard loads the casting station kinds, the mould fits, the stock forms, the cutting materials, the machining jobs, the machine kinds and the grade ladders, then logs every mold pattern that fails
+  /// guard loads the casting station kinds, the mould fits, the stock forms, the cutting materials, the machining jobs, the machine kinds and the grade ladders, then reads the patterns' fillings (<see cref="FillingShapes"/>) and logs every mold pattern that fails
   /// <see cref="CastingPatterns.Validate"/> and every machining job that fails <see cref="MachiningJobs.Resolve"/>. Either side then gives every grade ladder member its <see cref="CollectibleBehaviorGrade"/> and every molten holder block its burn (<see cref="MoltenHolders.Attach"/>) and vanilla's ingot pile a texture for every family ingot (<see cref="IngotPileTextures.Apply"/>).</summary>
   public void AssetsFinalize(ICoreAPI api) {
     if (ExWorldState.ResetsOnLoad(api)) {
@@ -153,6 +155,7 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
         string error in GradeLadders.Shared.Resolve(api.World.Collectibles)
       )
         api.Logger.Error("[exlib] invalid grade ladder - {0}", error);
+      FillingShapes.Load(api, api.World.Collectibles);
       foreach (string error in CastingPatterns.Validate(api.World.Collectibles))
         api.Logger.Error("[exlib] invalid mold pattern - {0}", error);
       foreach (string error in MachiningJobs.Resolve(api.World.Collectibles))
@@ -164,6 +167,16 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
         )
       )
         api.Logger.Error("[exlib] invalid sand station block {0}", error);
+      foreach (
+        string error in SandStationCheck.Fillings(
+          api.World.Blocks,
+          api.ClassRegistry,
+          api.World.Collectibles
+        )
+      )
+        api.Logger.Error("[exlib] invalid filling {0}", error);
+      if (FillingSurfaces.Load() is { } fault)
+        api.Logger.Error("[exlib] invalid surfaces of fillings {0}", fault);
     }
     CollectibleBehaviorGrade.Attach(api);
     MoltenHolders.Attach(api);

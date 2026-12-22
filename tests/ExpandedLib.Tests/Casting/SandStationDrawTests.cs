@@ -255,24 +255,19 @@ public class SandStationDrawTests : IDisposable {
     );
   }
 
-  // Fails when BuildFillingMesh hands the tesselator the whole shape instead of the one pruned to the pressed pieces.
-  [Fact]
-  public void An_uncached_impression_is_tesselated_pruned_to_the_pressed_pieces() {
+  private static ShapeElement Group(string name, params ShapeElement[] kids) =>
+    new() { Name = name, Children = kids };
+
+  // The element paths of the shape the station of one pressed plate of two hands the tesselator for the filling.
+  private static string[] Tesselated(params ShapeElement[] filling) {
     var scene = SandStationScene.Build();
     Assert.True(scene.Interact(scene.PatternStack("plate", pieces: 2)));
     var client = new Client(scene);
     scene.Entity.Block.Shape = new CompositeShape();
-    static ShapeElement Group(string name, params ShapeElement[] kids) =>
-      new() { Name = name, Children = kids };
-    var plate = new Shape {
-      Elements =
-      [
-        Group("Piece1", Group("Bedded", new ShapeElement { Name = "Core1" })),
-        Group("Piece2", Group("Bedded", new ShapeElement { Name = "Core2" })),
-      ],
-    };
     var asset = Substitute.For<IAsset>();
-    asset.ToObject<Shape>(Arg.Any<JsonSerializerSettings?>()).Returns(plate);
+    asset
+      .ToObject<Shape>(Arg.Any<JsonSerializerSettings?>())
+      .Returns(new Shape { Elements = filling });
     client
       .Api.Assets.TryGet(
         Arg.Is<AssetLocation>(l =>
@@ -305,9 +300,40 @@ public class SandStationDrawTests : IDisposable {
     scene.Entity.OnTesselation(Pool([]), tesselator);
 
     Assert.NotNull(tesselated);
-    string[] paths = [.. ExShapeElements.AllPaths(tesselated)];
+    return [.. ExShapeElements.AllPaths(tesselated)];
+  }
+
+  // Fails when BuildFillingMesh hands the tesselator the whole shape instead of the one pruned to the pressed pieces.
+  [Fact]
+  public void An_uncached_impression_is_tesselated_pruned_to_the_pressed_pieces() {
+    string[] paths = Tesselated(
+      Group("Piece1", Group("Bedded", new ShapeElement { Name = "Core1" })),
+      Group("Piece2", Group("Bedded", new ShapeElement { Name = "Core2" }))
+    );
+
     Assert.Contains("Piece1/Bedded/Core1", paths);
     Assert.DoesNotContain("Piece2/Bedded/Core2", paths);
+  }
+
+  // Fails when the filling's metal reaches the tesselator: with faces of its own it stands in the open mould as a solid.
+  [Fact]
+  public void The_metal_of_a_filling_is_never_tesselated() {
+    var piece = new ShapeElement {
+      Name = "Piece1",
+      From = [2, 1, 2],
+      To = [14, 3, 14],
+      FacesResolved =
+      [
+        .. Enumerable.Range(0, 6).Select(_ => new ShapeElementFace()),
+      ],
+    };
+
+    string[] paths = Tesselated(
+      new ShapeElement { Name = "Bed" },
+      Group(FillingShape.MetalGroup, piece)
+    );
+
+    Assert.Equal(["Bed"], paths);
   }
 
   // Fails when the fill ratio is fixed instead of the cell's amount over its capacity.
@@ -477,7 +503,7 @@ public class SandStationDrawTests : IDisposable {
   [Fact]
   public void Every_box_of_a_pressed_piece_takes_metal() {
     string cavity =
-      $"[{Boxes}], {{ \"x1\": 1, \"y1\": 5, \"z1\": 1, \"x2\": 13, \"y2\": 8, \"z2\": 2 }}";
+      $"[{Boxes}], {{ \"x1\": 1, \"y1\": 1, \"z1\": 1, \"x2\": 13, \"y2\": 4, \"z2\": 2 }}";
     var (scene, client, meshes) = Grouped(cavity, 2, 2);
 
     scene.Entity.Initialize(client.Api);

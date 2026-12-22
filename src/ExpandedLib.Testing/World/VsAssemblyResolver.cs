@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Definitions;
+using ExpandedLib.Industry.Casting;
 using ExpandedLib.Rendering;
 using ExpandedLib.Structures;
 
@@ -104,5 +105,6 @@ internal static class HarnessModuleInitializer {
   private static void ReadLayouts() {
     LayoutTexts.Fallback = DefinitionLayouts.RepositoryText;
     ShapeSurfaces.Fallback = DefinitionLayouts.RepositoryText;
+    FillingShapes.Fallback = DefinitionLayouts.RepositoryText;
   }
 }

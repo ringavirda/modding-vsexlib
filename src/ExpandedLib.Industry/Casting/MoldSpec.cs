@@ -64,10 +64,10 @@ public sealed record MoldSpec(
   /// <summary>The attribute key a pattern carries its spec under.</summary>
   public const string AttributeKey = "mold";
 
-  /// <summary>The cuts in the sand the metal runs through and stands in beside the pieces, in the order declared; empty when the entry declares none.</summary>
+  /// <summary>The cuts in the sand the metal runs through and stands in beside the pieces, in the order they stand in the filling's shape; empty when it has none.</summary>
   public IReadOnlyList<MoldFeed> Feeds { get; init; } = [];
 
-  /// <summary>The spec of a pour whose canal stands at the right cell of the station's face, from the entry's <c>right</c>; null when that pour is laid as this one.</summary>
+  /// <summary>The spec of a pour whose canal stands at the right cell of the station's face: the metal of the filling's twin (<see cref="FillingShapes.RightOf"/>) and what the entry's <c>right</c> changes; null when the filling has no twin.</summary>
   public MoldSpec? Right { get; init; }
 
   /// <summary>The spec of a pour fed on <paramref name="side"/>: <see cref="Right"/> on the right where there is one, this spec otherwise.</summary>
@@ -78,7 +78,7 @@ public sealed record MoldSpec(
   /// <summary>Units of metal one piece holds.</summary>
   public int UnitsPerPiece => Capacity / Pieces;
 
-  /// <summary>The fill boxes of each piece in pressing order: the boxes declared for it, or its <see cref="Cavity"/> box alone.</summary>
+  /// <summary>The fill boxes of each piece in pressing order: the boxes drawn for it, or its <see cref="Cavity"/> box alone.</summary>
   public Cuboidf[][] BoxesPerPiece =>
     PieceBoxes ?? [.. Cavity.Select(box => new[] { box })];
 
@@ -207,12 +207,15 @@ public sealed record MoldSpec(
   private static readonly string[] RightKeys =
   [
     "pieces",
-    "cavity",
-    "feeds",
     "fill",
     "share",
     "exposure",
   ];
+
+  private static readonly string[] BoxKeys = ["cavity", "feeds"];
+
+  private static string OwnBoxes(string key) =>
+    $"'{key}' is not read: the boxes of the metal stand in the filling's shape, under its top-level group '{FillingShape.MetalGroup}'";
 
   private static bool TryParseStation(
     JsonObject node,
@@ -222,9 +225,16 @@ public sealed record MoldSpec(
     float minPourTemp,
     JsonItemStack output,
     out MoldSpec? spec,
-    out string? error
+    out string? error,
+    bool isRight = false
   ) {
     spec = null;
+
+    string? typed = BoxKeys.FirstOrDefault(key => node[key].Exists);
+    if (typed != null) {
+      error = OwnBoxes(typed);
+      return false;
+    }
 
     string sizeStr = node["size"].AsString("");
     if (!stations.TryGet(sizeStr, out CastingStationKind? kind)) {
@@ -246,45 +256,22 @@ public sealed record MoldSpec(
       return false;
     }
 
-    JsonObject[]? cavityNodes = node["cavity"].AsArray();
-    if (cavityNodes is not { Length: > 0 }) {
-      error = "missing 'cavity' boxes";
+    if (
+      !TryReadFilling(
+        isRight ? FillingShapes.RightOf(shape) : shape,
+        pieces,
+        out FillingShape? filling,
+        out error
+      )
+    )
       return false;
-    }
-    if (cavityNodes.Length != pieces) {
-      int count = cavityNodes.Length;
-      error =
-        $"station '{kind.Code}': 'cavity' has {count} {(count == 1 ? "entry" : "entries")} for {pieces} {(pieces == 1 ? "piece" : "pieces")}: "
-        + (
-          count > pieces
-            ? "several boxes of one piece go in one inner list"
-            : "each piece needs an entry of its own"
-        );
-      return false;
-    }
-    var pieceBoxes = new List<Cuboidf[]>(cavityNodes.Length);
-    foreach (JsonObject entry in cavityNodes) {
-      JsonObject[] nodes = entry.IsArray() ? entry.AsArray() : [entry];
-      var group = new List<Cuboidf>(nodes.Length);
-      foreach (JsonObject box in nodes) {
-        Cuboidf? cuboid = box.AsObject<Cuboidf>(null);
-        if (
-          cuboid is null
-          || cuboid.X2 <= cuboid.X1
-          || cuboid.Y2 <= cuboid.Y1
-          || cuboid.Z2 <= cuboid.Z1
-        ) {
-          error = "a 'cavity' box is malformed (need x1<x2, y1<y2, z1<z2)";
-          return false;
-        }
-        group.Add(cuboid);
-      }
-      if (group.Count == 0) {
-        error = "a 'cavity' piece has no boxes";
+    FillingShape? twin = null;
+    if (!isRight) {
+      twin = FillingShapes.For(FillingShapes.RightOf(shape), out error);
+      if (error != null)
         return false;
-      }
-      pieceBoxes.Add([.. group]);
     }
+    IReadOnlyList<Cuboidf[]> pieceBoxes = filling!.Pieces;
     Cuboidf[] boxes = [.. pieceBoxes.Select(Bounds)];
     bool grouped = pieceBoxes.Any(group => group.Length > 1);
 
@@ -327,20 +314,21 @@ public sealed record MoldSpec(
       return false;
     }
 
-    if (
-      !MoldFeed.TryParseAll(
-        node["feeds"],
-        pieces,
-        out IReadOnlyList<MoldFeed> feeds,
-        out error
-      )
-    )
-      return false;
-
     MoldSpec? right = null;
-    if (node["right"].Exists) {
+    if (node["right"].Exists || twin != null) {
+      JToken? changes = node["right"].Exists
+        ? node["right"].Token
+        : new JObject();
       if (
-        node["right"].Token is not JObject changed
+        (changes as JObject)
+          ?.Properties()
+          .FirstOrDefault(p => BoxKeys.Contains(p.Name)) is { } moved
+      ) {
+        error = $"right: {OwnBoxes(moved.Name)}";
+        return false;
+      }
+      if (
+        changes is not JObject changed
         || changed.Properties().Any(p => !RightKeys.Contains(p.Name))
       ) {
         error =
@@ -360,7 +348,8 @@ public sealed record MoldSpec(
           minPourTemp,
           output,
           out right,
-          out error
+          out error,
+          isRight: true
         )
       ) {
         error = $"right: {error}";
@@ -390,10 +379,33 @@ public sealed record MoldSpec(
       grouped ? [.. pieceBoxes] : null,
       exposure
     ) {
-      Feeds = feeds,
+      Feeds = filling.Feeds,
       Right = right,
     };
     return true;
+  }
+
+  private static bool TryReadFilling(
+    string shape,
+    int pieces,
+    out FillingShape? filling,
+    out string? error
+  ) {
+    filling = FillingShapes.For(shape, out error);
+    if (filling is null) {
+      error ??= $"the filling '{shape}' is missing";
+      return false;
+    }
+    int drawn = filling.Pieces.Count;
+    if (drawn == pieces)
+      return true;
+    error =
+      drawn == 0
+        ? $"{filling.File}: element '{FillingShape.MetalGroup}' is missing: it holds the boxes of the metal"
+      : drawn < pieces
+        ? $"{filling.File}: element '{FillingShape.MetalGroup}/Piece{drawn + 1}' is missing: the pattern says {pieces} pieces"
+      : $"{filling.File}: element '{FillingShape.MetalGroup}/Piece{pieces + 1}' is one too many: the pattern says {pieces} {(pieces == 1 ? "piece" : "pieces")}";
+    return false;
   }
 
   private static Cuboidf Bounds(Cuboidf[] group) =>

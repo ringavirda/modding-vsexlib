@@ -1107,7 +1107,12 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       ShowFeed(
         surface,
         level is { } stands
-          ? GameMath.Clamp((stands - box.Y1) / (box.Y2 - box.Y1), 0f, 1f)
+          ? GameMath.Clamp(
+            (FillingSurfaces.Stand(FillingSurfaces.Feed, stands) - box.Y1)
+              / (box.Y2 - box.Y1),
+            0f,
+            1f
+          )
           : 0f,
         metal,
         Cell?.CellTemperature ?? 0f
@@ -1250,7 +1255,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       if (spec.Mould == MouldKind.Closed && PartedAt is { } parted)
         level = Math.Min(level, parted);
       renderer.FillRatio = GameMath.Clamp(
-        (level - floor) / (top - floor),
+        (FillingSurfaces.Stand(FillingSurfaces.Piece, level) - floor)
+          / (top - floor),
         0f,
         1f
       );
@@ -1307,6 +1313,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     )
       return null;
 
+    if ((shape.Elements ?? []).Any(e => e.Name == FillingShape.MetalGroup))
+      shape = ExShapeElements.Without(shape, [FillingShape.MetalGroup]);
     Shape drawn =
       prune?.Invoke(shape)
       ?? SandStationLogic.PrunedToPressed(shape, Pressed, CoredLimit);
