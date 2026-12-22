@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using ExpandedLib.Testing;
 using NSubstitute;
 using NSubstitute.ClearExtensions;
@@ -282,13 +283,15 @@ public class TestWorldCallRecordTests {
   // Fails when a value no missed call awaits is dropped.
   [Fact]
   public void A_value_no_call_awaits_answers_what_its_specification_fits() {
+    MethodInfo count = typeof(IShelf)
+      .GetProperty(nameof(IShelf.Count))!
+      .GetMethod!;
     ICall call = Substitute.For<ICall>();
     call.GetReturnType().Returns(typeof(int));
-    call.GetMethodInfo()
-      .Returns(typeof(IShelf).GetProperty(nameof(IShelf.Count))!.GetMethod!);
+    call.GetMethodInfo().Returns(count);
     call.GetOriginalArguments().Returns([]);
     ICallSpecification spec = Substitute.For<ICallSpecification>();
-    spec.GetMethodInfo().Returns(call.GetMethodInfo());
+    spec.GetMethodInfo().Returns(count);
     spec.IsSatisfiedBy(call).Returns(true);
     var made = new MadeUpResults();
 
