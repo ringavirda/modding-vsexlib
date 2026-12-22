@@ -52,7 +52,7 @@ public sealed class CollectibleBehaviorGrade(CollectibleObject collObj)
   private bool Wears => collObj.Durability > 1;
 
   private GradeStep? Scaling(ItemStack stack) =>
-    Wears && ExlibValues.GradeEffects ? Grades.StepOf(stack) : null;
+    Wears && IndustryValues.GradeEffects ? Grades.StepOf(stack) : null;
 
   private ICoreAPI? _api;
   private Item? _twin;

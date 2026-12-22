@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Helpers;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Casting;
 using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
@@ -657,7 +658,7 @@ public class SandStationTests : IDisposable {
     scene.Pour(40, 250f);
     scene.Interact(null);
 
-    Assert.Equal(ExlibValues.MoltenCooldownDefault, scene.Molten.CooldownSpeed);
+    Assert.Equal(IndustryValues.MoltenCooldownDefault, scene.Molten.CooldownSpeed);
   }
 
   // Fails when AfterShakeOut returns Empty, or the pieces yield is not the batch count.

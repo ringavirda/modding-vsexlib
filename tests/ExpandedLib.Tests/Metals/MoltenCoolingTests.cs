@@ -1,3 +1,4 @@
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using Xunit;
@@ -19,7 +20,7 @@ public class MoltenCoolingTests {
     float lined = MoltenCooling.Rate(3f, CoolingContact.Lined);
 
     Assert.Equal(
-      lined * ExlibValues.MoltenSandContact,
+      lined * IndustryValues.MoltenSandContact,
       MoltenCooling.Rate(3f, CoolingContact.Sand),
       3
     );

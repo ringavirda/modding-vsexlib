@@ -1,3 +1,4 @@
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -40,7 +41,7 @@ public class PipeLeakTests {
   public void Two_open_ends_lose_twice_the_gas_of_one() {
     var one = NewWorld(openEnds: 1);
     var two = NewWorld(openEnds: 2);
-    float charged = 4f * ExlibValues.LitresPerPipe;
+    float charged = 4f * IndustryValues.LitresPerPipe;
     PipeNetwork oneRun = Fill(one, charged, "Steam");
     PipeNetwork twoRun = Fill(two, charged, "Steam");
 
@@ -48,12 +49,12 @@ public class PipeLeakTests {
     two.Tick();
 
     Assert.Equal(
-      charged - 4f * ExlibValues.GasLeakRate,
+      charged - 4f * IndustryValues.GasLeakRate,
       oneRun.State!.Volume,
       3
     );
     Assert.Equal(
-      charged - 2f * 4f * ExlibValues.GasLeakRate,
+      charged - 2f * 4f * IndustryValues.GasLeakRate,
       twoRun.State!.Volume,
       3
     );
@@ -63,25 +64,25 @@ public class PipeLeakTests {
   [Fact]
   public void A_run_at_two_atmospheres_loses_twice_the_gas() {
     var w = NewWorld(openEnds: 1);
-    float charged = 2f * ExlibValues.LitresPerPipe;
+    float charged = 2f * IndustryValues.LitresPerPipe;
     PipeNetwork run = Fill(w, charged, "Steam");
 
     w.Tick();
 
-    Assert.Equal(charged - 2f * ExlibValues.GasLeakRate, run.State!.Volume, 3);
+    Assert.Equal(charged - 2f * IndustryValues.GasLeakRate, run.State!.Volume, 3);
   }
 
   // Fails when the gas loss ignores the tick's dt.
   [Fact]
   public void A_two_second_tick_loses_twice_the_gas_of_a_one_second_tick() {
     var w = NewWorld(openEnds: 1);
-    float charged = 3f * ExlibValues.LitresPerPipe;
+    float charged = 3f * IndustryValues.LitresPerPipe;
     PipeNetwork run = Fill(w, charged, "Steam");
 
     w.Networks.ServerTick(w.Accessor, 2f);
 
     Assert.Equal(
-      charged - 2f * 3f * ExlibValues.GasLeakRate,
+      charged - 2f * 3f * IndustryValues.GasLeakRate,
       run.State!.Volume,
       3
     );
@@ -105,7 +106,7 @@ public class PipeLeakTests {
   [Fact]
   public void A_leaking_gas_run_over_the_floor_keeps_its_air() {
     var w = NewWorld(openEnds: 1);
-    PipeNetwork run = Fill(w, 1.5f * ExlibValues.LitresPerPipe, "Air");
+    PipeNetwork run = Fill(w, 1.5f * IndustryValues.LitresPerPipe, "Air");
 
     w.Tick();
 
@@ -118,7 +119,7 @@ public class PipeLeakTests {
   [InlineData("Steam")]
   public void An_unfed_open_run_leaks_down_to_ambient_and_empties(string medium) {
     var w = NewWorld(openEnds: 1);
-    PipeNetwork run = Fill(w, 1.2f * ExlibValues.LitresPerPipe, medium);
+    PipeNetwork run = Fill(w, 1.2f * IndustryValues.LitresPerPipe, medium);
 
     w.Tick();
 
@@ -129,7 +130,7 @@ public class PipeLeakTests {
   [Fact]
   public void A_fed_open_run_under_ambient_keeps_its_air() {
     var w = NewWorld(openEnds: 1);
-    PipeNetwork run = Fill(w, 1.2f * ExlibValues.LitresPerPipe, "Air");
+    PipeNetwork run = Fill(w, 1.2f * IndustryValues.LitresPerPipe, "Air");
     run.TryProduceGas(1f, 20f, "Air", w.Accessor, maxOutputPressure: 2f);
 
     w.Tick();
@@ -157,19 +158,19 @@ public class PipeLeakTests {
   public void Two_open_ends_drain_twice_the_water_of_one() {
     var one = NewWorld(openEnds: 1);
     var two = NewWorld(openEnds: 2);
-    PipeNetwork oneRun = Fill(one, ExlibValues.LitresPerPipe, "Water");
-    PipeNetwork twoRun = Fill(two, ExlibValues.LitresPerPipe, "Water");
+    PipeNetwork oneRun = Fill(one, IndustryValues.LitresPerPipe, "Water");
+    PipeNetwork twoRun = Fill(two, IndustryValues.LitresPerPipe, "Water");
 
     one.Tick();
     two.Tick();
 
     Assert.Equal(
-      ExlibValues.LitresPerPipe - ExlibValues.LiquidLeakRate,
+      IndustryValues.LitresPerPipe - IndustryValues.LiquidLeakRate,
       oneRun.State!.Volume,
       3
     );
     Assert.Equal(
-      ExlibValues.LitresPerPipe - 2f * ExlibValues.LiquidLeakRate,
+      IndustryValues.LitresPerPipe - 2f * IndustryValues.LiquidLeakRate,
       twoRun.State!.Volume,
       3
     );

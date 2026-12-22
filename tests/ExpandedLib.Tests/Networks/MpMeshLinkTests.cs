@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -240,12 +241,12 @@ public class MpMeshLinkTests {
   public void At_twice_the_rating_strain_reaches_one_after_tau() {
     var p = Carrying(200f);
 
-    p.World.AdvanceHours(ExlibValues.MpStrainTauHours / 2f);
+    p.World.AdvanceHours(IndustryValues.MpStrainTauHours / 2f);
     Tick(p.World);
     Assert.Equal(0.5f, p.HeldMesh.Strain, 0.05f);
     Assert.False(p.HeldMesh.WornOut);
 
-    p.World.AdvanceHours(ExlibValues.MpStrainTauHours / 2f);
+    p.World.AdvanceHours(IndustryValues.MpStrainTauHours / 2f);
     Tick(p.World);
     Assert.True(p.HeldMesh.WornOut);
   }
@@ -288,7 +289,7 @@ public class MpMeshLinkTests {
     Tick(p.World);
     Tick(p.World);
 
-    p.World.AdvanceHours(ExlibValues.MpStrainTauHours * 1.5);
+    p.World.AdvanceHours(IndustryValues.MpStrainTauHours * 1.5);
     Tick(p.World);
 
     Assert.Equal([NodeKey.Centre(nearDrives ? B : A)], lost);
@@ -452,7 +453,7 @@ public class MpMeshLinkTests {
     Tick(p.World);
     int before = near.Dirtied;
 
-    p.World.AdvanceHours(ExlibValues.MpStrainTauHours * 0.2);
+    p.World.AdvanceHours(IndustryValues.MpStrainTauHours * 0.2);
     Tick(p.World);
 
     Assert.True(p.HeldMesh.Strain > MpReadingGate.StrainStep);

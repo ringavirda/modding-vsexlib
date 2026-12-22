@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Config;
@@ -20,6 +21,8 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
   private readonly ExConfigMigration[] _migrations;
   private ICoreAPI? _api;
   private PropertyInfo[]? _editableProps;
+  private JObject? _record;
+  private JObject? _stored;
 
   /// <summary>The live config; holds the coded defaults until <see cref="Load"/> runs.</summary>
   public TConfig Config { get; private set; } = new();
@@ -38,9 +41,18 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
   /// renamed from or absorbed.</summary>
   public IReadOnlyList<string> LegacySectionIds { get; init; } = [];
 
+  /// <summary>Another section of <see cref="FileName"/> that used to hold some of this config's
+  /// values; on <see cref="Load"/> each of them found there moves to this store's section.</summary>
+  public string? MovedKeysFrom { get; init; }
+
+  /// <summary>Whether <see cref="Load"/> on the server replaces a section that records no defaults
+  /// with the coded ones; false keeps its values.</summary>
+  public bool ResetUnrecorded { get; init; }
+
   /// <param name="fileName">Shared config document under the game's <c>ModConfig</c> folder (e.g.
   /// <c>"ex_values.json"</c>); this store owns the <paramref name="modId"/> section of it.</param>
-  /// <param name="modId">Owning mod id; resolves the running version and tags log lines.</param>
+  /// <param name="modId">Section key and log tag: the owning mod id, or <c>modid.module</c>. The
+  /// mod id resolves the running version.</param>
   /// <param name="migrations">Version-driven default resets (see <see cref="ExConfigMigration"/>).</param>
   public ExConfigRegister(
     string fileName,
@@ -53,7 +65,8 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
   }
 
   /// <summary>Loads the config, applies version-change resets and stamps the current mod version;
-  /// call once during mod startup. Only the server writes the file back.</summary>
+  /// call once during mod startup. Only the server writes the file back. On the server a value
+  /// still equal to the default it was written with takes the coded one.</summary>
   public void Load(ICoreAPI api) {
     _api = api;
     var doc = ExConfigDocument.ForFile(api, _fileName);
@@ -62,11 +75,20 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
     // Runs after FoldLegacy, merging into whatever section that fold produced.
     doc.FoldLegacySections(_modId, LegacySectionIds);
 
-    // GetSection returns null on a missing or unreadable section.
-    TConfig config = doc.GetSection<TConfig>(_modId) ?? new TConfig();
+    if (MovedKeysFrom != null)
+      doc.MoveKeys(
+        MovedKeysFrom,
+        _modId,
+        typeof(TConfig)
+          .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+          .Select(p => p.Name)
+          .Where(n => n != nameof(IExVersionedConfig.ConfigVersion))
+      );
+    TConfig config = Read(doc, api);
 
     string current =
-      api.ModLoader.GetMod(_modId)?.Info?.Version ?? string.Empty;
+      api.ModLoader.GetMod(_modId.Split('.')[0])?.Info?.Version
+      ?? string.Empty;
     ApplyMigrations(config, current, api.Logger);
     Sanitize(config, api.Logger);
     config.ConfigVersion = current;
@@ -77,6 +99,39 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
     // Server only: both sides load this register in singleplayer and would race writing the file.
     if (api.Side == EnumAppSide.Server)
       Save();
+  }
+
+  private TConfig Read(ExConfigDocument doc, ICoreAPI api) {
+    _record = null;
+    _stored = null;
+    if (doc.CopySection(_modId) is not { } section)
+      return new TConfig();
+
+    var record = section[ExConfigDefaults.Key] as JObject;
+    section.Remove(ExConfigDefaults.Key);
+    if (api.Side == EnumAppSide.Server) {
+      if (record != null)
+        ExConfigDefaults.Follow(
+          section,
+          record,
+          JObject.FromObject(new TConfig())
+        );
+      else if (ResetUnrecorded) {
+        api.Logger.Notification(
+          "[{0}] Config {1}: no recorded defaults; reset all values.",
+          _modId,
+          _fileName
+        );
+        return new TConfig();
+      }
+    }
+
+    TConfig? config = doc.Read<TConfig>(_modId, section);
+    if (config == null)
+      return new TConfig();
+    _record = record;
+    _stored = section;
+    return config;
   }
 
   /// <summary>Resets any numeric tunable outside its <see cref="ExConfigRangeAttribute"/> bounds and
@@ -193,7 +248,16 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
       return;
     try {
       var doc = ExConfigDocument.ForFile(_api, _fileName);
-      doc.SetSection(_modId, Config);
+      var section = JObject.FromObject(Config);
+      _record = ExConfigDefaults.Record(
+        section,
+        _record,
+        JObject.FromObject(new TConfig()),
+        _stored
+      );
+      _record.Remove(nameof(IExVersionedConfig.ConfigVersion));
+      section[ExConfigDefaults.Key] = _record.DeepClone();
+      doc.SetSection(_modId, section);
       doc.Flush();
     } catch (Exception e) {
       _api.Logger.Warning(
@@ -292,7 +356,9 @@ public sealed class ExConfigRegister<TConfig> : IExConfigAccess
   public void ImportJson(string json) {
     TConfig? imported;
     try {
-      imported = JsonConvert.DeserializeObject<TConfig>(json);
+      imported = JObject
+        .Parse(json)
+        .ToObject<TConfig>(ExConfigDefaults.Serializer());
     } catch (Exception e) {
       (_api?.Logger ?? _noopLogger).Warning(
         "[{0}] Could not import synced config '{1}'. {2}",

@@ -487,46 +487,6 @@ ExpandedLib.ExlibConfig.FastForwardBudgetMs.get -> int
 ExpandedLib.ExlibConfig.FastForwardBudgetMs.set -> void
 ExpandedLib.ExlibConfig.FastForwardExactSeconds.get -> int
 ExpandedLib.ExlibConfig.FastForwardExactSeconds.set -> void
-ExpandedLib.ExlibConfig.MoltenBarCells.get -> int
-ExpandedLib.ExlibConfig.MoltenBarCells.set -> void
-ExpandedLib.ExlibConfig.MoltenBurnDamage.get -> float
-ExpandedLib.ExlibConfig.MoltenBurnDamage.set -> void
-ExpandedLib.ExlibConfig.MoltenBurnMinTemperature.get -> float
-ExpandedLib.ExlibConfig.MoltenBurnMinTemperature.set -> void
-ExpandedLib.ExlibConfig.MoltenSpillYield.get -> float
-ExpandedLib.ExlibConfig.MoltenSpillYield.set -> void
-ExpandedLib.ExlibConfig.MoltenSpillYieldBurnt.get -> float
-ExpandedLib.ExlibConfig.MoltenSpillYieldBurnt.set -> void
-ExpandedLib.ExlibConfig.MoltenSpillYieldCast.get -> float
-ExpandedLib.ExlibConfig.MoltenSpillYieldCast.set -> void
-ExpandedLib.ExlibConfig.MoltenSpillYieldGravel.get -> float
-ExpandedLib.ExlibConfig.MoltenSpillYieldGravel.set -> void
-ExpandedLib.ExlibConfig.MoltenSpillYieldSand.get -> float
-ExpandedLib.ExlibConfig.MoltenSpillYieldSand.set -> void
-ExpandedLib.ExlibConfig.MoltenSpillYieldSoil.get -> float
-ExpandedLib.ExlibConfig.MoltenSpillYieldSoil.set -> void
-ExpandedLib.ExlibConfig.MpBeltCapSize1Nm.get -> float
-ExpandedLib.ExlibConfig.MpBeltCapSize1Nm.set -> void
-ExpandedLib.ExlibConfig.MpBeltCapSize2Nm.get -> float
-ExpandedLib.ExlibConfig.MpBeltCapSize2Nm.set -> void
-ExpandedLib.ExlibConfig.MpBeltRatedRadS.get -> float
-ExpandedLib.ExlibConfig.MpBeltRatedRadS.set -> void
-ExpandedLib.ExlibConfig.MpBeltReachBlocks.get -> float
-ExpandedLib.ExlibConfig.MpBeltReachBlocks.set -> void
-ExpandedLib.ExlibConfig.MpBeltSlipFraction.get -> float
-ExpandedLib.ExlibConfig.MpBeltSlipFraction.set -> void
-ExpandedLib.ExlibConfig.MpClutchCapLineNm.get -> float
-ExpandedLib.ExlibConfig.MpClutchCapLineNm.set -> void
-ExpandedLib.ExlibConfig.MpClutchCapMainNm.get -> float
-ExpandedLib.ExlibConfig.MpClutchCapMainNm.set -> void
-ExpandedLib.ExlibConfig.MpClutchRampS.get -> float
-ExpandedLib.ExlibConfig.MpClutchRampS.set -> void
-ExpandedLib.ExlibConfig.MpOverrunCapNm.get -> float
-ExpandedLib.ExlibConfig.MpOverrunCapNm.set -> void
-ExpandedLib.ExlibConfig.MpShaftFailure.get -> bool
-ExpandedLib.ExlibConfig.MpShaftFailure.set -> void
-ExpandedLib.ExlibConfig.MpStrainTauHours.get -> float
-ExpandedLib.ExlibConfig.MpStrainTauHours.set -> void
 ExpandedLib.FastForwarding.BEBehaviorFastForward
 ExpandedLib.FastForwarding.BEBehaviorFastForward.BEBehaviorFastForward(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.FastForwarding.BEBehaviorFastForward.BEBehaviorFastForward(Vintagestory.API.Common.BlockEntity! blockentity, System.Action<float>! tick, int intervalMs) -> void
@@ -804,26 +764,6 @@ static ExpandedLib.Checks.GatheredSources.All.get -> System.Collections.Generic.
 static ExpandedLib.ExlibValues.AllowPlayRecorder.get -> bool
 static ExpandedLib.ExlibValues.FastForwardBudgetMs.get -> int
 static ExpandedLib.ExlibValues.FastForwardExactSeconds.get -> int
-static ExpandedLib.ExlibValues.MoltenBarCells.get -> int
-static ExpandedLib.ExlibValues.MoltenBurnDamage.get -> float
-static ExpandedLib.ExlibValues.MoltenBurnMinTemperature.get -> float
-static ExpandedLib.ExlibValues.MoltenSpillYield.get -> float
-static ExpandedLib.ExlibValues.MoltenSpillYieldBurnt.get -> float
-static ExpandedLib.ExlibValues.MoltenSpillYieldCast.get -> float
-static ExpandedLib.ExlibValues.MoltenSpillYieldGravel.get -> float
-static ExpandedLib.ExlibValues.MoltenSpillYieldSand.get -> float
-static ExpandedLib.ExlibValues.MoltenSpillYieldSoil.get -> float
-static ExpandedLib.ExlibValues.MpBeltCapSize1Nm.get -> float
-static ExpandedLib.ExlibValues.MpBeltCapSize2Nm.get -> float
-static ExpandedLib.ExlibValues.MpBeltRatedRadS.get -> float
-static ExpandedLib.ExlibValues.MpBeltReachBlocks.get -> float
-static ExpandedLib.ExlibValues.MpBeltSlipFraction.get -> float
-static ExpandedLib.ExlibValues.MpClutchCapLineNm.get -> float
-static ExpandedLib.ExlibValues.MpClutchCapMainNm.get -> float
-static ExpandedLib.ExlibValues.MpClutchRampS.get -> float
-static ExpandedLib.ExlibValues.MpOverrunCapNm.get -> float
-static ExpandedLib.ExlibValues.MpShaftFailure.get -> bool
-static ExpandedLib.ExlibValues.MpStrainTauHours.get -> float
 static ExpandedLib.FastForwarding.FastForward.CursorHours.get -> double
 static ExpandedLib.FastForwarding.FastForward.IsFrozen(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
 static ExpandedLib.FastForwarding.FastForward.Replaying.get -> bool
@@ -1541,15 +1481,6 @@ ExpandedLib.Structures.FillerCellSpec.CollisionStages.get -> System.Collections.
 ExpandedLib.Structures.FillerCellSpec.CollisionStages.init -> void
 ExpandedLib.Structures.FillerCellSpec.SelectionStages.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Blocks.StageSpan>?
 ExpandedLib.Structures.FillerCellSpec.SelectionStages.init -> void
-ExpandedLib.ExlibConfig.MoltenCoolingConstant.get -> float
-ExpandedLib.ExlibConfig.MoltenCoolingConstant.set -> void
-ExpandedLib.ExlibConfig.MoltenSandContact.get -> float
-ExpandedLib.ExlibConfig.MoltenSandContact.set -> void
-ExpandedLib.ExlibConfig.SandShakeoutTemperature.get -> float
-ExpandedLib.ExlibConfig.SandShakeoutTemperature.set -> void
-static ExpandedLib.ExlibValues.MoltenCoolingConstant.get -> float
-static ExpandedLib.ExlibValues.MoltenSandContact.get -> float
-static ExpandedLib.ExlibValues.SandShakeoutTemperature.get -> float
 override ExpandedLib.Structures.BlockStructureFiller.GetPlacedBlockName(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> string!
 ExpandedLib.Structures.IMegablockFootprint.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
 virtual ExpandedLib.Structures.BlockFilledMegastructure.ClaimsAim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! player, Vintagestory.API.Common.BlockSelection! selection) -> bool
@@ -1565,9 +1496,6 @@ static ExpandedLib.Blocks.InfoLines.Of(Vintagestory.API.Common.BlockEntity! enti
 static ExpandedLib.Blocks.InfoLines.Writes(Vintagestory.API.Common.Block! block, string! key) -> bool
 static ExpandedLib.Blocks.InfoLines.Writes(Vintagestory.API.Common.BlockEntity! entity, string! key) -> bool
 ExpandedLib.Blocks.InfoLines
-ExpandedLib.ExlibConfig.GradeEffects.get -> bool
-ExpandedLib.ExlibConfig.GradeEffects.set -> void
-static ExpandedLib.ExlibValues.GradeEffects.get -> bool
 ExpandedLib.Blocks.CellReach
 ExpandedLib.Blocks.CellReach.Boxes.get -> ExpandedLib.Blocks.CellBoxes!
 ExpandedLib.Blocks.CellReach.Boxes.init -> void
@@ -1852,3 +1780,65 @@ static ExpandedLib.Rendering.ShapeSurfaces.For(Vintagestory.API.Common.AssetLoca
 *REMOVED*static ExpandedLib.Catalogues.MachineTool.Tier(int tier) -> object!
 *REMOVED*static ExpandedLib.Catalogues.MachineTool.TierOf(Vintagestory.API.Common.ItemStack? stack) -> int
 *REMOVED*static ExpandedLib.Catalogues.MachineTool.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out int tier, out string? error) -> bool
+*REMOVED*ExpandedLib.ExlibConfig.EvaporationLitresPerDay.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.EvaporationLitresPerDay.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.GasLeakRate.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.GasLeakRate.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.LiquidLeakRate.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.LiquidLeakRate.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.LitresPerPipe.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.LitresPerPipe.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MetalGlowMinTemp.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.MetalGlowMinTemp.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MetalHardenedThreshold.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.MetalHardenedThreshold.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MetalLiquidThreshold.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.MetalLiquidThreshold.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MoltenCooldownDefault.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.MoltenCooldownDefault.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MoltenFlowRate.get -> int
+*REMOVED*ExpandedLib.ExlibConfig.MoltenFlowRate.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MoltenMinFlowAmount.get -> int
+*REMOVED*ExpandedLib.ExlibConfig.MoltenMinFlowAmount.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MoltenMoldDrawRadius.get -> int
+*REMOVED*ExpandedLib.ExlibConfig.MoltenMoldDrawRadius.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MpFrictionCoeff.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.MpFrictionCoeff.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MpGearMeshLoss.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.MpGearMeshLoss.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MpIdleTorque.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.MpIdleTorque.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.MpMaxSpeed.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.MpMaxSpeed.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.PipeAmbientTemperature.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.PipeAmbientTemperature.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.PipeGasCoolPerSecond.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.PipeGasCoolPerSecond.set -> void
+*REMOVED*ExpandedLib.ExlibConfig.PipeOverpressureSeconds.get -> float
+*REMOVED*ExpandedLib.ExlibConfig.PipeOverpressureSeconds.set -> void
+*REMOVED*static ExpandedLib.ExlibValues.EvaporationLitresPerDay.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.GasLeakRate.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.LiquidLeakRate.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.LitresPerPipe.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.MetalGlowMinTemp.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.MetalHardenedThreshold.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.MetalLiquidThreshold.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.MoltenCooldownDefault.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.MoltenFlowRate.get -> int
+*REMOVED*static ExpandedLib.ExlibValues.MoltenMinFlowAmount.get -> int
+*REMOVED*static ExpandedLib.ExlibValues.MoltenMoldDrawRadius.get -> int
+*REMOVED*static ExpandedLib.ExlibValues.MpFrictionCoeff.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.MpGearMeshLoss.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.MpIdleTorque.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.MpMaxSpeed.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.PipeAmbientTemperature.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.PipeGasCoolPerSecond.get -> float
+*REMOVED*static ExpandedLib.ExlibValues.PipeOverpressureSeconds.get -> float
+ExpandedLib.Config.ExConfigRegister<TConfig>.MovedKeysFrom.get -> string?
+ExpandedLib.Config.ExConfigRegister<TConfig>.MovedKeysFrom.init -> void
+ExpandedLib.Config.ExConfigRegister<TConfig>.ResetUnrecorded.get -> bool
+ExpandedLib.Config.ExConfigRegister<TConfig>.ResetUnrecorded.init -> void
+ExpandedLib.Config.ExConfigRegisterAttribute.MovedKeysFrom.get -> string?
+ExpandedLib.Config.ExConfigRegisterAttribute.MovedKeysFrom.set -> void
+ExpandedLib.Config.ExConfigRegisterAttribute.ResetUnrecorded.get -> bool
+ExpandedLib.Config.ExConfigRegisterAttribute.ResetUnrecorded.set -> void

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Metals;
 using Vintagestory.API.Common;
 using Xunit;
@@ -12,15 +13,15 @@ namespace ExpandedLib.Tests;
 [Collection("Grades")] // the ladders and the GradeEffects option are process-wide
 public sealed class CollectibleBehaviorGradeTests : IDisposable {
   private readonly GradeFixture _f = new();
-  private readonly bool _effects = ExlibValues.GradeEffects;
+  private readonly bool _effects = IndustryValues.GradeEffects;
 
   public void Dispose() {
-    ExlibValues.Edit(c => c.GradeEffects = _effects);
+    IndustryValues.Edit(c => c.GradeEffects = _effects);
     _f.Dispose();
   }
 
   private static void Effects(bool on) =>
-    ExlibValues.Edit(c => c.GradeEffects = on);
+    IndustryValues.Edit(c => c.GradeEffects = on);
 
 #if GAME_GE_1_22
   private static GridRecipe Recipe(string copyFrom, Item output)

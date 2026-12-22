@@ -30,7 +30,7 @@ public class BEBehaviorMoltenCell(BlockEntity blockentity)
   private bool _isFlowSource;
   private bool _drainFitting;
   private bool _solidifiesWhenCold = true;
-  private float _cooldownSpeed = ExlibValues.MoltenCooldownDefault;
+  private float _cooldownSpeed = IndustryValues.MoltenCooldownDefault;
   private float _exposure;
   private CoolingContact _contact = CoolingContact.Lined;
 

@@ -180,6 +180,17 @@ public sealed class ExConfigGenerator : IIncrementalGenerator {
     bool hasMigrations = type.GetMembers("Migrations")
       .Any(m => m.IsStatic && m is IFieldSymbol or IPropertySymbol);
 
+    var movedKeysFrom =
+      attr
+        .NamedArguments.FirstOrDefault(na => na.Key == "MovedKeysFrom")
+        .Value.Value as string;
+
+    bool resetUnrecorded =
+      attr
+        .NamedArguments.FirstOrDefault(na => na.Key == "ResetUnrecorded")
+        .Value.Value
+      is true;
+
     var properties = type.GetMembers()
       .OfType<IPropertySymbol>()
       .Where(p =>
@@ -209,6 +220,8 @@ public sealed class ExConfigGenerator : IIncrementalGenerator {
       manageable,
       new EquatableArray<string>(legacyNames),
       new EquatableArray<string>(legacySections),
+      movedKeysFrom,
+      resetUnrecorded,
       new EquatableArray<PropModel>(properties),
       ExtractRecipeProfile(type)
     );
@@ -380,9 +393,13 @@ public sealed class ExConfigGenerator : IIncrementalGenerator {
     sb.AppendLine(
       $"  private static readonly ExConfigRegister<{m.ConfigTypeName}> _store ="
     );
-    var initializers = new List<string>(2);
+    var initializers = new List<string>(4);
     AddArrayInitializer(initializers, "LegacyFileNames", m.LegacyFileNames);
     AddArrayInitializer(initializers, "LegacySectionIds", m.LegacySectionIds);
+    if (m.MovedKeysFrom is not null)
+      initializers.Add($"MovedKeysFrom = \"{m.MovedKeysFrom}\"");
+    if (m.ResetUnrecorded)
+      initializers.Add("ResetUnrecorded = true");
     if (initializers.Count > 0) {
       sb.AppendLine($"    new(ConfigFileName, \"{m.ModId}\"{migrationsArg})");
       sb.AppendLine($"    {{ {string.Join(", ", initializers)} }};");
@@ -515,6 +532,8 @@ internal sealed record ConfigModel(
   bool Manageable,
   EquatableArray<string> LegacyFileNames,
   EquatableArray<string> LegacySectionIds,
+  string? MovedKeysFrom,
+  bool ResetUnrecorded,
   EquatableArray<PropModel> Properties,
   RecipeProfileModel? RecipeProfile
 );

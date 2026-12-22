@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Config;
 using ExpandedLib.Registries;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
@@ -95,6 +96,121 @@ public class ExRecipeCostsTests {
 
   private static RecipeProfileCost Grid(params (string code, int qty)[] ings) =>
     new() { Ingredients = ings.ToDictionary(i => i.code, i => i.qty) };
+
+  #region Following the live recipe
+
+  private sealed class Catalogue : IExVersionedConfig {
+    public string? ConfigVersion { get; set; }
+    public Dictionary<string, RecipeCostEntry> Recipes { get; set; } =
+      new() { ["x"] = new() { Type = "grid", Match = "m:x" } };
+  }
+
+  // One server load over the file as it stands, with the live recipe taking these quantities.
+  private static Dictionary<string, RecipeCostEntry> Start(
+    JObject[] file,
+    params (string code, int qty)[] live
+  ) {
+    var world = new TestWorld();
+    world.World.GridRecipes.Returns(
+      new List<GridRecipe>
+      {
+        GridRecipe("m:x", [.. live.Select(i => Ing(i.code, i.qty))]),
+      }
+    );
+    var api = Substitute.For<ICoreAPI>();
+    api.Side.Returns(EnumAppSide.Server);
+    api.Logger.Returns(new RecordingLogger());
+    api.World.Returns(world.World);
+    api.LoadModConfig<JObject>(Arg.Any<string>())
+      .Returns(_ => (JObject?)file[0]?.DeepClone());
+    api.When(a => a.StoreModConfig(Arg.Any<JObject>(), Arg.Any<string>()))
+      .Do(ci => file[0] = (JObject)ci.Arg<JObject>().DeepClone());
+
+    var store = new ExConfigRegister<Catalogue>("recipes.json", "m");
+    store.Load(api);
+    ExRecipeCosts.EnsureNormalExtracted(api, store.Config.Recipes);
+    ExRecipeCosts.EnsureScaledLevel(store.Config.Recipes, "cheap", 0.5);
+    store.Save();
+    return store.Config.Recipes;
+  }
+
+  private static JObject Profile(JObject file, string level) =>
+    (JObject)file["m"]!["Recipes"]!["x"]!["Profiles"]![level]!["Ingredients"]!;
+
+  private static int Count(
+    Dictionary<string, RecipeCostEntry> cat,
+    string level,
+    string code
+  ) => cat["x"].Profiles[level].Ingredients![code];
+
+  [Fact]
+  public void Untouched_counts_follow_a_changed_recipe_and_tuned_ones_stay() {
+    JObject[] file = [null!];
+    Start(file, ("game:a", 4), ("game:b", 8));
+    Profile(file[0], "normal")["game:a"] = 9;
+
+    var cat = Start(file, ("game:a", 6), ("game:b", 10));
+
+    Assert.Equal(9, Count(cat, "normal", "game:a"));
+    Assert.Equal(10, Count(cat, "normal", "game:b"));
+    Assert.Equal(5, Count(cat, "cheap", "game:a"));
+    Assert.Equal(5, Count(cat, "cheap", "game:b"));
+  }
+
+  [Fact]
+  public void A_count_tuned_back_after_a_save_follows() {
+    JObject[] file = [null!];
+    Start(file, ("game:a", 4));
+    Profile(file[0], "normal")["game:a"] = 9;
+    Start(file, ("game:a", 4));
+    Profile(file[0], "normal")["game:a"] = 4;
+
+    Assert.Equal(6, Count(Start(file, ("game:a", 6)), "normal", "game:a"));
+  }
+
+  [Fact]
+  public void A_catalogue_without_a_record_keeps_its_counts_on_every_later_load() {
+    JObject[] file = [null!];
+    Start(file, ("game:a", 4));
+    ((JObject)file[0]["m"]!).Remove("$defaults");
+
+    Start(file, ("game:a", 6));
+
+    Assert.Equal(4, Count(Start(file, ("game:a", 6)), "normal", "game:a"));
+  }
+
+  [Fact]
+  public void A_filled_profile_gains_the_returned_stacks_and_stage_requirements_it_lacks() {
+    var normal = new RecipeProfileCost {
+      ReturnedStacks = new() { ["a"] = 4, ["b"] = 4 },
+      Stages = new() {
+        ["0"] = new() { ["a"] = 4, ["b"] = 4 },
+        ["1"] = new() { ["a"] = 4 },
+      },
+    };
+    var cheap = new RecipeProfileCost {
+      ReturnedStacks = new() { ["a"] = 9 },
+      Stages = new() { ["0"] = new() { ["a"] = 9 } },
+    };
+    var cat = new Dictionary<string, RecipeCostEntry> {
+      ["x"] = new() {
+        Type = "rcc",
+        Match = "m:x",
+        Profiles = new() { ["normal"] = normal, ["cheap"] = cheap },
+      },
+    };
+
+    Assert.True(ExRecipeCosts.EnsureScaledLevel(cat, "cheap", 0.5));
+
+    Assert.Equal(9, cheap.ReturnedStacks["a"]);
+    Assert.Equal(2, cheap.ReturnedStacks["b"]);
+    Assert.Equal(9, cheap.Stages["0"]["a"]);
+    Assert.Equal(2, cheap.Stages["0"]["b"]);
+    Assert.Equal(2, cheap.Stages["1"]["a"]);
+    Assert.False(ExRecipeCosts.EnsureScaledLevel(cat, "cheap", 0.5));
+  }
+
+  #endregion
 
   #region Scale + extract
 

@@ -35,13 +35,13 @@ public sealed class MpBeltWear {
 
   /// <summary>Torque (N*m), at the driving pulley's shaft, the belt carries while slipping: <c>MpBeltSlipFraction</c> of <see cref="CapNm"/> for the driving shaft.</summary>
   public float SlipTorque =>
-    ExlibValues.MpBeltSlipFraction * CapNm(FromSize, ToSize);
+    IndustryValues.MpBeltSlipFraction * CapNm(FromSize, ToSize);
 
   /// <summary>Energy (J) the belt can slip before it wears out, the same whichever pulley was strung first: <c>MpBeltSlipFraction</c> of the grip at the shaft of the end that slips first, at <c>MpBeltRatedRadS</c> over one in-game day.</summary>
   public float LifeJ =>
-    ExlibValues.MpBeltSlipFraction
+    IndustryValues.MpBeltSlipFraction
     * GripNm(SlippingEnd())
-    * ExlibValues.MpBeltRatedRadS
+    * IndustryValues.MpBeltRatedRadS
     * DaySeconds;
 
   /// <summary>Sets the pulley sizes the belt runs between; wear and the broken flag are kept.</summary>
@@ -84,7 +84,7 @@ public sealed class MpBeltWear {
       : ToSize;
 
   private static float GripNm(int size) =>
-    size == 2 ? ExlibValues.MpBeltCapSize2Nm : ExlibValues.MpBeltCapSize1Nm;
+    size == 2 ? IndustryValues.MpBeltCapSize2Nm : IndustryValues.MpBeltCapSize1Nm;
 
   /// <summary>Wears the belt by the energy it slipped; does nothing for no slip, no time or a belt with no life.</summary>
   /// <param name="slipPowerW">Power (W) the belt dissipated slipping.</param>

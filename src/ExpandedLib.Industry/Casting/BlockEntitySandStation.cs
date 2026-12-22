@@ -688,7 +688,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         return Refuse(
           byPlayer,
           "exlib-sandstation-toohot",
-          ExMeasure.Temperature(ExlibValues.SandShakeoutTemperature)
+          ExMeasure.Temperature(IndustryValues.SandShakeoutTemperature)
         );
       case SandStationAction.HandFull:
         return Refuse(byPlayer, "exlib-sandstation-handfull");

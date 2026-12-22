@@ -222,7 +222,7 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
     var distToMold = BuildDistanceToOpenMold(
       blockAccessor,
       cells,
-      ExlibValues.MoltenMoldDrawRadius
+      IndustryValues.MoltenMoldDrawRadius
     );
     cells.Sort((x, y) => CompareFlowOrder(x, y, distFromStart));
     foreach (var c in cells)
@@ -230,7 +230,7 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
 
     var pushed = FindPushed(blockAccessor, cells, distFromStart, distToMold);
 
-    int defaultFlow = ExlibValues.MoltenFlowRate;
+    int defaultFlow = IndustryValues.MoltenFlowRate;
     var shares = new Dictionary<BlockPos, Dictionary<BlockPos, int>>();
     foreach (var a in cells) {
       if (
@@ -387,7 +387,7 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
   /// <summary>The positions of the cells to be pushed this tick: those holding liquid metal that a
   /// feeding neighbour of the other material of a slag and metal pair would give to if the cell stood
   /// empty, or that report <see cref="IMoltenCell.Pushed"/>. A level edge into a cell that is neither
-  /// a drain fitting nor conveying gives only above <see cref="ExlibValues.MoltenMinFlowAmount"/>.
+  /// a drain fitting nor conveying gives only above <see cref="IndustryValues.MoltenMinFlowAmount"/>.
   /// Empty without both slag and another metal in the network and without an offer.</summary>
   private HashSet<BlockPos> FindPushed(
     IBlockAccessor blockAccessor,
@@ -442,7 +442,7 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
           level
           && !b.Cell.AcceptsSubMinimumFlow
           && EdgeRules(aCell.FlowRules, b.Cell.FlowRules)?.Conveys != true
-            ? ExlibValues.MoltenMinFlowAmount
+            ? IndustryValues.MoltenMinFlowAmount
             : 0;
         if (aCell.CellAmount > keep) {
           pushed.Add(b.Pos);
@@ -487,7 +487,7 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
       var x = arms[i].Cell;
       int maxFlow =
         EdgeRules(giver.Cell.FlowRules, x.FlowRules)?.FlowRate
-        ?? ExlibValues.MoltenFlowRate;
+        ?? IndustryValues.MoltenFlowRate;
       demand[i] = Math.Max(
         0,
         Math.Min(x.MaxUnitCapacity - x.CellAmount, maxFlow)
@@ -583,18 +583,18 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
     if (arms.Count == 0)
       return shares;
     int held = giver.Cell.CellAmount;
-    int spare = held - ExlibValues.MoltenMinFlowAmount;
+    int spare = held - IndustryValues.MoltenMinFlowAmount;
     var demand = new int[arms.Count];
     for (int i = 0; i < arms.Count; i++) {
       var x = arms[i].Cell;
       int maxFlow =
         EdgeRules(giver.Cell.FlowRules, x.FlowRules)?.FlowRate
-        ?? ExlibValues.MoltenFlowRate;
+        ?? IndustryValues.MoltenFlowRate;
       demand[i] = Math.Max(
         0,
         Math.Min(
           Math.Min(x.MaxUnitCapacity - x.CellAmount, maxFlow),
-          held - Math.Max(x.CellAmount, ExlibValues.MoltenMinFlowAmount)
+          held - Math.Max(x.CellAmount, IndustryValues.MoltenMinFlowAmount)
         )
       );
     }
@@ -729,14 +729,14 @@ public class MoltenNetwork(BlockNetworkModSystem system) : BlockNetwork(system) 
       DistanceOf(distFromStart, receiver.Pos)
       > DistanceOf(distFromStart, giver.Pos)
     ) {
-      int spare = giver.Cell.CellAmount - ExlibValues.MoltenMinFlowAmount;
+      int spare = giver.Cell.CellAmount - IndustryValues.MoltenMinFlowAmount;
       step = share is int s
         ? Math.Min(s, spare)
         : Math.Min(
           giver.Cell.CellAmount
             - Math.Max(
               receiver.Cell.CellAmount,
-              ExlibValues.MoltenMinFlowAmount
+              IndustryValues.MoltenMinFlowAmount
             ),
           spare
         );
