@@ -9,10 +9,10 @@ using Vintagestory.GameContent;
 namespace ExpandedLib.Helpers;
 
 /// <summary>Fills the survival handbook's text pages from
-/// <c>assets/&lt;domain&gt;/handbook/&lt;language&gt;/&lt;page&gt;.vtml</c>, where
-/// <c>&lt;page&gt;</c> is the file name of the domain's <c>config/handbook/&lt;page&gt;.json</c>
-/// descriptor. A page with no file in the player's language takes the English one, and a
-/// descriptor with neither keeps the text the game built from it.</summary>
+/// <c>assets/&lt;domain&gt;/handbook/&lt;language&gt;/&lt;page&gt;.vtml</c>, <c>&lt;page&gt;</c> the
+/// file name of the page's <c>config/handbook</c> descriptor, in the player's language, else English.</summary>
+/// <remarks>A descriptor with neither file keeps the text the game built from it. A page code belongs
+/// to one domain: the game opens one page per code.</remarks>
 internal static class HandbookPageFiles {
   internal const string Folder = "handbook";
   internal const string FallbackLanguage = "en";
@@ -55,29 +55,51 @@ internal static class HandbookPageFiles {
   }
 
   /// <summary>Gives each text page of <paramref name="pages"/> the content of its page file and
-  /// composes it again.</summary>
+  /// composes it again. A page whose code another domain's descriptor gave first, in asset location
+  /// order, is logged as an error and taken out of <paramref name="pages"/>.</summary>
   /// <param name="capi">The client whose assets hold the descriptors and page files.</param>
-  /// <param name="pages">The handbook's pages, those of <c>config/handbook</c> among them.</param>
+  /// <param name="pages">The handbook's pages, those of <c>config/handbook</c> first among them
+  /// and in asset location order.</param>
   /// <param name="language">The language code, such as <c>ru</c>.</param>
   internal static void Fill(
     ICoreClientAPI capi,
-    IEnumerable<GuiHandbookPage> pages,
+    List<GuiHandbookPage> pages,
     string language
   ) {
-    var listed = new Dictionary<string, GuiHandbookTextPage>();
-    foreach (GuiHandbookTextPage page in pages.OfType<GuiHandbookTextPage>())
-      if (page.pageCode != null)
-        listed[page.pageCode] = page;
+    var listed = pages
+      .OfType<GuiHandbookTextPage>()
+      .Where(page => page.pageCode != null)
+      .GroupBy(page => page.pageCode)
+      .ToDictionary(
+        group => group.Key,
+        group => new Queue<GuiHandbookTextPage>(group)
+      );
+    var givers = new Dictionary<string, AssetLocation>();
 
     foreach (
       (AssetLocation location, GuiHandbookTextPage descriptor) in capi.Assets
         .GetMany<GuiHandbookTextPage>(capi.Logger, Descriptors.TrimEnd('/'))
+        .OrderBy(pair => pair.Key.ToString())
     ) {
       if (
         descriptor?.pageCode == null
-        || !listed.TryGetValue(descriptor.pageCode, out var page)
+        || !listed.TryGetValue(descriptor.pageCode, out var queue)
+        || !queue.TryDequeue(out GuiHandbookTextPage? page)
       )
         continue;
+
+      givers.TryAdd(descriptor.pageCode, location);
+      AssetLocation first = givers[descriptor.pageCode];
+      if (first.Domain != location.Domain) {
+        capi.Logger.Error(
+          "Handbook page code '{0}' is given by {1} and {2}; the page of {1} is kept.",
+          descriptor.pageCode,
+          first,
+          location
+        );
+        pages.Remove(page);
+        continue;
+      }
 
       string name = location.Path[Descriptors.Length..^".json".Length];
       IAsset? file =

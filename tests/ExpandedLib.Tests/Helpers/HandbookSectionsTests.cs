@@ -673,7 +673,7 @@ public class HandbookSectionsTests : IDisposable
     Assert.Empty(Page(engine).Where(l => l.Contains("gearbox")));
   }
 
-  private void LoadTextPage(string code)
+  private void LoadTextPage(string code, string domain = "iiex")
   {
     string root = Path.Combine(
       Path.GetTempPath(),
@@ -682,10 +682,14 @@ public class HandbookSectionsTests : IDisposable
     Directory.CreateDirectory(Path.Combine(root, "config", "handbook"));
     File.WriteAllText(
       Path.Combine(root, "config", "handbook", "lathe.json"),
-      new JObject { ["pageCode"] = code, ["title"] = "iiex:title" }.ToString()
+      new JObject
+      {
+        ["pageCode"] = code,
+        ["title"] = domain + ":title",
+      }.ToString()
     );
     _pageRoots.Add(root);
-    _world.ClientAssets("iiex", root);
+    _world.ClientAssets(domain, root);
   }
 
   // Fails when the loaded-page check is dropped: the unknown code still renders a link.
@@ -699,6 +703,22 @@ public class HandbookSectionsTests : IDisposable
 
     Assert.Equal("Guide: iiex:title -> iiex-lathe", loaded[0]);
     Assert.DoesNotContain(unknown, l => l.StartsWith("Guide: "));
+  }
+
+  [Theory]
+  [InlineData("stub", "stub:title")]
+  [InlineData("zmod", "amod:title")]
+  public void The_guide_line_prefers_the_page_of_the_blocks_domain(
+    string second,
+    string title
+  )
+  {
+    LoadTextPage("iiex-lathe", "amod");
+    LoadTextPage("iiex-lathe", second);
+
+    string[] page = Page(Machine(RisingStages, "iiex-lathe"));
+
+    Assert.Equal($"Guide: {title} -> iiex-lathe", page[0]);
   }
 
   private const string Iron = "game:ingot-iron";

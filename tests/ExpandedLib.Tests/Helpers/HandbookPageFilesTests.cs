@@ -24,8 +24,12 @@ public class HandbookPageFilesTests {
   // Init measures the page's text with the game's fonts.
   public HandbookPageFilesTests() => CairoNative.Ensure();
 
-  private GuiHandbookTextPage Descriptor(string name, string pageCode) {
-    _descriptors[new AssetLocation(Domain, $"config/handbook/{name}.json")] =
+  private GuiHandbookTextPage Descriptor(
+    string name,
+    string pageCode,
+    string domain = Domain
+  ) {
+    _descriptors[new AssetLocation(domain, $"config/handbook/{name}.json")] =
       new GuiHandbookTextPage { pageCode = pageCode };
     return new GuiHandbookTextPage {
       pageCode = pageCode,
@@ -34,12 +38,12 @@ public class HandbookPageFilesTests {
     };
   }
 
-  private void Holds(string path, string content) {
+  private void Holds(string path, string content, string domain = Domain) {
     IAsset asset = Substitute.For<IAsset>();
     asset.ToText().Returns(content);
     _capi
       .Assets.TryGet(
-        Arg.Is<AssetLocation>(l => l.ToString() == Domain + ":" + path),
+        Arg.Is<AssetLocation>(l => l.ToString() == domain + ":" + path),
         Arg.Any<bool>()
       )
       .Returns(asset);
@@ -113,6 +117,43 @@ public class HandbookPageFilesTests {
 
     Assert.Equal("built", page.Text);
     Assert.Equal("Other", other.Text.TrimEnd());
+  }
+
+  [Fact]
+  public void A_page_code_two_domains_give_keeps_the_first_and_is_reported() {
+    // Listed in asset location order, as the game lists them; the descriptors are not.
+    GuiHandbookTextPage late = Descriptor("01-intro", "intro", "zmod");
+    GuiHandbookTextPage early = Descriptor("01-intro", "intro", "amod");
+    Holds("handbook/en/01-intro.vtml", "Early", "amod");
+    Holds("handbook/en/01-intro.vtml", "Late", "zmod");
+    Lists();
+    List<GuiHandbookPage> pages = [early, late];
+    var log = new RecordingLogger();
+    log.Expect(
+      EnumLogType.Error,
+      "'intro' is given by amod:config/handbook/01-intro.json and "
+        + "zmod:config/handbook/01-intro.json"
+    );
+    _capi.Logger.Returns(log);
+
+    HandbookPageFiles.Fill(_capi, pages, "en");
+
+    Assert.Equal([early], pages);
+    Assert.Equal("Early", early.Text.TrimEnd());
+  }
+
+  [Fact]
+  public void A_page_code_one_domain_gives_twice_blanks_neither_page() {
+    GuiHandbookTextPage one = Descriptor("01-intro", "intro");
+    GuiHandbookTextPage two = Descriptor("02-intro", "intro");
+    Holds("handbook/en/01-intro.vtml", "One");
+    Holds("handbook/en/02-intro.vtml", "Two");
+    Lists();
+
+    HandbookPageFiles.Fill(_capi, [one, two], "en");
+
+    Assert.Equal("One", one.Text.TrimEnd());
+    Assert.Equal("Two", two.Text.TrimEnd());
   }
 
   [Fact]

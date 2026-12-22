@@ -8,12 +8,11 @@ using Newtonsoft.Json.Linq;
 
 namespace ExpandedLib.Testing;
 
-/// <summary>
-/// The handbook text pages a repository ships: a descriptor at
+/// <summary>The handbook text pages a repository ships: a descriptor at
 /// <c>assets/&lt;domain&gt;/config/handbook/&lt;page&gt;.json</c> and, per language, its text at
-/// <c>assets/&lt;domain&gt;/handbook/&lt;language&gt;/&lt;page&gt;.vtml</c>. A domain's languages are
-/// those of its <c>lang/</c> files and of its <c>handbook/</c> folders.
-/// </summary>
+/// <c>assets/&lt;domain&gt;/handbook/&lt;language&gt;/&lt;page&gt;.vtml</c>.</summary>
+/// <remarks>A domain's languages are those of its <c>lang/</c> files and of its <c>handbook/</c>
+/// folders.</remarks>
 public static class HandbookFiles {
   private static readonly Regex PageLink = new(
     @"handbook://([^""'\\\s<>)]+)",
@@ -54,12 +53,12 @@ public static class HandbookFiles {
 
   #region Parity
 
-  /// <summary>Everything wrong with <paramref name="domain"/>'s handbook pages: a page missing in
-  /// one of the domain's languages, a page file no descriptor names, a descriptor whose
-  /// <c>text</c> key its page files replace, and a <c>handbook://</c> link to a page code no
-  /// descriptor of the repository carries. Links to <c>item-</c> and <c>block-</c> pages are not
-  /// read. A descriptor with a <c>text</c> key and no page file in any language is a lang page and
-  /// needs none.</summary>
+  /// <summary>Everything wrong with <paramref name="domain"/>'s handbook pages.</summary>
+  /// <remarks>Reported: a page missing in one of the domain's languages, a page file no descriptor
+  /// names, a descriptor whose <c>text</c> key its page files replace, and a <c>handbook://</c> link
+  /// to a page code no descriptor of the repository carries. Links to <c>item-</c> and <c>block-</c>
+  /// pages are not read. A descriptor with a <c>text</c> key and no page file in any language is a
+  /// lang page and needs none.</remarks>
   /// <param name="domain">The asset domain.</param>
   /// <param name="externalPages">Page codes a link may name that no mod of the repository ships,
   /// such as a dependency's or the game's.</param>
