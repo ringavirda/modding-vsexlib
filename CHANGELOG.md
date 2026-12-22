@@ -80,6 +80,7 @@ see the git history.
 
 ### Fixed
 
+- **A recipe with a `diagram` is no longer reported for a 5x5 grid** (ExpandedLib): the recipe check held another mod's workbench recipes to the hand's 3x3 and logged `grid 5x5 is larger than 3x3`; they craft as before.
 - **A mold pattern whose `cavity` entries differ from `pieces` is reported at load** (ExpandedLib.Industry): the entry, or its `right`, is refused with the station and both numbers. A flat list of boxes under one piece drew only the first box; several boxes of one piece go in one inner list.
 - **Looking at an unfinished construction no longer searches every item and block for its tool** (ExpandedLib): the collectibles a stage's `tool` or `offHandTool` pattern matches are found once per world.
 - **A molten surface steps down to a lower one in its own block** (ExpandedLib.Industry): `MoltenSurfaceRenderer` draws the face of metal down to a lower surface of another renderer of the same block as it does across the block's edge, wherever the lower one reaches or runs past the higher one's edge. `SetSolids` names the solid boxes of the block; a face inside one is not drawn.
