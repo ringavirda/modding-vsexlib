@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using ExpandedLib.Helpers;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Rendering;
@@ -93,7 +94,7 @@ public static class ShapeSurfaces {
             Text(at)
               ?? throw new SurfaceException(at.ToString(), "", "is missing"),
             at.ToString(),
-            api.Assets.TryGet(shapeAt)?.ToObject<Shape>() is { } shape
+            ExMeshCache.LoadShape(api, shapeAt) is { } shape
               ? use.Context with {
                 Elements = SurfaceContext.ElementsOf(shape),
               }
