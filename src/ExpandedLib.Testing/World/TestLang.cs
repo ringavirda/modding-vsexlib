@@ -1,4 +1,5 @@
 using NSubstitute;
+using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 
 namespace ExpandedLib.Testing;
@@ -19,12 +20,16 @@ public static class TestLang {
   public static ITranslationService Service { get; private set; } = null!;
 
   /// <summary>Idempotently registers an echo-the-key translation service for the "en" locale.</summary>
+  /// <remarks>The service lives as long as the process: it keeps only its newest calls
+  /// (<see cref="BoundedCallCollection"/>), and a game load, which hands it the world's asset manager,
+  /// clears them, so no disposed world's assets stay reachable through it.</remarks>
   public static void Init() {
     if (_ready)
       return;
     _ready = true;
 
     var svc = Substitute.For<ITranslationService>();
+    BoundedCallCollection.Install(svc);
     svc.LanguageCode.Returns("en");
     svc.Get(Arg.Any<string>(), Arg.Any<object[]>())
       .Returns(ci => ci.Arg<string>());
@@ -38,6 +43,8 @@ public static class TestLang {
     svc.HasTranslation(Arg.Any<string>(), Arg.Any<bool>()).Returns(true);
     svc.HasTranslation(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>())
       .Returns(true);
+    svc.When(s => s.UseAssetManager(Arg.Any<IAssetManager>()))
+      .Do(_ => svc.ClearReceivedCalls());
 
     Lang.DefaultLocale = "en";
     // AvailableLanguages is a read-only auto-property; mutate the dictionary in place, not the field.
