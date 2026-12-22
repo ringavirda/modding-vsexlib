@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Checks;
 using ExpandedLib.Testing;
 using Xunit;
@@ -106,6 +107,42 @@ public class GridRecipeShapeCheckTests {
         """
       )
     );
+
+  // Fails when a diagram recipe is held to the hand grid in a domain that declares no larger one.
+  [Fact]
+  public void A_diagram_recipe_has_the_five_by_five_grid() =>
+    Assert.Empty(Findings(Square(5, diagram: true)));
+
+  // Fails when the 5x5 grid is given to a recipe naming no diagram, or a diagram recipe has no bound.
+  [Theory]
+  [InlineData(4, false, "3x3")]
+  [InlineData(6, true, "the 5x5 grid of the workbench")]
+  public void A_grid_past_its_bound_is_reported(
+    int size,
+    bool diagram,
+    string limit
+  ) =>
+    Assert.Equal(
+      [
+        $"stub:recipes/grid/planted.json#0 (frame): grid {size}x{size} is larger than {limit}",
+      ],
+      Findings(Square(size, diagram))
+    );
+
+  private static string Square(int size, bool diagram) {
+    string pattern = string.Join(",", Enumerable.Repeat(new string('P', size), size));
+    string attributes = diagram
+      ? """ "attributes": { "diagram": "stub:diagram-frame" },"""
+      : "";
+    return $$"""
+      {
+        "name": "frame",{{attributes}}
+        "ingredientPattern": "{{pattern}}", "width": {{size}}, "height": {{size}},
+        "ingredients": { "P": { "type": "item", "code": "game:plank-oak" } },
+        "output": { "type": "block", "code": "stub:frame" }
+      }
+      """;
+  }
 
   // Fails when Run stops reporting a pattern with fewer slots than its width times its height.
   [Fact]

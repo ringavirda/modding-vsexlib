@@ -117,6 +117,9 @@ public static class ExlibChecks {
     "hand"
   );
 
+  /// <summary>The grid a recipe naming a diagram is matched in, declared or not.</summary>
+  internal static readonly Grid DiagramGrid = new(5, "the workbench");
+
   /// <summary>One block a mod declared with <see cref="Runs"/>.</summary>
   internal sealed record Runner(
     string Domain,

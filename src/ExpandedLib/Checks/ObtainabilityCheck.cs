@@ -16,7 +16,8 @@ namespace ExpandedLib.Checks;
 /// <remarks>Made means the output of a loaded recipe or of exlib's process catalogues, a smelted,
 /// crushed or ground stack, a beehive kiln's firing, a stack a block's harvestable behavior, a squeezable behavior or a
 /// <c>juiceableProperties</c> attribute (return, pressed and liquid stacks) gives, the product of a
-/// transition (<c>transitionableProps</c>), the drop of a block of another type, a world
+/// transition (<c>transitionableProps</c>), the drop of a block of another type, the design table's
+/// drafting of a collectible with a <c>design</c> attribute, in every domain, a world
 /// source vanilla places, or a code a mod declares its machines make
 /// (<see cref="ExlibChecks.Produces"/>) or gathers (<see cref="ExlibChecks.Gathered"/>). A wildcard is made when one code it matches is, among the
 /// states its stack's <c>allowedVariants</c> allow and its <c>skipVariants</c> leave. A block a
@@ -138,6 +139,8 @@ public static class ObtainabilityCheck {
       foreach (LoadedOutput output in outputs)
         Add(output.Type, output.Code, $"recipe {output.Registry}");
       foreach (CollectibleObject c in loaded) {
+        if (c.Attributes?["design"].Exists == true)
+          Add(c.ItemClass, c.Code, "the design table");
         Add(c.CombustibleProps?.SmeltedStack, $"smelting of {c.Code}");
         Add(c.CrushingProps?.CrushedStack, $"crushing of {c.Code}");
         Add(c.GrindingProps?.GroundStack, $"grinding of {c.Code}");
