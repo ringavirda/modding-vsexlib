@@ -91,6 +91,7 @@ internal sealed class SetupFileModel {
   [
     "setup",
     "description",
+    "live",
     "follows",
     "mods",
     "load",
@@ -193,6 +194,19 @@ internal sealed class SetupFileModel {
   /// <c>"ray"</c>, by a ray from outside the cell.</summary>
   public string Aim { get; private set; } = "direct";
 
+  /// <summary>The values a file's <c>live</c> takes.</summary>
+  public static readonly IReadOnlyList<string> LiveReasons =
+  [
+    "player break",
+    "reload",
+    "engine order",
+    "playthrough",
+  ];
+
+  /// <summary>Why <c>exmod test live</c> runs the file, one of <see cref="LiveReasons"/>, or
+  /// null when only its <c>-All</c> runs it.</summary>
+  public string? Live { get; private set; }
+
   /// <summary>Whether the file holds a <c>climate</c>.</summary>
   public bool HasClimate { get; private set; }
 
@@ -249,7 +263,8 @@ internal sealed class SetupFileModel {
   /// <summary>Parses a setup file's <paramref name="text"/>; <paramref name="file"/> names it in
   /// messages.</summary>
   /// <exception cref="SetupFileException">The file is malformed, names an unknown key, declares
-  /// an id twice or names one nobody declares; the message names the file, where and the key.</exception>
+  /// an id twice or names one nobody declares, or its <c>live</c> is not one of
+  /// <see cref="LiveReasons"/>; the message names the file, where and the key.</exception>
   public static SetupFileModel Parse(string text, string file) {
     JObject root = SetupJson.ParseObject(text, file);
     var top = new SetupJson.Where(file, "");
@@ -558,8 +573,19 @@ internal sealed class SetupFileModel {
       );
     }
 
+    string? live = null;
+    if (root["live"] != null) {
+      live = SetupJson.String(root["live"], top.In("live"));
+      if (!LiveReasons.Contains(live))
+        throw top.In("live")
+          .Fail(
+            $"\"{live}\" is not one of \"{string.Join("\", \"", LiveReasons)}\"."
+          );
+    }
+
     return new SetupFileModel {
       File = file,
+      Live = live,
       Setup = setup,
       Description = SetupJson.String(
         root["description"],

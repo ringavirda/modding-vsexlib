@@ -66,6 +66,29 @@ public class SetupFileModelTests {
     );
   }
 
+  // Fails when live is not read, or a file without it reads as tagged.
+  [Theory]
+  [InlineData("player break")]
+  [InlineData("reload")]
+  [InlineData("engine order")]
+  [InlineData("playthrough")]
+  public void A_file_takes_the_reason_it_runs_live(string reason) {
+    Assert.Equal(reason, Load($$"""{ "live": "{{reason}}" }""").Live);
+    Assert.Null(Load().Live);
+  }
+
+  // Fails when any text loads as a reason.
+  [Fact]
+  public void A_reason_outside_the_list_is_refused_naming_the_list() {
+    string message = Refused("""{ "live": "because" }""");
+
+    Assert.Contains("boiler.json", message);
+    Assert.Contains(
+      "\"because\" is not one of \"player break\", \"reload\", \"engine order\", \"playthrough\".",
+      message
+    );
+  }
+
   // Fails when the machine's code is not taken from the step that places it.
   [Fact]
   public void A_recorded_machine_takes_its_code_from_its_step() {

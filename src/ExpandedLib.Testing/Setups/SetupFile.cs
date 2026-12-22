@@ -37,6 +37,8 @@ public sealed class SetupFile
     [.. Model.Variants.Select(v => v.Name)];
 
   /// <summary>The ids <c>tickOrders</c> names, in file order; empty when the file names none.</summary>
+  internal string? Live => Model.Live;
+
   internal IReadOnlyList<string> TickOrderIds => Model.TickOrders;
 
   /// <summary>The names of the variants that run in every tick order, in file order.</summary>
