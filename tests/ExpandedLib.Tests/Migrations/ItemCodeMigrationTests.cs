@@ -85,4 +85,57 @@ public class ItemCodeMigrationTests {
     Assert.Equal(0, changed);
     Assert.Same(untouched, slot.Itemstack!.Collectible);
   }
+
+  /// <summary>A block whose held stacks become an item, two a block.</summary>
+  private sealed class HeldBlockMigration : IBlockToItemMigration {
+    public string Name => "held block test";
+
+    public IEnumerable<(
+      AssetLocation oldBlock,
+      AssetLocation newItem,
+      int itemsPerBlock
+    )> GetRemaps(ICoreServerAPI api) =>
+      [
+        (
+          new AssetLocation("stub:oldrail"),
+          new AssetLocation("stub:railitem"),
+          2
+        ),
+      ];
+  }
+
+  private static (BlockMigrationModSystem Sys, Block Old, Item New) HeldBlock() {
+    var world = new TestWorld();
+    Block old = TestBlocks.Configure(new Block(), "stub:oldrail", 90);
+    world.Register(old);
+    Item item = world.RegisterItem("stub:railitem");
+    BlockMigrationModSystem sys = System(world);
+    var mod = Substitute.For<Mod>();
+    ReflectionHelpers.SetProperty(mod, "Info", new ModInfo { ModID = "exlib" });
+    ReflectionHelpers.SetProperty(sys, "Mod", mod);
+    ReflectionHelpers.Invoke(sys, "EnsureInitialized");
+    return (sys, old, item);
+  }
+
+  [Fact]
+  public void A_held_stack_of_a_block_made_an_item_becomes_that_many_items() {
+    var (sys, old, item) = HeldBlock();
+    var slot = new DummySlot(new ItemStack(old, 3));
+
+    int changed = sys.RemapInventory(Inventory(slot));
+
+    Assert.Equal(1, changed);
+    Assert.Same(item, slot.Itemstack!.Collectible);
+    Assert.Equal(6, slot.Itemstack.StackSize);
+  }
+
+  [Fact]
+  public void A_stored_stack_of_a_block_made_an_item_becomes_the_item() {
+    var (sys, old, item) = HeldBlock();
+
+    ItemStack? moved = sys.RelocatedStack(new ItemStack(old, 1));
+
+    Assert.Same(item, moved!.Collectible);
+    Assert.Equal(2, moved.StackSize);
+  }
 }

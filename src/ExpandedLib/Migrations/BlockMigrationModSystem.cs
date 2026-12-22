@@ -42,6 +42,12 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
   // both a block and an item.
   internal readonly Dictionary<AssetLocation, ItemRemapEntry> _itemRemap = [];
 
+  // Legacy block code -> item, for held block stacks only; wins over _remap there.
+  internal readonly Dictionary<
+    AssetLocation,
+    (Item Item, int PerBlock)
+  > _blockToItem = [];
+
   protected override void OnStartedServer(ICoreServerAPI api) {
     // A joining player's inventory carries item stacks the chunk scan never sees.
     api.Event.PlayerJoin += OnPlayerJoin;
@@ -50,7 +56,7 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
   /// <summary>Builds the remap tables on first use; returns false if nothing in this world matches.</summary>
   protected override bool BuildWork() {
     BuildRemapTable();
-    return _remap.Count > 0 || _itemRemap.Count > 0;
+    return _remap.Count > 0 || _itemRemap.Count > 0 || _blockToItem.Count > 0;
   }
 
   /// <summary>Matches one placed cell against the block remap table and rewrites it if it hits.</summary>
@@ -125,7 +131,9 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
       bool isBlock = stack.Class == EnumItemClass.Block;
       ItemStack? replacement;
 
-      if (isBlock) {
+      if (isBlock && HeldAsItem(stack) is { } asItem) {
+        replacement = asItem;
+      } else if (isBlock) {
         if (!_remap.TryGetValue(stack.Collectible.Code, out RemapEntry entry))
           continue;
         // A removal: drop the stack from the slot entirely.
@@ -163,7 +171,9 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
       return null;
 
     ItemStack replacement;
-    if (stack.Class == EnumItemClass.Block) {
+    if (stack.Class == EnumItemClass.Block && HeldAsItem(stack) is { } asItem) {
+      replacement = asItem;
+    } else if (stack.Class == EnumItemClass.Block) {
       if (
         !_remap.TryGetValue(code, out RemapEntry entry)
         || entry.NewBlock == null
@@ -197,6 +207,11 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
 
   /// <summary>Offers the remaps to each <see cref="IStoredCodeHolder"/> behavior of
   /// <paramref name="be"/>; returns how many stored codes or stacks changed.</summary>
+  private ItemStack? HeldAsItem(ItemStack stack) =>
+    _blockToItem.TryGetValue(stack.Collectible.Code, out var entry)
+      ? new ItemStack(entry.Item, stack.StackSize * entry.PerBlock)
+      : null;
+
   internal int RelocateStoredCodes(BlockEntity be) {
     int changed = 0;
     foreach (BlockEntityBehavior behavior in be.Behaviors)
@@ -421,6 +436,38 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
         removalName,
         code
       );
+    }
+
+    foreach (
+      IBlockToItemMigration migration in Discover<IBlockToItemMigration>()
+    ) {
+      int count = 0;
+      foreach (var (oldCode, newCode, perBlock) in migration.GetRemaps(_sapi)) {
+        if (_sapi.World.GetBlock(oldCode) == null)
+          continue;
+
+        Item? newItem = _sapi.World.GetItem(newCode);
+        if (newItem == null || newItem.ItemId == 0) {
+          _sapi.Logger.Warning(
+            Tag
+              + " Block to item migration '{0}': replacement item '{1}' is not registered; skipping.",
+            migration.Name,
+            newCode
+          );
+          continue;
+        }
+
+        _blockToItem[oldCode] = (newItem, perBlock);
+        count++;
+      }
+
+      if (count > 0)
+        _sapi.Logger.Notification(
+          Tag
+            + " Block to item migration '{0}': {1} legacy block code(s) found to update.",
+          migration.Name,
+          count
+        );
     }
 
     // Item migrations: rewrites for held stacks only (items are never in the world voxel grid).

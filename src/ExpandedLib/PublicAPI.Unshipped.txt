@@ -1752,3 +1752,6 @@ static ExpandedLib.Structures.BlockLayouts.FillStages(Vintagestory.API.Common.Bl
 static ExpandedLib.Structures.BlockLayouts.Of(Vintagestory.API.Common.Block! block) -> ExpandedLib.Structures.LayoutAsset?
 static ExpandedLib.Structures.BlockLayouts.PrincipalCell(Vintagestory.API.Common.Block! block) -> ExpandedLib.Blocks.CellBoxes?
 override ExpandedLib.ExpandedLibModSystem.AssetsLoaded(Vintagestory.API.Common.ICoreAPI! api) -> void
+ExpandedLib.Migrations.IBlockToItemMigration
+ExpandedLib.Migrations.IBlockToItemMigration.GetRemaps(Vintagestory.API.Server.ICoreServerAPI! api) -> System.Collections.Generic.IEnumerable<(Vintagestory.API.Common.AssetLocation! oldBlock, Vintagestory.API.Common.AssetLocation! newItem, int itemsPerBlock)>!
+ExpandedLib.Migrations.IBlockToItemMigration.Name.get -> string!
