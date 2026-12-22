@@ -503,6 +503,30 @@ public class PrincipalControlBoxesTests {
     Assert.Equal("turnprobe:node-ns-u", stack.Collectible.Code.ToString());
   }
 
+  // Fails when FallbackStack reads the definitions' turns at every pick, or one block's turns serve another.
+  [Fact]
+  public void Turn_FallbackStackReadsTheTurnsOncePerBlock() {
+    var world = Substitute.For<IWorldAccessor>();
+    DefNode Node(int id) =>
+      TestBlocks.Configure(
+        new DefNode(),
+        "turnprobe:node-ud-n",
+        id,
+        ("orientation", "ud"),
+        ("turn", "n")
+      );
+    DefNode first = Node(72);
+    first.OnPickBlock(world, Pos);
+    int read = DefNode.Read;
+
+    first.OnPickBlock(world, Pos);
+    Assert.Equal(read, DefNode.Read);
+
+    DefNode second = Node(73);
+    second.OnPickBlock(world, Pos);
+    Assert.True(DefNode.Read > read);
+  }
+
   private static JsonObject Attributes(string? cell, string? controls = null) {
     var attributes = new JObject();
     if (cell != null)
@@ -581,8 +605,10 @@ public class PrincipalControlBoxesTests {
   private sealed class DefNode : BlockNetworkNode, IExBlockDefProvider {
     public override string NetworkType => "test";
 
+    public static int Read;
+
     public static IEnumerable<ExBlockDef> Definitions(string domain) =>
-      domain == "turnprobe"
+      ++Read > 0 && domain == "turnprobe"
         ?
         [
           ExBlockDef
