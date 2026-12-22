@@ -42,6 +42,7 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
       MetalRegistry.ResetForWorld();
       CastingStationRegistry.ResetForWorld();
       FillingShapes.ResetForWorld();
+      FillingSurfaces.ResetForWorld();
       BlockEntitySandStation.ResetForWorld();
       MoldFitRegistry.ResetForWorld();
       StockFormRegistry.ResetForWorld();
@@ -174,6 +175,8 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
         )
       )
         api.Logger.Error("[exlib] invalid filling {0}", error);
+      if (FillingSurfaces.Load() is { } fault)
+        api.Logger.Error("[exlib] invalid surfaces of fillings {0}", fault);
     }
     CollectibleBehaviorGrade.Attach(api);
     MoltenHolders.Attach(api);

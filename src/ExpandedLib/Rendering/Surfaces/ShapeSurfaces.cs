@@ -46,15 +46,22 @@ public static class ShapeSurfaces {
     AssetLocation? file = null
   ) {
     AssetLocation at = file ?? SurfaceLoader.Locate(shape);
-    return _read.GetOrAdd(
-      at.ToString(),
-      name =>
-        SurfaceLoader.Load(
-          Text(at) ?? throw new SurfaceException(name, "", "is missing"),
-          name
-        )
-    );
+    return _read.GetOrAdd(at.ToString(), _ => Read(at, null));
   }
+
+  /// <summary>Reads a surfaces file of the loaded world and checks it against <paramref name="context"/>, afresh at each call.</summary>
+  /// <param name="at">The file's asset location.</param>
+  /// <param name="context">The names the code supplies and reads, or null to check the file's form alone.</param>
+  /// <exception cref="SurfaceException">There is no such file, it is not a surface file, or a name of it or of <paramref name="context"/> has no counterpart in the other.</exception>
+  internal static SurfaceAsset Read(
+    AssetLocation at,
+    SurfaceContext? context
+  ) =>
+    SurfaceLoader.Load(
+      Text(at) ?? throw new SurfaceException(at.ToString(), "", "is missing"),
+      at.ToString(),
+      context
+    );
 
   private static string? Text(AssetLocation at) =>
     _texts.TryGetValue(at.ToString(), out string? text)
@@ -90,10 +97,8 @@ public static class ShapeSurfaces {
           .WithPathPrefixOnce("shapes/")
           .WithPathAppendixOnce(".json");
         try {
-          SurfaceLoader.Load(
-            Text(at)
-              ?? throw new SurfaceException(at.ToString(), "", "is missing"),
-            at.ToString(),
+          Read(
+            at,
             ExMeshCache.LoadShape(api, shapeAt) is { } shape
               ? use.Context with {
                 Elements = SurfaceContext.ElementsOf(shape),
