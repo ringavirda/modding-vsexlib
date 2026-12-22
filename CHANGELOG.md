@@ -80,6 +80,7 @@ see the git history.
 
 ### Fixed
 
+- **A mold pattern whose `cavity` entries differ from `pieces` is reported at load** (ExpandedLib.Industry): the entry, or its `right`, is refused with the station and both numbers. A flat list of boxes under one piece drew only the first box; several boxes of one piece go in one inner list.
 - **Looking at an unfinished construction no longer searches every item and block for its tool** (ExpandedLib): the collectibles a stage's `tool` or `offHandTool` pattern matches are found once per world.
 - **A molten surface steps down to a lower one in its own block** (ExpandedLib.Industry): `MoltenSurfaceRenderer` draws the face of metal down to a lower surface of another renderer of the same block as it does across the block's edge, wherever the lower one reaches or runs past the higher one's edge. `SetSolids` names the solid boxes of the block; a face inside one is not drawn.
 - **A bill no longer lists a batch's surplus as "Left over".** The crafts' extra pieces leave every bill, and a byproduct a craft also yields reads "Also makes: ..." (`BillLineKind.Leftover` is now `BillLineKind.Byproduct`, lang `bill-byproduct`); `BillLine.Needed` holds what the bill needs of a work line's code.
