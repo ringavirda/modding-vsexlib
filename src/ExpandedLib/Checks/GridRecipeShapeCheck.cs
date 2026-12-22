@@ -16,7 +16,8 @@ namespace ExpandedLib.Checks;
 /// differing only in it take the same input. A letter with no key or a pattern of another length
 /// than width times height fails the recipe at load (<c>GridRecipe.Resolve</c>), and a grid wider
 /// or taller than the largest crafting grid, 3x3 unless
-/// <see cref="ExlibChecks.CraftingGrid"/> declares more, never matches (<c>GridRecipe.Matches</c>). A grid recipe is one under <c>recipes/grid/</c>; its properties
+/// <see cref="ExlibChecks.CraftingGrid"/> declares more, never matches (<c>GridRecipe.Matches</c>). A recipe
+/// with a <c>diagram</c> attribute is crafted at the workbench and fits its 5x5 grid in every domain. A grid recipe is one under <c>recipes/grid/</c>; its properties
 /// are read case-insensitively, as the game's loader reads them.</remarks>
 public static class GridRecipeShapeCheck {
   /// <summary>The hand crafting grid's width and height, in slots, and a recipe's grid size when
@@ -30,7 +31,8 @@ public static class GridRecipeShapeCheck {
   /// <returns>The check's <see cref="CheckResult"/>, named <c>GridRecipeShape</c>, one error per
   /// unplaced key, keyless letter, pattern not filling its grid and oversized grid; no errors when
   /// none. The size bound is the largest grid declared for <paramref name="domain"/> with
-  /// <see cref="ExlibChecks.CraftingGrid"/>, 3x3 when none.</returns>
+  /// <see cref="ExlibChecks.CraftingGrid"/>, 3x3 when none, and at least 5x5 for a recipe with a
+  /// <c>diagram</c> attribute.</returns>
   public static CheckResult Run(ICheckSource source, string domain) =>
     Run(source, domain, ExlibChecks.Grids(domain));
 
@@ -42,11 +44,11 @@ public static class GridRecipeShapeCheck {
     IReadOnlyList<ExlibChecks.Grid> grids
   ) {
     var errors = new List<string>();
-    ExlibChecks.Grid bound = grids.MaxBy(g => g.Size)!;
-    string limit =
-      bound == ExlibChecks.Hand
-        ? $"{bound.Size}x{bound.Size}"
-        : $"the {bound.Size}x{bound.Size} grid of {bound.Station}";
+    ExlibChecks.Grid largest = grids.MaxBy(g => g.Size)!;
+    ExlibChecks.Grid forDiagrams =
+      largest.Size < ExlibChecks.DiagramGrid.Size
+        ? ExlibChecks.DiagramGrid
+        : largest;
     foreach (GridEntry recipe in Recipes(source, domain)) {
       foreach (
         string key in recipe.Ingredients.Keys.Where(k =>
@@ -64,14 +66,23 @@ public static class GridRecipeShapeCheck {
           $"{recipe.Where}: pattern {recipe.RawPattern} has {recipe.Cells.Count} slots, "
             + $"not {recipe.Width}x{recipe.Height}"
         );
+      ExlibChecks.Grid bound = NamesDiagram(recipe) ? forDiagrams : largest;
       if (recipe.Width > bound.Size || recipe.Height > bound.Size)
         errors.Add(
           $"{recipe.Where}: grid {recipe.Width}x{recipe.Height} is larger than "
-            + limit
+            + (
+              bound == ExlibChecks.Hand
+                ? $"{bound.Size}x{bound.Size}"
+                : $"the {bound.Size}x{bound.Size} grid of {bound.Station}"
+            )
         );
     }
     return new CheckResult("GridRecipeShape", domain, errors);
   }
+
+  private static bool NamesDiagram(GridEntry recipe) =>
+    Prop(recipe.Json, "attributes") is JObject attributes
+    && Prop(attributes, "diagram") != null;
 
   /// <summary>One grid recipe as the game resolves it.</summary>
   /// <param name="Where">The recipe's file, its position among the file's recipes from 0, counted before the shipped release's drops, and its

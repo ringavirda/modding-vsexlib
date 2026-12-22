@@ -10,8 +10,8 @@ using Vintagestory.API.Util;
 
 namespace ExpandedLib.Bills;
 
-/// <summary>The process jobs and route stops of each declared runner, and the products a machine
-/// declares, as edges. Jobs and stops are listed under Mill; a declared product is a
+/// <summary>The process jobs and route stops of each declared runner, the products a machine
+/// declares and the drafts of a declared drawing table, as edges. Jobs and stops are listed under Mill; a declared product is a
 /// <see cref="BillDepartment.Stores"/> edge, read as made by its machine, or by the text of its
 /// source when it names no block.</summary>
 internal sealed class ProcessBillSource : IBillSource
@@ -88,6 +88,27 @@ internal sealed class ProcessBillSource : IBillSource
           ],
           [],
           declared.Source,
+          "machine product"
+        );
+    }
+    foreach (ExlibChecks.Drafting table in ExlibChecks.Drafted())
+    {
+      foreach (
+        CollectibleObject made in world.Collectibles.Where(c =>
+          c?.Code != null
+          && c.Attributes?[ExlibChecks.DesignAttribute].Exists == true
+        )
+      )
+        yield return new BillEdge(
+          made.Code.ToString(),
+          1,
+          BillDepartment.Stores,
+          [
+            new BillInput(table.At, 1, BillUse.Kept),
+            .. table.From.Select(f => new BillInput(f, 1)),
+          ],
+          [],
+          "the design table",
           "machine product"
         );
     }
