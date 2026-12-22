@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using ExpandedLib.Industry;
 using ExpandedLib.Testing;
 using Xunit;
 using Xunit.Abstractions;
@@ -23,7 +24,11 @@ namespace ExpandedLib.Tests;
 [GuardOf(typeof(SourceLaws), nameof(SourceLaws.InlineParticles))]
 [GuardOf(typeof(SourceLaws), nameof(SourceLaws.SharedPathEdits))]
 public class SourceLawGuards(ITestOutputHelper output) {
-  private static readonly Assembly[] Configs = [typeof(ExlibConfig).Assembly];
+  private static readonly Assembly[] Configs =
+  [
+    typeof(ExlibConfig).Assembly,
+    typeof(IndustryConfig).Assembly,
+  ];
 
   /// <summary>File and <c>FromCode</c> call, and why its argument is always a full word.</summary>
   private static readonly Dictionary<string, string> AllowedFacings = new() {
@@ -63,28 +68,28 @@ public class SourceLawGuards(ITestOutputHelper output) {
   private static readonly Dictionary<string, string> AllowedUnread = new() {
     ["ExlibConfig.cs: ExlibValues.AmbientTemperature"] =
       ConsumerValue + "; the SmokeStack sample reads it",
-    ["ExlibConfig.cs: ExlibValues.MoltenMinFlowAmount"] =
+    ["IndustryConfig.cs: IndustryValues.MoltenMinFlowAmount"] =
       ConsumerValue
       + "; iiex BlockEntitySandCastingBed floors its transfers at it",
-    ["ExlibConfig.cs: ExlibValues.MoltenSpillYield"] =
+    ["IndustryConfig.cs: IndustryValues.MoltenSpillYield"] =
       ConsumerValue
       + "; iiex MoltenSpill.YieldOf and BlockEntityMoltenPuddle.Yield give back this share of a charge on stone and brick floors",
-    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldCast"] =
+    ["IndustryConfig.cs: IndustryValues.MoltenSpillYieldCast"] =
       ConsumerValue
       + "; iiex MoltenSpill.YieldOf give back this share of a charge on cast floors",
-    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldSand"] =
+    ["IndustryConfig.cs: IndustryValues.MoltenSpillYieldSand"] =
       ConsumerValue
       + "; iiex MoltenSpill.YieldOf give back this share of a charge on sand floors",
-    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldGravel"] =
+    ["IndustryConfig.cs: IndustryValues.MoltenSpillYieldGravel"] =
       ConsumerValue
       + "; iiex MoltenSpill.YieldOf give back this share of a charge on gravel floors",
-    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldSoil"] =
+    ["IndustryConfig.cs: IndustryValues.MoltenSpillYieldSoil"] =
       ConsumerValue
       + "; iiex MoltenSpill.YieldOf give back this share of a charge on soil floors",
-    ["ExlibConfig.cs: ExlibValues.MoltenSpillYieldBurnt"] =
+    ["IndustryConfig.cs: IndustryValues.MoltenSpillYieldBurnt"] =
       ConsumerValue
       + "; iiex MoltenSpill.YieldOf give back this share of a charge on burnt floors",
-    ["ExlibConfig.cs: ExlibValues.MpGearMeshLoss"] =
+    ["IndustryConfig.cs: IndustryValues.MpGearMeshLoss"] =
       ConsumerValue
       + "; iiex LineGearMesh.Efficiency pays it at each line-gear mesh",
   };

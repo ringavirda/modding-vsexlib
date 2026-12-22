@@ -139,14 +139,14 @@ public static class MetalRegistry {
   /// <summary>Fraction of the melting point above which this metal flows (convention: the global default).</summary>
   public static float LiquidThresholdOf(AssetLocation moltenItem) =>
     (TryGet(moltenItem, out var def) ? def.LiquidThreshold : null)
-    ?? ExlibValues.MetalLiquidThreshold;
+    ?? IndustryValues.MetalLiquidThreshold;
 
   /// <summary>Fraction of the melting point below which this metal is chisellable (convention: the global default).</summary>
   public static float HardenedThresholdOf(AssetLocation moltenItem) =>
     (TryGet(moltenItem, out var def) ? def.HardenedThreshold : null)
-    ?? ExlibValues.MetalHardenedThreshold;
+    ?? IndustryValues.MetalHardenedThreshold;
 
-  /// <summary>True when a sand station gives this metal up at <see cref="ExlibValues.SandShakeoutTemperature"/>
+  /// <summary>True when a sand station gives this metal up at <see cref="IndustryValues.SandShakeoutTemperature"/>
   /// rather than at its hardened threshold (convention: false).</summary>
   public static bool ShakeoutAtGateOf(AssetLocation moltenItem) =>
     TryGet(moltenItem, out var def) && def.ShakeoutAtGate == true;
@@ -154,7 +154,7 @@ public static class MetalRegistry {
   /// <summary>Temperature ( deg C) below which this metal emits no glow (convention: the global default).</summary>
   public static float GlowMinTempOf(AssetLocation moltenItem) =>
     (TryGet(moltenItem, out var def) ? def.GlowMinTemp : null)
-    ?? ExlibValues.MetalGlowMinTemp;
+    ?? IndustryValues.MetalGlowMinTemp;
 
   /// <summary>Domain owning this metal's cast products (convention: none - the template's own domain).</summary>
   public static string? CastDomainOf(AssetLocation moltenItem) =>

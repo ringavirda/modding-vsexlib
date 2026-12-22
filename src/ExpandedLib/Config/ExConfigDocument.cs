@@ -50,11 +50,19 @@ public sealed class ExConfigDocument {
   /// <summary>Deserializes <paramref name="modId"/>'s section to <typeparamref name="TConfig"/>, or
   /// <c>null</c> if the section is absent or unreadable (the caller then uses coded defaults).</summary>
   public TConfig? GetSection<TConfig>(string modId)
+    where TConfig : class =>
+    _doc[modId] is JObject section ? Read<TConfig>(modId, section) : null;
+
+  /// <summary>A detached copy of <paramref name="modId"/>'s section, or null if absent.</summary>
+  internal JObject? CopySection(string modId) =>
+    (_doc[modId] as JObject)?.DeepClone() as JObject;
+
+  /// <summary><paramref name="section"/> as a <typeparamref name="TConfig"/>, or null if it cannot
+  /// be read.</summary>
+  internal TConfig? Read<TConfig>(string modId, JObject section)
     where TConfig : class {
-    if (_doc[modId] is not JObject section)
-      return null;
     try {
-      return section.ToObject<TConfig>();
+      return section.ToObject<TConfig>(ExConfigDefaults.Serializer());
     } catch (Exception e) {
       _api.Logger.Warning(
         "[{0}] Config '{1}' section could not be read; using defaults. {2}",
@@ -66,9 +74,50 @@ public sealed class ExConfigDocument {
     }
   }
 
-  /// <summary>Replaces <paramref name="modId"/>'s section in memory with <paramref name="value"/>.</summary>
-  public void SetSection(string modId, object value) =>
-    _doc[modId] = JObject.FromObject(value);
+  /// <summary>Writes <paramref name="value"/> over <paramref name="modId"/>'s section in memory.
+  /// A key of the section that <paramref name="value"/> does not serialize is kept.</summary>
+  public void SetSection(string modId, object value) {
+    var next = JObject.FromObject(value);
+    if (_doc[modId] is JObject old)
+      foreach (var prop in old.Properties())
+        if (
+          next.GetValue(prop.Name, StringComparison.OrdinalIgnoreCase) == null
+        )
+          next[prop.Name] = prop.Value;
+    _doc[modId] = next;
+  }
+
+  /// <summary>Moves each of <paramref name="keys"/> found in the <paramref name="from"/> section to
+  /// the <paramref name="to"/> section; a value already under <paramref name="to"/> wins.</summary>
+  internal void MoveKeys(string from, string to, IEnumerable<string> keys) {
+    if (_doc[from] is not JObject source)
+      return;
+
+    int moved = 0;
+    foreach (var key in keys) {
+      if (
+        source.Property(key, StringComparison.OrdinalIgnoreCase)
+        is not { } found
+      )
+        continue;
+      if (_doc[to] is not JObject)
+        _doc[to] = new JObject();
+      var target = (JObject)_doc[to]!;
+      if (target.GetValue(key, StringComparison.OrdinalIgnoreCase) == null)
+        target[key] = found.Value;
+      found.Remove();
+      moved++;
+    }
+
+    if (moved > 0)
+      _api.Logger.Notification(
+        "[{0}] Moved {1} value(s) of '{2}' from the '{3}' section.",
+        to,
+        moved,
+        _fileName,
+        from
+      );
+  }
 
   /// <summary>Writes the whole document back to disk.</summary>
   public void Flush() => _api.StoreModConfig(_doc, _fileName);

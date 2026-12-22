@@ -23,6 +23,9 @@ namespace ExpandedLib.Checks;
 /// (<see cref="CollectibleObject.IsMissing"/>) are left out of every code and collectible it
 /// yields.</remarks>
 public sealed class AssetCheckSource(ICoreAPI api) : ILoadedGame {
+  /// <summary>The item attribute a die carries its job under.</summary>
+  internal const string DieJobAttribute = "machinejob";
+
   /// <inheritdoc/>
   public IEnumerable<string> Domains =>
     api
@@ -256,11 +259,8 @@ public sealed class AssetCheckSource(ICoreAPI api) : ILoadedGame {
           yield return new("processroutes", EnumItemClass.Item, new(stage.Code!));
     foreach (Item item in Items)
       if (
-        ItemDie.TryParse(
-          item.Attributes?[ItemDie.AttributeKey],
-          out ProcessJobSet? set,
-          out _
-        )
+        item.Attributes?[DieJobAttribute] is { Exists: true } die
+        && ProcessJobSet.TryParse(die, out ProcessJobSet? set, out _)
       )
         foreach (ProcessJob job in set!.Jobs)
           yield return new("die", EnumItemClass.Item, new(job.Output));

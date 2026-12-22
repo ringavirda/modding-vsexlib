@@ -12,7 +12,8 @@ namespace ExpandedLib.Config;
 )]
 public sealed class ExConfigRegisterAttribute : Attribute {
   /// <param name="fileName">Config file name under the game's <c>ModConfig</c> folder (e.g. <c>"ex_values.json"</c>).</param>
-  /// <param name="modId">Owning mod id; resolves the running version and tags log lines.</param>
+  /// <param name="modId">Section key and log tag: the owning mod id, or <c>modid.module</c>. The
+  /// mod id resolves the running version.</param>
   public ExConfigRegisterAttribute(string fileName, string modId) {
     FileName = fileName;
     ModId = modId;
@@ -37,6 +38,14 @@ public sealed class ExConfigRegisterAttribute : Attribute {
   /// one was renamed from or absorbed. Distinct from <see cref="LegacyFileNames"/>, which carries a
   /// legacy file rather than a section.</summary>
   public string[]? LegacySectionIds { get; set; }
+
+  /// <summary>Another section of <see cref="FileName"/> that used to hold some of this config's
+  /// values; each found there moves to this config's section at load.</summary>
+  public string? MovedKeysFrom { get; set; }
+
+  /// <summary>When <c>true</c>, a section that records no defaults is replaced with the coded ones
+  /// at the server's next load; otherwise it keeps its values.</summary>
+  public bool ResetUnrecorded { get; set; }
 
   /// <summary>When <c>true</c>, the generated accessor registers this store with
   /// <see cref="ExpandedLib.Config.ExConfigProfiles"/> at load, exposing it to the generic

@@ -253,7 +253,7 @@ public class BlockEntityPipe : BlockEntityNetworkNode, IPipeNode {
   public override void OnNetworkUpdate(object? state) {
     base.OnNetworkUpdate(state);
 
-    float newTemp = ExlibValues.PipeAmbientTemperature;
+    float newTemp = IndustryValues.PipeAmbientTemperature;
     float newVol = 0;
     string newMedium = "";
     int newOpenings = 0;

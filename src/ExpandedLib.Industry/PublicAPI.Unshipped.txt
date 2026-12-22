@@ -1,7 +1,4 @@
 #nullable enable
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.CompleteStroke() -> void
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.LoadTorque(float speed) -> float
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.StandingNm.get -> float
 const ExpandedLib.Industry.Casting.CastingStationSet.CurrentSchema = 1 -> int
 const ExpandedLib.Industry.Casting.MoldFits.AttributeKey = "moldFit" -> string!
 const ExpandedLib.Industry.Casting.MoldFitSet.CurrentSchema = 1 -> int
@@ -39,36 +36,6 @@ const ExpandedLib.Industry.Molten.MoltenBar.HoldSeconds = 1 -> float
 const ExpandedLib.Industry.Molten.MoltenBar.LiquidError = "exlib-moltenbarliquid" -> string!
 const ExpandedLib.Industry.Molten.MoltenBreakGuard.ErrorCode = "exlib-moltenliquidbreak" -> string!
 const ExpandedLib.Industry.Molten.MoltenBurn.HotTraversalCost = 10000 -> float
-ExpandedLib.Industry.Benches.BenchDecision
-ExpandedLib.Industry.Benches.BenchDecision.Accepted.get -> bool
-ExpandedLib.Industry.Benches.BenchDecision.BenchDecision() -> void
-ExpandedLib.Industry.Benches.BenchDecision.BenchDecision(ExpandedLib.Industry.Benches.BenchVerdict Verdict, ExpandedLib.Catalogues.ProcessJob? Job) -> void
-ExpandedLib.Industry.Benches.BenchDecision.Job.get -> ExpandedLib.Catalogues.ProcessJob?
-ExpandedLib.Industry.Benches.BenchDecision.Job.init -> void
-ExpandedLib.Industry.Benches.BenchDecision.Verdict.get -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchDecision.Verdict.init -> void
-ExpandedLib.Industry.Benches.BenchFeed
-ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NoDie = 1 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NoJob = 2 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NotEnoughDrive = 4 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NotTurning = 3 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.Ok = 0 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BlockEntityMpBench
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AbandonStroke() -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AdvanceStroke(float dt) -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AvailableTorqueNm.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.BeginStroke(float radians) -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.BlockEntityMpBench() -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Eject(Vintagestory.API.Common.ItemStack? stack) -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.IsReadyToProduce.get -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.IsStroking.get -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.NetworkSystem.get -> ExpandedLib.Networks.BlockNetworkModSystem?
-ExpandedLib.Industry.Benches.BlockEntityMpBench.NetworkSystem.set -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Remaining.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Resolve(string! code, int quantity) -> Vintagestory.API.Common.ItemStack?
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Speed.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.StopsProductionWhenNotReady.get -> bool
 ExpandedLib.Industry.Benches.StrokeCut
 ExpandedLib.Industry.Casting.BlockEntitySandStation
 ExpandedLib.Industry.Casting.BlockEntitySandStation.BeginFill(Vintagestory.API.MathTools.Vec3d! hitPosition) -> void
@@ -812,7 +779,6 @@ override ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.Initialize(Vintagesto
 override ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
 override ExpandedLib.Industry.Pipes.BlockEntityPipe.NetworkType.get -> string!
 override ExpandedLib.Industry.Pipes.BlockEntityPipe.NetworkType.set -> void
-static ExpandedLib.Industry.Benches.BenchFeed.Decide(bool hasDie, ExpandedLib.Catalogues.ProcessJob? job, float availableTorque, float speed) -> ExpandedLib.Industry.Benches.BenchDecision
 static ExpandedLib.Industry.Benches.StrokeCut.Arc(float depthVx, float travelVx, float ratio) -> float
 static ExpandedLib.Industry.Benches.StrokeCut.CutShare(float startRad, float advanceRad, float strokeRad, float arcRad) -> float
 static ExpandedLib.Industry.Benches.StrokeCut.InCut(float angleRad, float strokeRad, float arcRad) -> bool
@@ -1366,3 +1332,171 @@ virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnInfoKey.get ->
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceTurn.get -> (System.Numerics.Vector3 Offset, float AngleRad)
 *REMOVED*const ExpandedLib.Industry.Pipes.BlockPipe.PlatedTier = "plated" -> string!
 const ExpandedLib.Industry.Pipes.BlockPipe.RivetedTier = "riveted" -> string!
+ExpandedLib.Industry.Machining.ItemDie
+ExpandedLib.Industry.Machining.MachineTool
+ExpandedLib.Industry.Machining.MachineToolSpec
+ExpandedLib.Industry.Machining.MachineToolSpec.Kind.get -> string?
+ExpandedLib.Industry.Machining.MachineToolSpec.Kind.init -> void
+ExpandedLib.Industry.Machining.MachineToolSpec.MachineToolSpec(int Tier, string? Kind, string? SpentCode, int SpentCount) -> void
+ExpandedLib.Industry.Machining.MachineToolSpec.SpentCode.get -> string?
+ExpandedLib.Industry.Machining.MachineToolSpec.SpentCode.init -> void
+ExpandedLib.Industry.Machining.MachineToolSpec.SpentCount.get -> int
+ExpandedLib.Industry.Machining.MachineToolSpec.SpentCount.init -> void
+ExpandedLib.Industry.Machining.MachineToolSpec.Tier.get -> int
+ExpandedLib.Industry.Machining.MachineToolSpec.Tier.init -> void
+ExpandedLib.Industry.Machining.MachineToolWear
+const ExpandedLib.Industry.Machining.ItemDie.AttributeKey = "machinejob" -> string!
+const ExpandedLib.Industry.Machining.MachineTool.AttributeKey = "machinetool" -> string!
+const ExpandedLib.Industry.Machining.MachineTool.CurrentSchema = 1 -> int
+const ExpandedLib.Industry.Machining.MachineTool.KindedSchema = 2 -> int
+static ExpandedLib.Industry.Machining.ItemDie.IsDie(Vintagestory.API.Common.ItemStack? stack) -> bool
+static ExpandedLib.Industry.Machining.ItemDie.Itemtype(string! domain, System.Collections.Generic.IReadOnlyDictionary<string!, object!>! jobs, string! shape = "game:item/ingot", System.Collections.Generic.IReadOnlyDictionary<string!, string!>? shapeByType = null, string? assetName = null) -> ExpandedLib.Definitions.ExItemDef!
+static ExpandedLib.Industry.Machining.ItemDie.Job(string! machine, string! input, string! output, int count = 1, int minTier = 0, double minTorque = 0, double seconds = 1, int strokes = 1, int inputCount = 1) -> object!
+static ExpandedLib.Industry.Machining.ItemDie.JobFor(Vintagestory.API.Common.ItemStack? stack, string? input, float? stage, string? family) -> ExpandedLib.Catalogues.ProcessJob?
+static ExpandedLib.Industry.Machining.ItemDie.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Catalogues.ProcessJobSet? set, out string? error) -> bool
+static ExpandedLib.Industry.Machining.MachineTool.IsTool(Vintagestory.API.Common.ItemStack? stack) -> bool
+static ExpandedLib.Industry.Machining.MachineTool.Itemtype(string! domain, string! code, System.Collections.Generic.IReadOnlyDictionary<string!, int>! tiers, string! shape = "game:item/ingot", string! variantGroup = "type", string? assetName = null) -> ExpandedLib.Definitions.ExItemDef!
+static ExpandedLib.Industry.Machining.MachineTool.Itemtype(string! domain, string! code, string! kind, System.Collections.Generic.IReadOnlyDictionary<string!, int>! tiers, string! shape, string! variantGroup, string? assetName, string? spentCode, int spentCount) -> ExpandedLib.Definitions.ExItemDef!
+static ExpandedLib.Industry.Machining.MachineTool.KindOf(Vintagestory.API.Common.ItemStack? stack) -> string?
+static ExpandedLib.Industry.Machining.MachineTool.Tier(int tier) -> object!
+static ExpandedLib.Industry.Machining.MachineTool.Tier(int tier, string! kind, string? spentCode = null, int spentCount = 1) -> object!
+static ExpandedLib.Industry.Machining.MachineTool.TierOf(Vintagestory.API.Common.ItemStack? stack) -> int
+static ExpandedLib.Industry.Machining.MachineTool.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Industry.Machining.MachineToolSpec! spec, out string? error) -> bool
+static ExpandedLib.Industry.Machining.MachineTool.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out int tier, out string? error) -> bool
+static ExpandedLib.Industry.Machining.MachineToolWear.Apply(Vintagestory.API.Common.ItemSlot? slot, int points) -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Industry.IndustryConfig
+ExpandedLib.Industry.IndustryConfig.ConfigVersion.get -> string?
+ExpandedLib.Industry.IndustryConfig.ConfigVersion.set -> void
+ExpandedLib.Industry.IndustryConfig.EvaporationLitresPerDay.get -> float
+ExpandedLib.Industry.IndustryConfig.EvaporationLitresPerDay.set -> void
+ExpandedLib.Industry.IndustryConfig.GasLeakRate.get -> float
+ExpandedLib.Industry.IndustryConfig.GasLeakRate.set -> void
+ExpandedLib.Industry.IndustryConfig.GradeEffects.get -> bool
+ExpandedLib.Industry.IndustryConfig.GradeEffects.set -> void
+ExpandedLib.Industry.IndustryConfig.IndustryConfig() -> void
+ExpandedLib.Industry.IndustryConfig.LiquidLeakRate.get -> float
+ExpandedLib.Industry.IndustryConfig.LiquidLeakRate.set -> void
+ExpandedLib.Industry.IndustryConfig.LitresPerPipe.get -> float
+ExpandedLib.Industry.IndustryConfig.LitresPerPipe.set -> void
+ExpandedLib.Industry.IndustryConfig.MetalGlowMinTemp.get -> float
+ExpandedLib.Industry.IndustryConfig.MetalGlowMinTemp.set -> void
+ExpandedLib.Industry.IndustryConfig.MetalHardenedThreshold.get -> float
+ExpandedLib.Industry.IndustryConfig.MetalHardenedThreshold.set -> void
+ExpandedLib.Industry.IndustryConfig.MetalLiquidThreshold.get -> float
+ExpandedLib.Industry.IndustryConfig.MetalLiquidThreshold.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenBarCells.get -> int
+ExpandedLib.Industry.IndustryConfig.MoltenBarCells.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenBurnDamage.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenBurnDamage.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenBurnMinTemperature.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenBurnMinTemperature.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenCooldownDefault.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenCooldownDefault.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenCoolingConstant.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenCoolingConstant.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenFlowRate.get -> int
+ExpandedLib.Industry.IndustryConfig.MoltenFlowRate.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenMinFlowAmount.get -> int
+ExpandedLib.Industry.IndustryConfig.MoltenMinFlowAmount.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenMoldDrawRadius.get -> int
+ExpandedLib.Industry.IndustryConfig.MoltenMoldDrawRadius.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSandContact.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSandContact.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYield.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYield.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldBurnt.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldBurnt.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldCast.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldCast.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldGravel.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldGravel.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldSand.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldSand.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldSoil.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldSoil.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltCapSize1Nm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltCapSize1Nm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltCapSize2Nm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltCapSize2Nm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltRatedRadS.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltRatedRadS.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltReachBlocks.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltReachBlocks.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltSlipFraction.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltSlipFraction.set -> void
+ExpandedLib.Industry.IndustryConfig.MpClutchCapLineNm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpClutchCapLineNm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpClutchCapMainNm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpClutchCapMainNm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpClutchRampS.get -> float
+ExpandedLib.Industry.IndustryConfig.MpClutchRampS.set -> void
+ExpandedLib.Industry.IndustryConfig.MpFrictionCoeff.get -> float
+ExpandedLib.Industry.IndustryConfig.MpFrictionCoeff.set -> void
+ExpandedLib.Industry.IndustryConfig.MpGearMeshLoss.get -> float
+ExpandedLib.Industry.IndustryConfig.MpGearMeshLoss.set -> void
+ExpandedLib.Industry.IndustryConfig.MpIdleTorque.get -> float
+ExpandedLib.Industry.IndustryConfig.MpIdleTorque.set -> void
+ExpandedLib.Industry.IndustryConfig.MpMaxSpeed.get -> float
+ExpandedLib.Industry.IndustryConfig.MpMaxSpeed.set -> void
+ExpandedLib.Industry.IndustryConfig.MpOverrunCapNm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpOverrunCapNm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpShaftFailure.get -> bool
+ExpandedLib.Industry.IndustryConfig.MpShaftFailure.set -> void
+ExpandedLib.Industry.IndustryConfig.MpStrainTauHours.get -> float
+ExpandedLib.Industry.IndustryConfig.MpStrainTauHours.set -> void
+ExpandedLib.Industry.IndustryConfig.PipeAmbientTemperature.get -> float
+ExpandedLib.Industry.IndustryConfig.PipeAmbientTemperature.set -> void
+ExpandedLib.Industry.IndustryConfig.PipeGasCoolPerSecond.get -> float
+ExpandedLib.Industry.IndustryConfig.PipeGasCoolPerSecond.set -> void
+ExpandedLib.Industry.IndustryConfig.PipeOverpressureSeconds.get -> float
+ExpandedLib.Industry.IndustryConfig.PipeOverpressureSeconds.set -> void
+ExpandedLib.Industry.IndustryConfig.SandShakeoutTemperature.get -> float
+ExpandedLib.Industry.IndustryConfig.SandShakeoutTemperature.set -> void
+ExpandedLib.Industry.IndustryValues
+const ExpandedLib.Industry.IndustryValues.ConfigFileName = "ex_values.json" -> string!
+static ExpandedLib.Industry.IndustryValues.Edit(System.Action<ExpandedLib.Industry.IndustryConfig!>! mutate) -> void
+static ExpandedLib.Industry.IndustryValues.EvaporationLitresPerDay.get -> float
+static ExpandedLib.Industry.IndustryValues.GasLeakRate.get -> float
+static ExpandedLib.Industry.IndustryValues.GradeEffects.get -> bool
+static ExpandedLib.Industry.IndustryValues.LiquidLeakRate.get -> float
+static ExpandedLib.Industry.IndustryValues.LitresPerPipe.get -> float
+static ExpandedLib.Industry.IndustryValues.Load(Vintagestory.API.Common.ICoreAPI! api) -> void
+static ExpandedLib.Industry.IndustryValues.MetalGlowMinTemp.get -> float
+static ExpandedLib.Industry.IndustryValues.MetalHardenedThreshold.get -> float
+static ExpandedLib.Industry.IndustryValues.MetalLiquidThreshold.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenBarCells.get -> int
+static ExpandedLib.Industry.IndustryValues.MoltenBurnDamage.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenBurnMinTemperature.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenCooldownDefault.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenCoolingConstant.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenFlowRate.get -> int
+static ExpandedLib.Industry.IndustryValues.MoltenMinFlowAmount.get -> int
+static ExpandedLib.Industry.IndustryValues.MoltenMoldDrawRadius.get -> int
+static ExpandedLib.Industry.IndustryValues.MoltenSandContact.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYield.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldBurnt.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldCast.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldGravel.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldSand.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldSoil.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltCapSize1Nm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltCapSize2Nm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltRatedRadS.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltReachBlocks.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltSlipFraction.get -> float
+static ExpandedLib.Industry.IndustryValues.MpClutchCapLineNm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpClutchCapMainNm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpClutchRampS.get -> float
+static ExpandedLib.Industry.IndustryValues.MpFrictionCoeff.get -> float
+static ExpandedLib.Industry.IndustryValues.MpGearMeshLoss.get -> float
+static ExpandedLib.Industry.IndustryValues.MpIdleTorque.get -> float
+static ExpandedLib.Industry.IndustryValues.MpMaxSpeed.get -> float
+static ExpandedLib.Industry.IndustryValues.MpOverrunCapNm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpShaftFailure.get -> bool
+static ExpandedLib.Industry.IndustryValues.MpStrainTauHours.get -> float
+static ExpandedLib.Industry.IndustryValues.PipeAmbientTemperature.get -> float
+static ExpandedLib.Industry.IndustryValues.PipeGasCoolPerSecond.get -> float
+static ExpandedLib.Industry.IndustryValues.PipeOverpressureSeconds.get -> float
+static ExpandedLib.Industry.IndustryValues.SandShakeoutTemperature.get -> float
+static ExpandedLib.Industry.IndustryValues.Save() -> void
+static readonly ExpandedLib.Industry.IndustryConfig.Migrations -> ExpandedLib.Config.ExConfigMigration![]!

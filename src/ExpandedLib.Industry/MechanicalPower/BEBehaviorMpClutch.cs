@@ -44,13 +44,13 @@ public class BEBehaviorMpClutch(BlockEntity blockentity)
 
   /// <summary>Fraction of its cap the clamp has come on to, 0 to 1.</summary>
   public float Clamp =>
-    MathF.Min(1f, _rampS / MathF.Max(ExlibValues.MpClutchRampS, 1e-3f));
+    MathF.Min(1f, _rampS / MathF.Max(IndustryValues.MpClutchRampS, 1e-3f));
 
   /// <summary>Torque (N*m) the clutch carries on a shaft of <paramref name="size"/> with the clamp fully on.</summary>
   public static float FullCapNm(MpShaftSize size) =>
     size == MpShaftSize.Line
-      ? ExlibValues.MpClutchCapLineNm
-      : ExlibValues.MpClutchCapMainNm;
+      ? IndustryValues.MpClutchCapLineNm
+      : IndustryValues.MpClutchCapMainNm;
 
   public float CapNm => FullCapNm(_size) * Clamp;
 

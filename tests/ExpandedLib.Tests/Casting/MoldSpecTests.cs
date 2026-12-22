@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Industry.Casting;
 using Vintagestory.API.MathTools;
@@ -142,6 +143,45 @@ public class MoldSpecTests {
     Assert.Equal([1f, 6f, 11f], boxes.Select(b => b.X1));
     Cuboidf bounds = Assert.Single(spec.Cavity);
     Assert.Equal((1f, 13f), (bounds.X1, bounds.X2));
+  }
+
+  private const string Box =
+    """{ "x1": 1, "y1": 1, "z1": 3, "x2": 3, "y2": 4, "z2": 13 }""";
+
+  // Fails when an entry count other than pieces is accepted, or the report drops the pattern, the station,
+  // either number or the cure.
+  [Theory]
+  [InlineData(
+    $$""", "cavity": [ {{Box}}, {{Box}} ]""",
+    "station 'testflask': 'cavity' has 2 entries for 1 piece: several boxes of one piece go in one inner list"
+  )]
+  [InlineData(
+    $$""", "pieces": 2, "cavity": [ [ {{Box}}, {{Box}} ] ]""",
+    "station 'testflask': 'cavity' has 1 entry for 2 pieces: each piece needs an entry of its own"
+  )]
+  [InlineData(
+    $$""", "right": { "cavity": [ {{Box}}, {{Box}} ] }""",
+    "right: station 'testflask': 'cavity' has 2 entries for 1 piece: several boxes of one piece go in one inner list"
+  )]
+  [InlineData(
+    """, "right": { "pieces": 2 }""",
+    "right: station 'testflask': 'cavity' has 1 entry for 2 pieces: each piece needs an entry of its own"
+  )]
+  public void A_cavity_that_disagrees_with_pieces_is_reported(
+    string extra,
+    string fault
+  ) {
+    List<string> errors = CastingPatterns.Validate(
+      [
+        CastingTestData.Collectible(
+          "test:pattern",
+          CastingTestData.Mold("testflask", extra)
+        ),
+      ],
+      CastingTestData.Registry(CastingTestData.TestFlaskFile)
+    );
+
+    Assert.Equal($"test:pattern: {fault}", Assert.Single(errors));
   }
 
   // Fails when a one-box declaration gains PieceBoxes or its Cavity box changes.

@@ -130,7 +130,7 @@ public class PipeNetwork : BlockNetwork {
     // empty-clear delay.
     if (State.Volume > 0f && !_taxonomy.Compatible(State.MediumType, gasType))
       return false;
-    State.MaxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+    State.MaxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
 
     // Choke is clamped by burst rating and, unless bypassLeakCap, the 1-atm leak cap.
     float ceilingPressure = Math.Min(
@@ -265,7 +265,7 @@ public class PipeNetwork : BlockNetwork {
   ) {
     if (State == null || State.IsLiquid)
       return;
-    State.MaxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+    State.MaxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
     _consumedAccum += Math.Max(0f, litres);
     State.Volume = Math.Max(0f, pressure) * State.MaxVolume;
     State.Pressure = PipeNetworkState.ComputeGasPressure(
@@ -291,7 +291,7 @@ public class PipeNetwork : BlockNetwork {
     // One medium per network; mirrors the TryProduceGas guard.
     if (State.Volume > 0f && !_taxonomy.Compatible(State.MediumType, "Water"))
       return false;
-    State.MaxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+    State.MaxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
     // Pump's commanded pressure; applies once the line is brim-full, else pressure tracks the
     // fill ratio.
     State.FeedPressure = setPressure;
@@ -390,13 +390,13 @@ public class PipeNetwork : BlockNetwork {
 
     if (otherPipe.State == null) {
       if (State != null)
-        State.MaxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+        State.MaxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
       return;
     }
 
     if (State == null) {
       State = otherPipe.State;
-      State.MaxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+      State.MaxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
       State.Volume = Math.Min(
         State.Volume,
         PoolVolumeCeiling(State.IsLiquid, State.MaxVolume, world)
@@ -404,14 +404,14 @@ public class PipeNetwork : BlockNetwork {
       return;
     }
 
-    State.MaxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+    State.MaxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
 
     // Incompatible media cannot blend: the larger run wins and the smaller run's content is
     // discarded.
     if (!_taxonomy.Compatible(State.MediumType, otherPipe.State.MediumType)) {
       if (otherPipe.State.Volume > State.Volume)
         State = otherPipe.State;
-      State.MaxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+      State.MaxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
       State.Volume = Math.Min(
         State.Volume,
         PoolVolumeCeiling(State.IsLiquid, State.MaxVolume, world)
@@ -483,10 +483,11 @@ public class PipeNetwork : BlockNetwork {
     int origCount = Math.Max(
       1,
       origPipe.State.MaxVolume > 0f
-        ? (int)MathF.Round(origPipe.State.MaxVolume / ExlibValues.LitresPerPipe)
+        ? (int)
+          MathF.Round(origPipe.State.MaxVolume / IndustryValues.LitresPerPipe)
         : original.Nodes.Count
     );
-    float maxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+    float maxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
     bool liquid = origPipe.State.IsLiquid;
     // Fragment volume is proportional to node share, capped at the burst ceiling for gas.
     float frag = Math.Min(
@@ -589,7 +590,7 @@ public class PipeNetwork : BlockNetwork {
 
   /// <summary>Refreshes the broadcast max-volume, pressure and (smoothed) flow rate from the node set.</summary>
   private void RecomputePressureAndFlow(PipeNetworkState state, TickPass pass) {
-    state.MaxVolume = Nodes.Count * ExlibValues.LitresPerPipe;
+    state.MaxVolume = Nodes.Count * IndustryValues.LitresPerPipe;
     // Gas pressure is the volume ratio; liquid pressure is the fill ratio until brim-full, then
     // the feed pressure.
     float newPressure = pass.Liquid
@@ -615,10 +616,10 @@ public class PipeNetwork : BlockNetwork {
   private void ComputeLeakFractions(PipeNetworkState state, TickPass pass) {
     float gasLeakRate = Math.Min(
       Math.Max(0f, state.Volume - state.MaxVolume),
-      ExlibValues.GasLeakRate
+      IndustryValues.GasLeakRate
     );
     pass.GasLeakFrac = Math.Clamp(
-      (gasLeakRate - 1f) / (ExlibValues.GasLeakRate - 1f),
+      (gasLeakRate - 1f) / (IndustryValues.GasLeakRate - 1f),
       0f,
       4f
     );
@@ -776,15 +777,15 @@ public class PipeNetwork : BlockNetwork {
   }
 
   /// <summary>Leak loss through every open end: a gas run loses
-  /// <see cref="ExlibValues.GasLeakRate"/> per end at 1 atm, in proportion to its pressure; a water
-  /// run drains <see cref="ExlibValues.LiquidLeakRate"/> per end. Both are per second of
+  /// <see cref="IndustryValues.GasLeakRate"/> per end at 1 atm, in proportion to its pressure; a water
+  /// run drains <see cref="IndustryValues.LiquidLeakRate"/> per end. Both are per second of
   /// <paramref name="dt"/>.</summary>
   private void ApplyLeakLoss(float dt, PipeNetworkState state, TickPass pass) {
     if (pass.TotalLeaks > 0 && state.Volume > 0f) {
       if (pass.Liquid) {
         float lost = Math.Min(
           state.Volume,
-          ExlibValues.LiquidLeakRate * pass.TotalLeaks * dt
+          IndustryValues.LiquidLeakRate * pass.TotalLeaks * dt
         );
         state.Volume -= lost;
         if (state.Volume <= 0f)
@@ -798,7 +799,7 @@ public class PipeNetwork : BlockNetwork {
           state.Volume,
           Math.Max(
             0f,
-            ExlibValues.GasLeakRate * pass.TotalLeaks * pressure * dt
+            IndustryValues.GasLeakRate * pass.TotalLeaks * pressure * dt
               - pass.VentedThrough
           )
         );
@@ -811,7 +812,7 @@ public class PipeNetwork : BlockNetwork {
           state.Volume = 0f;
           state.Pressure = 0f;
         }
-        float ambient = ExlibValues.PipeAmbientTemperature;
+        float ambient = IndustryValues.PipeAmbientTemperature;
         if (state.Temperature > ambient)
           state.Temperature = Math.Max(ambient, state.Temperature - 5.0f);
       }
@@ -832,7 +833,7 @@ public class PipeNetwork : BlockNetwork {
     if (nowDays >= 0) {
       if (pass.Liquid && _lastEvapDays >= 0 && state.Volume > 0f) {
         float evap = (float)(
-          ExlibValues.EvaporationLitresPerDay * (nowDays - _lastEvapDays)
+          IndustryValues.EvaporationLitresPerDay * (nowDays - _lastEvapDays)
         );
         if (evap > 0f) {
           state.Volume = Math.Max(0f, state.Volume - evap);
@@ -861,13 +862,13 @@ public class PipeNetwork : BlockNetwork {
     TickPass pass,
     float dt
   ) {
-    float ambient = ExlibValues.PipeAmbientTemperature;
+    float ambient = IndustryValues.PipeAmbientTemperature;
     if (pass.Liquid || state.Volume <= 0 || state.Temperature <= ambient)
       return;
 
     state.Temperature = Math.Max(
       ambient,
-      state.Temperature - ExlibValues.PipeGasCoolPerSecond * dt
+      state.Temperature - IndustryValues.PipeGasCoolPerSecond * dt
     );
     pass.Changed = true;
   }
@@ -902,7 +903,7 @@ public class PipeNetwork : BlockNetwork {
 
       if (overPressure) {
         _overpressureSeconds += dt;
-        if (_overpressureSeconds >= ExlibValues.PipeOverpressureSeconds) {
+        if (_overpressureSeconds >= IndustryValues.PipeOverpressureSeconds) {
           pressureFailure = true;
           _overpressureSeconds = 0f;
         }

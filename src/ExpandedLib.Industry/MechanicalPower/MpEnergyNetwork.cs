@@ -15,9 +15,9 @@ public class MpEnergyNetwork : BlockNetwork
 
   // FrictionCoeff is the windage coefficient, IdleTorque the standing-resistance floor, MaxSpeed
   // the burst speed w_max (rad/s).
-  private static float FrictionCoeff => ExlibValues.MpFrictionCoeff;
-  private static float IdleTorque => ExlibValues.MpIdleTorque;
-  private static float MaxSpeed => ExlibValues.MpMaxSpeed;
+  private static float FrictionCoeff => IndustryValues.MpFrictionCoeff;
+  private static float IdleTorque => IndustryValues.MpIdleTorque;
+  private static float MaxSpeed => IndustryValues.MpMaxSpeed;
 
   public MpEnergyNetwork(BlockNetworkModSystem system)
     : base(system) { }

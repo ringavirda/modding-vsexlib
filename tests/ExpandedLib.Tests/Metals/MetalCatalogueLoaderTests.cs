@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ExpandedLib.Catalogues;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Metals;
 using Newtonsoft.Json;
 using Vintagestory.API.Common;
@@ -47,7 +48,7 @@ public class MetalCatalogueLoaderTests {
     // Convention glow floor with no overlay applied.
     MetalCatalogueLoader.Populate(new[] { "iron" }, NoOverlays);
     Assert.Equal(
-      ExpandedLib.ExlibValues.MetalGlowMinTemp,
+      ExpandedLib.Industry.IndustryValues.MetalGlowMinTemp,
       MetalRegistry.GlowMinTempOf(iron)
     );
 
