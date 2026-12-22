@@ -1,7 +1,4 @@
 #nullable enable
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.CompleteStroke() -> void
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.LoadTorque(float speed) -> float
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.StandingNm.get -> float
 const ExpandedLib.Industry.Casting.CastingStationSet.CurrentSchema = 1 -> int
 const ExpandedLib.Industry.Casting.MoldFits.AttributeKey = "moldFit" -> string!
 const ExpandedLib.Industry.Casting.MoldFitSet.CurrentSchema = 1 -> int
@@ -39,36 +36,6 @@ const ExpandedLib.Industry.Molten.MoltenBar.HoldSeconds = 1 -> float
 const ExpandedLib.Industry.Molten.MoltenBar.LiquidError = "exlib-moltenbarliquid" -> string!
 const ExpandedLib.Industry.Molten.MoltenBreakGuard.ErrorCode = "exlib-moltenliquidbreak" -> string!
 const ExpandedLib.Industry.Molten.MoltenBurn.HotTraversalCost = 10000 -> float
-ExpandedLib.Industry.Benches.BenchDecision
-ExpandedLib.Industry.Benches.BenchDecision.Accepted.get -> bool
-ExpandedLib.Industry.Benches.BenchDecision.BenchDecision() -> void
-ExpandedLib.Industry.Benches.BenchDecision.BenchDecision(ExpandedLib.Industry.Benches.BenchVerdict Verdict, ExpandedLib.Catalogues.ProcessJob? Job) -> void
-ExpandedLib.Industry.Benches.BenchDecision.Job.get -> ExpandedLib.Catalogues.ProcessJob?
-ExpandedLib.Industry.Benches.BenchDecision.Job.init -> void
-ExpandedLib.Industry.Benches.BenchDecision.Verdict.get -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchDecision.Verdict.init -> void
-ExpandedLib.Industry.Benches.BenchFeed
-ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NoDie = 1 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NoJob = 2 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NotEnoughDrive = 4 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NotTurning = 3 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.Ok = 0 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BlockEntityMpBench
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AbandonStroke() -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AdvanceStroke(float dt) -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AvailableTorqueNm.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.BeginStroke(float radians) -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.BlockEntityMpBench() -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Eject(Vintagestory.API.Common.ItemStack? stack) -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.IsReadyToProduce.get -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.IsStroking.get -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.NetworkSystem.get -> ExpandedLib.Networks.BlockNetworkModSystem?
-ExpandedLib.Industry.Benches.BlockEntityMpBench.NetworkSystem.set -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Remaining.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Resolve(string! code, int quantity) -> Vintagestory.API.Common.ItemStack?
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Speed.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.StopsProductionWhenNotReady.get -> bool
 ExpandedLib.Industry.Benches.StrokeCut
 ExpandedLib.Industry.Casting.BlockEntitySandStation
 ExpandedLib.Industry.Casting.BlockEntitySandStation.BeginFill(Vintagestory.API.MathTools.Vec3d! hitPosition) -> void
@@ -812,7 +779,6 @@ override ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.Initialize(Vintagesto
 override ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
 override ExpandedLib.Industry.Pipes.BlockEntityPipe.NetworkType.get -> string!
 override ExpandedLib.Industry.Pipes.BlockEntityPipe.NetworkType.set -> void
-static ExpandedLib.Industry.Benches.BenchFeed.Decide(bool hasDie, ExpandedLib.Catalogues.ProcessJob? job, float availableTorque, float speed) -> ExpandedLib.Industry.Benches.BenchDecision
 static ExpandedLib.Industry.Benches.StrokeCut.Arc(float depthVx, float travelVx, float ratio) -> float
 static ExpandedLib.Industry.Benches.StrokeCut.CutShare(float startRad, float advanceRad, float strokeRad, float arcRad) -> float
 static ExpandedLib.Industry.Benches.StrokeCut.InCut(float angleRad, float strokeRad, float arcRad) -> bool
