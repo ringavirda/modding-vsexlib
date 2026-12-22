@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.Bills;
+using ExpandedLib.Definitions;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -10,7 +11,8 @@ namespace ExpandedLib.Catalogues;
 
 /// <summary>
 /// Reads every domain's <c>config/jobmachines/*.json</c>, one machine a file, and <c>config/jobs/**/*.json</c>, one job
-/// a file, into <see cref="JobRegistry"/>, in path order inside a domain. Runs after the craft sequences.
+/// a file, into <see cref="JobRegistry"/>, in path order inside a domain. A job that names a code the shipped release
+/// withholds is left out without an error. Runs after the craft sequences.
 /// </summary>
 public static class JobLoader {
   /// <summary>The asset path every domain's machines are read from.</summary>
@@ -134,7 +136,7 @@ public static class JobLoader {
     foreach ((string source, JsonObject root) in Roots(jobFiles, hasMod, errors)) {
       if (!TryParseJob(root, Domain(source), out Job? job, out string? error))
         errors.Add($"{source}: {error}");
-      else
+      else if (!NamesWithheld(job!))
         sources[job!] = source;
     }
     foreach (JobProblem problem in registry.Contribute([.. sources.Keys])) {
@@ -144,6 +146,11 @@ public static class JobLoader {
     accepted = sources.Count;
     return errors;
   }
+
+  private static bool NamesWithheld(Job job) =>
+    job.Inputs.Concat(job.Outputs).Concat(job.Byproducts)
+      .Any(s => !s.IsMetal && ExDefinitions.NamesOnlyWithheld(s.Code))
+    || (job.Needs.Tool is { } tool && ExDefinitions.NamesOnlyWithheld(tool));
 
   // Each domain keeps the place the asset manager gives it; inside a domain the files go by path without the extension,
   // so boss.json stands before boss-eye.json.

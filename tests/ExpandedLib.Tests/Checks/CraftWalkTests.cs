@@ -278,6 +278,7 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     WalkFixtureBench.Laid.Clear();
     _files.Dispose();
     ExlibChecks.ClearDeclarations();
+    JobRegistry.Shared.Clear();
     ProcessJobRegistry.Shared.Clear();
     MachiningJobRegistry.Shared.Clear();
     MachineKindRegistry.Shared.Clear();
@@ -672,6 +673,56 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     Assert.Contains(
       "walk:recipes/grid/walk | the sequence of bench names no loaded grid recipe",
       result.Findings
+    );
+  }
+
+  // Fails when the walk looks for a job's sequence among the grid recipes (mutant: the job is never found), or matches
+  // a step's uses against anything but the job's inputs.
+  [Theory]
+  [InlineData("game:stick", true)]
+  [InlineData("walk:ghost", false)]
+  public void A_jobs_sequence_names_no_grid_recipe_and_uses_its_inputs(
+    string uses,
+    bool taken
+  )
+  {
+    using TestWorld world = WithBench(["a"], [Recipe(Stick, "a")]);
+    JobLoader.Load(
+      [
+        (
+          "walk:config/jobmachines/bench.json",
+          """
+          { "schema": 1, "machine": "walk:bench", "name": "walk:bench", "action": "walk:bench-action",
+            "blocks": ["walk:nothing"], "work": "craftsteps" }
+          """
+        ),
+      ],
+      [
+        (
+          "walk:config/jobs/bench/b.json",
+          $$"""
+          { "schema": 1, "id": "walk:bench/b", "aliases": ["walk:old b"], "machine": "walk:bench",
+            "inputs": [{ "type": "item", "code": "game:stick" }],
+            "outputs": [{ "type": "item", "code": "walk:a" }],
+            "work": { "steps": [{ "tool": "game:stick", "seconds": 2, "uses": ["{{uses}}"] }] } }
+          """
+        ),
+      ],
+      out int accepted
+    );
+    Assert.Equal(1, accepted);
+
+    CraftWalk.Result result = Walk(world);
+
+    Assert.DoesNotContain(
+      result.Findings,
+      f => f.Contains("names no loaded grid recipe")
+    );
+    Assert.Equal(
+      taken ? 0 : 2,
+      result.Findings.Count(f =>
+        f.EndsWith("step 1 uses walk:ghost, which no ingredient of the recipe matches")
+      )
     );
   }
 
