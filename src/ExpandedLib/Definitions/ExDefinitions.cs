@@ -513,20 +513,7 @@ public static class ExDefinitions {
     IAsset asset
   )> BuildRecipeAssets(IAssetOrigin origin) {
     ClearRecipeDrops();
-    ReleaseView view = ShippedView();
-    ExRecipeDrops? drops =
-      view.Codes.Count == 0 && view.OpenBases.Count == 0
-        ? null
-        : new ExRecipeDrops(
-          view.Codes,
-          view.Blocks.SelectMany(d => d.ExpandedCodes())
-            .Concat(view.Items.SelectMany(d => d.ExpandedCodes())),
-          view.OpenBases,
-          [
-            .. _blocks.Values.Select(d => d.Domain + ":" + d.Code),
-            .. _items.Values.Select(d => d.Domain + ":" + d.Code),
-          ]
-        );
+    ExRecipeDrops? drops = NewDrops();
     var built = new List<(AssetLocation location, IAsset asset)>();
     foreach (ExRecipeDef def in _recipes.Values) {
       JToken? json = def.ToJson();
@@ -558,6 +545,32 @@ public static class ExDefinitions {
 
   private static ExRecipeDrops? _lastDrops;
 
+  // The drop rule of the release in force over the registered defs; null when nothing is withheld.
+  private static ExRecipeDrops? NewDrops() {
+    ReleaseView view = ShippedView();
+    return view.Codes.Count == 0 && view.OpenBases.Count == 0
+      ? null
+      : new ExRecipeDrops(
+        view.Codes,
+        view.Blocks.SelectMany(d => d.ExpandedCodes())
+          .Concat(view.Items.SelectMany(d => d.ExpandedCodes())),
+        view.OpenBases,
+        [
+          .. _blocks.Values.Select(d => d.Domain + ":" + d.Code),
+          .. _items.Values.Select(d => d.Domain + ":" + d.Code),
+        ]
+      );
+  }
+
+  // For a side that builds no recipe assets, a server's client: its catalogue loaders drop by the
+  // same rule.
+  internal static void RecordDrops() => _lastDrops = NewDrops();
+
+  // Whether the recorded release withholds one reference, narrowing `allowed` to the values left;
+  // false with no record.
+  internal static bool Withholds(string code, List<string>? allowed) =>
+    _lastDrops?.Withholds(code, allowed) == true;
+
   // Forgets what the last BuildRecipeAssets dropped.
   internal static void ClearRecipeDrops() {
     _droppedRecipeNames.Clear();
@@ -565,7 +578,7 @@ public static class ExDefinitions {
     _lastDrops = null;
   }
 
-  // Whether the last BuildRecipeAssets withheld every code `code` names; false after a ship-all build.
+  // Whether the recorded release withholds every code `code` names; false after a ship-all build.
   internal static bool NamesOnlyWithheld(string code) =>
     _lastDrops?.OnlyWithheld(code) == true;
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Definitions;
 using ExpandedLib.Registries;
 
 namespace ExpandedLib.Catalogues;
@@ -30,7 +31,8 @@ public sealed class ProcessJobRegistry {
 
   /// <summary>
   /// Merges <paramref name="set"/> into the machine it names. Returns one human-readable message per job
-  /// whose input another job already claims.
+  /// whose input another job already claims. A job the shipped release withholds
+  /// (<see cref="ExDefinitions.BuildRecipeAssets"/>) is left out without a message.
   /// </summary>
   public IReadOnlyList<string> Contribute(ProcessJobSet set) {
     if (!_byMachine.TryGetValue(set.Machine, out List<ProcessJob>? jobs))
@@ -38,6 +40,8 @@ public sealed class ProcessJobRegistry {
 
     var conflicts = new List<string>();
     foreach (ProcessJob job in set.Jobs) {
+      if (NamesWithheld(job))
+        continue;
       ProcessJob? held = jobs.FirstOrDefault(j =>
         j.Matches(job.Input, job.Stage, job.Family)
       );
@@ -53,6 +57,10 @@ public sealed class ProcessJobRegistry {
     }
     return conflicts;
   }
+
+  internal static bool NamesWithheld(ProcessJob job) =>
+    ExDefinitions.NamesOnlyWithheld(job.Input)
+    || ExDefinitions.NamesOnlyWithheld(job.Output);
 
   /// <summary>Every job <paramref name="machine"/> can do, in declaration order.</summary>
   public IReadOnlyList<ProcessJob> Jobs(string? machine) =>
