@@ -7,6 +7,7 @@ using ExpandedLib.Blocks;
 using ExpandedLib.Testing;
 using ExpandedLib.Tests.Scenarios;
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 using Xunit;
 
 namespace ExpandedLib.Tests.Setups;
@@ -20,6 +21,22 @@ internal sealed class SetupStartPress : BlockEntity
   public int Last { get; private set; }
 
   public void Turn(int by) => Last = Level + by + StartPacket;
+
+  public void Smith(string output) => Last = output.Length;
+}
+
+internal sealed class SetupStartSlide : BlockEntity, IControlBoxSource
+{
+  public IReadOnlyList<Cuboidf> ControlBoxesOf(string id) => [];
+}
+
+internal sealed class SetupStartPlacer : ISetupPlacer
+{
+  public bool Takes(string code) => code == "setupcraft:bench";
+
+  public string? StandIn(string code) => null;
+
+  public void Place(SetupScene scene, Block block, BlockPos pos) { }
 }
 
 /// <summary>The faults <see cref="SetupStarts"/> finds without playing a file: one file that can start, and one
@@ -57,7 +74,7 @@ public class SetupStartsTests : IDisposable
         {"call": {"at": {"of": "press"}, "method": "Turn", "args": [1]}},
         {"window": {"at": {"of": "press"}, "press": {"id": 1001}}},
         {"craft": {"at": {"of": "bench"}, "output": "setupcraft:frame", "recipe": "setupcraft:frame"}},
-        {"expect": {"at": {"of": "press"}, "refusal": {"lang": "setupstart:full"}}}
+        {"expect": {"refusal": {"lang": "setupstart:full"}}}
       ],
       "seconds": 10,
       "record": {"machines": {"press": {"series": {"state": {"words": ["idle"]}, "last": {"member": "Last", "unit": "u"}}}}}
@@ -96,7 +113,8 @@ public class SetupStartsTests : IDisposable
           "ExRightClickConstructable",
           typeof(ExRightClickConstructable)
         )
-        .RegisterClass("SetupStartPress", typeof(SetupStartPress));
+        .RegisterClass("SetupStartPress", typeof(SetupStartPress))
+        .RegisterClass("SetupStartSlide", typeof(SetupStartSlide));
     },
   };
 
@@ -108,6 +126,15 @@ public class SetupStartsTests : IDisposable
     return starts.Faults(path);
   }
 
+  private static void None(IReadOnlyList<string> faults) =>
+    Assert.True(faults.Count == 0, string.Join("\n", faults));
+
+  private static void One(string fault, IReadOnlyList<string> faults) =>
+    Assert.True(
+      faults.Count == 1 && faults[0].Contains(fault, StringComparison.Ordinal),
+      string.Join("\n", faults)
+    );
+
   private static string Planted(string from, string to)
   {
     Assert.Contains(from, Good);
@@ -116,21 +143,41 @@ public class SetupStartsTests : IDisposable
 
   [Fact]
   public void A_file_whose_names_all_exist_has_no_fault() =>
-    Assert.Empty(Faults(Good));
+    None(Faults(Good));
 
   [Fact]
   public void A_control_code_draws_is_taken_as_existing() =>
-    Assert.Empty(Faults(Planted("\"control\": \"lever\"", "\"control\": \"painted\"")));
+    None(Faults(Planted("\"control\": \"lever\"", "\"control\": \"painted\"")));
 
   [Fact]
   public void A_side_turns_the_cells_its_controls_stand_in() =>
-    Assert.Empty(Faults(Planted("press-n", "press-w")));
+    None(Faults(Planted("press-n", "press-w")));
 
   [Theory]
   [InlineData(
     "\"code\": \"setupstart:press-n\"",
     "\"code\": \"setupstart:press-s\"",
     "steps[0]: \"setupstart:press-s\" is not registered by the load."
+  )]
+  [InlineData(
+    "\"gathered\": {",
+    "\"gathered\": {\"setupcraft:gone\": 1, ",
+    "pack: \"setupcraft:gone\" is not registered by the load."
+  )]
+  [InlineData(
+    "\"refusal\": {\"lang\": \"setupstart:full\"}",
+    "\"slot\": 0, \"code\": \"setupcraft:gone\"",
+    "steps[9]: \"setupcraft:gone\" is not registered by the load."
+  )]
+  [InlineData(
+    "{\"expect\": {\"refusal\"",
+    "{\"repeat\": {\"times\": 2, \"steps\": [{\"set\": {\"at\": {\"of\": \"press\"}, \"member\": {\"Height\": 3}}}]}}, {\"expect\": {\"refusal\"",
+    "SetupStartPress has no member \"Height\"."
+  )]
+  [InlineData(
+    "\"seconds\": 10,",
+    "\"seconds\": 10, \"during\": [{\"at\": 5, \"steps\": [{\"set\": {\"at\": {\"of\": \"press\"}, \"member\": {\"Height\": 3}}}]}],",
+    "SetupStartPress has no member \"Height\"."
   )]
   [InlineData(
     "\"recipe\": \"setupcraft:frame\"",
@@ -197,17 +244,63 @@ public class SetupStartsTests : IDisposable
     string from,
     string to,
     string fault
-  ) => Assert.Contains(fault, Assert.Single(Faults(Planted(from, to))));
+  ) => One(fault, Faults(Planted(from, to)));
+
+  [Fact]
+  public void A_craft_at_a_bench_a_placer_places_is_read_off_its_orders()
+  {
+    SetupPlacers.Register(new SetupStartPlacer());
+
+    Assert.Contains(
+      "has no order that makes setupcraft:gone",
+      string.Join("\n", Faults(Planted("\"output\": \"setupcraft:frame\"", "\"output\": \"setupcraft:gone\"")))
+    );
+  }
+
+  [Fact]
+  public void A_control_a_box_source_moves_is_taken_at_any_cell() =>
+    None(Faults(
+        Planted(
+          "{\"set\"",
+          "{\"place\": {\"id\": \"slide\", \"code\": \"setupstart:slide\", \"at\": [8, 0, 0]}}, "
+            + "{\"interact\": {\"at\": {\"of\": \"slide\", \"cell\": [2, 0, 0]}, \"control\": \"lever\"}}, {\"set\""
+        ).Replace("\"setupcraft:bench\": 1", "\"setupcraft:bench\": 1, \"setupstart:slide\": 1")
+      )
+    );
+
+  [Fact]
+  public void A_control_with_a_track_is_taken_at_any_cell() =>
+    None(Faults(
+        Planted("\"control\": \"lever\"", "\"control\": \"wheel\"")
+          .Replace(
+            "{\"complete\"",
+            "{\"place\": {\"code\": \"setupstart:post\", \"at\": [8, 0, 0]}}, {\"complete\""
+          )
+          .Replace("\"setupcraft:bench\": 1", "\"setupcraft:bench\": 1, \"setupstart:post\": 1")
+      )
+    );
+
+  [Theory]
+  [InlineData("{\"select\": {\"code\": \"setupcraft:plate\"}}")]
+  [InlineData(
+    "{\"call\": {\"at\": {\"of\": \"press\"}, \"method\": \"Smith\", \"args\": [\"setupcraft:plate\"]}}"
+  )]
+  public void A_stack_only_play_counts_hides_its_short(string step) =>
+    None(Faults(
+        Planted("\"setupcraft:plate\": 4", "\"setupcraft:plate\": 3")
+          .Replace("{\"craft\"", step + ", {\"craft\"")
+      )
+    );
 
   [Fact]
   public void A_stale_name_of_a_variant_carries_the_variants_name()
   {
     string text = Planted(
       "\"seconds\": 10,",
-      "\"seconds\": 10, \"variants\": {\"short\": {\"pack\": {\"gathered\": {\"setupcraft:plate\": 3}}}},"
+      "\"seconds\": 10, \"variants\": {\"short\": {\"during\": [{\"at\": 5, \"steps\": [{\"set\": {\"at\": {\"of\": \"press\"}, \"member\": {\"Height\": 3}}}]}]}},"
     );
 
-    Assert.StartsWith("short: ", Assert.Single(Faults(text)));
+    One("short: ", Faults(text));
   }
 
   [Fact]
@@ -224,7 +317,7 @@ public class SetupStartsTests : IDisposable
       SetupStarts.Rows(_folder).Select(r => (string)r[0])
     );
     Assert.Single(starts.Faults(Path.Combine(_folder, "broken.json")));
-    Assert.Empty(starts.Faults(good));
+    None(starts.Faults(good));
   }
 }
 #endif

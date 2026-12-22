@@ -154,7 +154,9 @@ public sealed partial class SetupScene
             )
             {
               var pos = new BlockPos(cell.X, cell.Y, cell.Z);
-              Note(() => scene.DrawBlock(where, laid.Code.ToString(), pos));
+              Note(() =>
+                scene.DrawBlock(where, laid.Code.ToString(), pos, cell: pos)
+              );
               Stand(entry.Id, pos, laid);
               if ((string?)entry.Body["complete"] == "all")
                 CompleteAt(where, laid, pos);
@@ -252,7 +254,8 @@ public sealed partial class SetupScene
         scene.DrawBlock(
           step.Path,
           placed.Code.ToString(),
-          at ?? new BlockPos(0, 0, 0)
+          at ?? new BlockPos(0, 0, 0),
+          cell: at
         )
       );
       if (at == null)

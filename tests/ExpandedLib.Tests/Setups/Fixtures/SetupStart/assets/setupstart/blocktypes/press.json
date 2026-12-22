@@ -6,7 +6,8 @@
   "attributes": {
     "controls": [
       { "id": "lever", "kind": "lever" },
-      { "id": "hatch", "kind": "door" }
+      { "id": "hatch", "kind": "door" },
+      { "id": "wheel", "kind": "valve", "track": { "rest": { "x1": 0, "y1": 0, "z1": 0, "x2": 8, "y2": 8, "z2": 8 }, "clips": {} } }
     ],
     "fillerOffsets": [
       {
