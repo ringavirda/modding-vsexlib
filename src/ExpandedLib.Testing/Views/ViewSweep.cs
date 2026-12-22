@@ -36,7 +36,7 @@ internal sealed record SweepRow(
 /// <summary>The kind each collectible of a loaded game world boxes as, and the rules its views fail. It judges and
 /// counts; nothing in it fails on a kind or a rule.</summary>
 internal static class ViewSweep {
-  /// <summary>The environment variable that names the file <see cref="Write"/> writes.</summary>
+  /// <summary>The environment variable that names the file <see cref="Write(IReadOnlyList{SweepRow}, string)"/> writes.</summary>
   internal const string DefaultVariable = "EX_ITEM_VIEWS_SWEEP";
 
   /// <summary>The line of every collectible of <paramref name="domain"/>.</summary>
@@ -217,17 +217,8 @@ internal static class ViewSweep {
     }
   }
 
-  /// <summary>Writes <see cref="Rows"/> of the game domain as a tab-separated file, then the count of each kind and of
-  /// each rule's failures over every row and over first variants.</summary>
-  /// <param name="world">A world from <see cref="TestWorld.LoadAsGame"/>.</param>
-  /// <param name="variable">The environment variable that names the file; unset or empty writes nothing.</param>
-  /// <returns>The path written; null when <paramref name="variable"/> is not set.</returns>
-  internal static string? Write(
-    TestWorld world,
-    string variable = DefaultVariable
-  ) => Write(world, "game", variable, null);
-
-  /// <summary>Writes <see cref="Rows"/> of <paramref name="domain"/> as <see cref="Write(TestWorld, string)"/> does.</summary>
+  /// <summary>Writes <see cref="Rows"/> of <paramref name="domain"/> as
+  /// <see cref="Write(IReadOnlyList{SweepRow}, string)"/> does; nothing is swept when the variable is not set.</summary>
   /// <param name="world">A world from <see cref="TestWorld.LoadAsGame"/>.</param>
   /// <param name="domain">The domain of the collectible codes.</param>
   /// <param name="variable">The environment variable that names the file; unset or empty writes nothing.</param>
@@ -238,12 +229,27 @@ internal static class ViewSweep {
     string domain,
     string variable,
     System.Func<string, string?>? skipOf
+  ) =>
+    PathOf(variable) == null
+      ? null
+      : Write(Rows(world, domain, skipOf), variable);
+
+  private static string? PathOf(string variable) =>
+    Environment.GetEnvironmentVariable(variable) is { Length: > 0 } path
+      ? path
+      : null;
+
+  /// <summary>Writes <paramref name="rows"/> as a tab-separated file, then the count of each kind and of
+  /// each rule's failures over every row and over first variants.</summary>
+  /// <param name="rows">What <see cref="Rows"/> returned.</param>
+  /// <param name="variable">The environment variable that names the file; unset or empty writes nothing.</param>
+  /// <returns>The path written; null when <paramref name="variable"/> is not set.</returns>
+  internal static string? Write(
+    IReadOnlyList<SweepRow> rows,
+    string variable = DefaultVariable
   ) {
-    if (
-      Environment.GetEnvironmentVariable(variable) is not { Length: > 0 } path
-    )
+    if (PathOf(variable) is not { } path)
       return null;
-    IReadOnlyList<SweepRow> rows = Rows(world, domain, skipOf);
     var lines = new List<string>
     {
       "code\ttype\tsource\tfirst\tkind\tskip\tnote\tfailed",
