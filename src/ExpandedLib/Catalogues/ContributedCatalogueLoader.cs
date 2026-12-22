@@ -134,7 +134,11 @@ public abstract class ContributedCatalogueLoader<TSet, TRegistry> {
   protected CatalogueLoadReport LoadCatalogue(ICoreAPI api, TRegistry registry) {
     List<(string Source, string Json)> files = ReadAssets(api);
     var errors = new List<string>();
-    List<Parsed> parsed = ParseInternal(files, errors, id => api.ModLoader.IsModEnabled(id));
+    List<Parsed> parsed = ParseInternal(
+      files,
+      errors,
+      id => api.ModLoader.IsModEnabled(id)
+    );
 
     Clear(registry);
     int entries = 0;

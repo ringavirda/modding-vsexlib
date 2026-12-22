@@ -315,18 +315,12 @@ internal static class HandbookSections
         || resolved.Piece.ResolvedItemStack is not { } piece
       )
         continue;
-      lines.Add(
-        [
-          new StackPart(
-            [made],
-            Lang.Get(
-              ExlibLang.HandbookMakesLine,
-              made.GetName(),
-              piece.GetName()
-            )
-          ),
-        ]
-      );
+      lines.Add([
+        new StackPart(
+          [made],
+          Lang.Get(ExlibLang.HandbookMakesLine, made.GetName(), piece.GetName())
+        ),
+      ]);
     }
     return lines.Count == 0
       ? null

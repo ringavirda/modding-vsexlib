@@ -190,7 +190,15 @@ public sealed record CraftSequenceSet(
         error = $"{machine}: a sequence names no 'recipe'";
         return false;
       }
-      if (!TryParseSequence(machine, recipe, sequenceNode, out CraftSequence? sequence, out error))
+      if (
+        !TryParseSequence(
+          machine,
+          recipe,
+          sequenceNode,
+          out CraftSequence? sequence,
+          out error
+        )
+      )
         return false;
       sequences.Add(sequence!);
     }
@@ -310,8 +318,7 @@ public sealed record CraftSequenceSet(
         }
         uses = [.. stepNode["uses"].AsArray().Select(u => u.AsString(""))];
         if (uses.Any(string.IsNullOrWhiteSpace)) {
-          error =
-            $"{machine}: a step of '{recipe}' names a blank 'uses' entry";
+          error = $"{machine}: a step of '{recipe}' names a blank 'uses' entry";
           return false;
         }
       }
@@ -385,12 +392,7 @@ public sealed record CraftSequenceSet(
       error = $"{machine}: the sequence of '{recipe}' names 'teeth' below 1";
       return false;
     }
-    var parsed = new CraftSequence(
-      recipe,
-      [.. steps],
-      [.. byproducts],
-      chips
-    ) {
+    var parsed = new CraftSequence(recipe, [.. steps], [.. byproducts], chips) {
       Teeth = teeth,
     };
     if (

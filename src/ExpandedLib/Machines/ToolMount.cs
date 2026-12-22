@@ -22,7 +22,8 @@ public sealed class ToolMount(int slot, System.Func<ItemStack, bool> fits) {
   public int Slot { get; } = slot;
 
   /// <summary>Whether <paramref name="stack"/> is tooling this seat works with; false for null.</summary>
-  public bool Fits(ItemStack? stack) => stack?.Collectible is not null && fits(stack);
+  public bool Fits(ItemStack? stack) =>
+    stack?.Collectible is not null && fits(stack);
 
   /// <summary>The fitted tooling: the slot's stack when it fits, else null.</summary>
   public ItemStack? Fitted(IInventory inventory) =>
@@ -35,7 +36,8 @@ public sealed class ToolMount(int slot, System.Func<ItemStack, bool> fits) {
   public bool Holds(IInventory inventory) => Raw(inventory) is not null;
 
   /// <summary>Whether something sits in the slot that does not fit: a stack the machine treats as no tooling.</summary>
-  public bool HoldsMisfit(IInventory inventory) => Holds(inventory) && !IsFitted(inventory);
+  public bool HoldsMisfit(IInventory inventory) =>
+    Holds(inventory) && !IsFitted(inventory);
 
   /// <summary>What the machine draws for its tooling: <paramref name="draw"/> of the fitted stack, nothing when none
   /// fits.</summary>

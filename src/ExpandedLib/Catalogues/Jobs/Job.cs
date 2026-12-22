@@ -42,7 +42,8 @@ public sealed record JobStack(
         AllowedVariants = AllowedVariants,
       };
 
-  private EnumItemClass Kind => Type == "block" ? EnumItemClass.Block : EnumItemClass.Item;
+  private EnumItemClass Kind =>
+    Type == "block" ? EnumItemClass.Block : EnumItemClass.Item;
 }
 
 /// <summary>Where a job's piece sits on its machine and how it is turned there.</summary>
@@ -137,7 +138,9 @@ public sealed record Job(
     key != null
     && (
       string.Equals(Id, key, StringComparison.OrdinalIgnoreCase)
-      || Aliases.Any(a => string.Equals(a, key, StringComparison.OrdinalIgnoreCase))
+      || Aliases.Any(a =>
+        string.Equals(a, key, StringComparison.OrdinalIgnoreCase)
+      )
     );
 
   /// <summary>The worked piece, the first input.</summary>
@@ -167,7 +170,9 @@ public sealed record ResolvedJob(
 
   /// <summary>Whether <paramref name="stack"/> can be the job's worked piece; the count is not checked.</summary>
   public bool Takes(ItemStack? stack) =>
-    stack?.Collectible != null && !Job.Piece.IsMetal && Piece.SatisfiesAsIngredient(stack, false);
+    stack?.Collectible != null
+    && !Job.Piece.IsMetal
+    && Piece.SatisfiesAsIngredient(stack, false);
 
   /// <summary>Whether <paramref name="stack"/> is the job's made part, by collectible code.</summary>
   public bool Makes(ItemStack? stack) =>

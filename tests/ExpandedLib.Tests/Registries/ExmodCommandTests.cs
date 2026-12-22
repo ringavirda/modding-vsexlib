@@ -365,18 +365,31 @@ public class ExmodCommandTests {
     log.Expect(EnumLogType.Error, "[exlib]");
     log.Expect(EnumLogType.Warning, "load problems");
     world.Log.Expect(EnumLogType.Error, "[exlib]");
-    string[] errors = ["stub:config/jobs/a.json: id: is missing", "stub:config/jobs/b.json: inputs: is missing", "other:config/jobs/c.json: id: is missing", "skipping a def with no code"];
+    string[] errors =
+    [
+      "stub:config/jobs/a.json: id: is missing",
+      "stub:config/jobs/b.json: inputs: is missing",
+      "other:config/jobs/c.json: id: is missing",
+      "skipping a def with no code",
+    ];
     for (int side = 0; side < 2; side++)
       new CatalogueLoadReport("jobs", 4, 0, errors).Log(log);
 
     Assert.Equal(errors[..2], LoadProblems.Of("stub"));
     Assert.Equal([errors[3]], LoadProblems.Of("exlib"));
-    TextCommandResult result = VerifySubCommand.Dispatch(world.Api, "stub", "en");
+    TextCommandResult result = VerifySubCommand.Dispatch(
+      world.Api,
+      "stub",
+      "en"
+    );
     Assert.Equal(EnumCommandStatus.Error, result.Status);
     Assert.Equal(errors[..2], result.StatusMessage.Split('\n')[1..]);
 
     LoadProblems.LogCounts(log);
-    Assert.Equal("[exlib] load problems: exlib 1, other 1, stub 2; list them with /exmod verify <domain>", Assert.Single(log.Warnings));
+    Assert.Equal(
+      "[exlib] load problems: exlib 1, other 1, stub 2; list them with /exmod verify <domain>",
+      Assert.Single(log.Warnings)
+    );
 
     ExWorldState.ResetOnLoad(world.Api);
     Assert.Empty(LoadProblems.Of(null));

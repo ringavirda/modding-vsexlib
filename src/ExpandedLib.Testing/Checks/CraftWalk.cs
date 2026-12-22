@@ -271,7 +271,8 @@ public static class CraftWalk
           );
       AssetLocation[] ingredients =
       [
-        .. job?.Inputs.Where(i => !i.IsMetal).Select(i => new AssetLocation(i.Code))
+        .. job?.Inputs.Where(i => !i.IsMetal)
+          .Select(i => new AssetLocation(i.Code))
           ?? [],
         .. world
           .World.GridRecipes.Where(r =>

@@ -64,7 +64,10 @@ public static class DrivePose {
   /// <param name="rotateYDeg">The shape's rotation about Y, a multiple of 90 degrees; other values are rounded to
   /// the nearest quarter turn.</param>
   /// <returns>The direction: rotation 90 takes the drawing's +x to north and its +z to east.</returns>
-  public static (int X, int Y, int Z) Direction(DrawnAxis axis, float rotateYDeg) {
+  public static (int X, int Y, int Z) Direction(
+    DrawnAxis axis,
+    float rotateYDeg
+  ) {
     int quarter = (int)Mod(Math.Round(rotateYDeg / 90.0), 4);
     (int x, int z) = axis switch {
       DrawnAxis.X => (1, 0),
@@ -86,7 +89,11 @@ public static class DrivePose {
   /// <param name="keyedAgainst">True when the clip is keyed turning the opposite way to a vanilla axle on the face
   /// the axis's positive end points to.</param>
   /// <returns>+1 or -1.</returns>
-  public static int Sense(DrawnAxis axis, float rotateYDeg, bool keyedAgainst = false) {
+  public static int Sense(
+    DrawnAxis axis,
+    float rotateYDeg,
+    bool keyedAgainst = false
+  ) {
     (int x, int y, int z) = Direction(axis, rotateYDeg);
     int sign = FaceSign(x, y, z);
     return keyedAgainst ? -sign : sign;
@@ -149,7 +156,8 @@ public static class DrivePose {
     DriveClip clip,
     double onWithinDriveRad = 0d
   ) {
-    double ahead = Ahead(phase, target, forward) / Math.Tau * clip.DriveRadPerPass;
+    double ahead =
+      Ahead(phase, target, forward) / Math.Tau * clip.DriveRadPerPass;
     return ahead <= onWithinDriveRad ? clip.DriveRadPerPass : ahead;
   }
 
@@ -172,5 +180,6 @@ public static class DrivePose {
     return wrapped < Math.Tau ? wrapped : 0d;
   }
 
-  private static double Mod(double value, double by) => value - by * Math.Floor(value / by);
+  private static double Mod(double value, double by) =>
+    value - by * Math.Floor(value / by);
 }

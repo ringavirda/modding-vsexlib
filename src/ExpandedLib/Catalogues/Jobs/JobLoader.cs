@@ -34,7 +34,13 @@ public static class JobLoader {
     "parts",
     "data",
   ];
-  internal static readonly string[] SeatKeys = ["origin", "rotation", "clamp", "boxes"];
+  internal static readonly string[] SeatKeys =
+  [
+    "origin",
+    "rotation",
+    "clamp",
+    "boxes",
+  ];
   internal static readonly string[] JobKeys =
   [
     "schema",
@@ -49,8 +55,21 @@ public static class JobLoader {
     "show",
     "work",
   ];
-  internal static readonly string[] StackKeys = ["type", "code", "quantity", "name", "allowedVariants"];
-  internal static readonly string[] NeedsKeys = ["tool", "tier", "torque", "temperature"];
+  internal static readonly string[] StackKeys =
+  [
+    "type",
+    "code",
+    "quantity",
+    "name",
+    "allowedVariants",
+  ];
+  internal static readonly string[] NeedsKeys =
+  [
+    "tool",
+    "tier",
+    "torque",
+    "temperature",
+  ];
   internal static readonly string[] ShowKeys =
   [
     "seat",
@@ -66,7 +85,12 @@ public static class JobLoader {
   ];
   internal static readonly string[] PoseKeys = ["origin", "rotation", "output"];
   internal static readonly string[] BoxesKeys = ["blank", "output"];
-  private static readonly string[] StackTypes = ["item", "block", JobStack.Metal];
+  private static readonly string[] StackTypes =
+  [
+    "item",
+    "block",
+    JobStack.Metal,
+  ];
 
   /// <summary>The departments a machine's work may stand under in a bill.</summary>
   internal static readonly string[] Departments =
@@ -76,14 +100,17 @@ public static class JobLoader {
       .Select(d => d.ToString().ToLowerInvariant()),
   ];
 
-  private sealed class Fault(string field, string text) : Exception($"{field}: {text}");
+  private sealed class Fault(string field, string text)
+    : Exception($"{field}: {text}");
 
   /// <summary>Reads both catalogues out of the asset manager and refills the shared registry. The report's errors also
   /// name what a job asks for that no loaded collectible is.</summary>
   public static CatalogueLoadReport Load(ICoreAPI api) {
     List<(string, string)> machines = Read(api, MachinePath);
     List<(string, string)> jobs = Read(api, JobPath);
-    var sources = new Dictionary<Job, string>(ReferenceEqualityComparer.Instance);
+    var sources = new Dictionary<Job, string>(
+      ReferenceEqualityComparer.Instance
+    );
     List<string> errors = Load(
       machines,
       jobs,
@@ -94,10 +121,19 @@ public static class JobLoader {
     );
     if (api.World is { } world)
       foreach ((Job job, string source) in sources)
-        errors.AddRange(JobAudit.Of(job, JobRegistry.Shared, world).Select(e => $"{source}: {e}"));
+        errors.AddRange(
+          JobAudit
+            .Of(job, JobRegistry.Shared, world)
+            .Select(e => $"{source}: {e}")
+        );
     // Must run after the refill above, which clears the registry.
     JobRegistry.Contributors.Invoke(api, api.Logger);
-    return new CatalogueLoadReport("jobs", machines.Count + jobs.Count, count, errors);
+    return new CatalogueLoadReport(
+      "jobs",
+      machines.Count + jobs.Count,
+      count,
+      errors
+    );
   }
 
   /// <summary>Parses already-read files and refills <paramref name="registry"/> with them. Asset-free.</summary>
@@ -114,7 +150,15 @@ public static class JobLoader {
     out int accepted,
     JobRegistry? registry = null,
     System.Func<string, bool>? hasMod = null
-  ) => Load(machineFiles, jobFiles, out accepted, registry ?? JobRegistry.Shared, hasMod, new(ReferenceEqualityComparer.Instance));
+  ) =>
+    Load(
+      machineFiles,
+      jobFiles,
+      out accepted,
+      registry ?? JobRegistry.Shared,
+      hasMod,
+      new(ReferenceEqualityComparer.Instance)
+    );
 
   // Fills sources with the file of each accepted job.
   private static List<string> Load(
@@ -127,13 +171,24 @@ public static class JobLoader {
   ) {
     var errors = new List<string>();
     registry.Clear();
-    foreach ((string source, JsonObject root) in Roots(machineFiles, hasMod, errors)) {
-      if (!TryParseMachine(root, Domain(source), out JobMachine? machine, out string? error))
+    foreach (
+      (string source, JsonObject root) in Roots(machineFiles, hasMod, errors)
+    ) {
+      if (
+        !TryParseMachine(
+          root,
+          Domain(source),
+          out JobMachine? machine,
+          out string? error
+        )
+      )
         errors.Add($"{source}: {error}");
       else if (registry.DefineMachine(machine!) is { } conflict)
         errors.Add($"{source}: {conflict}");
     }
-    foreach ((string source, JsonObject root) in Roots(jobFiles, hasMod, errors)) {
+    foreach (
+      (string source, JsonObject root) in Roots(jobFiles, hasMod, errors)
+    ) {
       if (!TryParseJob(root, Domain(source), out Job? job, out string? error))
         errors.Add($"{source}: {error}");
       else if (!NamesWithheld(job!))
@@ -148,7 +203,8 @@ public static class JobLoader {
   }
 
   private static bool NamesWithheld(Job job) =>
-    job.Inputs.Concat(job.Outputs).Concat(job.Byproducts)
+    job.Inputs.Concat(job.Outputs)
+      .Concat(job.Byproducts)
       .Any(s => !s.IsMetal && ExDefinitions.NamesOnlyWithheld(s.Code))
     || (job.Needs.Tool is { } tool && ExDefinitions.NamesOnlyWithheld(tool));
 
@@ -159,7 +215,12 @@ public static class JobLoader {
       .. api
         .Assets.GetMany(path)
         .GroupBy(a => a.Location.Domain)
-        .SelectMany(d => d.OrderBy(a => a.Location.Path[..a.Location.Path.LastIndexOf('.')], StringComparer.Ordinal))
+        .SelectMany(d =>
+          d.OrderBy(
+            a => a.Location.Path[..a.Location.Path.LastIndexOf('.')],
+            StringComparer.Ordinal
+          )
+        )
         .Select(a => (a.Location.ToString(), a.ToText())),
     ];
 
@@ -180,7 +241,9 @@ public static class JobLoader {
         continue;
       }
       if (token is not JObject) {
-        errors.Add($"{source}: holds no JSON object; one file declares one machine or one job");
+        errors.Add(
+          $"{source}: holds no JSON object; one file declares one machine or one job"
+        );
         continue;
       }
       if (!FileDependency.Met(token, hasMod, out string? depends)) {
@@ -189,7 +252,9 @@ public static class JobLoader {
         continue;
       }
       var root = new JsonObject(token);
-      if (!SpecSchema.TryRead(root, Job.CurrentSchema, out _, out string? error)) {
+      if (
+        !SpecSchema.TryRead(root, Job.CurrentSchema, out _, out string? error)
+      ) {
         errors.Add($"{source}: schema: {error}");
         continue;
       }
@@ -202,21 +267,33 @@ public static class JobLoader {
   /// <param name="domain">The file's domain, which the machine's key must carry.</param>
   /// <param name="machine">The machine; null on failure.</param>
   /// <param name="error">The field at fault and why; null on success.</param>
-  public static bool TryParseMachine(JsonObject node, string domain, out JobMachine? machine, out string? error) =>
-    Try(() => Machine(Root(node), domain), out machine, out error);
+  public static bool TryParseMachine(
+    JsonObject node,
+    string domain,
+    out JobMachine? machine,
+    out string? error
+  ) => Try(() => Machine(Root(node), domain), out machine, out error);
 
   /// <summary>Parses one job's envelope; its work block is checked later, by its machine's schema.</summary>
   /// <param name="node">The file's root, its <c>dependsOn</c> already taken off.</param>
   /// <param name="domain">The file's domain, which the job's id must carry.</param>
   /// <param name="job">The job; null on failure.</param>
   /// <param name="error">The field at fault and why; null on success.</param>
-  public static bool TryParseJob(JsonObject node, string domain, out Job? job, out string? error) =>
-    Try(() => Envelope(Root(node), domain), out job, out error);
+  public static bool TryParseJob(
+    JsonObject node,
+    string domain,
+    out Job? job,
+    out string? error
+  ) => Try(() => Envelope(Root(node), domain), out job, out error);
 
   private static JObject Root(JsonObject node) =>
     node.Token as JObject ?? throw new Fault("root", "is not an object");
 
-  private static bool Try<T>(System.Func<T> parse, out T? made, out string? error)
+  private static bool Try<T>(
+    System.Func<T> parse,
+    out T? made,
+    out string? error
+  )
     where T : class {
     try {
       made = parse();
@@ -234,7 +311,10 @@ public static class JobLoader {
     string key = Owned(node, "machine", domain);
     string department = Text(node, "", "department") ?? "bench";
     if (!Departments.Contains(department))
-      throw new Fault("department", $"'{department}' is not one of {string.Join(", ", Departments)}");
+      throw new Fault(
+        "department",
+        $"'{department}' is not one of {string.Join(", ", Departments)}"
+      );
     string[] blocks = Texts(node, "", "blocks");
     if (blocks.Length == 0)
       throw new Fault("blocks", "names no block that works the machine's jobs");
@@ -250,7 +330,12 @@ public static class JobLoader {
       float[]? rotation = Triple(held, at, "rotation");
       if (rotation != null && origin == null)
         throw new Fault($"{at}.origin", "is missing beside a 'rotation'");
-      seats[seat.Name] = new JobSeat(origin, rotation, Text(held, at, "clamp"), Boxes(held, at, "boxes"));
+      seats[seat.Name] = new JobSeat(
+        origin,
+        rotation,
+        Text(held, at, "clamp"),
+        Boxes(held, at, "boxes")
+      );
     }
     return new JobMachine(
       key,
@@ -268,7 +353,9 @@ public static class JobLoader {
   private static Job Envelope(JObject node, string domain) {
     Audit(node, "", JobKeys);
     string id = Owned(node, "id", domain);
-    string machine = Text(node, "", "machine") ?? throw new Fault("machine", "names no machine");
+    string machine =
+      Text(node, "", "machine")
+      ?? throw new Fault("machine", "names no machine");
     JobStack[] inputs = Stacks(node, "inputs", exact: false);
     JobStack[] outputs = Stacks(node, "outputs", exact: true);
     if (inputs.Length == 0)
@@ -299,21 +386,42 @@ public static class JobLoader {
       Audit(stack, at, StackKeys);
       string type = Text(stack, at, "type") ?? "item";
       if (!StackTypes.Contains(type))
-        throw new Fault($"{at}.type", $"'{type}' is not one of {string.Join(", ", StackTypes)}");
-      string code = Text(stack, at, "code") ?? throw new Fault($"{at}.code", "is missing");
+        throw new Fault(
+          $"{at}.type",
+          $"'{type}' is not one of {string.Join(", ", StackTypes)}"
+        );
+      string code =
+        Text(stack, at, "code") ?? throw new Fault($"{at}.code", "is missing");
       bool metal = type == JobStack.Metal;
       if (metal && (code.Contains(':') || code.Contains('*')))
-        throw new Fault($"{at}.code", $"'{code}' is no metal key, such as castiron");
+        throw new Fault(
+          $"{at}.code",
+          $"'{code}' is no metal key, such as castiron"
+        );
       if (!metal && !code.Contains(':'))
         throw new Fault($"{at}.code", $"'{code}' names no domain");
       if (exact && code.Contains('*'))
-        throw new Fault($"{at}.code", $"'{code}' is a wildcard, which only an input may be");
+        throw new Fault(
+          $"{at}.code",
+          $"'{code}' is a wildcard, which only an input may be"
+        );
       int quantity = Whole(stack, at, "quantity", metal ? 0 : 1);
       if (quantity < 1)
-        throw new Fault($"{at}.quantity", metal ? "a metal needs its units, at least 1" : $"{quantity} is below 1");
+        throw new Fault(
+          $"{at}.quantity",
+          metal
+            ? "a metal needs its units, at least 1"
+            : $"{quantity} is below 1"
+        );
       string[] variants = Texts(stack, at, "allowedVariants");
       read.Add(
-        new JobStack(type, code, quantity, Text(stack, at, "name"), variants.Length > 0 ? variants : null)
+        new JobStack(
+          type,
+          code,
+          quantity,
+          Text(stack, at, "name"),
+          variants.Length > 0 ? variants : null
+        )
       );
     }
     return [.. read];
@@ -342,8 +450,10 @@ public static class JobLoader {
     if (Object(show, "show", "pose") is { } held) {
       Audit(held, "show.pose", PoseKeys);
       pose = new JobPose(
-        Triple(held, "show.pose", "origin") ?? throw new Fault("show.pose.origin", "is missing"),
-        Triple(held, "show.pose", "rotation") ?? throw new Fault("show.pose.rotation", "is missing"),
+        Triple(held, "show.pose", "origin")
+          ?? throw new Fault("show.pose.origin", "is missing"),
+        Triple(held, "show.pose", "rotation")
+          ?? throw new Fault("show.pose.rotation", "is missing"),
         Triple(held, "show.pose", "output")
       );
     }
@@ -366,45 +476,66 @@ public static class JobLoader {
   }
 
   private static void Audit(JObject node, string at, string[] keys) {
-    if (node.Properties().FirstOrDefault(p => !keys.Contains(p.Name)) is { } unknown)
+    if (
+      node.Properties().FirstOrDefault(p => !keys.Contains(p.Name)) is { } unknown
+    )
       throw new Fault(
         Path(at, unknown.Name),
         $"is not a key here ({string.Join(", ", keys)}){NameHints.DidYouMean(unknown.Name, keys)}"
       );
   }
 
-  private static string Path(string at, string field) => at.Length == 0 ? field : $"{at}.{field}";
+  private static string Path(string at, string field) =>
+    at.Length == 0 ? field : $"{at}.{field}";
 
   private static string Owned(JObject node, string field, string domain) {
     string key = Text(node, "", field) ?? throw new Fault(field, "is missing");
     if (!key.Contains(':'))
-      throw new Fault(field, $"'{key}' names no domain; write '{domain}:{key}'");
+      throw new Fault(
+        field,
+        $"'{key}' names no domain; write '{domain}:{key}'"
+      );
     if (key[..key.IndexOf(':')] != domain)
-      throw new Fault(field, $"'{key}' is not of the file's domain, '{domain}'");
+      throw new Fault(
+        field,
+        $"'{key}' is not of the file's domain, '{domain}'"
+      );
     return key;
   }
 
   private static string LangKey(JObject node, string field) {
-    string key = Text(node, "", field) ?? throw new Fault(field, "names no lang key");
-    return key.Contains(':') ? key : throw new Fault(field, $"'{key}' names no domain");
+    string key =
+      Text(node, "", field) ?? throw new Fault(field, "names no lang key");
+    return key.Contains(':')
+      ? key
+      : throw new Fault(field, $"'{key}' names no domain");
   }
 
   private static string? Text(JObject node, string at, string field) =>
     node[field] switch {
       null => null,
-      JValue { Type: JTokenType.String } text when !string.IsNullOrWhiteSpace((string?)text) => (string?)text,
+      JValue { Type: JTokenType.String } text
+        when !string.IsNullOrWhiteSpace((string?)text) => (string?)text,
       _ => throw new Fault(Path(at, field), "is not a text"),
     };
 
   private static string[] Texts(JObject node, string at, string field) {
     JArray list = List(node, at, field) ?? [];
     for (int i = 0; i < list.Count; i++)
-      if (list[i].Type != JTokenType.String || string.IsNullOrWhiteSpace((string?)list[i]))
+      if (
+        list[i].Type != JTokenType.String
+        || string.IsNullOrWhiteSpace((string?)list[i])
+      )
         throw new Fault($"{Path(at, field)}[{i}]", "is not a text");
     return [.. list.Select(t => (string)t!)];
   }
 
-  private static int Whole(JObject node, string at, string field, int missing) =>
+  private static int Whole(
+    JObject node,
+    string at,
+    string field,
+    int missing
+  ) =>
     node[field] switch {
       null => missing,
       { Type: JTokenType.Integer } number => (int)number,
@@ -431,14 +562,16 @@ public static class JobLoader {
   private static JObject? Object(JObject node, string at, string field) =>
     node[field] is not { } token
       ? null
-      : token as JObject ?? throw new Fault(Path(at, field), "is not an object");
+      : token as JObject
+        ?? throw new Fault(Path(at, field), "is not an object");
 
   private static JArray? List(JObject node, string at, string field) =>
     node[field] is not { } token
       ? null
       : token as JArray ?? throw new Fault(Path(at, field), "is not a list");
 
-  private static bool Number(JToken token) => token.Type is JTokenType.Integer or JTokenType.Float;
+  private static bool Number(JToken token) =>
+    token.Type is JTokenType.Integer or JTokenType.Float;
 
   private static float[]? Triple(JObject node, string at, string field) =>
     List(node, at, field) is not { } list ? null
@@ -450,7 +583,10 @@ public static class JobLoader {
       return null;
     for (int i = 0; i < list.Count; i++)
       if (list[i] is not JArray { Count: 6 } box || !box.All(Number))
-        throw new Fault($"{Path(at, field)}[{i}]", "is not six numbers: min x, y, z, then max x, y, z");
+        throw new Fault(
+          $"{Path(at, field)}[{i}]",
+          "is not six numbers: min x, y, z, then max x, y, z"
+        );
     return [.. list.Select(b => b.Select(n => (float)n).ToArray())];
   }
 }

@@ -54,7 +54,10 @@ public class DrivePoseTests {
     float r = rotateY * GameMath.DEG2RAD;
     int cos = (int)MathF.Round(MathF.Cos(r));
     int sin = (int)MathF.Round(MathF.Sin(r));
-    Assert.Equal(-cos + sin, DrivePose.Sense(DrawnAxis.X, rotateY, keyedAgainst: true));
+    Assert.Equal(
+      -cos + sin,
+      DrivePose.Sense(DrawnAxis.X, rotateY, keyedAgainst: true)
+    );
     Assert.Equal(cos - sin, DrivePose.Sense(DrawnAxis.X, rotateY));
     Assert.Equal(cos + sin, DrivePose.Sense(DrawnAxis.Z, rotateY));
   }
@@ -66,8 +69,15 @@ public class DrivePoseTests {
   [InlineData(3 * Math.PI, 3 * Math.PI / 2)]
   [InlineData(5 * Math.PI, Math.PI / 2)]
   [InlineData(-Math.PI, 3 * Math.PI / 2)]
-  public void Phase_folds_a_two_turn_clip_into_one_pass(double angle, double phase) =>
-    Assert.Equal(phase, DrivePose.Phase(angle, 1, new DriveClip(60, 4 * Math.PI)), 9);
+  public void Phase_folds_a_two_turn_clip_into_one_pass(
+    double angle,
+    double phase
+  ) =>
+    Assert.Equal(
+      phase,
+      DrivePose.Phase(angle, 1, new DriveClip(60, 4 * Math.PI)),
+      9
+    );
 
   // Fails when a negative sense does not mirror the phase.
   [Fact]
@@ -110,15 +120,25 @@ public class DrivePoseTests {
   [InlineData(0.5d, 29.5f)]
   [InlineData(1d, 59f)]
   [InlineData(2d, 59f)]
-  public void ProgressFrame_runs_from_the_first_key_to_the_last(double progress, float frame) =>
-    Assert.Equal(frame, DrivePose.ProgressFrame(progress, 60), 4);
+  public void ProgressFrame_runs_from_the_first_key_to_the_last(
+    double progress,
+    float frame
+  ) => Assert.Equal(frame, DrivePose.ProgressFrame(progress, 60), 4);
 
   // Fails when the drive radians to a frame ignore the clip's gearing, or a phase on the target answers 0.
   [Fact]
   public void DriveToReach_counts_in_drive_radians_and_takes_a_whole_pass_on_the_target() {
     var crank = new DriveClip(60, 2 * Math.Tau);
-    Assert.Equal(Math.PI, DrivePose.DriveToReach(0d, Math.PI / 2, true, crank), 9);
-    Assert.Equal(3 * Math.PI, DrivePose.DriveToReach(0d, Math.PI / 2, false, crank), 9);
+    Assert.Equal(
+      Math.PI,
+      DrivePose.DriveToReach(0d, Math.PI / 2, true, crank),
+      9
+    );
+    Assert.Equal(
+      3 * Math.PI,
+      DrivePose.DriveToReach(0d, Math.PI / 2, false, crank),
+      9
+    );
     Assert.Equal(2 * Math.Tau, DrivePose.DriveToReach(1d, 1d, true, crank), 9);
   }
 
@@ -126,7 +146,11 @@ public class DrivePoseTests {
   [Fact]
   public void DriveToReach_takes_a_whole_pass_within_the_tolerance() {
     var stroke = new DriveClip(60, Math.Tau);
-    Assert.Equal(Math.Tau, DrivePose.DriveToReach(1d - 5e-5, 1d, true, stroke, 1e-4), 9);
+    Assert.Equal(
+      Math.Tau,
+      DrivePose.DriveToReach(1d - 5e-5, 1d, true, stroke, 1e-4),
+      9
+    );
   }
 
   // Fails when a crossing is missed across the wrap, or counted for a step of nothing.

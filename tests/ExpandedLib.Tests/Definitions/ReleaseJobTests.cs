@@ -104,6 +104,7 @@ public class ReleaseJobTests : IDisposable {
       registry.Jobs("shear").Select(j => j.Input)
     );
   }
+
   // Fails when a job naming a withheld code stays, or is reported as an error (mutant: one of the four fields unread).
   [Theory]
   [InlineData("held", "kept3", "kept4", "kept5")]
@@ -123,8 +124,14 @@ public class ReleaseJobTests : IDisposable {
     var errors = JobLoader.Load(
       [($"{Domain}:config/jobmachines/press.json", Press)],
       [
-        ($"{Domain}:config/jobs/press/a.json", Shared("a", input, output, byproduct, tool)),
-        ($"{Domain}:config/jobs/press/b.json", Shared("b", "kept", "kept2", "kept6", "kept7")),
+        (
+          $"{Domain}:config/jobs/press/a.json",
+          Shared("a", input, output, byproduct, tool)
+        ),
+        (
+          $"{Domain}:config/jobs/press/b.json",
+          Shared("b", "kept", "kept2", "kept6", "kept7")
+        ),
       ],
       out int accepted,
       registry
@@ -140,7 +147,13 @@ public class ReleaseJobTests : IDisposable {
       "blocks": ["{{Domain}}:press"], "work": "needstool" }
     """;
 
-  private static string Shared(string id, string input, string output, string byproduct, string tool) =>
+  private static string Shared(
+    string id,
+    string input,
+    string output,
+    string byproduct,
+    string tool
+  ) =>
     $$"""
       { "schema": 1, "id": "{{Domain}}:press/{{id}}", "machine": "{{Domain}}:press",
         "inputs": [{ "type": "item", "code": "{{Domain}}:{{input}}" }],
@@ -153,7 +166,12 @@ public class ReleaseJobTests : IDisposable {
     public string Id => "needstool";
     public IReadOnlyList<string> Reads { get; } = ["needs.tool"];
 
-    public bool Check(Job job, JobMachine machine, out string? field, out string? error) {
+    public bool Check(
+      Job job,
+      JobMachine machine,
+      out string? field,
+      out string? error
+    ) {
       (field, error) = (null, null);
       return true;
     }

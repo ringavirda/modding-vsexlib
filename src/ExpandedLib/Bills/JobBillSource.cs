@@ -39,13 +39,16 @@ internal sealed class JobBillSource(
       || made.Collectible.Code.Domain == "game"
     )
       return null;
-    CraftSequence? sequence = (sequences ?? CraftSequenceRegistry.Shared).Sequence(
-      job.Job.Machine,
-      job.Job.Id
-    );
+    CraftSequence? sequence = (
+      sequences ?? CraftSequenceRegistry.Shared
+    ).Sequence(job.Job.Machine, job.Job.Id);
     BillDepartment department =
       (jobs ?? JobRegistry.Shared).Machine(job.Job.Machine) is { } machine
-      && System.Enum.TryParse(machine.Department, true, out BillDepartment named)
+      && System.Enum.TryParse(
+        machine.Department,
+        true,
+        out BillDepartment named
+      )
         ? named
         : BillDepartment.Bench;
     List<BillInput> inputs = GridBillSource.Inputs(job.Inputs);

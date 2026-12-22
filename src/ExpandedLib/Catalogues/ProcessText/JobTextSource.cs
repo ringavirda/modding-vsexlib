@@ -33,17 +33,28 @@ public sealed class JobTextSource(JobRegistry? jobs = null) : IProcessTextSource
   /// expands a grid recipe that names its variants. A wildcard with no variants named stands for none.</summary>
   public static IEnumerable<string> Pieces(JobStack piece) =>
     !piece.Code.Contains('*') ? [piece.Code]
-    : piece.AllowedVariants is { Length: > 0 } variants ? variants.Select(v => piece.Code.Replace("*", v))
+    : piece.AllowedVariants is { Length: > 0 } variants
+      ? variants.Select(v => piece.Code.Replace("*", v))
     : [];
 
   /// <summary>The edge of one job from <paramref name="piece"/>, a code its worked piece stands for, to its first
   /// output at <paramref name="machine"/>, in the machine's words; later inputs show as extras.</summary>
-  public static ProcessEdge Edge(Job job, JobMachine machine, string piece, int steps) {
+  public static ProcessEdge Edge(
+    Job job,
+    JobMachine machine,
+    string piece,
+    int steps
+  ) {
     var details = new List<ProcessDetail>();
     if (steps > 0)
-      details.Add(new ProcessDetail(ExlibLang.ProcesstextSteps, steps.ToString()));
+      details.Add(
+        new ProcessDetail(ExlibLang.ProcesstextSteps, steps.ToString())
+      );
     details.AddRange(
-      RecipeInputs.Extras([(piece, job.Piece.Quantity), .. job.Inputs.Skip(1).Select(i => (i.Code, i.Quantity))])
+      RecipeInputs.Extras([
+        (piece, job.Piece.Quantity),
+        .. job.Inputs.Skip(1).Select(i => (i.Code, i.Quantity)),
+      ])
     );
     return new ProcessEdge(
       piece,

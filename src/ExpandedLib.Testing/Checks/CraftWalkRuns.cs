@@ -63,7 +63,17 @@ internal static class CraftWalkRuns
         continue;
       if (edges[i].Kind == "job")
       {
-        executed[i] = RunJob(scene, edges[i], stations, all, cache, reached, round[i], found, crafted);
+        executed[i] = RunJob(
+          scene,
+          edges[i],
+          stations,
+          all,
+          cache,
+          reached,
+          round[i],
+          found,
+          crafted
+        );
         continue;
       }
       if (edges[i].Grid is not { } recipe)
@@ -175,21 +185,32 @@ internal static class CraftWalkRuns
           o.Grid == null
           && o.Recipe == edge.Name
           && o.Product.Collectible.Code.ToString() == edge.Output
-        )
-        is { } order
+        ) is
+        { } order
       )
         try
         {
-          scene.CraftOnce(edge.Name, station.Entity, order, Bill(order, all, cache, reached, round));
-          crafted.Add(new CraftWalk.CraftedEdge(edge.Output, edge.Name, station.Name));
+          scene.CraftOnce(
+            edge.Name,
+            station.Entity,
+            order,
+            Bill(order, all, cache, reached, round)
+          );
+          crafted.Add(
+            new CraftWalk.CraftedEdge(edge.Output, edge.Name, station.Name)
+          );
           return true;
         }
         catch (InvalidOperationException e)
         {
-          found.Add((edge.Output, $"{edge.Output} | station refuses: {e.Message}"));
+          found.Add(
+            (edge.Output, $"{edge.Output} | station refuses: {e.Message}")
+          );
           return false;
         }
-    found.Add((edge.Output, $"{edge.Output} | no placed station holds {edge.Name}"));
+    found.Add(
+      (edge.Output, $"{edge.Output} | no placed station holds {edge.Name}")
+    );
     return false;
   }
 

@@ -14,7 +14,11 @@ internal static class FileDependency {
   /// <param name="hasMod">Whether a mod id is loaded; null counts every mod as loaded.</param>
   /// <param name="error">Why the key is malformed; null otherwise.</param>
   /// <returns>False when a dependency is not met or the key is malformed.</returns>
-  internal static bool Met(JToken root, System.Func<string, bool>? hasMod, out string? error) {
+  internal static bool Met(
+    JToken root,
+    System.Func<string, bool>? hasMod,
+    out string? error
+  ) {
     error = null;
     if (root is not JObject file || file[Key] is not { } node)
       return true;
@@ -30,10 +34,13 @@ internal static class FileDependency {
         || entry["modid"] is not JValue { Type: JTokenType.String } id
         || entry["invert"] is not (null or JValue { Type: JTokenType.Boolean })
       ) {
-        error = $"{Key}[{i}]: needs a 'modid' and may hold an 'invert' of true or false";
+        error =
+          $"{Key}[{i}]: needs a 'modid' and may hold an 'invert' of true or false";
         return false;
       }
-      met &= (hasMod?.Invoke((string)id!) ?? true) != ((bool?)entry["invert"] ?? false);
+      met &=
+        (hasMod?.Invoke((string)id!) ?? true)
+        != ((bool?)entry["invert"] ?? false);
     }
     return met;
   }

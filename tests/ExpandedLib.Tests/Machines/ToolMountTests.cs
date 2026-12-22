@@ -51,7 +51,10 @@ public class ToolMountTests {
     Assert.False(Mount.IsFitted(inventory));
     Assert.Null(Mount.Fitted(inventory));
     Assert.Empty(Mount.Drawn(inventory, _ => new[] { "Die/*" }));
-    Assert.Equal(["Die"], Mount.HiddenUnlessFitted(inventory, ["Die"]).ToArray());
+    Assert.Equal(
+      ["Die"],
+      Mount.HiddenUnlessFitted(inventory, ["Die"]).ToArray()
+    );
     Assert.True(Mount.Holds(inventory));
     Assert.True(Mount.HoldsMisfit(inventory));
   }

@@ -115,9 +115,7 @@ public sealed class ProcessTextSourcesTests
       Recipe("t:saddle (vice)", "t:saddle", 1, inputs: [("t:casting", 1)])
     );
     ProcessText text = Built(
-      new CraftSequenceTextSource(
-        Sequences("workbench", "t:saddle (vice)", 4)
-      ),
+      new CraftSequenceTextSource(Sequences("workbench", "t:saddle (vice)", 4)),
       world
     );
 

@@ -10,7 +10,8 @@ internal static class NameHints {
   /// <paramref name="given"/> has none.</summary>
   /// <returns><c>; did you mean 'x'?</c>, or an empty string when none is within a third of its letters.</returns>
   internal static string DidYouMean(string given, IEnumerable<string> known) {
-    string Seen(string name) => given.Contains(':') ? name : name[(name.IndexOf(':') + 1)..];
+    string Seen(string name) =>
+      given.Contains(':') ? name : name[(name.IndexOf(':') + 1)..];
     string? nearest = known
       .Select(k => (Name: k, Off: Distance(given, Seen(k))))
       .Where(k => k.Off * 3 <= Seen(k.Name).Length)
@@ -28,7 +29,13 @@ internal static class NameHints {
       int corner = row[0];
       row[0] = i;
       for (int j = 1; j <= b.Length; j++) {
-        int swap = corner + (char.ToLowerInvariant(a[i - 1]) == char.ToLowerInvariant(b[j - 1]) ? 0 : 1);
+        int swap =
+          corner
+          + (
+            char.ToLowerInvariant(a[i - 1]) == char.ToLowerInvariant(b[j - 1])
+              ? 0
+              : 1
+          );
         corner = row[j];
         row[j] = Math.Min(swap, Math.Min(row[j], row[j - 1]) + 1);
       }

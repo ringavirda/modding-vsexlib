@@ -51,7 +51,12 @@ public sealed class CraftStepsWork(CraftSequenceRegistry? sequences = null)
   /// input; 1 when absent.</summary>
   public const string PiecesKey = "pieces";
 
-  private static readonly HashSet<string> WorkKeys = ["steps", "chips", "teeth"];
+  private static readonly HashSet<string> WorkKeys =
+  [
+    "steps",
+    "chips",
+    "teeth",
+  ];
   private static readonly HashSet<string> StepKeys =
   [
     "tool",
@@ -73,45 +78,82 @@ public sealed class CraftStepsWork(CraftSequenceRegistry? sequences = null)
 
   /// <inheritdoc />
   public IReadOnlyList<string> Reads { get; } =
-    ["show.seat", "show.pose", "show.turned", "show.boxes", "show.help"];
+  ["show.seat", "show.pose", "show.turned", "show.boxes", "show.help"];
 
   /// <inheritdoc />
-  public bool Check(Job job, JobMachine machine, out string? field, out string? error) {
+  public bool Check(
+    Job job,
+    JobMachine machine,
+    out string? field,
+    out string? error
+  ) {
     (field, error) = Fault(job, machine);
     return error == null;
   }
 
-  private static (string? Field, string? Error) Fault(Job job, JobMachine machine) {
+  private static (string? Field, string? Error) Fault(
+    Job job,
+    JobMachine machine
+  ) {
     int most = machine.Data?[PiecesKey].AsInt(1) ?? 1;
     if (job.Inputs is not [{ IsMetal: false } piece] || piece.Quantity > most)
-      return ("inputs", $"hand steps work one item or block, a quantity of {(most > 1 ? "1 to " : "")}{most}");
+      return (
+        "inputs",
+        $"hand steps work one item or block, a quantity of {(most > 1 ? "1 to " : "")}{most}"
+      );
     if (machine.Seats.Count == 0 && job.Show.Drawn is { } drawn)
-      return ($"show.{drawn}", $"{machine.Key} has no seats, so it does not read it");
+      return (
+        $"show.{drawn}",
+        $"{machine.Key} has no seats, so it does not read it"
+      );
     if (job.Outputs is not [{ IsMetal: false }])
       return ("outputs", "hand steps make one item or block");
     if (Array.FindIndex(job.Byproducts, b => b.IsMetal) is >= 0 and var shed)
       return ($"byproducts[{shed}].type", "hand steps shed no molten metal");
     if (job.Work?.Token is not JObject work)
       return ("work", "is missing; it holds the steps");
-    if (work.Properties().FirstOrDefault(p => !WorkKeys.Contains(p.Name)) is { } unknown)
-      return ($"work.{unknown.Name}", $"is not a key of 'work' ({string.Join(", ", WorkKeys)})");
+    if (
+      work.Properties().FirstOrDefault(p => !WorkKeys.Contains(p.Name)) is { } unknown
+    )
+      return (
+        $"work.{unknown.Name}",
+        $"is not a key of 'work' ({string.Join(", ", WorkKeys)})"
+      );
     if (work["steps"] is not JArray { Count: > 0 } steps)
       return ("work.steps", "is not a list of at least one step");
     for (int i = 0; i < steps.Count; i++) {
       if (steps[i] is not JObject step)
         return ($"work.steps[{i}]", "is not an object");
-      if (step.Properties().FirstOrDefault(p => !StepKeys.Contains(p.Name)) is { } odd)
-        return ($"work.steps[{i}].{odd.Name}", $"is not a key of a step ({string.Join(", ", StepKeys)})");
+      if (
+        step.Properties().FirstOrDefault(p => !StepKeys.Contains(p.Name)) is { } odd
+      )
+        return (
+          $"work.steps[{i}].{odd.Name}",
+          $"is not a key of a step ({string.Join(", ", StepKeys)})"
+        );
       var alone = (JObject)work.DeepClone();
       alone["steps"] = new JArray(step);
-      if (!Sequence(job with { Work = new JsonObject(alone) }, job.Id, out _, out string? error))
+      if (
+        !Sequence(
+          job with {
+            Work = new JsonObject(alone),
+          },
+          job.Id,
+          out _,
+          out string? error
+        )
+      )
         return ($"work.steps[{i}]", Bare(job, error));
     }
-    return Sequence(job, job.Id, out _, out string? whole) ? (null, null) : ("work", Bare(job, whole));
+    return Sequence(job, job.Id, out _, out string? whole)
+      ? (null, null)
+      : ("work", Bare(job, whole));
   }
 
   private static string? Bare(Job job, string? error) =>
-    error?.StartsWith(job.Machine + ": ") == true ? error[(job.Machine.Length + 2)..] : error;
+    error?.StartsWith(job.Machine + ": ") == true
+      ? error[(job.Machine.Length + 2)..]
+      : error;
 
   /// <inheritdoc />
   public int Steps(Job job) => job.Work?["steps"].AsArray()?.Length ?? 0;
@@ -120,11 +162,15 @@ public sealed class CraftStepsWork(CraftSequenceRegistry? sequences = null)
   public void Accept(JobMachine machine, IReadOnlyList<Job> jobs) {
     var filed = new List<CraftSequence>();
     foreach (Job job in jobs)
-    foreach (string key in (string[])[job.Id, .. job.Aliases])
-      if (Sequence(job, key, out CraftSequence? sequence, out _))
-        filed.Add(sequence!);
+      foreach (string key in (string[])[job.Id, .. job.Aliases])
+        if (Sequence(job, key, out CraftSequence? sequence, out _))
+          filed.Add(sequence!);
     (sequences ?? CraftSequenceRegistry.Shared).Contribute(
-      new CraftSequenceSet(CraftSequenceSet.CurrentSchema, machine.Key, [.. filed])
+      new CraftSequenceSet(
+        CraftSequenceSet.CurrentSchema,
+        machine.Key,
+        [.. filed]
+      )
     );
   }
 

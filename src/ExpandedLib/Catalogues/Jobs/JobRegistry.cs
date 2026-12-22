@@ -35,7 +35,10 @@ public sealed class JobRegistry {
     StringComparer.OrdinalIgnoreCase
   );
   private readonly object _resolveLock = new();
-  private readonly ConditionalWeakTable<IWorldAccessor, Dictionary<Job, ResolvedJob>> _resolved = new();
+  private readonly ConditionalWeakTable<
+    IWorldAccessor,
+    Dictionary<Job, ResolvedJob>
+  > _resolved = new();
 
   /// <summary>A registry with the library's own work schemas.</summary>
   public JobRegistry() => DefineSchema(new CraftStepsWork());
@@ -48,7 +51,8 @@ public sealed class JobRegistry {
 
   /// <summary>Adds a work schema; a second one under an id already held replaces it, so a test can file into its own
   /// sequence registry.</summary>
-  public void DefineSchema(IJobWorkSchema schema) => _schemas[schema.Id] = schema;
+  public void DefineSchema(IJobWorkSchema schema) =>
+    _schemas[schema.Id] = schema;
 
   /// <summary>The schema under <paramref name="id"/>; null for none.</summary>
   public IJobWorkSchema? Schema(string? id) =>
@@ -70,7 +74,11 @@ public sealed class JobRegistry {
 
   /// <summary>The jobs of one machine, in load order; empty for an unknown machine.</summary>
   public IReadOnlyList<Job> JobsOf(string? machine) =>
-    [.. _jobs.Where(j => string.Equals(j.Machine, machine, StringComparison.OrdinalIgnoreCase))];
+    [
+      .. _jobs.Where(j =>
+        string.Equals(j.Machine, machine, StringComparison.OrdinalIgnoreCase)
+      ),
+    ];
 
   /// <summary>The job whose id or alias is <paramref name="key"/>; null for none.</summary>
   public Job? Find(string? key) =>
@@ -78,7 +86,11 @@ public sealed class JobRegistry {
 
   /// <summary>The jobs that a block works, across every machine it is.</summary>
   public IReadOnlyList<Job> WorkedBy(CollectibleObject? block) =>
-    [.. _machines.Values.Where(m => m.IsWorkedBy(block)).SelectMany(m => JobsOf(m.Key))];
+    [
+      .. _machines
+        .Values.Where(m => m.IsWorkedBy(block))
+        .SelectMany(m => JobsOf(m.Key)),
+    ];
 
   /// <summary>Declares a machine. Returns the conflict message when its key is already held, else null.</summary>
   public string? DefineMachine(JobMachine machine) {
@@ -108,8 +120,16 @@ public sealed class JobRegistry {
         _byKey[alias] = job;
       accepted.Add(job);
     }
-    foreach (IGrouping<string, Job> group in accepted.GroupBy(j => j.Machine, StringComparer.OrdinalIgnoreCase))
-      if (Machine(group.Key) is { } machine && Schema(machine.Work) is { } schema)
+    foreach (
+      IGrouping<string, Job> group in accepted.GroupBy(
+        j => j.Machine,
+        StringComparer.OrdinalIgnoreCase
+      )
+    )
+      if (
+        Machine(group.Key) is { } machine
+        && Schema(machine.Work) is { } schema
+      )
         schema.Accept(machine, [.. group]);
     lock (_resolveLock)
       _resolved.Clear();
@@ -118,32 +138,61 @@ public sealed class JobRegistry {
 
   private JobProblem? Problem(Job job) {
     if (Machine(job.Machine) is not { } machine) {
-      string known = NameHints.DidYouMean(job.Machine, _machines.Values.Select(m => m.Key));
-      return new(job, "machine", job.Machine.Contains(':')
-        ? $"no config/jobmachines file declares '{job.Machine}'{known}"
-        : $"'{job.Machine}' names no domain{known}");
+      string known = NameHints.DidYouMean(
+        job.Machine,
+        _machines.Values.Select(m => m.Key)
+      );
+      return new(
+        job,
+        "machine",
+        job.Machine.Contains(':')
+          ? $"no config/jobmachines file declares '{job.Machine}'{known}"
+          : $"'{job.Machine}' names no domain{known}"
+      );
     }
     JobShow show = job.Show;
     if (show.Seat != null && !machine.Seats.ContainsKey(show.Seat))
-      return new(job, "show.seat", $"'{show.Seat}' is not one {machine.Key} offers ({string.Join(", ", machine.Seats.Keys)})");
+      return new(
+        job,
+        "show.seat",
+        $"'{show.Seat}' is not one {machine.Key} offers ({string.Join(", ", machine.Seats.Keys)})"
+      );
     if (Schema(machine.Work) is not { } schema)
-      return new(job, "machine", $"{machine.Key} names work schema '{machine.Work}', which is not defined ({string.Join(", ", _schemas.Keys)})");
+      return new(
+        job,
+        "machine",
+        $"{machine.Key} names work schema '{machine.Work}', which is not defined ({string.Join(", ", _schemas.Keys)})"
+      );
     if (Held(job).FirstOrDefault(f => !schema.Reads.Contains(f)) is { } unread)
-      return new(job, unread, $"{machine.Key} does not read it; it reads {string.Join(", ", schema.Reads)}");
+      return new(
+        job,
+        unread,
+        $"{machine.Key} does not read it; it reads {string.Join(", ", schema.Reads)}"
+      );
     if (!schema.Check(job, machine, out string? field, out string? error))
       return new(job, field ?? "work", error ?? "refused");
-    if (((string[])[job.Id, .. job.Aliases]).FirstOrDefault(_byKey.ContainsKey) is { } taken)
-      return new(job, taken == job.Id ? "id" : "aliases", $"'{taken}' already names job {_byKey[taken].Id}; the first declaration stands");
+    if (
+      ((string[])[job.Id, .. job.Aliases]).FirstOrDefault(_byKey.ContainsKey) is { } taken
+    )
+      return new(
+        job,
+        taken == job.Id ? "id" : "aliases",
+        $"'{taken}' already names job {_byKey[taken].Id}; the first declaration stands"
+      );
     return null;
   }
 
   // The optional envelope fields the job sets, by the names IJobWorkSchema.Reads uses.
   private static IEnumerable<string> Held(Job job) {
-    (string Field, bool Set)[] fields = [
+    (string Field, bool Set)[] fields =
+    [
       ("show.seat", job.Show.Seat != null),
       ("show.pose", job.Show.Pose != null),
       ("show.turned", job.Show.Turned),
-      ("show.boxes", job.Show.BlankBoxes != null || job.Show.OutputBoxes != null),
+      (
+        "show.boxes",
+        job.Show.BlankBoxes != null || job.Show.OutputBoxes != null
+      ),
       ("show.help", job.Show.Help != null),
       ("show.carrier", job.Show.Carrier != null),
       ("show.clip", job.Show.Clip != null),
@@ -169,10 +218,19 @@ public sealed class JobRegistry {
   }
 
   /// <summary>The jobs of <paramref name="machine"/> whose worked piece <paramref name="piece"/> can be.</summary>
-  public IReadOnlyList<ResolvedJob> Taking(string machine, ItemStack? piece, IWorldAccessor world) =>
+  public IReadOnlyList<ResolvedJob> Taking(
+    string machine,
+    ItemStack? piece,
+    IWorldAccessor world
+  ) =>
     piece?.Collectible == null
       ? []
-      : [.. JobsOf(machine).Select(j => Resolved(j, world)).Where(r => r.Takes(piece))];
+      :
+      [
+        .. JobsOf(machine)
+          .Select(j => Resolved(j, world))
+          .Where(r => r.Takes(piece)),
+      ];
 
   /// <summary>Empties the registry; the work schemas stay.</summary>
   public void Clear() {
