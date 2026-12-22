@@ -104,10 +104,10 @@ public sealed class JobRegistry {
   /// <summary>
   /// Adds jobs, then hands each machine's accepted jobs to its work schema. A job is refused when its machine is not
   /// declared, its seat is not one the machine offers, it holds a field the machine's schema does not read, its work
-  /// fails that schema, or its id or an alias is already held. A job the shipped release withholds
-  /// (<see cref="ExDefinitions.BuildRecipeAssets"/>) is left out without a problem, and a wildcard input loses its
-  /// withheld <c>allowedVariants</c>.
+  /// fails that schema, or its id or an alias is already held.
   /// </summary>
+  /// <remarks>A job the shipped release withholds (<see cref="ExDefinitions.BuildRecipeAssets"/>) is left out without
+  /// a problem, and a wildcard input loses its withheld <c>allowedVariants</c>.</remarks>
   /// <returns>One problem per refused job.</returns>
   public IReadOnlyList<JobProblem> Contribute(IEnumerable<Job> jobs) {
     var problems = new List<JobProblem>();
