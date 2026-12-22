@@ -305,7 +305,7 @@ public partial class BlockStructureFiller
 
   /// <summary>Resolves the principal position and block; false when orphaned. A cell whose principal's position holds
   /// another filler is an orphan: following it could lead back to this cell.</summary>
-  private bool TryGetPrincipal(
+  internal bool TryGetPrincipal(
     IWorldAccessor world,
     BlockPos pos,
     out BlockPos principalPos,
