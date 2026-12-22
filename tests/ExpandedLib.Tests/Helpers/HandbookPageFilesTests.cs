@@ -14,7 +14,8 @@ namespace ExpandedLib.Tests;
 
 /// <summary><see cref="HandbookPageFiles"/> over the client twin's asset manager, loaded with the
 /// descriptors and page files of a domain that is not exlib's.</summary>
-public class HandbookPageFilesTests {
+public class HandbookPageFilesTests
+{
   private const string Domain = "othermod";
 
   private readonly ICoreClientAPI _capi = new TestWorld().ClientApi;
@@ -28,17 +29,20 @@ public class HandbookPageFilesTests {
     string name,
     string pageCode,
     string domain = Domain
-  ) {
+  )
+  {
     _descriptors[new AssetLocation(domain, $"config/handbook/{name}.json")] =
       new GuiHandbookTextPage { pageCode = pageCode };
-    return new GuiHandbookTextPage {
+    return new GuiHandbookTextPage
+    {
       pageCode = pageCode,
       Title = "title",
       Text = "built",
     };
   }
 
-  private void Holds(string path, string content, string domain = Domain) {
+  private void Holds(string path, string content, string domain = Domain)
+  {
     IAsset asset = Substitute.For<IAsset>();
     asset.ToText().Returns(content);
     _capi
@@ -59,7 +63,8 @@ public class HandbookPageFilesTests {
       .Returns(_descriptors);
 
   [Fact]
-  public void A_page_takes_its_file_in_the_language_as_literal_text() {
+  public void A_page_takes_its_file_in_the_language_as_literal_text()
+  {
     GuiHandbookTextPage page = Descriptor("01-intro", "othermod-intro");
     Holds("handbook/en/01-intro.vtml", "Hello");
     Holds("handbook/ru/01-intro.vtml", "Привет\n  <br>мир\n");
@@ -73,7 +78,8 @@ public class HandbookPageFilesTests {
 
   // A short text with braces reaches the page unchanged: Init would format it as a lang key.
   [Fact]
-  public void A_short_page_is_not_read_as_a_lang_key() {
+  public void A_short_page_is_not_read_as_a_lang_key()
+  {
     GuiHandbookTextPage page = Descriptor("01-intro", "othermod-intro");
     Holds("handbook/en/01-intro.vtml", "{{a}}");
     Lists();
@@ -84,7 +90,8 @@ public class HandbookPageFilesTests {
   }
 
   [Fact]
-  public void A_long_page_is_kept_whole() {
+  public void A_long_page_is_kept_whole()
+  {
     GuiHandbookTextPage page = Descriptor("01-intro", "othermod-intro");
     string text = new StringBuilder().Insert(0, "word ", 80).ToString().Trim();
     Holds("handbook/en/01-intro.vtml", text);
@@ -96,7 +103,8 @@ public class HandbookPageFilesTests {
   }
 
   [Fact]
-  public void A_ukrainian_player_reads_a_foreign_mods_english_only_page() {
+  public void A_ukrainian_player_reads_a_foreign_mods_english_only_page()
+  {
     GuiHandbookTextPage page = Descriptor("01-intro", "othermod-intro");
     Holds("handbook/en/01-intro.vtml", "Hello");
     Lists();
@@ -107,7 +115,8 @@ public class HandbookPageFilesTests {
   }
 
   [Fact]
-  public void A_page_with_no_file_keeps_what_the_game_built() {
+  public void A_page_with_no_file_keeps_what_the_game_built()
+  {
     GuiHandbookTextPage page = Descriptor("01-intro", "othermod-intro");
     GuiHandbookTextPage other = Descriptor("02-other", "othermod-other");
     Holds("handbook/en/02-other.vtml", "Other");
@@ -120,7 +129,8 @@ public class HandbookPageFilesTests {
   }
 
   [Fact]
-  public void A_page_code_two_domains_give_keeps_the_first_and_is_reported() {
+  public void A_page_code_two_domains_give_keeps_the_first_and_is_reported()
+  {
     // Listed in asset location order, as the game lists them; the descriptors are not.
     GuiHandbookTextPage late = Descriptor("01-intro", "intro", "zmod");
     GuiHandbookTextPage early = Descriptor("01-intro", "intro", "amod");
@@ -143,7 +153,8 @@ public class HandbookPageFilesTests {
   }
 
   [Fact]
-  public void A_page_code_one_domain_gives_twice_blanks_neither_page() {
+  public void A_page_code_one_domain_gives_twice_blanks_neither_page()
+  {
     GuiHandbookTextPage one = Descriptor("01-intro", "intro");
     GuiHandbookTextPage two = Descriptor("02-intro", "intro");
     Holds("handbook/en/01-intro.vtml", "One");
@@ -157,7 +168,8 @@ public class HandbookPageFilesTests {
   }
 
   [Fact]
-  public void The_folder_is_one_asset_category() {
+  public void The_folder_is_one_asset_category()
+  {
     AssetCategory category = HandbookPageFiles.Category();
 
     Assert.Equal("handbook", category.Code);
@@ -165,7 +177,8 @@ public class HandbookPageFilesTests {
   }
 
   [Fact]
-  public void The_attached_handbook_fills_its_pages_when_it_builds_them() {
+  public void The_attached_handbook_fills_its_pages_when_it_builds_them()
+  {
     var handbook = new ModSystemSurvivalHandbook();
     _capi.ModLoader.GetModSystem<ModSystemSurvivalHandbook>().Returns(handbook);
     GuiHandbookTextPage page = Descriptor("01-intro", "othermod-intro");
