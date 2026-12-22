@@ -13,21 +13,17 @@ using Vintagestory.API.Util;
 namespace ExpandedLib.Testing;
 
 /// <summary>
-/// Every block code that has ever shipped, read from the release artifacts in <c>dist/Releases/</c>
-/// rather than from the live registry. This is the migration contract: a code in this list must
-/// still reach a live block after migration; a code absent from it never shipped and needs no
-/// migrator.
+/// Every block code that has ever shipped, read from the release artifacts in <c>dist/Releases/</c>.
+/// A code listed here must still reach a live block after migration; an absent one needs no migrator.
 /// <para>
-/// Three mods have shipped: <c>exlib</c>, <c>ppex</c> (now iiex) and <c>smex</c>; no iiex, siex or
-/// hpex build has been released. Rows accumulate and are never pruned - a variant grammar can change
-/// between releases and both spellings are in player worlds. The rows themselves live in each mod's
-/// own test <c>ModuleInit</c>, registered through <see cref="ReleasedHistory"/>; this type is the
-/// old entry point they still read through.
+/// <c>exlib</c>, <c>ppex</c> (now iiex) and <c>smex</c> have shipped. Rows are never pruned: both
+/// spellings of a changed variant grammar are in player worlds. Each mod's test <c>ModuleInit</c>
+/// registers its rows through <see cref="ReleasedHistory"/>.
 /// </para>
 /// <para>
-/// A mod that commits its released history as a file instead writes a <see cref="Snapshot"/> with
-/// <see cref="Derive"/> and checks the tree against it with <see cref="Current"/>,
-/// <see cref="CoveredBy"/> and <see cref="Missing"/>.
+/// A mod that commits its history as a file writes a <see cref="Snapshot"/> with
+/// <see cref="Derive"/> and checks the tree with <see cref="Current"/>, <see cref="CoveredBy"/> and
+/// <see cref="Missing"/>.
 /// </para>
 /// </summary>
 public static class ReleasedCodes {
@@ -142,12 +138,16 @@ public static class ReleasedCodes {
           behaviours.Add(key);
       if (held is not Block block)
         continue;
-      foreach (BlockEntityBehaviorType declared in block.BlockEntityBehaviors ?? [])
+      foreach (
+        BlockEntityBehaviorType declared in block.BlockEntityBehaviors ?? []
+      )
         if (known.Contains(declared.Name))
           behaviours.Add(declared.Name);
       // Filler cells name the behaviours they host in the principal's attributes.
       if (block.Attributes?.Token is JContainer attributes)
-        foreach (JValue value in attributes.DescendantsAndSelf().OfType<JValue>())
+        foreach (
+          JValue value in attributes.DescendantsAndSelf().OfType<JValue>()
+        )
           if (value.Value is string named && known.Contains(named))
             behaviours.Add(named);
       if (
@@ -285,9 +285,7 @@ public static class ReleasedCodes {
       missing.AddRange(
         before
           .Where(c =>
-            !held.Contains(c)
-            && moved?.Contains(c) != true
-            && !Withheld(c)
+            !held.Contains(c) && moved?.Contains(c) != true && !Withheld(c)
           )
           .Select(c => $"{kind} {c}")
       );
@@ -340,9 +338,7 @@ public static class ReleasedCodes {
       .Concat(world.World.Items.Where(i => i?.Code != null));
 
   private static IReadOnlyList<string> Blocks(TestWorld world) =>
-    Sorted(
-      Collectibles(world).OfType<Block>().Select(b => b.Code.ToString())
-    );
+    Sorted(Collectibles(world).OfType<Block>().Select(b => b.Code.ToString()));
 
   private static IReadOnlyList<string> Items(TestWorld world) =>
     Sorted(Collectibles(world).OfType<Item>().Select(i => i.Code.ToString()));

@@ -97,10 +97,7 @@ public class ReleasedCodesTests {
       blocks: ["a:kept", "a:gone"],
       items: ["a:keptitem", "a:goneitem"],
       entities: ["a:keptentity", "a:goneentity"],
-      blockEntities: new() {
-        ["a.Kept"] = ["a:kept"],
-        ["a.Gone"] = ["a:gone"],
-      },
+      blockEntities: new() { ["a.Kept"] = ["a:kept"], ["a.Gone"] = ["a:gone"] },
       behaviours: ["a.KeptBehaviour", "a.GoneBehaviour"],
       treeKeys: new() {
         ["a.Kept"] = ["held:int", "lost:float"],
@@ -169,10 +166,7 @@ public class ReleasedCodesTests {
         ["a.Half"] = ["a:stateful", "a:moved"],
         ["a.Keys"] = ["a:stateful", "a:moved"],
       },
-      treeKeys: new() {
-        ["a.All"] = ["lost:int"],
-        ["a.Keys"] = ["lost:int"],
-      }
+      treeKeys: new() { ["a.All"] = ["lost:int"], ["a.Keys"] = ["lost:int"] }
     );
     var current = Held(blockEntities: new() { ["a.Keys"] = [] });
 
