@@ -7,8 +7,7 @@ namespace ExpandedLib.Testing.Live;
 
 /// <summary>What a saved world holds, by code: blocks, block entities and stacks, with every code the
 /// loaded mods do not know.</summary>
-internal sealed class WorldTally
-{
+internal sealed class WorldTally {
   /// <summary>Chunk columns counted.</summary>
   public int Columns { get; set; }
 
@@ -32,8 +31,7 @@ internal sealed class WorldTally
 
   /// <summary>Counts <paramref name="count"/> blocks of one kind. Air counts for nothing; a missing
   /// block's placeholder is counted and listed as unknown.</summary>
-  public void AddBlock(Block block, long count)
-  {
+  public void AddBlock(Block block, long count) {
     if (block.Id == 0 || count == 0)
       return;
     string code = block.Code?.ToString() ?? "#" + block.Id;
@@ -47,16 +45,13 @@ internal sealed class WorldTally
 
   /// <summary>Counts every stack in a tree, those in nested trees and in a stack's own attributes
   /// included. Resolves each stack against <paramref name="world"/>.</summary>
-  public void AddStacks(ITreeAttribute tree, IWorldAccessor world)
-  {
+  public void AddStacks(ITreeAttribute tree, IWorldAccessor world) {
     foreach (KeyValuePair<string, IAttribute> pair in tree)
       AddStacks(pair.Value, world);
   }
 
-  private void AddStacks(IAttribute attribute, IWorldAccessor world)
-  {
-    switch (attribute)
-    {
+  private void AddStacks(IAttribute attribute, IWorldAccessor world) {
+    switch (attribute) {
       case ItemstackAttribute { value: { } stack }:
         AddStack(stack, world);
         break;
@@ -71,11 +66,9 @@ internal sealed class WorldTally
     }
   }
 
-  private void AddStack(ItemStack stack, IWorldAccessor world)
-  {
+  private void AddStack(ItemStack stack, IWorldAccessor world) {
     string kind = stack.Class == EnumItemClass.Block ? "block" : "item";
-    if (!stack.ResolveBlockOrItem(world) || stack.Collectible.Code == null)
-    {
+    if (!stack.ResolveBlockOrItem(world) || stack.Collectible.Code == null) {
       Unknown.Add($"{kind} #{stack.Id}");
       Add(Stacks, $"{kind} #{stack.Id}", stack.StackSize);
       return;
@@ -96,8 +89,7 @@ internal sealed class WorldTally
 
   public string ToJson() =>
     JsonConvert.SerializeObject(
-      new
-      {
+      new {
         columns = Columns,
         skipped = Skipped,
         blocks = Blocks,

@@ -18,8 +18,7 @@ namespace ExpandedLib.Testing.Live;
 /// position (asking again when a load has not answered in 30 s), asks the game's own pick for its
 /// reading there, logs <c>[probe] reading n/m</c> after each position and writes
 /// <c>&lt;dataPath&gt;/probe/readings-&lt;seed&gt;-&lt;time&gt;.json</c>.</summary>
-internal sealed class ProbeReadings
-{
+internal sealed class ProbeReadings {
   private const int ChunkSize = 32;
   private const int SurfaceChunkY = 4;
   private const double RetrySeconds = 30;
@@ -47,13 +46,11 @@ internal sealed class ProbeReadings
   public static IReadOnlyList<(int X, int Z)>? ParsePositions(
     string text,
     out string error
-  )
-  {
+  ) {
     string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     error = "";
     var numbers = new List<int>();
-    foreach (string word in words)
-    {
+    foreach (string word in words) {
       if (
         !int.TryParse(
           word,
@@ -61,15 +58,13 @@ internal sealed class ProbeReadings
           CultureInfo.InvariantCulture,
           out int n
         )
-      )
-      {
+      ) {
         error = $"'{word}' is not a whole number.";
         return null;
       }
       numbers.Add(n);
     }
-    if (numbers.Count == 0 || numbers.Count % 2 != 0)
-    {
+    if (numbers.Count == 0 || numbers.Count % 2 != 0) {
       error = "Usage: reading <x> <z> [<x> <z>...]";
       return null;
     }
@@ -84,8 +79,7 @@ internal sealed class ProbeReadings
   public ProbeReadings(
     ICoreServerAPI api,
     IReadOnlyList<(int X, int Z)> positions
-  )
-  {
+  ) {
     _api = api;
     _positions = positions;
     _pick =
@@ -97,16 +91,14 @@ internal sealed class ProbeReadings
     LoadNext();
   }
 
-  private void LoadNext()
-  {
+  private void LoadNext() {
     (int x, int z) = _positions[_next];
     _loaded = 0;
     _wait.Restart();
     if (
       _api.WorldManager.GetChunk(x / ChunkSize, SurfaceChunkY, z / ChunkSize)
       != null
-    )
-    {
+    ) {
       System.Threading.Volatile.Write(ref _loaded, 1);
       return;
     }
@@ -115,22 +107,18 @@ internal sealed class ProbeReadings
       z / ChunkSize,
       x / ChunkSize,
       z / ChunkSize,
-      new ChunkLoadOptions
-      {
+      new ChunkLoadOptions {
         KeepLoaded = true,
         OnLoaded = () => System.Threading.Volatile.Write(ref _loaded, 1),
       }
     );
   }
 
-  private void Tick(float dt)
-  {
+  private void Tick(float dt) {
     if (!Active)
       return;
-    if (System.Threading.Volatile.Read(ref _loaded) == 0)
-    {
-      if (_wait.Elapsed.TotalSeconds > RetrySeconds)
-      {
+    if (System.Threading.Volatile.Read(ref _loaded) == 0) {
+      if (_wait.Elapsed.TotalSeconds > RetrySeconds) {
         _api.Logger.Notification(
           "[probe] retry {0}: load asked again",
           _next + 1
@@ -144,8 +132,7 @@ internal sealed class ProbeReadings
     var reading = (PropickReading?)
       GenProbeResults.Invoke(_pick, [_api.World, new BlockPos(x, 0, z)]);
     _readings.Add(
-      new JObject
-      {
+      new JObject {
         ["x"] = x,
         ["z"] = z,
         ["codes"] = new JObject(
@@ -153,8 +140,7 @@ internal sealed class ProbeReadings
             .OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new JProperty(
               p.Key,
-              new JObject
-              {
+              new JObject {
                 ["totalFactor"] = p.Value.TotalFactor,
                 ["ppt"] = p.Value.PartsPerThousand,
               }
@@ -169,16 +155,14 @@ internal sealed class ProbeReadings
       _next,
       _positions.Count
     );
-    if (_next < _positions.Count)
-    {
+    if (_next < _positions.Count) {
       LoadNext();
       return;
     }
     Finish();
   }
 
-  private void Finish()
-  {
+  private void Finish() {
     Active = false;
     _api.Event.UnregisterGameTickListener(_listener);
     string dir = Path.Combine(GamePaths.DataPath, "probe");
@@ -189,8 +173,7 @@ internal sealed class ProbeReadings
     );
     File.WriteAllText(
       path,
-      new JObject
-      {
+      new JObject {
         ["seed"] = _api.WorldManager.Seed,
         ["readings"] = _readings,
       }.ToString(Formatting.Indented)

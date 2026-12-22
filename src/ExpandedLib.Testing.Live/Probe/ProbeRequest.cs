@@ -11,8 +11,7 @@ internal readonly record struct ProbeTile(
   int MinColumnZ,
   int MaxColumnX,
   int MaxColumnZ
-)
-{
+) {
   public int Columns =>
     (MaxColumnX - MinColumnX + 1) * (MaxColumnZ - MinColumnZ + 1);
 }
@@ -35,8 +34,7 @@ internal sealed record ProbeRequest(
   IReadOnlyList<string> Codes,
   IReadOnlyList<bool> Recorded,
   bool Terrain
-)
-{
+) {
   public const string Usage =
     "run <x|spawn> <z|spawn> <columnsX> <columnsZ> <tileColumns> <code...>; +code records positions, @terrain records heights and provinces";
 
@@ -46,25 +44,21 @@ internal sealed record ProbeRequest(
   /// position, the word <c>@terrain</c> is no code and turns the terrain file on. Returns null with
   /// the reason in <paramref name="error"/> when a count is not a positive whole number, a corner is
   /// not a number or <c>spawn</c>, or no code is given.</summary>
-  public static ProbeRequest? Parse(string text, out string error)
-  {
+  public static ProbeRequest? Parse(string text, out string error) {
     string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     error = "";
-    if (words.Length < 6)
-    {
+    if (words.Length < 6) {
       error = $"Usage: {Usage}";
       return null;
     }
     bool spawn = words[0] == "spawn";
     int x = 0,
       z = 0;
-    if (spawn != (words[1] == "spawn"))
-    {
+    if (spawn != (words[1] == "spawn")) {
       error = "x and z are both spawn or both numbers.";
       return null;
     }
-    if (!spawn && !(Int(words[0], out x) && Int(words[1], out z)))
-    {
+    if (!spawn && !(Int(words[0], out x) && Int(words[1], out z))) {
       error = "x and z must be whole numbers or spawn.";
       return null;
     }
@@ -77,15 +71,13 @@ internal sealed record ProbeRequest(
       || columnsX < 1
       || columnsZ < 1
       || tile < 1
-    )
-    {
+    ) {
       error =
         "columnsX, columnsZ and tileColumns must be positive whole numbers.";
       return null;
     }
     string[] rest = words.Skip(5).Where(w => w != "@terrain").ToArray();
-    if (rest.Length == 0)
-    {
+    if (rest.Length == 0) {
       error = $"Usage: {Usage}";
       return null;
     }
@@ -113,19 +105,18 @@ internal sealed record ProbeRequest(
   /// <summary>The tiles that cover the rectangle from <paramref name="minX"/>, <paramref name="minZ"/>,
   /// row by row from the lowest Z, each at most <see cref="TileColumns"/> columns a side; the last
   /// of a row or column is clipped to the rectangle.</summary>
-  public IReadOnlyList<ProbeTile> Tiles(int minX, int minZ)
-  {
+  public IReadOnlyList<ProbeTile> Tiles(int minX, int minZ) {
     var tiles = new List<ProbeTile>();
     for (int z = 0; z < ColumnsZ; z += TileColumns)
-    for (int x = 0; x < ColumnsX; x += TileColumns)
-      tiles.Add(
-        new ProbeTile(
-          minX + x,
-          minZ + z,
-          minX + Math.Min(x + TileColumns, ColumnsX) - 1,
-          minZ + Math.Min(z + TileColumns, ColumnsZ) - 1
-        )
-      );
+      for (int x = 0; x < ColumnsX; x += TileColumns)
+        tiles.Add(
+          new ProbeTile(
+            minX + x,
+            minZ + z,
+            minX + Math.Min(x + TileColumns, ColumnsX) - 1,
+            minZ + Math.Min(z + TileColumns, ColumnsZ) - 1
+          )
+        );
     return tiles;
   }
 }
