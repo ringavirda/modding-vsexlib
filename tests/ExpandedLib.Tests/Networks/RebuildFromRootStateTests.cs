@@ -49,7 +49,7 @@ public class RebuildFromRootStateTests {
     w.AddNode(Cell(x), type);
   }
 
-  /// <summary>Changes how the cell at <paramref name="x"/> joins without telling the graph, as a stage that fits a part does.</summary>
+  /// <summary>Changes how the cell at <paramref name="x"/> joins without telling the graph, as a stage that fits a part does; the cell keeps its block entity.</summary>
   private static void Turn(
     TestWorld w,
     string type,
@@ -63,7 +63,7 @@ public class RebuildFromRootStateTests {
   private static MpEnergyNetwork EnergyAt(TestWorld w, int x) =>
     (MpEnergyNetwork)w.NetworkAt(Cell(x))!;
 
-  /// <summary>Puts every node of <paramref name="run"/> in one new group at <paramref name="speed"/>, each holding <paramref name="inertia"/> kg*m^2.</summary>
+  /// <summary>Puts every node of <paramref name="run"/> in one new group at <paramref name="speed"/>, each holding <paramref name="inertia"/> kg*m^2 until a tick reads its block entity's.</summary>
   private static void Seed(MpShaftNetwork run, float inertia, float speed) {
     int group = run.Store.AddGroup(speed);
     foreach (var key in run.NodeKeys.OrderBy(k => k.Pos.X))
@@ -89,9 +89,9 @@ public class RebuildFromRootStateTests {
   ) {
     var w = NewWorld("mpshaft");
     foreach (int x in new[] { 0, 1, 2 })
-      Lay(w, "mpshaft", x);
+      Lay(w, "mpshaft", x, be: new StorageNode { Inertia = 10f });
     Seed(ShaftAt(w, 0), 10f, 4f);
-    Lay(w, "mpshaft", 3, "ns");
+    Lay(w, "mpshaft", 3, "ns", new StorageNode { Inertia = rootInertia });
     Seed(ShaftAt(w, 3), rootInertia, rootSpeed);
     Turn(w, "mpshaft", 3, "we");
     return w;
