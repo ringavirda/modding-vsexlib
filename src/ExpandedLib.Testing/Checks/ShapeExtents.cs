@@ -102,21 +102,44 @@ public static class ShapeExtents {
       .. Enumerable.Range(0, 3).Select(i => (double)(max[i] - min[i])),
     ];
 
-    var inverses = drawn
-      .Select(d => (Inverse: Mat4f.Invert(Mat4f.Create(), d.Matrix), d.Size))
-      .ToList();
     const float step = 0.25f;
     int[] cells = [.. extent.Select(e => (int)Math.Round(e / step))];
+    var filled = new bool[(long)cells[0] * cells[1] * cells[2]];
     long covered = 0;
-    for (int i = 0; i < cells[0]; i++)
-      for (int j = 0; j < cells[1]; j++)
-        for (int k = 0; k < cells[2]; k++) {
-          float x = min[0] + (i + 0.5f) * step;
-          float y = min[1] + (j + 0.5f) * step;
-          float z = min[2] + (k + 0.5f) * step;
-          if (inverses.Any(e => Inside(e.Inverse, e.Size, x, y, z)))
+    for (int n = 0; n < drawn.Count; n++) {
+      var (matrix, size) = drawn[n];
+      float[] inverse = Mat4f.Invert(Mat4f.Create(), matrix);
+      (int from, int to)[] near =
+      [
+        .. Enumerable
+          .Range(0, 3)
+          .Select(axis =>
+          {
+            IEnumerable<float> own = corners
+              .Skip(n * 8)
+              .Take(8)
+              .Select(c => c[axis]);
+            return (
+              Math.Max(0, (int)((own.Min() - min[axis]) / step) - 1),
+              Math.Min(cells[axis], (int)((own.Max() - min[axis]) / step) + 2)
+            );
+          }),
+      ];
+      for (int i = near[0].from; i < near[0].to; i++)
+        for (int j = near[1].from; j < near[1].to; j++)
+          for (int k = near[2].from; k < near[2].to; k++) {
+            long at = ((long)i * cells[1] + j) * cells[2] + k;
+            if (filled[at])
+              continue;
+            float x = min[0] + (i + 0.5f) * step;
+            float y = min[1] + (j + 0.5f) * step;
+            float z = min[2] + (k + 0.5f) * step;
+            if (!Inside(inverse, size, x, y, z))
+              continue;
+            filled[at] = true;
             covered++;
-        }
+          }
+    }
     long total = (long)cells[0] * cells[1] * cells[2];
     double[] sorted =
     [

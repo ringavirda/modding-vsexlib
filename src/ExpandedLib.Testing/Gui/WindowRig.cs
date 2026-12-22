@@ -63,6 +63,8 @@ public sealed class WindowRig : IDisposable {
     if (screenHeight <= 0)
       throw new ArgumentOutOfRangeException(nameof(screenHeight));
     CairoNative.Ensure();
+    // The game leaves this on, which takes a stack trace for every surface, context and font face made.
+    CairoDebug.Enabled = false;
     GuiScale = guiScale;
     ScreenWidth = screenWidth;
     ScreenHeight = screenHeight;

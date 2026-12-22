@@ -38,7 +38,7 @@ internal static class CellSplitBlocks {
     return gives;
   }
 
-  private static bool Overhangs(Cuboidf[]? boxes) {
+  internal static bool Overhangs(Cuboidf[]? boxes) {
     foreach (Cuboidf box in boxes ?? [])
       foreach (Vec3i cell in Covered(box))
         if (cell.X != 0 || cell.Y != 0 || cell.Z != 0)

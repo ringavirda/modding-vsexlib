@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using ExpandedLib.Definitions;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Catalogues;
@@ -105,11 +106,15 @@ public sealed class JobRegistry {
   /// declared, its seat is not one the machine offers, it holds a field the machine's schema does not read, its work
   /// fails that schema, or its id or an alias is already held.
   /// </summary>
+  /// <remarks>A job the shipped release withholds (<see cref="ExDefinitions.BuildRecipeAssets"/>) is left out without
+  /// a problem, and a wildcard input loses its withheld <c>allowedVariants</c>.</remarks>
   /// <returns>One problem per refused job.</returns>
   public IReadOnlyList<JobProblem> Contribute(IEnumerable<Job> jobs) {
     var problems = new List<JobProblem>();
     var accepted = new List<Job>();
-    foreach (Job job in jobs) {
+    foreach (Job offered in jobs) {
+      if (Shipped(offered) is not { } job)
+        continue;
       if (Problem(job) is { } problem) {
         problems.Add(problem);
         continue;
@@ -134,6 +139,37 @@ public sealed class JobRegistry {
     lock (_resolveLock)
       _resolved.Clear();
     return problems;
+  }
+
+  // The job as the shipped release has it: null when a stack, its tool or a step's tool names only
+  // withheld codes; the same instance when nothing is narrowed.
+  internal static Job? Shipped(Job job) {
+    if (
+      new[] { job.Needs.Tool }
+        .Concat(CraftStepsWork.Tools(job))
+        .Any(t => t != null && ExDefinitions.Withholds(t, null))
+    )
+      return null;
+    JobStack[] inputs = [.. job.Inputs];
+    bool narrowed = false;
+    for (int i = 0; i < inputs.Length; i++) {
+      if (inputs[i].IsMetal)
+        continue;
+      List<string>? allowed = inputs[i].AllowedVariants?.ToList();
+      if (ExDefinitions.Withholds(inputs[i].Code, allowed))
+        return null;
+      if (allowed?.Count < inputs[i].AllowedVariants?.Length) {
+        inputs[i] = inputs[i] with { AllowedVariants = [.. allowed] };
+        narrowed = true;
+      }
+    }
+    if (
+      job
+        .Outputs.Concat(job.Byproducts)
+        .Any(s => !s.IsMetal && ExDefinitions.Withholds(s.Code, null))
+    )
+      return null;
+    return narrowed ? job with { Inputs = inputs } : job;
   }
 
   private JobProblem? Problem(Job job) {

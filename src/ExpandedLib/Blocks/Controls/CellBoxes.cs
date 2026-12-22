@@ -181,6 +181,16 @@ public sealed record CellBoxes(
     };
   }
 
+  /// <summary>Whether a box of the cell reaches past its faces, a door's leaves open or shut and the boxes of every
+  /// stage counted; <see cref="Reaches"/> is not.</summary>
+  internal bool Overhang =>
+    CellSplitBlocks.Overhangs(Collision)
+    || CellSplitBlocks.Overhangs(Selection)
+    || (Controls ?? []).Any(c => CellSplitBlocks.Overhangs([c.Box]))
+    || (Doors ?? []).Any(d =>
+      CellSplitBlocks.Overhangs(d.Shut) || CellSplitBlocks.Overhangs(d.Open)
+    );
+
   /// <summary>The boxes of <paramref name="reach"/> as a cell of their own: no collision for a null one and no
   /// further reaches.</summary>
   internal static CellBoxes Reached(CellReach reach) =>

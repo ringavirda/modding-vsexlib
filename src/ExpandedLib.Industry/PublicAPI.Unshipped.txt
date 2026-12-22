@@ -1,6 +1,7 @@
 #nullable enable
 *REMOVED*const ExpandedLib.Industry.Pipes.BlockPipe.PlatedTier = "plated" -> string!
 const ExpandedLib.Industry.Casting.CastingStationSet.CurrentSchema = 1 -> int
+const ExpandedLib.Industry.Casting.FillingShape.MetalGroup = "Metal" -> string!
 const ExpandedLib.Industry.Casting.MoldFits.AttributeKey = "moldFit" -> string!
 const ExpandedLib.Industry.Casting.MoldFitSet.CurrentSchema = 1 -> int
 const ExpandedLib.Industry.Casting.MoldSpec.AttributeKey = "mold" -> string!
@@ -113,6 +114,18 @@ ExpandedLib.Industry.Casting.CastingStationSet.Stations.init -> void
 ExpandedLib.Industry.Casting.FeedSide
 ExpandedLib.Industry.Casting.FeedSide.Left = 0 -> ExpandedLib.Industry.Casting.FeedSide
 ExpandedLib.Industry.Casting.FeedSide.Right = 1 -> ExpandedLib.Industry.Casting.FeedSide
+ExpandedLib.Industry.Casting.FillingShape
+ExpandedLib.Industry.Casting.FillingShape.Feeds.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>!
+ExpandedLib.Industry.Casting.FillingShape.Feeds.init -> void
+ExpandedLib.Industry.Casting.FillingShape.File.get -> string!
+ExpandedLib.Industry.Casting.FillingShape.File.init -> void
+ExpandedLib.Industry.Casting.FillingShape.FillingShape(string! File, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf![]!>! Pieces, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>! Feeds, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Textures) -> void
+ExpandedLib.Industry.Casting.FillingShape.Pieces.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf![]!>!
+ExpandedLib.Industry.Casting.FillingShape.Pieces.init -> void
+ExpandedLib.Industry.Casting.FillingShape.Taps.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.Casting.MoldFeed!>!
+ExpandedLib.Industry.Casting.FillingShape.Textures.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+ExpandedLib.Industry.Casting.FillingShape.Textures.init -> void
+ExpandedLib.Industry.Casting.FillingShapes
 ExpandedLib.Industry.Casting.FillOrder
 ExpandedLib.Industry.Casting.FillOrder.Chain = 0 -> ExpandedLib.Industry.Casting.FillOrder
 ExpandedLib.Industry.Casting.FillOrder.Pairs = 1 -> ExpandedLib.Industry.Casting.FillOrder
@@ -1270,6 +1283,9 @@ static ExpandedLib.Industry.Casting.CastingPatterns.IsPattern(Vintagestory.API.C
 static ExpandedLib.Industry.Casting.CastingPatterns.Validate(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.CollectibleObject?>! collectibles, ExpandedLib.Industry.Casting.CastingStationRegistry? stations = null) -> System.Collections.Generic.List<string!>!
 static ExpandedLib.Industry.Casting.CastingStationRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
 static ExpandedLib.Industry.Casting.CastingStationRegistry.Shared.get -> ExpandedLib.Industry.Casting.CastingStationRegistry!
+static ExpandedLib.Industry.Casting.FillingShape.TryRead(string! text, string! file, out ExpandedLib.Industry.Casting.FillingShape? filling, out string? error) -> bool
+static ExpandedLib.Industry.Casting.FillingShapes.For(string! shape, out string? error) -> ExpandedLib.Industry.Casting.FillingShape?
+static ExpandedLib.Industry.Casting.FillingShapes.RightOf(string! shape) -> string!
 static ExpandedLib.Industry.Casting.MoldFitRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
 static ExpandedLib.Industry.Casting.MoldFitRegistry.Shared.get -> ExpandedLib.Industry.Casting.MoldFitRegistry!
 static ExpandedLib.Industry.Casting.MoldFits.FitsPedestal(Vintagestory.API.Common.Block? block) -> bool
@@ -1535,19 +1551,3 @@ virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnInfoKey.get ->
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnOver() -> bool
 virtual ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.Bore.get -> ExpandedLib.Industry.Pipes.FlowBore?
 virtual ExpandedLib.Industry.Pipes.BlockPipe.ThroughputFor(string? medium) -> float
-const ExpandedLib.Industry.Casting.FillingShape.MetalGroup = "Metal" -> string!
-ExpandedLib.Industry.Casting.FillingShape
-ExpandedLib.Industry.Casting.FillingShape.Feeds.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>!
-ExpandedLib.Industry.Casting.FillingShape.Feeds.init -> void
-ExpandedLib.Industry.Casting.FillingShape.File.get -> string!
-ExpandedLib.Industry.Casting.FillingShape.File.init -> void
-ExpandedLib.Industry.Casting.FillingShape.FillingShape(string! File, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf![]!>! Pieces, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>! Feeds, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Textures) -> void
-ExpandedLib.Industry.Casting.FillingShape.Pieces.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf![]!>!
-ExpandedLib.Industry.Casting.FillingShape.Pieces.init -> void
-ExpandedLib.Industry.Casting.FillingShape.Taps.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.Casting.MoldFeed!>!
-ExpandedLib.Industry.Casting.FillingShape.Textures.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-ExpandedLib.Industry.Casting.FillingShape.Textures.init -> void
-ExpandedLib.Industry.Casting.FillingShapes
-static ExpandedLib.Industry.Casting.FillingShape.TryRead(string! text, string! file, out ExpandedLib.Industry.Casting.FillingShape? filling, out string? error) -> bool
-static ExpandedLib.Industry.Casting.FillingShapes.For(string! shape, out string? error) -> ExpandedLib.Industry.Casting.FillingShape?
-static ExpandedLib.Industry.Casting.FillingShapes.RightOf(string! shape) -> string!

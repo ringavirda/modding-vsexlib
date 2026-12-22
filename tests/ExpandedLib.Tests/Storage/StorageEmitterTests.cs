@@ -51,6 +51,17 @@ public class StorageEmitterTests : IDisposable {
     );
   }
 
+  // Fails when a cell two elements share is counted for each (mutant: the filled cells not remembered).
+  [Fact]
+  public void Measure_counts_a_shared_cell_once() {
+    string path = Shape(
+      "cross",
+      Box("bar", [0, 0, 0], [12, 1, 4]),
+      Box("post", [4, 0, 0], [8, 1, 4])
+    );
+    Assert.Equal(1, ShapeExtents.Measure(path).Fill);
+  }
+
   // Fails when a rotated element is counted as its unrotated box (mutant: the inverse transform
   // replaced by the identity).
   [Fact]

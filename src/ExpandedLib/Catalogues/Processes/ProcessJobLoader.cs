@@ -65,10 +65,7 @@ public sealed class ProcessJobLoader
       parsed = parsed! with {
         Jobs =
         [
-          .. parsed.Jobs.Where(job =>
-            !ExDefinitions.NamesOnlyWithheld(job.Input)
-            && !ExDefinitions.NamesOnlyWithheld(job.Output)
-          ),
+          .. parsed.Jobs.Where(job => !ProcessJobRegistry.NamesWithheld(job)),
         ],
       };
     set = parsed!;
