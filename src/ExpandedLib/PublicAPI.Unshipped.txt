@@ -1755,3 +1755,107 @@ override ExpandedLib.ExpandedLibModSystem.AssetsLoaded(Vintagestory.API.Common.I
 ExpandedLib.Migrations.IBlockToItemMigration
 ExpandedLib.Migrations.IBlockToItemMigration.GetRemaps(Vintagestory.API.Server.ICoreServerAPI! api) -> System.Collections.Generic.IEnumerable<(Vintagestory.API.Common.AssetLocation! oldBlock, Vintagestory.API.Common.AssetLocation! newItem, int itemsPerBlock)>!
 ExpandedLib.Migrations.IBlockToItemMigration.Name.get -> string!
+ExpandedLib.Rendering.SurfaceAsset
+ExpandedLib.Rendering.SurfaceAsset.SurfaceAsset(string! File, System.Collections.Generic.IReadOnlyList<ExpandedLib.Rendering.SurfaceRegion!>! Regions, System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Rendering.SurfaceForm!>! Forms) -> void
+ExpandedLib.Rendering.SurfaceAsset.File.get -> string!
+ExpandedLib.Rendering.SurfaceAsset.File.init -> void
+ExpandedLib.Rendering.SurfaceAsset.Regions.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Rendering.SurfaceRegion!>!
+ExpandedLib.Rendering.SurfaceAsset.Regions.init -> void
+ExpandedLib.Rendering.SurfaceAsset.Forms.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Rendering.SurfaceForm!>!
+ExpandedLib.Rendering.SurfaceAsset.Forms.init -> void
+ExpandedLib.Rendering.SurfaceAsset.Region(string! name) -> ExpandedLib.Rendering.SurfaceRegion!
+ExpandedLib.Rendering.SurfaceAsset.Form(string! name) -> ExpandedLib.Rendering.SurfaceForm!
+ExpandedLib.Rendering.SurfaceRegion
+ExpandedLib.Rendering.SurfaceRegion.SurfaceRegion(string! Name, System.Collections.Generic.IReadOnlyList<string!>! Elements, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>! Boxes, ExpandedLib.Rendering.SurfaceFill? Fill, string? Material, string? Temperature, ExpandedLib.Rendering.SurfaceAxis? Axis, ExpandedLib.Rendering.SurfaceTaper? Taper) -> void
+ExpandedLib.Rendering.SurfaceRegion.Name.get -> string!
+ExpandedLib.Rendering.SurfaceRegion.Name.init -> void
+ExpandedLib.Rendering.SurfaceRegion.Elements.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Rendering.SurfaceRegion.Elements.init -> void
+ExpandedLib.Rendering.SurfaceRegion.Boxes.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+ExpandedLib.Rendering.SurfaceRegion.Boxes.init -> void
+ExpandedLib.Rendering.SurfaceRegion.Fill.get -> ExpandedLib.Rendering.SurfaceFill?
+ExpandedLib.Rendering.SurfaceRegion.Fill.init -> void
+ExpandedLib.Rendering.SurfaceRegion.Material.get -> string?
+ExpandedLib.Rendering.SurfaceRegion.Material.init -> void
+ExpandedLib.Rendering.SurfaceRegion.Temperature.get -> string?
+ExpandedLib.Rendering.SurfaceRegion.Temperature.init -> void
+ExpandedLib.Rendering.SurfaceRegion.Axis.get -> ExpandedLib.Rendering.SurfaceAxis?
+ExpandedLib.Rendering.SurfaceRegion.Axis.init -> void
+ExpandedLib.Rendering.SurfaceRegion.Taper.get -> ExpandedLib.Rendering.SurfaceTaper?
+ExpandedLib.Rendering.SurfaceRegion.Taper.init -> void
+ExpandedLib.Rendering.SurfaceFill
+ExpandedLib.Rendering.SurfaceFill.SurfaceFill(string! Value, float From, float Rise, float Travel, System.Collections.Generic.IReadOnlyList<float>! Levels, float Lift, System.Collections.Generic.IReadOnlyList<string!>! Steps) -> void
+ExpandedLib.Rendering.SurfaceFill.Value.get -> string!
+ExpandedLib.Rendering.SurfaceFill.Value.init -> void
+ExpandedLib.Rendering.SurfaceFill.From.get -> float
+ExpandedLib.Rendering.SurfaceFill.From.init -> void
+ExpandedLib.Rendering.SurfaceFill.Rise.get -> float
+ExpandedLib.Rendering.SurfaceFill.Rise.init -> void
+ExpandedLib.Rendering.SurfaceFill.Travel.get -> float
+ExpandedLib.Rendering.SurfaceFill.Travel.init -> void
+ExpandedLib.Rendering.SurfaceFill.Levels.get -> System.Collections.Generic.IReadOnlyList<float>!
+ExpandedLib.Rendering.SurfaceFill.Levels.init -> void
+ExpandedLib.Rendering.SurfaceFill.Lift.get -> float
+ExpandedLib.Rendering.SurfaceFill.Lift.init -> void
+ExpandedLib.Rendering.SurfaceFill.Steps.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Rendering.SurfaceFill.Steps.init -> void
+ExpandedLib.Rendering.SurfaceAxis
+ExpandedLib.Rendering.SurfaceAxis.SurfaceAxis(float X, float Z, float Pivot, float Tilt) -> void
+ExpandedLib.Rendering.SurfaceAxis.X.get -> float
+ExpandedLib.Rendering.SurfaceAxis.X.init -> void
+ExpandedLib.Rendering.SurfaceAxis.Z.get -> float
+ExpandedLib.Rendering.SurfaceAxis.Z.init -> void
+ExpandedLib.Rendering.SurfaceAxis.Pivot.get -> float
+ExpandedLib.Rendering.SurfaceAxis.Pivot.init -> void
+ExpandedLib.Rendering.SurfaceAxis.Tilt.get -> float
+ExpandedLib.Rendering.SurfaceAxis.Tilt.init -> void
+ExpandedLib.Rendering.SurfaceTaper
+ExpandedLib.Rendering.SurfaceTaper.SurfaceTaper(float Radius, float PerVoxel) -> void
+ExpandedLib.Rendering.SurfaceTaper.Radius.get -> float
+ExpandedLib.Rendering.SurfaceTaper.Radius.init -> void
+ExpandedLib.Rendering.SurfaceTaper.PerVoxel.get -> float
+ExpandedLib.Rendering.SurfaceTaper.PerVoxel.init -> void
+ExpandedLib.Rendering.SurfaceForm
+ExpandedLib.Rendering.SurfaceForm.SurfaceForm(System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<double>!>! Numbers, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! Words) -> void
+ExpandedLib.Rendering.SurfaceForm.Numbers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<double>!>!
+ExpandedLib.Rendering.SurfaceForm.Numbers.init -> void
+ExpandedLib.Rendering.SurfaceForm.Words.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+ExpandedLib.Rendering.SurfaceForm.Words.init -> void
+ExpandedLib.Rendering.SurfaceForm.Number(string! name) -> double
+ExpandedLib.Rendering.SurfaceContext
+ExpandedLib.Rendering.SurfaceContext.SurfaceContext(System.Collections.Generic.IReadOnlyCollection<string!>! Values, System.Collections.Generic.IReadOnlyCollection<string!>! Regions, System.Collections.Generic.IReadOnlyCollection<string!>? Elements = null, System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Rendering.SurfaceFormFields!>? Forms = null) -> void
+ExpandedLib.Rendering.SurfaceContext.Values.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+ExpandedLib.Rendering.SurfaceContext.Values.init -> void
+ExpandedLib.Rendering.SurfaceContext.Regions.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+ExpandedLib.Rendering.SurfaceContext.Regions.init -> void
+ExpandedLib.Rendering.SurfaceContext.Elements.get -> System.Collections.Generic.IReadOnlyCollection<string!>?
+ExpandedLib.Rendering.SurfaceContext.Elements.init -> void
+ExpandedLib.Rendering.SurfaceContext.Forms.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Rendering.SurfaceFormFields!>?
+ExpandedLib.Rendering.SurfaceContext.Forms.init -> void
+static ExpandedLib.Rendering.SurfaceContext.ElementsOf(Vintagestory.API.Common.Shape! shape) -> System.Collections.Generic.IReadOnlyCollection<string!>!
+ExpandedLib.Rendering.SurfaceFormFields
+ExpandedLib.Rendering.SurfaceFormFields.SurfaceFormFields(System.Collections.Generic.IReadOnlyCollection<string!>! Numbers, System.Collections.Generic.IReadOnlyCollection<string!>! Words) -> void
+ExpandedLib.Rendering.SurfaceFormFields.Numbers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+ExpandedLib.Rendering.SurfaceFormFields.Numbers.init -> void
+ExpandedLib.Rendering.SurfaceFormFields.Words.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+ExpandedLib.Rendering.SurfaceFormFields.Words.init -> void
+ExpandedLib.Rendering.SurfaceUse
+ExpandedLib.Rendering.SurfaceUse.SurfaceUse(Vintagestory.API.Common.AssetLocation! Shape, ExpandedLib.Rendering.SurfaceContext! Context, Vintagestory.API.Common.AssetLocation? File = null) -> void
+ExpandedLib.Rendering.SurfaceUse.Shape.get -> Vintagestory.API.Common.AssetLocation!
+ExpandedLib.Rendering.SurfaceUse.Shape.init -> void
+ExpandedLib.Rendering.SurfaceUse.Context.get -> ExpandedLib.Rendering.SurfaceContext!
+ExpandedLib.Rendering.SurfaceUse.Context.init -> void
+ExpandedLib.Rendering.SurfaceUse.File.get -> Vintagestory.API.Common.AssetLocation?
+ExpandedLib.Rendering.SurfaceUse.File.init -> void
+ExpandedLib.Rendering.SurfaceException
+ExpandedLib.Rendering.SurfaceException.SurfaceException(string! file, string! field, string! problem) -> void
+ExpandedLib.Rendering.SurfaceException.File.get -> string!
+ExpandedLib.Rendering.SurfaceException.Field.get -> string!
+ExpandedLib.Rendering.SurfaceLoader
+static ExpandedLib.Rendering.SurfaceLoader.Locate(Vintagestory.API.Common.AssetLocation! shape) -> Vintagestory.API.Common.AssetLocation!
+static ExpandedLib.Rendering.SurfaceLoader.Expand(string! path, System.Collections.Generic.IReadOnlyCollection<string!>! elements) -> System.Collections.Generic.IReadOnlyDictionary<int, string!>!
+static ExpandedLib.Rendering.SurfaceLoader.Load(string! text, string! file, ExpandedLib.Rendering.SurfaceContext? context = null) -> ExpandedLib.Rendering.SurfaceAsset!
+ExpandedLib.Rendering.ISurfaceSource
+ExpandedLib.Rendering.ISurfaceSource.SurfaceUses() -> System.Collections.Generic.IEnumerable<ExpandedLib.Rendering.SurfaceUse!>!
+ExpandedLib.Rendering.ShapeSurfaces
+static ExpandedLib.Rendering.ShapeSurfaces.For(Vintagestory.API.Common.AssetLocation! shape, Vintagestory.API.Common.AssetLocation? file = null) -> ExpandedLib.Rendering.SurfaceAsset!

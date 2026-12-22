@@ -78,10 +78,7 @@ internal static class ConstructionHints {
   /// <summary>The collectibles of <paramref name="world"/> whose code, domain included, matches the wildcard
   /// <paramref name="pattern"/>, in the world's order. A pattern nothing matches is scanned again on every call.
   /// The array is shared; callers do not mutate it.</summary>
-  public static CollectibleObject[] Tools(
-    IWorldAccessor world,
-    string pattern
-  ) {
+  public static CollectibleObject[] Tools(IWorldAccessor world, string pattern) {
     var entries = ToolWorlds.GetValue(world, _ => new());
     if (entries.TryGetValue(pattern, out var cached))
       return cached;

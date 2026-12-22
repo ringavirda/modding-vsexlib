@@ -63,6 +63,7 @@ public class BlockLawsTests {
     world.RegisterClass("test-statusrammed", typeof(PrintsWhenRammed));
     world.RegisterClass("test-statuslines6", typeof(PrintsLines6));
     world.RegisterClass("test-statuslines7", typeof(PrintsLines7));
+    world.RegisterClass("test-statusset", typeof(PrintsWhatIsSet));
     world.RegisterClass("test-forgets", typeof(ForgetsItsCount));
     world.RegisterClass("test-keeps", typeof(KeepsItsCount));
     world.RegisterClass("test-swaps", typeof(SwapsOnPlacement));
@@ -1223,6 +1224,103 @@ public class BlockLawsTests {
       ],
       StatusLaw.Read(world, reader).Order(StringComparer.Ordinal)
     );
+  }
+
+  // Fails when a state judged before is judged again, when a changed text is not (a state that stands for one read
+  // then passes), or when the memo leaves out who wrote the text.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Read))]
+  public void A_state_is_judged_again_only_when_its_text_or_writer_changes() {
+    TestWorld world = Stand(
+      Mega("one", "test-mega").EntityClass("test-statusset"),
+      Mega("two", "test-mega").EntityClass("test-statusset")
+    );
+    var at = new BlockPos(72, 64, 64);
+    new BlockLaws.EntityCase(
+      world,
+      world.World.GetBlock(new AssetLocation("test", "one-n")),
+      at,
+      []
+    ).Place(judged: false);
+    var entity = (PrintsWhatIsSet)world.GetBlockEntity(at)!;
+    IPlayer reader = world.Player("reader").Player;
+    var judged = new StatusLaw.Judged();
+    string[] Read() =>
+      [
+        .. StatusLaw
+          .Read(world, reader, null, judged)
+          .Order(StringComparer.Ordinal),
+      ];
+    string[] Of(string block) =>
+      [
+        $"exlib:structurefiller of test:{block} in setup prints a position: 1, 2, 3",
+        $"test:{block} in setup prints a position: 1, 2, 3",
+      ];
+
+    Assert.Empty(Read());
+    entity.Text = "1, 2, 3";
+    Assert.Equal(Of("one-n"), Read());
+    Assert.Empty(Read());
+    entity.Text = "";
+    Assert.Empty(Read());
+    entity.Text = "1, 2, 3";
+    Assert.Equal(Of("one-n"), Read());
+    world.Accessor.ExchangeBlock(
+      world.World.GetBlock(new AssetLocation("test", "two-n")).Id,
+      at
+    );
+    Assert.Equal(Of("two-n"), Read());
+  }
+
+  // Fails when any filler's text is taken for its principal's: the line this one adds is never read.
+  [Fact]
+  [PlantedDefect(typeof(StatusLaw), nameof(StatusLaw.Read))]
+  public void A_filler_that_adds_its_own_line_is_read_itself() {
+    TestWorld world = Stand(
+      Mega("one", "test-mega").EntityClass("test-statusset")
+    );
+    var at = new BlockPos(72, 64, 64);
+    new BlockLaws.EntityCase(
+      world,
+      world.World.GetBlock(new AssetLocation("test", "one-n")),
+      at,
+      []
+    ).Place(judged: false);
+    BlockPos cell = world
+      .BlockEntities.First(e => e.Value is BlockEntityStructureFiller)
+      .Key;
+    world.Place(
+      cell,
+      TestBlocks.Configure(new AddsALine(), "test:addsaline", 7001),
+      world.GetBlockEntity(cell)
+    );
+
+    Assert.Equal(
+      ["test:addsaline of test:one-n in setup prints a position: 4, 5, 6"],
+      StatusLaw.Read(
+        world,
+        world.Player("reader").Player,
+        null,
+        new StatusLaw.Judged()
+      )
+    );
+  }
+
+  private sealed class PrintsWhatIsSet : BlockEntity {
+    public string Text = "";
+
+    public override void GetBlockInfo(
+      IPlayer forPlayer,
+      System.Text.StringBuilder dsc
+    ) => dsc.AppendLine(Text);
+  }
+
+  private sealed class AddsALine : BlockStructureFiller {
+    public override string GetPlacedBlockInfo(
+      IWorldAccessor world,
+      BlockPos pos,
+      IPlayer forPlayer
+    ) => base.GetPlacedBlockInfo(world, pos, forPlayer) + "\n4, 5, 6";
   }
 
   // Fails when an allowed key is known by its text only: the harness language, which echoes keys, then names it.
