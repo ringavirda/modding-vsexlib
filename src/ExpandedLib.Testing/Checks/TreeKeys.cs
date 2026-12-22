@@ -7,12 +7,24 @@ using System.Reflection.Emit;
 using ExpandedLib.Blocks;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
 
 namespace ExpandedLib.Testing;
 
 /// <summary>Golden-file oracle for a block entity's save shape: <see cref="Of"/> reads back the keys
 /// a fresh instance writes, and <see cref="AssertGolden"/> checks that list against a committed golden.</summary>
 public static class TreeKeys {
+  /// <summary>A block entity of <paramref name="type"/> with no saved state, placed in a world of
+  /// its own on a probe block.</summary>
+  [CheckHelper("builds the block entity whose keys are listed")]
+  public static BlockEntity Bare(Type type) {
+    var be = (BlockEntity)Activator.CreateInstance(type)!;
+    be.Pos = new BlockPos(0, 1, 0);
+    be.Block = TestBlocks.Configure(new Block(), "exlib:probe", 1);
+    new TestWorld().Attach(be);
+    return be;
+  }
+
   /// <summary>The keys <paramref name="be"/> writes into <c>ToTreeAttributes</c>, sorted, each
   /// qualified with its attribute type ("temp:float"); a nested tree's keys are listed as
   /// "parent/child".</summary>
