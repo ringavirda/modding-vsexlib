@@ -1,6 +1,7 @@
 #if GAME_GE_1_22
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Catalogues;
 using Vintagestory.API.Common;
 
 namespace ExpandedLib.Bills;
@@ -74,10 +75,11 @@ public static class BillSources
       Worked.Add(blockCode);
   }
 
-  /// <summary>Registers exlib's own readers: the grid, construction and process sources.</summary>
+  /// <summary>Registers exlib's own readers: the grid, job, construction and process sources.</summary>
   internal static void RegisterCore()
   {
     Register("exlib:grid", new GridBillSource());
+    Register("exlib:jobs", new JobBillSource());
     Register("exlib:construction", new ConstructionBillSource());
     Register("exlib:process", new ProcessBillSource());
   }
@@ -94,7 +96,9 @@ public static class BillSources
   internal static string BlockOf(string station)
   {
     lock (Gate)
-      return Stations.GetValueOrDefault(station, station);
+      if (Stations.TryGetValue(station, out string? block))
+        return block;
+    return JobRegistry.Shared.Machine(station)?.Blocks[0] ?? station;
   }
 
   internal static string? NameOf(string code)

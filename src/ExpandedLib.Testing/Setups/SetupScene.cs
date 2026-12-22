@@ -385,6 +385,7 @@ public sealed partial class SetupScene : IDisposable
     {
       World.LoadRecipes();
       CraftSequenceLoader.Load(World.Api);
+      JobLoader.Load(World.Api);
       CraftSequenceGate.Register(World.Api.Event);
     }
     if (World.Mods.GetModSystem<MechanicalPowerMod>() == null)

@@ -190,151 +190,17 @@ public sealed record CraftSequenceSet(
         error = $"{machine}: a sequence names no 'recipe'";
         return false;
       }
-
-      var steps = new List<CraftStep>();
-      foreach (JsonObject stepNode in sequenceNode["steps"].AsArray() ?? []) {
-        bool timed = stepNode["seconds"].Exists;
-        bool counted = stepNode["hits"].Exists;
-        if (timed && counted) {
-          error =
-            $"{machine}: a step of '{recipe}' names both 'seconds' and 'hits'";
-          return false;
-        }
-        int hits = counted ? stepNode["hits"].AsInt(0) : 0;
-        if (counted && hits < 1) {
-          error =
-            $"{machine}: a step of '{recipe}' takes {hits} hits, which is not a count";
-          return false;
-        }
-        float seconds = counted
-          ? 0f
-          : stepNode["seconds"].AsFloat(CraftStep.DefaultSeconds);
-        if (!counted && seconds <= 0f) {
-          error =
-            $"{machine}: a step of '{recipe}' holds for {seconds} seconds, which is not a time";
-          return false;
-        }
-        string? at = Blank(stepNode["at"].AsString(""));
-        if (at != null && at != CraftStep.Vice) {
-          error =
-            $"{machine}: a step of '{recipe}' works at '{at}', not '{CraftStep.Vice}'";
-          return false;
-        }
-        string[] uses = [];
-        if (stepNode["uses"].Exists) {
-          if (!stepNode["uses"].IsArray()) {
-            error =
-              $"{machine}: a step of '{recipe}' names a 'uses' that is not a list";
-            return false;
-          }
-          if (
-            stepNode["uses"]
-              .AsArray()
-              .Any(u => u.Token?.Type != JTokenType.String)
-          ) {
-            error =
-              $"{machine}: a step of '{recipe}' names a 'uses' entry that is not a string";
-            return false;
-          }
-          uses = [.. stepNode["uses"].AsArray().Select(u => u.AsString(""))];
-          if (uses.Any(string.IsNullOrWhiteSpace)) {
-            error =
-              $"{machine}: a step of '{recipe}' names a blank 'uses' entry";
-            return false;
-          }
-        }
-        string? draws = Blank(stepNode["draws"].AsString(""));
-        if (stepNode["draws"].Exists && draws == null) {
-          error = $"{machine}: a step of '{recipe}' names a blank 'draws'";
-          return false;
-        }
-        if (
-          stepNode["cuts"].Exists
-          && stepNode["cuts"].Token?.Type != JTokenType.Boolean
-        ) {
-          error =
-            $"{machine}: a step of '{recipe}' names a 'cuts' that is not true or false";
-          return false;
-        }
-        string? shape = Blank(stepNode["shape"].AsString(""));
-        if (stepNode["shape"].Exists && shape == null) {
-          error = $"{machine}: a step of '{recipe}' names a blank 'shape'";
-          return false;
-        }
-        steps.Add(
-          new CraftStep(
-            Blank(stepNode["tool"].AsString("")),
-            Blank(stepNode["offhand"].AsString("")),
-            seconds,
-            Blank(stepNode["animation"].AsString("")),
-            Blank(stepNode["help"].AsString("")),
-            at,
-            Blank(stepNode["sound"].AsString("")),
-            hits,
-            uses,
-            draws,
-            stepNode["cuts"].AsBool(false),
-            shape
-          )
-        );
-      }
-      if (steps.Count == 0) {
-        error = $"{machine}: the sequence of '{recipe}' has no steps";
-        return false;
-      }
-
-      var byproducts = new List<CraftByproduct>();
-      foreach (JsonObject byNode in sequenceNode["byproducts"].AsArray() ?? []) {
-        string code = byNode["code"].AsString("");
-        if (string.IsNullOrWhiteSpace(code)) {
-          error = $"{machine}: a byproduct of '{recipe}' names no 'code'";
-          return false;
-        }
-        int quantity = byNode["quantity"].AsInt(1);
-        if (quantity < 1) {
-          error =
-            $"{machine}: the byproduct '{code}' of '{recipe}' has a 'quantity' of {quantity}";
-          return false;
-        }
-        byproducts.Add(
-          new CraftByproduct(byNode["type"].AsString("item"), code, quantity)
-        );
-      }
-
-      string? chips = Blank(sequenceNode["chips"].AsString(""));
-      if (sequenceNode["chips"].Exists && chips == null) {
-        error = $"{machine}: the sequence of '{recipe}' names a blank 'chips'";
-        return false;
-      }
-      int teeth = sequenceNode["teeth"].Exists
-        ? sequenceNode["teeth"].AsInt(0)
-        : 0;
-      if (sequenceNode["teeth"].Exists && teeth < 1) {
-        error = $"{machine}: the sequence of '{recipe}' names 'teeth' below 1";
-        return false;
-      }
-      var sequence = new CraftSequence(
-        recipe,
-        [.. steps],
-        [.. byproducts],
-        chips
-      ) {
-        Teeth = teeth,
-      };
       if (
-        sequence.Steps.Any(s => s.Draws != null)
-        && sequence.Steps.Any(s => s.Shape != null)
-      ) {
-        error =
-          $"{machine}: the sequence of '{recipe}' names both 'draws' and 'shape'";
+        !TryParseSequence(
+          machine,
+          recipe,
+          sequenceNode,
+          out CraftSequence? sequence,
+          out error
+        )
+      )
         return false;
-      }
-      if (sequence.Steps.Any(s => s.Cuts) && sequence.ChipsCode == null) {
-        error =
-          $"{machine}: a step of '{recipe}' cuts, but the sequence names no 'chips' and sheds no byproduct";
-        return false;
-      }
-      sequences.Add(sequence);
+      sequences.Add(sequence!);
     }
 
     var tools = new List<CraftToolDefault>();
@@ -383,6 +249,166 @@ public sealed record CraftSequenceSet(
       [.. tools],
       [.. places]
     );
+    return true;
+  }
+
+  /// <summary>Parses and validates one sequence: its <c>steps</c>, <c>byproducts</c>, <c>chips</c> and
+  /// <c>teeth</c>, filed under <paramref name="recipe"/>. The grammar a craft-sequence file and a job's
+  /// <c>work</c> block share.</summary>
+  /// <param name="machine">The machine the sequence belongs to, for the error text.</param>
+  /// <param name="recipe">The key the sequence is filed under: a grid recipe's name or a job's id.</param>
+  /// <param name="sequenceNode">The node holding the sequence's keys.</param>
+  /// <param name="sequence">The sequence; null on failure.</param>
+  /// <param name="error">Why the node is refused; null on success.</param>
+  /// <returns>True when the node is a valid sequence.</returns>
+  public static bool TryParseSequence(
+    string machine,
+    string recipe,
+    JsonObject sequenceNode,
+    out CraftSequence? sequence,
+    out string? error
+  ) {
+    sequence = null;
+    error = null;
+
+    var steps = new List<CraftStep>();
+    foreach (JsonObject stepNode in sequenceNode["steps"].AsArray() ?? []) {
+      bool timed = stepNode["seconds"].Exists;
+      bool counted = stepNode["hits"].Exists;
+      if (timed && counted) {
+        error =
+          $"{machine}: a step of '{recipe}' names both 'seconds' and 'hits'";
+        return false;
+      }
+      int hits = counted ? stepNode["hits"].AsInt(0) : 0;
+      if (counted && hits < 1) {
+        error =
+          $"{machine}: a step of '{recipe}' takes {hits} hits, which is not a count";
+        return false;
+      }
+      float seconds = counted
+        ? 0f
+        : stepNode["seconds"].AsFloat(CraftStep.DefaultSeconds);
+      if (!counted && seconds <= 0f) {
+        error =
+          $"{machine}: a step of '{recipe}' holds for {seconds} seconds, which is not a time";
+        return false;
+      }
+      string? at = Blank(stepNode["at"].AsString(""));
+      if (at != null && at != CraftStep.Vice) {
+        error =
+          $"{machine}: a step of '{recipe}' works at '{at}', not '{CraftStep.Vice}'";
+        return false;
+      }
+      string[] uses = [];
+      if (stepNode["uses"].Exists) {
+        if (!stepNode["uses"].IsArray()) {
+          error =
+            $"{machine}: a step of '{recipe}' names a 'uses' that is not a list";
+          return false;
+        }
+        if (
+          stepNode["uses"]
+            .AsArray()
+            .Any(u => u.Token?.Type != JTokenType.String)
+        ) {
+          error =
+            $"{machine}: a step of '{recipe}' names a 'uses' entry that is not a string";
+          return false;
+        }
+        uses = [.. stepNode["uses"].AsArray().Select(u => u.AsString(""))];
+        if (uses.Any(string.IsNullOrWhiteSpace)) {
+          error = $"{machine}: a step of '{recipe}' names a blank 'uses' entry";
+          return false;
+        }
+      }
+      string? draws = Blank(stepNode["draws"].AsString(""));
+      if (stepNode["draws"].Exists && draws == null) {
+        error = $"{machine}: a step of '{recipe}' names a blank 'draws'";
+        return false;
+      }
+      if (
+        stepNode["cuts"].Exists
+        && stepNode["cuts"].Token?.Type != JTokenType.Boolean
+      ) {
+        error =
+          $"{machine}: a step of '{recipe}' names a 'cuts' that is not true or false";
+        return false;
+      }
+      string? shape = Blank(stepNode["shape"].AsString(""));
+      if (stepNode["shape"].Exists && shape == null) {
+        error = $"{machine}: a step of '{recipe}' names a blank 'shape'";
+        return false;
+      }
+      steps.Add(
+        new CraftStep(
+          Blank(stepNode["tool"].AsString("")),
+          Blank(stepNode["offhand"].AsString("")),
+          seconds,
+          Blank(stepNode["animation"].AsString("")),
+          Blank(stepNode["help"].AsString("")),
+          at,
+          Blank(stepNode["sound"].AsString("")),
+          hits,
+          uses,
+          draws,
+          stepNode["cuts"].AsBool(false),
+          shape
+        )
+      );
+    }
+    if (steps.Count == 0) {
+      error = $"{machine}: the sequence of '{recipe}' has no steps";
+      return false;
+    }
+
+    var byproducts = new List<CraftByproduct>();
+    foreach (JsonObject byNode in sequenceNode["byproducts"].AsArray() ?? []) {
+      string code = byNode["code"].AsString("");
+      if (string.IsNullOrWhiteSpace(code)) {
+        error = $"{machine}: a byproduct of '{recipe}' names no 'code'";
+        return false;
+      }
+      int quantity = byNode["quantity"].AsInt(1);
+      if (quantity < 1) {
+        error =
+          $"{machine}: the byproduct '{code}' of '{recipe}' has a 'quantity' of {quantity}";
+        return false;
+      }
+      byproducts.Add(
+        new CraftByproduct(byNode["type"].AsString("item"), code, quantity)
+      );
+    }
+
+    string? chips = Blank(sequenceNode["chips"].AsString(""));
+    if (sequenceNode["chips"].Exists && chips == null) {
+      error = $"{machine}: the sequence of '{recipe}' names a blank 'chips'";
+      return false;
+    }
+    int teeth = sequenceNode["teeth"].Exists
+      ? sequenceNode["teeth"].AsInt(0)
+      : 0;
+    if (sequenceNode["teeth"].Exists && teeth < 1) {
+      error = $"{machine}: the sequence of '{recipe}' names 'teeth' below 1";
+      return false;
+    }
+    var parsed = new CraftSequence(recipe, [.. steps], [.. byproducts], chips) {
+      Teeth = teeth,
+    };
+    if (
+      parsed.Steps.Any(s => s.Draws != null)
+      && parsed.Steps.Any(s => s.Shape != null)
+    ) {
+      error =
+        $"{machine}: the sequence of '{recipe}' names both 'draws' and 'shape'";
+      return false;
+    }
+    if (parsed.Steps.Any(s => s.Cuts) && parsed.ChipsCode == null) {
+      error =
+        $"{machine}: a step of '{recipe}' cuts, but the sequence names no 'chips' and sheds no byproduct";
+      return false;
+    }
+    sequence = parsed;
     return true;
   }
 
