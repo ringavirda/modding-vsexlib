@@ -65,6 +65,8 @@ see the git history.
 
 ### Changed
 
+- **Breaking:** the pipe network, molten network, mechanical-energy network and iron grade tunables are no longer on `ExlibConfig` and `ExlibValues`: they are on `IndustryConfig` and `IndustryValues` (ExpandedLib.Industry), in the `exlib.industry` section of `ex_values.json`, edited with `/exmod config exlib.industry`. A value in the `exlib` section moves there at load. `ExlibValues.LitresPerPipe`, `GasLeakRate`, `LiquidLeakRate` and `EvaporationLitresPerDay` stay, obsolete, and answer from the new section.
+- **Untouched config values follow updates** (ExpandedLib): each config section records under `$defaults` the default every value was written beside, and on the server a value still equal to it takes the running build's default; a changed value stays. `ExConfigRegisterAttribute.MovedKeysFrom` and `ResetUnrecorded`, on `ExConfigRegister<T>` too, move values from another section and reset a section that carries no record.
 - **Breaking:** `ItemDie`, `MachineTool`, `MachineToolSpec` and `MachineToolWear` are in `ExpandedLib.Industry` under the namespace `ExpandedLib.Industry.Machining`. Item attributes are unchanged.
 - **Faster start** (ExpandedLib): filling the item views of dependent mods, which a server and a client each do while loading a world, takes about a quarter of the time. The views are unchanged.
 - **`TestWorld.LoadAsGame`** (ExpandedLib.Testing): reads each shape and texture from its file when it is first asked for, not every one during the load.
@@ -81,6 +83,7 @@ see the git history.
 
 ### Fixed
 
+- **A list in a config file replaces the coded one** (ExpandedLib): it was appended to the list the config class initialises, at every load.
 - **Looking at an unfinished construction no longer searches every item and block for its tool** (ExpandedLib): the collectibles a stage's `tool` or `offHandTool` pattern matches are found once per world.
 - **A molten surface steps down to a lower one in its own block** (ExpandedLib.Industry): `MoltenSurfaceRenderer` draws the face of metal down to a lower surface of another renderer of the same block as it does across the block's edge, wherever the lower one reaches or runs past the higher one's edge. `SetSolids` names the solid boxes of the block; a face inside one is not drawn.
 - **A bill no longer lists a batch's surplus as "Left over".** The crafts' extra pieces leave every bill, and a byproduct a craft also yields reads "Also makes: ..." (`BillLineKind.Leftover` is now `BillLineKind.Byproduct`, lang `bill-byproduct`); `BillLine.Needed` holds what the bill needs of a work line's code.
