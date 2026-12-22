@@ -321,12 +321,12 @@ public sealed partial class TestWorld {
     var a = Made<IBlockAccessor>();
     StubBlockReads(a);
     a.GetBlockEntity(Arg.Any<BlockPos>())
-      .Returns(ci => ClientTwinAt(ci.Arg<BlockPos>()));
+      .Returns(ci => ClientTwinAt(ci.ArgAt<BlockPos>(0)));
     Handled(a, new TypedBlockEntityCallHandler(ClientTwinAt));
     a.When(x => x.MarkBlockEntityDirty(Arg.Any<BlockPos>()))
-      .Do(ci => _clientDirty.Add(ci.Arg<BlockPos>()));
+      .Do(ci => _clientDirty.Add(ci.ArgAt<BlockPos>(0)));
     a.When(x => x.MarkBlockDirty(Arg.Any<BlockPos>()))
-      .Do(ci => MarkRedraw(ci.Arg<BlockPos>()));
+      .Do(ci => MarkRedraw(ci.ArgAt<BlockPos>(0)));
     return a;
   }
 

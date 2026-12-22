@@ -26,13 +26,17 @@ public sealed class DefinitionFilesTests : IDisposable {
 
   private readonly string _domain = $"planteddefs{Guid.NewGuid():N}";
   private readonly PlantedFiles _files = new();
+  private readonly ILogger? _logger = EntityRegistry.Logger;
 
   public DefinitionFilesTests() {
+    // A world another test started leaves its logger here, which the Tests assembly's lookups warn into.
+    EntityRegistry.Logger = null;
     ExDefinitions.Clear();
     RepoPaths.Register(_domain, _files.Root);
   }
 
   public void Dispose() {
+    EntityRegistry.Logger = _logger;
     ExDefinitions.Clear();
     _files.Dispose();
   }
