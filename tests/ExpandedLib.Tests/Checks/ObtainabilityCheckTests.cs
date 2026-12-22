@@ -148,6 +148,26 @@ public sealed class ObtainabilityCheckTests : IDisposable {
     );
   }
 
+  // Fails when a design attribute stops counting as a source, or every diagram counts without one.
+  [Fact]
+  public void A_diagram_with_a_design_is_made_at_the_design_table() =>
+    Assert.Equal(
+      [Unmade("stub:diagram-bare", "item")],
+      Findings(
+        new LoadedStubGame(
+          Asking(("item", "stub:diagram-fan"), ("item", "stub:diagram-bare"))
+        )
+          .Item(
+            "stub:diagram-fan",
+            item =>
+              item.Attributes = new JsonObject(
+                JObject.Parse("""{ "design": { "trade": "stub:fans" } }""")
+              )
+          )
+          .Item("stub:diagram-bare")
+      )
+    );
+
   // Fails when a source stops counting: a recipe output, a smelted, crushed or ground stack, a
   // kiln firing, another type's drop, a world source, or a wildcard ingredient one made code meets.
   [Fact]
