@@ -14,12 +14,14 @@ namespace ExpandedLib.Scenarios;
 
 /// <summary>What a <c>complete</c> step's <c>to</c> and <c>materials</c> mean, read the same way by
 /// the fake world and the live runner.</summary>
-internal static class SetupConstruction {
+internal static class SetupConstruction
+{
   /// <summary>The last stage index <paramref name="to"/> asks for.</summary>
   /// <param name="to">A stage index, or "all", true or null for the last.</param>
   /// <param name="stages">The number of stages the construction has.</param>
   /// <exception cref="SetupFileException">The stage is not an index of the construction.</exception>
-  public static int Target(JToken? to, int stages) {
+  public static int Target(JToken? to, int stages)
+  {
     if (
       to == null
       || to.Type == JTokenType.Boolean && (bool)to
@@ -39,7 +41,8 @@ internal static class SetupConstruction {
   /// <param name="block">The block and cell, as the message names them.</param>
   /// <exception cref="SetupFileException"><paramref name="to"/> is an integer and
   /// <paramref name="has"/> is false.</exception>
-  public static void RequireConstruction(JToken? to, bool has, string block) {
+  public static void RequireConstruction(JToken? to, bool has, string block)
+  {
     if (to is { Type: JTokenType.Integer } && !has)
       throw new SetupFileException(
         $"\"to\" {to} needs a construction, and {block} carries none."
@@ -53,7 +56,8 @@ internal static class SetupConstruction {
   /// <param name="accessor">The world's block accessor.</param>
   /// <param name="principal">The principal's position.</param>
   /// <returns>The cell to click, or null when no cell of the structure has a selection box.</returns>
-  public static BlockPos? ClickCell(IBlockAccessor accessor, BlockPos principal) {
+  public static BlockPos? ClickCell(IBlockAccessor accessor, BlockPos principal)
+  {
     bool Selects(BlockPos at) =>
       accessor.GetBlock(at).GetSelectionBoxes(accessor, at) is { Length: > 0 };
     if (Selects(principal))
@@ -63,7 +67,8 @@ internal static class SetupConstruction {
     int angle = ((host.StructureAngle % 360) + 360) % 360;
     foreach (
       FillerOffset off in StructureFillers.ReadOffsets(host.FillerOffsets)
-    ) {
+    )
+    {
       Vec3i turned = ExOrientation.RotateOffset(off.Offset, angle);
       BlockPos cell = principal.AddCopy(turned.X, turned.Y, turned.Z);
       if (Selects(cell))
@@ -74,7 +79,8 @@ internal static class SetupConstruction {
 
   /// <summary>The variant each stored wildcard key is supplied in.</summary>
   /// <exception cref="SetupFileException">The token is not an object of strings.</exception>
-  public static Dictionary<string, string> Materials(JToken? token) {
+  public static Dictionary<string, string> Materials(JToken? token)
+  {
     var materials = new Dictionary<string, string>();
     if (token == null)
       return materials;
@@ -129,12 +135,14 @@ internal static class SetupConstruction {
     ExRightClickConstruction rcc,
     int stage,
     IReadOnlyDictionary<string, string> materials
-  ) {
+  )
+  {
     var wanted = new Dictionary<string, string>(materials);
     var stacks = new List<ItemStack>();
     foreach (
       ExConstructionIngredient each in rcc.Stages[stage].RequireStacks ?? []
-    ) {
+    )
+    {
       ExConstructionIngredient ingredient = each.Clone();
       foreach ((string stored, string value) in rcc.StoredWildCards)
         ingredient.FillPlaceHolder(stored, value);
@@ -163,10 +171,12 @@ internal static class SetupConstruction {
     IWorldAccessor world,
     ExConstructionIngredient ingredient,
     IReadOnlyDictionary<string, string> wanted
-  ) {
+  )
+  {
     IEnumerable<CollectibleObject> registered =
       ingredient.Type == EnumItemClass.Item ? world.Items : world.Blocks;
-    foreach (CollectibleObject c in registered) {
+    foreach (CollectibleObject c in registered)
+    {
       if (c?.Code == null || c.Id == 0)
         continue;
       string? variant =
@@ -193,7 +203,8 @@ internal static class SetupConstruction {
     int hand,
     IReadOnlyList<ItemStack> supply,
     ItemStack? tool
-  ) {
+  )
+  {
     var laid = new ItemStack?[slots];
     int next = 0;
     laid[hand] = tool ?? (supply.Count > 0 ? supply[next++] : null);

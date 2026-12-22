@@ -26,7 +26,8 @@ internal sealed record SetupPackRecord(
 /// Codes are read as keys, a key holding a <c>*</c> matches every code the wildcard covers; a
 /// drawn code holding a <c>*</c> draws from one key that covers its whole count.
 /// </summary>
-internal sealed class SetupPack {
+internal sealed class SetupPack
+{
   private static readonly Regex CellEntry = new(
     @"^(?<code>.+)@(?<x>-?\d+),(?<y>-?\d+),(?<z>-?\d+)$",
     RegexOptions.Compiled
@@ -40,7 +41,8 @@ internal sealed class SetupPack {
   private readonly Dictionary<(string Pin, string Code), string> _pins = [];
   private Dictionary<string, int> _start = [];
 
-  private SetupPack(SetupPackSpec spec) {
+  private SetupPack(SetupPackSpec spec)
+  {
     _spec = spec;
   }
 
@@ -55,7 +57,8 @@ internal sealed class SetupPack {
   public static SetupPack Start(
     SetupFileModel file,
     Func<string, SetupFileModel?> stageOf
-  ) {
+  )
+  {
     SetupPackSpec spec =
       file.Pack
       ?? throw new ArgumentException($"{file.File} has no pack.", nameof(file));
@@ -65,8 +68,8 @@ internal sealed class SetupPack {
     foreach (SetupGrant grant in spec.Grants)
       pack.Add(grant.Code, grant.Count);
     foreach (var (id, runs) in spec.After)
-      foreach (var (code, count) in EndsOf(id, stageOf).EndStacks)
-        pack.Add(code, count * runs);
+    foreach (var (code, count) in EndsOf(id, stageOf).EndStacks)
+      pack.Add(code, count * runs);
     Standing(
       spec,
       stageOf,
@@ -184,7 +187,8 @@ internal sealed class SetupPack {
     int count,
     string where = "",
     string? pin = null
-  ) {
+  )
+  {
     List<string> keys = code.Contains('*')
       ? [Single(code, count, pin)]
       : Reached(code);
@@ -194,7 +198,8 @@ internal sealed class SetupPack {
         $"the pack holds {held} of {code}; the step takes {count}."
       );
     int left = count;
-    foreach (string key in keys) {
+    foreach (string key in keys)
+    {
       int take = Math.Min(left, _held[key]);
       _held[key] -= take;
       left -= take;
@@ -238,7 +243,8 @@ internal sealed class SetupPack {
   /// recorded against it for <see cref="TookStanding"/>.</param>
   /// <returns>True when a standing block was taken, so the place draws nothing; false when none
   /// matches.</returns>
-  public bool TakeStanding(string code, BlockPos? cell = null) {
+  public bool TakeStanding(string code, BlockPos? cell = null)
+  {
     int index =
       cell == null ? -1 : _standing.FindIndex(p => Reads(p, code, cell));
     if (index < 0)
@@ -253,14 +259,16 @@ internal sealed class SetupPack {
 
   // An entry with a cell is read only against that cell; with a null cell, only a cell-less entry
   // reads.
-  private static bool Reads(string entry, string code, BlockPos? cell) {
+  private static bool Reads(string entry, string code, BlockPos? cell)
+  {
     (string key, (int X, int Y, int Z)? at) = Split(entry);
     bool cellMatches =
       cell == null ? at == null : at == (cell.X, cell.Y, cell.Z);
     return cellMatches && Matches(key, code);
   }
 
-  private static (string Code, (int X, int Y, int Z)? Cell) Split(string entry) {
+  private static (string Code, (int X, int Y, int Z)? Cell) Split(string entry)
+  {
     Match m = CellEntry.Match(entry);
     return m.Success
       ? (
@@ -287,8 +295,10 @@ internal sealed class SetupPack {
   /// least the declared count of each.</summary>
   /// <exception cref="InvalidOperationException">A declared stack or unit is held short; the
   /// message names the code and both counts.</exception>
-  public void CheckEnds() {
-    foreach (var (code, count) in _spec.EndStacks) {
+  public void CheckEnds()
+  {
+    foreach (var (code, count) in _spec.EndStacks)
+    {
       int held = Held(code);
       if (held < count)
         throw new InvalidOperationException(
@@ -304,8 +314,10 @@ internal sealed class SetupPack {
   /// message names it.</exception>
   public void CheckStanding(
     IReadOnlyCollection<(string Code, BlockPos Cell)> standing
-  ) {
-    foreach (string entry in _spec.EndStanding) {
+  )
+  {
+    foreach (string entry in _spec.EndStanding)
+    {
       (string code, (int X, int Y, int Z)? at) = Split(entry);
       if (
         !standing.Any(s =>
@@ -339,13 +351,17 @@ internal sealed class SetupPack {
 
   // An any-of code (@(game:a|game:b.*)) is a regex over the whole domain:path of a held key; a body that
   // is not a regex matches nothing.
-  private static Regex? AnyOf(string code) {
+  private static Regex? AnyOf(string code)
+  {
     if (!code.StartsWith("@(", StringComparison.Ordinal))
       return null;
     string body = code.EndsWith(')') ? code[2..^1] : code[2..];
-    try {
+    try
+    {
       return new Regex($"^(?:{body})$", RegexOptions.CultureInvariant);
-    } catch (ArgumentException) {
+    }
+    catch (ArgumentException)
+    {
       return new Regex("(?!)");
     }
   }
@@ -357,11 +373,13 @@ internal sealed class SetupPack {
       .OrderBy(k => k == code ? 0 : (k.Contains('*') ? 2 : 1))
       .ToList();
 
-  private string Single(string code, int count, string? pin) {
+  private string Single(string code, int count, string? pin)
+  {
     if (pin != null && _pins.TryGetValue((pin, code), out string? pinned))
       return pinned;
     string? key = Reached(code).FirstOrDefault(k => _held[k] >= count);
-    if (key == null) {
+    if (key == null)
+    {
       int total = Held(code);
       throw new InvalidOperationException(
         total < count
@@ -396,8 +414,10 @@ internal sealed class SetupPack {
     List<string> path,
     HashSet<string> visited,
     List<string> into
-  ) {
-    foreach (var (id, _) in spec.After) {
+  )
+  {
+    foreach (var (id, _) in spec.After)
+    {
       if (path.Contains(id))
         throw new InvalidOperationException($"after cycles through \"{id}\".");
       if (!visited.Add(id))
@@ -413,7 +433,8 @@ internal sealed class SetupPack {
   private static SetupPackSpec EndsOf(
     string id,
     Func<string, SetupFileModel?> stageOf
-  ) {
+  )
+  {
     SetupFileModel stage =
       stageOf(id)
       ?? throw new InvalidOperationException(

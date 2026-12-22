@@ -10,7 +10,6 @@ const ExpandedLib.Catalogues.CraftStep.DefaultSeconds = 1 -> float
 const ExpandedLib.Catalogues.CraftStep.Vice = "vice" -> string!
 const ExpandedLib.Catalogues.CraftToolDefault.DefaultStrike = 0.3 -> float
 const ExpandedLib.Catalogues.CraftToolDefault.DefaultStroke = 1.05 -> float
-const ExpandedLib.Catalogues.MachineTool.KindedSchema = 2 -> int
 const ExpandedLib.Catalogues.ProcessJobSet.CurrentSchema = 3 -> int
 const ExpandedLib.Catalogues.ProcessJobTextSource.SourceId = "exlib:processjobs" -> string!
 const ExpandedLib.Catalogues.ProcessText.NamedRoutes = 2 -> int
@@ -347,16 +346,6 @@ ExpandedLib.Catalogues.IProcessTextSource.Id.get -> string!
 ExpandedLib.Catalogues.IProgressReader
 ExpandedLib.Catalogues.IProgressReader.Claims(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
 ExpandedLib.Catalogues.IProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
-ExpandedLib.Catalogues.MachineToolSpec
-ExpandedLib.Catalogues.MachineToolSpec.Kind.get -> string?
-ExpandedLib.Catalogues.MachineToolSpec.Kind.init -> void
-ExpandedLib.Catalogues.MachineToolSpec.MachineToolSpec(int Tier, string? Kind, string? SpentCode, int SpentCount) -> void
-ExpandedLib.Catalogues.MachineToolSpec.SpentCode.get -> string?
-ExpandedLib.Catalogues.MachineToolSpec.SpentCode.init -> void
-ExpandedLib.Catalogues.MachineToolSpec.SpentCount.get -> int
-ExpandedLib.Catalogues.MachineToolSpec.SpentCount.init -> void
-ExpandedLib.Catalogues.MachineToolSpec.Tier.get -> int
-ExpandedLib.Catalogues.MachineToolSpec.Tier.init -> void
 ExpandedLib.Catalogues.ProcessDetail
 ExpandedLib.Catalogues.ProcessDetail.Args.get -> string![]!
 ExpandedLib.Catalogues.ProcessDetail.Args.init -> void
@@ -700,7 +689,6 @@ ExpandedLib.Machines.ICraftEffects.StopAnimation(string! animation) -> void
 ExpandedLib.Machines.ICraftEffects.Strike(string! sound) -> void
 ExpandedLib.Machines.ICraftStation
 ExpandedLib.Machines.ICraftStation.Orders(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Machines.CraftOrder!>!
-ExpandedLib.Machines.MachineToolWear
 ExpandedLib.Machines.RecipeDiagram
 ExpandedLib.Networks.BlockBehaviorExNetworkPlacement
 ExpandedLib.Networks.BlockBehaviorExNetworkPlacement.Accepts(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer? byPlayer, Vintagestory.API.MathTools.BlockPos! pos, ref string! failureCode) -> bool
@@ -808,12 +796,6 @@ static ExpandedLib.Catalogues.CraftSequenceRegistry.Contributors.get -> Expanded
 static ExpandedLib.Catalogues.CraftSequenceRegistry.Shared.get -> ExpandedLib.Catalogues.CraftSequenceRegistry!
 static ExpandedLib.Catalogues.CraftSequenceSet.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Catalogues.CraftSequenceSet? set, out string? error) -> bool
 static ExpandedLib.Catalogues.CraftToolDefault.Hammer.get -> ExpandedLib.Catalogues.CraftToolDefault!
-*REMOVED*static ExpandedLib.Catalogues.ItemDie.Job(string! machine, string! input, string! output, int count = 1, int minTier = 0, double minTorque = 0, double seconds = 1) -> object!
-static ExpandedLib.Catalogues.ItemDie.Job(string! machine, string! input, string! output, int count = 1, int minTier = 0, double minTorque = 0, double seconds = 1, int strokes = 1, int inputCount = 1) -> object!
-static ExpandedLib.Catalogues.MachineTool.Itemtype(string! domain, string! code, string! kind, System.Collections.Generic.IReadOnlyDictionary<string!, int>! tiers, string! shape, string! variantGroup, string? assetName, string? spentCode, int spentCount) -> ExpandedLib.Definitions.ExItemDef!
-static ExpandedLib.Catalogues.MachineTool.KindOf(Vintagestory.API.Common.ItemStack? stack) -> string?
-static ExpandedLib.Catalogues.MachineTool.Tier(int tier, string! kind, string? spentCode = null, int spentCount = 1) -> object!
-static ExpandedLib.Catalogues.MachineTool.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Catalogues.MachineToolSpec! spec, out string? error) -> bool
 static ExpandedLib.Checks.ExlibChecks.CraftingGrid(string! domain, int size, string! station) -> void
 static ExpandedLib.Checks.ExlibChecks.Gathered(string! domain, string! pattern, string! how) -> void
 static ExpandedLib.Checks.ExlibChecks.Produces(string! domain, string! code, string! source, string! at, params string![]! from) -> void
@@ -859,7 +841,6 @@ static ExpandedLib.Machines.CraftSequenceGate.Register(Vintagestory.API.Common.I
 static ExpandedLib.Machines.HandGrid.Orders(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Machines.CraftOrder!>!
 static ExpandedLib.Machines.MachinePorts.BlockEntityAt<T>(this Vintagestory.API.Common.BlockEntity! be, Vintagestory.API.MathTools.BlockPos! pos) -> T?
 static ExpandedLib.Machines.MachineSlotSpec.Diagram(string? hexColor = null) -> ExpandedLib.Machines.MachineSlotSpec
-static ExpandedLib.Machines.MachineToolWear.Apply(Vintagestory.API.Common.ItemSlot? slot, int points) -> Vintagestory.API.Common.ItemStack?
 static ExpandedLib.Machines.RecipeDiagram.Consumes(Vintagestory.API.Common.GridRecipe! recipe) -> bool
 static ExpandedLib.Machines.RecipeDiagram.HideStationRecipes(Vintagestory.API.Common.IWorldAccessor! world) -> int
 static ExpandedLib.Machines.RecipeDiagram.Ingredient(Vintagestory.API.Common.GridRecipe! recipe, Vintagestory.API.Common.IWorldAccessor! world) -> Vintagestory.API.Common.CraftingRecipeIngredient?
@@ -1856,3 +1837,18 @@ ExpandedLib.Rendering.ISurfaceSource
 ExpandedLib.Rendering.ISurfaceSource.SurfaceUses() -> System.Collections.Generic.IEnumerable<ExpandedLib.Rendering.SurfaceUse!>!
 ExpandedLib.Rendering.ShapeSurfaces
 static ExpandedLib.Rendering.ShapeSurfaces.For(Vintagestory.API.Common.AssetLocation! shape, Vintagestory.API.Common.AssetLocation? file = null) -> ExpandedLib.Rendering.SurfaceAsset!
+*REMOVED*const ExpandedLib.Catalogues.ItemDie.AttributeKey = "machinejob" -> string!
+*REMOVED*const ExpandedLib.Catalogues.MachineTool.AttributeKey = "machinetool" -> string!
+*REMOVED*const ExpandedLib.Catalogues.MachineTool.CurrentSchema = 1 -> int
+*REMOVED*ExpandedLib.Catalogues.ItemDie
+*REMOVED*ExpandedLib.Catalogues.MachineTool
+*REMOVED*static ExpandedLib.Catalogues.ItemDie.IsDie(Vintagestory.API.Common.ItemStack? stack) -> bool
+*REMOVED*static ExpandedLib.Catalogues.ItemDie.Itemtype(string! domain, System.Collections.Generic.IReadOnlyDictionary<string!, object!>! jobs, string! shape = "game:item/ingot", System.Collections.Generic.IReadOnlyDictionary<string!, string!>? shapeByType = null, string? assetName = null) -> ExpandedLib.Definitions.ExItemDef!
+*REMOVED*static ExpandedLib.Catalogues.ItemDie.Job(string! machine, string! input, string! output, int count = 1, int minTier = 0, double minTorque = 0, double seconds = 1) -> object!
+*REMOVED*static ExpandedLib.Catalogues.ItemDie.JobFor(Vintagestory.API.Common.ItemStack? stack, string? input, float? stage, string? family) -> ExpandedLib.Catalogues.ProcessJob?
+*REMOVED*static ExpandedLib.Catalogues.ItemDie.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Catalogues.ProcessJobSet? set, out string? error) -> bool
+*REMOVED*static ExpandedLib.Catalogues.MachineTool.IsTool(Vintagestory.API.Common.ItemStack? stack) -> bool
+*REMOVED*static ExpandedLib.Catalogues.MachineTool.Itemtype(string! domain, string! code, System.Collections.Generic.IReadOnlyDictionary<string!, int>! tiers, string! shape = "game:item/ingot", string! variantGroup = "type", string? assetName = null) -> ExpandedLib.Definitions.ExItemDef!
+*REMOVED*static ExpandedLib.Catalogues.MachineTool.Tier(int tier) -> object!
+*REMOVED*static ExpandedLib.Catalogues.MachineTool.TierOf(Vintagestory.API.Common.ItemStack? stack) -> int
+*REMOVED*static ExpandedLib.Catalogues.MachineTool.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out int tier, out string? error) -> bool

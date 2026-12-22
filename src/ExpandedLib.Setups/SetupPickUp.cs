@@ -11,7 +11,8 @@ namespace ExpandedLib.Scenarios;
 
 /// <summary>What the <c>pickup</c> step chooses, takes and refuses, shared by the harness and the live runner.
 /// Positions are world coordinates.</summary>
-internal static class SetupPickUp {
+internal static class SetupPickUp
+{
   /// <summary>Chooses the first candidate within one cell of <paramref name="cell"/> on each axis whose stack is
   /// not empty and whose code matches <paramref name="code"/>.</summary>
   /// <param name="candidates">The item entities in the order they spawned, with their world positions.</param>
@@ -27,9 +28,11 @@ internal static class SetupPickUp {
     string? code,
     string where,
     out string? problem
-  ) {
+  )
+  {
     var near = new List<int>();
-    for (int i = 0; i < candidates.Count; i++) {
+    for (int i = 0; i < candidates.Count; i++)
+    {
       var (stack, at) = candidates[i];
       if (
         stack.StackSize >= 1
@@ -39,17 +42,20 @@ internal static class SetupPickUp {
       )
         near.Add(i);
     }
-    if (near.Count == 0) {
+    if (near.Count == 0)
+    {
       problem = $"no item entity lies within one cell of {where}.";
       return null;
     }
-    if (code == null) {
+    if (code == null)
+    {
       problem = null;
       return near[0];
     }
     var wanted = new AssetLocation(code);
     foreach (int i in near)
-      if (WildcardUtil.Match(wanted, candidates[i].Stack.Collectible.Code)) {
+      if (WildcardUtil.Match(wanted, candidates[i].Stack.Collectible.Code))
+      {
         problem = null;
         return i;
       }

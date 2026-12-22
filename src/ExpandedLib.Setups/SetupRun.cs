@@ -16,7 +16,8 @@ internal sealed record SetupVerdict(
 /// <summary>The seconds of a setup file's run, over any <see cref="ISetupWorld"/>: which
 /// <c>during</c> actions are due, the recording and the checks' sampled readings, and the
 /// verdict on the checks. The caller runs the actions' steps and the ticks.</summary>
-internal sealed class SetupRun {
+internal sealed class SetupRun
+{
   private readonly SetupFileModel _model;
   private readonly ReadingContext _reading;
   private readonly SampledReading[] _sampled;
@@ -43,7 +44,8 @@ internal sealed class SetupRun {
     SetupFileModel model,
     SetupRecording recording,
     ISetupWorld? world
-  ) {
+  )
+  {
     _model = model;
     Recording = recording;
     _reading = new ReadingContext(world, recording);
@@ -54,7 +56,8 @@ internal sealed class SetupRun {
   public SetupRecording Recording { get; }
 
   /// <summary>Takes the readings that keep the finished build: the recording's and the checks'.</summary>
-  public void Start() {
+  public void Start()
+  {
     Recording.Start(_reading);
     foreach (SampledReading kept in _sampled)
       kept.Start(_reading);
@@ -66,7 +69,8 @@ internal sealed class SetupRun {
   /// <param name="second">The second, from 0.</param>
   /// <exception cref="InvalidOperationException">A <c>when</c> test cannot be read; the message
   /// names the file and <c>during</c>.</exception>
-  public IEnumerable<SetupDuring> Due(int second) {
+  public IEnumerable<SetupDuring> Due(int second)
+  {
     foreach (SetupDuring action in _model.During)
       if (IsDue(action, second))
         yield return action;
@@ -77,7 +81,8 @@ internal sealed class SetupRun {
 
   /// <summary>Takes <paramref name="second"/>'s recording sample and the checks' sampled readings,
   /// after its ticks.</summary>
-  public void Sample(int second) {
+  public void Sample(int second)
+  {
     Recording.Sample(second, _reading);
     foreach (SampledReading kept in _sampled)
       kept.Sample(_reading);
@@ -100,7 +105,8 @@ internal sealed class SetupRun {
   /// <returns>Null when the case passes: no check fails, or for a variant with <c>fails</c> the
   /// first failing check is that one. Else the message naming the check, its <c>says</c>, the
   /// second and the readings.</returns>
-  public string? Judge(bool ordersOnly = false) {
+  public string? Judge(bool ordersOnly = false)
+  {
     SetupCheckFailure? failure = Verdicts(ordersOnly)
       .Select(v => v.Failure)
       .FirstOrDefault(f => f != null);
@@ -113,14 +119,18 @@ internal sealed class SetupRun {
       : $"check {expected} should fail first, but {failure}";
   }
 
-  private bool IsDue(SetupDuring action, int second) {
+  private bool IsDue(SetupDuring action, int second)
+  {
     if (action.At is { } at)
       return at == second;
     if (second < action.From || (second - action.From) % action.Period != 0)
       return false;
-    try {
+    try
+    {
       return action.When.All(t => t.Holds(_reading));
-    } catch (SetupReadingException e) {
+    }
+    catch (SetupReadingException e)
+    {
       throw new InvalidOperationException(
         $"{_model.File}: during: {e.Message}"
       );

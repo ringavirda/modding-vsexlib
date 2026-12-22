@@ -12,7 +12,8 @@ namespace ExpandedLib.Scenarios;
 /// A key is resolved through the language that wrote the text, so the harness, whose language echoes
 /// keys, and a server, which writes its own language, read one setup the same way. Both layers read the
 /// info here.</summary>
-internal static class SetupInfoExpect {
+internal static class SetupInfoExpect
+{
   private static readonly Regex Placeholder = new(@"\{[^{}]*\}");
 
   /// <summary>The lines of an info text: split on newlines, trimmed, empty ones dropped.</summary>
@@ -25,16 +26,21 @@ internal static class SetupInfoExpect {
   /// <summary>Checks an <c>info</c> value.</summary>
   /// <exception cref="SetupFileException">The value is neither a string nor an object, the string is no
   /// regex, or the object has a key besides <c>lang</c> or no string <c>lang</c>.</exception>
-  public static void Validate(JToken? info, SetupJson.Where at) {
-    if (info is JObject o) {
+  public static void Validate(JToken? info, SetupJson.Where at)
+  {
+    if (info is JObject o)
+    {
       SetupJson.RefuseUnknown(o, at, "lang");
       SetupJson.String(o["lang"], at.In("lang"));
       return;
     }
     string pattern = SetupJson.String(info, at);
-    try {
+    try
+    {
       _ = new Regex(pattern, RegexOptions.CultureInvariant);
-    } catch (ArgumentException e) {
+    }
+    catch (ArgumentException e)
+    {
       throw at.Fail($"is not a regex: {e.Message}");
     }
   }
@@ -60,7 +66,8 @@ internal static class SetupInfoExpect {
   public static Regex[] Patterns(
     JToken info,
     Func<string, string>? unformatted = null
-  ) {
+  )
+  {
     if (info is not JObject o)
       return [new Regex((string)info!, RegexOptions.CultureInvariant)];
     string template = (unformatted ?? Lang.GetUnformatted)((string)o["lang"]!);
@@ -86,7 +93,8 @@ internal static class SetupInfoExpect {
     IReadOnlyList<string> lines,
     JToken info,
     Func<string, string>? unformatted = null
-  ) {
+  )
+  {
     Regex[] patterns = Patterns(info, unformatted);
     int first = IndexOf(lines, patterns, 0);
     return first < 0
@@ -101,7 +109,8 @@ internal static class SetupInfoExpect {
     IReadOnlyList<string> lines,
     Regex[] patterns,
     int from
-  ) {
+  )
+  {
     if (patterns.Length == 0)
       return -1;
     for (int first = from; first + patterns.Length <= lines.Count; first++)

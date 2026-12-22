@@ -65,6 +65,7 @@ see the git history.
 
 ### Changed
 
+- **Breaking:** `ItemDie`, `MachineTool`, `MachineToolSpec` and `MachineToolWear` are in `ExpandedLib.Industry` under the namespace `ExpandedLib.Industry.Machining`. Item attributes are unchanged.
 - **Faster start** (ExpandedLib): filling the item views of dependent mods, which a server and a client each do while loading a world, takes about a quarter of the time. The views are unchanged.
 - **`TestWorld.LoadAsGame`** (ExpandedLib.Testing): reads each shape and texture from its file when it is first asked for, not every one during the load.
 - **A setup's `complete` with a `to` below the last stage leaves a multiblock's layout alone** (ExpandedLib.Testing, ExpandedLib.Testing.Live): only the construction stages up to `to` are paid; no cell is raised and no completion is asked.

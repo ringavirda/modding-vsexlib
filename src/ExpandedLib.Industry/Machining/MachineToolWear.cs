@@ -1,7 +1,6 @@
-using ExpandedLib.Catalogues;
 using Vintagestory.API.Common;
 
-namespace ExpandedLib.Machines;
+namespace ExpandedLib.Industry.Machining;
 
 /// <summary>The wear a finished machining job charges the cutting tool fitted to its machine.</summary>
 public static class MachineToolWear {

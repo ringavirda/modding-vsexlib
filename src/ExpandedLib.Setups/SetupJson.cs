@@ -14,7 +14,8 @@ internal sealed class SetupFileException(string message) : Exception(message);
 
 /// <summary>Reads the JSON of a setup file as the game reads its assets: comments and
 /// unquoted keys allowed, a key twice refused, strings never read as dates.</summary>
-internal static class SetupJson {
+internal static class SetupJson
+{
   private static readonly Regex IdPattern = new(
     "^[a-z0-9]+(-[a-z0-9]+)*$",
     RegexOptions.CultureInvariant
@@ -22,21 +23,27 @@ internal static class SetupJson {
 
   /// <summary>The root object of <paramref name="text"/>.</summary>
   /// <exception cref="SetupFileException">The text is not JSON or its root is not an object.</exception>
-  public static JObject ParseObject(string text, string file) {
-    try {
-      using var reader = new JsonTextReader(new StringReader(text)) {
+  public static JObject ParseObject(string text, string file)
+  {
+    try
+    {
+      using var reader = new JsonTextReader(new StringReader(text))
+      {
         DateParseHandling = DateParseHandling.None,
       };
       JToken root = JToken.ReadFrom(
         reader,
-        new JsonLoadSettings {
+        new JsonLoadSettings
+        {
           CommentHandling = CommentHandling.Ignore,
           DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error,
         }
       );
       return root as JObject
         ?? throw new SetupFileException($"{file}: the root is not an object.");
-    } catch (JsonReaderException e) {
+    }
+    catch (JsonReaderException e)
+    {
       throw new SetupFileException($"{file}: {e.Message}");
     }
   }
@@ -46,7 +53,8 @@ internal static class SetupJson {
 
   /// <summary>Where a value sits, for messages: the file and a path such as
   /// <c>steps[2] (set)</c>.</summary>
-  internal readonly record struct Where(string File, string Path) {
+  internal readonly record struct Where(string File, string Path)
+  {
     public Where In(string key) =>
       new(File, Path.Length == 0 ? key : Path + "." + key);
 
@@ -65,7 +73,8 @@ internal static class SetupJson {
     JObject node,
     Where where,
     params string[] known
-  ) {
+  )
+  {
     foreach (JProperty p in node.Properties())
       if (!known.Contains(p.Name))
         throw where.Fail($"unknown key \"{p.Name}\".");
@@ -99,7 +108,8 @@ internal static class SetupJson {
 
   /// <summary>A literal's value: a string, a bool, or a number as a float.</summary>
   public static object Literal(JToken? token, Where where) =>
-    token switch {
+    token switch
+    {
       JValue { Type: JTokenType.String } s => (string)s!,
       JValue { Type: JTokenType.Boolean } b => (bool)b,
       JValue { Type: JTokenType.Integer or JTokenType.Float } n => (float)n,

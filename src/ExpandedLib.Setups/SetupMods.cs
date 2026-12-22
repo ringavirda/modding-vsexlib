@@ -9,7 +9,8 @@ namespace ExpandedLib.Scenarios;
 internal readonly record struct SetupModVersions(string Version, string? Exlib);
 
 /// <summary>The recording's <c>mods</c> map (setups.md, What is recorded).</summary>
-internal static class SetupMods {
+internal static class SetupMods
+{
   /// <summary>
   /// <c>exlib</c> first, at the version the first of <paramref name="mods"/> that names exlib
   /// requires, or at <paramref name="exlibVersion"/> when none does; then each mod at its
@@ -19,7 +20,8 @@ internal static class SetupMods {
     IReadOnlyList<string> mods,
     Func<string, SetupModVersions> versions,
     string exlibVersion
-  ) {
+  )
+  {
     SetupModVersions[] each = [.. mods.Select(versions)];
     string exlib =
       each.Select(v => v.Exlib).FirstOrDefault(v => v != null) ?? exlibVersion;
@@ -28,7 +30,8 @@ internal static class SetupMods {
 
   /// <summary>The versions a <c>modinfo.json</c> text names, its keys in any case.</summary>
   /// <exception cref="InvalidOperationException">The modinfo names no version.</exception>
-  public static SetupModVersions FromModInfo(string json) {
+  public static SetupModVersions FromModInfo(string json)
+  {
     JObject node = JObject.Parse(json);
     string version =
       node.GetValue("version", StringComparison.OrdinalIgnoreCase)

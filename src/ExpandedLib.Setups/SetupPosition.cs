@@ -8,8 +8,10 @@ namespace ExpandedLib.Scenarios;
 
 /// <summary>An <c>at</c> of a setup file: a plot-local cell, or a cell named by what an id
 /// placed (setups.md, Positions).</summary>
-internal sealed class SetupPosition {
-  private enum Frame {
+internal sealed class SetupPosition
+{
+  private enum Frame
+  {
     None,
     Cell,
     Layout,
@@ -30,7 +32,8 @@ internal sealed class SetupPosition {
     Frame frame,
     Vec3i? offset,
     BlockFacing? beyond
-  ) {
+  )
+  {
     _plain = plain;
     Of = of;
     _frame = frame;
@@ -42,7 +45,8 @@ internal sealed class SetupPosition {
   public static SetupPosition OfId(string id) =>
     new(null, id, Frame.None, null, null);
 
-  public static SetupPosition Parse(JToken? token, SetupJson.Where where) {
+  public static SetupPosition Parse(JToken? token, SetupJson.Where where)
+  {
     if (token is JArray)
       return new(Triple(token, where), null, Frame.None, null, null);
     JObject node = SetupJson.Object(token, where);
@@ -65,7 +69,8 @@ internal sealed class SetupPosition {
     Frame frame =
       frames.Length == 0
         ? Frame.None
-        : frames[0] switch {
+        : frames[0] switch
+        {
           "cell" => Frame.Cell,
           "layout" => Frame.Layout,
           _ => Frame.Port,
@@ -73,7 +78,8 @@ internal sealed class SetupPosition {
     Vec3i? offset =
       frames.Length == 0 ? null : Triple(node[frames[0]], where.In(frames[0]));
     BlockFacing? beyond = null;
-    if (node["beyond"] != null) {
+    if (node["beyond"] != null)
+    {
       string face = SetupJson.String(node["beyond"], where.In("beyond"));
       beyond = face is "n" or "e" or "s" or "w" or "u" or "d"
         ? ExOrientation.FacingFromSide(face)
@@ -87,7 +93,8 @@ internal sealed class SetupPosition {
   /// <summary>The cell this position names in <paramref name="world"/>.</summary>
   /// <exception cref="SetupFileException">The id has placed nothing, or a structure form names
   /// a block that is no exlib structure or a footprint cell with no port.</exception>
-  public BlockPos Resolve(ISetupWorld world) {
+  public BlockPos Resolve(ISetupWorld world)
+  {
     if (_plain is { } p)
       return new BlockPos(p.X, p.Y, p.Z);
     SetupPlacement placed =
@@ -98,7 +105,8 @@ internal sealed class SetupPosition {
       throw new SetupFileException(
         $"\"{Of}\" is no exlib structure, so it has no cell, layout or port."
       );
-    BlockPos cell = _frame switch {
+    BlockPos cell = _frame switch
+    {
       Frame.Cell => FootprintCell(frame!),
       Frame.Layout => frame!.Layout?.Invoke(_offset!)
         ?? throw new SetupFileException($"\"{Of}\" has no layout."),
@@ -114,12 +122,14 @@ internal sealed class SetupPosition {
     return cell.AddCopy(face);
   }
 
-  private BlockPos FootprintCell(SetupFrame frame) {
+  private BlockPos FootprintCell(SetupFrame frame)
+  {
     Vec3i r = ExOrientation.RotateOffset(_offset!, frame.Angle);
     return frame.Principal.AddCopy(r.X, r.Y, r.Z);
   }
 
-  private BlockPos PortCell(SetupFrame frame) {
+  private BlockPos PortCell(SetupFrame frame)
+  {
     BlockPos at = FootprintCell(frame);
     var cell = frame.Footprint.FirstOrDefault(c => c.Pos.Equals(at));
     BlockFacing face =
@@ -131,7 +141,8 @@ internal sealed class SetupPosition {
     return at.AddCopy(face);
   }
 
-  private static Vec3i Triple(JToken? token, SetupJson.Where where) {
+  private static Vec3i Triple(JToken? token, SetupJson.Where where)
+  {
     JArray a = SetupJson.Array(token, where);
     if (a.Count != 3)
       throw where.Fail("expected [x, y, z].");

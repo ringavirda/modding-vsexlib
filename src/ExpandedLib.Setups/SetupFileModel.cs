@@ -13,7 +13,8 @@ internal sealed record RecordedRunSpec(
   string Id,
   SetupPosition At,
   Reading? Entered
-) {
+)
+{
   public IReadOnlyList<string> SeriesNames =>
     Entered == null
       ? ["medium", "flow", "pressure", "temperature", "volume"]
@@ -86,7 +87,8 @@ internal sealed record SetupVariant(
 /// every id named resolved, the readings, tests and checks parsed. The layout is kept as written
 /// for the layout reader; its legend's ids and runs join the file's ids.
 /// </summary>
-internal sealed class SetupFileModel {
+internal sealed class SetupFileModel
+{
   private static readonly string[] FileKeys =
   [
     "setup",
@@ -169,7 +171,8 @@ internal sealed class SetupFileModel {
 
   /// <summary>The steps a variant inserts after a layout entry, run as soon as that entry is
   /// placed.</summary>
-  public IReadOnlyList<(string Id, IReadOnlyList<SetupStep> Steps)> AfterEntry {
+  public IReadOnlyList<(string Id, IReadOnlyList<SetupStep> Steps)> AfterEntry
+  {
     get;
     private set;
   } = [];
@@ -265,7 +268,8 @@ internal sealed class SetupFileModel {
   /// <exception cref="SetupFileException">The file is malformed, names an unknown key, declares
   /// an id twice or names one nobody declares, or its <c>live</c> is not one of
   /// <see cref="LiveReasons"/>; the message names the file, where and the key.</exception>
-  public static SetupFileModel Parse(string text, string file) {
+  public static SetupFileModel Parse(string text, string file)
+  {
     JObject root = SetupJson.ParseObject(text, file);
     var top = new SetupJson.Where(file, "");
     foreach (string refused in new[] { "cases", "matrix" })
@@ -304,9 +308,11 @@ internal sealed class SetupFileModel {
       throw top.In("seconds").Fail("runs at least 3 seconds.");
     var steady = Window(root["steady"], top.In("steady"), seconds);
     bool stepped = true;
-    if (root["clock"] != null) {
+    if (root["clock"] != null)
+    {
       string clock = SetupJson.String(root["clock"], top.In("clock"));
-      stepped = clock switch {
+      stepped = clock switch
+      {
         "stepped" => true,
         "real" => false,
         _ => throw top.In("clock")
@@ -314,13 +320,15 @@ internal sealed class SetupFileModel {
       };
     }
     string aim = "direct";
-    if (root["aim"] != null) {
+    if (root["aim"] != null)
+    {
       aim = SetupJson.String(root["aim"], top.In("aim"));
       if (aim is not ("direct" or "ray"))
         throw top.In("aim").Fail($"\"{aim}\" is not \"direct\" or \"ray\".");
     }
     double timeout = seconds * 1.05 + 120;
-    if (root["timeout"] != null) {
+    if (root["timeout"] != null)
+    {
       timeout = SetupJson.Number(root["timeout"], top.In("timeout"));
       double floor = seconds * 1.05 + 60;
       if (timeout < floor)
@@ -349,13 +357,17 @@ internal sealed class SetupFileModel {
           .Strings(root["allowErrors"], top.In("allowErrors"))
           .Select((p, i) => (p, i))
       )
-        try {
+        try
+        {
           _ = new Regex(pattern);
-        } catch (ArgumentException e) {
+        }
+        catch (ArgumentException e)
+        {
           throw top.In("allowErrors").At(i).Fail(e.Message);
         }
     int[] plot = [16, 16, 16];
-    if (root["plot"] != null) {
+    if (root["plot"] != null)
+    {
       JArray a = SetupJson.Array(root["plot"], top.In("plot"));
       if (a.Count != 3)
         throw top.In("plot").Fail("expected [x, y, z].");
@@ -367,7 +379,8 @@ internal sealed class SetupFileModel {
         throw top.In("plot").Fail("takes sizes of at least 1.");
     }
     int ground = 0;
-    if (root["ground"] != null) {
+    if (root["ground"] != null)
+    {
       ground = SetupJson.Integer(root["ground"], top.In("ground"));
       if (ground is < 1 or > MaxGround)
         throw top.In("ground")
@@ -382,7 +395,8 @@ internal sealed class SetupFileModel {
     var declared = new Dictionary<string, string>();
     var placements = new Dictionary<string, string?>();
     var runs = new HashSet<string>();
-    void Declare(string id, string what, SetupJson.Where where) {
+    void Declare(string id, string what, SetupJson.Where where)
+    {
       if (declared.TryGetValue(id, out string? earlier))
         throw where.Fail(
           $"\"{id}\" is declared twice, by {earlier} and {what}."
@@ -391,22 +405,26 @@ internal sealed class SetupFileModel {
     }
 
     if (layout?["legend"] is JObject legend)
-      foreach (JProperty entry in legend.Properties()) {
+      foreach (JProperty entry in legend.Properties())
+      {
         if (entry.Value is not JObject e)
           continue;
         SetupJson.Where w = top.In("layout").In("legend").In(entry.Name);
-        if (e["run"] is JValue run && run.Type == JTokenType.String) {
+        if (e["run"] is JValue run && run.Type == JTokenType.String)
+        {
           string id = (string)run!;
           if (!SetupJson.IsId(id))
             throw w.In("run")
               .Fail($"\"{id}\" is not lower case words joined by -.");
-          if (runs.Add(id)) {
+          if (runs.Add(id))
+          {
             Declare(id, $"legend \"{entry.Name}\"", w.In("run"));
             placements[id] =
               e["code"]?.Type == JTokenType.String ? (string)e["code"]! : null;
           }
         }
-        if (e["id"] is JValue idValue && idValue.Type == JTokenType.String) {
+        if (e["id"] is JValue idValue && idValue.Type == JTokenType.String)
+        {
           string id = (string)idValue!;
           if (!SetupJson.IsId(id))
             throw w.In("id")
@@ -422,9 +440,11 @@ internal sealed class SetupFileModel {
       top.In("steps"),
       references
     );
-    void DeclareSteps(IEnumerable<SetupStep> list) {
+    void DeclareSteps(IEnumerable<SetupStep> list)
+    {
       foreach (SetupStep step in list.SelectMany(s => s.All()))
-        if (step.Id != null) {
+        if (step.Id != null)
+        {
           Declare(step.Id, step.Path, new SetupJson.Where(file, step.Path));
           placements[step.Id] =
             step.Body["code"]?.Type == JTokenType.String
@@ -457,7 +477,8 @@ internal sealed class SetupFileModel {
         var (c, i) in SetupJson
           .Array(root["checks"], top.In("checks"))
           .Select((c, i) => (c, i))
-      ) {
+      )
+      {
         SetupCheck check = SetupCheck.Parse(
           c,
           top.In("checks").At(i),
@@ -473,9 +494,11 @@ internal sealed class SetupFileModel {
         : ParseConfig(root["config"], top.In("config"));
 
     var variants = new List<SetupVariant>();
-    if (root["variants"] != null) {
+    if (root["variants"] != null)
+    {
       JObject all = SetupJson.Object(root["variants"], top.In("variants"));
-      foreach (JProperty v in all.Properties()) {
+      foreach (JProperty v in all.Properties())
+      {
         SetupJson.Where w = top.In("variants").In(v.Name);
         if (!VariantName.IsMatch(v.Name))
           throw w.Fail($"\"{v.Name}\" is not lower case words joined by -.");
@@ -511,7 +534,8 @@ internal sealed class SetupFileModel {
     );
 
     IReadOnlyList<string> tickOrders = [];
-    if (root["tickOrders"] != null) {
+    if (root["tickOrders"] != null)
+    {
       tickOrders = SetupJson.Strings(root["tickOrders"], top.In("tickOrders"));
       if (
         tickOrders.Count is < 2 or > 4
@@ -527,14 +551,15 @@ internal sealed class SetupFileModel {
         variants.SelectMany(v => v.Checks ?? [])
       )
     )
-      foreach (string run in check.Runs)
-        if (!runs.Contains(run))
-          throw top.In("checks")
-            .Fail($"check \"{check.Id}\": \"{run}\" is no run.");
+    foreach (string run in check.Runs)
+      if (!runs.Contains(run))
+        throw top.In("checks")
+          .Fail($"check \"{check.Id}\": \"{run}\" is no run.");
     foreach (var (id, where) in references.Placements)
       if (!placements.ContainsKey(id))
         throw where.Fail($"\"{id}\" is placed by no step or legend entry.");
-    foreach (var (reading, where) in references.SeriesNamed) {
+    foreach (var (reading, where) in references.SeriesNamed)
+    {
       RecordedMachineSpec? machine = record.Machines.FirstOrDefault(m =>
         m.Id == reading.Id
       );
@@ -554,7 +579,8 @@ internal sealed class SetupFileModel {
     }
 
     SetupLayout? drawn = null;
-    if (layout != null) {
+    if (layout != null)
+    {
       SetupJson.Where layoutWhere = top.In("layout");
       SetupJson.Where variantsWhere = top.In("variants");
       drawn = SetupLayout.Parse(
@@ -574,7 +600,8 @@ internal sealed class SetupFileModel {
     }
 
     string? live = null;
-    if (root["live"] != null) {
+    if (root["live"] != null)
+    {
       live = SetupJson.String(root["live"], top.In("live"));
       if (!LiveReasons.Contains(live))
         throw top.In("live")
@@ -583,7 +610,8 @@ internal sealed class SetupFileModel {
           );
     }
 
-    return new SetupFileModel {
+    return new SetupFileModel
+    {
       File = file,
       Live = live,
       Setup = setup,
@@ -623,10 +651,12 @@ internal sealed class SetupFileModel {
     JToken? token,
     SetupJson.Where where,
     int seconds
-  ) {
+  )
+  {
     int from = seconds - seconds / 3;
     int to = seconds;
-    if (token == null) {
+    if (token == null)
+    {
       if (to - from < 2)
         throw where.Fail(
           $"the last third of {seconds} s is under 2 s; the file takes a \"steady\"."
@@ -650,11 +680,13 @@ internal sealed class SetupFileModel {
     SetupJson.Where where,
     SetupReferences references,
     int seconds
-  ) {
+  )
+  {
     var during = new List<SetupDuring>();
     foreach (
       var (t, i) in SetupJson.Array(token, where).Select((t, i) => (t, i))
-    ) {
+    )
+    {
       SetupJson.Where w = where.At(i);
       JObject node = SetupJson.Object(t, w);
       SetupJson.RefuseUnknown(
@@ -699,7 +731,8 @@ internal sealed class SetupFileModel {
           throw new SetupJson.Where(where.File, step.Path).Fail(
             "\"pickup\" is not a step in a \"during\": a live during gives its spawns only at settle, so the harness and the live runner would not agree on what lies there."
           );
-      if (node["at"] != null) {
+      if (node["at"] != null)
+      {
         int second = SetupJson.Integer(node["at"], w.In("at"));
         if (second >= seconds)
           throw w.In("at")
@@ -741,7 +774,8 @@ internal sealed class SetupFileModel {
     return during;
   }
 
-  private static SetupPackSpec ParsePack(JToken? token, SetupJson.Where where) {
+  private static SetupPackSpec ParsePack(JToken? token, SetupJson.Where where)
+  {
     JObject node = SetupJson.Object(token, where);
     SetupJson.RefuseUnknown(
       node,
@@ -765,7 +799,8 @@ internal sealed class SetupFileModel {
         JProperty p in SetupJson
           .Object(node["after"], where.In("after"))
           .Properties()
-      ) {
+      )
+      {
         SetupJson.Where w = where.In("after").In(p.Name);
         if (!Regex.IsMatch(p.Name, "^[a-z0-9]+/setups/[a-z0-9]+(-[a-z0-9]+)*$"))
           throw w.Fail(
@@ -779,7 +814,8 @@ internal sealed class SetupFileModel {
         var (item, i) in SetupJson
           .Array(node["grants"], where.In("grants"))
           .Select((g, i) => (g, i))
-      ) {
+      )
+      {
         SetupJson.Where w = where.In("grants").At(i);
         JObject grant = SetupJson.Object(item, w);
         SetupJson.RefuseUnknown(grant, w, "code", "count", "until");
@@ -797,7 +833,8 @@ internal sealed class SetupFileModel {
       }
     IReadOnlyList<(string Code, int Count)> endStacks = [];
     IReadOnlyList<string> endStanding = [];
-    if (node["ends"] != null) {
+    if (node["ends"] != null)
+    {
       JObject ends = SetupJson.Object(node["ends"], where.In("ends"));
       SetupJson.RefuseUnknown(ends, where.In("ends"), "stacks", "standing");
       endStacks = Counts(ends["stacks"], where.In("ends").In("stacks"));
@@ -821,8 +858,10 @@ internal sealed class SetupFileModel {
     string file,
     SetupPackSpec? pack,
     IEnumerable<SetupStep> steps
-  ) {
-    foreach (SetupStep step in steps.SelectMany(s => s.All())) {
+  )
+  {
+    foreach (SetupStep step in steps.SelectMany(s => s.All()))
+    {
       var where = new SetupJson.Where(file, step.Path);
       if (pack == null && (step.Draws.Count > 0 || step.Gives.Count > 0))
         throw where.Fail(
@@ -838,7 +877,8 @@ internal sealed class SetupFileModel {
   internal static IReadOnlyList<(string Code, int Count)> Counts(
     JToken? token,
     SetupJson.Where where
-  ) {
+  )
+  {
     if (token == null)
       return [];
     return
@@ -850,7 +890,8 @@ internal sealed class SetupFileModel {
     ];
   }
 
-  internal static int PositiveCount(JToken? token, SetupJson.Where where) {
+  internal static int PositiveCount(JToken? token, SetupJson.Where where)
+  {
     int count = SetupJson.Integer(token, where);
     if (count < 1)
       throw where.Fail("is at least 1.");
@@ -862,7 +903,8 @@ internal sealed class SetupFileModel {
     SetupJson.Where where,
     SetupReferences references,
     IReadOnlyDictionary<string, string?> placements
-  ) {
+  )
+  {
     JObject node = SetupJson.Object(token, where);
     SetupJson.RefuseUnknown(node, where, "runs", "machines");
     var runs = new List<RecordedRunSpec>();
@@ -872,7 +914,8 @@ internal sealed class SetupFileModel {
         JProperty p in SetupJson
           .Object(node["runs"], where.In("runs"))
           .Properties()
-      ) {
+      )
+      {
         SetupJson.Where w = where.In("runs").In(p.Name);
         references.Placement(p.Name, w);
         JObject run = SetupJson.Object(p.Value, w);
@@ -899,7 +942,8 @@ internal sealed class SetupFileModel {
         JProperty p in SetupJson
           .Object(node["machines"], where.In("machines"))
           .Properties()
-      ) {
+      )
+      {
         SetupJson.Where w = where.In("machines").In(p.Name);
         references.Placement(p.Name, w);
         JObject machine = SetupJson.Object(p.Value, w);
@@ -946,9 +990,11 @@ internal sealed class SetupFileModel {
     SetupJson.Where where,
     ReadingScope scope,
     string? except
-  ) {
+  )
+  {
     var list = new List<(string, string, Reading)>();
-    foreach (JProperty p in node.Properties()) {
+    foreach (JProperty p in node.Properties())
+    {
       if (p.Name == except)
         continue;
       SetupJson.Where w = where.In(p.Name);
@@ -971,7 +1017,8 @@ internal sealed class SetupFileModel {
     IReadOnlyList<SetupStep> mainSteps,
     IReadOnlyList<SetupDuring> mainDuring,
     int mainSeconds
-  ) {
+  )
+  {
     HashSet<string> stepIds =
     [
       .. mainSteps
@@ -988,7 +1035,8 @@ internal sealed class SetupFileModel {
         var (id, i) in SetupJson
           .Strings(node["drop"], where.In("drop"))
           .Select((id, i) => (id, i))
-      ) {
+      )
+      {
         references.Placement(id, where.In("drop").At(i));
         drop.Add(id);
       }
@@ -998,7 +1046,8 @@ internal sealed class SetupFileModel {
         JProperty p in SetupJson
           .Object(node["replace"], where.In("replace"))
           .Properties()
-      ) {
+      )
+      {
         references.Placement(p.Name, where.In("replace").In(p.Name));
         if (!stepIds.Contains(p.Name))
           continue;
@@ -1016,7 +1065,8 @@ internal sealed class SetupFileModel {
         JProperty p in SetupJson
           .Object(node["after"], where.In("after"))
           .Properties()
-      ) {
+      )
+      {
         references.Placement(p.Name, where.In("after").In(p.Name));
         IReadOnlyList<SetupStep> inserted = SetupSteps.ParseList(
           p.Value,
@@ -1031,7 +1081,8 @@ internal sealed class SetupFileModel {
         ? []
         : ParseConfig(node["config"], where.In("config"));
     int? seconds = null;
-    if (node["seconds"] != null) {
+    if (node["seconds"] != null)
+    {
       seconds = SetupJson.Integer(node["seconds"], where.In("seconds"));
       if (seconds < 3)
         throw where.In("seconds").Fail("runs at least 3 seconds.");
@@ -1042,7 +1093,8 @@ internal sealed class SetupFileModel {
       : seconds != null ? Window(null, where.In("seconds"), seconds.Value)
       : null;
     IReadOnlyList<SetupDuring>? during = null;
-    if (node["during"] != null) {
+    if (node["during"] != null)
+    {
       during = ParseDuring(
         node["during"],
         where.In("during"),
@@ -1050,7 +1102,8 @@ internal sealed class SetupFileModel {
         seconds ?? mainSeconds
       );
       declareSteps(during.SelectMany(d => d.Steps));
-    } else if (seconds is { } own)
+    }
+    else if (seconds is { } own)
       foreach (var (d, i) in mainDuring.Select((d, i) => (d, i)))
         if ((d.At ?? d.From) >= own)
           throw where
@@ -1059,7 +1112,8 @@ internal sealed class SetupFileModel {
               $"{own} ends the run before the inherited during[{i}].{(d.At != null ? "at" : "from")}, second {d.At ?? d.From}."
             );
     string? record = null;
-    if (node["record"] != null) {
+    if (node["record"] != null)
+    {
       record = SetupJson.String(node["record"], where.In("record"));
       if (!SetupJson.IsId(record))
         throw where.In("record").Fail("is not lower case words joined by -.");
@@ -1070,13 +1124,15 @@ internal sealed class SetupFileModel {
     )
       throw where.In("tickOrders").Fail("is true or absent.");
     List<SetupCheck>? checks = null;
-    if (node["checks"] != null) {
+    if (node["checks"] != null)
+    {
       checks = [];
       foreach (
         var (c, i) in SetupJson
           .Array(node["checks"], where.In("checks"))
           .Select((c, i) => (c, i))
-      ) {
+      )
+      {
         SetupCheck check = SetupCheck.Parse(
           c,
           where.In("checks").At(i),
@@ -1091,7 +1147,8 @@ internal sealed class SetupFileModel {
       }
     }
     string? fails = null;
-    if (node["fails"] != null) {
+    if (node["fails"] != null)
+    {
       fails = SetupJson.String(node["fails"], where.In("fails"));
       if (!(checks ?? mainChecks).Any(c => c.Id == fails))
         throw where.In("fails").Fail($"\"{fails}\" is no check of this case.");
@@ -1115,21 +1172,23 @@ internal sealed class SetupFileModel {
   private static IReadOnlyList<SetupConfigValue> ParseConfig(
     JToken? token,
     SetupJson.Where where
-  ) {
+  )
+  {
     var values = new List<SetupConfigValue>();
     foreach (JProperty mod in SetupJson.Object(token, where).Properties())
-      foreach (
-        JProperty key in SetupJson
-          .Object(mod.Value, where.In(mod.Name))
-          .Properties()
-      ) {
-        if (key.Value is not JValue { Type: not JTokenType.Null } value)
-          throw where
-            .In(mod.Name)
-            .In(key.Name)
-            .Fail("is a number, a boolean or text.");
-        values.Add(new SetupConfigValue(mod.Name, key.Name, value));
-      }
+    foreach (
+      JProperty key in SetupJson
+        .Object(mod.Value, where.In(mod.Name))
+        .Properties()
+    )
+    {
+      if (key.Value is not JValue { Type: not JTokenType.Null } value)
+        throw where
+          .In(mod.Name)
+          .In(key.Name)
+          .Fail("is a number, a boolean or text.");
+      values.Add(new SetupConfigValue(mod.Name, key.Name, value));
+    }
     return values;
   }
 
@@ -1137,7 +1196,8 @@ internal sealed class SetupFileModel {
   /// steps, drawing, timing, checks, recording and config with the variant's delta applied.</summary>
   /// <exception cref="SetupFileException">The variant's layers or entry replacements break a rule
   /// of setups.md, What the reader refuses; the message names the variant.</exception>
-  public SetupFileModel ForVariant(SetupVariant variant) {
+  public SetupFileModel ForVariant(SetupVariant variant)
+  {
     SetupJson.Where where = new SetupJson.Where(File, "")
       .In("variants")
       .In(variant.Name);
@@ -1193,16 +1253,16 @@ internal sealed class SetupFileModel {
       [.. Record.Machines.Where(m => !gone.Contains(m.Id))]
     );
     foreach (SetupCheck check in model.Checks)
-      foreach (
-        SeriesReading series in (check.Test?.Readings ?? [])
-          .SelectMany(r => r.All())
-          .OfType<SeriesReading>()
-          .Concat(check.Series == null ? [] : [check.Series])
-      )
-        if (gone.Contains(series.Id))
-          throw where.Fail(
-            $"check \"{check.Id}\" reads {series.Describe}, which the case does not record."
-          );
+    foreach (
+      SeriesReading series in (check.Test?.Readings ?? [])
+        .SelectMany(r => r.All())
+        .OfType<SeriesReading>()
+        .Concat(check.Series == null ? [] : [check.Series])
+    )
+      if (gone.Contains(series.Id))
+        throw where.Fail(
+          $"check \"{check.Id}\" reads {series.Describe}, which the case does not record."
+        );
     return model;
   }
 
@@ -1210,9 +1270,11 @@ internal sealed class SetupFileModel {
     IReadOnlyList<SetupStep> steps,
     SetupVariant variant,
     HashSet<string> seen
-  ) {
+  )
+  {
     var result = new List<SetupStep>();
-    foreach (SetupStep step in steps) {
+    foreach (SetupStep step in steps)
+    {
       string? id = step.Id;
       if (id != null)
         seen.Add(id);

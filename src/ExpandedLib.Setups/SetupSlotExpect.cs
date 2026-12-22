@@ -11,7 +11,8 @@ namespace ExpandedLib.Scenarios;
 /// <summary>The <c>expect</c> forms that read the hotbar: <c>{ slot, code?, count?, grade?, attribute?: { key,
 /// equals } }</c> for one slot, and <c>{ code, count? }</c> with no <c>slot</c> for an item anywhere in the
 /// hotbar. Both layers read the stacks and test them here.</summary>
-internal static class SetupSlotExpect {
+internal static class SetupSlotExpect
+{
   /// <summary>The number of hotbar slots a <c>slot</c> index may name.</summary>
   public const int Slots = 12;
 
@@ -33,8 +34,10 @@ internal static class SetupSlotExpect {
   /// <c>count</c>, <c>grade</c> and <c>attribute</c>, the slot is no hotbar index, <c>code</c> is neither a
   /// string nor null, <c>count</c> or <c>grade</c> is no whole number, <c>attribute</c> lacks a <c>key</c> or an <c>equals</c>, or a
   /// hotbar-wide reading has an <c>attribute</c>.</exception>
-  public static void Validate(JObject body, SetupJson.Where at) {
-    if (IsHotbar(body)) {
+  public static void Validate(JObject body, SetupJson.Where at)
+  {
+    if (IsHotbar(body))
+    {
       SetupJson.RefuseUnknown(body, at, "code", "count");
       if (body["count"] != null)
         SetupJson.Integer(body["count"], at.In("count"));
@@ -65,7 +68,8 @@ internal static class SetupSlotExpect {
       SetupJson.Integer(body["count"], at.In("count"));
     if (body["grade"] != null)
       SetupJson.Integer(body["grade"], at.In("grade"));
-    if (body["attribute"] != null) {
+    if (body["attribute"] != null)
+    {
       SetupJson.Where where = at.In("attribute");
       JObject attribute = SetupJson.Object(body["attribute"], where);
       SetupJson.RefuseUnknown(attribute, where, "key", "equals");
@@ -79,7 +83,8 @@ internal static class SetupSlotExpect {
 
   /// <summary>Checks the one-of <c>slot</c> and <c>code</c> a <c>select</c> takes.</summary>
   /// <exception cref="SetupFileException">The body has both keys or neither, or <c>code</c> is no string.</exception>
-  public static void ValidateSelect(JObject body, SetupJson.Where at) {
+  public static void ValidateSelect(JObject body, SetupJson.Where at)
+  {
     if ((body["slot"] == null) == (body["code"] == null))
       throw at.Fail("takes one of \"slot\" and \"code\".");
     if (body["code"] != null)
@@ -95,7 +100,8 @@ internal static class SetupSlotExpect {
     string code,
     IReadOnlyList<ItemStack?> hotbar,
     int slots
-  ) {
+  )
+  {
     var wanted = new AssetLocation(code);
     for (int i = 0; i < Math.Min(slots, hotbar.Count); i++)
       if (hotbar[i] is { } stack && wanted.Equals(stack.Collectible.Code))
@@ -112,7 +118,8 @@ internal static class SetupSlotExpect {
   public static string? HotbarMismatch(
     JObject body,
     IEnumerable<ItemStack?> hotbar
-  ) {
+  )
+  {
     string code = (string)body["code"]!;
     int held = HotbarHeld(body, hotbar);
     if (held == 0)
@@ -123,7 +130,8 @@ internal static class SetupSlotExpect {
   }
 
   /// <summary>The total stack size of the hotbar's stacks of a hotbar-wide reading's <c>code</c>.</summary>
-  public static int HotbarHeld(JObject body, IEnumerable<ItemStack?> hotbar) {
+  public static int HotbarHeld(JObject body, IEnumerable<ItemStack?> hotbar)
+  {
     var wanted = new AssetLocation((string)body["code"]!);
     int held = 0;
     foreach (ItemStack? stack in hotbar)
@@ -149,21 +157,25 @@ internal static class SetupSlotExpect {
   /// <c>code</c> is an asset location whose domain defaults to <c>game</c>.</param>
   /// <param name="stack">The slot's stack, or null for an empty slot.</param>
   /// <returns>What differs, or null when the slot is as expected.</returns>
-  public static string? Mismatch(JObject body, ItemStack? stack) {
+  public static string? Mismatch(JObject body, ItemStack? stack)
+  {
     if (body["code"] is { Type: JTokenType.Null } && stack != null)
       return $"holds {Describe(stack)}, expected it empty";
-    if (body["code"] is { Type: JTokenType.String } code) {
+    if (body["code"] is { Type: JTokenType.String } code)
+    {
       if (stack == null)
         return $"is empty, expected {(string)code!}";
       if (!new AssetLocation((string)code!).Equals(stack.Collectible.Code))
         return $"holds {Describe(stack)}, expected {(string)code!}";
     }
-    if (body["count"] != null) {
+    if (body["count"] != null)
+    {
       int held = stack?.StackSize ?? 0;
       if (held != (int)body["count"]!)
         return $"holds a count of {held}, expected {(int)body["count"]!}";
     }
-    if (body["attribute"] is JObject attribute) {
+    if (body["attribute"] is JObject attribute)
+    {
       string key = (string)attribute["key"]!;
       object? value = stack?.Attributes?[key]?.GetValue();
       if (!Same(value, ((JValue)attribute["equals"]!).Value))
@@ -181,7 +193,8 @@ internal static class SetupSlotExpect {
       ? $"reads grade {grade}, expected {(int)expected}"
       : null;
 
-  internal static bool Same(object? actual, object? expected) {
+  internal static bool Same(object? actual, object? expected)
+  {
     if (actual == null || expected == null)
       return actual == expected;
     string a = Text(actual);

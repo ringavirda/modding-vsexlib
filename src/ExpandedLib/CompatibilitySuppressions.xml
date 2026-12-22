@@ -53,4 +53,18 @@
     <Right>lib/net10.0/exlib.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:ExpandedLib.Catalogues.ItemDie</Target>
+    <Left>lib/net10.0/exlib.dll</Left>
+    <Right>lib/net10.0/exlib.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:ExpandedLib.Catalogues.MachineTool</Target>
+    <Left>lib/net10.0/exlib.dll</Left>
+    <Right>lib/net10.0/exlib.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>
