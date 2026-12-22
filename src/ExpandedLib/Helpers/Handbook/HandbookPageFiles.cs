@@ -77,8 +77,11 @@ internal static class HandbookPageFiles {
     var givers = new Dictionary<string, AssetLocation>();
 
     foreach (
-      (AssetLocation location, GuiHandbookTextPage descriptor) in capi.Assets
-        .GetMany<GuiHandbookTextPage>(capi.Logger, Descriptors.TrimEnd('/'))
+      (AssetLocation location, GuiHandbookTextPage descriptor) in capi
+        .Assets.GetMany<GuiHandbookTextPage>(
+          capi.Logger,
+          Descriptors.TrimEnd('/')
+        )
         .OrderBy(pair => pair.Key.ToString())
     ) {
       if (

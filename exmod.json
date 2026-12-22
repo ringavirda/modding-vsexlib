@@ -25,6 +25,19 @@
     "SashWeights.Tests":   { "heapGb": 2 },
     "WasherPunch.Tests":   { "heapGb": 2 }
   },
+  "partitions": {
+    "ExpandedLib.Tests": {
+      "parts": [
+        { "name": "setups0", "heapGb": 3, "filter": "FullyQualifiedName~.SetupHoldTests.|FullyQualifiedName~.SetupExpectTests.|FullyQualifiedName~.SetupSceneTests.|FullyQualifiedName~.SetupPackStepTests.|FullyQualifiedName~.SetupPackCompleteTests.|FullyQualifiedName~.SetupPreflightTests.|FullyQualifiedName~.SetupSceneDumpTests." },
+        { "name": "setups1", "heapGb": 3, "paths": ["Setups"] },
+        { "name": "views0", "heapGb": 4, "filter": "FullyQualifiedName~.HeldClipTests.|FullyQualifiedName~.ItemViewsHideLargeTests.|FullyQualifiedName~.ItemViewsPassTests.|FullyQualifiedName~.ItemViewsSlotDepthTests.|FullyQualifiedName~.ItemViewsBlockTests.|FullyQualifiedName~.CollectibleViewsTests.|FullyQualifiedName~.LongGripTests.|FullyQualifiedName~.ViewBandsTests." },
+        { "name": "views1", "heapGb": 4, "paths": ["Views"] },
+        { "name": "recording", "heapGb": 3, "paths": ["Recording"] },
+        { "name": "harness", "heapGb": 4, "paths": ["Harness", "Checks"] },
+        { "name": "rest", "heapGb": 4 }
+      ]
+    }
+  },
   "serverMemoryGb": 2,
   "affectedAlways": [
     "ExWorldStateTests",

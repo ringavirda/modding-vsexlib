@@ -164,7 +164,10 @@ public static class HandbookFiles {
           Path.Combine(RepoPaths.Assets(domain), "config", "handbook"),
           ".json"
         )
-        .ToDictionary(f => f.Key, f => JObject.Parse(File.ReadAllText(f.Value))),
+        .ToDictionary(
+          f => f.Key,
+          f => JObject.Parse(File.ReadAllText(f.Value))
+        ),
       StringComparer.Ordinal
     );
 

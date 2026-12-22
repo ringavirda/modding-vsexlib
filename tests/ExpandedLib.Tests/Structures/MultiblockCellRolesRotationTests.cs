@@ -78,4 +78,20 @@ public class MultiblockCellRolesRotationTests {
       Render(machine.CellsWithRole(Flue))
     );
   }
+
+  // Fails when a turn keeps the cells owned at the old facing (mutant: SetStructureAngle leaves _ownedOffsets).
+  [Fact]
+  public void Turning_the_structure_moves_the_cells_it_owns() {
+    var (world, machine) = Stand();
+    StructureRig.Around(world, machine, RoledDef()).Complete();
+    var before = machine.CellsWithRole(Flue).ToList();
+    Assert.All(before, cell => Assert.True(machine.OwnsCell(cell)));
+
+    machine.Angle = 90;
+    world.AdvanceBlockEntityTime(3000);
+
+    var after = machine.CellsWithRole(Flue).ToList();
+    Assert.NotEmpty(after.Except(before));
+    Assert.All(after, cell => Assert.True(machine.OwnsCell(cell), $"{cell}"));
+  }
 }
