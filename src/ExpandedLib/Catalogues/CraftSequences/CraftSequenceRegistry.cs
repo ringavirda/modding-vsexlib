@@ -29,6 +29,11 @@ public sealed class CraftSequenceRegistry {
     StringComparer.OrdinalIgnoreCase
   );
 
+  private readonly Dictionary<
+    string,
+    Dictionary<string, CraftSequence>
+  > _byRecipe = new(StringComparer.OrdinalIgnoreCase);
+
   private readonly List<CraftToolDefault> _tools = [CraftToolDefault.Hammer];
 
   /// <summary>The per-tool stroke defaults, the built-in hammer first and then each declaration in
@@ -102,6 +107,13 @@ public sealed class CraftSequenceRegistry {
   public IReadOnlyList<string> Contribute(CraftSequenceSet set) {
     if (!_byMachine.TryGetValue(set.Machine, out List<CraftSequence>? held))
       _byMachine[set.Machine] = held = [];
+    if (
+      !_byRecipe.TryGetValue(
+        set.Machine,
+        out Dictionary<string, CraftSequence>? named
+      )
+    )
+      _byRecipe[set.Machine] = named = new(StringComparer.OrdinalIgnoreCase);
 
     foreach (CraftToolDefault tool in set.Tools ?? [])
       DefineTool(tool);
@@ -110,15 +122,7 @@ public sealed class CraftSequenceRegistry {
 
     var conflicts = new List<string>();
     foreach (CraftSequence sequence in set.Sequences) {
-      if (
-        held.Any(s =>
-          string.Equals(
-            s.Recipe,
-            sequence.Recipe,
-            StringComparison.OrdinalIgnoreCase
-          )
-        )
-      ) {
+      if (!named.TryAdd(sequence.Recipe, sequence)) {
         conflicts.Add(
           $"{set.Machine}: '{sequence.Recipe}' already has a sequence, so this one is ignored; the first declaration stands"
         );
@@ -139,12 +143,14 @@ public sealed class CraftSequenceRegistry {
   /// <summary>The sequence <paramref name="machine"/> has for the grid recipe named
   /// <paramref name="recipe"/>, or null.</summary>
   public CraftSequence? Sequence(string? machine, string? recipe) =>
-    recipe == null
-      ? null
-      : Sequences(machine)
-        .FirstOrDefault(s =>
-          string.Equals(s.Recipe, recipe, StringComparison.OrdinalIgnoreCase)
-        );
+    machine != null
+    && recipe != null
+    && _byRecipe.TryGetValue(
+      machine,
+      out Dictionary<string, CraftSequence>? named
+    )
+      ? named.GetValueOrDefault(recipe)
+      : null;
 
   /// <summary>The sequence any machine has for the grid recipe named <paramref name="recipe"/>,
   /// the earliest machine first, or null.</summary>
@@ -160,6 +166,7 @@ public sealed class CraftSequenceRegistry {
   /// The loader clears before repopulating on each world load.</summary>
   public void Clear() {
     _byMachine.Clear();
+    _byRecipe.Clear();
     _places.Clear();
     _tools.Clear();
     _tools.Add(CraftToolDefault.Hammer);

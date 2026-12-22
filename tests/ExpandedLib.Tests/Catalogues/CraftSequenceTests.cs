@@ -335,6 +335,24 @@ public sealed class CraftSequenceTests
     Assert.Equal(4, held.Steps.Length);
   }
 
+  // Fails when a cleared registry still answers by recipe or keeps the name taken (mutant: Clear leaves the names).
+  [Fact]
+  public void A_cleared_registry_takes_the_same_recipe_again()
+  {
+    var registry = new CraftSequenceRegistry();
+    (string, string)[] file =
+    [
+      ("iiex:config/craftsequences/workbench.json", ShaftHand),
+    ];
+    CraftSequenceLoader.Load(file, registry);
+
+    registry.Clear();
+
+    Assert.Null(registry.Sequence("workbench", "iiex:shaft hand"));
+    Assert.Empty(CraftSequenceLoader.Load(file, registry));
+    Assert.NotNull(registry.Sequence("WORKBENCH", "iiex:Shaft Hand"));
+  }
+
   // Fails when the registry files a sequence under the wrong machine.
   [Fact]
   public void Another_machine_may_declare_the_same_recipe()
