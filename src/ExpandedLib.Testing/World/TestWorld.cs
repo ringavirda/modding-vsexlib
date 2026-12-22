@@ -268,6 +268,7 @@ public sealed partial class TestWorld : IDisposable {
     where T : class {
     T made = Substitute.For<T>();
     BoundedCallCollection.Install(made);
+    CallsByMethod.Install(made);
     _substitutes.Add(made);
     return made;
   }
@@ -291,6 +292,15 @@ public sealed partial class TestWorld : IDisposable {
       object made in _substitutes.Concat(_playerMade.Values.SelectMany(m => m))
     )
       made.ClearSubstitute(ClearOptions.ReceivedCalls);
+  }
+
+  /// <summary>Has the world, its block accessor, its API and its calendar, the substitutes every tick reads
+  /// through, record from now on only the newest <paramref name="newest"/> to twice that many calls. The
+  /// others keep the record they have.</summary>
+  /// <param name="newest">The fewest newest calls kept, 1 or more.</param>
+  internal void KeepCalls(int newest) {
+    foreach (object made in new object[] { World, Accessor, Api, Calendar })
+      BoundedCallCollection.Of(made).Newest = newest;
   }
 
   /// <summary>Clears the values NSubstitute made up for the unconfigured calls of every live substitute of
@@ -1147,9 +1157,9 @@ public sealed partial class TestWorld : IDisposable {
   // The block reads the server and the client accessor answer from the same store.
   private void StubBlockReads(IBlockAccessor a) {
     a.GetBlock(Arg.Any<BlockPos>())
-      .Returns(ci => ReadBlock(ci.Arg<BlockPos>()));
+      .Returns(ci => ReadBlock(ci.ArgAt<BlockPos>(0)));
     a.GetBlock(Arg.Any<BlockPos>(), Arg.Any<int>())
-      .Returns(ci => ReadBlock(ci.Arg<BlockPos>(), ci.ArgAt<int>(1)));
+      .Returns(ci => ReadBlock(ci.ArgAt<BlockPos>(0), ci.ArgAt<int>(1)));
     a.GetBlock(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<int>())
       .Returns(ci =>
         ReadBlock(
@@ -1159,15 +1169,15 @@ public sealed partial class TestWorld : IDisposable {
       );
     a.GetBlock(Arg.Any<int>())
       .Returns(ci =>
-        _blocksById.TryGetValue(ci.Arg<int>(), out var b) ? b : Air
+        _blocksById.TryGetValue(ci.ArgAt<int>(0), out var b) ? b : Air
       );
     a.GetMostSolidBlock(Arg.Any<BlockPos>())
       .Returns(ci =>
-        ReadBlock(ci.Arg<BlockPos>(), BlockLayersAccess.MostSolid)
+        ReadBlock(ci.ArgAt<BlockPos>(0), BlockLayersAccess.MostSolid)
       );
     // The one accessor call that can tell an absent cell from an unreadable one.
     a.GetChunkAtBlockPos(Arg.Any<BlockPos>())
-      .Returns(ci => IsChunkLoaded(ci.Arg<BlockPos>()) ? _loadedChunk : null);
+      .Returns(ci => IsChunkLoaded(ci.ArgAt<BlockPos>(0)) ? _loadedChunk : null);
     // Coordinate overloads vanilla's multiblock code reads through; the int overload is obsolete
     // but still called.
 #pragma warning disable CS0618
@@ -1197,12 +1207,12 @@ public sealed partial class TestWorld : IDisposable {
 
     StubBlockReads(a);
     a.GetBlockEntity(Arg.Any<BlockPos>())
-      .Returns(ci => ReadBlockEntity(ci.Arg<BlockPos>()));
+      .Returns(ci => ReadBlockEntity(ci.ArgAt<BlockPos>(0)));
     // GetBlockEntity<T> is an open generic NSubstitute cannot bind by type.
     Handled(a, new TypedBlockEntityCallHandler(ReadBlockEntity));
     // Resolve-by-code; orientation behaviours read a null here as an undeclared variant.
     a.GetBlock(Arg.Any<AssetLocation>())
-      .Returns(ci => GetByCode(ci.Arg<AssetLocation>()));
+      .Returns(ci => GetByCode(ci.ArgAt<AssetLocation>(0)));
 
     a.When(x => x.SetBlock(Arg.Any<int>(), Arg.Any<BlockPos>()))
       .Do(ci => DoSetBlock(ci.ArgAt<int>(0), ci.ArgAt<BlockPos>(1)));
@@ -1224,9 +1234,9 @@ public sealed partial class TestWorld : IDisposable {
     a.When(x => x.ExchangeBlock(Arg.Any<int>(), Arg.Any<BlockPos>()))
       .Do(ci => DoExchangeBlock(ci.ArgAt<int>(0), ci.ArgAt<BlockPos>(1)));
     a.When(x => x.MarkBlockDirty(Arg.Any<BlockPos>()))
-      .Do(ci => MarkRedraw(ci.Arg<BlockPos>()));
+      .Do(ci => MarkRedraw(ci.ArgAt<BlockPos>(0)));
     a.When(x => x.MarkBlockEntityDirty(Arg.Any<BlockPos>()))
-      .Do(ci => _serverDirty.Add(ci.Arg<BlockPos>()));
+      .Do(ci => _serverDirty.Add(ci.ArgAt<BlockPos>(0)));
     a.When(x =>
         x.SpawnBlockEntity(
           Arg.Any<string>(),
@@ -1245,7 +1255,7 @@ public sealed partial class TestWorld : IDisposable {
         DoBreak(ci.ArgAt<BlockPos>(0), ci.ArgAt<IPlayer>(1), ci.ArgAt<float>(2))
       );
     a.When(x => x.RemoveBlockEntity(Arg.Any<BlockPos>()))
-      .Do(ci => DoRemoveBlockEntity(ci.Arg<BlockPos>()));
+      .Do(ci => DoRemoveBlockEntity(ci.ArgAt<BlockPos>(0)));
 
     // WalkBlocks over an inclusive box, reading the store cell by cell.
     a.When(x =>
@@ -1287,7 +1297,7 @@ public sealed partial class TestWorld : IDisposable {
   private ICachingBlockAccessor BuildCachingAccessor() {
     var a = Made<ICachingBlockAccessor>();
     a.GetBlock(Arg.Any<BlockPos>())
-      .Returns(ci => ReadBlock(ci.Arg<BlockPos>()));
+      .Returns(ci => ReadBlock(ci.ArgAt<BlockPos>(0)));
     a.IsValidPos(Arg.Any<BlockPos>()).Returns(true);
     a.LastChunkLoaded.Returns(true);
     return a;
@@ -1362,14 +1372,14 @@ public sealed partial class TestWorld : IDisposable {
     w.GetCachingBlockAccessor(Arg.Any<bool>(), Arg.Any<bool>())
       .Returns(_ => BuildCachingAccessor());
     w.GetBlock(Arg.Any<AssetLocation>())
-      .Returns(ci => GetByCode(ci.Arg<AssetLocation>()));
+      .Returns(ci => GetByCode(ci.ArgAt<AssetLocation>(0)));
     w.GetBlock(Arg.Any<int>())
       .Returns(ci =>
-        _blocksById.TryGetValue(ci.Arg<int>(), out var b) ? b : Air
+        _blocksById.TryGetValue(ci.ArgAt<int>(0), out var b) ? b : Air
       );
     w.GetItem(Arg.Any<AssetLocation>())
-      .Returns(ci => GetItem(ci.Arg<AssetLocation>()));
-    w.GetItem(Arg.Any<int>()).Returns(ci => GetItem(ci.Arg<int>()));
+      .Returns(ci => GetItem(ci.ArgAt<AssetLocation>(0)));
+    w.GetItem(Arg.Any<int>()).Returns(ci => GetItem(ci.ArgAt<int>(0)));
     // Wildcard searches over the registries, as the game answers them.
     w.SearchItems(Arg.Any<AssetLocation>())
       .Returns(ci =>
@@ -1577,14 +1587,14 @@ public sealed partial class TestWorld : IDisposable {
     w.Rand.Returns(new Random(1));
     w.ElapsedMilliseconds.Returns(_ => _clockMs);
     w.GetBlock(Arg.Any<AssetLocation>())
-      .Returns(ci => GetByCode(ci.Arg<AssetLocation>()));
+      .Returns(ci => GetByCode(ci.ArgAt<AssetLocation>(0)));
     w.GetBlock(Arg.Any<int>())
       .Returns(ci =>
         _blocksById.TryGetValue(ci.Arg<int>(), out var b) ? b : Air
       );
     w.GetItem(Arg.Any<AssetLocation>())
-      .Returns(ci => GetItem(ci.Arg<AssetLocation>()));
-    w.GetItem(Arg.Any<int>()).Returns(ci => GetItem(ci.Arg<int>()));
+      .Returns(ci => GetItem(ci.ArgAt<AssetLocation>(0)));
+    w.GetItem(Arg.Any<int>()).Returns(ci => GetItem(ci.ArgAt<int>(0)));
     w.Blocks.Returns(ci => (IList<Block>)_blocksById.Values.ToList());
     w.Items.Returns(ci => (IList<Item>)_itemsByCode.Values.ToList());
     w.Collectibles.Returns(ci =>

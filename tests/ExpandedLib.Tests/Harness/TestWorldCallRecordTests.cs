@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using ExpandedLib.Testing;
 using NSubstitute;
+using NSubstitute.ClearExtensions;
 using NSubstitute.Core;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -74,6 +75,88 @@ public class TestWorldCallRecordTests {
       first,
       world.World.GetIntersectingEntities(Cell, boxes, null)
     );
+  }
+
+  // Fails when KeepCalls sets no limit, or sets the event API's too: its first registration is then dropped.
+  [Fact]
+  public void Keeping_fewer_calls_bounds_what_ticks_read_through_only() {
+    using var world = new TestWorld();
+    world.KeepCalls(10);
+
+    for (int i = 0; i < 100; i++) {
+      world.Accessor.GetBlock(Cell);
+      _ = world.World.BlockAccessor;
+      world.Api.Event.UnregisterCallback(i);
+    }
+
+    Assert.InRange(world.Accessor.ReceivedCalls().Count(), 10, 20);
+    Assert.InRange(world.World.ReceivedCalls().Count(), 10, 20);
+    world.Api.Event.Received(1).UnregisterCallback(0);
+  }
+
+  // Fails when only the newest result of a method is tried, or the oldest answers first.
+  [Fact]
+  public void The_newest_result_that_fits_answers_and_the_world_the_rest() {
+    using var world = new TestWorld();
+    var first = new Block();
+    var second = new Block();
+    world.Accessor.GetBlock(Cell).Returns(first);
+    world.Accessor.GetBlock(Cell).Returns(second);
+    world.Calendar.TotalHours.Returns(5);
+    world.Calendar.TotalHours.Returns(6);
+
+    Assert.Same(second, world.Accessor.GetBlock(Cell));
+    Assert.Same(world.Air, world.Accessor.GetBlock(Cell.UpCopy()));
+    Assert.Equal(6, world.Calendar.TotalHours);
+
+    world.Accessor.ClearSubstitute(ClearOptions.ReturnValues);
+    Assert.NotSame(second, world.Accessor.GetBlock(Cell));
+  }
+
+  // Fails when a generic method's results are looked up under another key than they were kept.
+  [Fact]
+  public void A_generic_read_configured_for_one_type_answers_that_type() {
+    using var world = new TestWorld();
+    BlockEntity given = Substitute.For<BlockEntity>();
+    world.Accessor.GetBlockEntity<BlockEntity>(Cell).Returns(given);
+
+    Assert.Same(given, world.Accessor.GetBlockEntity<BlockEntity>(Cell));
+    Assert.Null(world.Accessor.GetBlockEntity<BlockEntity>(Cell.UpCopy()));
+  }
+
+  // Fails when actions run newest first, an argument's own action does not run, or an action whose call is
+  // widened to any arguments stays with the old ones.
+  [Fact]
+  public void Actions_run_in_order_and_follow_a_widened_call() {
+    using var world = new TestWorld();
+    var ran = new System.Collections.Generic.List<string>();
+    world
+      .Accessor.When(a => a.RemoveBlockLight(null, Cell))
+      .Do(_ => ran.Add("first"));
+    world
+      .Accessor.When(a => a.RemoveBlockLight(null, Cell))
+      .Do(_ => ran.Add("second"));
+    world
+      .Accessor.GetBlock(Arg.Do<BlockPos>(_ => ran.Add("read")), 7)
+      .ReturnsForAnyArgs(world.Air);
+
+    world.Accessor.RemoveBlockLight(null, Cell);
+    world.Accessor.GetBlock(Cell, 1);
+
+    Assert.Equal(["first", "second", "read"], ran);
+    world.Accessor.ClearSubstitute(ClearOptions.CallActions);
+    world.Accessor.RemoveBlockLight(null, Cell);
+    Assert.Equal(3, ran.Count);
+  }
+
+  // Fails when a missing holder passes unnamed: the replacement would then be lost.
+  [Fact]
+  public void A_holder_without_what_is_replaced_is_named() {
+    var error = Assert.Throws<InvalidOperationException>(() =>
+      CallsByMethod.Replace(new object(), "old", "made")
+    );
+
+    Assert.Contains("System.Object", error.Message);
   }
 
   // Fails under "Delete without its found guard": removing a dropped call then throws.
