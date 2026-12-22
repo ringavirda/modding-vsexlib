@@ -56,7 +56,7 @@ public class ExRightClickConstructable
   internal ExRightClickConstruction Construction => rcc;
 
   /// <inheritdoc/>
-  public int RelocateStored(
+  int IStoredCodeHolder.RelocateStored(
     System.Func<string, string?> code,
     System.Func<ItemStack, ItemStack?> stack
   ) => rcc.RelocateStored(code);
