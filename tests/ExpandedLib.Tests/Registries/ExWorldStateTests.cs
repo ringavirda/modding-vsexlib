@@ -43,6 +43,19 @@ public class ExWorldStateTests {
     ["ExpandedLib.Rendering.ShapeSurfaces.<Fallback>k__BackingField"] =
       "the harness's own reader of the repository's files, set once per process",
     ["ExpandedLib.Blocks.ConstructedAnimator.Drawn"] = WeakByWorld,
+    ["ExpandedLib.Industry.Casting.FillingShapes.<Fallback>k__BackingField"] =
+      "the harness's own reader of the repository's files, set once per process",
+    [
+      "ExpandedLib.Industry.Casting.FillingSurfaces.Context.<Values>k__BackingField"
+    ] = SurfaceNames,
+    [
+      "ExpandedLib.Industry.Casting.FillingSurfaces.Context.<Regions>k__BackingField"
+    ] = SurfaceNames,
+    [
+      "ExpandedLib.Industry.Casting.FillingSurfaces.Context.<Elements>k__BackingField"
+    ] = SurfaceNames,
+    ["ExpandedLib.Industry.Casting.FillingSurfaces._file"] =
+      "a lazy read of the surfaces file, replaced whole by ResetForWorld at every load start",
     ["ExpandedLib.DevTools.RecorderLoad.lightChanges"] =
       "a count since the process started, read by difference",
     ["ExpandedLib.DevTools.RecorderLoad.lightBy"] =
@@ -246,6 +259,8 @@ public class ExWorldStateTests {
   private const string Scratch =
     "a thread's scratch object, overwritten before each read";
   private const string SchemaKeys = "the catalogue schema's key set, constant";
+  private const string SurfaceNames =
+    "the names a filling's surfaces file may use, constant";
   private const string ReleaseDeclarations =
     "a mod's declared releases and marked files, written by its startup code and kept for the process, replaced per domain and release";
   private const string WeakByWorld =
