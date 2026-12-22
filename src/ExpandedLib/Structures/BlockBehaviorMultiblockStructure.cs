@@ -85,7 +85,7 @@ public class BlockBehaviorMultiblockStructure : BlockBehavior {
 
     List<(BlockPos At, int Color, bool Principal)> outline =
       block is BlockFilledMegastructure host
-      && StructureFillers.ReadOffsets(host.FillerOffsets).Count > 0
+      && StructureFillers.Offsets(host.FillerOffsets).Count > 0
         ? StructureFillers.PartOutline(
           host,
           principal,

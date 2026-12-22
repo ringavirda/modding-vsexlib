@@ -739,7 +739,7 @@ public abstract class BlockEntityMultiblockStructure
     }
     return
       block is BlockFilledMegastructure host
-      && StructureFillers.ReadOffsets(host.FillerOffsets).Count > 0
+      && StructureFillers.Offsets(host.FillerOffsets).Count > 0
       ? host
       : null;
   }

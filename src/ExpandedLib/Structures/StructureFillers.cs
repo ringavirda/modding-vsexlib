@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -90,6 +93,12 @@ public static class StructureFillers {
   public static AssetLocation FillerCode { get; set; } =
     new(ExlibBlocks.Structurefiller.Code);
 
+  // Keyed by the node's token, so an entry goes with the attributes it was read from.
+  private static readonly ConditionalWeakTable<
+    JToken,
+    IReadOnlyList<FillerOffset>
+  > Parsed = new();
+
   // Guards the "not registered" Error to log once per world.
   private static bool _missingFillerLogged;
 
@@ -133,6 +142,19 @@ public static class StructureFillers {
       );
     }
     return result;
+  }
+
+  /// <summary>The cells of <paramref name="offsetsNode"/> as <see cref="ReadOffsets"/> gives them, parsed at
+  /// the first call for its token; a later change inside that token is not seen.</summary>
+  /// <param name="offsetsNode">A <c>fillerOffsets</c> node, or null.</param>
+  /// <returns>A read-only list shared by every caller, whose offsets, boxes and behaviours are not to be
+  /// written; empty for a null or missing node.</returns>
+  internal static IReadOnlyList<FillerOffset> Offsets(JsonObject? offsetsNode) {
+    if (offsetsNode?.Token is not { } token)
+      return [];
+    if (Parsed.TryGetValue(token, out IReadOnlyList<FillerOffset>? held))
+      return held;
+    return Parsed.GetValue(token, _ => ReadOffsets(offsetsNode).AsReadOnly());
   }
 
   /// <summary>Reads a cell's optional <c>behaviors</c> array. Returns null when the cell declares none.</summary>
@@ -209,13 +231,16 @@ public static class StructureFillers {
     int angle
   ) {
     var cells = new List<FillerCell>();
-    foreach (var off in ReadOffsets(principal.FillerOffsets)) {
+    foreach (var off in Offsets(principal.FillerOffsets)) {
       Vec3i r = ExOrientation.RotateOffset(off.Offset, angle);
       // Boxes are declared in north orientation; RotateBoxes pivots on (0.5,0.5,0.5).
       Cuboidf[]? boxes =
         off.CollisionBoxes == null
           ? null
-          : ExOrientation.RotateBoxes(off.CollisionBoxes, angle);
+          : ExOrientation.RotateBoxes(
+            Array.ConvertAll(off.CollisionBoxes, b => b.Clone()),
+            angle
+          );
       cells.Add(
         new FillerCell(
           principalPos.AddCopy(r.X, r.Y, r.Z),
@@ -287,12 +312,14 @@ public static class StructureFillers {
     var rotated = new FillerBehavior[behaviors.Length];
     for (int i = 0; i < behaviors.Length; i++) {
       FillerBehavior b = behaviors[i];
-      rotated[i] =
-        b.ConnectorFace == null
-          ? b
-          : b with {
-            ConnectorFace = ExOrientation.RotateFacing(b.ConnectorFace, angle),
-          };
+      rotated[i] = b with {
+        ConnectorFace =
+          b.ConnectorFace == null
+            ? null
+            : ExOrientation.RotateFacing(b.ConnectorFace, angle),
+        Properties =
+          b.Properties == null ? null : new JsonObject(b.Properties.Token),
+      };
     }
     return rotated;
   }
