@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
 
@@ -11,9 +12,16 @@ namespace ExpandedLib.Catalogues;
 /// throwing.
 /// </summary>
 public static class MaterialRoleRegistry {
+  // A def with its code parsed once, at registration: a lookup runs for every charge band of a furnace tick.
+  private readonly record struct Grant(
+    MaterialRoleDef Def,
+    AssetLocation? Code
+  );
+
   // Role token (case-insensitive) -> the defs granting it. Several defs can grant one role.
-  private static readonly Dictionary<string, List<MaterialRoleDef>> _byRole =
-    new(StringComparer.OrdinalIgnoreCase);
+  private static readonly Dictionary<string, List<Grant>> _byRole = new(
+    StringComparer.OrdinalIgnoreCase
+  );
 
   /// <summary>Code contributions to this registry, invoked by <see cref="MaterialRoleLoader"/> after
   /// its JSON overlay on every load; emptied when a world starts loading.</summary>
@@ -31,9 +39,11 @@ public static class MaterialRoleRegistry {
       )
     )
       return;
-    if (!_byRole.TryGetValue(def.Role, out List<MaterialRoleDef>? list))
-      _byRole[def.Role] = list = new List<MaterialRoleDef>();
-    list.Add(def);
+    if (!_byRole.TryGetValue(def.Role, out List<Grant>? list))
+      _byRole[def.Role] = list = new List<Grant>();
+    list.Add(
+      new Grant(def, def.Code == null ? null : new AssetLocation(def.Code))
+    );
   }
 
   /// <summary>Drops every registered role assignment. The loader clears before repopulating on each
@@ -67,12 +77,11 @@ public static class MaterialRoleRegistry {
   public static bool IsRole(string role, AssetLocation loc) {
     if (
       loc == null
-      || !_byRole.TryGetValue(role, out List<MaterialRoleDef>? list)
+      || !_byRole.TryGetValue(role, out List<Grant>? list)
     )
       return false;
-    string norm = Normalize(loc);
-    foreach (MaterialRoleDef def in list)
-      if (Matches(def, norm, loc.Path))
+    foreach (Grant grant in list)
+      if (Matches(grant, loc))
         return true;
     return false;
   }
@@ -90,12 +99,11 @@ public static class MaterialRoleRegistry {
   ) {
     if (
       loc != null
-      && _byRole.TryGetValue(role, out List<MaterialRoleDef>? list)
+      && _byRole.TryGetValue(role, out List<Grant>? list)
     ) {
-      string norm = Normalize(loc);
-      foreach (MaterialRoleDef def in list)
-        if (Matches(def, norm, loc.Path) && def.Value.HasValue)
-          return def.Value.Value;
+      foreach (Grant grant in list)
+        if (Matches(grant, loc) && grant.Def.Value.HasValue)
+          return grant.Def.Value.Value;
     }
     return fallback;
   }
@@ -112,28 +120,22 @@ public static class MaterialRoleRegistry {
 
   /// <summary>Every def registered under <paramref name="role"/> (empty when none).</summary>
   public static IEnumerable<MaterialRoleDef> OfRole(string role) =>
-    _byRole.TryGetValue(role, out List<MaterialRoleDef>? list)
-      ? list
+    _byRole.TryGetValue(role, out List<Grant>? list)
+      ? list.Select(grant => grant.Def)
       : Array.Empty<MaterialRoleDef>();
   #endregion
 
   #region Matching + normalisation (mirrors MetalRegistry)
   // Code is exact and domain-normalised; PathPrefix is a domain-blind StartsWith on the path segment.
-  private static bool Matches(
-    MaterialRoleDef def,
-    string normLoc,
-    string path
-  ) =>
-    (def.Code != null && Normalize(def.Code) == normLoc)
+  private static bool Matches(Grant grant, AssetLocation loc) =>
+    (
+      grant.Code != null
+      && grant.Code.Path == loc.Path
+      && grant.Code.Domain == loc.Domain
+    )
     || (
-      def.PathPrefix != null
-      && path.StartsWith(def.PathPrefix, StringComparison.Ordinal)
+      grant.Def.PathPrefix != null
+      && loc.Path.StartsWith(grant.Def.PathPrefix, StringComparison.Ordinal)
     );
-
-  // Domain-normalises "lime" (defaulting to game) and "game:lime" alike.
-  private static string Normalize(string code) =>
-    new AssetLocation(code).ToString();
-
-  private static string Normalize(AssetLocation loc) => loc.ToString();
   #endregion
 }
