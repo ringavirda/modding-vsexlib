@@ -100,6 +100,7 @@ internal static class ItemViewsPass {
     bool hide = HideLarge;
     _applied = hide;
     _client = api as ICoreClientAPI;
+    ViewIndex index = new(api);
     foreach (
       CollectibleObject collectible in api
         .World.Blocks.Cast<CollectibleObject>()
@@ -123,7 +124,8 @@ internal static class ItemViewsPass {
             || Equal(
               collectible.TpHandTransform,
               ModelTransform.ItemDefaultTp()
-            )
+            ),
+          index
         );
       } catch (Exception e)
           when (e is InvalidOperationException or ArgumentException) {

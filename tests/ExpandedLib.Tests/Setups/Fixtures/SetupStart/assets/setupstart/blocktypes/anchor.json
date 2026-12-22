@@ -1,0 +1,23 @@
+{
+  "code": "anchor",
+  "class": "ExFilledMegastructure",
+  "entityClass": "ExMultiblock",
+  "attributes": {
+    "fillerOffsets": [],
+    "multiblockLayout": {
+      "legend": { "C": "setupstart:anchor", "P": "setupstart:part" },
+      "layers": [["CP"]]
+    }
+  },
+  "entityBehaviors": [
+    {
+      "name": "ExRightClickConstructable",
+      "properties": {
+        "stages": [
+          {},
+          { "requireStacks": [{ "type": "item", "code": "setupcraft:plate", "quantity": 1 }] }
+        ]
+      }
+    }
+  ]
+}

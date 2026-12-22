@@ -302,10 +302,12 @@ public class AssetLoadingTests
     Assert.Empty(second.Log.Errors);
   }
 
-  private sealed class DisposalSystem(Exception? thrown) : ModSystem {
+  private sealed class DisposalSystem(Exception? thrown) : ModSystem
+  {
     public bool Disposed { get; private set; }
 
-    public override void Dispose() {
+    public override void Dispose()
+    {
       Disposed = true;
       if (thrown != null)
         throw thrown;

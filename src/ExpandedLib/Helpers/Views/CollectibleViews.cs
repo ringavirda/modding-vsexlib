@@ -23,13 +23,18 @@ internal static class CollectibleViews {
 
   /// <summary>The drawn box of <paramref name="collectible"/>, in voxels; null for a texture-only item, a
   /// shape that does not load, or a shape with no drawn face. An item that declares <c>attributes.itemViews.tip</c> is boxed in its shape's frame, the frame its tip names.</summary>
-  internal static ViewBox? BoxOf(ICoreAPI api, CollectibleObject collectible) =>
+  internal static ViewBox? BoxOf(
+    ICoreAPI api,
+    CollectibleObject collectible,
+    ViewIndex? index = null
+  ) =>
     collectible is Block block
-      ? BlockBox(api, block)
+      ? BlockBox(api, block, index)
       : ItemBox(
         api,
         ((Item)collectible).Shape,
-        collectible.Attributes?["itemViews"]?["tip"]?.Exists == true
+        collectible.Attributes?["itemViews"]?["tip"]?.Exists == true,
+        index
       );
 
   /// <summary>The kind of <paramref name="collectible"/>: its declared kind when it has one, else the first kind
@@ -37,14 +42,15 @@ internal static class CollectibleViews {
   /// <exception cref="InvalidOperationException">The declared kind is not a kind name in lower case.</exception>
   internal static ItemViewKind? KindOf(
     ICoreAPI api,
-    CollectibleObject collectible
+    CollectibleObject collectible,
+    ViewIndex? index = null
   ) {
     ItemViewKind declared = Declared(collectible);
     if (declared != ItemViewKind.None)
       return declared;
     if (collectible is ItemWorkItem)
       return ItemViewKind.Workpiece;
-    ViewBox? box = BoxOf(api, collectible);
+    ViewBox? box = BoxOf(api, collectible, index);
     return box == null
       ? null
       : ByBox(box.Extents(), collectible is Block, collectible.Tool != null);
@@ -219,7 +225,8 @@ internal static class CollectibleViews {
   internal static ViewBox? ItemBox(
     ICoreAPI api,
     CompositeShape? shape,
-    bool shapeFrame = false
+    bool shapeFrame = false,
+    ViewIndex? index = null
   ) =>
     shape == null
       ? null
@@ -228,10 +235,11 @@ internal static class CollectibleViews {
         shape.Base.ToString(),
         shape.SelectiveElements,
         new Vec3d(shape.rotateX, shape.rotateY, shape.rotateZ),
-        shapeFrame
+        shapeFrame,
+        index
       );
 
-  private static ViewBox? BlockBox(ICoreAPI api, Block block) {
+  private static ViewBox? BlockBox(ICoreAPI api, Block block, ViewIndex? index) {
     CompositeShape? shape = block.ShapeInventory ?? block.Shape;
     return Measure(
       api,
@@ -240,7 +248,8 @@ internal static class CollectibleViews {
       shape == null
         ? new Vec3d()
         : new Vec3d(shape.rotateX, shape.rotateY, shape.rotateZ),
-      true
+      true,
+      index
     );
   }
 
@@ -249,23 +258,30 @@ internal static class CollectibleViews {
     string basePath,
     string[]? keep,
     Vec3d rotation,
-    bool shapeFrame
+    bool shapeFrame,
+    ViewIndex? index
   ) {
+    string drawing = $"{basePath}|{string.Join(',', keep ?? [])}";
     string key =
-      $"{basePath}|{string.Join(',', keep ?? [])}|{rotation.X}|{rotation.Y}|{rotation.Z}|{shapeFrame}";
+      $"{drawing}|{rotation.X}|{rotation.Y}|{rotation.Z}|{shapeFrame}";
     if (Boxes.TryGetValue(key, out ViewBox? cached))
       return cached;
-    Shape? shape = ExMeshCache.LoadShape(
-      api,
-      FirstOfWildcard(api, new AssetLocation(basePath))
-        .Clone()
-        .WithPathPrefixOnce("shapes/")
-        .WithPathAppendixOnce(".json")
-    );
+    List<Element>? drawn = index?.Drawn.GetValueOrDefault(drawing);
+    if (drawn == null) {
+      Shape? shape = ExMeshCache.LoadShape(
+        api,
+        FirstOfWildcard(api, new AssetLocation(basePath))
+          .Clone()
+          .WithPathPrefixOnce("shapes/")
+          .WithPathAppendixOnce(".json")
+      );
+      if (shape != null) {
+        drawn = Drawn(shape, keep);
+        index?.Drawn.Add(drawing, drawn);
+      }
+    }
     ViewBox? box =
-      shape == null
-        ? null
-        : Fit(Drawn(shape, keep), Pose.Turn(rotation), shapeFrame);
+      drawn == null ? null : Fit(drawn, Pose.Turn(rotation), shapeFrame);
     Boxes[key] = box;
     return box;
   }
@@ -430,17 +446,23 @@ internal static class CollectibleViews {
     ViewBox? best = null;
     double bestVolume = double.PositiveInfinity;
     foreach (double[,] frame in frames) {
-      Vec3d[] projected = points.Select(p => Project(frame, p)).ToArray();
-      Vec3d from = new(
-        projected.Min(v => v.X),
-        projected.Min(v => v.Y),
-        projected.Min(v => v.Z)
-      );
-      Vec3d to = new(
-        projected.Max(v => v.X),
-        projected.Max(v => v.Y),
-        projected.Max(v => v.Z)
-      );
+      Vec3d from = Project(frame, points[0]);
+      Vec3d to = from.Clone();
+      foreach (Vec3d point in points) {
+        Vec3d p = Project(frame, point);
+        if (p.X < from.X)
+          from.X = p.X;
+        if (p.Y < from.Y)
+          from.Y = p.Y;
+        if (p.Z < from.Z)
+          from.Z = p.Z;
+        if (p.X > to.X)
+          to.X = p.X;
+        if (p.Y > to.Y)
+          to.Y = p.Y;
+        if (p.Z > to.Z)
+          to.Z = p.Z;
+      }
       double volume = (to.X - from.X) * (to.Y - from.Y) * (to.Z - from.Z);
       if (volume < bestVolume - 1e-6) {
         bestVolume = volume;
@@ -556,7 +578,8 @@ internal static class CollectibleViews {
     internal Pose Then(Pose child) => new(Mul(R, child.R), Apply(child.T));
   }
 
-  private readonly record struct Element(
+  // A drawn element: its eight corners and own rotation in the frame of its shape, and which faces are drawn.
+  internal readonly record struct Element(
     Vec3d[] Corners,
     double[,] Frame,
     bool[] Faces

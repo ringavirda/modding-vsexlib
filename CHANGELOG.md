@@ -25,6 +25,7 @@ see the git history.
 - **Bill of several products** (ExpandedLib): `Bill.Expand(world, heads)` takes `BillHead`s and sums each code's need over all of them before rounding; a head's `Route` picks among `Bill.Routes(world, code)` for that code everywhere in the bill. `BillText.Lines` gives the handbook's own text for each line, with the items it shows; the Bill section is built from it. The client reads every edge once on a worker thread when the level is finalized. A way that needs no melt, neither for what it takes nor for its tools and station, is the default before one that does. A pattern is named by the words its matches share, reads "any kind" only for numbered grades, and shows no block a player cannot hold.
 - **Layout gate**: `WindowLayout` no longer reports horizontal tabs as outside the dialog.
 - **Recorder `lightBy`** (ExpandedLib.DevTools): a client recording's `load` entry carries `lightBy`, the second's light changes counted by the hooked method, the first two callers outside the engine's common layer and Harmony, and the block code.
+- **`SetupStarts` and `SetupRunOptions.DrawnControls`** (ExpandedLib.Testing): finds the setup files a change has made stale over one loaded world, without playing them: codes, recipes, controls and their cells, stages, members, methods, lang keys, packet ids and pack shorts.
 - **`SetupRunOptions.Status` and `StatusLaw.Read`** (ExpandedLib.Testing): a setup case judges the status law over every block entity after each step and each second of its run, so a state the setup reaches that prints past the line limit fails the case.
 - **`AimedPlacement`** (ExpandedLib): `AimedPlacement.Preview(held, capi, aims)` draws the ghost of the one block a held item or block would add at the aim, in the look of the hand assembly ghost and in the refusing colour where its `Refusal` is set. The collectible answers the variant and the cell.
 - **Named legend cells** (ExpandedLib): the missing-blocks report names a pattern legend code by the lang key `{domain}:structure-legend-{code}` when the key exists, before it falls back to the first block the pattern matches; an exact code is still named by its block.
@@ -64,6 +65,8 @@ see the git history.
 
 ### Changed
 
+- **Faster start** (ExpandedLib): filling the item views of dependent mods, which a server and a client each do while loading a world, takes about a quarter of the time. The views are unchanged.
+- **`TestWorld.LoadAsGame`** (ExpandedLib.Testing): reads each shape and texture from its file when it is first asked for, not every one during the load.
 - **A setup's `complete` with a `to` below the last stage leaves a multiblock's layout alone** (ExpandedLib.Testing, ExpandedLib.Testing.Live): only the construction stages up to `to` are paid; no cell is raised and no completion is asked.
 - **`HandbookSync` is gone** (ExpandedLib.Testing): handbook prose is authored in the page files, with no HTML source and no lang key to sync; `HandbookFiles` takes its place.
 - **`FlowPipeClass.Riveted` and `BlockPipe.RivetedTier`** (ExpandedLib.Industry): the plated pipe class and tier are renamed riveted, tier value `riveted`; `Plated` and `PlatedTier` are gone, and the `PlatedPipes` sample is `RivetedPipes`. A friction factor of 0.025 is unchanged.

@@ -1,0 +1,9 @@
+{
+  "code": "post",
+  "attributes": {
+    "controls": [{ "id": "wheel", "kind": "valve" }],
+    "principalCell": {
+      "controls": [{ "id": "wheel", "box": { "x1": 0, "y1": 0, "z1": 0, "x2": 0.5, "y2": 0.5, "z2": 0.5 } }]
+    }
+  }
+}
