@@ -24,20 +24,20 @@ public class MetalDef {
   public string? DisplayLangKey { get; set; }
 
   /// <summary>Fraction of the melting point above which this metal flows. Null -> the global
-  /// <see cref="ExlibValues.MetalLiquidThreshold"/>.</summary>
+  /// <see cref="IndustryValues.MetalLiquidThreshold"/>.</summary>
   public float? LiquidThreshold { get; set; }
 
   /// <summary>Fraction of the melting point below which this metal is chisellable. Null -> the global
-  /// <see cref="ExlibValues.MetalHardenedThreshold"/>.</summary>
+  /// <see cref="IndustryValues.MetalHardenedThreshold"/>.</summary>
   public float? HardenedThreshold { get; set; }
 
-  /// <summary>True when a sand station gives this metal up at <see cref="ExlibValues.SandShakeoutTemperature"/>
+  /// <summary>True when a sand station gives this metal up at <see cref="IndustryValues.SandShakeoutTemperature"/>
   /// instead of at its hardened threshold (cast iron's structure is fixed under its eutectoid). Null or false ->
   /// hardened.</summary>
   public bool? ShakeoutAtGate { get; set; }
 
   /// <summary>Temperature (C) below which this metal emits no glow. Null -> the global
-  /// <see cref="ExlibValues.MetalGlowMinTemp"/>.</summary>
+  /// <see cref="IndustryValues.MetalGlowMinTemp"/>.</summary>
   public float? GlowMinTemp { get; set; }
 
   /// <summary>Network media this metal flows in (the bridge to the liquid taxonomy). Null -> <c>["molten"]</c>.</summary>

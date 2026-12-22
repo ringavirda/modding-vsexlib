@@ -6,6 +6,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Catalogues;
+using ExpandedLib.Config;
 using ExpandedLib.Definitions;
 using ExpandedLib.Industry;
 using ExpandedLib.Industry.Metals;
@@ -225,6 +226,18 @@ public class ExWorldStateTests {
       "the api the config is saved through, replaced by every world's Start",
     ["ExpandedLib.ExlibValues._store.<Config>k__BackingField"] =
       "the config values, loaded again from the world's file by every Start",
+    ["ExpandedLib.ExlibValues._store._record"] =
+      "the recorded defaults, read again from the world's file by every Start",
+    ["ExpandedLib.ExlibValues._store._stored"] =
+      "the section as read, replaced by every Start",
+    ["ExpandedLib.Industry.IndustryValues._store._api"] =
+      "the api the config is saved through, replaced by every world's Start",
+    ["ExpandedLib.Industry.IndustryValues._store.<Config>k__BackingField"] =
+      "the config values, loaded again from the world's file by every Start",
+    ["ExpandedLib.Industry.IndustryValues._store._record"] =
+      "the recorded defaults, read again from the world's file by every Start",
+    ["ExpandedLib.Industry.IndustryValues._store._stored"] =
+      "the section as read, replaced by every Start",
   };
 
   private const string FrameState =
@@ -407,6 +420,15 @@ public class ExWorldStateTests {
 
     Assert.Contains(ExDefinitions.Blocks, d => d.Code == "worldstate");
     Assert.True(MetalRegistry.TryGet("worldstatetest:molten", out _));
+  }
+
+  [Fact]
+  public void A_start_loads_the_industry_tunables() {
+    var world = new TestWorld();
+
+    Driver(world).StartPre(world.Api);
+
+    Assert.True(ExConfigProfiles.TryGet("exlib.industry", out _));
   }
 
   [Fact]

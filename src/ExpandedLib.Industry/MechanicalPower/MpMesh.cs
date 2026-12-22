@@ -123,7 +123,9 @@ public sealed class MpMesh : IMpEnergyLink {
       MathF.Min(
         1f,
         _strain
-          + (torqueNm / _ratingNm - 1f) * hours / ExlibValues.MpStrainTauHours
+          + (torqueNm / _ratingNm - 1f)
+            * hours
+            / IndustryValues.MpStrainTauHours
       )
     );
   }

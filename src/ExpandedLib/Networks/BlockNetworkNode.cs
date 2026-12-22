@@ -1143,17 +1143,22 @@ public abstract class BlockNetworkNode
   public override ItemStack OnPickBlock(IWorldAccessor world, BlockPos pos) =>
     FallbackStack(world);
 
+  private string[]? _turnStates;
+
   /// <summary>One stack of this def's fallback-orientation variant at its first turn when the def declares a
   /// turn group, or of this block when that variant is not registered.</summary>
   protected ItemStack FallbackStack(IWorldAccessor world) {
     string fallback = GetFallbackOrientation(Type);
     if (Variant["turn"] != null) {
-      IEnumerable<string> turns = ExDefinitions
-        .DefinitionsOf(GetType(), Code.Domain)
-        .SelectMany(def => def.VariantGroups)
-        .Where(group => group.Name == "turn")
-        .SelectMany(group => group.States);
-      foreach (string turn in turns) {
+      _turnStates ??=
+      [
+        .. ExDefinitions
+          .DefinitionsOf(GetType(), Code.Domain)
+          .SelectMany(def => def.VariantGroups)
+          .Where(group => group.Name == "turn")
+          .SelectMany(group => group.States),
+      ];
+      foreach (string turn in _turnStates) {
         Block? turned = world.GetBlock(
           this.WithVariants(["orientation", "turn"], [fallback, turn])
         );

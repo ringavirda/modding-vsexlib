@@ -1,3 +1,4 @@
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -53,7 +54,7 @@ public class PipeSettledPressureTests {
     PipeNetworkState state = Run(w, West).State!;
     Assert.InRange(state.Volume, 1f, 59f);
     Assert.Equal(
-      state.Volume / (3 * ExlibValues.LitresPerPipe),
+      state.Volume / (3 * IndustryValues.LitresPerPipe),
       state.SettledPressure,
       4
     );
@@ -86,7 +87,7 @@ public class PipeSettledPressureTests {
     PipeNetwork run = Run(w, West);
     run.RestoreState(
       new PipeNetworkState {
-        Volume = 3 * ExlibValues.LitresPerPipe,
+        Volume = 3 * IndustryValues.LitresPerPipe,
         MediumType = "Steam",
       }
     );
@@ -94,7 +95,7 @@ public class PipeSettledPressureTests {
     w.Tick();
 
     Assert.Equal(
-      run.State!.Volume / (3 * ExlibValues.LitresPerPipe),
+      run.State!.Volume / (3 * IndustryValues.LitresPerPipe),
       run.State!.SettledPressure,
       4
     );
@@ -114,7 +115,7 @@ public class PipeSettledPressureTests {
     run.RestoreState(
       new PipeNetworkState {
         Volume = 40f,
-        MaxVolume = ExlibValues.LitresPerPipe,
+        MaxVolume = IndustryValues.LitresPerPipe,
         MediumType = "Steam",
         Pressure = 1.7f,
       }
@@ -134,7 +135,7 @@ public class PipeSettledPressureTests {
 
     PipeNetwork run = Run(w, Middle);
     Assert.Equal(
-      30f / (3 * ExlibValues.LitresPerPipe),
+      30f / (3 * IndustryValues.LitresPerPipe),
       run.State!.SettledPressure,
       4
     );
@@ -152,7 +153,7 @@ public class PipeSettledPressureTests {
     PipeNetwork run = Run(w, Middle);
     Assert.Equal("Steam", run.State!.MediumType);
     Assert.Equal(
-      20f / (3 * ExlibValues.LitresPerPipe),
+      20f / (3 * IndustryValues.LitresPerPipe),
       run.State!.SettledPressure,
       4
     );

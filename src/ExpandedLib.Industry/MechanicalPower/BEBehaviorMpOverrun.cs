@@ -68,7 +68,7 @@ public class BEBehaviorMpOverrun(BlockEntity blockentity)
 
   public bool Engaged => _connected && !Thrown;
 
-  public float CapNm => ExlibValues.MpOverrunCapNm;
+  public float CapNm => IndustryValues.MpOverrunCapNm;
 
   public float SlipTorque(float relativeSpeed) =>
     _sense * relativeSpeed < 0f ? 0f : SlipFraction * CapNm;

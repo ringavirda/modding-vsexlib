@@ -7,7 +7,7 @@ namespace ExpandedLib.Industry.Molten;
 
 /// <summary>
 /// The burn an entity takes from standing on a molten holder: fire damage while the hottest metal in
-/// it is at or over <see cref="ExlibValues.MoltenBurnMinTemperature"/>, liquid or set, at most once a
+/// it is at or over <see cref="IndustryValues.MoltenBurnMinTemperature"/>, liquid or set, at most once a
 /// second per entity.
 /// </summary>
 public static class MoltenBurn {
@@ -43,11 +43,11 @@ public static class MoltenBurn {
   }
 
   /// <summary>Whether metal at <paramref name="temperatureC"/> burns: at or over
-  /// <see cref="ExlibValues.MoltenBurnMinTemperature"/>. Null is cold.</summary>
+  /// <see cref="IndustryValues.MoltenBurnMinTemperature"/>. Null is cold.</summary>
   public static bool IsHot(float? temperatureC) =>
-    temperatureC >= ExlibValues.MoltenBurnMinTemperature;
+    temperatureC >= IndustryValues.MoltenBurnMinTemperature;
 
-  /// <summary>Burns <paramref name="entity"/> by <see cref="ExlibValues.MoltenBurnDamage"/> of Fire
+  /// <summary>Burns <paramref name="entity"/> by <see cref="IndustryValues.MoltenBurnDamage"/> of Fire
   /// damage when it is alive, <paramref name="temperatureC"/> is hot and its last hit was a second or
   /// more ago on <c>entity.World</c>'s clock. Server side only: it deals damage unconditionally.</summary>
   /// <param name="entity">The entity standing on the holder; its <c>World</c> must be set.</param>
@@ -69,7 +69,7 @@ public static class MoltenBurn {
         Type = EnumDamageType.Fire,
         SourcePos = pos.ToVec3d(),
       },
-      ExlibValues.MoltenBurnDamage
+      IndustryValues.MoltenBurnDamage
     );
     return true;
   }

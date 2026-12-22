@@ -1,3 +1,4 @@
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -39,8 +40,8 @@ public class PipeJoinBroadcastTests {
     var net = Assert.IsType<PipeNetwork>(w.NetworkAt(first));
     net.RestoreState(
       new PipeNetworkState {
-        Volume = ExlibValues.LitresPerPipe,
-        MaxVolume = 3f * ExlibValues.LitresPerPipe,
+        Volume = IndustryValues.LitresPerPipe,
+        MaxVolume = 3f * IndustryValues.LitresPerPipe,
         MediumType = "Air",
       }
     );
@@ -51,6 +52,6 @@ public class PipeJoinBroadcastTests {
     var joined = Assert.IsType<BlockEntityPipe>(w.GetBlockEntity(second));
     Assert.Same(net, w.NetworkAt(second));
     Assert.Equal("Air", joined.Medium);
-    Assert.Equal(3f * ExlibValues.LitresPerPipe, joined.MaxVolume, 3);
+    Assert.Equal(3f * IndustryValues.LitresPerPipe, joined.MaxVolume, 3);
   }
 }

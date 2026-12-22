@@ -11,7 +11,7 @@ public class PipeNetworkState {
   /// <summary>Content currently held by the network, in litres (gas or water).</summary>
   public float Volume { get; set; }
 
-  /// <summary>Maximum the network can hold at 1 atm (<see cref="ExlibValues.LitresPerPipe"/> per pipe node).</summary>
+  /// <summary>Maximum the network can hold at 1 atm (<see cref="IndustryValues.LitresPerPipe"/> per pipe node).</summary>
   public float MaxVolume { get; set; }
 
   /// <summary>Temperature (C) of the content, injected by the producing source.</summary>

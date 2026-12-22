@@ -1,27 +1,44 @@
 #nullable enable
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.CompleteStroke() -> void
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.LoadTorque(float speed) -> float
-abstract ExpandedLib.Industry.Benches.BlockEntityMpBench.StandingNm.get -> float
+*REMOVED*const ExpandedLib.Industry.Pipes.BlockPipe.PlatedTier = "plated" -> string!
 const ExpandedLib.Industry.Casting.CastingStationSet.CurrentSchema = 1 -> int
 const ExpandedLib.Industry.Casting.MoldFits.AttributeKey = "moldFit" -> string!
 const ExpandedLib.Industry.Casting.MoldFitSet.CurrentSchema = 1 -> int
 const ExpandedLib.Industry.Casting.MoldSpec.AttributeKey = "mold" -> string!
 const ExpandedLib.Industry.Casting.MoldSpec.CurrentSchema = 1 -> int
+const ExpandedLib.Industry.Casting.SandStationLogic.AfterShakeOut = ExpandedLib.Industry.Casting.SandStationLevel.Full -> ExpandedLib.Industry.Casting.SandStationLevel
+const ExpandedLib.Industry.Casting.SandStationLogic.ColdShutSeconds = 6 -> float
 const ExpandedLib.Industry.Creative.BlockCreativeMpEnergy.Code = "exlib:creativempenergy" -> string!
 const ExpandedLib.Industry.Forming.StockFormSet.CurrentSchema = 1 -> int
-const ExpandedLib.Industry.Helpers.ExParticles.MaxPlumeQuadSize = 0.5f -> float
+const ExpandedLib.Industry.Helpers.ExParticles.MaxPlumeQuadSize = 0.5 -> float
+const ExpandedLib.Industry.Helpers.ExSoundLoop.StandingShare = 0.02 -> float
+const ExpandedLib.Industry.IndustryValues.ConfigFileName = "ex_values.json" -> string!
+const ExpandedLib.Industry.Machining.BlockEntityMachineTool.ChipsSlot = 2 -> int
+const ExpandedLib.Industry.Machining.BlockEntityMachineTool.HoldLapseMs = 1000 -> int
+const ExpandedLib.Industry.Machining.BlockEntityMachineTool.ToolSlot = 1 -> int
+const ExpandedLib.Industry.Machining.BlockEntityMachineTool.WorkSlot = 0 -> int
 const ExpandedLib.Industry.Machining.CuttingMaterialSet.CurrentSchema = 1 -> int
+const ExpandedLib.Industry.Machining.ItemDie.AttributeKey = "machinejob" -> string!
+const ExpandedLib.Industry.Machining.MachineCut.GameSecondsPerRealSecond = 30 -> double
+const ExpandedLib.Industry.Machining.MachineCut.HandMaxSeconds = 24 -> double
+const ExpandedLib.Industry.Machining.MachineCut.HandMinSeconds = 2 -> double
+const ExpandedLib.Industry.Machining.MachineCut.JobMaxSeconds = 12 -> double
+const ExpandedLib.Industry.Machining.MachineCut.JobMinSeconds = 1 -> double
+const ExpandedLib.Industry.Machining.MachineCut.RootScale = 0.1 -> double
 const ExpandedLib.Industry.Machining.MachineKind.AttributeKey = "machinekind" -> string!
 const ExpandedLib.Industry.Machining.MachineKindSet.CurrentSchema = 1 -> int
+const ExpandedLib.Industry.Machining.MachineTool.AttributeKey = "machinetool" -> string!
+const ExpandedLib.Industry.Machining.MachineTool.CurrentSchema = 1 -> int
+const ExpandedLib.Industry.Machining.MachineTool.KindedSchema = 2 -> int
 const ExpandedLib.Industry.Machining.MachiningJob.DefaultWear = 1 -> int
 const ExpandedLib.Industry.Machining.MachiningJob.MaterialAttribute = "cuttingMaterial" -> string!
 const ExpandedLib.Industry.Machining.MachiningJob.UnitsAttribute = "materialUnits" -> string!
 const ExpandedLib.Industry.Machining.MachiningJobSet.CurrentSchema = 1 -> int
 const ExpandedLib.Industry.Machining.MachiningJobTextSource.SourceId = "exlib:machiningjobs" -> string!
-const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.DefaultRatedNm = 3280f -> float
-const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.DefaultRatio = 3f -> float
-const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.NmPerVanillaUnit = 7000f -> float
-const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.RadSPerVanillaUnit = 5f -> float
+const ExpandedLib.Industry.Materials.Roles.KilnFuel = "kilnfuel" -> string!
+const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.DefaultRatedNm = 3280 -> float
+const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.DefaultRatio = 3 -> float
+const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.NmPerVanillaUnit = 7000 -> float
+const ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.RadSPerVanillaUnit = 5 -> float
 const ExpandedLib.Industry.MechanicalPower.BeltMesh.SegmentsPerTurn = 48 -> int
 const ExpandedLib.Industry.MechanicalPower.BeltMesh.StrapThickness = 0.015625 -> float
 const ExpandedLib.Industry.MechanicalPower.BeltMesh.StrapWidth = 0.25 -> float
@@ -34,48 +51,24 @@ const ExpandedLib.Industry.MechanicalPower.BeltPath.Plane = "exlib-belt-plane" -
 const ExpandedLib.Industry.MechanicalPower.BeltPath.Reach = "exlib-belt-reach" -> string!
 const ExpandedLib.Industry.MechanicalPower.BeltPath.WidthBlocks = 0.25 -> double
 const ExpandedLib.Industry.MechanicalPower.MpSegmentReading.TreeKey = "mpReading" -> string!
+const ExpandedLib.Industry.Metals.Grades.Attribute = "grade" -> string!
 const ExpandedLib.Industry.Molten.CrowbarHold.HoldSeconds = 1 -> float
 const ExpandedLib.Industry.Molten.MoltenBar.HoldSeconds = 1 -> float
 const ExpandedLib.Industry.Molten.MoltenBar.LiquidError = "exlib-moltenbarliquid" -> string!
 const ExpandedLib.Industry.Molten.MoltenBreakGuard.ErrorCode = "exlib-moltenliquidbreak" -> string!
 const ExpandedLib.Industry.Molten.MoltenBurn.HotTraversalCost = 10000 -> float
-ExpandedLib.Industry.Benches.BenchDecision
-ExpandedLib.Industry.Benches.BenchDecision.Accepted.get -> bool
-ExpandedLib.Industry.Benches.BenchDecision.BenchDecision() -> void
-ExpandedLib.Industry.Benches.BenchDecision.BenchDecision(ExpandedLib.Industry.Benches.BenchVerdict Verdict, ExpandedLib.Catalogues.ProcessJob? Job) -> void
-ExpandedLib.Industry.Benches.BenchDecision.Job.get -> ExpandedLib.Catalogues.ProcessJob?
-ExpandedLib.Industry.Benches.BenchDecision.Job.init -> void
-ExpandedLib.Industry.Benches.BenchDecision.Verdict.get -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchDecision.Verdict.init -> void
-ExpandedLib.Industry.Benches.BenchFeed
-ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NoDie = 1 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NoJob = 2 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NotEnoughDrive = 4 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.NotTurning = 3 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BenchVerdict.Ok = 0 -> ExpandedLib.Industry.Benches.BenchVerdict
-ExpandedLib.Industry.Benches.BlockEntityMpBench
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AbandonStroke() -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AdvanceStroke(float dt) -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.AvailableTorqueNm.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.BeginStroke(float radians) -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.BlockEntityMpBench() -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Eject(Vintagestory.API.Common.ItemStack? stack) -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.IsReadyToProduce.get -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.IsStroking.get -> bool
-ExpandedLib.Industry.Benches.BlockEntityMpBench.NetworkSystem.get -> ExpandedLib.Networks.BlockNetworkModSystem?
-ExpandedLib.Industry.Benches.BlockEntityMpBench.NetworkSystem.set -> void
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Remaining.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Resolve(string! code, int quantity) -> Vintagestory.API.Common.ItemStack?
-ExpandedLib.Industry.Benches.BlockEntityMpBench.Speed.get -> float
-ExpandedLib.Industry.Benches.BlockEntityMpBench.StopsProductionWhenNotReady.get -> bool
+const ExpandedLib.Industry.Molten.MoltenCooling.UnitsPerVoxel = 2.5 -> float
+const ExpandedLib.Industry.Pipes.BlockPipe.RivetedTier = "riveted" -> string!
 ExpandedLib.Industry.Benches.StrokeCut
 ExpandedLib.Industry.Casting.BlockEntitySandStation
 ExpandedLib.Industry.Casting.BlockEntitySandStation.BeginFill(Vintagestory.API.MathTools.Vec3d! hitPosition) -> void
 ExpandedLib.Industry.Casting.BlockEntitySandStation.BlockEntitySandStation() -> void
+ExpandedLib.Industry.Casting.BlockEntitySandStation.BuildFillingMesh(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Client.ITesselatorAPI! tesselator, string! shapeRef, System.Func<Vintagestory.API.Common.Shape!, Vintagestory.API.Common.Shape!>? prune = null, System.Action<Vintagestory.API.Client.MeshData!>? place = null) -> Vintagestory.API.Client.MeshData?
 ExpandedLib.Industry.Casting.BlockEntitySandStation.CanReceive(Vintagestory.API.Common.ItemStack! metal) -> bool
 ExpandedLib.Industry.Casting.BlockEntitySandStation.CanReceiveAny.get -> bool
 ExpandedLib.Industry.Casting.BlockEntitySandStation.Cores.get -> int
+ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSide.get -> ExpandedLib.Industry.Casting.FeedSide
+ExpandedLib.Industry.Casting.BlockEntitySandStation.FillingBoxes(string! prefix, string? except = null) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
 ExpandedLib.Industry.Casting.BlockEntitySandStation.HasImpression.get -> bool
 ExpandedLib.Industry.Casting.BlockEntitySandStation.Kind.get -> ExpandedLib.Industry.Casting.CastingStationKind?
 ExpandedLib.Industry.Casting.BlockEntitySandStation.OnInteract(Vintagestory.API.Common.IPlayer! byPlayer) -> bool
@@ -83,6 +76,7 @@ ExpandedLib.Industry.Casting.BlockEntitySandStation.OnPourOver() -> void
 ExpandedLib.Industry.Casting.BlockEntitySandStation.Pressed.get -> int
 ExpandedLib.Industry.Casting.BlockEntitySandStation.ReceiveLiquidMetal(Vintagestory.API.Common.ItemStack! metal, ref int amount, float temperature) -> void
 ExpandedLib.Industry.Casting.BlockEntitySandStation.Sand.get -> ExpandedLib.Industry.Casting.SandStationLevel
+ExpandedLib.Industry.Casting.BlockEntitySandStation.SeatCore() -> bool
 ExpandedLib.Industry.Casting.BlockEntitySandStation.ShakeOutOnBreak() -> void
 ExpandedLib.Industry.Casting.BlockEntitySandStation.Spec.get -> ExpandedLib.Industry.Casting.MoldSpec?
 ExpandedLib.Industry.Casting.BlockSandStation
@@ -92,9 +86,9 @@ ExpandedLib.Industry.Casting.CastingStationKind
 ExpandedLib.Industry.Casting.CastingStationKind.CastingStationKind(string! Code, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MouldKind>! Moulds, string! SandBase, string! SandHalf, string! SandItem) -> void
 ExpandedLib.Industry.Casting.CastingStationKind.Code.get -> string!
 ExpandedLib.Industry.Casting.CastingStationKind.Code.init -> void
+ExpandedLib.Industry.Casting.CastingStationKind.Matches(string? itemCode) -> bool
 ExpandedLib.Industry.Casting.CastingStationKind.Moulds.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MouldKind>!
 ExpandedLib.Industry.Casting.CastingStationKind.Moulds.init -> void
-ExpandedLib.Industry.Casting.CastingStationKind.Matches(string? itemCode) -> bool
 ExpandedLib.Industry.Casting.CastingStationKind.SameAs(ExpandedLib.Industry.Casting.CastingStationKind! other) -> bool
 ExpandedLib.Industry.Casting.CastingStationKind.SandBase.get -> string!
 ExpandedLib.Industry.Casting.CastingStationKind.SandBase.init -> void
@@ -116,10 +110,36 @@ ExpandedLib.Industry.Casting.CastingStationSet.Schema.get -> int
 ExpandedLib.Industry.Casting.CastingStationSet.Schema.init -> void
 ExpandedLib.Industry.Casting.CastingStationSet.Stations.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.CastingStationKind!>!
 ExpandedLib.Industry.Casting.CastingStationSet.Stations.init -> void
+ExpandedLib.Industry.Casting.FeedSide
+ExpandedLib.Industry.Casting.FeedSide.Left = 0 -> ExpandedLib.Industry.Casting.FeedSide
+ExpandedLib.Industry.Casting.FeedSide.Right = 1 -> ExpandedLib.Industry.Casting.FeedSide
 ExpandedLib.Industry.Casting.FillOrder
 ExpandedLib.Industry.Casting.FillOrder.Chain = 0 -> ExpandedLib.Industry.Casting.FillOrder
 ExpandedLib.Industry.Casting.FillOrder.Pairs = 1 -> ExpandedLib.Industry.Casting.FillOrder
 ExpandedLib.Industry.Casting.FillOrder.Rows = 2 -> ExpandedLib.Industry.Casting.FillOrder
+ExpandedLib.Industry.Casting.LaunderFace
+ExpandedLib.Industry.Casting.LaunderFace.Facing.get -> Vintagestory.API.MathTools.BlockFacing!
+ExpandedLib.Industry.Casting.LaunderFace.Facing.init -> void
+ExpandedLib.Industry.Casting.LaunderFace.LaunderFace() -> void
+ExpandedLib.Industry.Casting.LaunderFace.LaunderFace(Vintagestory.API.MathTools.Vec3i! Offset, Vintagestory.API.MathTools.BlockFacing! Facing, ExpandedLib.Industry.Casting.FeedSide? Side = null) -> void
+ExpandedLib.Industry.Casting.LaunderFace.Offset.get -> Vintagestory.API.MathTools.Vec3i!
+ExpandedLib.Industry.Casting.LaunderFace.Offset.init -> void
+ExpandedLib.Industry.Casting.LaunderFace.Side.get -> ExpandedLib.Industry.Casting.FeedSide?
+ExpandedLib.Industry.Casting.LaunderFace.Side.init -> void
+ExpandedLib.Industry.Casting.MoldFeed
+ExpandedLib.Industry.Casting.MoldFeed.Boxes.get -> Vintagestory.API.MathTools.Cuboidf![]!
+ExpandedLib.Industry.Casting.MoldFeed.Boxes.init -> void
+ExpandedLib.Industry.Casting.MoldFeed.Into.get -> int
+ExpandedLib.Industry.Casting.MoldFeed.Into.init -> void
+ExpandedLib.Industry.Casting.MoldFeed.Kind.get -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeed.Kind.init -> void
+ExpandedLib.Industry.Casting.MoldFeed.MoldFeed(ExpandedLib.Industry.Casting.MoldFeedKind Kind, Vintagestory.API.MathTools.Cuboidf![]! Boxes, int Into = 0) -> void
+ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Gate = 2 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Riser = 4 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Runner = 1 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Sprue = 3 -> ExpandedLib.Industry.Casting.MoldFeedKind
+ExpandedLib.Industry.Casting.MoldFeedKind.Tap = 0 -> ExpandedLib.Industry.Casting.MoldFeedKind
 ExpandedLib.Industry.Casting.MoldFitRegistry
 ExpandedLib.Industry.Casting.MoldFitRegistry.Clear() -> void
 ExpandedLib.Industry.Casting.MoldFitRegistry.Contribute(ExpandedLib.Industry.Casting.MoldFitSet! set) -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -134,23 +154,34 @@ ExpandedLib.Industry.Casting.MoldFitSet.Oversize.init -> void
 ExpandedLib.Industry.Casting.MoldFitSet.Schema.get -> int
 ExpandedLib.Industry.Casting.MoldFitSet.Schema.init -> void
 ExpandedLib.Industry.Casting.MoldSpec
+ExpandedLib.Industry.Casting.MoldSpec.BoxesPerPiece.get -> Vintagestory.API.MathTools.Cuboidf![]![]!
 ExpandedLib.Industry.Casting.MoldSpec.Capacity.get -> int
 ExpandedLib.Industry.Casting.MoldSpec.Capacity.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.Cavity.get -> Vintagestory.API.MathTools.Cuboidf![]!
 ExpandedLib.Industry.Casting.MoldSpec.Cavity.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.Core.get -> string?
 ExpandedLib.Industry.Casting.MoldSpec.Core.init -> void
+ExpandedLib.Industry.Casting.MoldSpec.Exposure.get -> float
+ExpandedLib.Industry.Casting.MoldSpec.Exposure.init -> void
+ExpandedLib.Industry.Casting.MoldSpec.Feeds.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>!
+ExpandedLib.Industry.Casting.MoldSpec.Feeds.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.Fill.get -> ExpandedLib.Industry.Casting.FillOrder
 ExpandedLib.Industry.Casting.MoldSpec.Fill.init -> void
+ExpandedLib.Industry.Casting.MoldSpec.ForSide(ExpandedLib.Industry.Casting.FeedSide side) -> ExpandedLib.Industry.Casting.MoldSpec!
 ExpandedLib.Industry.Casting.MoldSpec.MinPourTemp.get -> float
 ExpandedLib.Industry.Casting.MoldSpec.MinPourTemp.init -> void
-ExpandedLib.Industry.Casting.MoldSpec.MoldSpec(int Schema, string! Station, string! Shape, int Pieces, int Capacity, Vintagestory.API.MathTools.Cuboidf![]! Cavity, ExpandedLib.Industry.Casting.FillOrder Fill, Vintagestory.API.Common.JsonItemStack! Output, float MinPourTemp, ExpandedLib.Industry.Casting.MouldKind Mould = ExpandedLib.Industry.Casting.MouldKind.Open, int Share = 0, string? Core = null, Vintagestory.API.MathTools.Cuboidf![]![]? PieceBoxes = null, float Exposure = 0) -> void -> void
+ExpandedLib.Industry.Casting.MoldSpec.MoldSpec(int Schema, string! Station, string! Shape, int Pieces, int Capacity, Vintagestory.API.MathTools.Cuboidf![]! Cavity, ExpandedLib.Industry.Casting.FillOrder Fill, Vintagestory.API.Common.JsonItemStack! Output, float MinPourTemp, ExpandedLib.Industry.Casting.MouldKind Mould = ExpandedLib.Industry.Casting.MouldKind.Open, int Share = 0, string? Core = null, Vintagestory.API.MathTools.Cuboidf![]![]? PieceBoxes = null, float Exposure = 0) -> void
 ExpandedLib.Industry.Casting.MoldSpec.Mould.get -> ExpandedLib.Industry.Casting.MouldKind
 ExpandedLib.Industry.Casting.MoldSpec.Mould.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.Output.get -> Vintagestory.API.Common.JsonItemStack!
 ExpandedLib.Industry.Casting.MoldSpec.Output.init -> void
+ExpandedLib.Industry.Casting.MoldSpec.PieceBoxes.get -> Vintagestory.API.MathTools.Cuboidf![]![]?
+ExpandedLib.Industry.Casting.MoldSpec.PieceBoxes.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.Pieces.get -> int
 ExpandedLib.Industry.Casting.MoldSpec.Pieces.init -> void
+ExpandedLib.Industry.Casting.MoldSpec.PressedBoxes(int pressed) -> Vintagestory.API.MathTools.Cuboidf![]!
+ExpandedLib.Industry.Casting.MoldSpec.Right.get -> ExpandedLib.Industry.Casting.MoldSpec?
+ExpandedLib.Industry.Casting.MoldSpec.Right.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.Schema.get -> int
 ExpandedLib.Industry.Casting.MoldSpec.Schema.init -> void
 ExpandedLib.Industry.Casting.MoldSpec.Shape.get -> string!
@@ -177,26 +208,6 @@ ExpandedLib.Industry.Casting.SandStationLevel.Empty = 0 -> ExpandedLib.Industry.
 ExpandedLib.Industry.Casting.SandStationLevel.Full = 2 -> ExpandedLib.Industry.Casting.SandStationLevel
 ExpandedLib.Industry.Casting.SandStationLevel.Half = 1 -> ExpandedLib.Industry.Casting.SandStationLevel
 ExpandedLib.Industry.Casting.SandStationLogic
-const ExpandedLib.Industry.Casting.SandStationLogic.AfterShakeOut = ExpandedLib.Industry.Casting.SandStationLevel.Full -> ExpandedLib.Industry.Casting.SandStationLevel
-const ExpandedLib.Industry.Casting.SandStationLogic.ColdShutSeconds = 6 -> float
-ExpandedLib.Industry.Machining.MachiningJobTextSource
-ExpandedLib.Industry.Machining.MachiningJobTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
-ExpandedLib.Industry.Machining.MachiningJobTextSource.Id.get -> string!
-ExpandedLib.Industry.Machining.MachiningJobTextSource.MachiningJobTextSource(ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.MachineKindRegistry? kinds = null, ExpandedLib.Catalogues.CraftSequenceRegistry? sequences = null) -> void
-static ExpandedLib.Industry.Casting.SandStationLogic.BatchFilling(int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches) -> int
-static ExpandedLib.Industry.Casting.SandStationLogic.CanIntake(bool hasImpression, bool cavityFull, bool solidified) -> bool
-static ExpandedLib.Industry.Casting.SandStationLogic.ColdShut(int coldShutBatches, float stoppedSeconds, int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches) -> int
-static ExpandedLib.Industry.Casting.SandStationLogic.Decide(bool holdingSand, bool holdingPattern, bool emptyHand, ExpandedLib.Industry.Casting.SandStationLevel sand, bool hasImpression, bool hasMetal, bool isHardened, bool closedImpression = false) -> ExpandedLib.Industry.Casting.SandStationAction
-static ExpandedLib.Industry.Casting.SandStationLogic.FillBatches(ExpandedLib.Industry.Casting.FillOrder order, int pieces, int pressed) -> System.Collections.Generic.IReadOnlyList<int[]!>!
-static ExpandedLib.Industry.Casting.SandStationLogic.FillingMeshKey(string! shapeRef, int pressed, int coredPieces = 2147483647) -> string!
-static ExpandedLib.Industry.Casting.SandStationLogic.FillingShape(ExpandedLib.Industry.Casting.CastingStationKind! kind, ExpandedLib.Industry.Casting.SandStationLevel sand, bool hasImpression, string? impressionShape, bool closedImpression = false) -> string?
-static ExpandedLib.Industry.Casting.SandStationLogic.HeadStands(ExpandedLib.Industry.Casting.MoldSpec? spec, int pressed, float amount) -> bool
-static ExpandedLib.Industry.Casting.SandStationLogic.IsMisrun(float? pourTemp, float minPourTemp) -> bool
-static ExpandedLib.Industry.Casting.SandStationLogic.PieceFills(int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches) -> int[]!
-static ExpandedLib.Industry.Casting.SandStationLogic.Press(string! impressedCode, string! heldCode, int pressed, int pieces) -> ExpandedLib.Industry.Casting.SandStationPressOutcome
-static ExpandedLib.Industry.Casting.SandStationLogic.PrunedToPressed(Vintagestory.API.Common.Shape! shape, int pressed, int coredPieces = 2147483647) -> Vintagestory.API.Common.Shape!
-static ExpandedLib.Industry.Casting.SandStationLogic.SandAfterImprint(ExpandedLib.Industry.Casting.SandStationLevel sand, bool closedPattern) -> ExpandedLib.Industry.Casting.SandStationLevel
-static ExpandedLib.Industry.Casting.SandStationLogic.YieldOf(bool misrun, int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches, int coldShutBatches = 0, int coredPieces = 2147483647) -> ExpandedLib.Industry.Casting.SandStationYield
 ExpandedLib.Industry.Casting.SandStationPressOutcome
 ExpandedLib.Industry.Casting.SandStationPressOutcome.Bed = 0 -> ExpandedLib.Industry.Casting.SandStationPressOutcome
 ExpandedLib.Industry.Casting.SandStationPressOutcome.Full = 1 -> ExpandedLib.Industry.Casting.SandStationPressOutcome
@@ -266,6 +277,137 @@ ExpandedLib.Industry.Forming.StockFormSet.Schema.init -> void
 ExpandedLib.Industry.Forming.StockFormSet.StockFormSet(int Schema, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Forming.StockForm!>! Forms, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Forming.FeedstockEntry!>! Feedstock) -> void
 ExpandedLib.Industry.Heat.HeatCooling
 ExpandedLib.Industry.Heat.HeatFlow
+ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.get -> float
+ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.init -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.Follow(Vintagestory.API.Common.ICoreAPI? api, Vintagestory.API.MathTools.BlockPos! pos, float speed, float nominal) -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.Follow(Vintagestory.API.Common.ICoreAPI? api, Vintagestory.API.MathTools.Vec3d! point, float speed, float nominal) -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.get -> float
+ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.init -> void
+ExpandedLib.Industry.Helpers.ExSoundLoop.Rank.get -> ExpandedLib.Industry.Helpers.SoundRank?
+ExpandedLib.Industry.Helpers.ExSoundLoop.Rank.init -> void
+ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Belt = 1 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Flywheel = 2 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Gears = 3 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Line = 0 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Machine = 5 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.Helpers.SoundRank.Wheel = 4 -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.IndustryConfig
+ExpandedLib.Industry.IndustryConfig.ConfigVersion.get -> string?
+ExpandedLib.Industry.IndustryConfig.ConfigVersion.set -> void
+ExpandedLib.Industry.IndustryConfig.EvaporationLitresPerDay.get -> float
+ExpandedLib.Industry.IndustryConfig.EvaporationLitresPerDay.set -> void
+ExpandedLib.Industry.IndustryConfig.GasLeakRate.get -> float
+ExpandedLib.Industry.IndustryConfig.GasLeakRate.set -> void
+ExpandedLib.Industry.IndustryConfig.GradeEffects.get -> bool
+ExpandedLib.Industry.IndustryConfig.GradeEffects.set -> void
+ExpandedLib.Industry.IndustryConfig.IndustryConfig() -> void
+ExpandedLib.Industry.IndustryConfig.LiquidLeakRate.get -> float
+ExpandedLib.Industry.IndustryConfig.LiquidLeakRate.set -> void
+ExpandedLib.Industry.IndustryConfig.LitresPerPipe.get -> float
+ExpandedLib.Industry.IndustryConfig.LitresPerPipe.set -> void
+ExpandedLib.Industry.IndustryConfig.MetalGlowMinTemp.get -> float
+ExpandedLib.Industry.IndustryConfig.MetalGlowMinTemp.set -> void
+ExpandedLib.Industry.IndustryConfig.MetalHardenedThreshold.get -> float
+ExpandedLib.Industry.IndustryConfig.MetalHardenedThreshold.set -> void
+ExpandedLib.Industry.IndustryConfig.MetalLiquidThreshold.get -> float
+ExpandedLib.Industry.IndustryConfig.MetalLiquidThreshold.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenBarCells.get -> int
+ExpandedLib.Industry.IndustryConfig.MoltenBarCells.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenBurnDamage.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenBurnDamage.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenBurnMinTemperature.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenBurnMinTemperature.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenCooldownDefault.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenCooldownDefault.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenCoolingConstant.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenCoolingConstant.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenFlowRate.get -> int
+ExpandedLib.Industry.IndustryConfig.MoltenFlowRate.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenMinFlowAmount.get -> int
+ExpandedLib.Industry.IndustryConfig.MoltenMinFlowAmount.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenMoldDrawRadius.get -> int
+ExpandedLib.Industry.IndustryConfig.MoltenMoldDrawRadius.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSandContact.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSandContact.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYield.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYield.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldBurnt.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldBurnt.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldCast.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldCast.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldGravel.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldGravel.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldSand.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldSand.set -> void
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldSoil.get -> float
+ExpandedLib.Industry.IndustryConfig.MoltenSpillYieldSoil.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltCapSize1Nm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltCapSize1Nm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltCapSize2Nm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltCapSize2Nm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltRatedRadS.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltRatedRadS.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltReachBlocks.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltReachBlocks.set -> void
+ExpandedLib.Industry.IndustryConfig.MpBeltSlipFraction.get -> float
+ExpandedLib.Industry.IndustryConfig.MpBeltSlipFraction.set -> void
+ExpandedLib.Industry.IndustryConfig.MpClutchCapLineNm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpClutchCapLineNm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpClutchCapMainNm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpClutchCapMainNm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpClutchRampS.get -> float
+ExpandedLib.Industry.IndustryConfig.MpClutchRampS.set -> void
+ExpandedLib.Industry.IndustryConfig.MpFrictionCoeff.get -> float
+ExpandedLib.Industry.IndustryConfig.MpFrictionCoeff.set -> void
+ExpandedLib.Industry.IndustryConfig.MpGearMeshLoss.get -> float
+ExpandedLib.Industry.IndustryConfig.MpGearMeshLoss.set -> void
+ExpandedLib.Industry.IndustryConfig.MpIdleTorque.get -> float
+ExpandedLib.Industry.IndustryConfig.MpIdleTorque.set -> void
+ExpandedLib.Industry.IndustryConfig.MpMaxSpeed.get -> float
+ExpandedLib.Industry.IndustryConfig.MpMaxSpeed.set -> void
+ExpandedLib.Industry.IndustryConfig.MpOverrunCapNm.get -> float
+ExpandedLib.Industry.IndustryConfig.MpOverrunCapNm.set -> void
+ExpandedLib.Industry.IndustryConfig.MpShaftFailure.get -> bool
+ExpandedLib.Industry.IndustryConfig.MpShaftFailure.set -> void
+ExpandedLib.Industry.IndustryConfig.MpStrainTauHours.get -> float
+ExpandedLib.Industry.IndustryConfig.MpStrainTauHours.set -> void
+ExpandedLib.Industry.IndustryConfig.PipeAmbientTemperature.get -> float
+ExpandedLib.Industry.IndustryConfig.PipeAmbientTemperature.set -> void
+ExpandedLib.Industry.IndustryConfig.PipeGasCoolPerSecond.get -> float
+ExpandedLib.Industry.IndustryConfig.PipeGasCoolPerSecond.set -> void
+ExpandedLib.Industry.IndustryConfig.PipeOverpressureSeconds.get -> float
+ExpandedLib.Industry.IndustryConfig.PipeOverpressureSeconds.set -> void
+ExpandedLib.Industry.IndustryConfig.SandShakeoutTemperature.get -> float
+ExpandedLib.Industry.IndustryConfig.SandShakeoutTemperature.set -> void
+ExpandedLib.Industry.IndustryValues
+ExpandedLib.Industry.Machining.BlockEntityMachineTool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.AwaitsTurn.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.BlockEntityMachineTool() -> void
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.ClipRate.get -> float
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.ControlBoxesOf(string! controlId) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.DiagramsNeeded() -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.FittedTool.get -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.HasTool.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.Hold(string! playerUid) -> void
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.InfoLine() -> string?
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsCutting.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsRunning.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsTurned.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.LoadTorque(float speed) -> float
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.MountClip.get -> (string! Clip, float Fraction)?
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.get -> ExpandedLib.Networks.BlockNetworkModSystem?
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.set -> void
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.Progress.get -> double
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.ProgressRate.get -> float
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.Release(string! playerUid) -> void
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.StandingNm.get -> float
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.Stop() -> void
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.StrokesDone.get -> int
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.TakeWork() -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.Tooling.get -> ExpandedLib.Machines.ToolMount!
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.TryStart() -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.Verdict.get -> ExpandedLib.Industry.Machining.MachineCutVerdict
 ExpandedLib.Industry.Machining.CutMotion
 ExpandedLib.Industry.Machining.CutMotion.Reciprocating = 1 -> ExpandedLib.Industry.Machining.CutMotion
 ExpandedLib.Industry.Machining.CutMotion.Rotary = 0 -> ExpandedLib.Industry.Machining.CutMotion
@@ -303,31 +445,57 @@ ExpandedLib.Industry.Machining.HandPower.Reciprocating.get -> float
 ExpandedLib.Industry.Machining.HandPower.Reciprocating.init -> void
 ExpandedLib.Industry.Machining.HandPower.Rotary.get -> float
 ExpandedLib.Industry.Machining.HandPower.Rotary.init -> void
+ExpandedLib.Industry.Machining.ItemDie
 ExpandedLib.Industry.Machining.MachineAnchor
 ExpandedLib.Industry.Machining.MachineAnchor.MachineAnchor(string! Name, System.Numerics.Vector3 Origin, System.Numerics.Vector3 Rotation, float Scale) -> void
 ExpandedLib.Industry.Machining.MachineAnchor.Name.get -> string!
 ExpandedLib.Industry.Machining.MachineAnchor.Name.init -> void
 ExpandedLib.Industry.Machining.MachineAnchor.Origin.get -> System.Numerics.Vector3
 ExpandedLib.Industry.Machining.MachineAnchor.Origin.init -> void
+ExpandedLib.Industry.Machining.MachineAnchor.Parent.get -> string?
+ExpandedLib.Industry.Machining.MachineAnchor.Parent.init -> void
 ExpandedLib.Industry.Machining.MachineAnchor.Rotation.get -> System.Numerics.Vector3
 ExpandedLib.Industry.Machining.MachineAnchor.Rotation.init -> void
 ExpandedLib.Industry.Machining.MachineAnchor.Scale.get -> float
 ExpandedLib.Industry.Machining.MachineAnchor.Scale.init -> void
+ExpandedLib.Industry.Machining.MachineAnchors
+ExpandedLib.Industry.Machining.MachineCut
+ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.ChipsFull = 6 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.NoDrive = 7 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.NoFixture = 5 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.NoJob = 1 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.NoTool = 2 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.Ready = 0 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.TierShort = 4 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.TurnDue = 8 -> ExpandedLib.Industry.Machining.MachineCutVerdict
+ExpandedLib.Industry.Machining.MachineCutVerdict.WrongTool = 3 -> ExpandedLib.Industry.Machining.MachineCutVerdict
 ExpandedLib.Industry.Machining.MachineEnvelope
 ExpandedLib.Industry.Machining.MachineEnvelope.Across.get -> float
 ExpandedLib.Industry.Machining.MachineEnvelope.Across.init -> void
 ExpandedLib.Industry.Machining.MachineEnvelope.Length.get -> float
 ExpandedLib.Industry.Machining.MachineEnvelope.Length.init -> void
 ExpandedLib.Industry.Machining.MachineEnvelope.MachineEnvelope(float Across, float Length) -> void
+ExpandedLib.Industry.Machining.MachineFeed
+ExpandedLib.Industry.Machining.MachineFeed.Held = 0 -> ExpandedLib.Industry.Machining.MachineFeed
+ExpandedLib.Industry.Machining.MachineFeed.Self = 1 -> ExpandedLib.Industry.Machining.MachineFeed
 ExpandedLib.Industry.Machining.MachineKind
 ExpandedLib.Industry.Machining.MachineKind.Anchors.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineAnchor!>!
 ExpandedLib.Industry.Machining.MachineKind.Anchors.init -> void
 ExpandedLib.Industry.Machining.MachineKind.Code.get -> string!
 ExpandedLib.Industry.Machining.MachineKind.Code.init -> void
+ExpandedLib.Industry.Machining.MachineKind.Feed.get -> ExpandedLib.Industry.Machining.MachineFeed
+ExpandedLib.Industry.Machining.MachineKind.Feed.init -> void
 ExpandedLib.Industry.Machining.MachineKind.MachineKind(string! Code, float RatedSpeed, float StandingNm, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineAnchor!>! Anchors, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineKindStep!>! Steps, ExpandedLib.Industry.Machining.MachineFeed Feed = ExpandedLib.Industry.Machining.MachineFeed.Held, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineMount!>? Mounts = null, ExpandedLib.Industry.Machining.MachineSpindle? Spindle = null) -> void
+ExpandedLib.Industry.Machining.MachineKind.Mounts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineMount!>!
+ExpandedLib.Industry.Machining.MachineKind.Mounts.init -> void
+ExpandedLib.Industry.Machining.MachineKind.PieceControl.get -> string?
+ExpandedLib.Industry.Machining.MachineKind.PieceControl.init -> void
 ExpandedLib.Industry.Machining.MachineKind.RatedSpeed.get -> float
 ExpandedLib.Industry.Machining.MachineKind.RatedSpeed.init -> void
 ExpandedLib.Industry.Machining.MachineKind.SameAs(ExpandedLib.Industry.Machining.MachineKind! other) -> bool
+ExpandedLib.Industry.Machining.MachineKind.Spindle.get -> ExpandedLib.Industry.Machining.MachineSpindle?
+ExpandedLib.Industry.Machining.MachineKind.Spindle.init -> void
 ExpandedLib.Industry.Machining.MachineKind.StandingNm.get -> float
 ExpandedLib.Industry.Machining.MachineKind.StandingNm.init -> void
 ExpandedLib.Industry.Machining.MachineKind.StepOf(string? step) -> ExpandedLib.Industry.Machining.MachineKindStep?
@@ -360,12 +528,57 @@ ExpandedLib.Industry.Machining.MachineKindStep.Step.get -> string!
 ExpandedLib.Industry.Machining.MachineKindStep.Step.init -> void
 ExpandedLib.Industry.Machining.MachineKindStep.Tooling.get -> string!
 ExpandedLib.Industry.Machining.MachineKindStep.Tooling.init -> void
+ExpandedLib.Industry.Machining.MachineMount
+ExpandedLib.Industry.Machining.MachineMount.Anchor.get -> string!
+ExpandedLib.Industry.Machining.MachineMount.Anchor.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Box.get -> Vintagestory.API.MathTools.Cuboidf?
+ExpandedLib.Industry.Machining.MachineMount.Box.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Carrier.get -> string?
+ExpandedLib.Industry.Machining.MachineMount.Carrier.init -> void
+ExpandedLib.Industry.Machining.MachineMount.Equals(ExpandedLib.Industry.Machining.MachineMount? other) -> bool
+ExpandedLib.Industry.Machining.MachineMount.Item.get -> string!
+ExpandedLib.Industry.Machining.MachineMount.Item.init -> void
+ExpandedLib.Industry.Machining.MachineMount.MachineMount(string! Item, string! Anchor, string? Carrier = null) -> void
+ExpandedLib.Industry.Machining.MachineMount.Rotation.get -> System.Numerics.Vector3
+ExpandedLib.Industry.Machining.MachineMount.Rotation.init -> void
+ExpandedLib.Industry.Machining.MachineProgressReader
+ExpandedLib.Industry.Machining.MachineProgressReader.Claims(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
+ExpandedLib.Industry.Machining.MachineProgressReader.MachineProgressReader(ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.MachineKindRegistry? kinds = null) -> void
+ExpandedLib.Industry.Machining.MachineProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
+ExpandedLib.Industry.Machining.MachineSpindle
+ExpandedLib.Industry.Machining.MachineSpindle.Axis.get -> Vintagestory.API.MathTools.EnumAxis
+ExpandedLib.Industry.Machining.MachineSpindle.Axis.init -> void
+ExpandedLib.Industry.Machining.MachineSpindle.DegreesPerSecond.get -> float
+ExpandedLib.Industry.Machining.MachineSpindle.DegreesPerSecond.init -> void
+ExpandedLib.Industry.Machining.MachineSpindle.MachineSpindle(Vintagestory.API.MathTools.EnumAxis Axis, System.Numerics.Vector3 Through, float DegreesPerSecond) -> void
+ExpandedLib.Industry.Machining.MachineSpindle.Through.get -> System.Numerics.Vector3
+ExpandedLib.Industry.Machining.MachineSpindle.Through.init -> void
+ExpandedLib.Industry.Machining.MachineTool
+ExpandedLib.Industry.Machining.MachineToolSpec
+ExpandedLib.Industry.Machining.MachineToolSpec.Kind.get -> string?
+ExpandedLib.Industry.Machining.MachineToolSpec.Kind.init -> void
+ExpandedLib.Industry.Machining.MachineToolSpec.MachineToolSpec(int Tier, string? Kind, string? SpentCode, int SpentCount) -> void
+ExpandedLib.Industry.Machining.MachineToolSpec.SpentCode.get -> string?
+ExpandedLib.Industry.Machining.MachineToolSpec.SpentCode.init -> void
+ExpandedLib.Industry.Machining.MachineToolSpec.SpentCount.get -> int
+ExpandedLib.Industry.Machining.MachineToolSpec.SpentCount.init -> void
+ExpandedLib.Industry.Machining.MachineToolSpec.Tier.get -> int
+ExpandedLib.Industry.Machining.MachineToolSpec.Tier.init -> void
+ExpandedLib.Industry.Machining.MachineToolWear
 ExpandedLib.Industry.Machining.MachiningByproduct
 ExpandedLib.Industry.Machining.MachiningByproduct.Code.get -> string!
 ExpandedLib.Industry.Machining.MachiningByproduct.Code.init -> void
 ExpandedLib.Industry.Machining.MachiningByproduct.Count.get -> int
 ExpandedLib.Industry.Machining.MachiningByproduct.Count.init -> void
 ExpandedLib.Industry.Machining.MachiningByproduct.MachiningByproduct(string! Code, int Count) -> void
+ExpandedLib.Industry.Machining.MachiningCut
+ExpandedLib.Industry.Machining.MachiningCut.From.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.From.init -> void
+ExpandedLib.Industry.Machining.MachiningCut.MachiningCut(float From, float To, float Radius) -> void
+ExpandedLib.Industry.Machining.MachiningCut.Radius.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.Radius.init -> void
+ExpandedLib.Industry.Machining.MachiningCut.To.get -> float
+ExpandedLib.Industry.Machining.MachiningCut.To.init -> void
 ExpandedLib.Industry.Machining.MachiningHand
 ExpandedLib.Industry.Machining.MachiningHand.Machine.get -> string!
 ExpandedLib.Industry.Machining.MachiningHand.Machine.init -> void
@@ -373,10 +586,16 @@ ExpandedLib.Industry.Machining.MachiningHand.MachiningHand(string! Machine, stri
 ExpandedLib.Industry.Machining.MachiningHand.Recipe.get -> string!
 ExpandedLib.Industry.Machining.MachiningHand.Recipe.init -> void
 ExpandedLib.Industry.Machining.MachiningJob
+ExpandedLib.Industry.Machining.MachiningJob.Across.get -> float?
+ExpandedLib.Industry.Machining.MachiningJob.Across.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Byproducts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningByproduct!>!
 ExpandedLib.Industry.Machining.MachiningJob.Byproducts.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Clip.get -> string?
+ExpandedLib.Industry.Machining.MachiningJob.Clip.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Count.get -> int
 ExpandedLib.Industry.Machining.MachiningJob.Count.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Cuts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningCut!>!
+ExpandedLib.Industry.Machining.MachiningJob.Cuts.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Energy.get -> float?
 ExpandedLib.Industry.Machining.MachiningJob.Energy.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Fixture.get -> string?
@@ -385,6 +604,8 @@ ExpandedLib.Industry.Machining.MachiningJob.Hand.get -> ExpandedLib.Industry.Mac
 ExpandedLib.Industry.Machining.MachiningJob.Hand.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Input.get -> string!
 ExpandedLib.Industry.Machining.MachiningJob.Input.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Length.get -> float?
+ExpandedLib.Industry.Machining.MachiningJob.Length.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Machines.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Industry.Machining.MachiningJob.Machines.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.MachiningJob(string! Step, string! Input, string! Output, int Count, string? Material, float? Removed, float? Energy, int MinTier, int Wear, string? Fixture, System.Collections.Generic.IReadOnlyList<string!>! Machines, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningByproduct!>! Byproducts, ExpandedLib.Industry.Machining.MachiningHand? Hand, string? Clip = null) -> void
@@ -403,6 +624,10 @@ ExpandedLib.Industry.Machining.MachiningJob.Step.get -> string!
 ExpandedLib.Industry.Machining.MachiningJob.Step.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Strokes.get -> int?
 ExpandedLib.Industry.Machining.MachiningJob.Strokes.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.Teeth.get -> int?
+ExpandedLib.Industry.Machining.MachiningJob.Teeth.init -> void
+ExpandedLib.Industry.Machining.MachiningJob.TurnAt.get -> float?
+ExpandedLib.Industry.Machining.MachiningJob.TurnAt.init -> void
 ExpandedLib.Industry.Machining.MachiningJob.Wear.get -> int
 ExpandedLib.Industry.Machining.MachiningJob.Wear.init -> void
 ExpandedLib.Industry.Machining.MachiningJobRegistry
@@ -415,13 +640,17 @@ ExpandedLib.Industry.Machining.MachiningJobRegistry.JobsFor(string? step, string
 ExpandedLib.Industry.Machining.MachiningJobRegistry.MachiningJobRegistry() -> void
 ExpandedLib.Industry.Machining.MachiningJobRegistry.Steps.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExpandedLib.Industry.Machining.MachiningJobRegistry.StepsFor(string? input) -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Industry.Machining.MachiningJobs
 ExpandedLib.Industry.Machining.MachiningJobSet
 ExpandedLib.Industry.Machining.MachiningJobSet.Jobs.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningJob!>!
 ExpandedLib.Industry.Machining.MachiningJobSet.Jobs.init -> void
 ExpandedLib.Industry.Machining.MachiningJobSet.MachiningJobSet(int Schema, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningJob!>! Jobs) -> void
 ExpandedLib.Industry.Machining.MachiningJobSet.Schema.get -> int
 ExpandedLib.Industry.Machining.MachiningJobSet.Schema.init -> void
-ExpandedLib.Industry.Machining.MachiningJobs
+ExpandedLib.Industry.Machining.MachiningJobTextSource
+ExpandedLib.Industry.Machining.MachiningJobTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Industry.Machining.MachiningJobTextSource.Id.get -> string!
+ExpandedLib.Industry.Machining.MachiningJobTextSource.MachiningJobTextSource(ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.MachineKindRegistry? kinds = null, ExpandedLib.Catalogues.CraftSequenceRegistry? sequences = null, bool registeredOnly = false) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.Advance(float dt, float hours, float slipPowerW) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.BEBehaviorMpBelt(Vintagestory.API.Common.BlockEntity! blockentity) -> void
@@ -444,14 +673,6 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.To.get -> ExpandedLib.Netw
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.Wear.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.Wear.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.WornOut.get -> bool
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.SetMesh(Vintagestory.API.Client.MeshData? mesh) -> void
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.RenderRange.get -> int
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.RenderOrder.get -> double
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.OnRenderFrame(float deltaTime, Vintagestory.API.Client.EnumRenderStage stage) -> void
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.Dispose() -> void
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.BeltRenderer(Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Common.AssetLocation! texture) -> void
-ExpandedLib.Industry.MechanicalPower.BeltRenderer
-ExpandedLib.Industry.MechanicalPower.BeltMesh
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.Advance(float dt, float hours, float slipPowerW) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.BEBehaviorMpClutch(Vintagestory.API.Common.BlockEntity! blockentity) -> void
@@ -469,13 +690,13 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.To.get -> ExpandedLib.Ne
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.get -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMPFillerPort.Resistance.set -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh
+ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.BEBehaviorMpMesh(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Connect(ExpandedLib.Networks.NodeKey from, ExpandedLib.Networks.NodeKey to, int zFrom, int zTo, float ratingNm, float ultimateNm, float efficiency) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Disconnect() -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Disconnect(Vintagestory.API.MathTools.BlockPos! far) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.FarNeighbours.get -> System.Collections.Generic.IEnumerable<Vintagestory.API.MathTools.BlockPos!>!
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Links.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Meshes.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.MpMesh!>!
-ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.BEBehaviorMpMesh(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.Stripped -> System.Action<ExpandedLib.Industry.MechanicalPower.MpMesh!, ExpandedLib.Networks.NodeKey>?
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun
 ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.AgainstSense.get -> bool
@@ -514,15 +735,39 @@ ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.TorqueTakenNm.get -> fl
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.AngleRad(byte slot) -> float
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.BEBehaviorTurningParts(Vintagestory.API.Common.BlockEntity! blockentity) -> void
-ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.Parts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.TurningPart!>!
-ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.UseParts(System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.TurningPart!>! parts) -> void
 ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.NodeAngleRad(byte slot) -> double
+ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.Parts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.TurningPart!>!
+ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.SoundAsLine(ExpandedLib.Industry.MechanicalPower.MpLineSound! sound, Vintagestory.API.MathTools.EnumAxis axis, byte slot = 0) -> void
+ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.SpeedRadS(byte slot) -> float
+ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.UseParts(System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.MechanicalPower.TurningPart!>! parts) -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim
+ExpandedLib.Industry.MechanicalPower.BeltAim.BeltAim() -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim.BeltAim(Vintagestory.API.MathTools.BlockPos! Held, ExpandedLib.Industry.MechanicalPower.BeltStrap? Strap, string! Line) -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim.Held.get -> Vintagestory.API.MathTools.BlockPos!
+ExpandedLib.Industry.MechanicalPower.BeltAim.Held.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim.Line.get -> string!
+ExpandedLib.Industry.MechanicalPower.BeltAim.Line.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltAim.Strap.get -> ExpandedLib.Industry.MechanicalPower.BeltStrap?
+ExpandedLib.Industry.MechanicalPower.BeltAim.Strap.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltAnchor
+ExpandedLib.Industry.MechanicalPower.BeltAnchor.BeltAnchor(Vintagestory.API.MathTools.Vec3f! Pivot, float Rim) -> void
+ExpandedLib.Industry.MechanicalPower.BeltAnchor.Pivot.get -> Vintagestory.API.MathTools.Vec3f!
+ExpandedLib.Industry.MechanicalPower.BeltAnchor.Pivot.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltAnchor.Rim.get -> float
+ExpandedLib.Industry.MechanicalPower.BeltAnchor.Rim.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltMesh
 ExpandedLib.Industry.MechanicalPower.BeltPath
 ExpandedLib.Industry.MechanicalPower.BeltPaths
 ExpandedLib.Industry.MechanicalPower.BeltPaths.Check(ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b, System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockPos!>! claimed, ExpandedLib.Industry.MechanicalPower.IBeltPathOwner? self = null) -> string?
 ExpandedLib.Industry.MechanicalPower.BeltPaths.Claim(ExpandedLib.Industry.MechanicalPower.IBeltPathOwner! owner) -> void
 ExpandedLib.Industry.MechanicalPower.BeltPaths.OwnerAt(Vintagestory.API.MathTools.BlockPos! cell) -> ExpandedLib.Industry.MechanicalPower.IBeltPathOwner?
 ExpandedLib.Industry.MechanicalPower.BeltPaths.Release(ExpandedLib.Industry.MechanicalPower.IBeltPathOwner! owner) -> void
+ExpandedLib.Industry.MechanicalPower.BeltProjection
+ExpandedLib.Industry.MechanicalPower.BeltProjection.BeltProjection(Vintagestory.API.Client.ICoreClientAPI! capi, System.Func<Vintagestory.API.Client.IClientPlayer!, ExpandedLib.Industry.MechanicalPower.BeltAim?>! aim) -> void
+ExpandedLib.Industry.MechanicalPower.BeltProjection.Dispose() -> void
+ExpandedLib.Industry.MechanicalPower.BeltProjection.OnRenderFrame(float deltaTime, Vintagestory.API.Client.EnumRenderStage stage) -> void
+ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderOrder.get -> double
+ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderRange.get -> int
 ExpandedLib.Industry.MechanicalPower.BeltPulley
 ExpandedLib.Industry.MechanicalPower.BeltPulley.Axis.get -> Vintagestory.API.MathTools.EnumAxis
 ExpandedLib.Industry.MechanicalPower.BeltPulley.Axis.init -> void
@@ -532,6 +777,17 @@ ExpandedLib.Industry.MechanicalPower.BeltPulley.Cell.get -> Vintagestory.API.Mat
 ExpandedLib.Industry.MechanicalPower.BeltPulley.Cell.init -> void
 ExpandedLib.Industry.MechanicalPower.BeltPulley.Size.get -> int
 ExpandedLib.Industry.MechanicalPower.BeltPulley.Size.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltRenderer
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.BeltRenderer(Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Common.AssetLocation! texture) -> void
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.BlockRotationDeg.get -> Vintagestory.API.MathTools.Vec3f?
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.BlockRotationDeg.set -> void
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.Dispose() -> void
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.Drive(System.Func<float>? angleRad, float travelPerRad) -> void
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.OnRenderFrame(float deltaTime, Vintagestory.API.Client.EnumRenderStage stage) -> void
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.Phase.get -> float
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.RenderOrder.get -> double
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.RenderRange.get -> int
+ExpandedLib.Industry.MechanicalPower.BeltRenderer.SetMesh(Vintagestory.API.Client.MeshData? mesh) -> void
 ExpandedLib.Industry.MechanicalPower.BeltRun
 ExpandedLib.Industry.MechanicalPower.BeltRun.Axis.get -> Vintagestory.API.MathTools.EnumAxis
 ExpandedLib.Industry.MechanicalPower.BeltRun.Axis.init -> void
@@ -541,6 +797,35 @@ ExpandedLib.Industry.MechanicalPower.BeltRun.End.get -> Vintagestory.API.MathToo
 ExpandedLib.Industry.MechanicalPower.BeltRun.End.init -> void
 ExpandedLib.Industry.MechanicalPower.BeltRun.Start.get -> Vintagestory.API.MathTools.Vec3d!
 ExpandedLib.Industry.MechanicalPower.BeltRun.Start.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap
+ExpandedLib.Industry.MechanicalPower.BeltStrap.BeltStrap() -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.BeltStrap(ExpandedLib.Industry.MechanicalPower.BeltPulley From, ExpandedLib.Industry.MechanicalPower.BeltPulley To, float FromRim, float ToRim, bool Crossed, bool Refused) -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.Crossed.get -> bool
+ExpandedLib.Industry.MechanicalPower.BeltStrap.Crossed.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.From.get -> ExpandedLib.Industry.MechanicalPower.BeltPulley
+ExpandedLib.Industry.MechanicalPower.BeltStrap.From.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.FromRim.get -> float
+ExpandedLib.Industry.MechanicalPower.BeltStrap.FromRim.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.Refused.get -> bool
+ExpandedLib.Industry.MechanicalPower.BeltStrap.Refused.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.To.get -> ExpandedLib.Industry.MechanicalPower.BeltPulley
+ExpandedLib.Industry.MechanicalPower.BeltStrap.To.init -> void
+ExpandedLib.Industry.MechanicalPower.BeltStrap.ToRim.get -> float
+ExpandedLib.Industry.MechanicalPower.BeltStrap.ToRim.init -> void
+ExpandedLib.Industry.MechanicalPower.DrawnAxis
+ExpandedLib.Industry.MechanicalPower.DrawnAxis.X = 0 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
+ExpandedLib.Industry.MechanicalPower.DrawnAxis.Y = 1 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
+ExpandedLib.Industry.MechanicalPower.DrawnAxis.Z = 2 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
+ExpandedLib.Industry.MechanicalPower.DriveClip
+ExpandedLib.Industry.MechanicalPower.DriveClip.DriveClip() -> void
+ExpandedLib.Industry.MechanicalPower.DriveClip.DriveClip(int Frames, double DriveRadPerPass) -> void
+ExpandedLib.Industry.MechanicalPower.DriveClip.DriveRadPerPass.get -> double
+ExpandedLib.Industry.MechanicalPower.DriveClip.DriveRadPerPass.init -> void
+ExpandedLib.Industry.MechanicalPower.DriveClip.FrameAt(double phase) -> float
+ExpandedLib.Industry.MechanicalPower.DriveClip.Frames.get -> int
+ExpandedLib.Industry.MechanicalPower.DriveClip.Frames.init -> void
+ExpandedLib.Industry.MechanicalPower.DriveClip.PhaseOf(float frame) -> double
+ExpandedLib.Industry.MechanicalPower.DrivePose
 ExpandedLib.Industry.MechanicalPower.IBeltPathOwner
 ExpandedLib.Industry.MechanicalPower.IBeltPathOwner.ClaimedCells.get -> System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockPos!>!
 ExpandedLib.Industry.MechanicalPower.IBeltPathOwner.From.get -> ExpandedLib.Industry.MechanicalPower.BeltPulley?
@@ -552,8 +837,8 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyConsumer.StandingNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Advance(float dt, float hours, float slipPowerW) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Break() -> void
-ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Carried(float torqueNm, bool fromDrives, float hours) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Carried(float torqueNm, bool fromDrives, float hours) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.CatchTorque(float relativeSpeed, float boundNm) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Efficiency.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Engaged.get -> bool
@@ -565,20 +850,22 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.Sign.get -> int
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.SlipTorque(float relativeSpeed) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.To.get -> ExpandedLib.Networks.NodeKey
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLink.WornOut.get -> bool
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkHolder
+ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkHolder.Links.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkSource
 ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkSource.LinksAt(Vintagestory.API.Common.IBlockAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeanLoad
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeanLoad.MeanLoadTorque(float speed) -> float
-ExpandedLib.Industry.MechanicalPower.IMpEnergyReadingLoad
-ExpandedLib.Industry.MechanicalPower.IMpEnergyReadingLoad.ReadingTorqueNm.get -> float
-ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSlope(float speed) -> float
-ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSense.get -> int
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.MeshFaces.get -> System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockFacing!>!
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.MeshStrain(Vintagestory.API.MathTools.BlockFacing! face) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.MeshUltimateNm(Vintagestory.API.MathTools.BlockFacing! face) -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.SetMeshStrain(Vintagestory.API.MathTools.BlockFacing! face, float strain) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyMeshes.Strip(Vintagestory.API.MathTools.BlockFacing! face) -> void
+ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSense.get -> int
+ExpandedLib.Industry.MechanicalPower.IMpEnergyProducer.DriveSlope(float speed) -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergyReadingLoad
+ExpandedLib.Industry.MechanicalPower.IMpEnergyReadingLoad.ReadingTorqueNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyRim
 ExpandedLib.Industry.MechanicalPower.IMpEnergyRim.Burst() -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergyRim.RimLimitRadS.get -> float
@@ -586,16 +873,18 @@ ExpandedLib.Industry.MechanicalPower.IMpEnergyRim.RimStrain.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergyRim.RimStrain.set -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.Part() -> void
-ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.RatingNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.RatingAcross(Vintagestory.API.MathTools.BlockFacing! face) -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.RatingNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.Size.get -> ExpandedLib.Industry.MechanicalPower.MpShaftSize
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StandingNm.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StiffnessNmPerRad.get -> float
-ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StoreReading(ExpandedLib.Industry.MechanicalPower.MpSegmentReading reading) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StoreJammed(bool jammed) -> void
+ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.StoreReading(ExpandedLib.Industry.MechanicalPower.MpSegmentReading reading) -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.Strain.get -> float
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.Strain.set -> void
 ExpandedLib.Industry.MechanicalPower.IMpEnergySegment.UltimateNm.get -> float
+ExpandedLib.Industry.MechanicalPower.IMpEnergySense
+ExpandedLib.Industry.MechanicalPower.IMpEnergySense.SenseAt(byte slot, Vintagestory.API.MathTools.BlockFacing! face) -> int
 ExpandedLib.Industry.MechanicalPower.MpBeltWear
 ExpandedLib.Industry.MechanicalPower.MpBeltWear.Advance(float slipPowerW, float hours) -> void
 ExpandedLib.Industry.MechanicalPower.MpBeltWear.Break() -> void
@@ -626,6 +915,39 @@ ExpandedLib.Industry.MechanicalPower.MpCamLoad.MpCamLoad() -> void
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.MpCamLoad(float EnergyJ, int LiftsPerTurn, float LiftArc) -> void
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.PeakTorque.get -> float
 ExpandedLib.Industry.MechanicalPower.MpCamLoad.StepTorque(float phase, float speed, float dt) -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound
+ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.get -> Vintagestory.API.Common.AssetLocation!
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.MpLineSound(Vintagestory.API.Common.AssetLocation! Clip, float Volume, float Range, float NominalRadS, float BasePitch = 1, float LowPass = 1, ExpandedLib.Industry.Helpers.SoundRank Rank = ExpandedLib.Industry.Helpers.SoundRank.Line) -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Rank.get -> ExpandedLib.Industry.Helpers.SoundRank
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Rank.init -> void
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.get -> float
+ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.init -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh
+ExpandedLib.Industry.MechanicalPower.MpMesh.Advance(float dt, float hours, float slipPowerW) -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh.Break() -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh.CapNm.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Carried(float torqueNm, bool fromDrives, float hours) -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh.CatchTorque(float relativeSpeed, float boundNm) -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Efficiency.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Engaged.get -> bool
+ExpandedLib.Industry.MechanicalPower.MpMesh.FarCell.get -> Vintagestory.API.MathTools.BlockPos!
+ExpandedLib.Industry.MechanicalPower.MpMesh.From.get -> ExpandedLib.Networks.NodeKey
+ExpandedLib.Industry.MechanicalPower.MpMesh.Ratio.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Sign.get -> int
+ExpandedLib.Industry.MechanicalPower.MpMesh.SlipTorque(float relativeSpeed) -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Strain.get -> float
+ExpandedLib.Industry.MechanicalPower.MpMesh.Strain.set -> void
+ExpandedLib.Industry.MechanicalPower.MpMesh.To.get -> ExpandedLib.Networks.NodeKey
+ExpandedLib.Industry.MechanicalPower.MpMesh.WornOut.get -> bool
 ExpandedLib.Industry.MechanicalPower.MpRun
 ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket
 ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket.Angle -> double[]!
@@ -636,10 +958,10 @@ ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket.X -> int[]!
 ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket.Y -> int[]!
 ExpandedLib.Industry.MechanicalPower.MpRunAnglePacket.Z -> int[]!
 ExpandedLib.Industry.MechanicalPower.MpRunReading
-ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.get -> float
-ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AngleRad.get -> double
 ExpandedLib.Industry.MechanicalPower.MpRunReading.AngleRad.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.get -> float
+ExpandedLib.Industry.MechanicalPower.MpRunReading.AvailableTorqueNm.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnAngleRad.get -> double
 ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSense.get -> int
 ExpandedLib.Industry.MechanicalPower.MpRunReading.DrawnSense.init -> void
@@ -678,6 +1000,8 @@ ExpandedLib.Industry.MechanicalPower.TurningPart.Axis.get -> Vintagestory.API.Ma
 ExpandedLib.Industry.MechanicalPower.TurningPart.Axis.init -> void
 ExpandedLib.Industry.MechanicalPower.TurningPart.Elements.get -> string![]!
 ExpandedLib.Industry.MechanicalPower.TurningPart.Elements.init -> void
+ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.get -> float[]?
+ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.init -> void
 ExpandedLib.Industry.MechanicalPower.TurningPart.Pivot.get -> Vintagestory.API.MathTools.Vec3f?
 ExpandedLib.Industry.MechanicalPower.TurningPart.Pivot.init -> void
 ExpandedLib.Industry.MechanicalPower.TurningPart.Ratio.get -> float
@@ -687,28 +1011,107 @@ ExpandedLib.Industry.MechanicalPower.TurningPart.Sign.init -> void
 ExpandedLib.Industry.MechanicalPower.TurningPart.Slot.get -> byte
 ExpandedLib.Industry.MechanicalPower.TurningPart.Slot.init -> void
 ExpandedLib.Industry.MechanicalPower.TurningPart.TurningPart(string![]! Elements, byte Slot = 0, float Ratio = 1, int Sign = 1, Vintagestory.API.MathTools.EnumAxis Axis = Vintagestory.API.MathTools.EnumAxis.Z, Vintagestory.API.MathTools.Vec3f? Pivot = null, float[]? Frame = null) -> void
+ExpandedLib.Industry.Metals.CollectibleBehaviorGrade
+ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.CollectibleBehaviorGrade(Vintagestory.API.Common.CollectibleObject! collObj) -> void
+ExpandedLib.Industry.Metals.GradeLadder
+ExpandedLib.Industry.Metals.GradeLadder.Anchor.get -> string?
+ExpandedLib.Industry.Metals.GradeLadder.Anchor.init -> void
+ExpandedLib.Industry.Metals.GradeLadder.Code.get -> string!
+ExpandedLib.Industry.Metals.GradeLadder.Code.init -> void
+ExpandedLib.Industry.Metals.GradeLadder.GradeLadder(string! Code, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Metals.GradeStep!>! Steps, System.Collections.Generic.IReadOnlyList<string!>! Members, string? Anchor = null) -> void
+ExpandedLib.Industry.Metals.GradeLadder.Members.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Industry.Metals.GradeLadder.Members.init -> void
+ExpandedLib.Industry.Metals.GradeLadder.Step(int grade) -> ExpandedLib.Industry.Metals.GradeStep!
+ExpandedLib.Industry.Metals.GradeLadder.Steps.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Metals.GradeStep!>!
+ExpandedLib.Industry.Metals.GradeLadder.Steps.init -> void
+ExpandedLib.Industry.Metals.GradeLadder.Top.get -> int
+ExpandedLib.Industry.Metals.GradeLadders
+ExpandedLib.Industry.Metals.GradeLadders.All.get -> System.Collections.Generic.IReadOnlyCollection<ExpandedLib.Industry.Metals.GradeLadder!>!
+ExpandedLib.Industry.Metals.GradeLadders.Clear() -> void
+ExpandedLib.Industry.Metals.GradeLadders.For(Vintagestory.API.Common.CollectibleObject? collectible) -> ExpandedLib.Industry.Metals.GradeLadder?
+ExpandedLib.Industry.Metals.GradeLadders.GradeLadders() -> void
+ExpandedLib.Industry.Metals.GradeLadders.Register(ExpandedLib.Industry.Metals.GradeLadder! ladder) -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Industry.Metals.GradeLadders.Resolve(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.CollectibleObject?>! collectibles) -> System.Collections.Generic.List<string!>!
+ExpandedLib.Industry.Metals.Grades
+ExpandedLib.Industry.Metals.GradeStep
+ExpandedLib.Industry.Metals.GradeStep.Attack.get -> float
+ExpandedLib.Industry.Metals.GradeStep.Attack.init -> void
+ExpandedLib.Industry.Metals.GradeStep.Durability.get -> float
+ExpandedLib.Industry.Metals.GradeStep.Durability.init -> void
+ExpandedLib.Industry.Metals.GradeStep.Grade.get -> int
+ExpandedLib.Industry.Metals.GradeStep.Grade.init -> void
+ExpandedLib.Industry.Metals.GradeStep.GradeStep(int Grade, string! Name, float Durability, float Speed, float Attack, float Toward = 0) -> void
+ExpandedLib.Industry.Metals.GradeStep.Name.get -> string!
+ExpandedLib.Industry.Metals.GradeStep.Name.init -> void
+ExpandedLib.Industry.Metals.GradeStep.Speed.get -> float
+ExpandedLib.Industry.Metals.GradeStep.Speed.init -> void
+ExpandedLib.Industry.Metals.GradeStep.Toward.get -> float
+ExpandedLib.Industry.Metals.GradeStep.Toward.init -> void
+ExpandedLib.Industry.Metals.MetalDef.OffHandForms.get -> System.Collections.Generic.List<string!>?
+ExpandedLib.Industry.Metals.MetalDef.OffHandForms.set -> void
 ExpandedLib.Industry.Metals.MetalDef.RequiresAnvilTier.get -> int?
 ExpandedLib.Industry.Metals.MetalDef.RequiresAnvilTier.set -> void
+ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.get -> bool?
+ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.set -> void
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.CooldownSpeed.get -> float
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetRecoveryDrops(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
 ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetSpillRecoveryDrop(Vintagestory.API.Common.IWorldAccessor! world, float share) -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetSpillRecoveryDrops(Vintagestory.API.Common.IWorldAccessor! world, float share) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.HeldAmount.get -> int
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.RunIn(int amount, string! metalType, float temperature, Vintagestory.API.Common.IWorldAccessor! world) -> int
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SetExposure(float surfaceOverVolume, ExpandedLib.Industry.Molten.CoolingContact contact) -> void
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SlagAmount.get -> int
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SoundAmount.get -> int
+ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SurfaceMetal.get -> string!
 ExpandedLib.Industry.Molten.BlockBehaviorMoltenBurn
 ExpandedLib.Industry.Molten.BlockBehaviorMoltenBurn.BlockBehaviorMoltenBurn(Vintagestory.API.Common.Block! block) -> void
 ExpandedLib.Industry.Molten.BlockBehaviorMoltenBurn.Collide(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.Entities.Entity! entity, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.MathTools.BlockFacing! facing) -> bool
+ExpandedLib.Industry.Molten.CoolingContact
+ExpandedLib.Industry.Molten.CoolingContact.Lined = 0 -> ExpandedLib.Industry.Molten.CoolingContact
+ExpandedLib.Industry.Molten.CoolingContact.Sand = 1 -> ExpandedLib.Industry.Molten.CoolingContact
 ExpandedLib.Industry.Molten.CrowbarHold
 ExpandedLib.Industry.Molten.IChiselableMolten.CanBreakOut.get -> bool
+ExpandedLib.Industry.Molten.IChiselableMolten.ChiselOutAll() -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
 ExpandedLib.Industry.Molten.ICrowbarVerb
 ExpandedLib.Industry.Molten.ICrowbarVerb.CrowbarActs(Vintagestory.API.Common.IBlockAccessor! blocks, Vintagestory.API.MathTools.BlockPos! pos) -> bool
 ExpandedLib.Industry.Molten.IMoltenCell.Fall.get -> int
+ExpandedLib.Industry.Molten.IMoltenCell.HoldsBack(Vintagestory.API.MathTools.BlockFacing! side, int neighbourAmount) -> bool
 ExpandedLib.Industry.Molten.IMoltenCell.IsPlatedAt(Vintagestory.API.MathTools.BlockFacing! face) -> bool
+ExpandedLib.Industry.Molten.IMoltenCell.Pushed.get -> bool
 ExpandedLib.Industry.Molten.IMoltenFillable
 ExpandedLib.Industry.Molten.IMoltenFillable.FillHeld(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.ItemStack! vessel, Vintagestory.API.Common.ItemStack! metal, int units) -> int
 ExpandedLib.Industry.Molten.IMoltenSurface
 ExpandedLib.Industry.Molten.IMoltenSurface.SurfaceLiquid.get -> bool
 ExpandedLib.Industry.Molten.IMoltenSurface.SurfaceTemperature.get -> float?
 ExpandedLib.Industry.Molten.MoltenBar
+ExpandedLib.Industry.Molten.MoltenBath
+ExpandedLib.Industry.Molten.MoltenBath.Add(string! code, int units, float temperature, int capacity, out int taken) -> ExpandedLib.Industry.Molten.MoltenBath
+ExpandedLib.Industry.Molten.MoltenBath.Draw(int units, out string! code, out int taken) -> ExpandedLib.Industry.Molten.MoltenBath
+ExpandedLib.Industry.Molten.MoltenBath.Held.get -> int
+ExpandedLib.Industry.Molten.MoltenBath.IsEmpty.get -> bool
+ExpandedLib.Industry.Molten.MoltenBath.Metal.get -> string!
+ExpandedLib.Industry.Molten.MoltenBath.Metal.init -> void
+ExpandedLib.Industry.Molten.MoltenBath.MoltenBath() -> void
+ExpandedLib.Industry.Molten.MoltenBath.MoltenBath(string! Metal, int Units, int Slag, float Temperature) -> void
+ExpandedLib.Industry.Molten.MoltenBath.Slag.get -> int
+ExpandedLib.Industry.Molten.MoltenBath.Slag.init -> void
+ExpandedLib.Industry.Molten.MoltenBath.Temperature.get -> float
+ExpandedLib.Industry.Molten.MoltenBath.Temperature.init -> void
+ExpandedLib.Industry.Molten.MoltenBath.Top.get -> string!
+ExpandedLib.Industry.Molten.MoltenBath.Units.get -> int
+ExpandedLib.Industry.Molten.MoltenBath.Units.init -> void
 ExpandedLib.Industry.Molten.MoltenBreakGuard
 ExpandedLib.Industry.Molten.MoltenBurn
+ExpandedLib.Industry.Molten.MoltenCooling
 ExpandedLib.Industry.Molten.MoltenHolders
 ExpandedLib.Industry.Molten.MoltenSinks
+ExpandedLib.Industry.Molten.MoltenSurfaceRenderer
+ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.FillRatio -> float
+ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.MetalStack -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.MoltenSurfaceRenderer(Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.MathTools.Cuboidf![]! footprintBoxes, float rotationY = 0, float fillStartY = 0.125, float fillHeightLevels = 12, bool combine = false) -> void
+ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.SetSolids(Vintagestory.API.MathTools.Cuboidf![]! boxes) -> void
+ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.Temperature -> float
+ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.TextureName -> Vintagestory.API.Common.AssetLocation?
 ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell
 ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.BEBehaviorPipeFlowCell(Vintagestory.API.Common.BlockEntity! blockentity) -> void
 ExpandedLib.Industry.Pipes.FlowBore
@@ -754,6 +1157,18 @@ ExpandedLib.Industry.Pipes.FlowPort.LinkTo(ExpandedLib.Industry.Pipes.FlowPort! 
 ExpandedLib.Industry.Pipes.FlowPort.SetHeatWatts(double watts) -> bool
 ExpandedLib.Industry.Pipes.FlowPort.SetSource(double kgPerSecond, double temperatureC, ExpandedLib.Industry.Pipes.FlowMedium medium, double grade = 0) -> bool
 ExpandedLib.Industry.Pipes.FlowPort.Take() -> ExpandedLib.Industry.Pipes.PortReading?
+ExpandedLib.Industry.Pipes.IThroughputLimitedPipe.ThroughputFor(string? medium) -> float
+ExpandedLib.Industry.Pipes.PipeFaceClass
+ExpandedLib.Industry.Pipes.PipeFaceClass.Air = 1 -> ExpandedLib.Industry.Pipes.PipeFaceClass
+ExpandedLib.Industry.Pipes.PipeFaceClass.Other = 4 -> ExpandedLib.Industry.Pipes.PipeFaceClass
+ExpandedLib.Industry.Pipes.PipeFaceClass.Solid = 3 -> ExpandedLib.Industry.Pipes.PipeFaceClass
+ExpandedLib.Industry.Pipes.PipeFaceClass.Structure = 2 -> ExpandedLib.Industry.Pipes.PipeFaceClass
+ExpandedLib.Industry.Pipes.PipeFaceClass.Vent = 0 -> ExpandedLib.Industry.Pipes.PipeFaceClass
+ExpandedLib.Industry.Pipes.PipeFaces
+ExpandedLib.Industry.Pipes.PipeNetwork.OfferCeiling.get -> float
+ExpandedLib.Industry.Pipes.PipeNetwork.OfferedTotalLitres.get -> double
+ExpandedLib.Industry.Pipes.PipeNetwork.SettleThroughflow(float litres, float pressure, Vintagestory.API.Common.IBlockAccessor! blockAccessor) -> void
+ExpandedLib.Industry.Pipes.PipeNetwork.VentFor(ExpandedLib.Networks.BlockNetworkNode! node) -> ExpandedLib.Industry.Pipes.IPipeVentStrategy?
 ExpandedLib.Industry.Pipes.PortReading
 ExpandedLib.Industry.Pipes.PortReading.AirKg.get -> double
 ExpandedLib.Industry.Pipes.PortReading.AirKg.init -> void
@@ -775,11 +1190,26 @@ override ExpandedLib.Industry.Casting.BlockEntitySandStation.DeclareState(Expand
 override ExpandedLib.Industry.Casting.BlockEntitySandStation.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldForResolving) -> void
 override ExpandedLib.Industry.Casting.BlockEntitySandStation.GetBlockInfo(Vintagestory.API.Common.IPlayer! forPlayer, System.Text.StringBuilder! dsc) -> void
 override ExpandedLib.Industry.Casting.BlockEntitySandStation.Initialize(Vintagestory.API.Common.ICoreAPI! api) -> void
+override ExpandedLib.Industry.Casting.BlockEntitySandStation.OnBlockRemoved() -> void
+override ExpandedLib.Industry.Casting.BlockEntitySandStation.OnBlockUnloaded() -> void
+override ExpandedLib.Industry.Casting.BlockEntitySandStation.OnExchanged(Vintagestory.API.Common.Block! block) -> void
+override ExpandedLib.Industry.Casting.BlockEntitySandStation.OnTesselation(Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> bool
 override ExpandedLib.Industry.Casting.BlockSandStation.OnBlockBroken(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Common.IPlayer! byPlayer, float dropQuantityMultiplier = 1) -> void
 override ExpandedLib.Industry.Casting.BlockSandStation.OnBlockInteractStart(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> bool
 override ExpandedLib.Industry.Creative.BlockEntityCreativeMpEnergy.HasConnectorAt(Vintagestory.API.MathTools.BlockFacing! face) -> bool
 override ExpandedLib.Industry.Creative.BlockEntityCreativeMpEnergy.NetworkType.get -> string!
 override ExpandedLib.Industry.Creative.BlockEntityCreativeMpEnergy.NetworkType.set -> void
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.DeclareState(ExpandedLib.Blocks.ExBlockState! state) -> void
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldForResolving) -> void
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.GetBlockInfo(Vintagestory.API.Common.IPlayer! forPlayer, System.Text.StringBuilder! dsc) -> void
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.Initialize(Vintagestory.API.Common.ICoreAPI! api) -> void
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.InventoryClassName.get -> string!
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnBlockRemoved() -> void
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnBlockUnloaded() -> void
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnExchanged(Vintagestory.API.Common.Block! block) -> void
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnTesselation(Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> bool
+override ExpandedLib.Industry.Machining.BlockEntityMachineTool.SlotSpecs.get -> ExpandedLib.Machines.MachineSlotSpec[]!
+override ExpandedLib.Industry.Machining.MachineMount.GetHashCode() -> int
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.Initialize(Vintagestory.API.Common.ICoreAPI! api, Vintagestory.API.Datastructures.JsonObject! properties) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpBelt.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
@@ -791,13 +1221,13 @@ override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpMesh.ToTreeAttributes(
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.Initialize(Vintagestory.API.Common.ICoreAPI! api, Vintagestory.API.Datastructures.JsonObject! properties) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpOverrun.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
-override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.GetBlockInfo(Vintagestory.API.Common.IPlayer! forPlayer, System.Text.StringBuilder! dsc) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
+override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.GetBlockInfo(Vintagestory.API.Common.IPlayer! forPlayer, System.Text.StringBuilder! dsc) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.GetResistance() -> float
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.GetShape() -> Vintagestory.API.Common.CompositeShape?
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.GetTorque(long tick, float speed, out float resistance) -> float
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.Initialize(Vintagestory.API.Common.ICoreAPI! api, Vintagestory.API.Datastructures.JsonObject! properties) -> void
-override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.OnTesselation(Vintagestory.API.MathTools.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> bool
+override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.OnTesselation(Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> bool
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.SetOrientations() -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorMpTakeoff.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
@@ -806,17 +1236,36 @@ override ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.OnBlockRemo
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.OnBlockUnloaded() -> void
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.OnTesselation(Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> bool
 override ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetAttackPower(Vintagestory.API.Common.ItemStack! itemstack, float attackPower, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetHeldItemInfo(Vintagestory.API.Common.ItemSlot! inSlot, System.Text.StringBuilder! dsc, Vintagestory.API.Common.IWorldAccessor! world, bool withDebugInfo) -> void
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMaxDurability(Vintagestory.API.Common.ItemStack! itemstack, int durability, ref Vintagestory.API.Common.EnumHandling bhHandling) -> int
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMiningSpeed(Vintagestory.API.Common.ItemStack! itemstack, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.Block! block, Vintagestory.API.Common.IPlayer! forPlayer, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMiningSpeedModifier(Vintagestory.API.Common.ItemStack! itemstack, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetRemainingDurability(Vintagestory.API.Common.ItemStack! itemstack, int remainingDurability, ref Vintagestory.API.Common.EnumHandling bhHandling) -> int
+override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.OnCreatedByCrafting(Vintagestory.API.Common.ItemSlot![]! allInputSlots, Vintagestory.API.Common.ItemSlot! outputSlot, Vintagestory.API.Common.IRecipeBase! byRecipe, ref Vintagestory.API.Common.EnumHandling bhHandling) -> void
 override ExpandedLib.Industry.Molten.MoltenNetwork.OnTopologyChanged() -> void
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.BindSurfaceTexture(Vintagestory.API.Client.IRenderAPI! render) -> bool
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.ConfigureShader(Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.Client.IRenderAPI! render) -> void
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.Dispose() -> void
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.RenderOrder.get -> double
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.SelectMeshIndex() -> int
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.ShouldRender.get -> bool
+override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.SurfaceY.get -> float
 override ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldForResolving) -> void
 override ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.Initialize(Vintagestory.API.Common.ICoreAPI! api, Vintagestory.API.Datastructures.JsonObject! properties) -> void
 override ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree) -> void
 override ExpandedLib.Industry.Pipes.BlockEntityPipe.NetworkType.get -> string!
 override ExpandedLib.Industry.Pipes.BlockEntityPipe.NetworkType.set -> void
-static ExpandedLib.Industry.Benches.BenchFeed.Decide(bool hasDie, ExpandedLib.Catalogues.ProcessJob? job, float availableTorque, float speed) -> ExpandedLib.Industry.Benches.BenchDecision
+override ExpandedLib.Industry.Pipes.BlockEntityPipe.OnTesselation(Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> bool
+override ExpandedLib.Industry.Pipes.BlockPipe.IsCrackedAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
+override ExpandedLib.Industry.Pipes.BlockPipe.WrenchFixed(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Common.BlockSelection! selection) -> bool
 static ExpandedLib.Industry.Benches.StrokeCut.Arc(float depthVx, float travelVx, float ratio) -> float
 static ExpandedLib.Industry.Benches.StrokeCut.CutShare(float startRad, float advanceRad, float strokeRad, float arcRad) -> float
 static ExpandedLib.Industry.Benches.StrokeCut.InCut(float angleRad, float strokeRad, float arcRad) -> bool
 static ExpandedLib.Industry.Benches.StrokeCut.Torque(float energyJ, float arcRad) -> float
+static ExpandedLib.Industry.Casting.BlockEntitySandStation.LaunderFacesOf(Vintagestory.API.Common.Block! block) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.LaunderFace>!
+static ExpandedLib.Industry.Casting.BlockEntitySandStation.LaunderFacingsAt(Vintagestory.API.Common.Block! block, Vintagestory.API.MathTools.BlockPos! principal, Vintagestory.API.MathTools.BlockPos! cell) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockFacing!>!
 static ExpandedLib.Industry.Casting.CastingPatterns.IsPattern(Vintagestory.API.Common.CollectibleObject? collectible) -> bool
 static ExpandedLib.Industry.Casting.CastingPatterns.Validate(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.CollectibleObject?>! collectibles, ExpandedLib.Industry.Casting.CastingStationRegistry? stations = null) -> System.Collections.Generic.List<string!>!
 static ExpandedLib.Industry.Casting.CastingStationRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
@@ -827,28 +1276,125 @@ static ExpandedLib.Industry.Casting.MoldFits.FitsPedestal(Vintagestory.API.Commo
 static ExpandedLib.Industry.Casting.MoldFits.IsOversize(Vintagestory.API.Common.Block? block) -> bool
 static ExpandedLib.Industry.Casting.MoldSpec.TryParse(Vintagestory.API.Datastructures.JsonObject? mold, string! station, out ExpandedLib.Industry.Casting.MoldSpec? spec, out string? error, ExpandedLib.Industry.Casting.CastingStationRegistry? stations = null) -> bool
 static ExpandedLib.Industry.Casting.MoldSpec.TryParseAll(Vintagestory.API.Datastructures.JsonObject? mold, out System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldSpec!>! specs, out string? error, ExpandedLib.Industry.Casting.CastingStationRegistry? stations = null) -> bool
+static ExpandedLib.Industry.Casting.SandStationLogic.BatchFilling(int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches) -> int
+static ExpandedLib.Industry.Casting.SandStationLogic.CanIntake(bool hasImpression, bool cavityFull, bool solidified) -> bool
+static ExpandedLib.Industry.Casting.SandStationLogic.ColdShut(int coldShutBatches, float stoppedSeconds, int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches) -> int
+static ExpandedLib.Industry.Casting.SandStationLogic.Decide(bool holdingSand, bool holdingPattern, bool emptyHand, ExpandedLib.Industry.Casting.SandStationLevel sand, bool hasImpression, bool hasMetal, bool isHardened, bool closedImpression = false) -> ExpandedLib.Industry.Casting.SandStationAction
+static ExpandedLib.Industry.Casting.SandStationLogic.FeedFilling(ExpandedLib.Industry.Casting.MoldSpec? spec, int pressed, float amount) -> bool
+static ExpandedLib.Industry.Casting.SandStationLogic.FillBatches(ExpandedLib.Industry.Casting.FillOrder order, int pieces, int pressed) -> System.Collections.Generic.IReadOnlyList<int[]!>!
+static ExpandedLib.Industry.Casting.SandStationLogic.FillingMeshKey(string! shapeRef, int pressed, int coredPieces = 2147483647) -> string!
+static ExpandedLib.Industry.Casting.SandStationLogic.FillingShape(ExpandedLib.Industry.Casting.CastingStationKind! kind, ExpandedLib.Industry.Casting.SandStationLevel sand, bool hasImpression, string? impressionShape, bool closedImpression = false) -> string?
+static ExpandedLib.Industry.Casting.SandStationLogic.HeadStands(ExpandedLib.Industry.Casting.MoldSpec? spec, int pressed, float amount) -> bool
+static ExpandedLib.Industry.Casting.SandStationLogic.IsMisrun(float? pourTemp, float minPourTemp) -> bool
+static ExpandedLib.Industry.Casting.SandStationLogic.MetalStateKey(float temperature, float meltingPoint, bool hardened, bool shakeoutReady = false) -> string!
+static ExpandedLib.Industry.Casting.SandStationLogic.PieceFills(int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches) -> int[]!
+static ExpandedLib.Industry.Casting.SandStationLogic.Press(string! impressedCode, string! heldCode, int pressed, int pieces) -> ExpandedLib.Industry.Casting.SandStationPressOutcome
+static ExpandedLib.Industry.Casting.SandStationLogic.PrunedToPressed(Vintagestory.API.Common.Shape! shape, int pressed, int coredPieces = 2147483647) -> Vintagestory.API.Common.Shape!
+static ExpandedLib.Industry.Casting.SandStationLogic.SandAfterImprint(ExpandedLib.Industry.Casting.SandStationLevel sand, bool closedPattern) -> ExpandedLib.Industry.Casting.SandStationLevel
+static ExpandedLib.Industry.Casting.SandStationLogic.SidedFilling(string! shapeRef, ExpandedLib.Industry.Casting.FeedSide side, System.Func<string!, bool>! exists, System.Action<string!>? warnMissing = null) -> string!
+static ExpandedLib.Industry.Casting.SandStationLogic.YieldOf(bool misrun, int amount, int unitsPerPiece, System.Collections.Generic.IReadOnlyList<int[]!>! batches, int coldShutBatches = 0, int coredPieces = 2147483647) -> ExpandedLib.Industry.Casting.SandStationYield
 static ExpandedLib.Industry.Creative.BlockCreativeMpEnergy.Definitions(string! domain) -> System.Collections.Generic.IEnumerable<ExpandedLib.Definitions.ExBlockDef!>!
 static ExpandedLib.Industry.Forming.StockForm.SpreadWidth(float startWidth, float startThickness, float thickness, float exponent = 0.5, float maxWidth = 0) -> float
 static ExpandedLib.Industry.Forming.StockFormRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
 static ExpandedLib.Industry.Forming.StockFormRegistry.Shared.get -> ExpandedLib.Industry.Forming.StockFormRegistry!
+static ExpandedLib.Industry.Heat.HeatBalanceHud.AppendLedger(Vintagestory.API.Common.Block? block, System.Text.StringBuilder! sb, in ExpandedLib.Industry.Heat.HeatBalance hb, float internalTemp, float thresholdTemp, in ExpandedLib.Industry.Heat.HeatBalanceLedgerKeys keys, System.Func<float, string!>! temp) -> void
 static ExpandedLib.Industry.Heat.HeatCooling.Cool(float temperature, float ambient, float ratePerHour, double hours) -> float
 static ExpandedLib.Industry.Heat.HeatFlow.Approach(double t, double target, double c, double g, double hours) -> double
 static ExpandedLib.Industry.Heat.HeatFlow.BurnUnits(double fireKw, double hours, double burnSeconds, double kjPerBurnSecond) -> double
 static ExpandedLib.Industry.Heat.HeatFlow.CoolingSpeed(double speedAt100, double units) -> double
 static ExpandedLib.Industry.Heat.HeatFlow.FireConductance(double fireKw, double settled, double ambient) -> double
+static ExpandedLib.Industry.Helpers.ExParticles.FireSmoke(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air, Vintagestory.API.MathTools.Vec3f? blow = null) -> void
+static ExpandedLib.Industry.Helpers.ExParticles.FireSparks(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air, Vintagestory.API.MathTools.Vec3f? blow = null) -> void
 static ExpandedLib.Industry.Helpers.ExParticles.MetalSparks(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! pos, float temperatureC) -> void
 static ExpandedLib.Industry.Helpers.ExParticles.Quads(Vintagestory.API.Common.IWorldAccessor! world, int color, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, Vintagestory.API.MathTools.Vec3f! minVelocity, Vintagestory.API.MathTools.Vec3f! maxVelocity, float minQuantity, float maxQuantity, float lifeLength, float gravityEffect, float minSize, float maxSize, Vintagestory.API.MathTools.EvolvingNatFloat opacityEvolve, Vintagestory.API.MathTools.EvolvingNatFloat sizeEvolve, byte vertexFlags = 0, bool terrainCollision = true, bool selfPropelled = false) -> void
 static ExpandedLib.Industry.Helpers.ExParticles.Spawn(Vintagestory.API.Common.IWorldAccessor! world, int color, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, Vintagestory.API.MathTools.Vec3f! minVelocity, Vintagestory.API.MathTools.Vec3f! maxVelocity, float minQuantity, float maxQuantity, float lifeLength, float gravityEffect, float minSize, float maxSize, Vintagestory.API.Common.EnumParticleModel model, Vintagestory.API.MathTools.EvolvingNatFloat? opacityEvolve, Vintagestory.API.MathTools.EvolvingNatFloat? sizeEvolve, bool shouldDieInLiquid, byte vertexFlags) -> void
+static ExpandedLib.Industry.Helpers.ExSoundLoop.LowPassForHz(float cutoffHz) -> float
+static ExpandedLib.Industry.Helpers.ExSoundLoop.PitchForSpeed(float speed, float nominal, float basePitch) -> float
+static ExpandedLib.Industry.Helpers.ExSoundLoop.VolumeForSpeed(float speed, float nominal) -> float
+static ExpandedLib.Industry.IndustryValues.Edit(System.Action<ExpandedLib.Industry.IndustryConfig!>! mutate) -> void
+static ExpandedLib.Industry.IndustryValues.EvaporationLitresPerDay.get -> float
+static ExpandedLib.Industry.IndustryValues.GasLeakRate.get -> float
+static ExpandedLib.Industry.IndustryValues.GradeEffects.get -> bool
+static ExpandedLib.Industry.IndustryValues.LiquidLeakRate.get -> float
+static ExpandedLib.Industry.IndustryValues.LitresPerPipe.get -> float
+static ExpandedLib.Industry.IndustryValues.Load(Vintagestory.API.Common.ICoreAPI! api) -> void
+static ExpandedLib.Industry.IndustryValues.MetalGlowMinTemp.get -> float
+static ExpandedLib.Industry.IndustryValues.MetalHardenedThreshold.get -> float
+static ExpandedLib.Industry.IndustryValues.MetalLiquidThreshold.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenBarCells.get -> int
+static ExpandedLib.Industry.IndustryValues.MoltenBurnDamage.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenBurnMinTemperature.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenCooldownDefault.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenCoolingConstant.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenFlowRate.get -> int
+static ExpandedLib.Industry.IndustryValues.MoltenMinFlowAmount.get -> int
+static ExpandedLib.Industry.IndustryValues.MoltenMoldDrawRadius.get -> int
+static ExpandedLib.Industry.IndustryValues.MoltenSandContact.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYield.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldBurnt.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldCast.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldGravel.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldSand.get -> float
+static ExpandedLib.Industry.IndustryValues.MoltenSpillYieldSoil.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltCapSize1Nm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltCapSize2Nm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltRatedRadS.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltReachBlocks.get -> float
+static ExpandedLib.Industry.IndustryValues.MpBeltSlipFraction.get -> float
+static ExpandedLib.Industry.IndustryValues.MpClutchCapLineNm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpClutchCapMainNm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpClutchRampS.get -> float
+static ExpandedLib.Industry.IndustryValues.MpFrictionCoeff.get -> float
+static ExpandedLib.Industry.IndustryValues.MpGearMeshLoss.get -> float
+static ExpandedLib.Industry.IndustryValues.MpIdleTorque.get -> float
+static ExpandedLib.Industry.IndustryValues.MpMaxSpeed.get -> float
+static ExpandedLib.Industry.IndustryValues.MpOverrunCapNm.get -> float
+static ExpandedLib.Industry.IndustryValues.MpShaftFailure.get -> bool
+static ExpandedLib.Industry.IndustryValues.MpStrainTauHours.get -> float
+static ExpandedLib.Industry.IndustryValues.PipeAmbientTemperature.get -> float
+static ExpandedLib.Industry.IndustryValues.PipeGasCoolPerSecond.get -> float
+static ExpandedLib.Industry.IndustryValues.PipeOverpressureSeconds.get -> float
+static ExpandedLib.Industry.IndustryValues.SandShakeoutTemperature.get -> float
+static ExpandedLib.Industry.IndustryValues.Save() -> void
 static ExpandedLib.Industry.Machining.CuttingMaterialRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
 static ExpandedLib.Industry.Machining.CuttingMaterialRegistry.Shared.get -> ExpandedLib.Industry.Machining.CuttingMaterialRegistry!
+static ExpandedLib.Industry.Machining.ItemDie.IsDie(Vintagestory.API.Common.ItemStack? stack) -> bool
+static ExpandedLib.Industry.Machining.ItemDie.Itemtype(string! domain, System.Collections.Generic.IReadOnlyDictionary<string!, object!>! jobs, string! shape = "game:item/ingot", System.Collections.Generic.IReadOnlyDictionary<string!, string!>? shapeByType = null, string? assetName = null) -> ExpandedLib.Definitions.ExItemDef!
+static ExpandedLib.Industry.Machining.ItemDie.Job(string! machine, string! input, string! output, int count = 1, int minTier = 0, double minTorque = 0, double seconds = 1, int strokes = 1, int inputCount = 1) -> object!
+static ExpandedLib.Industry.Machining.ItemDie.JobFor(Vintagestory.API.Common.ItemStack? stack, string? input, float? stage, string? family) -> ExpandedLib.Catalogues.ProcessJob?
+static ExpandedLib.Industry.Machining.ItemDie.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Catalogues.ProcessJobSet? set, out string? error) -> bool
+static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg) -> float[]!
+static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg, ExpandedLib.Industry.Machining.MachineSpindle? spindle, float angleRad) -> float[]!
+static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg, ExpandedLib.Industry.Machining.MachineSpindle? spindle, float angleRad, float[]? parentPose, System.Numerics.Vector3 mountRotationDeg) -> float[]!
+static ExpandedLib.Industry.Machining.MachineCut.Credit(float torque, float speed, double gameSeconds, double remaining) -> double
+static ExpandedLib.Industry.Machining.MachineCut.Energy(ExpandedLib.Industry.Machining.MachiningJob! job, ExpandedLib.Industry.Machining.CutMotion motion, ExpandedLib.Industry.Machining.CuttingMaterialRegistry? materials = null) -> float
+static ExpandedLib.Industry.Machining.MachineCut.GameEnergy(ExpandedLib.Industry.Machining.MachiningJob! job, ExpandedLib.Industry.Machining.MachineKindStep! step, ExpandedLib.Industry.Machining.CuttingMaterialRegistry? materials = null) -> float
+static ExpandedLib.Industry.Machining.MachineCut.HandSeconds(double energy, float handPower) -> double
+static ExpandedLib.Industry.Machining.MachineCut.JobSeconds(double energy, float power) -> double
+static ExpandedLib.Industry.Machining.MachineCut.LoadTorque(ExpandedLib.Industry.Machining.MachineKind! kind, ExpandedLib.Industry.Machining.MachineKindStep! step, bool cutting) -> float
+static ExpandedLib.Industry.Machining.MachineCut.OffersTo(ExpandedLib.Industry.Machining.MachiningJob! job, ExpandedLib.Industry.Machining.MachineKind! kind) -> bool
+static ExpandedLib.Industry.Machining.MachineCut.Verdict(ExpandedLib.Industry.Machining.MachiningJob? job, ExpandedLib.Industry.Machining.MachineKind! kind, ExpandedLib.Industry.Machining.MachineToolSpec? tool, bool fixturePresent, bool chipsFree, float speed) -> ExpandedLib.Industry.Machining.MachineCutVerdict
 static ExpandedLib.Industry.Machining.MachineKind.Of(Vintagestory.API.Common.Block? block) -> ExpandedLib.Industry.Machining.MachineKind?
 static ExpandedLib.Industry.Machining.MachineKindRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
 static ExpandedLib.Industry.Machining.MachineKindRegistry.Shared.get -> ExpandedLib.Industry.Machining.MachineKindRegistry!
+static ExpandedLib.Industry.Machining.MachineTool.IsTool(Vintagestory.API.Common.ItemStack? stack) -> bool
+static ExpandedLib.Industry.Machining.MachineTool.Itemtype(string! domain, string! code, string! kind, System.Collections.Generic.IReadOnlyDictionary<string!, int>! tiers, string! shape, string! variantGroup, string? assetName, string? spentCode, int spentCount) -> ExpandedLib.Definitions.ExItemDef!
+static ExpandedLib.Industry.Machining.MachineTool.Itemtype(string! domain, string! code, System.Collections.Generic.IReadOnlyDictionary<string!, int>! tiers, string! shape = "game:item/ingot", string! variantGroup = "type", string? assetName = null) -> ExpandedLib.Definitions.ExItemDef!
+static ExpandedLib.Industry.Machining.MachineTool.KindOf(Vintagestory.API.Common.ItemStack? stack) -> string?
+static ExpandedLib.Industry.Machining.MachineTool.Tier(int tier) -> object!
+static ExpandedLib.Industry.Machining.MachineTool.Tier(int tier, string! kind, string? spentCode = null, int spentCount = 1) -> object!
+static ExpandedLib.Industry.Machining.MachineTool.TierOf(Vintagestory.API.Common.ItemStack? stack) -> int
+static ExpandedLib.Industry.Machining.MachineTool.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Industry.Machining.MachineToolSpec! spec, out string? error) -> bool
+static ExpandedLib.Industry.Machining.MachineTool.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out int tier, out string? error) -> bool
+static ExpandedLib.Industry.Machining.MachineToolWear.Apply(Vintagestory.API.Common.ItemSlot? slot, int points) -> Vintagestory.API.Common.ItemStack?
 static ExpandedLib.Industry.Machining.MachiningJobRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
 static ExpandedLib.Industry.Machining.MachiningJobRegistry.Shared.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
 static ExpandedLib.Industry.Machining.MachiningJobs.Resolve(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.CollectibleObject?>! collectibles, ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.CuttingMaterialRegistry? materials = null) -> System.Collections.Generic.List<string!>!
 static ExpandedLib.Industry.MechanicalPower.BEBehaviorMpClutch.FullCapNm(ExpandedLib.Industry.MechanicalPower.MpShaftSize size) -> float
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.Build(Vintagestory.API.MathTools.EnumAxis axis, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driver, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driven, bool crossed = false) -> Vintagestory.API.Client.MeshData!
 static ExpandedLib.Industry.MechanicalPower.BeltMesh.Build(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim, bool crossed = false) -> Vintagestory.API.Client.MeshData!
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driver, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driven, bool crossed = false) -> float
+static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim, bool crossed = false) -> float
 static ExpandedLib.Industry.MechanicalPower.BeltMesh.WrapAngles(float driverRim, float drivenRim, float centreDistance, bool crossed = false) -> (float Driver, float Driven)
 static ExpandedLib.Industry.MechanicalPower.BeltPath.Check(Vintagestory.API.Common.IBlockAccessor! accessor, ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b, System.Collections.Generic.IReadOnlyCollection<Vintagestory.API.MathTools.BlockPos!>! claimed, System.Func<Vintagestory.API.MathTools.BlockPos!, bool>? claimedElsewhere = null) -> string?
 static ExpandedLib.Industry.MechanicalPower.BeltPath.CrossedCells(ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>!
@@ -858,13 +1404,42 @@ static ExpandedLib.Industry.MechanicalPower.BeltPath.Meets(Vintagestory.API.Comm
 static ExpandedLib.Industry.MechanicalPower.BeltPath.Runs(ExpandedLib.Industry.MechanicalPower.BeltPulley a, ExpandedLib.Industry.MechanicalPower.BeltPulley b) -> ExpandedLib.Industry.MechanicalPower.BeltRun[]!
 static ExpandedLib.Industry.MechanicalPower.BeltPaths.Of(Vintagestory.API.Common.ICoreAPI! api) -> ExpandedLib.Industry.MechanicalPower.BeltPaths?
 static ExpandedLib.Industry.MechanicalPower.BeltPaths.Start(Vintagestory.API.Server.ICoreServerAPI! api) -> ExpandedLib.Industry.MechanicalPower.BeltPaths!
+static ExpandedLib.Industry.MechanicalPower.BeltRenderer.Travel(float phase, float fromRad, float toRad, float travelPerRad) -> float
+static ExpandedLib.Industry.MechanicalPower.DriveClip.ByFramesPerTurn(int frames, double framesPerTurn) -> ExpandedLib.Industry.MechanicalPower.DriveClip
+static ExpandedLib.Industry.MechanicalPower.DriveClip.OneTurn(int frames) -> ExpandedLib.Industry.MechanicalPower.DriveClip
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Ahead(double phase, double target, bool forward) -> double
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Crossed(double previous, double now, double target) -> bool
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Direction(ExpandedLib.Industry.MechanicalPower.DrawnAxis axis, float rotateYDeg) -> (int X, int Y, int Z)
+static ExpandedLib.Industry.MechanicalPower.DrivePose.DriveToReach(double phase, double target, bool forward, ExpandedLib.Industry.MechanicalPower.DriveClip clip, double onWithinDriveRad = 0) -> double
+static ExpandedLib.Industry.MechanicalPower.DrivePose.FaceSign(int x, int y, int z) -> int
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Frame(double driveAngleRad, int sense, ExpandedLib.Industry.MechanicalPower.DriveClip clip) -> float
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Frame(double phase, int frames) -> float
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Phase(double driveAngleRad, int sense, ExpandedLib.Industry.MechanicalPower.DriveClip clip) -> double
+static ExpandedLib.Industry.MechanicalPower.DrivePose.ProgressFrame(double progress, int frames) -> float
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Sense(ExpandedLib.Industry.MechanicalPower.DrawnAxis axis, float rotateYDeg, bool keyedAgainst = false) -> int
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Wrap(double radians) -> double
+static ExpandedLib.Industry.MechanicalPower.MPAnim.FaceSign(Vintagestory.API.MathTools.BlockFacing! face) -> int
 static ExpandedLib.Industry.MechanicalPower.MpBeltWear.CapNm(int fromSize, int toSize) -> float
 static ExpandedLib.Industry.MechanicalPower.MpBeltWear.PulleyDiameter(int size) -> float
+static ExpandedLib.Industry.MechanicalPower.MpRun.DemandNm(ExpandedLib.Networks.BlockNetworkModSystem? system, Vintagestory.API.MathTools.BlockPos! pos) -> float
+static ExpandedLib.Industry.MechanicalPower.MpRun.DragNm(ExpandedLib.Networks.BlockNetworkModSystem? system, Vintagestory.API.MathTools.BlockPos! pos) -> float
 static ExpandedLib.Industry.MechanicalPower.MpRun.Read(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key) -> ExpandedLib.Industry.MechanicalPower.MpRunReading
 static ExpandedLib.Industry.MechanicalPower.MpRun.ReadRun(this ExpandedLib.Networks.BEBehaviorNetworkMember! member) -> ExpandedLib.Industry.MechanicalPower.MpRunReading
 static ExpandedLib.Industry.MechanicalPower.MpRun.ReadRun(this ExpandedLib.Networks.BlockEntityNetworkNode! node) -> ExpandedLib.Industry.MechanicalPower.MpRunReading
+static ExpandedLib.Industry.MechanicalPower.MpRun.SaveRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host, float ownInertia) -> bool
+static ExpandedLib.Industry.MechanicalPower.MpRun.TryRestoreRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host) -> bool
 static ExpandedLib.Industry.MechanicalPower.MpRunReading.None.get -> ExpandedLib.Industry.MechanicalPower.MpRunReading
 static ExpandedLib.Industry.MechanicalPower.MpSegmentReading.TryReadFrom(Vintagestory.API.Datastructures.ITreeAttribute! host, out ExpandedLib.Industry.MechanicalPower.MpSegmentReading reading) -> bool
+static ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.Attach(Vintagestory.API.Common.ICoreAPI! api) -> int
+static ExpandedLib.Industry.Metals.GradeLadders.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
+static ExpandedLib.Industry.Metals.GradeLadders.Shared.get -> ExpandedLib.Industry.Metals.GradeLadders!
+static ExpandedLib.Industry.Metals.Grades.Carry(Vintagestory.API.Common.ItemStack? from, Vintagestory.API.Common.ItemStack! to) -> void
+static ExpandedLib.Industry.Metals.Grades.Lowest(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.ItemStack?>! stacks) -> int
+static ExpandedLib.Industry.Metals.Grades.Of(Vintagestory.API.Common.ItemStack? stack) -> int
+static ExpandedLib.Industry.Metals.Grades.Raise(Vintagestory.API.Common.ItemStack! stack) -> void
+static ExpandedLib.Industry.Metals.Grades.Set(Vintagestory.API.Common.ItemStack! stack, int grade) -> void
+static ExpandedLib.Industry.Metals.Grades.StepOf(Vintagestory.API.Common.ItemStack? stack) -> ExpandedLib.Industry.Metals.GradeStep?
+static ExpandedLib.Industry.Metals.MetalRegistry.ShakeoutAtGateOf(Vintagestory.API.Common.AssetLocation! moltenItem) -> bool
 static ExpandedLib.Industry.Molten.CrowbarHold.Claim(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> bool
 static ExpandedLib.Industry.Molten.CrowbarHold.Help(Vintagestory.API.Common.IWorldAccessor! world, string! langCode) -> Vintagestory.API.Client.WorldInteraction!
 static ExpandedLib.Industry.Molten.CrowbarHold.Holding(float secondsUsed, Vintagestory.API.Common.IPlayer! byPlayer) -> bool
@@ -881,6 +1456,7 @@ static ExpandedLib.Industry.Molten.MoltenBar.Start(Vintagestory.API.Common.IWorl
 static ExpandedLib.Industry.Molten.MoltenBar.Step(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> bool
 static ExpandedLib.Industry.Molten.MoltenBar.Stop(float secondsUsed, Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel) -> void
 static ExpandedLib.Industry.Molten.MoltenBar.Stretch(Vintagestory.API.Common.IBlockAccessor! accessor, Vintagestory.API.MathTools.BlockPos! start, int limit) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockPos!>!
+static ExpandedLib.Industry.Molten.MoltenBath.Empty.get -> ExpandedLib.Industry.Molten.MoltenBath
 static ExpandedLib.Industry.Molten.MoltenBreakGuard.HoldsLiquid(Vintagestory.API.Common.BlockEntity? be) -> bool
 static ExpandedLib.Industry.Molten.MoltenBreakGuard.HoldsLiquid(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
 static ExpandedLib.Industry.Molten.MoltenBreakGuard.OnBreak(Vintagestory.API.Server.IServerPlayer! byPlayer, Vintagestory.API.Common.BlockSelection! blockSel, ref float dropQuantityMultiplier, ref Vintagestory.API.Common.EnumHandling handling) -> void
@@ -889,510 +1465,73 @@ static ExpandedLib.Industry.Molten.MoltenBurn.Apply(Vintagestory.API.Common.Enti
 static ExpandedLib.Industry.Molten.MoltenBurn.HottestTemperature(Vintagestory.API.Common.BlockEntity? be) -> float?
 static ExpandedLib.Industry.Molten.MoltenBurn.IsHot(float? temperatureC) -> bool
 static ExpandedLib.Industry.Molten.MoltenBurn.TraversalCost(Vintagestory.API.Common.BlockEntity? be, Vintagestory.API.Common.EnumAICreatureType creatureType, float baseCost) -> float
-static ExpandedLib.Industry.Molten.MoltenHolders.Attach(Vintagestory.API.Common.ICoreAPI! api) -> int
-static ExpandedLib.Industry.Molten.MoltenHolders.IsHolder(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.IClassRegistryAPI! classes) -> bool
-static ExpandedLib.Industry.Molten.MoltenSinks.SinkAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, out Vintagestory.API.MathTools.Vec3i! offset) -> Vintagestory.GameContent.ILiquidMetalSink?
-static ExpandedLib.Industry.Pipes.FlowBore.BurstFor(double workingAtm) -> double
-static ExpandedLib.Industry.Pipes.FlowBores.Register(string! tier, string! boreClass, double boreMetres, double workingAtm, double burstAtm, int span, double friction, string! joint, double wallKgPerMetre = 0, double wallMetres = 0) -> void
-static ExpandedLib.Industry.Pipes.FlowBores.TryGet(string! tier, string! boreClass, out ExpandedLib.Industry.Pipes.FlowBore! bore) -> bool
-static ExpandedLib.Industry.Pipes.FlowPort.At(Vintagestory.API.Common.BlockEntity! machine, int index) -> ExpandedLib.Industry.Pipes.FlowPort?
-static readonly ExpandedLib.Industry.Helpers.ExParticles.MetalSpark -> int
-static readonly ExpandedLib.Industry.Helpers.ExSounds.MetalBreak -> Vintagestory.API.Common.AssetLocation!
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.CupBox.get -> Vintagestory.API.MathTools.Cuboidf?
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.DrawnState.get -> string!
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.ExtraCupBoxes.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.TapPrefix(int face) -> string?
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.IntakeAllowed() -> bool
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnMetalMoved(int units, string! metal, float temperatureC) -> void
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnFaceFed(int face, int units) -> void
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnPulled(int accepted) -> void
-ExpandedLib.Industry.Casting.BlockEntitySandStation.SeatCore() -> bool
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnShakenOut() -> void
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnStationInteract(Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.ItemStack? held) -> bool
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnStationTick(float dt) -> void
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.PourIsScrap.get -> bool
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.StationCode.get -> string?
-virtual ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.Bore.get -> ExpandedLib.Industry.Pipes.FlowBore?
-const ExpandedLib.Industry.Machining.MachineCut.GameSecondsPerRealSecond = 30 -> double
-ExpandedLib.Industry.Machining.MachineCut
-ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.MachineCutVerdict.ChipsFull = 6 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.MachineCutVerdict.NoDrive = 7 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.MachineCutVerdict.NoFixture = 5 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.MachineCutVerdict.NoJob = 1 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.MachineCutVerdict.NoTool = 2 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.MachineCutVerdict.Ready = 0 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.MachineCutVerdict.TierShort = 4 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.MachineCutVerdict.WrongTool = 3 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-static ExpandedLib.Industry.Machining.MachineCut.Credit(float torque, float speed, double gameSeconds, double remaining) -> double
-const ExpandedLib.Industry.Machining.MachineCut.HandMaxSeconds = 24 -> double
-const ExpandedLib.Industry.Machining.MachineCut.HandMinSeconds = 2 -> double
-const ExpandedLib.Industry.Machining.MachineCut.JobMaxSeconds = 12 -> double
-const ExpandedLib.Industry.Machining.MachineCut.JobMinSeconds = 1 -> double
-const ExpandedLib.Industry.Machining.MachineCut.RootScale = 0.1 -> double
-static ExpandedLib.Industry.Machining.MachineCut.GameEnergy(ExpandedLib.Industry.Machining.MachiningJob! job, ExpandedLib.Industry.Machining.MachineKindStep! step, ExpandedLib.Industry.Machining.CuttingMaterialRegistry? materials = null) -> float
-static ExpandedLib.Industry.Machining.MachineCut.JobSeconds(double energy, float power) -> double
-static ExpandedLib.Industry.Machining.MachineCut.Energy(ExpandedLib.Industry.Machining.MachiningJob! job, ExpandedLib.Industry.Machining.CutMotion motion, ExpandedLib.Industry.Machining.CuttingMaterialRegistry? materials = null) -> float
-static ExpandedLib.Industry.Machining.MachineCut.HandSeconds(double energy, float handPower) -> double
-static ExpandedLib.Industry.Machining.MachineCut.LoadTorque(ExpandedLib.Industry.Machining.MachineKind! kind, ExpandedLib.Industry.Machining.MachineKindStep! step, bool cutting) -> float
-static ExpandedLib.Industry.Machining.MachineCut.OffersTo(ExpandedLib.Industry.Machining.MachiningJob! job, ExpandedLib.Industry.Machining.MachineKind! kind) -> bool
-static ExpandedLib.Industry.Machining.MachineCut.Verdict(ExpandedLib.Industry.Machining.MachiningJob? job, ExpandedLib.Industry.Machining.MachineKind! kind, ExpandedLib.Catalogues.MachineToolSpec? tool, bool fixturePresent, bool chipsFree, float speed) -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.BlockEntityMachineTool
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.BlockEntityMachineTool() -> void
-const ExpandedLib.Industry.Machining.BlockEntityMachineTool.ChipsSlot = 2 -> int
-const ExpandedLib.Industry.Machining.BlockEntityMachineTool.ToolSlot = 1 -> int
-const ExpandedLib.Industry.Machining.BlockEntityMachineTool.WorkSlot = 0 -> int
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsRunning.get -> bool
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.LoadTorque(float speed) -> float
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.get -> ExpandedLib.Networks.BlockNetworkModSystem?
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.NetworkSystem.set -> void
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.Progress.get -> double
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.ProgressRate.get -> float
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.ControlBoxesOf(string! controlId) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
-ExpandedLib.Industry.Machining.MachineKind.PieceControl.get -> string?
-ExpandedLib.Industry.Machining.MachineKind.PieceControl.init -> void
-ExpandedLib.Industry.Machining.MachineMount.Box.get -> Vintagestory.API.MathTools.Cuboidf?
-ExpandedLib.Industry.Machining.MachineMount.Box.init -> void
-ExpandedLib.Industry.Machining.MachineMount.Equals(ExpandedLib.Industry.Machining.MachineMount? other) -> bool
-override ExpandedLib.Industry.Machining.MachineMount.GetHashCode() -> int
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.StandingNm.get -> float
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.Stop() -> void
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.StrokesDone.get -> int
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.TryStart() -> bool
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.Verdict.get -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.InfoLine() -> string?
-override ExpandedLib.Industry.Machining.BlockEntityMachineTool.DeclareState(ExpandedLib.Blocks.ExBlockState! state) -> void
-override ExpandedLib.Industry.Machining.BlockEntityMachineTool.GetBlockInfo(Vintagestory.API.Common.IPlayer! forPlayer, System.Text.StringBuilder! dsc) -> void
-override ExpandedLib.Industry.Machining.BlockEntityMachineTool.Initialize(Vintagestory.API.Common.ICoreAPI! api) -> void
-override ExpandedLib.Industry.Machining.BlockEntityMachineTool.InventoryClassName.get -> string!
-override ExpandedLib.Industry.Machining.BlockEntityMachineTool.SlotSpecs.get -> ExpandedLib.Machines.MachineSlotSpec[]!
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.BeforeCut(float dt) -> bool
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnJobDone(ExpandedLib.Industry.Machining.MachiningJob! job) -> void
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.DriveCell.get -> Vintagestory.API.MathTools.BlockPos!
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Jobs.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kind.get -> ExpandedLib.Industry.Machining.MachineKind?
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsBuilt.get -> bool
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kinds.get -> ExpandedLib.Industry.Machining.MachineKindRegistry!
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Materials.get -> ExpandedLib.Industry.Machining.CuttingMaterialRegistry!
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.ReadDrive() -> ExpandedLib.Industry.MechanicalPower.MpRunReading
-ExpandedLib.Industry.Pipes.IThroughputLimitedPipe.ThroughputFor(string? medium) -> float
-static ExpandedLib.Industry.Pipes.BlockPipe.RegisterThroughput(string! tier, string! medium, System.Func<float>! throughput) -> void
-virtual ExpandedLib.Industry.Pipes.BlockPipe.ThroughputFor(string? medium) -> float
-ExpandedLib.Industry.Pipes.PipeNetwork.OfferedTotalLitres.get -> double
-ExpandedLib.Industry.Pipes.PipeNetwork.OfferCeiling.get -> float
-ExpandedLib.Industry.Pipes.PipeNetwork.SettleThroughflow(float litres, float pressure, Vintagestory.API.Common.IBlockAccessor! blockAccessor) -> void
-ExpandedLib.Industry.Machining.MachineAnchors
-override ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnTesselation(Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> bool
-static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg) -> float[]!
-ExpandedLib.Industry.Molten.MoltenSurfaceRenderer
-ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.FillRatio -> float
-ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.MetalStack -> Vintagestory.API.Common.ItemStack?
-ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.MoltenSurfaceRenderer(Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.MathTools.Cuboidf![]! footprintBoxes, float rotationY = 0, float fillStartY = 0.125, float fillHeightLevels = 12, bool combine = false) -> void
-ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.SetSolids(Vintagestory.API.MathTools.Cuboidf![]! boxes) -> void
-ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.Temperature -> float
-ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.TextureName -> Vintagestory.API.Common.AssetLocation?
-override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.BindSurfaceTexture(Vintagestory.API.Client.IRenderAPI! render) -> bool
-override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.ConfigureShader(Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.Client.IRenderAPI! render) -> void
-override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.RenderOrder.get -> double
-override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.SelectMeshIndex() -> int
-override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.ShouldRender.get -> bool
-override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.SurfaceY.get -> float
-static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.ApplyGlow(Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.Common.ItemStack! metal, float temperature) -> void
-static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.BindMetalTexture(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Common.ItemStack! metal, ref Vintagestory.API.Common.AssetLocation? textureName) -> bool
-override ExpandedLib.Industry.Casting.BlockEntitySandStation.OnBlockRemoved() -> void
-override ExpandedLib.Industry.Casting.BlockEntitySandStation.OnBlockUnloaded() -> void
-override ExpandedLib.Industry.Casting.BlockEntitySandStation.OnTesselation(Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> bool
-ExpandedLib.Industry.Casting.BlockEntitySandStation.BuildFillingMesh(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Client.ITesselatorAPI! tesselator, string! shapeRef, System.Func<Vintagestory.API.Common.Shape!, Vintagestory.API.Common.Shape!>? prune = null, System.Action<Vintagestory.API.Client.MeshData!>? place = null) -> Vintagestory.API.Client.MeshData?
-ExpandedLib.Industry.Casting.BlockEntitySandStation.FillingBoxes(string! prefix, string? except = null) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.AddOverlay(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> void
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSurfaces.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedMetalCode.get -> string?
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedShown.get -> bool
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedFill.get -> float
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedShapeRef.get -> string?
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSurfacesOf(int face) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedTemperature.get -> float
-const ExpandedLib.Industry.Materials.Roles.KilnFuel = "kilnfuel" -> string!
-ExpandedLib.Industry.Casting.LaunderFace
-ExpandedLib.Industry.Casting.LaunderFace.Facing.get -> Vintagestory.API.MathTools.BlockFacing!
-ExpandedLib.Industry.Casting.LaunderFace.Facing.init -> void
-ExpandedLib.Industry.Casting.LaunderFace.LaunderFace() -> void
-ExpandedLib.Industry.Casting.LaunderFace.LaunderFace(Vintagestory.API.MathTools.Vec3i! Offset, Vintagestory.API.MathTools.BlockFacing! Facing, ExpandedLib.Industry.Casting.FeedSide? Side = null) -> void
-ExpandedLib.Industry.Casting.LaunderFace.Side.get -> ExpandedLib.Industry.Casting.FeedSide?
-ExpandedLib.Industry.Casting.LaunderFace.Side.init -> void
-ExpandedLib.Industry.Casting.FeedSide
-ExpandedLib.Industry.Casting.FeedSide.Left = 0 -> ExpandedLib.Industry.Casting.FeedSide
-ExpandedLib.Industry.Casting.FeedSide.Right = 1 -> ExpandedLib.Industry.Casting.FeedSide
-ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSide.get -> ExpandedLib.Industry.Casting.FeedSide
-static ExpandedLib.Industry.Casting.SandStationLogic.SidedFilling(string! shapeRef, ExpandedLib.Industry.Casting.FeedSide side, System.Func<string!, bool>! exists, System.Action<string!>? warnMissing = null) -> string!
-ExpandedLib.Industry.Casting.LaunderFace.Offset.get -> Vintagestory.API.MathTools.Vec3i!
-ExpandedLib.Industry.Casting.LaunderFace.Offset.init -> void
-static ExpandedLib.Industry.Casting.BlockEntitySandStation.LaunderFacesOf(Vintagestory.API.Common.Block! block) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.LaunderFace>!
-static ExpandedLib.Industry.Casting.BlockEntitySandStation.LaunderFacingsAt(Vintagestory.API.Common.Block! block, Vintagestory.API.MathTools.BlockPos! principal, Vintagestory.API.MathTools.BlockPos! cell) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.BlockFacing!>!
-virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.LaunderFaces.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.LaunderFace>!
-ExpandedLib.Industry.Machining.MachineFeed
-ExpandedLib.Industry.Machining.MachineFeed.Held = 0 -> ExpandedLib.Industry.Machining.MachineFeed
-ExpandedLib.Industry.Machining.MachineFeed.Self = 1 -> ExpandedLib.Industry.Machining.MachineFeed
-ExpandedLib.Industry.Machining.MachineKind.Feed.get -> ExpandedLib.Industry.Machining.MachineFeed
-ExpandedLib.Industry.Machining.MachineKind.Feed.init -> void
-const ExpandedLib.Industry.Machining.BlockEntityMachineTool.HoldLapseMs = 1000 -> int
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.Hold(string! playerUid) -> void
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.Release(string! playerUid) -> void
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsCutting.get -> bool
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.DiagramsNeeded() -> System.Collections.Generic.IReadOnlyList<string!>!
-override ExpandedLib.Industry.Machining.BlockEntityMachineTool.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldForResolving) -> void
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.SpindleAngleRad.get -> float?
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnCuttingChanged(bool cutting) -> void
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.MountClip.get -> (string! Clip, float Fraction)?
-ExpandedLib.Industry.Machining.MachineKind.Mounts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachineMount!>!
-ExpandedLib.Industry.Machining.MachineKind.Mounts.init -> void
-ExpandedLib.Industry.Machining.MachineMount
-ExpandedLib.Industry.Machining.MachineMount.Anchor.get -> string!
-ExpandedLib.Industry.Machining.MachineMount.Anchor.init -> void
-ExpandedLib.Industry.Machining.MachineMount.Carrier.get -> string?
-ExpandedLib.Industry.Machining.MachineMount.Carrier.init -> void
-ExpandedLib.Industry.Machining.MachineMount.Item.get -> string!
-ExpandedLib.Industry.Machining.MachineMount.Item.init -> void
-ExpandedLib.Industry.Machining.MachineMount.MachineMount(string! Item, string! Anchor, string? Carrier = null) -> void
-ExpandedLib.Industry.Machining.MachiningJob.Clip.get -> string?
-ExpandedLib.Industry.Machining.MachiningJob.Clip.init -> void
-ExpandedLib.Industry.Machining.MachineKind.Spindle.get -> ExpandedLib.Industry.Machining.MachineSpindle?
-ExpandedLib.Industry.Machining.MachineKind.Spindle.init -> void
-ExpandedLib.Industry.Machining.MachineSpindle
-ExpandedLib.Industry.Machining.MachineSpindle.Axis.get -> Vintagestory.API.MathTools.EnumAxis
-ExpandedLib.Industry.Machining.MachineSpindle.Axis.init -> void
-ExpandedLib.Industry.Machining.MachineSpindle.DegreesPerSecond.get -> float
-ExpandedLib.Industry.Machining.MachineSpindle.DegreesPerSecond.init -> void
-ExpandedLib.Industry.Machining.MachineSpindle.MachineSpindle(Vintagestory.API.MathTools.EnumAxis Axis, System.Numerics.Vector3 Through, float DegreesPerSecond) -> void
-ExpandedLib.Industry.Machining.MachineSpindle.Through.get -> System.Numerics.Vector3
-ExpandedLib.Industry.Machining.MachineSpindle.Through.init -> void
-static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg, ExpandedLib.Industry.Machining.MachineSpindle? spindle, float angleRad) -> float[]!
-override ExpandedLib.Industry.Pipes.BlockPipe.IsCrackedAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos) -> bool
-override ExpandedLib.Industry.Pipes.BlockPipe.WrenchFixed(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, Vintagestory.API.Common.BlockSelection! selection) -> bool
-ExpandedLib.Industry.Pipes.PipeFaceClass
-ExpandedLib.Industry.Pipes.PipeFaceClass.Vent = 0 -> ExpandedLib.Industry.Pipes.PipeFaceClass
-ExpandedLib.Industry.Pipes.PipeFaceClass.Air = 1 -> ExpandedLib.Industry.Pipes.PipeFaceClass
-ExpandedLib.Industry.Pipes.PipeFaceClass.Structure = 2 -> ExpandedLib.Industry.Pipes.PipeFaceClass
-ExpandedLib.Industry.Pipes.PipeFaceClass.Solid = 3 -> ExpandedLib.Industry.Pipes.PipeFaceClass
-ExpandedLib.Industry.Pipes.PipeFaceClass.Other = 4 -> ExpandedLib.Industry.Pipes.PipeFaceClass
-ExpandedLib.Industry.Pipes.PipeFaces
-static ExpandedLib.Industry.Pipes.PipeFaces.Classify(Vintagestory.API.Common.IBlockAccessor! blockAccessor, ExpandedLib.Industry.Pipes.IPipeVentStrategy? vent, ExpandedLib.Networks.BlockNetworkNode? node, Vintagestory.API.MathTools.BlockPos! nodePos, Vintagestory.API.MathTools.BlockFacing! face) -> ExpandedLib.Industry.Pipes.PipeFaceClass
-ExpandedLib.Industry.Pipes.PipeNetwork.VentFor(ExpandedLib.Networks.BlockNetworkNode! node) -> ExpandedLib.Industry.Pipes.IPipeVentStrategy?
-static ExpandedLib.Industry.Pipes.BlockPipe.Junction(string! domain, string? tier) -> ExpandedLib.Definitions.ExBlockDef!
-static ExpandedLib.Industry.Pipes.BlockPipe.Corner(string! domain, string? tier) -> ExpandedLib.Definitions.ExBlockDef!
-static ExpandedLib.Industry.Pipes.BlockPipe.SetSegments(string! domain, string? tier) -> System.Collections.Generic.IEnumerable<ExpandedLib.Definitions.ExBlockDef!>!
-ExpandedLib.Industry.Casting.MoldSpec.PieceBoxes.get -> Vintagestory.API.MathTools.Cuboidf![]![]?
-ExpandedLib.Industry.Casting.MoldSpec.PieceBoxes.init -> void
-ExpandedLib.Industry.Casting.MoldSpec.BoxesPerPiece.get -> Vintagestory.API.MathTools.Cuboidf![]![]!
-ExpandedLib.Industry.Casting.MoldSpec.PressedBoxes(int pressed) -> Vintagestory.API.MathTools.Cuboidf![]!
-ExpandedLib.Industry.Metals.MetalDef.OffHandForms.get -> System.Collections.Generic.List<string!>?
-ExpandedLib.Industry.Metals.MetalDef.OffHandForms.set -> void
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, Vintagestory.API.MathTools.Vec3i! offset, float driverRim, float drivenRim, bool crossed = false) -> float
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.Drive(System.Func<float>? angleRad, float travelPerRad) -> void
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.Phase.get -> float
-static ExpandedLib.Industry.MechanicalPower.BeltRenderer.Travel(float phase, float fromRad, float toRad, float travelPerRad) -> float
-ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.get -> float[]?
-ExpandedLib.Industry.MechanicalPower.TurningPart.Frame.init -> void
-ExpandedLib.Industry.MechanicalPower.IMpEnergySense
-ExpandedLib.Industry.MechanicalPower.IMpEnergySense.SenseAt(byte slot, Vintagestory.API.MathTools.BlockFacing! face) -> int
-ExpandedLib.Industry.Machining.MachiningJob.Across.get -> float?
-ExpandedLib.Industry.Machining.MachiningJob.Across.init -> void
-ExpandedLib.Industry.Machining.MachiningJob.Cuts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Machining.MachiningCut!>!
-ExpandedLib.Industry.Machining.MachiningJob.Cuts.init -> void
-ExpandedLib.Industry.Machining.MachiningJob.Length.get -> float?
-ExpandedLib.Industry.Machining.MachiningJob.Length.init -> void
-ExpandedLib.Industry.Machining.MachiningCut
-ExpandedLib.Industry.Machining.MachiningCut.From.get -> float
-ExpandedLib.Industry.Machining.MachiningCut.From.init -> void
-ExpandedLib.Industry.Machining.MachiningCut.MachiningCut(float From, float To, float Radius) -> void
-ExpandedLib.Industry.Machining.MachiningCut.Radius.get -> float
-ExpandedLib.Industry.Machining.MachiningCut.Radius.init -> void
-ExpandedLib.Industry.Machining.MachiningCut.To.get -> float
-ExpandedLib.Industry.Machining.MachiningCut.To.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltAim
-ExpandedLib.Industry.MechanicalPower.BeltAim.Held.get -> Vintagestory.API.MathTools.BlockPos!
-ExpandedLib.Industry.MechanicalPower.BeltAim.Held.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltAim.Line.get -> string!
-ExpandedLib.Industry.MechanicalPower.BeltAim.Line.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltAim.Strap.get -> ExpandedLib.Industry.MechanicalPower.BeltStrap?
-ExpandedLib.Industry.MechanicalPower.BeltAim.Strap.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltAim.BeltAim() -> void
-ExpandedLib.Industry.MechanicalPower.BeltAim.BeltAim(Vintagestory.API.MathTools.BlockPos! Held, ExpandedLib.Industry.MechanicalPower.BeltStrap? Strap, string! Line) -> void
-ExpandedLib.Industry.MechanicalPower.BeltStrap
-ExpandedLib.Industry.MechanicalPower.BeltStrap.Crossed.get -> bool
-ExpandedLib.Industry.MechanicalPower.BeltStrap.Crossed.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltStrap.From.get -> ExpandedLib.Industry.MechanicalPower.BeltPulley
-ExpandedLib.Industry.MechanicalPower.BeltStrap.From.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltStrap.FromRim.get -> float
-ExpandedLib.Industry.MechanicalPower.BeltStrap.FromRim.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltStrap.Refused.get -> bool
-ExpandedLib.Industry.MechanicalPower.BeltStrap.Refused.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltStrap.To.get -> ExpandedLib.Industry.MechanicalPower.BeltPulley
-ExpandedLib.Industry.MechanicalPower.BeltStrap.To.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltStrap.ToRim.get -> float
-ExpandedLib.Industry.MechanicalPower.BeltStrap.ToRim.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltStrap.BeltStrap(ExpandedLib.Industry.MechanicalPower.BeltPulley From, ExpandedLib.Industry.MechanicalPower.BeltPulley To, float FromRim, float ToRim, bool Crossed, bool Refused) -> void
-ExpandedLib.Industry.MechanicalPower.BeltStrap.BeltStrap() -> void
-ExpandedLib.Industry.MechanicalPower.BeltProjection
-ExpandedLib.Industry.MechanicalPower.BeltProjection.BeltProjection(Vintagestory.API.Client.ICoreClientAPI! capi, System.Func<Vintagestory.API.Client.IClientPlayer!, ExpandedLib.Industry.MechanicalPower.BeltAim?>! aim) -> void
-ExpandedLib.Industry.MechanicalPower.BeltProjection.Dispose() -> void
-ExpandedLib.Industry.MechanicalPower.BeltProjection.OnRenderFrame(float deltaTime, Vintagestory.API.Client.EnumRenderStage stage) -> void
-ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderOrder.get -> double
-ExpandedLib.Industry.MechanicalPower.BeltProjection.RenderRange.get -> int
-static ExpandedLib.Industry.MechanicalPower.MPAnim.FaceSign(Vintagestory.API.MathTools.BlockFacing! face) -> int
-static ExpandedLib.Industry.Helpers.ExSoundLoop.PitchForSpeed(float speed, float nominal, float basePitch) -> float
-static ExpandedLib.Industry.MechanicalPower.MpRun.DragNm(ExpandedLib.Networks.BlockNetworkModSystem? system, Vintagestory.API.MathTools.BlockPos! pos) -> float
-static ExpandedLib.Industry.MechanicalPower.MpRun.DemandNm(ExpandedLib.Networks.BlockNetworkModSystem? system, Vintagestory.API.MathTools.BlockPos! pos) -> float
-static ExpandedLib.Industry.Helpers.ExParticles.FireSmoke(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air, Vintagestory.API.MathTools.Vec3f? blow = null) -> void
-static ExpandedLib.Industry.Helpers.ExParticles.FireSparks(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.Vec3d! minPos, Vintagestory.API.MathTools.Vec3d! maxPos, float air, Vintagestory.API.MathTools.Vec3f? blow = null) -> void
-static readonly ExpandedLib.Industry.Helpers.ExParticles.CoalSmoke -> int
-static readonly ExpandedLib.Industry.Helpers.ExParticles.Ember -> int
-ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkHolder
-ExpandedLib.Industry.MechanicalPower.IMpEnergyLinkHolder.Links.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.MechanicalPower.IMpEnergyLink!>!
-ExpandedLib.Industry.MechanicalPower.MpMesh
-ExpandedLib.Industry.MechanicalPower.MpMesh.Advance(float dt, float hours, float slipPowerW) -> void
-ExpandedLib.Industry.MechanicalPower.MpMesh.Break() -> void
-ExpandedLib.Industry.MechanicalPower.MpMesh.CapNm.get -> float
-ExpandedLib.Industry.MechanicalPower.MpMesh.CatchTorque(float relativeSpeed, float boundNm) -> float
-ExpandedLib.Industry.MechanicalPower.MpMesh.Carried(float torqueNm, bool fromDrives, float hours) -> void
-ExpandedLib.Industry.MechanicalPower.MpMesh.Efficiency.get -> float
-ExpandedLib.Industry.MechanicalPower.MpMesh.Engaged.get -> bool
-ExpandedLib.Industry.MechanicalPower.MpMesh.FarCell.get -> Vintagestory.API.MathTools.BlockPos!
-ExpandedLib.Industry.MechanicalPower.MpMesh.From.get -> ExpandedLib.Networks.NodeKey
-ExpandedLib.Industry.MechanicalPower.MpMesh.Ratio.get -> float
-ExpandedLib.Industry.MechanicalPower.MpMesh.Sign.get -> int
-ExpandedLib.Industry.MechanicalPower.MpMesh.SlipTorque(float relativeSpeed) -> float
-ExpandedLib.Industry.MechanicalPower.MpMesh.Strain.get -> float
-ExpandedLib.Industry.MechanicalPower.MpMesh.Strain.set -> void
-ExpandedLib.Industry.MechanicalPower.MpMesh.To.get -> ExpandedLib.Networks.NodeKey
-ExpandedLib.Industry.MechanicalPower.MpMesh.WornOut.get -> bool
-ExpandedLib.Industry.Casting.MoldSpec.Exposure.get -> float
-ExpandedLib.Industry.Casting.MoldSpec.Exposure.init -> void
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.CooldownSpeed.get -> float
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SetExposure(float surfaceOverVolume, ExpandedLib.Industry.Molten.CoolingContact contact) -> void
-ExpandedLib.Industry.Molten.CoolingContact
-ExpandedLib.Industry.Molten.CoolingContact.Lined = 0 -> ExpandedLib.Industry.Molten.CoolingContact
-ExpandedLib.Industry.Molten.CoolingContact.Sand = 1 -> ExpandedLib.Industry.Molten.CoolingContact
-ExpandedLib.Industry.Molten.MoltenCooling
-const ExpandedLib.Industry.Molten.MoltenCooling.UnitsPerVoxel = 2.5 -> float
 static ExpandedLib.Industry.Molten.MoltenCooling.Factor(ExpandedLib.Industry.Molten.CoolingContact contact) -> float
 static ExpandedLib.Industry.Molten.MoltenCooling.HoursToCool(float rate, float from, float to) -> double
 static ExpandedLib.Industry.Molten.MoltenCooling.OpenVessel(float units, float floorArea, float wallPerimeter) -> float
 static ExpandedLib.Industry.Molten.MoltenCooling.Rate(float surfaceOverVolume, ExpandedLib.Industry.Molten.CoolingContact contact = ExpandedLib.Industry.Molten.CoolingContact.Lined) -> float
 static ExpandedLib.Industry.Molten.MoltenCooling.ShakeoutReady(string! moltenItem, float temperature, bool hardened) -> bool
-ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.get -> bool?
-ExpandedLib.Industry.Metals.MetalDef.ShakeoutAtGate.set -> void
-static ExpandedLib.Industry.Metals.MetalRegistry.ShakeoutAtGateOf(Vintagestory.API.Common.AssetLocation! moltenItem) -> bool
-static ExpandedLib.Industry.Casting.SandStationLogic.FeedFilling(ExpandedLib.Industry.Casting.MoldSpec? spec, int pressed, float amount) -> bool
-static ExpandedLib.Industry.Casting.SandStationLogic.MetalStateKey(float temperature, float meltingPoint, bool hardened, bool shakeoutReady = false) -> string!
-const ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.GlowCapTemperature = 1200f -> float
-static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.IncandescenceColor(float temperature) -> float[]!
-static ExpandedLib.Industry.Heat.HeatBalanceHud.AppendLedger(Vintagestory.API.Common.Block? block, System.Text.StringBuilder! sb, in ExpandedLib.Industry.Heat.HeatBalance hb, float internalTemp, float thresholdTemp, in ExpandedLib.Industry.Heat.HeatBalanceLedgerKeys keys, System.Func<float, string!>! temp) -> void
-ExpandedLib.Industry.Metals.CollectibleBehaviorGrade
-ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.CollectibleBehaviorGrade(Vintagestory.API.Common.CollectibleObject! collObj) -> void
-ExpandedLib.Industry.Metals.GradeLadder
-ExpandedLib.Industry.Metals.GradeLadder.Code.get -> string!
-ExpandedLib.Industry.Metals.GradeLadder.Code.init -> void
-ExpandedLib.Industry.Metals.GradeLadder.Anchor.get -> string?
-ExpandedLib.Industry.Metals.GradeLadder.Anchor.init -> void
-ExpandedLib.Industry.Metals.GradeLadder.GradeLadder(string! Code, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Metals.GradeStep!>! Steps, System.Collections.Generic.IReadOnlyList<string!>! Members, string? Anchor = null) -> void
-ExpandedLib.Industry.Metals.GradeLadder.Members.get -> System.Collections.Generic.IReadOnlyList<string!>!
-ExpandedLib.Industry.Metals.GradeLadder.Members.init -> void
-ExpandedLib.Industry.Metals.GradeLadder.Step(int grade) -> ExpandedLib.Industry.Metals.GradeStep!
-ExpandedLib.Industry.Metals.GradeLadder.Steps.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Metals.GradeStep!>!
-ExpandedLib.Industry.Metals.GradeLadder.Steps.init -> void
-ExpandedLib.Industry.Metals.GradeLadder.Top.get -> int
-ExpandedLib.Industry.Metals.GradeLadders
-ExpandedLib.Industry.Metals.GradeLadders.All.get -> System.Collections.Generic.IReadOnlyCollection<ExpandedLib.Industry.Metals.GradeLadder!>!
-ExpandedLib.Industry.Metals.GradeLadders.Clear() -> void
-ExpandedLib.Industry.Metals.GradeLadders.For(Vintagestory.API.Common.CollectibleObject? collectible) -> ExpandedLib.Industry.Metals.GradeLadder?
-ExpandedLib.Industry.Metals.GradeLadders.GradeLadders() -> void
-ExpandedLib.Industry.Metals.GradeLadders.Register(ExpandedLib.Industry.Metals.GradeLadder! ladder) -> System.Collections.Generic.IReadOnlyList<string!>!
-ExpandedLib.Industry.Metals.GradeLadders.Resolve(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.CollectibleObject?>! collectibles) -> System.Collections.Generic.List<string!>!
-ExpandedLib.Industry.Metals.GradeStep
-ExpandedLib.Industry.Metals.GradeStep.Attack.get -> float
-ExpandedLib.Industry.Metals.GradeStep.Attack.init -> void
-ExpandedLib.Industry.Metals.GradeStep.Durability.get -> float
-ExpandedLib.Industry.Metals.GradeStep.Durability.init -> void
-ExpandedLib.Industry.Metals.GradeStep.Grade.get -> int
-ExpandedLib.Industry.Metals.GradeStep.Grade.init -> void
-ExpandedLib.Industry.Metals.GradeStep.GradeStep(int Grade, string! Name, float Durability, float Speed, float Attack, float Toward = 0) -> void
-ExpandedLib.Industry.Metals.GradeStep.Toward.get -> float
-ExpandedLib.Industry.Metals.GradeStep.Toward.init -> void
-ExpandedLib.Industry.Metals.GradeStep.Name.get -> string!
-ExpandedLib.Industry.Metals.GradeStep.Name.init -> void
-ExpandedLib.Industry.Metals.GradeStep.Speed.get -> float
-ExpandedLib.Industry.Metals.GradeStep.Speed.init -> void
-ExpandedLib.Industry.Metals.Grades
-const ExpandedLib.Industry.Metals.Grades.Attribute = "grade" -> string!
-override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetAttackPower(Vintagestory.API.Common.ItemStack! itemstack, float attackPower, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
-override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetHeldItemInfo(Vintagestory.API.Common.ItemSlot! inSlot, System.Text.StringBuilder! dsc, Vintagestory.API.Common.IWorldAccessor! world, bool withDebugInfo) -> void
-override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMaxDurability(Vintagestory.API.Common.ItemStack! itemstack, int durability, ref Vintagestory.API.Common.EnumHandling bhHandling) -> int
-override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMiningSpeed(Vintagestory.API.Common.ItemStack! itemstack, Vintagestory.API.Common.BlockSelection! blockSel, Vintagestory.API.Common.Block! block, Vintagestory.API.Common.IPlayer! forPlayer, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
-override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetMiningSpeedModifier(Vintagestory.API.Common.ItemStack! itemstack, ref Vintagestory.API.Common.EnumHandling bhHandling) -> float
-override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.GetRemainingDurability(Vintagestory.API.Common.ItemStack! itemstack, int remainingDurability, ref Vintagestory.API.Common.EnumHandling bhHandling) -> int
-override ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.OnCreatedByCrafting(Vintagestory.API.Common.ItemSlot![]! allInputSlots, Vintagestory.API.Common.ItemSlot! outputSlot, Vintagestory.API.Common.IRecipeBase! byRecipe, ref Vintagestory.API.Common.EnumHandling bhHandling) -> void
-static ExpandedLib.Industry.Metals.CollectibleBehaviorGrade.Attach(Vintagestory.API.Common.ICoreAPI! api) -> int
-static ExpandedLib.Industry.Metals.GradeLadders.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
-static ExpandedLib.Industry.Metals.GradeLadders.Shared.get -> ExpandedLib.Industry.Metals.GradeLadders!
-static ExpandedLib.Industry.Metals.Grades.Carry(Vintagestory.API.Common.ItemStack? from, Vintagestory.API.Common.ItemStack! to) -> void
-static ExpandedLib.Industry.Metals.Grades.Lowest(System.Collections.Generic.IEnumerable<Vintagestory.API.Common.ItemStack?>! stacks) -> int
-static ExpandedLib.Industry.Metals.Grades.Of(Vintagestory.API.Common.ItemStack? stack) -> int
-static ExpandedLib.Industry.Metals.Grades.Raise(Vintagestory.API.Common.ItemStack! stack) -> void
-static ExpandedLib.Industry.Metals.Grades.Set(Vintagestory.API.Common.ItemStack! stack, int grade) -> void
-static ExpandedLib.Industry.Metals.Grades.StepOf(Vintagestory.API.Common.ItemStack? stack) -> ExpandedLib.Industry.Metals.GradeStep?
-ExpandedLib.Industry.Machining.MachineAnchor.Parent.get -> string?
-ExpandedLib.Industry.Machining.MachineAnchor.Parent.init -> void
-ExpandedLib.Industry.Machining.MachineMount.Rotation.get -> System.Numerics.Vector3
-ExpandedLib.Industry.Machining.MachineMount.Rotation.init -> void
-static ExpandedLib.Industry.Machining.MachineAnchors.Compose(ExpandedLib.Industry.Machining.MachineAnchor! anchor, Vintagestory.API.MathTools.Vec3f! blockRotationDeg, ExpandedLib.Industry.Machining.MachineSpindle? spindle, float angleRad, float[]? parentPose, System.Numerics.Vector3 mountRotationDeg) -> float[]!
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.ParentPose(string! element) -> float[]?
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceFraction.get -> float
-ExpandedLib.Industry.MechanicalPower.BeltAnchor
-ExpandedLib.Industry.MechanicalPower.BeltAnchor.BeltAnchor(Vintagestory.API.MathTools.Vec3f! Pivot, float Rim) -> void
-ExpandedLib.Industry.MechanicalPower.BeltAnchor.Pivot.get -> Vintagestory.API.MathTools.Vec3f!
-ExpandedLib.Industry.MechanicalPower.BeltAnchor.Pivot.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltAnchor.Rim.get -> float
-ExpandedLib.Industry.MechanicalPower.BeltAnchor.Rim.init -> void
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.BlockRotationDeg.get -> Vintagestory.API.MathTools.Vec3f?
-ExpandedLib.Industry.MechanicalPower.BeltRenderer.BlockRotationDeg.set -> void
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.Build(Vintagestory.API.MathTools.EnumAxis axis, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driver, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driven, bool crossed = false) -> Vintagestory.API.Client.MeshData!
-static ExpandedLib.Industry.MechanicalPower.BeltMesh.TravelPerRad(Vintagestory.API.MathTools.EnumAxis axis, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driver, ExpandedLib.Industry.MechanicalPower.BeltAnchor! driven, bool crossed = false) -> float
-ExpandedLib.Industry.Machining.MachiningJob.Teeth.get -> int?
-ExpandedLib.Industry.Machining.MachiningJob.Teeth.init -> void
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.TakeWork() -> Vintagestory.API.Common.ItemStack?
-ExpandedLib.Industry.Machining.MachineProgressReader
-ExpandedLib.Industry.Machining.MachineProgressReader.Claims(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
-ExpandedLib.Industry.Machining.MachineProgressReader.MachineProgressReader(ExpandedLib.Industry.Machining.MachiningJobRegistry? jobs = null, ExpandedLib.Industry.Machining.MachineKindRegistry? kinds = null) -> void
-ExpandedLib.Industry.Machining.MachineProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
-static ExpandedLib.Industry.MechanicalPower.MpRun.SaveRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host, float ownInertia) -> bool
-static ExpandedLib.Industry.MechanicalPower.MpRun.TryRestoreRun(ExpandedLib.Networks.BlockNetworkModSystem? system, ExpandedLib.Networks.NodeKey key, Vintagestory.API.Datastructures.ITreeAttribute! host) -> bool
-ExpandedLib.Industry.Molten.IMoltenCell.Pushed.get -> bool
-ExpandedLib.Industry.Molten.IMoltenCell.HoldsBack(Vintagestory.API.MathTools.BlockFacing! side, int neighbourAmount) -> bool
+static ExpandedLib.Industry.Molten.MoltenHolders.Attach(Vintagestory.API.Common.ICoreAPI! api) -> int
+static ExpandedLib.Industry.Molten.MoltenHolders.IsHolder(Vintagestory.API.Common.Block! block, Vintagestory.API.Common.IClassRegistryAPI! classes) -> bool
 static ExpandedLib.Industry.Molten.MoltenMetal.Displaces(string! pusher, string! pushed) -> bool
 static ExpandedLib.Industry.Molten.MoltenMetal.IsSlag(string! metalType) -> bool
-ExpandedLib.Industry.Molten.MoltenBath
-ExpandedLib.Industry.Molten.MoltenBath.Add(string! code, int units, float temperature, int capacity, out int taken) -> ExpandedLib.Industry.Molten.MoltenBath
-ExpandedLib.Industry.Molten.MoltenBath.Draw(int units, out string! code, out int taken) -> ExpandedLib.Industry.Molten.MoltenBath
-ExpandedLib.Industry.Molten.MoltenBath.Held.get -> int
-ExpandedLib.Industry.Molten.MoltenBath.IsEmpty.get -> bool
-ExpandedLib.Industry.Molten.MoltenBath.Metal.get -> string!
-ExpandedLib.Industry.Molten.MoltenBath.Metal.init -> void
-ExpandedLib.Industry.Molten.MoltenBath.MoltenBath() -> void
-ExpandedLib.Industry.Molten.MoltenBath.MoltenBath(string! Metal, int Units, int Slag, float Temperature) -> void
-ExpandedLib.Industry.Molten.MoltenBath.Slag.get -> int
-ExpandedLib.Industry.Molten.MoltenBath.Slag.init -> void
-ExpandedLib.Industry.Molten.MoltenBath.Temperature.get -> float
-ExpandedLib.Industry.Molten.MoltenBath.Temperature.init -> void
-ExpandedLib.Industry.Molten.MoltenBath.Top.get -> string!
-ExpandedLib.Industry.Molten.MoltenBath.Units.get -> int
-ExpandedLib.Industry.Molten.MoltenBath.Units.init -> void
-static ExpandedLib.Industry.Molten.MoltenBath.Empty.get -> ExpandedLib.Industry.Molten.MoltenBath
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetRecoveryDrops(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.GetSpillRecoveryDrops(Vintagestory.API.Common.IWorldAccessor! world, float share) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.HeldAmount.get -> int
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.RunIn(int amount, string! metalType, float temperature, Vintagestory.API.Common.IWorldAccessor! world) -> int
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SlagAmount.get -> int
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SoundAmount.get -> int
-ExpandedLib.Industry.Molten.BEBehaviorMoltenCell.SurfaceMetal.get -> string!
-ExpandedLib.Industry.Molten.IChiselableMolten.ChiselOutAll() -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.Common.ItemStack!>!
-const ExpandedLib.Industry.Helpers.ExSoundLoop.StandingShare = 0.02 -> float
-ExpandedLib.Industry.Helpers.ExSoundLoop.Follow(Vintagestory.API.Common.ICoreAPI? api, Vintagestory.API.MathTools.BlockPos! pos, float speed, float nominal) -> void
-ExpandedLib.Industry.Helpers.ExSoundLoop.Follow(Vintagestory.API.Common.ICoreAPI? api, Vintagestory.API.MathTools.Vec3d! point, float speed, float nominal) -> void
-ExpandedLib.Industry.Helpers.ExSoundLoop.Rank.get -> ExpandedLib.Industry.Helpers.SoundRank?
-ExpandedLib.Industry.Helpers.ExSoundLoop.Rank.init -> void
-static ExpandedLib.Industry.Helpers.ExSoundLoop.VolumeForSpeed(float speed, float nominal) -> float
-ExpandedLib.Industry.Helpers.SoundRank
-ExpandedLib.Industry.Helpers.SoundRank.Belt = 1 -> ExpandedLib.Industry.Helpers.SoundRank
-ExpandedLib.Industry.Helpers.SoundRank.Flywheel = 2 -> ExpandedLib.Industry.Helpers.SoundRank
-ExpandedLib.Industry.Helpers.SoundRank.Gears = 3 -> ExpandedLib.Industry.Helpers.SoundRank
-ExpandedLib.Industry.Helpers.SoundRank.Line = 0 -> ExpandedLib.Industry.Helpers.SoundRank
-ExpandedLib.Industry.Helpers.SoundRank.Machine = 5 -> ExpandedLib.Industry.Helpers.SoundRank
-ExpandedLib.Industry.Helpers.SoundRank.Wheel = 4 -> ExpandedLib.Industry.Helpers.SoundRank
-ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.SoundAsLine(ExpandedLib.Industry.MechanicalPower.MpLineSound! sound, Vintagestory.API.MathTools.EnumAxis axis, byte slot = 0) -> void
-ExpandedLib.Industry.MechanicalPower.BEBehaviorTurningParts.SpeedRadS(byte slot) -> float
-ExpandedLib.Industry.MechanicalPower.MpLineSound
-ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.get -> float
-ExpandedLib.Industry.MechanicalPower.MpLineSound.BasePitch.init -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.get -> Vintagestory.API.Common.AssetLocation!
-ExpandedLib.Industry.MechanicalPower.MpLineSound.Clip.init -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.MpLineSound(Vintagestory.API.Common.AssetLocation! Clip, float Volume, float Range, float NominalRadS, float BasePitch = 1, float LowPass = 1, ExpandedLib.Industry.Helpers.SoundRank Rank = ExpandedLib.Industry.Helpers.SoundRank.Line) -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.get -> float
-ExpandedLib.Industry.MechanicalPower.MpLineSound.LowPass.init -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.get -> float
-ExpandedLib.Industry.MechanicalPower.MpLineSound.NominalRadS.init -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.Rank.get -> ExpandedLib.Industry.Helpers.SoundRank
-ExpandedLib.Industry.MechanicalPower.MpLineSound.Rank.init -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.get -> float
-ExpandedLib.Industry.MechanicalPower.MpLineSound.Range.init -> void
-ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.get -> float
-ExpandedLib.Industry.MechanicalPower.MpLineSound.Volume.init -> void
-ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.get -> float
-ExpandedLib.Industry.Helpers.ExSoundLoop.BasePitch.init -> void
-ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.get -> float
-ExpandedLib.Industry.Helpers.ExSoundLoop.LowPass.init -> void
-static ExpandedLib.Industry.Helpers.ExSoundLoop.LowPassForHz(float cutoffHz) -> float
-ExpandedLib.Industry.Casting.MoldFeed
-ExpandedLib.Industry.Casting.MoldFeed.Boxes.get -> Vintagestory.API.MathTools.Cuboidf![]!
-ExpandedLib.Industry.Casting.MoldFeed.Boxes.init -> void
-ExpandedLib.Industry.Casting.MoldFeed.Into.get -> int
-ExpandedLib.Industry.Casting.MoldFeed.Into.init -> void
-ExpandedLib.Industry.Casting.MoldFeed.Kind.get -> ExpandedLib.Industry.Casting.MoldFeedKind
-ExpandedLib.Industry.Casting.MoldFeed.Kind.init -> void
-ExpandedLib.Industry.Casting.MoldFeed.MoldFeed(ExpandedLib.Industry.Casting.MoldFeedKind Kind, Vintagestory.API.MathTools.Cuboidf![]! Boxes, int Into = 0) -> void
-ExpandedLib.Industry.Casting.MoldFeedKind
-ExpandedLib.Industry.Casting.MoldFeedKind.Gate = 2 -> ExpandedLib.Industry.Casting.MoldFeedKind
-ExpandedLib.Industry.Casting.MoldFeedKind.Riser = 4 -> ExpandedLib.Industry.Casting.MoldFeedKind
-ExpandedLib.Industry.Casting.MoldFeedKind.Runner = 1 -> ExpandedLib.Industry.Casting.MoldFeedKind
-ExpandedLib.Industry.Casting.MoldFeedKind.Sprue = 3 -> ExpandedLib.Industry.Casting.MoldFeedKind
-ExpandedLib.Industry.Casting.MoldFeedKind.Tap = 0 -> ExpandedLib.Industry.Casting.MoldFeedKind
-ExpandedLib.Industry.Casting.MoldSpec.Feeds.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>!
-ExpandedLib.Industry.Casting.MoldSpec.Feeds.init -> void
-ExpandedLib.Industry.Casting.MoldSpec.ForSide(ExpandedLib.Industry.Casting.FeedSide side) -> ExpandedLib.Industry.Casting.MoldSpec!
-ExpandedLib.Industry.Casting.MoldSpec.Right.get -> ExpandedLib.Industry.Casting.MoldSpec?
-ExpandedLib.Industry.Casting.MoldSpec.Right.init -> void
+static ExpandedLib.Industry.Molten.MoltenSinks.SinkAt(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.MathTools.BlockPos! pos, out Vintagestory.API.MathTools.Vec3i! offset) -> Vintagestory.GameContent.ILiquidMetalSink?
+static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.ApplyGlow(Vintagestory.API.Client.ICoreClientAPI! api, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.Common.ItemStack! metal, float temperature) -> void
+static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.BindMetalTexture(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Common.ItemStack! metal, ref Vintagestory.API.Common.AssetLocation? textureName) -> bool
+static ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.IncandescenceColor(float temperature) -> float[]!
+static ExpandedLib.Industry.Pipes.BlockPipe.Corner(string! domain, string? tier) -> ExpandedLib.Definitions.ExBlockDef!
+static ExpandedLib.Industry.Pipes.BlockPipe.Junction(string! domain, string? tier) -> ExpandedLib.Definitions.ExBlockDef!
+static ExpandedLib.Industry.Pipes.BlockPipe.RegisterThroughput(string! tier, string! medium, System.Func<float>! throughput) -> void
+static ExpandedLib.Industry.Pipes.BlockPipe.SetSegments(string! domain, string? tier) -> System.Collections.Generic.IEnumerable<ExpandedLib.Definitions.ExBlockDef!>!
+static ExpandedLib.Industry.Pipes.FlowBore.BurstFor(double workingAtm) -> double
+static ExpandedLib.Industry.Pipes.FlowBores.Register(string! tier, string! boreClass, double boreMetres, double workingAtm, double burstAtm, int span, double friction, string! joint, double wallKgPerMetre = 0, double wallMetres = 0) -> void
+static ExpandedLib.Industry.Pipes.FlowBores.TryGet(string! tier, string! boreClass, out ExpandedLib.Industry.Pipes.FlowBore! bore) -> bool
+static ExpandedLib.Industry.Pipes.FlowPort.At(Vintagestory.API.Common.BlockEntity! machine, int index) -> ExpandedLib.Industry.Pipes.FlowPort?
+static ExpandedLib.Industry.Pipes.PipeFaces.Classify(Vintagestory.API.Common.IBlockAccessor! blockAccessor, ExpandedLib.Industry.Pipes.IPipeVentStrategy? vent, ExpandedLib.Networks.BlockNetworkNode? node, Vintagestory.API.MathTools.BlockPos! nodePos, Vintagestory.API.MathTools.BlockFacing! face) -> ExpandedLib.Industry.Pipes.PipeFaceClass
+static readonly ExpandedLib.Industry.Helpers.ExParticles.CoalSmoke -> int
+static readonly ExpandedLib.Industry.Helpers.ExParticles.Ember -> int
+static readonly ExpandedLib.Industry.Helpers.ExParticles.MetalSpark -> int
+static readonly ExpandedLib.Industry.Helpers.ExSounds.MetalBreak -> Vintagestory.API.Common.AssetLocation!
+static readonly ExpandedLib.Industry.IndustryConfig.Migrations -> ExpandedLib.Config.ExConfigMigration![]!
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.AddOverlay(Vintagestory.API.Client.ICoreClientAPI! capi, Vintagestory.API.Client.ITerrainMeshPool! mesher, Vintagestory.API.Client.ITesselatorAPI! tesselator) -> void
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.CupBox.get -> Vintagestory.API.MathTools.Cuboidf?
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.DrawnState.get -> string!
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.ExtraCupBoxes.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedFill.get -> float
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedMetalCode.get -> string?
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedShapeRef.get -> string?
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedShown.get -> bool
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSurfaces.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedSurfacesOf(int face) -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf!>!
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.FeedTemperature.get -> float
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.IntakeAllowed() -> bool
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.LaunderFaces.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.LaunderFace>!
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnFaceFed(int face, int units) -> void
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnMetalMoved(int units, string! metal, float temperatureC) -> void
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnPulled(int accepted) -> void
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnShakenOut() -> void
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnStationInteract(Vintagestory.API.Common.IPlayer! byPlayer, Vintagestory.API.Common.ItemStack? held) -> bool
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.OnStationTick(float dt) -> void
 virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.PartedAt.get -> float?
-override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.DrawBeyond(Vintagestory.API.Client.IRenderAPI! render, Vintagestory.API.Client.IStandardShaderProgram! shader, Vintagestory.API.MathTools.Vec3d! camPos) -> void
-override ExpandedLib.Industry.Molten.MoltenSurfaceRenderer.Dispose() -> void
-ExpandedLib.Industry.Machining.MachiningJob.TurnAt.get -> float?
-ExpandedLib.Industry.Machining.MachiningJob.TurnAt.init -> void
-ExpandedLib.Industry.Machining.MachineCutVerdict.TurnDue = 8 -> ExpandedLib.Industry.Machining.MachineCutVerdict
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.AwaitsTurn.get -> bool
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsTurned.get -> bool
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.ClipRate.get -> float
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnOver() -> bool
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.PourIsScrap.get -> bool
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.StationCode.get -> string?
+virtual ExpandedLib.Industry.Casting.BlockEntitySandStation.TapPrefix(int face) -> string?
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.BeforeCut(float dt) -> bool
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.DoneInfoKey.get -> string!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.DriveCell.get -> Vintagestory.API.MathTools.BlockPos!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.IsBuilt.get -> bool
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Jobs.get -> ExpandedLib.Industry.Machining.MachiningJobRegistry!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kind.get -> ExpandedLib.Industry.Machining.MachineKind?
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Kinds.get -> ExpandedLib.Industry.Machining.MachineKindRegistry!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.Materials.get -> ExpandedLib.Industry.Machining.CuttingMaterialRegistry!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnCuttingChanged(bool cutting) -> void
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnJobDone(ExpandedLib.Industry.Machining.MachiningJob! job) -> void
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.OnTurnDue(ExpandedLib.Industry.Machining.MachiningJob! job) -> void
-virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnInfoKey.get -> string!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.ParentPose(string! element) -> float[]?
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceFraction.get -> float
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceTurn.get -> (System.Numerics.Vector3 Offset, float AngleRad)
-*REMOVED*const ExpandedLib.Industry.Pipes.BlockPipe.PlatedTier = "plated" -> string!
-const ExpandedLib.Industry.Pipes.BlockPipe.RivetedTier = "riveted" -> string!
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.FittedTool.get -> Vintagestory.API.Common.ItemStack?
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.HasTool.get -> bool
-ExpandedLib.Industry.Machining.BlockEntityMachineTool.Tooling.get -> ExpandedLib.Machines.ToolMount!
-ExpandedLib.Industry.MechanicalPower.DrawnAxis
-ExpandedLib.Industry.MechanicalPower.DrawnAxis.X = 0 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
-ExpandedLib.Industry.MechanicalPower.DrawnAxis.Y = 1 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
-ExpandedLib.Industry.MechanicalPower.DrawnAxis.Z = 2 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
-ExpandedLib.Industry.MechanicalPower.DriveClip
-ExpandedLib.Industry.MechanicalPower.DriveClip.DriveClip() -> void
-ExpandedLib.Industry.MechanicalPower.DriveClip.DriveRadPerPass.get -> double
-ExpandedLib.Industry.MechanicalPower.DriveClip.DriveRadPerPass.init -> void
-ExpandedLib.Industry.MechanicalPower.DriveClip.FrameAt(double phase) -> float
-ExpandedLib.Industry.MechanicalPower.DriveClip.Frames.get -> int
-ExpandedLib.Industry.MechanicalPower.DriveClip.Frames.init -> void
-ExpandedLib.Industry.MechanicalPower.DriveClip.PhaseOf(float frame) -> double
-ExpandedLib.Industry.MechanicalPower.DrivePose
-static ExpandedLib.Industry.MechanicalPower.DriveClip.ByFramesPerTurn(int frames, double framesPerTurn) -> ExpandedLib.Industry.MechanicalPower.DriveClip
-static ExpandedLib.Industry.MechanicalPower.DriveClip.OneTurn(int frames) -> ExpandedLib.Industry.MechanicalPower.DriveClip
-static ExpandedLib.Industry.MechanicalPower.DrivePose.Ahead(double phase, double target, bool forward) -> double
-static ExpandedLib.Industry.MechanicalPower.DrivePose.Crossed(double previous, double now, double target) -> bool
-static ExpandedLib.Industry.MechanicalPower.DrivePose.Direction(ExpandedLib.Industry.MechanicalPower.DrawnAxis axis, float rotateYDeg) -> (int X, int Y, int Z)
-static ExpandedLib.Industry.MechanicalPower.DrivePose.DriveToReach(double phase, double target, bool forward, ExpandedLib.Industry.MechanicalPower.DriveClip clip, double onWithinDriveRad = 0) -> double
-static ExpandedLib.Industry.MechanicalPower.DrivePose.FaceSign(int x, int y, int z) -> int
-static ExpandedLib.Industry.MechanicalPower.DrivePose.Frame(double driveAngleRad, int sense, ExpandedLib.Industry.MechanicalPower.DriveClip clip) -> float
-static ExpandedLib.Industry.MechanicalPower.DrivePose.Frame(double phase, int frames) -> float
-static ExpandedLib.Industry.MechanicalPower.DrivePose.Phase(double driveAngleRad, int sense, ExpandedLib.Industry.MechanicalPower.DriveClip clip) -> double
-static ExpandedLib.Industry.MechanicalPower.DrivePose.ProgressFrame(double progress, int frames) -> float
-static ExpandedLib.Industry.MechanicalPower.DrivePose.Sense(ExpandedLib.Industry.MechanicalPower.DrawnAxis axis, float rotateYDeg, bool keyedAgainst = false) -> int
-static ExpandedLib.Industry.MechanicalPower.DrivePose.Wrap(double radians) -> double
-ExpandedLib.Industry.MechanicalPower.DriveClip.DriveClip(int Frames, double DriveRadPerPass) -> void
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.ReadDrive() -> ExpandedLib.Industry.MechanicalPower.MpRunReading
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.SpindleAngleRad.get -> float?
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnInfoKey.get -> string!
+virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnOver() -> bool
+virtual ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.Bore.get -> ExpandedLib.Industry.Pipes.FlowBore?
+virtual ExpandedLib.Industry.Pipes.BlockPipe.ThroughputFor(string? medium) -> float

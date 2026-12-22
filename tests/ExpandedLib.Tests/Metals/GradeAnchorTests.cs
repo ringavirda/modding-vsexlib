@@ -1,6 +1,7 @@
 #if GAME_GE_1_22
 using System;
 using System.Collections.Generic;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Metals;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
@@ -29,7 +30,7 @@ public sealed class GradeAnchorTests : IDisposable
     """;
 
   private readonly TestWorld _world = new();
-  private readonly bool _effects = ExlibValues.GradeEffects;
+  private readonly bool _effects = IndustryValues.GradeEffects;
   private readonly Item _pick;
   private readonly Item _hoe;
   private readonly Item _knife;
@@ -113,7 +114,7 @@ public sealed class GradeAnchorTests : IDisposable
 
   public void Dispose()
   {
-    ExlibValues.Edit(c => c.GradeEffects = _effects);
+    IndustryValues.Edit(c => c.GradeEffects = _effects);
     GradeLadders.Shared.Clear();
     _world.Dispose();
   }
@@ -212,7 +213,7 @@ public sealed class GradeAnchorTests : IDisposable
   [Fact]
   public void Option_off_scales_nothing()
   {
-    ExlibValues.Edit(c => c.GradeEffects = false);
+    IndustryValues.Edit(c => c.GradeEffects = false);
 
     Assert.Equal(1000, _pick.GetMaxDurability(Stack(_pick, 3)));
     Assert.Equal(2f, _pick.GetAttackPower(Stack(_pick, 3)), 3);
@@ -225,7 +226,7 @@ public sealed class GradeAnchorTests : IDisposable
   {
     ItemStack stack = Stack(_pick, 3);
     stack.Attributes.SetInt("durability", 1300);
-    ExlibValues.Edit(c => c.GradeEffects = false);
+    IndustryValues.Edit(c => c.GradeEffects = false);
 
     Assert.Equal(1000, _pick.GetRemainingDurability(stack));
   }

@@ -5,6 +5,7 @@ using System.Text;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Checks;
 using ExpandedLib.Definitions;
+using ExpandedLib.Industry.Machining;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;

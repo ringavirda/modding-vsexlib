@@ -381,7 +381,7 @@ public class MoltenSurfaceRenderer : SurfaceRenderer {
     BindMetalTexture(render, MetalStack!, ref TextureName);
 
   /// <summary>Hottest temperature in C the incandescence colour follows; above it the colour stays at its 1200 C value.</summary>
-  public const float GlowCapTemperature = 1200f;
+  internal const float GlowCapTemperature = 1200f;
 
   /// <summary>The incandescence colour (RGBA, 0-1) of <paramref name="temperature"/> in C, held at its <see cref="GlowCapTemperature"/> value above that.</summary>
   public static float[] IncandescenceColor(float temperature) =>

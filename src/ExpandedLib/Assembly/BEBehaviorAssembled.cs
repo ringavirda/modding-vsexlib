@@ -109,7 +109,7 @@ public class BEBehaviorAssembled(BlockEntity blockentity)
   internal IReadOnlyCollection<ItemStack> CapSpent => [.. _capFasteners.Values];
 
   /// <inheritdoc/>
-  public int RelocateStored(
+  int IStoredCodeHolder.RelocateStored(
     System.Func<string, string?> code,
     System.Func<ItemStack, ItemStack?> stack
   ) =>

@@ -10,7 +10,7 @@ public enum CoolingContact {
   Lined,
 
   /// <summary>Cold sand or ground: flasks, the casting bed, puddles. Cools
-  /// <see cref="ExlibConfig.MoltenSandContact"/> times faster per unit of surface.</summary>
+  /// <see cref="IndustryConfig.MoltenSandContact"/> times faster per unit of surface.</summary>
   Sand,
 }
 
@@ -31,12 +31,14 @@ public static class MoltenCooling {
     CoolingContact contact = CoolingContact.Lined
   ) =>
     surfaceOverVolume > 0f
-      ? ExlibValues.MoltenCoolingConstant * Factor(contact) * surfaceOverVolume
+      ? IndustryValues.MoltenCoolingConstant
+        * Factor(contact)
+        * surfaceOverVolume
       : 0f;
 
   /// <summary>The multiplier <paramref name="contact"/> puts on the rate.</summary>
   public static float Factor(CoolingContact contact) =>
-    contact == CoolingContact.Sand ? ExlibValues.MoltenSandContact : 1f;
+    contact == CoolingContact.Sand ? IndustryValues.MoltenSandContact : 1f;
 
   /// <summary>Surface over volume (1 per voxel) of metal standing in an open-topped vessel of straight walls: floor,
   /// surface and the wetted wall.</summary>
@@ -87,6 +89,6 @@ public static class MoltenCooling {
     || (
       moltenItem.Length > 0
       && MetalRegistry.ShakeoutAtGateOf(new AssetLocation(moltenItem))
-      && temperature <= ExlibValues.SandShakeoutTemperature
+      && temperature <= IndustryValues.SandShakeoutTemperature
     );
 }
