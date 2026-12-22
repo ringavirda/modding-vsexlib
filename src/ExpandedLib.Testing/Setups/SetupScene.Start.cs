@@ -63,6 +63,11 @@ public sealed partial class SetupScene
       (int X, int Y, int Z),
       (Block Block, bool Principal)
     > _owners = [];
+    private readonly Dictionary<
+      string,
+      SortedSet<(int X, int Y, int Z)>
+    > _controls = [];
+    private readonly HashSet<string> _moving = [];
     private IReadOnlySet<string> _drawn = new HashSet<string>();
     private bool _starts;
 
@@ -270,6 +275,7 @@ public sealed partial class SetupScene
         )
           _owners[(cell.Pos.X, cell.Pos.Y, cell.Pos.Z)] = (block, false);
       _owners[(at.X, at.Y, at.Z)] = (block, true);
+      Controls(block, at);
     }
 
     private (Block Block, bool Principal)? OwnerAt(BlockPos? at) =>
@@ -287,8 +293,19 @@ public sealed partial class SetupScene
 
     private void Control(SetupStep step, string id)
     {
-      Block? owner = OwnerAt(Resolved(step, "at"))?.Block;
-      if (owner != null && BlockControls.Of(owner) is { Count: > 0 } table)
+      if (_drawn.Contains(id) || _moving.Contains(id))
+        return;
+      BlockPos? at = Resolved(step, "at");
+      Block? owner = OwnerAt(at)?.Block;
+      if (at != null && _controls.TryGetValue(id, out var cells))
+      {
+        if (!cells.Contains((at.X, at.Y, at.Z)))
+          Fault(
+            step.Path,
+            $"{Describe(at)} has no control \"{id}\"; it is at {string.Join(", ", cells)}."
+          );
+      }
+      else if (owner != null && BlockControls.Of(owner) is { Count: > 0 } table)
       {
         if (table.All(c => c.Id != id))
           Fault(
@@ -297,13 +314,55 @@ public sealed partial class SetupScene
           );
       }
       else if (
-        !_drawn.Contains(id)
-        && !scene.World.World.Blocks.Any(b =>
+        !scene.World.World.Blocks.Any(b =>
           b is { Id: not 0 } && BlockControls.Find(b, id) != null
         )
       )
         Fault(step.Path, $"no loaded block has a control \"{id}\".");
     }
+
+    // The cells whose boxes carry each control of a standing block; a control the entity's pose or its box
+    // source moves has no fixed cell.
+    private void Controls(Block block, BlockPos at)
+    {
+      IReadOnlyList<BlockControl> table = BlockControls.Of(block);
+      if (table.Count == 0)
+        return;
+      if (ControlBoxes.HasExtras(scene.World.NewBlockEntityFor(block)))
+      {
+        _moving.UnionWith(table.Select(c => c.Id));
+        return;
+      }
+      _moving.UnionWith(table.Where(c => c.Track != null).Select(c => c.Id));
+      var rows = new List<(Vec3i Offset, CellBoxes Boxes)>();
+      if (ControlBoxes.PrincipalRow(block) is { } own)
+        rows.Add((new Vec3i(0, 0, 0), own));
+      if (block is IFillerHost host)
+        foreach (
+          FillerOffset cell in StructureFillers.ReadOffsets(host.FillerOffsets)
+        )
+          if (cell.Boxes is { } boxes)
+            rows.Add((cell.Offset, boxes));
+      foreach (var (offset, boxes) in rows)
+      {
+        Vec3i turned = ExpandedLib.Helpers.ExOrientation.RotateOffset(
+          offset,
+          AngleOf(block)
+        );
+        foreach (string id in Ids(boxes))
+        {
+          if (!_controls.TryGetValue(id, out var cells))
+            _controls[id] = cells = [];
+          cells.Add((at.X + turned.X, at.Y + turned.Y, at.Z + turned.Z));
+        }
+      }
+    }
+
+    private static IEnumerable<string> Ids(CellBoxes boxes) =>
+      (boxes.Controls ?? [])
+        .Select(c => c.Id)
+        .Concat((boxes.Doors ?? []).Select(d => d.Control))
+        .Concat((boxes.Reaches ?? []).SelectMany(r => Ids(r.Boxes)));
 
     private void Stages(
       string where,
