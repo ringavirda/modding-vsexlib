@@ -45,6 +45,8 @@ public class StrokeCutTests {
   [InlineData(2.5f, 1f, 0.5f)]
   [InlineData(0f, 1f, 0f)]
   [InlineData(5.5f, 1f, 0f)]
+  // An advance below what a float of the start resolves.
+  [InlineData(2.5f, 1e-9f, 1f)]
   public void Cut_share_counts_the_part_of_the_tick_in_the_arc(
     float start,
     float advance,

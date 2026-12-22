@@ -141,6 +141,47 @@ public class MpShaftTurningTests {
     Assert.Equal(3d, fresh.NodeAngle(fresh.IndexOf(Key(7))), 6);
   }
 
+  // Fails when the turned radians are read as the run's angle (mutant: TurnedRad set from NodeAngle), which changes at
+  // once on the side that takes the other run's angle as the coupling locks.
+  [Fact]
+  public void The_turned_radians_do_not_jump_when_a_coupling_locks() {
+    using var rig = new CouplingRig(30f, 2f, 100f, 400f, 120f);
+    rig.Tick(50);
+    rig.Coupling.Thrown = true;
+    rig.Tick(10);
+    rig.Coupling.Thrown = false;
+
+    BlockPos[] sides = [CouplingRig.CouplingIn, CouplingRig.CouplingOut];
+    MpRunReading[] Read() =>
+      [
+        .. sides.Select(p =>
+          MpRun.Read(rig.World.Networks, NodeKey.Centre(p))
+        ),
+      ];
+
+    MpRunReading[] before = Read();
+    for (int i = 0; i < 100 && !rig.Joined(CouplingRig.CouplingHost); i++) {
+      before = Read();
+      rig.Tick();
+    }
+    Assert.True(rig.Joined(CouplingRig.CouplingHost));
+    MpRunReading[] after = Read();
+
+    double jump = 0d;
+    for (int side = 0; side < 2; side++) {
+      double turned = after[side].TurnedRad - before[side].TurnedRad;
+      double most =
+        0.2
+        * before.Concat(after).Max(r => (double)MathF.Abs(r.SpeedRadS));
+      Assert.InRange(Math.Abs(turned), 0d, most);
+      jump = Math.Max(
+        jump,
+        Math.Abs(after[side].AngleRad - before[side].AngleRad - turned)
+      );
+    }
+    Assert.True(jump > 0.5, $"the angle jumped by {jump}");
+  }
+
   #endregion
 
   #region Client
