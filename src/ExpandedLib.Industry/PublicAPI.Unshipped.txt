@@ -1366,3 +1366,33 @@ virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnInfoKey.get ->
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.PieceTurn.get -> (System.Numerics.Vector3 Offset, float AngleRad)
 *REMOVED*const ExpandedLib.Industry.Pipes.BlockPipe.PlatedTier = "plated" -> string!
 const ExpandedLib.Industry.Pipes.BlockPipe.RivetedTier = "riveted" -> string!
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.FittedTool.get -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.HasTool.get -> bool
+ExpandedLib.Industry.Machining.BlockEntityMachineTool.Tooling.get -> ExpandedLib.Machines.ToolMount!
+ExpandedLib.Industry.MechanicalPower.DrawnAxis
+ExpandedLib.Industry.MechanicalPower.DrawnAxis.X = 0 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
+ExpandedLib.Industry.MechanicalPower.DrawnAxis.Y = 1 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
+ExpandedLib.Industry.MechanicalPower.DrawnAxis.Z = 2 -> ExpandedLib.Industry.MechanicalPower.DrawnAxis
+ExpandedLib.Industry.MechanicalPower.DriveClip
+ExpandedLib.Industry.MechanicalPower.DriveClip.DriveClip() -> void
+ExpandedLib.Industry.MechanicalPower.DriveClip.DriveRadPerPass.get -> double
+ExpandedLib.Industry.MechanicalPower.DriveClip.DriveRadPerPass.init -> void
+ExpandedLib.Industry.MechanicalPower.DriveClip.FrameAt(double phase) -> float
+ExpandedLib.Industry.MechanicalPower.DriveClip.Frames.get -> int
+ExpandedLib.Industry.MechanicalPower.DriveClip.Frames.init -> void
+ExpandedLib.Industry.MechanicalPower.DriveClip.PhaseOf(float frame) -> double
+ExpandedLib.Industry.MechanicalPower.DrivePose
+static ExpandedLib.Industry.MechanicalPower.DriveClip.ByFramesPerTurn(int frames, double framesPerTurn) -> ExpandedLib.Industry.MechanicalPower.DriveClip
+static ExpandedLib.Industry.MechanicalPower.DriveClip.OneTurn(int frames) -> ExpandedLib.Industry.MechanicalPower.DriveClip
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Ahead(double phase, double target, bool forward) -> double
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Crossed(double previous, double now, double target) -> bool
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Direction(ExpandedLib.Industry.MechanicalPower.DrawnAxis axis, float rotateYDeg) -> (int X, int Y, int Z)
+static ExpandedLib.Industry.MechanicalPower.DrivePose.DriveToReach(double phase, double target, bool forward, ExpandedLib.Industry.MechanicalPower.DriveClip clip, double onWithinDriveRad = 0) -> double
+static ExpandedLib.Industry.MechanicalPower.DrivePose.FaceSign(int x, int y, int z) -> int
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Frame(double driveAngleRad, int sense, ExpandedLib.Industry.MechanicalPower.DriveClip clip) -> float
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Frame(double phase, int frames) -> float
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Phase(double driveAngleRad, int sense, ExpandedLib.Industry.MechanicalPower.DriveClip clip) -> double
+static ExpandedLib.Industry.MechanicalPower.DrivePose.ProgressFrame(double progress, int frames) -> float
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Sense(ExpandedLib.Industry.MechanicalPower.DrawnAxis axis, float rotateYDeg, bool keyedAgainst = false) -> int
+static ExpandedLib.Industry.MechanicalPower.DrivePose.Wrap(double radians) -> double
+ExpandedLib.Industry.MechanicalPower.DriveClip.DriveClip(int Frames, double DriveRadPerPass) -> void
