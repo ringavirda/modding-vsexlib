@@ -9,8 +9,7 @@ namespace ExpandedLib.Tests;
 [Collection(RepoRootCollection.Name)]
 public class HandbookFilesTests {
   private const string Domain = "plantedhandbook";
-  private const string Assets =
-    "mods/plantedhandbook/assets/plantedhandbook/";
+  private const string Assets = "mods/plantedhandbook/assets/plantedhandbook/";
   private const string Descriptor = Assets + "config/handbook/01-intro.json";
   private const string English = Assets + "handbook/en/01-intro.vtml";
   private const string Russian = Assets + "handbook/ru/01-intro.vtml";
@@ -74,9 +73,7 @@ public class HandbookFilesTests {
     handbook.Delete(Russian);
 
     Assert.Equal(
-      [
-        "plantedhandbook: page 01-intro has no handbook/ru/01-intro.vtml",
-      ],
+      ["plantedhandbook: page 01-intro has no handbook/ru/01-intro.vtml"],
       HandbookFiles.Problems(Domain)
     );
   }
