@@ -211,15 +211,92 @@ public class TestWorldCallRecordTests {
     );
   }
 
-  // Fails when a value is kept for a call that did not ask for one.
+  public interface IShelf {
+    IShelf Row(string name);
+    int Count { get; }
+  }
+
+  private static IShelf Shelf(bool byMethod) {
+    IShelf shelf = Substitute.For<IShelf>();
+    if (byMethod)
+      CallsByMethod.Install(shelf);
+    return shelf;
+  }
+
+  // Each of the four holds on NSubstitute's own lists too.
+  // Fails when a matcher's value is kept under the arguments of the configuring call.
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void A_member_of_a_value_named_by_any_is_configured(bool byMethod) {
+    IShelf shelf = Shelf(byMethod);
+
+    shelf.Row(Arg.Any<string>()).Count.Returns(3);
+
+    Assert.Equal(3, shelf.Row("a").Count);
+  }
+
+  // Fails when a specification that does not fit its own configuring call is refused.
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void A_member_of_a_value_named_by_a_predicate_is_configured(
+    bool byMethod
+  ) {
+    IShelf shelf = Shelf(byMethod);
+
+    shelf.Row(Arg.Is<string>(n => n.StartsWith('a'))).Count.Returns(3);
+
+    Assert.Equal(3, shelf.Row("ab").Count);
+    Assert.Equal(0, shelf.Row("b").Count);
+  }
+
+  // Fails when a value kept by arguments is answered before a newer one made by a matcher.
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void A_newer_matcher_answers_a_call_made_before(bool byMethod) {
+    IShelf shelf = Shelf(byMethod);
+    IShelf before = shelf.Row("ab");
+
+    shelf.Row(Arg.Is<string>(n => n.StartsWith('a'))).Count.Returns(3);
+
+    Assert.NotSame(before, shelf.Row("ab"));
+    Assert.Equal(3, shelf.Row("ab").Count);
+  }
+
+  // Fails when an older matcher's value is answered before a newer one kept by arguments.
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void The_newest_of_two_matchers_answers(bool byMethod) {
+    IShelf shelf = Shelf(byMethod);
+    shelf.Row(Arg.Is<string>(n => n.StartsWith('a'))).Count.Returns(3);
+
+    shelf.Row(Arg.Is<string>(n => n.EndsWith('b'))).Count.Returns(4);
+
+    Assert.Equal(4, shelf.Row("ab").Count);
+    Assert.Equal(3, shelf.Row("ac").Count);
+  }
+
+  // Fails when a value no missed call awaits is dropped.
   [Fact]
-  public void A_made_up_value_nobody_awaits_is_refused() =>
-    Assert.Throws<InvalidOperationException>(() =>
-      new MadeUpResults().SetResult(
-        Substitute.For<ICallSpecification>(),
-        new ReturnValue(1)
-      )
-    );
+  public void A_value_no_call_awaits_answers_what_its_specification_fits() {
+    ICall call = Substitute.For<ICall>();
+    call.GetReturnType().Returns(typeof(int));
+    call.GetMethodInfo()
+      .Returns(typeof(IShelf).GetProperty(nameof(IShelf.Count))!.GetMethod!);
+    call.GetOriginalArguments().Returns([]);
+    ICallSpecification spec = Substitute.For<ICallSpecification>();
+    spec.GetMethodInfo().Returns(call.GetMethodInfo());
+    spec.IsSatisfiedBy(call).Returns(true);
+    var made = new MadeUpResults();
+
+    made.SetResult(spec, new ReturnValue(1));
+
+    Assert.True(made.TryGetResult(call, out object? value));
+    Assert.Equal(1, value);
+  }
 
   private sealed class CountsComparisons(int x) : BlockPos(x, 64, 0) {
     [ThreadStatic]
