@@ -684,9 +684,13 @@ public static class ItemViews {
     );
   }
 
+  // The height of the block's up axis in the carry, of one, under which it lies level.
+  private const double LevelUp = 0.5;
+
   /// <summary>The lay a long item's hand is solved on: oriented to its tip when it has one, else to its working end
-  /// for a longtool or tool, else the unoriented lay of a bar or bulk item, and a block's with its longest axis turned end for
-  /// end where the turn onto the carry would leave the block's up axis pointing down.</summary>
+  /// for a longtool or tool, else the unoriented lay of a bar or bulk item. A long block the turn onto the carry would lay
+  /// with its up axis level has its two shorter axes swapped where that stands it up, and a block whose up axis would
+  /// point down has its longest axis turned end for end.</summary>
   /// <param name="kind">The kind of the item; a block's is a block kind.</param>
   /// <param name="box">The drawn box.</param>
   /// <param name="tip">The working end as a sign and an axis letter ("+y"), or null.</param>
@@ -698,9 +702,16 @@ public static class ItemViews {
       kind is ItemViewKind.Longtool or ItemViewKind.Tool,
       null
     );
-    return kind == ItemViewKind.Multicell && LongUpOf(LongTurn(lay)).Y < 0
-      ? lay.FlipLongest()
-      : lay;
+    if (kind != ItemViewKind.Multicell)
+      return lay;
+    double up = LongUpOf(LongTurn(lay)).Y;
+    if (Math.Abs(up) < LevelUp && IsLong(kind, box.Extents())) {
+      Lay rolled = lay.Roll();
+      double over = LongUpOf(LongTurn(rolled)).Y;
+      if (Math.Abs(over) >= LevelUp)
+        (lay, up) = (rolled, over);
+    }
+    return up < 0 ? lay.FlipLongest() : lay;
   }
 
   /// <summary>The two-handed hold of a long item: its longest axis level along the seraph's left-right, resting on the

@@ -47,6 +47,14 @@ internal sealed record Lay(Vec3d[] Axes, double[] Lo, double[] Hi) {
 
   internal Lay FlipLongest() => Flip(0);
 
+  /// <summary>The lay with its second and third axes swapped over the same box.</summary>
+  internal Lay Roll() =>
+    new(
+      [Axes[0], Axes[2], Axes[1]],
+      [Lo[0], Lo[2], Lo[1]],
+      [Hi[0], Hi[2], Hi[1]]
+    );
+
   /// <summary>The lay with axis <paramref name="k"/> pointing the other way over the same box.</summary>
   internal Lay Flip(int k) =>
     new(
