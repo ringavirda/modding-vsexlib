@@ -246,6 +246,36 @@ public sealed class JobLoaderTests
     Assert.Equal("workbench-vice|fanblower:castfanboss", edge.Way);
   }
 
+  // Fails when a bill's ways to one part follow the job files' names, or a domain loses the place it was loaded in.
+  [Fact]
+  public void A_bill_takes_the_ways_of_a_domain_in_id_order()
+  {
+    using var world = new TestWorld();
+    foreach (string code in new[] { "fanblower:fanboss", "fanblower:castfanboss" })
+      world.RegisterItem(code);
+    var registry = new JobRegistry();
+    registry.DefineSchema(new CraftStepsWork(new CraftSequenceRegistry()));
+    string Named(string id) =>
+      Boss.Replace("\"fanblower:workbench-vice/fanboss\"", $"\"{id}\"").Replace("\"aliases\": [\"fanblower:fan boss (at the vice)\"],", "");
+    List<string> errors = JobLoader.Load(
+      [("iiex:config/jobmachines/workbench-vice.json", Vice)],
+      [
+        ("zmod:config/jobs/a.json", Named("zmod:a")),
+        ("fanblower:config/jobs/a.json", Named("fanblower:boss-from-bored")),
+        ("fanblower:config/jobs/b.json", Named("fanblower:boss")),
+        ("amod:config/jobs/a.json", Named("amod:a")),
+      ],
+      out _,
+      registry
+    );
+
+    Assert.Empty(errors);
+    Assert.Equal(
+      ["zmod:a", "fanblower:boss", "fanblower:boss-from-bored", "amod:a"],
+      new JobBillSource(registry, new CraftSequenceRegistry()).Edges(world.World).Select(e => e.Job)
+    );
+  }
+
   // Fails when a machine that names an undefined work schema takes jobs without a word.
   [Fact]
   public void An_undefined_work_schema_is_named_on_the_job()

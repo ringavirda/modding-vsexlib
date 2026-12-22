@@ -721,7 +721,7 @@ public sealed class CraftWalkTests(ITestOutputHelper output) : IDisposable
     Assert.Equal(
       taken ? 0 : 2,
       result.Findings.Count(f =>
-        f.EndsWith("step 1 uses walk:ghost, which no ingredient of the recipe matches")
+        f.EndsWith($"step 1 uses {uses}, which no ingredient of the recipe matches")
       )
     );
   }
