@@ -1,4 +1,5 @@
 using ExpandedLib.Catalogues;
+using ExpandedLib.Industry.Machining;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;

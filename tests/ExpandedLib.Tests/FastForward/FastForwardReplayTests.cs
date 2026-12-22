@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExpandedLib.FastForwarding;
 using ExpandedLib.Helpers;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Helpers;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Machines;
@@ -160,7 +161,7 @@ public class FastForwardReplayTests {
       liveConsumer.ProductionTicks + 1
     );
     Assert.Equal(Run(live).State!.Volume, Run(jumped).State!.Volume, 2);
-    Assert.True(Run(jumped).State!.Volume < 3 * ExlibValues.LitresPerPipe);
+    Assert.True(Run(jumped).State!.Volume < 3 * IndustryValues.LitresPerPipe);
   }
 
   #endregion

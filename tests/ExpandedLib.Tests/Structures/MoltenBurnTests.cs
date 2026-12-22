@@ -1,4 +1,5 @@
 using System.Linq;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Structures;
 using ExpandedLib.Testing;
@@ -116,7 +117,7 @@ public class MoltenBurnTests {
         Arg.Is<DamageSource>(d =>
           d.Type == EnumDamageType.Fire && d.Source == EnumDamageSource.Block
         ),
-        ExlibValues.MoltenBurnDamage
+        IndustryValues.MoltenBurnDamage
       );
   }
 
