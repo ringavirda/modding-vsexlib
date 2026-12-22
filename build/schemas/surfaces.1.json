@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://exlib/schemas/surfaces.1.json",
+  "title": "Expanded surfaces, schema 1",
+  "description": "The surfaces a block's renderers draw for one shape, at assets/<domain>/surfaces/<shape path>.json. Lengths and heights are in voxels (16 to a block), north frame.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "regions": {
+      "description": "One entry per surface, the names unique. Every name is one the block's code asks for.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/region"
+      }
+    },
+    "forms": {
+      "description": "Named sets of numbers and words the block's code builds geometry from.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/form"
+      }
+    }
+  },
+  "$defs": {
+    "region": {
+      "description": "Covers shape elements, boxes, or the elements fill.steps names; exactly one of the three.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "elements": {
+          "$ref": "#/$defs/paths"
+        },
+        "boxes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/box"
+          }
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "material": {
+          "description": "The value name of the material that textures the surface.",
+          "type": "string",
+          "minLength": 1
+        },
+        "temperature": {
+          "description": "The value name of the temperature that lights the surface.",
+          "type": "string",
+          "minLength": 1
+        },
+        "axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "z",
+            "pivot",
+            "tilt"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            },
+            "pivot": {
+              "type": "number"
+            },
+            "tilt": {
+              "type": "number"
+            }
+          }
+        },
+        "taper": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "radius",
+            "perVoxel"
+          ],
+          "properties": {
+            "radius": {
+              "type": "number"
+            },
+            "perVoxel": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "fill": {
+      "description": "How the surface stands at a fill level of 0 to 1; takes exactly one of rise, travel, levels and steps.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "description": "With rise, the height at an empty fill.",
+          "type": "number"
+        },
+        "rise": {
+          "description": "The height gained from empty to full.",
+          "type": "number"
+        },
+        "travel": {
+          "description": "How far below their drawn height the elements stand at an empty fill.",
+          "type": "number"
+        },
+        "levels": {
+          "description": "Heights at equal fill steps from empty to full.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "number"
+          }
+        },
+        "lift": {
+          "description": "Added to every height of levels.",
+          "type": "number"
+        },
+        "steps": {
+          "description": "One element path for each equal share of the fill, the least full first.",
+          "$ref": "#/$defs/paths"
+        }
+      }
+    },
+    "paths": {
+      "description": "Element paths of the shape; a trailing /* takes the children too, and a path may hold the index {n} once, standing for a number.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "box": {
+      "description": "[x1, y1, z1, x2, y2, z2] in sixteenths of a block.",
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "number"
+      }
+    },
+    "form": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "number"
+            }
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
