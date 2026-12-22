@@ -15,39 +15,35 @@ public class CodeListTests {
   [Fact]
   public void The_list_holds_the_mods_codes_and_saved_class_names() {
     var world = Substitute.For<IWorldAccessor>();
-    world
-      .Blocks.Returns(
-        new List<Block>
+    world.Blocks.Returns(
+      new List<Block>
+      {
+        new() { Code = new AssetLocation("game:air") },
+        new()
         {
-          new() { Code = new AssetLocation("game:air") },
-          new()
-          {
-            Code = new AssetLocation("iiex:hearth"),
-            EntityClass = "Hearth",
-          },
-          new()
-          {
-            Code = new AssetLocation("iiex:gone"),
-            IsMissing = true,
-          },
-          new()
-          {
-            Code = new AssetLocation("iiex:chest"),
-            EntityClass = "GenericTypedContainer",
-          },
-        }
-      );
-    world
-      .Items.Returns(
-        new List<Item>
+          Code = new AssetLocation("iiex:hearth"),
+          EntityClass = "Hearth",
+        },
+        new() { Code = new AssetLocation("iiex:gone"), IsMissing = true },
+        new()
         {
-          new() { Code = new AssetLocation("exlib:wrench") },
-          new() { Code = new AssetLocation("game:stick") },
-        }
-      );
+          Code = new AssetLocation("iiex:chest"),
+          EntityClass = "GenericTypedContainer",
+        },
+      }
+    );
+    world.Items.Returns(
+      new List<Item>
+      {
+        new() { Code = new AssetLocation("exlib:wrench") },
+        new() { Code = new AssetLocation("game:stick") },
+      }
+    );
     var classes = Substitute.For<IClassRegistryAPI>();
     classes.GetBlockEntity("Hearth").Returns(typeof(OwnEntity));
-    classes.GetBlockEntityClass(typeof(OwnEntity)).Returns("iiex.BlockEntityHearth");
+    classes
+      .GetBlockEntityClass(typeof(OwnEntity))
+      .Returns("iiex.BlockEntityHearth");
     classes
       .GetBlockEntity("GenericTypedContainer")
       .Returns(typeof(BlockEntity));

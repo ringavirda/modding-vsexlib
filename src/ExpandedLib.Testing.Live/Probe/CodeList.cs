@@ -19,7 +19,10 @@ internal static class CodeList {
   ];
 
   /// <returns>One line a name, ordinally sorted. A missing placeholder is left out.</returns>
-  public static IReadOnlyList<string> Of(IWorldAccessor world, IClassRegistryAPI classes) {
+  public static IReadOnlyList<string> Of(
+    IWorldAccessor world,
+    IClassRegistryAPI classes
+  ) {
     var lines = new SortedSet<string>(StringComparer.Ordinal);
     foreach (Block block in world.Blocks) {
       if (!Listed(block))
