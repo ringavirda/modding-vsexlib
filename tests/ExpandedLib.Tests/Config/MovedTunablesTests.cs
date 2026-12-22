@@ -14,6 +14,14 @@ public sealed class MovedTunablesCollection {
 /// <summary>The tunables <see cref="ExlibValues"/> keeps for mods built against 0.8.</summary>
 [Collection(MovedTunablesCollection.Name)] // edits the process-wide Industry values
 public class MovedTunablesTests {
+  // A singleplayer client: the module loads its values and resets no registry.
+  private static ICoreClientAPI Client() {
+    var api = Substitute.For<ICoreClientAPI>();
+    api.Side.Returns(EnumAppSide.Client);
+    api.IsSinglePlayer.Returns(true);
+    return api;
+  }
+
 #pragma warning disable CS0618
   [Fact]
   public void The_kept_getters_start_at_the_Industry_defaults() {
@@ -36,11 +44,7 @@ public class MovedTunablesTests {
 
   [Fact]
   public void The_kept_getters_answer_from_the_Industry_section() {
-    // A singleplayer client: the module loads its values and resets no registry.
-    var api = Substitute.For<ICoreClientAPI>();
-    api.Side.Returns(EnumAppSide.Client);
-    api.IsSinglePlayer.Returns(true);
-    new IndustryModule().StartPre(api);
+    new IndustryModule().StartPre(Client());
     try {
       IndustryValues.Edit(c => {
         c.LitresPerPipe = 31f;
@@ -58,7 +62,7 @@ public class MovedTunablesTests {
         )
       );
     } finally {
-      IndustryValues.Load(api);
+      IndustryValues.Load(Client()); // the edit is cached on the first client's document
     }
   }
 #pragma warning restore CS0618
