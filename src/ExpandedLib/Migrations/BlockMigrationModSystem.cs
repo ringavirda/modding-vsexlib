@@ -205,13 +205,13 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
     return null;
   }
 
-  /// <summary>Offers the remaps to each <see cref="IStoredCodeHolder"/> behavior of
-  /// <paramref name="be"/>; returns how many stored codes or stacks changed.</summary>
   private ItemStack? HeldAsItem(ItemStack stack) =>
     _blockToItem.TryGetValue(stack.Collectible.Code, out var entry)
       ? new ItemStack(entry.Item, stack.StackSize * entry.PerBlock)
       : null;
 
+  /// <summary>Offers the remaps to each <see cref="IStoredCodeHolder"/> behavior of
+  /// <paramref name="be"/>; returns how many stored codes or stacks changed.</summary>
   internal int RelocateStoredCodes(BlockEntity be) {
     int changed = 0;
     foreach (BlockEntityBehavior behavior in be.Behaviors)
