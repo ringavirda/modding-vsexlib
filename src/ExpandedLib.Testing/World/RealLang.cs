@@ -36,7 +36,29 @@ public static class RealLang {
     return new Restore(before, previous);
   }
 
-  private static ITranslationService Load(string locale, string game) {
+  /// <summary>The English of the game, of exlib and of the mods in <paramref name="modFolders"/>. The
+  /// current language is left alone.</summary>
+  /// <param name="modFolders">Folders that hold a mod's <c>assets</c>.</param>
+  /// <exception cref="InvalidOperationException">The game install is not found.</exception>
+  internal static ITranslationService English(IEnumerable<string> modFolders) {
+    string game =
+      VsAssemblyResolver.InstallPath
+      ?? throw new InvalidOperationException("The game install is not found.");
+    return Load(
+      "en",
+      game,
+      modFolders
+        .Select(f => Path.Combine(f, "assets"))
+        .Where(Directory.Exists)
+        .SelectMany(Directory.GetDirectories)
+    );
+  }
+
+  private static ITranslationService Load(
+    string locale,
+    string game,
+    IEnumerable<string>? trees = null
+  ) {
     var service = new TranslationService(locale, new RecordingLogger());
     Type type = typeof(TranslationService);
     object Field(string name) =>
@@ -51,7 +73,9 @@ public static class RealLang {
       foreach (string from in new[] { "en", locale }.Distinct())
         folders.Add(("game", Path.Combine(game, "assets", tree, "lang"), from));
     foreach (
-      string tree in RepoPaths.AllAssetTrees().Append(RepoPaths.Assets("exlib"))
+      string tree in (trees ?? RepoPaths.AllAssetTrees()).Append(
+        RepoPaths.Assets("exlib")
+      )
     )
       folders.Add((Path.GetFileName(tree), Path.Combine(tree, "lang"), locale));
     folders.Add(
