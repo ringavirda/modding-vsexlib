@@ -18,7 +18,7 @@ public interface ILoadedGame : ICheckSource {
   /// barrel, alloy, smithing, knapping and clayforming recipe, each terminal job's output
   /// (<see cref="Catalogues.ProcessJobRegistry"/>), each stock route's stopping point
   /// (<see cref="Catalogues.ProcessRouteRegistry"/>), and each loaded die's job output
-  /// (<c>ItemDie</c>, ExpandedLib.Industry).</remarks>
+  /// (<c>ItemDie</c> of the Industry module).</remarks>
   IEnumerable<LoadedOutput> RecipeOutputs { get; }
 
   /// <summary>The codes a recipe ingredient that names tags and no code takes: every collectible
