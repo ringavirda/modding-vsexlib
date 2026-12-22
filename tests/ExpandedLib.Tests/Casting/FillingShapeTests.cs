@@ -131,6 +131,11 @@ public class FillingShapeTests {
       "one floor and one top"
     );
     Fails(
+      Shape(AtOrigin, Part("Piece1"), Part("Piece2", to: "4, 4, 6")),
+      "Metal/Piece2",
+      "one floor and one top"
+    );
+    Fails(
       Shape(AtOrigin, Part("Piece1", "2, 3, 2")),
       "Metal/Piece1",
       "no volume"
