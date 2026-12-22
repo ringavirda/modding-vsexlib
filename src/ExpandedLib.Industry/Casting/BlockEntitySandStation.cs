@@ -10,6 +10,7 @@ using ExpandedLib.Industry.Helpers;
 using ExpandedLib.Industry.Molten;
 using ExpandedLib.Machines;
 using ExpandedLib.Registries;
+using ExpandedLib.Rendering;
 using ExpandedLib.Structures;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -1017,6 +1018,28 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
   private static float DrawnTop(MoldSpec spec) =>
     spec.Mould == MouldKind.Open ? MoldFeedRun.Top(spec) : spec.Cavity[0].Y2;
 
+  /// <summary>The surfaces file every filling's metal is drawn by.</summary>
+  internal static readonly AssetLocation SurfaceFile = new(
+    "exlib",
+    "surfaces/casting/filling.json"
+  );
+
+  /// <summary>The region of the castings, one index to a piece.</summary>
+  internal const string PieceRegion = "piece";
+
+  /// <summary>The region of the cuts the metal runs through.</summary>
+  internal const string FeedRegion = "feed";
+
+  // The height in voxels that a region draws metal of this level at.
+  private static float Stand(MoldSpec spec, string region, float level) =>
+    ShapeSurfaces
+      .For(new AssetLocation(spec.Shape), SurfaceFile)
+      .Region(region)
+      .Fill
+      is { } fill
+      ? fill.From + fill.Rise * level
+      : level;
+
   /// <summary>Creates the renderer of one pressed piece's metal: every box of the piece is drawn at once as one surface.</summary>
   internal static MoltenSurfaceRenderer BuildImpressionRenderer(
     ICoreClientAPI capi,
@@ -1107,7 +1130,11 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       ShowFeed(
         surface,
         level is { } stands
-          ? GameMath.Clamp((stands - box.Y1) / (box.Y2 - box.Y1), 0f, 1f)
+          ? GameMath.Clamp(
+            (Stand(spec, FeedRegion, stands) - box.Y1) / (box.Y2 - box.Y1),
+            0f,
+            1f
+          )
           : 0f,
         metal,
         Cell?.CellTemperature ?? 0f
@@ -1250,7 +1277,7 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       if (spec.Mould == MouldKind.Closed && PartedAt is { } parted)
         level = Math.Min(level, parted);
       renderer.FillRatio = GameMath.Clamp(
-        (level - floor) / (top - floor),
+        (Stand(spec, PieceRegion, level) - floor) / (top - floor),
         0f,
         1f
       );

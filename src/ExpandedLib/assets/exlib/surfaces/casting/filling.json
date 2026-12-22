@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "regions": [
+    {
+      "name": "piece",
+      "elements": ["Metal/Piece{n}"],
+      "fill": { "value": "level", "from": 0, "rise": 1 },
+      "material": "metal",
+      "temperature": "temperature"
+    },
+    {
+      "name": "feed",
+      "elements": ["Metal/*"],
+      "fill": { "value": "level", "from": 0, "rise": 1 },
+      "material": "metal",
+      "temperature": "temperature"
+    }
+  ]
+}

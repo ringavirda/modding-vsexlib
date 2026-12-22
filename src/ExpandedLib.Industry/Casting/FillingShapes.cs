@@ -62,6 +62,10 @@ public static class FillingShapes {
     );
   }
 
+  /// <summary>Stands the text of a shape no file holds, or none with a null <paramref name="text"/>, until the next world loads.</summary>
+  internal static void Declare(string shape, string? text) =>
+    _read[At(shape).ToString()] = Read(At(shape), text);
+
   /// <summary>Drops the last world's fillings.</summary>
   internal static void ResetForWorld() => _read.Clear();
 

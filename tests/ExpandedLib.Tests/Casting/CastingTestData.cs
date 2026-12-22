@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ExpandedLib.Industry.Casting;
+using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -28,7 +29,8 @@ internal static class CastingTestData {
 
   public static JsonObject Mold(string station, string extra = "") =>
     new(
-      JToken.Parse(
+      TestFillings.Declare(
+        JToken.Parse(
         $$"""
         {
           "output": { "type": "item", "code": "game:ingot-iron" },
@@ -39,6 +41,7 @@ internal static class CastingTestData {
           ]
         }
         """
+        )
       )
     );
 

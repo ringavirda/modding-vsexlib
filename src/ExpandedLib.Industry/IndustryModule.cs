@@ -166,6 +166,14 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
         )
       )
         api.Logger.Error("[exlib] invalid sand station block {0}", error);
+      foreach (
+        string error in SandStationCheck.Fillings(
+          api.World.Blocks,
+          api.ClassRegistry,
+          api.World.Collectibles
+        )
+      )
+        api.Logger.Error("[exlib] invalid filling {0}", error);
     }
     CollectibleBehaviorGrade.Attach(api);
     MoltenHolders.Attach(api);

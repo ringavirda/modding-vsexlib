@@ -166,6 +166,8 @@ internal sealed class SandStationScene {
     string? cavityJson = null,
     string? core = null,
     float exposure = 0f,
+    JArray? feeds = null,
+    JObject? right = null,
     params string[] stations
   ) {
     stations = stations.Length == 0 ? [Station] : stations;
@@ -198,6 +200,13 @@ internal sealed class SandStationScene {
       }
       """
     );
+    foreach (JToken entry in attributes["mold"]!["stations"]!) {
+      if (feeds != null)
+        entry["feeds"] = feeds.DeepClone();
+      if (right != null)
+        entry["right"] = right.DeepClone();
+    }
+    TestFillings.Declare(attributes["mold"]!);
     string code = $"test:pattern-{type}";
     Item item =
       World.GetItem(new AssetLocation(code)) ?? World.RegisterItem(code);
