@@ -4,13 +4,15 @@ using System.Linq;
 using ExpandedLib.Blocks;
 using ExpandedLib.Testing;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Xunit;
 
 namespace ExpandedLib.Tests;
 
 /// <summary><see cref="TreeKeys.AssertDeclaresBaseKeys"/>, the guard for the "call
-/// <c>base.DeclareState</c> first" convention, and <see cref="TreeKeys.AssertGolden"/>.</summary>
+/// <c>base.DeclareState</c> first" convention, <see cref="TreeKeys.AssertGolden"/> and
+/// <see cref="TreeKeys.OfDeclared"/>.</summary>
 [Collection(RepoRootCollection.Name)]
 public class TreeKeysTests {
   private const string Domain = "plantedtreekeys";
@@ -115,5 +117,60 @@ public class TreeKeysTests {
     using var golden = new Golden(TreeKeys.Of(be));
 
     TreeKeys.AssertGolden(be, Domain, write: false);
+  }
+
+  private sealed class Hosting : BlockEntity { }
+
+  private sealed class Unrelated : BlockEntity { }
+
+  private sealed class PrefixWriter(BlockEntity be) : BlockEntityBehavior(be) {
+    private string _prefix = "unset";
+
+    public override void Initialize(ICoreAPI api, JsonObject properties) {
+      base.Initialize(api, properties);
+      _prefix = properties["prefix"].AsString(_prefix);
+    }
+
+    public override void ToTreeAttributes(ITreeAttribute tree) =>
+      tree.SetInt(_prefix + "Count", 0);
+  }
+
+  private static Block Declaring(
+    string code,
+    int id,
+    string entityClass,
+    string prefix
+  ) {
+    Block block = TestBlocks.Configure(new Block(), code, id);
+    block.EntityClass = entityClass;
+    block.BlockEntityBehaviors =
+    [
+      new BlockEntityBehaviorType
+      {
+        Name = nameof(PrefixWriter),
+        properties = JsonObject.FromJson($"{{\"prefix\":\"{prefix}\"}}"),
+      },
+    ];
+    return block;
+  }
+
+  [Fact]
+  public void Declared_behaviours_write_their_keys_with_the_entitys() {
+    using var world = new TestWorld();
+    world
+      .RegisterClass(nameof(Hosting), typeof(Hosting))
+      .RegisterClass(nameof(Unrelated), typeof(Unrelated))
+      .RegisterClass(nameof(PrefixWriter), typeof(PrefixWriter));
+    world.Register(Declaring("test:left", 1, nameof(Hosting), "left"));
+    world.Register(Declaring("test:right", 2, nameof(Hosting), "right"));
+    world.Register(Declaring("test:other", 3, nameof(Unrelated), "other"));
+
+    IReadOnlyList<string> keys = TreeKeys.OfDeclared(typeof(Hosting), world);
+
+    Assert.Equal(
+      ["leftCount:int", "rightCount:int"],
+      keys.Where(k => k.EndsWith("Count:int", StringComparison.Ordinal))
+    );
+    Assert.Contains("posx:int", keys);
   }
 }

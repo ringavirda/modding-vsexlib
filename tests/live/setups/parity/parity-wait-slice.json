@@ -1,5 +1,6 @@
 {
   "setup": "parity-wait-slice",
+  "live": "engine order",
   "description": "The drain rig of parity-drain-250 with a wait until the basin holds 9 units, then the gate closed by a click: the basin's units after the close are recorded for ten seconds.",
   "mods": [
     "burdenmaker"

@@ -29,6 +29,7 @@ public class ExpandedLibModSystem : ModSystem {
 
   public override void StartPre(ICoreAPI api) {
     LayoutTexts.Category();
+    HandbookPageFiles.Category();
     _incompatible = IncompatibleMods.Message(api.ModLoader, Mod.Info.Version);
     if (_incompatible != null)
       Mod.Logger.Error(_incompatible);
@@ -133,6 +134,9 @@ public class ExpandedLibModSystem : ModSystem {
 
       // The library's own display preferences (metric/imperial unit system).
       PreferenceRegistry.RegisterAll(api, Mod, GetType().Assembly);
+
+      // Every domain's handbook page files, its own and dependent mods' alike.
+      HandbookPageFiles.Attach(api);
 
       // Loads the per-player display-preference store, writing the file on first run.
       ExPreferences.LoadConfig(api);

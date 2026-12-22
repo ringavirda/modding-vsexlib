@@ -44,6 +44,14 @@ public static class DefinitionCodes {
   internal static IEnumerable<Registered> Expand(ExItemDef def) =>
     Expand(def.ToJson(), def.Domain, def.Code, false);
 
+  /// <summary>Every concrete code a type's JSON registers under <paramref name="domain"/> and
+  /// <paramref name="code"/>.</summary>
+  internal static IEnumerable<Registered> Expand(
+    JObject json,
+    string domain,
+    string code
+  ) => Expand(json, domain, code, false);
+
   private static IEnumerable<Registered> Expand(
     JObject json,
     string domain,

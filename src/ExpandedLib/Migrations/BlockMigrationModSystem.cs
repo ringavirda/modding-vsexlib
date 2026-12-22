@@ -330,7 +330,7 @@ public class BlockMigrationModSystem : ChunkColumnSweeperModSystem {
     }
   }
 
-  private void BuildRemapTable() {
+  internal void BuildRemapTable() {
     // Pass 1: collect every declared pair without resolving it against the world.
     var declared =
       new Dictionary<
