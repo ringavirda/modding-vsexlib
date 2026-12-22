@@ -400,4 +400,43 @@ public class ConstructionInfoTests {
 
     Assert.Contains("stage 0 is optional", error.Message);
   }
+
+  // Fails under "Tools without the memo": the info of a stage paid with a tool then walks every collectible on
+  // each look.
+  [Fact]
+  public void Repeated_looks_at_a_tooled_stage_scan_the_collectibles_once() {
+    TestWorld world = MetalWorld();
+    ExRightClickConstruction rcc = Rcc(
+      Initialized(
+        world,
+        new Definitions.ConstructionStages()
+          .Stage(_ => { })
+          .Stage(s => s.RequireMetalPlate("stub", 2).Tool("game:saw-*"))
+      )
+    );
+    string first = Info(rcc, world);
+    world.World.ClearReceivedCalls();
+
+    string second = Info(rcc, world);
+
+    Assert.Equal(first, second);
+    Assert.DoesNotContain(
+      world.World.ReceivedCalls(),
+      c => c.GetMethodInfo().Name == "get_Collectibles"
+    );
+  }
+
+  // Fails under "Tools keeps an empty answer": a tool registered after the first look is then never found.
+  [Fact]
+  public void A_tool_pattern_nothing_matched_is_looked_up_again() {
+    TestWorld world = MetalWorld();
+    Assert.Empty(ConstructionHints.Tools(world.World, "game:oddtool-*"));
+
+    Item tool = world.RegisterItem("game:oddtool-iron");
+
+    Assert.Same(
+      tool,
+      Assert.Single(ConstructionHints.Tools(world.World, "game:oddtool-*"))
+    );
+  }
 }

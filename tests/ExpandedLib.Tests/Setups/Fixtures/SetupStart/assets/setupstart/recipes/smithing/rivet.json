@@ -1,0 +1,6 @@
+{
+  "ingredient": { "type": "item", "code": "game:ingot-iron" },
+  "name": "rivet",
+  "pattern": [["##"]],
+  "output": { "type": "item", "code": "setupstart:rivet", "stacksize": 3 }
+}

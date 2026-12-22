@@ -427,9 +427,10 @@ internal static class HandbookSections
     );
   }
 
-  private static Dictionary<string, List<(string Domain, string Title)>> TextPages(
-    ICoreClientAPI capi
-  ) =>
+  private static Dictionary<
+    string,
+    List<(string Domain, string Title)>
+  > TextPages(ICoreClientAPI capi) =>
     TextPageTitles.GetValue(
       capi,
       c =>
