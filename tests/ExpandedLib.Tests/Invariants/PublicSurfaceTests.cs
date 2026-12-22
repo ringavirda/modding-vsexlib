@@ -269,6 +269,62 @@ public class PublicSurfaceTests {
     );
   }
 
+  /// <summary>Each declaration line that occurs more than once in <paramref name="shipped"/> and
+  /// <paramref name="unshipped"/> taken together; blank lines and <c>#</c> directives are not
+  /// declarations.</summary>
+  /// <returns>Each repeated line once, in order of its second occurrence.</returns>
+  public static IReadOnlyList<string> Doubled(
+    IEnumerable<string> shipped,
+    IEnumerable<string> unshipped
+  ) {
+    var seen = new HashSet<string>(StringComparer.Ordinal);
+    return
+    [
+      .. shipped
+        .Concat(unshipped)
+        .Where(l => l.Length > 0 && l[0] != '#')
+        .Where(l => !seen.Add(l))
+        .Distinct(),
+    ];
+  }
+
+  [Theory]
+  [InlineData("ExpandedLib")]
+  [InlineData("ExpandedLib.Industry")]
+  public void No_public_API_line_is_written_twice(string project) {
+    string dir = Path.Combine(RepoPaths.Root, "src", project);
+    IReadOnlyList<string> doubled = Doubled(
+      Premise.NotEmpty(
+        File.ReadAllLines(Path.Combine(dir, "PublicAPI.Shipped.txt")),
+        "shipped lines"
+      ),
+      Premise.NotEmpty(
+        File.ReadAllLines(Path.Combine(dir, "PublicAPI.Unshipped.txt")),
+        "unshipped lines"
+      )
+    );
+
+    Assert.True(
+      doubled.Count == 0,
+      $"{doubled.Count} line(s) occur twice in the PublicAPI files of {project}:\n  "
+        + string.Join("\n  ", doubled)
+    );
+  }
+
+  // Fails when Doubled passes a line repeated within one file or across the two, names a line
+  // twice, or counts a directive or a blank line.
+  [Fact]
+  [PlantedDefect(typeof(PublicSurfaceTests), nameof(Doubled))]
+  public void A_line_written_twice_is_named() {
+    Assert.Equal(
+      ["*REMOVED*a", "b"],
+      Doubled(
+        ["#nullable enable", "", "b", "c"],
+        ["#nullable enable", "", "*REMOVED*a", "*REMOVED*a", "b", "b", "d"]
+      )
+    );
+  }
+
   // The generators ship no runtime assembly; their names come from source, not reflection.
   private static IEnumerable<string> GeneratorTypeNames() {
     string dir = Path.Combine(RepoPaths.Root, "src/ExpandedLib.Generators");
