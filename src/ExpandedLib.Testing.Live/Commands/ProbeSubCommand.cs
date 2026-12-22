@@ -1,6 +1,8 @@
 using System.ComponentModel;
+using System.IO;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.Server;
 
 namespace ExpandedLib.Testing.Live;
@@ -16,6 +18,9 @@ namespace ExpandedLib.Testing.Live;
 /// <c>/exmod probe counts</c> loads every saved chunk column and writes what the world holds to
 /// <c>&lt;dataPath&gt;/probe/worldcounts.json</c> (see <see cref="WorldCensus"/>); the
 /// <c>[probe] counts done:</c> log line names it.
+/// <c>/exmod probe codes</c> writes the names the loaded mods can leave in a world to
+/// <c>&lt;dataPath&gt;/probe/codes.txt</c> (see <see cref="CodeList"/>); the <c>[probe] codes done:</c>
+/// log line names it.
 /// </summary>
 [SubCommandRegister(Side = EnumAppSide.Server)]
 [EditorBrowsable(EditorBrowsableState.Never)]
@@ -46,6 +51,10 @@ public sealed class ProbeSubCommand : IExSubCommand {
       .WithDescription("Counts what the saved world holds.")
       .HandleWith(_ => Counts(server))
       .EndSubCommand()
+      .BeginSubCommand("codes")
+      .WithDescription("Lists the codes of the loaded mods.")
+      .HandleWith(_ => Codes(server))
+      .EndSubCommand()
       .EndSubCommand();
   }
 
@@ -59,6 +68,20 @@ public sealed class ProbeSubCommand : IExSubCommand {
       return TextCommandResult.Error(e.Message);
     }
     return TextCommandResult.Success("Counts started.");
+  }
+
+  private static TextCommandResult Codes(ICoreServerAPI api) {
+    try {
+      string dir = Path.Combine(GamePaths.DataPath, "probe");
+      Directory.CreateDirectory(dir);
+      string path = Path.Combine(dir, "codes.txt");
+      File.WriteAllLines(path, CodeList.Of(api.World, api.ClassRegistry));
+      api.Logger.Notification("[probe] codes done: {0}", path);
+      return TextCommandResult.Success(path);
+    } catch (System.Exception e) {
+      api.Logger.Error("[probe] codes failed: {0}", e);
+      return TextCommandResult.Error(e.Message);
+    }
   }
 
   private TextCommandResult Reading(
