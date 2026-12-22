@@ -503,7 +503,7 @@ public class SandStationDrawTests : IDisposable {
   [Fact]
   public void Every_box_of_a_pressed_piece_takes_metal() {
     string cavity =
-      $"[{Boxes}], {{ \"x1\": 1, \"y1\": 5, \"z1\": 1, \"x2\": 13, \"y2\": 8, \"z2\": 2 }}";
+      $"[{Boxes}], {{ \"x1\": 1, \"y1\": 1, \"z1\": 1, \"x2\": 13, \"y2\": 4, \"z2\": 2 }}";
     var (scene, client, meshes) = Grouped(cavity, 2, 2);
 
     scene.Entity.Initialize(client.Api);
