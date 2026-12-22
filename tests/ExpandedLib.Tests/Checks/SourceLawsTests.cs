@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using ExpandedLib.Industry;
 using ExpandedLib.Testing;
 using Xunit;
 using Xunit.Abstractions;
@@ -490,14 +491,18 @@ public class SourceLawsTests(ITestOutputHelper output) {
 
   private const string Unreached = "; an /exmod config edit never reaches it";
 
-  private static readonly Assembly[] Exlib = [typeof(ExlibConfig).Assembly];
+  private static readonly Assembly[] Exlib =
+  [
+    typeof(ExlibConfig).Assembly,
+    typeof(IndustryConfig).Assembly,
+  ];
 
   // Fails when CachedTunables accepts a value copied into a field in Initialize.
   [Fact]
   [PlantedDefect(typeof(SourceLaws), nameof(SourceLaws.CachedTunables))]
   public void A_value_copied_in_Initialize_is_named() =>
     Assert.Equal(
-      "Planted0.cs:4: PipeEntity._leak; copies ExlibValues.GasLeakRate in Initialize"
+      "Planted0.cs:4: PipeEntity._leak; copies IndustryValues.GasLeakRate in Initialize"
         + Unreached,
       Assert.Single(
         Scan(
@@ -505,7 +510,7 @@ public class SourceLawsTests(ITestOutputHelper output) {
           "class PipeEntity : BlockEntity {\n"
             + "  public override void Initialize(ICoreAPI api) {\n"
             + "    base.Initialize(api);\n"
-            + "    _leak = ExlibValues.GasLeakRate * 2f;\n"
+            + "    _leak = IndustryValues.GasLeakRate * 2f;\n"
             + "  }\n}"
         )
       )
@@ -518,19 +523,19 @@ public class SourceLawsTests(ITestOutputHelper output) {
   public void Initialisers_are_named() =>
     Assert.Equal(
       [
-        "Planted0.cs:2: Tank.Limit; copies ExlibValues.LitresPerPipe at construction"
+        "Planted0.cs:2: Tank.Limit; copies IndustryValues.LitresPerPipe at construction"
           + Unreached,
-        "Planted0.cs:3: Tank.Capacity; copies ExlibValues.MoltenFlowRate at construction"
+        "Planted0.cs:3: Tank.Capacity; copies IndustryValues.MoltenFlowRate at construction"
           + Unreached,
-        "Planted0.cs:4: Tank.Rates; copies ExlibValues.GasLeakRate at construction"
+        "Planted0.cs:4: Tank.Rates; copies IndustryValues.GasLeakRate at construction"
           + Unreached,
       ],
       Scan(
         f => SourceLaws.CachedTunables(f, Exlib),
         "class Tank {\n"
-          + "  static readonly float Limit = ExlibValues.LitresPerPipe;\n"
-          + "  [ProtoMember(1)] public int Capacity { get; set; } = ExlibValues.MoltenFlowRate;\n"
-          + "  Dictionary<string, float> Rates = new() { [\"gas\"] = ExlibValues.GasLeakRate };\n"
+          + "  static readonly float Limit = IndustryValues.LitresPerPipe;\n"
+          + "  [ProtoMember(1)] public int Capacity { get; set; } = IndustryValues.MoltenFlowRate;\n"
+          + "  Dictionary<string, float> Rates = new() { [\"gas\"] = IndustryValues.GasLeakRate };\n"
           + "}"
       )
     );
@@ -549,9 +554,9 @@ public class SourceLawsTests(ITestOutputHelper output) {
           f => SourceLaws.CachedTunables(f, Exlib),
           "class Stove {\n"
             + "  public Stove() { Cache(); Listen(() => Tick()); }\n"
-            + "  void Tick() { _heat = ExlibValues.MoltenFlowRate; }\n"
+            + "  void Tick() { _heat = IndustryValues.MoltenFlowRate; }\n"
             + "  void Cache() {\n"
-            + "    float local = ExlibValues.GasLeakRate;\n"
+            + "    float local = IndustryValues.GasLeakRate;\n"
             + "    _max = ExlibValues.AmbientTemperature;\n"
             + "  }\n}"
         )
@@ -565,23 +570,23 @@ public class SourceLawsTests(ITestOutputHelper output) {
   public void A_copy_in_a_mod_system_start_is_named() =>
     Assert.Equal(
       [
-        "Planted0.cs:3: FamilySystem.Registry.Fallback; copies ExlibValues.MoltenFlowRate in "
+        "Planted0.cs:3: FamilySystem.Registry.Fallback; copies IndustryValues.MoltenFlowRate in "
           + "Start"
           + Unreached,
-        "Planted0.cs:10: SteelSystem._rate; copies ExlibValues.GasLeakRate in StartServerSide"
+        "Planted0.cs:10: SteelSystem._rate; copies IndustryValues.GasLeakRate in StartServerSide"
           + Unreached,
       ],
       Scan(
         f => SourceLaws.CachedTunables(f, Exlib),
         "class FamilySystem : ModSystem {\n"
           + "  public override void Start(ICoreAPI api) {\n"
-          + "    Registry.Fallback = ExlibValues.MoltenFlowRate;\n"
-          + "    Register(() => ExlibValues.LitresPerPipe);\n"
+          + "    Registry.Fallback = IndustryValues.MoltenFlowRate;\n"
+          + "    Register(() => IndustryValues.LitresPerPipe);\n"
           + "  }\n}\n"
           + "class SteelSystem : FamilySystem {\n"
           + "  public override void StartServerSide(ICoreServerAPI api) {\n"
           + "    base.StartServerSide(api);\n"
-          + "    _rate = ExlibValues.GasLeakRate;\n"
+          + "    _rate = IndustryValues.GasLeakRate;\n"
           + "  }\n}\n"
           + "class Machine {\n"
           + "  public void Start() { _heat = ExlibValues.AmbientTemperature; }\n}"
@@ -600,15 +605,15 @@ public class SourceLawsTests(ITestOutputHelper output) {
             [typeof(ExlibConfig).Assembly, typeof(SourceLawsTests).Assembly]
           ),
         "class Pipe : BlockEntity {\n"
-          + "  float Leak => ExlibValues.GasLeakRate;\n"
-          + "  Func<float> Rate = () => ExlibValues.LitresPerPipe;\n"
+          + "  float Leak => IndustryValues.GasLeakRate;\n"
+          + "  Func<float> Rate = () => IndustryValues.LitresPerPipe;\n"
           + "  int Seed = ExModSystemTestValues.Tunable;\n"
           + "  public override void Initialize(ICoreAPI api) {\n"
-          + "    RegisterGameTickListener(dt => _flow = ExlibValues.MoltenFlowRate, 100);\n"
-          + "    float cap = ExlibValues.LitresPerPipe;\n"
+          + "    RegisterGameTickListener(dt => _flow = IndustryValues.MoltenFlowRate, 100);\n"
+          + "    float cap = IndustryValues.LitresPerPipe;\n"
           + "    _seed = ExModSystemTestValues.Tunable;\n"
           + "  }\n"
-          + "  void Tick() { _flow = ExlibValues.MoltenFlowRate; }\n}"
+          + "  void Tick() { _flow = IndustryValues.MoltenFlowRate; }\n}"
       )
     );
 
@@ -638,15 +643,15 @@ public class SourceLawsTests(ITestOutputHelper output) {
   [PlantedDefect(typeof(SourceLaws), nameof(SourceLaws.DisplayOnlyTunables))]
   public void A_value_only_the_text_reads_is_named() =>
     Assert.Equal(
-      "Planted0.cs:3: ExlibValues.EvaporationLitresPerDay" + TextOnly,
+      "Planted0.cs:3: IndustryValues.EvaporationLitresPerDay" + TextOnly,
       Assert.Single(
         Scan(
           f => SourceLaws.DisplayOnlyTunables(f, Exlib),
           "class Converter {\n"
             + "  string Info(int units) =>\n"
-            + "    Lang.Get(\"x:scrap\", ExlibValues.EvaporationLitresPerDay * units);\n"
-            + "  string Key = nameof(ExlibValues.EvaporationLitresPerDay);\n"
-            + "  float Leak() => ExlibValues.GasLeakRate * Lang.Get(\"x\").Length;\n}"
+            + "    Lang.Get(\"x:scrap\", IndustryValues.EvaporationLitresPerDay * units);\n"
+            + "  string Key = nameof(IndustryValues.EvaporationLitresPerDay);\n"
+            + "  float Leak() => IndustryValues.GasLeakRate * Lang.Get(\"x\").Length;\n}"
         )
       )
     );
@@ -657,12 +662,12 @@ public class SourceLawsTests(ITestOutputHelper output) {
   [PlantedDefect(typeof(SourceLaws), nameof(SourceLaws.DisplayOnlyTunables))]
   public void A_value_shown_through_a_property_that_stands_for_it_is_named() =>
     Assert.Equal(
-      "Planted1.cs:1: ExlibValues.PipeOverpressureSeconds" + TextOnly,
+      "Planted1.cs:1: IndustryValues.PipeOverpressureSeconds" + TextOnly,
       Assert.Single(
         Scan(
           f => SourceLaws.DisplayOnlyTunables(f, Exlib),
           "class Control {\n"
-            + "  private static float Grace => ExlibValues.PipeOverpressureSeconds;\n}",
+            + "  private static float Grace => IndustryValues.PipeOverpressureSeconds;\n}",
           "string Info() => Lang.Get(\"x:grace\", Control.Grace);"
         )
       )
@@ -676,10 +681,10 @@ public class SourceLawsTests(ITestOutputHelper output) {
       Scan(
         f => SourceLaws.DisplayOnlyTunables(f, Exlib),
         "class Control {\n"
-          + "  static float Grace => ExlibValues.PipeOverpressureSeconds;\n"
-          + "  string Info() => Lang.Get(\"k\", Grace, ExlibValues.GasLeakRate);\n"
+          + "  static float Grace => IndustryValues.PipeOverpressureSeconds;\n"
+          + "  string Info() => Lang.Get(\"k\", Grace, IndustryValues.GasLeakRate);\n"
           + "  bool Burst(float t) => t > Grace;\n"
-          + "  float Leak() => ExlibValues.GasLeakRate;\n}"
+          + "  float Leak() => IndustryValues.GasLeakRate;\n}"
       )
     );
 
@@ -690,25 +695,26 @@ public class SourceLawsTests(ITestOutputHelper output) {
   private const string Unread =
     "; no source reads it, so the setting changes nothing";
 
-  private const string ExlibConfigSource =
-    "class ExlibConfig {\n"
+  private const string ConfigSources =
+    "class IndustryConfig {\n"
     + "  public float GasLeakRate { get; set; } = 8f;\n"
-    + "  public float LitresPerPipe { get; set; } = 30f;\n}";
+    + "  public float LitresPerPipe { get; set; } = 30f;\n}\n"
+    + "class ExlibConfig { }";
 
   private IReadOnlyList<string> Unreads() =>
     Scan(
       f => SourceLaws.UnreadTunables(f, Exlib),
-      ExlibConfigSource,
+      ConfigSources,
       "class Pipe {\n"
-        + "  float Leak() => ExlibValues.LiquidLeakRate;\n"
+        + "  float Leak() => IndustryValues.LiquidLeakRate;\n"
         + "  float Flow(ExlibConfig c) => c.MoltenFlowRate;\n"
-        + "  string Info() => Lang.Get(\"k\", ExlibValues.MoltenMinFlowAmount);\n"
-        + "  static float Grace => ExlibValues.PipeOverpressureSeconds;\n"
+        + "  string Info() => Lang.Get(\"k\", IndustryValues.MoltenMinFlowAmount);\n"
+        + "  static float Grace => IndustryValues.PipeOverpressureSeconds;\n"
         + "  bool Burst(float t) => t > Grace;\n"
         + "  void Edit() => ExlibValues.Edit(c => c.GasLeakRate = 2f);\n"
-        + "  string Key = nameof(ExlibConfig.LitresPerPipe);\n"
-        + "  static float Idle => ExlibValues.MpIdleTorque;\n"
-        + "  protected override float Dry => ExlibValues.EvaporationLitresPerDay;\n}"
+        + "  string Key = nameof(IndustryConfig.LitresPerPipe);\n"
+        + "  static float Idle => IndustryValues.MpIdleTorque;\n"
+        + "  protected override float Dry => IndustryValues.EvaporationLitresPerDay;\n}"
     );
 
   // Fails when UnreadTunables accepts a value no file reads, counts a write, a nameof on the config
@@ -718,13 +724,22 @@ public class SourceLawsTests(ITestOutputHelper output) {
   public void A_value_no_source_reads_is_named() {
     IReadOnlyList<string> found = Unreads();
 
-    Assert.Contains("Planted0.cs:2: ExlibValues.GasLeakRate" + Unread, found);
-    Assert.Contains("Planted0.cs:3: ExlibValues.LitresPerPipe" + Unread, found);
     Assert.Contains(
-      "Planted0.cs:1: ExlibValues.AmbientTemperature" + Unread,
+      "Planted0.cs:2: IndustryValues.GasLeakRate" + Unread,
       found
     );
-    Assert.Contains("Planted0.cs:1: ExlibValues.MpIdleTorque" + Unread, found);
+    Assert.Contains(
+      "Planted0.cs:3: IndustryValues.LitresPerPipe" + Unread,
+      found
+    );
+    Assert.Contains(
+      "Planted0.cs:5: ExlibValues.AmbientTemperature" + Unread,
+      found
+    );
+    Assert.Contains(
+      "Planted0.cs:1: IndustryValues.MpIdleTorque" + Unread,
+      found
+    );
   }
 
   // Fails when UnreadTunables names a value read through the accessor, a config instance, a
@@ -743,7 +758,7 @@ public class SourceLawsTests(ITestOutputHelper output) {
         "EvaporationLitresPerDay",
       }
     )
-      Assert.DoesNotContain(found, f => f.Contains($"ExlibValues.{value};"));
+      Assert.DoesNotContain(found, f => f.Contains($"IndustryValues.{value};"));
   }
 
   // Fails when UnreadTunables runs over files that do not declare the config type instead of

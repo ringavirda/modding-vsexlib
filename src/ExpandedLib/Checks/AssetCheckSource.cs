@@ -23,6 +23,9 @@ namespace ExpandedLib.Checks;
 /// (<see cref="CollectibleObject.IsMissing"/>) are left out of every code and collectible it
 /// yields.</remarks>
 public sealed class AssetCheckSource(ICoreAPI api) : ILoadedGame {
+  /// <summary>The item attribute a die carries its job under.</summary>
+  internal const string DieJobAttribute = "machinejob";
+
   /// <inheritdoc/>
   public IEnumerable<string> Domains =>
     api
@@ -241,9 +244,15 @@ public sealed class AssetCheckSource(ICoreAPI api) : ILoadedGame {
     }
   }
 
-  // The items exlib's catalogues name as made: each terminal job's output, each stopping point
-  // of a stock route, and each loaded die's job output.
+  // What exlib's catalogues name as made: each job's outputs and byproducts bar molten metal, each
+  // terminal process job's output, each stopping point of a stock route, and each loaded die's job output.
   private IEnumerable<LoadedOutput> Catalogued() {
+    foreach (Job job in JobRegistry.Shared.Jobs)
+      foreach (JobStack stack in job.Outputs.Concat(job.Byproducts))
+        if (!stack.IsMetal) {
+          CraftingRecipeIngredient made = stack.ToIngredient();
+          yield return new("jobs", made.Type, made.Code);
+        }
     foreach (string machine in ProcessJobRegistry.Shared.Machines)
       foreach (ProcessJob job in ProcessJobRegistry.Shared.Jobs(machine))
         yield return new("processjobs", EnumItemClass.Item, new(job.Output));
@@ -256,11 +265,8 @@ public sealed class AssetCheckSource(ICoreAPI api) : ILoadedGame {
           yield return new("processroutes", EnumItemClass.Item, new(stage.Code!));
     foreach (Item item in Items)
       if (
-        ItemDie.TryParse(
-          item.Attributes?[ItemDie.AttributeKey],
-          out ProcessJobSet? set,
-          out _
-        )
+        item.Attributes?[DieJobAttribute] is { Exists: true } die
+        && ProcessJobSet.TryParse(die, out ProcessJobSet? set, out _)
       )
         foreach (ProcessJob job in set!.Jobs)
           yield return new("die", EnumItemClass.Item, new(job.Output));

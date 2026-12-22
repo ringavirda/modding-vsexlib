@@ -13,7 +13,7 @@ namespace ExpandedLib.Checks;
 
 /// <summary>Checks that a survival player can make what a domain asks of him, one step deep: every
 /// recipe ingredient, construction stage ingredient and block a creative tab lists.</summary>
-/// <remarks>Made means the output of a loaded recipe or of exlib's process catalogues, a smelted,
+/// <remarks>Made means the output of a loaded recipe or of exlib's job and process catalogues, a smelted,
 /// crushed or ground stack, a beehive kiln's firing, a stack a block's harvestable behavior, a squeezable behavior or a
 /// <c>juiceableProperties</c> attribute (return, pressed and liquid stacks) gives, the product of a
 /// transition (<c>transitionableProps</c>), the drop of a block of another type, the design table's

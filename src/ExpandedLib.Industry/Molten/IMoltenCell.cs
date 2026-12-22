@@ -37,13 +37,13 @@ public interface IMoltenCell {
 
   /// <summary>This cell's flow rules, read on every tick; null by default. A connection where
   /// either cell returns null moves metal by the network's defaults:
-  /// <c>ExlibValues.MoltenFlowRate</c> units per tick, no gap floor, half the difference sideways
+  /// <c>IndustryValues.MoltenFlowRate</c> units per tick, no gap floor, half the difference sideways
   /// and the whole of it downhill or into a drain fitting.</summary>
   MoltenFlowRules? FlowRules => null;
 
   /// <summary>True for a drain fitting whose mold is present, has room, has not solidified and is set
   /// to pour; read on every tick, false by default. A cell within
-  /// <c>ExlibValues.MoltenMoldDrawRadius</c> canal hops of one hands a nearer horizontal neighbour the
+  /// <c>IndustryValues.MoltenMoldDrawRadius</c> canal hops of one hands a nearer horizontal neighbour the
   /// whole difference while it holds more, with no gap floor, and takes none back (exdocs
   /// exlib/design/mechanics/molten-network.md, section 3).</summary>
   bool IsOpenMold => false;

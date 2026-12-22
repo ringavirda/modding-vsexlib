@@ -1,4 +1,5 @@
 using ExpandedLib.Catalogues;
+using ExpandedLib.Industry.Machining;
 using ExpandedLib.Machines;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;

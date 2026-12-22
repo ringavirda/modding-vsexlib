@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Definitions;
+using ExpandedLib.Industry.Machining;
 using ExpandedLib.Registries;
 using Vintagestory.API.Common;
 

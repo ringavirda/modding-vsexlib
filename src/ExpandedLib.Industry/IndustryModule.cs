@@ -26,11 +26,18 @@ public sealed class IndustryModule : IExModule, IExDefinitionContributor {
   // The channel is process-wide; in singleplayer the client's instance shares it with the server's.
   private bool _openedServerChannel;
 
-  /// <summary>When <see cref="ExWorldState.ResetsOnLoad"/> holds, returns the family layer's
+  /// <summary>Loads <c>IndustryValues</c> and answers the tunables <c>ExlibValues</c> still names from it. When <see cref="ExWorldState.ResetsOnLoad"/> holds, returns the family layer's
   /// registries (metals, casting station kinds, mould fits, stock forms, cutting materials, machining jobs, machine kinds, the grade ladders, the mounted-piece boxes, pipe tier ratings and bore classes, the sound channel, the mold gate, the chisel list, the
   /// molten temperature formatter) to their fresh-process state; then registers the refractory
   /// tier variant group before any block's <c>GetHeldItemName</c> can decorate.</summary>
   public void StartPre(ICoreAPI api) {
+    IndustryValues.Load(api);
+    ExlibValues.LitresPerPipeSource = () => IndustryValues.LitresPerPipe;
+    ExlibValues.GasLeakRateSource = () => IndustryValues.GasLeakRate;
+    ExlibValues.LiquidLeakRateSource = () => IndustryValues.LiquidLeakRate;
+    ExlibValues.EvaporationLitresPerDaySource = () =>
+      IndustryValues.EvaporationLitresPerDay;
+
     if (ExWorldState.ResetsOnLoad(api)) {
       MetalRegistry.ResetForWorld();
       CastingStationRegistry.ResetForWorld();

@@ -613,7 +613,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
     float hours,
     Dictionary<IMpEnergyLink, float> before
   ) {
-    bool failure = FailureOverride ?? ExlibValues.MpShaftFailure;
+    bool failure = FailureOverride ?? IndustryValues.MpShaftFailure;
     foreach (var link in _built.Keys.ToList()) {
       float power = 0f;
       if (before.TryGetValue(link, out float start)) {
@@ -819,8 +819,8 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
   }
 
   private void AccrueStrain(IBlockAccessor world, float hours) {
-    bool failure = FailureOverride ?? ExlibValues.MpShaftFailure;
-    float tau = ExlibValues.MpStrainTauHours;
+    bool failure = FailureOverride ?? IndustryValues.MpShaftFailure;
+    float tau = IndustryValues.MpStrainTauHours;
     List<Action>? failed = null;
     foreach (var cell in Store.Nodes.GroupBy(n => EntityOf(world, n.Key.Pos))) {
       var be = cell.Key;

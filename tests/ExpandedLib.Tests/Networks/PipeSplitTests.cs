@@ -1,3 +1,4 @@
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -17,7 +18,7 @@ public class PipeSplitTests {
     w.RegisterNetwork("pipe", sys => new PipeNetwork(sys));
     for (int x = 0; x < 5; x++)
       w.PlaceNode(Cell(x), "pipe", "we");
-    float max = 5f * ExlibValues.LitresPerPipe;
+    float max = 5f * IndustryValues.LitresPerPipe;
     var run = Assert.IsType<PipeNetwork>(w.NetworkAt(Cell(0)));
     run.RestoreState(
       new PipeNetworkState {

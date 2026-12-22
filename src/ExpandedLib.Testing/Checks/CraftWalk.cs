@@ -21,7 +21,7 @@ namespace ExpandedLib.Testing;
 /// it fired: at the hand grid when it fits 3 x 3, else at the first placed
 /// <see cref="ExpandedLib.Machines.ICraftStation"/> whose orders hold it. A recipe with a
 /// <see cref="CraftSequence"/> is crafted at a station by holding its steps, the hand grid must refuse
-/// it, and every tool its steps name must be reached. A sequence of the domain must name a loaded
+/// it, and every tool its steps name must be reached. A sequence of the domain must name a job or a loaded
 /// grid recipe and shed only loaded items and blocks. The stations are one of each block of the
 /// domain with a block entity, completed as a setup's <c>complete</c> does when the entity carries an
 /// <see cref="ExpandedLib.Blocks.ExRightClickConstructable"/>, so a construction-gated station
@@ -216,8 +216,10 @@ public static class CraftWalk
     {
       if (new AssetLocation(sequence.Recipe).Domain != domain)
         continue;
+      Job? job = JobRegistry.Shared.Find(sequence.Recipe);
       if (
-        !world.World.GridRecipes.Any(r =>
+        job == null
+        && !world.World.GridRecipes.Any(r =>
           string.Equals(
             r.Name?.ToString(),
             sequence.Recipe,
@@ -267,8 +269,11 @@ public static class CraftWalk
               $"{sequence.Recipe} | the sequence of {machine} shapes {shape}, which no loaded asset is"
             )
           );
-      CraftingRecipeIngredient[] ingredients =
+      AssetLocation[] ingredients =
       [
+        .. job?.Inputs.Where(i => !i.IsMetal)
+          .Select(i => new AssetLocation(i.Code))
+          ?? [],
         .. world
           .World.GridRecipes.Where(r =>
             string.Equals(
@@ -278,13 +283,14 @@ public static class CraftWalk
             )
           )
           .SelectMany(r => r.Ingredients?.Values.AsEnumerable() ?? [])
-          .Where(i => i.Code != null),
+          .Where(i => i.Code != null)
+          .Select(i => i.Code),
       ];
       for (int n = 0; n < sequence.Steps.Length; n++)
         foreach (string pattern in sequence.Steps[n].Uses)
           if (
             !ingredients.Any(i =>
-              WildcardUtil.Match(new AssetLocation(pattern), i.Code)
+              WildcardUtil.Match(new AssetLocation(pattern), i)
             )
           )
             found.Add(

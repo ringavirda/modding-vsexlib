@@ -1,5 +1,6 @@
 using ExpandedLib.FastForwarding;
 using ExpandedLib.Helpers;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -117,7 +118,7 @@ public class FastForwardClockTests {
     var run = Assert.IsType<PipeNetwork>(w.NetworkAt(new BlockPos(0, 0, 0)));
     run.RestoreState(
       new PipeNetworkState {
-        Volume = ExlibValues.LitresPerPipe,
+        Volume = IndustryValues.LitresPerPipe,
         MediumType = "Water",
       }
     );
@@ -128,7 +129,8 @@ public class FastForwardClockTests {
       w.Networks.ServerTick(w.Accessor, 0.2f);
 
     Assert.Equal(
-      ExlibValues.LitresPerPipe - ExlibValues.EvaporationLitresPerDay / 4f,
+      IndustryValues.LitresPerPipe
+        - IndustryValues.EvaporationLitresPerDay / 4f,
       run.State!.Volume,
       3
     );

@@ -151,6 +151,23 @@ internal static class CraftWalkEdges
           grid,
           edge.Sequence
         );
+      case "job":
+        return new WalkEdge(
+          "job",
+          edge.Job ?? edge.Output,
+          CraftWalkClass.GridStation,
+          Distinct(
+            edge.Inputs.Where(i => i.Use == BillUse.Consumed)
+              .Select(i =>
+                i.Ingredient is { } ingredient
+                  ? Need(ingredient, all, cache)
+                  : Pattern(all, i.Code)
+              )
+          ),
+          output,
+          false,
+          Sequence: edge.Sequence
+        );
       case "smithing":
       case "clay forming":
         return new WalkEdge(

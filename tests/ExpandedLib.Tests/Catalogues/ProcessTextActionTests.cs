@@ -10,7 +10,7 @@ namespace ExpandedLib.Tests;
 /// <summary>The action lines of a tooltip: their grouping, order, cut and the words of an output.</summary>
 public sealed class ProcessTextActionTests {
   private const string Shear = "exlib:processtext-action-job-shear";
-  private const string Vice = "exlib:processtext-action-craft-workbench-vice";
+  private const string Vice = "exlib:processtext-action-craft-workbench";
   private const string Lathe = "exlib:processtext-action-step-turn-lathe";
   private const string Drill = "exlib:processtext-action-step-drill-drillpress";
 
@@ -252,7 +252,7 @@ public sealed class ProcessTextActionTests {
       [
         "Turn at the lathe: half",
         "Cut at the shear: plate",
-        "Work at the vice bench, 3 steps: small square",
+        "Work at the workbench, 3 steps: small square",
       ],
       Lines([
         Edge("t:small", Vice, CraftSequenceTextSource.SourceId, args: [3]),
@@ -319,7 +319,7 @@ public sealed class ProcessTextActionTests {
   [Fact]
   public void A_build_an_action_already_gives_is_not_said_twice() =>
     Assert.Equal(
-      ["Work at the vice bench, 2 steps: square bar"],
+      ["Work at the workbench, 2 steps: square bar"],
       Lines([
         Edge("t:bar", "exlib:processtext-action-built", "iiex:gridbuilds"),
         Edge("t:bar", Vice, args: [2]),
@@ -354,7 +354,7 @@ public sealed class ProcessTextActionTests {
     Assert.Equal(
       [
         "Drill at the drilling machine: square bar",
-        "Or work at the vice bench, 3 steps",
+        "Or work at the workbench, 3 steps",
       ],
       Lines([Edge("t:bar", Drill), Edge("t:bar", Vice, args: [3], hand: true)])
     );
@@ -363,7 +363,7 @@ public sealed class ProcessTextActionTests {
   [Fact]
   public void A_hand_route_alone_is_an_action() =>
     Assert.Equal(
-      ["Work at the vice bench, 1 step: square bar"],
+      ["Work at the workbench, 1 step: square bar"],
       Lines([Edge("t:bar", Vice, args: [1], hand: true)])
     );
 

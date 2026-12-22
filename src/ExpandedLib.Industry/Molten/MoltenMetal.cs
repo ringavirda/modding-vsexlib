@@ -31,13 +31,14 @@ public enum MoltenState {
 /// </summary>
 public static class MoltenMetal {
   /// <summary>Fraction of the melting point above which metal counts as liquid.</summary>
-  public static float LiquidThreshold => ExlibValues.MetalLiquidThreshold;
+  public static float LiquidThreshold => IndustryValues.MetalLiquidThreshold;
 
   /// <summary>Fraction of the melting point below which metal counts as fully hardened.</summary>
-  public static float HardenedThreshold => ExlibValues.MetalHardenedThreshold;
+  public static float HardenedThreshold =>
+    IndustryValues.MetalHardenedThreshold;
 
   /// <summary>Below this temperature ( deg C) hot metal emits no block light.</summary>
-  public static float GlowMinTemp => ExlibValues.MetalGlowMinTemp;
+  public static float GlowMinTemp => IndustryValues.MetalGlowMinTemp;
 
   /// <summary>Cooldown speed ( deg C per game hour) vanilla stamps on metal poured into a tool mold
   /// or an ingot mold (<c>BlockEntityToolMold.ReceiveLiquidMetal</c>,
@@ -59,7 +60,10 @@ public static class MoltenMetal {
     var stack = new ItemStack(item, 1);
     // SetTemperature first: creates the "temperature" tree SetCooldownSpeed writes into.
     SetTemperature(world, stack, temperature);
-    SetCooldownSpeed(stack, cooldownSpeed ?? ExlibValues.MoltenCooldownDefault);
+    SetCooldownSpeed(
+      stack,
+      cooldownSpeed ?? IndustryValues.MoltenCooldownDefault
+    );
     return stack;
   }
 
@@ -75,7 +79,7 @@ public static class MoltenMetal {
   /// <param name="world">World whose calendar the temperature is read against.</param>
   /// <param name="stack">Temperature carrier; mutated only when its rate changes.</param>
   /// <param name="cooldownSpeed">Target rate ( deg C per game hour), or <c>null</c> for
-  /// <see cref="ExlibValues.MoltenCooldownDefault"/>.</param>
+  /// <see cref="IndustryValues.MoltenCooldownDefault"/>.</param>
   /// <remarks>When the stamped <c>cooldownSpeed</c> already equals the target the stack is left
   /// untouched, so the game's own cooldown runs from its last update. Otherwise the temperature is
   /// rebased to its current value and the new rate stamped.</remarks>
@@ -84,7 +88,7 @@ public static class MoltenMetal {
     ItemStack stack,
     float? cooldownSpeed = null
   ) {
-    float target = cooldownSpeed ?? ExlibValues.MoltenCooldownDefault;
+    float target = cooldownSpeed ?? IndustryValues.MoltenCooldownDefault;
     if (
       stack.Attributes["temperature"] is ITreeAttribute tree
       && tree.HasAttribute("cooldownSpeed")

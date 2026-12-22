@@ -5,6 +5,7 @@ using System.Text;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Checks;
 using ExpandedLib.Definitions;
+using ExpandedLib.Industry.Machining;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
 using NSubstitute;
@@ -149,6 +150,71 @@ public class AssetCheckSourceTests {
       ProcessJobRegistry.ResetForWorld();
       ProcessRouteRegistry.ResetForWorld();
     }
+  }
+
+  // Fails when RecipeOutputs stops reading a job's outputs or byproducts, or names a molten metal.
+  [Fact]
+  public void RecipeOutputs_names_what_jobs_make() {
+    using var world = new TestWorld();
+    JobRegistry.Shared.DefineSchema(new AnyWork());
+    try {
+      List<string> errors = JobLoader.Load(
+        [
+          (
+            "dependent:config/jobmachines/bench.json",
+            """
+            { "schema": 1, "machine": "dependent:bench", "name": "dependent:bench",
+              "action": "dependent:bench-action", "blocks": ["dependent:bench"], "work": "plantedany" }
+            """
+          ),
+        ],
+        [
+          (
+            "dependent:config/jobs/bench/a.json",
+            """
+            { "schema": 1, "id": "dependent:bench/a", "machine": "dependent:bench",
+              "inputs": [{ "type": "item", "code": "dependent:in" }],
+              "outputs": [{ "type": "item", "code": "dependent:part" }],
+              "byproducts": [{ "type": "block", "code": "dependent:offcut" },
+                { "type": "metal", "code": "castiron", "quantity": 5 }],
+              "work": {} }
+            """
+          ),
+        ],
+        out _
+      );
+
+      Assert.Empty(errors);
+      Assert.Equal(
+        ["jobs item dependent:part", "jobs block dependent:offcut"],
+        new AssetCheckSource(world.Api).RecipeOutputs.Select(o =>
+          $"{o.Registry} {o.Type.ToString().ToLowerInvariant()} {o.Code}"
+        )
+      );
+    } finally {
+      JobRegistry.Shared.Clear();
+    }
+  }
+
+  // Takes any work block, so a job can shed a molten metal.
+  private sealed class AnyWork : IJobWorkSchema {
+    public string Id => "plantedany";
+
+    public IReadOnlyList<string> Reads => [];
+
+    public bool Check(
+      Job job,
+      JobMachine machine,
+      out string? field,
+      out string? error
+    ) {
+      (field, error) = (null, null);
+      return true;
+    }
+
+    public int Steps(Job job) => 0;
+
+    public void Accept(JobMachine machine, IReadOnlyList<Job> jobs) { }
   }
 
   // Fails when RecipeOutputs stops reading any one of the six recipe registries' outputs.

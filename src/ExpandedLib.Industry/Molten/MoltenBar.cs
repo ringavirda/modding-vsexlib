@@ -11,7 +11,7 @@ namespace ExpandedLib.Industry.Molten;
 
 /// <summary>
 /// The crowbar interaction of every <see cref="IChiselableMolten"/> holder: a one-second hold breaks out
-/// the struck cell and the set cells of its metal joined directly to it, up to <see cref="ExlibValues.MoltenBarCells"/>.
+/// the struck cell and the set cells of its metal joined directly to it, up to <see cref="IndustryValues.MoltenBarCells"/>.
 /// A holder's block calls <see cref="Start"/>, <see cref="Step"/> and <see cref="Stop"/> from its interact overrides.
 /// </summary>
 public static class MoltenBar
@@ -153,7 +153,7 @@ public static class MoltenBar
       BlockPos cell in Stretch(
         world.BlockAccessor,
         pos,
-        ExlibValues.MoltenBarCells
+        IndustryValues.MoltenBarCells
       )
     )
     {

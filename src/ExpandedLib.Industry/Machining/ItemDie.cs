@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using ExpandedLib.Catalogues;
+using ExpandedLib.Checks;
 using ExpandedLib.Definitions;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 
-namespace ExpandedLib.Catalogues;
+namespace ExpandedLib.Industry.Machining;
 
 /// <summary>
 /// A die: the swappable tooling a heading, nail or rivet bench works with, carrying the job it
@@ -12,7 +14,7 @@ namespace ExpandedLib.Catalogues;
 /// </summary>
 public static class ItemDie {
   /// <summary>The attribute key a die carries its job under.</summary>
-  public const string AttributeKey = "machinejob";
+  public const string AttributeKey = AssetCheckSource.DieJobAttribute;
 
   /// <summary>Parses a die's <c>machinejob</c> attribute, by the same rules a declared job table meets.</summary>
   public static bool TryParse(

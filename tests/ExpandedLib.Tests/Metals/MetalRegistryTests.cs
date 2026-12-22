@@ -1,4 +1,5 @@
 using ExpandedLib;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Metals;
 using ExpandedLib.Industry.Molten;
 using Vintagestory.API.Common;
@@ -57,15 +58,15 @@ public class MetalRegistryTests {
   public void Thresholds_default_to_the_global_exlib_values() {
     var iron = new AssetLocation("game:ingot-iron");
     Assert.Equal(
-      ExlibValues.MetalLiquidThreshold,
+      IndustryValues.MetalLiquidThreshold,
       MetalRegistry.LiquidThresholdOf(iron)
     );
     Assert.Equal(
-      ExlibValues.MetalHardenedThreshold,
+      IndustryValues.MetalHardenedThreshold,
       MetalRegistry.HardenedThresholdOf(iron)
     );
     Assert.Equal(
-      ExlibValues.MetalGlowMinTemp,
+      IndustryValues.MetalGlowMinTemp,
       MetalRegistry.GlowMinTempOf(iron)
     );
   }
@@ -183,8 +184,8 @@ public class MetalRegistryTests {
   public void Classify_of_an_unregistered_metal_uses_the_global_thresholds() {
     // With nothing registered the boundary is strict: temp == threshold x meltPoint is not liquid.
     var iron = new AssetLocation("game:ingot-iron");
-    float liquid = ExlibValues.MetalLiquidThreshold;
-    float hardened = ExlibValues.MetalHardenedThreshold;
+    float liquid = IndustryValues.MetalLiquidThreshold;
+    float hardened = IndustryValues.MetalHardenedThreshold;
 
     Assert.Equal(
       MoltenState.Liquid,
@@ -225,7 +226,7 @@ public class MetalRegistryTests {
     Assert.Equal("Iron", MetalRegistry.DisplayName("game:ingot-iron"));
     Assert.Equal(5, MetalRegistry.UnitsPerBitOf(iron));
     Assert.Equal(
-      ExlibValues.MetalLiquidThreshold,
+      IndustryValues.MetalLiquidThreshold,
       MetalRegistry.LiquidThresholdOf(iron)
     );
   }

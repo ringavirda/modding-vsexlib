@@ -6,6 +6,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using ExpandedLib.Catalogues;
+using ExpandedLib.Config;
 using ExpandedLib.Definitions;
 using ExpandedLib.Industry;
 using ExpandedLib.Industry.Metals;
@@ -36,6 +37,7 @@ public class ExWorldStateTests {
     ["ExpandedLib.Structures.CellSplitBlocks.Judged"] = WeakByWorld,
     ["ExpandedLib.Structures.CellSplitBlocks.Ids"] = WeakByWorld,
     ["ExpandedLib.Structures.BlockLayouts.Read"] = WeakByWorld,
+    ["ExpandedLib.Structures.StructureFillers.Parsed"] = WeakByWorld,
     ["ExpandedLib.Structures.LayoutTexts.<Fallback>k__BackingField"] =
       "the harness's own reader of the repository's files, set once per process",
     ["ExpandedLib.Rendering.ShapeSurfaces.<Fallback>k__BackingField"] =
@@ -72,6 +74,12 @@ public class ExWorldStateTests {
       "a thread's flag set for one SetBlock of a creative take-off and cleared in its finally",
     ["ExpandedLib.Catalogues.BayOccupancyLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.BayOccupancyLoader.ItemKeys"] = SchemaKeys,
+    ["ExpandedLib.Catalogues.CraftStepsWork.WorkKeys"] = SchemaKeys,
+    ["ExpandedLib.Catalogues.JobRegistry.<Shared>k__BackingField._resolved"] =
+      "each world's resolved job stacks, weakly keyed by the world and emptied whenever the jobs change",
+    ["ExpandedLib.Catalogues.JobRegistry.<Shared>k__BackingField._schemas"] =
+      "the work schemas, the library's own defined at construction and kept for the process",
+    ["ExpandedLib.Catalogues.CraftStepsWork.StepKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessJobLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessJobLoader.JobKeys"] = SchemaKeys,
     ["ExpandedLib.Industry.Casting.CastingStationLoader.RootKeys"] = SchemaKeys,
@@ -219,6 +227,18 @@ public class ExWorldStateTests {
       "the api the config is saved through, replaced by every world's Start",
     ["ExpandedLib.ExlibValues._store.<Config>k__BackingField"] =
       "the config values, loaded again from the world's file by every Start",
+    ["ExpandedLib.ExlibValues._store._record"] =
+      "the recorded defaults, read again from the world's file by every Start",
+    ["ExpandedLib.ExlibValues._store._stored"] =
+      "the section as read, replaced by every Start",
+    ["ExpandedLib.Industry.IndustryValues._store._api"] =
+      "the api the config is saved through, replaced by every world's Start",
+    ["ExpandedLib.Industry.IndustryValues._store.<Config>k__BackingField"] =
+      "the config values, loaded again from the world's file by every Start",
+    ["ExpandedLib.Industry.IndustryValues._store._record"] =
+      "the recorded defaults, read again from the world's file by every Start",
+    ["ExpandedLib.Industry.IndustryValues._store._stored"] =
+      "the section as read, replaced by every Start",
   };
 
   private const string FrameState =
@@ -401,6 +421,15 @@ public class ExWorldStateTests {
 
     Assert.Contains(ExDefinitions.Blocks, d => d.Code == "worldstate");
     Assert.True(MetalRegistry.TryGet("worldstatetest:molten", out _));
+  }
+
+  [Fact]
+  public void A_start_loads_the_industry_tunables() {
+    var world = new TestWorld();
+
+    Driver(world).StartPre(world.Api);
+
+    Assert.True(ExConfigProfiles.TryGet("exlib.industry", out _));
   }
 
   [Fact]

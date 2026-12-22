@@ -16,8 +16,8 @@ public static class ExRecipeCosts {
   private const string RccBehaviorName = "ExRightClickConstructable";
 
   /// <summary>Fills the <see cref="ProfileNormal"/> profile of every catalogue entry that lacks it,
-  /// from the live recipe's current quantities. A grid entry whose normal profile has no
-  /// <see cref="RecipeProfileCost.ReturnedStacks"/> gains the live recipe's returned stack counts.</summary>
+  /// from the live recipe's current quantities. A normal profile already there gains each
+  /// ingredient, returned stack and stage requirement it lacks and the live recipe has.</summary>
   public static bool EnsureNormalExtracted(
     ICoreAPI api,
     IDictionary<string, RecipeCostEntry> catalogue
@@ -31,15 +31,12 @@ public static class ExRecipeCosts {
         entry.Profiles.TryGetValue(ProfileNormal, out var existing)
         && existing.HasContent
       ) {
-        if (
-          !IsRcc(entry)
-          && existing.ReturnedStacks is not { Count: > 0 }
-          && ReadGrid(api, new AssetLocation(entry.Match)).ReturnedStacks
-            is { } returned
-        ) {
-          existing.ReturnedStacks = returned;
-          changed = true;
-        }
+        changed |= FillMissing(
+          existing,
+          IsRcc(entry)
+            ? ReadRcc(api, new AssetLocation(entry.Match))
+            : ReadGrid(api, new AssetLocation(entry.Match))
+        );
         continue;
       }
 
@@ -57,10 +54,8 @@ public static class ExRecipeCosts {
   /// <summary>Fills <paramref name="profile"/> for entries lacking costs by scaling their
   /// <see cref="ProfileNormal"/> quantities by <paramref name="factor"/>, rounded half up and floored at 1.</summary>
   /// <remarks>A grid ingredient quantity or stage requirement whose code, or name, <paramref name="scales"/> rejects
-  /// is copied at its normal count; null scales every one. Returned stack counts are always scaled. Ingredients,
-  /// stages and returned stacks are each filled only when that field is empty, so a pinned
-  /// <see cref="RecipeProfileCost.ReturnedStacks"/> count survives and a catalogue saved before the
-  /// field existed gains the scaled returned stacks.</remarks>
+  /// is copied at its normal count; null scales every one. Returned stack counts are always scaled. A count already in
+  /// the profile is kept; each one normal has and the profile lacks is added.</remarks>
   public static bool EnsureScaledLevel(
     IDictionary<string, RecipeCostEntry> catalogue,
     string profile,
@@ -74,46 +69,68 @@ public static class ExRecipeCosts {
         continue;
 
       entry.Profiles.TryGetValue(profile, out var target);
-      bool created = target == null;
+      bool filled = target == null;
       target ??= new RecipeProfileCost(); // keep any pinned Quantity already here
-      bool filled = created;
-
-      bool hasCosts =
-        (target.Ingredients is { Count: > 0 })
-        || (target.Stages is { Count: > 0 });
-      if (!hasCosts) {
-        if (normal.Ingredients is { Count: > 0 })
-          target.Ingredients = normal.Ingredients.ToDictionary(
+      filled |= FillMissing(
+        target,
+        new RecipeProfileCost {
+          Ingredients = normal.Ingredients?.ToDictionary(
             kv => kv.Key,
             kv => scales(kv.Key) ? Scale(kv.Value, factor) : kv.Value
-          );
-        if (normal.Stages is { Count: > 0 })
-          target.Stages = normal.Stages.ToDictionary(
+          ),
+          ReturnedStacks = normal.ReturnedStacks?.ToDictionary(
+            kv => kv.Key,
+            kv => Scale(kv.Value, factor)
+          ),
+          Stages = normal.Stages?.ToDictionary(
             s => s.Key,
             s =>
               s.Value.ToDictionary(
                 kv => kv.Key,
                 kv => scales(kv.Key) ? Scale(kv.Value, factor) : kv.Value
               )
-          );
-        filled = true;
-      }
-      if (
-        target.ReturnedStacks is not { Count: > 0 }
-        && normal.ReturnedStacks is { Count: > 0 }
-      ) {
-        target.ReturnedStacks = normal.ReturnedStacks.ToDictionary(
-          kv => kv.Key,
-          kv => Scale(kv.Value, factor)
-        );
-        filled = true;
-      }
+          ),
+        }
+      );
       if (!filled)
         continue;
 
       entry.Profiles[profile] = target;
       changed = true;
     }
+    return changed;
+  }
+
+  private static bool FillMissing(
+    RecipeProfileCost target,
+    RecipeProfileCost source
+  ) {
+    bool changed = false;
+    if (source.Ingredients is { Count: > 0 })
+      changed |= AddMissing(target.Ingredients ??= new(), source.Ingredients);
+    if (source.ReturnedStacks is { Count: > 0 })
+      changed |= AddMissing(
+        target.ReturnedStacks ??= new(),
+        source.ReturnedStacks
+      );
+    if (source.Stages is { Count: > 0 }) {
+      target.Stages ??= new();
+      foreach (var (stage, counts) in source.Stages) {
+        if (!target.Stages.TryGetValue(stage, out var kept))
+          target.Stages[stage] = kept = new();
+        changed |= AddMissing(kept, counts);
+      }
+    }
+    return changed;
+  }
+
+  private static bool AddMissing(
+    Dictionary<string, int> target,
+    Dictionary<string, int> source
+  ) {
+    bool changed = false;
+    foreach (var (code, count) in source)
+      changed |= target.TryAdd(code, count);
     return changed;
   }
 

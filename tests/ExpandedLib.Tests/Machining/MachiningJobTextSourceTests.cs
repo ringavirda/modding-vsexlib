@@ -165,14 +165,14 @@ public sealed class MachiningJobTextSourceTests {
     var jobs = new MachiningJobRegistry();
     jobs.Contribute(
       MachiningTestData.Set(
-        Job(["t:lathe"], new MachiningHand("workbench-vice", "t:pulley (vice)"))
+        Job(["t:lathe"], new MachiningHand("workbench", "t:pulley (vice)"))
       )
     );
     var sequences = new CraftSequenceRegistry();
     sequences.Contribute(
       new CraftSequenceSet(
         CraftSequenceSet.CurrentSchema,
-        "workbench-vice",
+        "workbench",
         [
           new CraftSequence(
             "t:pulley (vice)",
@@ -193,12 +193,12 @@ public sealed class MachiningJobTextSourceTests {
     string line = text.UsedFor("t:casting", ProcessTextWords.Of(Names))!;
 
     Assert.Equal(
-      "Used for: bored at the lathe or worked at the vice bench in 3 steps, into a bored pulley",
+      "Used for: bored at the lathe or worked at the workbench in 3 steps, into a bored pulley",
       line
     );
     Assert.Single(text.EdgesFor("t:casting"), e => e.Hand);
     ProcessEdge hand = text.EdgesFor("t:casting").Single(e => e.Hand);
-    Assert.Equal("exlib:processtext-action-craft-workbench-vice", hand.Action);
+    Assert.Equal("exlib:processtext-action-craft-workbench", hand.Action);
     Assert.Equal([3], hand.ActionArgs);
     Assert.Equal(
       "exlib:processtext-action-step-bore-lathe",

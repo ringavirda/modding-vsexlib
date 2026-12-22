@@ -74,6 +74,16 @@
       PackagePath="build/schemas/"
     />
     <None
+      Include="../../build/schemas/jobmachines.1.json"
+      Pack="true"
+      PackagePath="build/schemas/"
+    />
+    <None
+      Include="../../build/schemas/jobs.1.json"
+      Pack="true"
+      PackagePath="build/schemas/"
+    />
+    <None
       Include="../../build/LegacyUsings.cs"
       Pack="true"
       PackagePath="build/"
@@ -209,6 +219,12 @@
       Overwrite="true"
     />
   </Target>
+
+  <!-- A member on neither PublicAPI file (RS0016), a line that matches no member (RS0017) or a line
+       written twice (RS0025, which also stops the other two from being reported) fails the build. -->
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017;RS0025</WarningsAsErrors>
+  </PropertyGroup>
 
   <ItemGroup>
     <PackageReference
