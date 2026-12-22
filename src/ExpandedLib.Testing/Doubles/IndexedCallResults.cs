@@ -34,15 +34,17 @@ internal sealed class IndexedCallResults(ICallInfoFactory callInfo)
     result = null;
     if (
       call.GetReturnType() == typeof(void)
-      || !_newest.TryGetValue(CallsByMethod.KeyOf(call.GetMethodInfo()), out Entry? entry)
+      || !_newest.TryGetValue(
+        CallsByMethod.KeyOf(call.GetMethodInfo()),
+        out Entry? entry
+      )
     )
       return false;
     for (; entry != null; entry = entry.Older)
       if (entry.Spec.IsSatisfiedBy(call)) {
-        result =
-          entry.Result is ReturnValue value
-            ? value.GetReturnValue()
-            : entry.Result.ReturnFor(callInfo.Create(call));
+        result = entry.Result is ReturnValue value
+          ? value.GetReturnValue()
+          : entry.Result.ReturnFor(callInfo.Create(call));
         return true;
       }
     return false;

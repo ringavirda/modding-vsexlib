@@ -1177,7 +1177,9 @@ public sealed partial class TestWorld : IDisposable {
       );
     // The one accessor call that can tell an absent cell from an unreadable one.
     a.GetChunkAtBlockPos(Arg.Any<BlockPos>())
-      .Returns(ci => IsChunkLoaded(ci.ArgAt<BlockPos>(0)) ? _loadedChunk : null);
+      .Returns(ci =>
+        IsChunkLoaded(ci.ArgAt<BlockPos>(0)) ? _loadedChunk : null
+      );
     // Coordinate overloads vanilla's multiblock code reads through; the int overload is obsolete
     // but still called.
 #pragma warning disable CS0618

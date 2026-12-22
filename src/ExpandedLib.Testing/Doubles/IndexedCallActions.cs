@@ -15,10 +15,7 @@ internal sealed class IndexedCallActions(ICallInfoFactory callInfo)
 
   private readonly ConcurrentDictionary<object, Entry[]> _byMethod = new();
 
-  public void Add(
-    ICallSpecification callSpecification,
-    Action<CallInfo> action
-  ) {
+  public void Add(ICallSpecification callSpecification, Action<CallInfo> action) {
     var added = new Entry(callSpecification, action);
     _byMethod.AddOrUpdate(
       CallsByMethod.KeyOf(callSpecification.GetMethodInfo()),
@@ -39,8 +36,7 @@ internal sealed class IndexedCallActions(ICallInfoFactory callInfo)
         entries,
         e =>
           e.Spec == oldCallSpecification
-            ? e with
-            {
+            ? e with {
               Spec = newCallSpecification,
             }
             : e

@@ -23,8 +23,10 @@ internal sealed class MadeUpResults : ICallResults {
   [ThreadStatic]
   private static ICall? _missed;
 
-  private readonly ConcurrentDictionary<(object Method, int Arguments), Entry> _made =
-    new();
+  private readonly ConcurrentDictionary<
+    (object Method, int Arguments),
+    Entry
+  > _made = new();
 
   // The values whose specification is not of one call's arguments, matched against each call of its method.
   private readonly ConcurrentDictionary<object, Entry> _matched = new();

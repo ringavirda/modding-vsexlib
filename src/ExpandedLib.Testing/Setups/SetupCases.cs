@@ -253,12 +253,7 @@ public static class SetupCases
       options.Status
         ? built =>
           status.UnionWith(
-            StatusLaw.Read(
-              built.World,
-              built.Player.Player,
-              printed,
-              judged
-            )
+            StatusLaw.Read(built.World, built.Player.Player, printed, judged)
           )
         : null
     );

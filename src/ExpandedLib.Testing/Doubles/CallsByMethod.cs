@@ -24,9 +24,7 @@ internal static class CallsByMethod {
       substitute
     );
     var state = (ISubstituteState)
-      BoundedCallCollection
-        .FieldOf<ISubstituteState>(router)
-        .GetValue(router)!;
+      BoundedCallCollection.FieldOf<ISubstituteState>(router).GetValue(router)!;
     IConfigureCall configure = state.ConfigureCall;
     object spec = BoundedCallCollection
       .FieldOf<IGetCallSpec>(configure)
