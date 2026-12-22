@@ -1505,3 +1505,19 @@ virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnInfoKey.get ->
 virtual ExpandedLib.Industry.Machining.BlockEntityMachineTool.TurnOver() -> bool
 virtual ExpandedLib.Industry.Pipes.BEBehaviorPipeFlowCell.Bore.get -> ExpandedLib.Industry.Pipes.FlowBore?
 virtual ExpandedLib.Industry.Pipes.BlockPipe.ThroughputFor(string? medium) -> float
+const ExpandedLib.Industry.Casting.FillingShape.MetalGroup = "Metal" -> string!
+ExpandedLib.Industry.Casting.FillingShape
+ExpandedLib.Industry.Casting.FillingShape.Feeds.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>!
+ExpandedLib.Industry.Casting.FillingShape.Feeds.init -> void
+ExpandedLib.Industry.Casting.FillingShape.File.get -> string!
+ExpandedLib.Industry.Casting.FillingShape.File.init -> void
+ExpandedLib.Industry.Casting.FillingShape.FillingShape(string! File, System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf![]!>! Pieces, System.Collections.Generic.IReadOnlyList<ExpandedLib.Industry.Casting.MoldFeed!>! Feeds, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Textures) -> void
+ExpandedLib.Industry.Casting.FillingShape.Pieces.get -> System.Collections.Generic.IReadOnlyList<Vintagestory.API.MathTools.Cuboidf![]!>!
+ExpandedLib.Industry.Casting.FillingShape.Pieces.init -> void
+ExpandedLib.Industry.Casting.FillingShape.Taps.get -> System.Collections.Generic.IEnumerable<ExpandedLib.Industry.Casting.MoldFeed!>!
+ExpandedLib.Industry.Casting.FillingShape.Textures.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+ExpandedLib.Industry.Casting.FillingShape.Textures.init -> void
+ExpandedLib.Industry.Casting.FillingShapes
+static ExpandedLib.Industry.Casting.FillingShape.TryRead(string! text, string! file, out ExpandedLib.Industry.Casting.FillingShape? filling, out string? error) -> bool
+static ExpandedLib.Industry.Casting.FillingShapes.For(string! shape, out string? error) -> ExpandedLib.Industry.Casting.FillingShape?
+static ExpandedLib.Industry.Casting.FillingShapes.RightOf(string! shape) -> string!

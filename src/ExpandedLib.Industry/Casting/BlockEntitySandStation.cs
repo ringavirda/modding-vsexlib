@@ -1307,6 +1307,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
     )
       return null;
 
+    if ((shape.Elements ?? []).Any(e => e.Name == FillingShape.MetalGroup))
+      shape = ExShapeElements.Without(shape, [FillingShape.MetalGroup]);
     Shape drawn =
       prune?.Invoke(shape)
       ?? SandStationLogic.PrunedToPressed(shape, Pressed, CoredLimit);
