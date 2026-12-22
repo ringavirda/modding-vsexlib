@@ -85,6 +85,10 @@ internal sealed class SetupPack {
   public int Held(string code) =>
     _held.Where(k => Reaches(k.Key, code)).Sum(k => k.Value);
 
+  /// <summary>Whether the pack holds or has held a stack of <paramref name="code"/>.</summary>
+  /// <param name="code">A stack code.</param>
+  public bool Knows(string code) => _held.Keys.Any(k => Reaches(k, code));
+
   /// <summary>The concrete stack codes the pack holds stock of; a key holding a <c>*</c> is left
   /// out.</summary>
   public IEnumerable<string> HeldKeys =>

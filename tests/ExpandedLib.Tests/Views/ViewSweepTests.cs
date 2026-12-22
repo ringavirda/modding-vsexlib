@@ -1,6 +1,7 @@
 // The sweep covers the current game version; 1.20 ships no blocktypes/aquatic/coral-brain.json, which the source column test names.
 #if GAME_GE_1_22
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Helpers;
@@ -30,6 +31,12 @@ public class ViewSweepTests
 
   private static TestWorld World => GameWorlds.Get([Fixture]);
 
+  private static IReadOnlyList<SweepRow>? _game;
+
+  /// <summary>The sweep of the vanilla domain, made once: it judges every vanilla collectible.</summary>
+  private static IReadOnlyList<SweepRow> Game =>
+    _game ??= ViewSweep.Rows(World, "game");
+
   private static T With<T>(string variable, string? value, Func<T> run)
   {
     string? before = Environment.GetEnvironmentVariable(variable);
@@ -49,7 +56,7 @@ public class ViewSweepTests
   [Trait("Speed", "Slow")]
   public void Sweep_covers_every_vanilla_collectible()
   {
-    var rows = ViewSweep.Rows(World, "game");
+    IReadOnlyList<SweepRow> rows = Game;
 
     Assert.Equal(
       World
@@ -73,7 +80,7 @@ public class ViewSweepTests
       rows,
       r => r.Type == "item" && r.Kind is "cube" or "multicell" or "partial"
     );
-    ViewSweep.Write(World);
+    ViewSweep.Write(rows);
   }
 
   // Fails when a texture-only item's rules are not read: the texture plate on its edge then fails G4 alone, and the
@@ -143,7 +150,7 @@ public class ViewSweepTests
   [Trait("Speed", "Slow")]
   public void Each_source_file_has_one_first_variant_the_lowest_id()
   {
-    var rows = ViewSweep.Rows(World, "game");
+    IReadOnlyList<SweepRow> rows = Game;
 
     Assert.All(
       rows.Where(r => r.Source == ""),
@@ -211,12 +218,19 @@ public class ViewSweepTests
       "kinds.tsv"
     );
 
-    Assert.Null(With(Variable, null, () => ViewSweep.Write(World, Variable)));
-    Assert.Null(With(Variable, "", () => ViewSweep.Write(World, Variable)));
+    Assert.Null(
+      With(
+        Variable,
+        null,
+        () => ViewSweep.Write(World, "viewsfixture", Variable, null)
+      )
+    );
+    Assert.Null(With(Variable, null, () => ViewSweep.Write(Game, Variable)));
+    Assert.Null(With(Variable, "", () => ViewSweep.Write(Game, Variable)));
     Assert.False(File.Exists(path));
     Assert.Equal(
       path,
-      With(Variable, path, () => ViewSweep.Write(World, Variable))
+      With(Variable, path, () => ViewSweep.Write(Game, Variable))
     );
 
     string[] lines = File.ReadAllLines(path);

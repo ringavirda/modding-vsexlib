@@ -127,6 +127,7 @@ public class ExWorldStateTests {
     ["ExpandedLib.Config.ExConfigDocument._byApi"] = WeakByWorld,
     ["ExpandedLib.Checks.AssetCheckSource.HeldAtLoad"] = WeakByWorld,
     ["ExpandedLib.Blocks.ConstructionHints.Worlds"] = WeakByWorld,
+    ["ExpandedLib.Blocks.ConstructionHints.ToolWorlds"] = WeakByWorld,
     ["ExpandedLib.Helpers.HandbookSections.TextPageTitles"] = WeakByWorld,
     ["ExpandedLib.Helpers.HandbookSections.MpLinks"] =
       "hook delegate set once by a module initializer, a pure function of the loaded types",
