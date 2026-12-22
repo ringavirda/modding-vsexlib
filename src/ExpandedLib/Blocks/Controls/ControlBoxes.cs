@@ -589,6 +589,10 @@ public static class ControlBoxes {
     public readonly Dictionary<(int, int, int), CellBoxes> North = north;
     public readonly bool KeepEmpty = keepEmpty;
     public readonly bool Reaching = north.Values.Any(r => r.Reaches != null);
+    public readonly HashSet<(int, int, int)> Overhanging =
+    [
+      .. north.Where(r => r.Value.Overhang).Select(r => r.Key),
+    ];
     public readonly ConcurrentDictionary<
       (int, int, int, int),
       PlacedCell
@@ -1016,19 +1020,29 @@ public static class ControlBoxes {
   }
 
   /// <summary>The cells of <paramref name="principal"/> placed at <paramref name="pos"/> that its
-  /// <c>fillerOffsets</c> rows with boxes give, turned to the placed orientation.</summary>
+  /// <c>fillerOffsets</c> rows with boxes give, turned to the placed orientation, each with whether its row's
+  /// boxes reach past the cell in any state or stage (<see cref="CellBoxes.Overhang"/>).</summary>
   /// <returns>New positions in <paramref name="pos"/>'s dimension; empty for a block that is no filler host.</returns>
-  internal static List<BlockPos> RowCellsOf(Block principal, BlockPos pos) {
-    var cells = new List<BlockPos>();
+  internal static List<(BlockPos Cell, bool Overhangs)> RowCellsOf(
+    Block principal,
+    BlockPos pos
+  ) {
+    var cells = new List<(BlockPos, bool)>();
     if (principal is not IFillerHost host)
       return cells;
     int angle = ((host.StructureAngle % 360) + 360) % 360;
-    foreach ((int X, int Y, int Z) north in TableOf(principal, host).North.Keys) {
+    RowTable table = TableOf(principal, host);
+    foreach ((int X, int Y, int Z) north in table.North.Keys) {
       Vec3i turned = ExOrientation.RotateOffset(
         new Vec3i(north.X, north.Y, north.Z),
         angle
       );
-      cells.Add(pos.AddCopy(turned.X, turned.Y, turned.Z));
+      cells.Add(
+        (
+          pos.AddCopy(turned.X, turned.Y, turned.Z),
+          table.Overhanging.Contains(north)
+        )
+      );
     }
     return cells;
   }

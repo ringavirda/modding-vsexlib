@@ -122,7 +122,7 @@ internal static class CraftWalkEdges
             new WalkNeed(CoreOf(edge.Output), [CoreOf(edge.Output)]),
             .. edge
               .Inputs.Where(i => i.Ingredient is ExConstructionIngredient)
-              .Select(i => Pattern(all, i.Code)),
+              .Select(i => Pattern(all, i.Code, cache)),
           ]),
           edge.Output,
           false
@@ -143,7 +143,7 @@ internal static class CraftWalkEdges
               .Select(i =>
                 i.Ingredient is { } ingredient
                   ? Need(ingredient, all, cache)
-                  : Pattern(all, i.Code)
+                  : Pattern(all, i.Code, cache)
               )
           ),
           output,
@@ -161,7 +161,7 @@ internal static class CraftWalkEdges
               .Select(i =>
                 i.Ingredient is { } ingredient
                   ? Need(ingredient, all, cache)
-                  : Pattern(all, i.Code)
+                  : Pattern(all, i.Code, cache)
               )
           ),
           output,
@@ -178,7 +178,7 @@ internal static class CraftWalkEdges
             edge.Inputs.Select(i =>
               i.Ingredient is { } ingredient
                 ? Need(ingredient, all, cache)
-                : Pattern(all, i.Code)
+                : Pattern(all, i.Code, cache)
             )
           ),
           output,
@@ -191,7 +191,7 @@ internal static class CraftWalkEdges
             ? edge.Station
             : $"{edge.Source} on {edge.Inputs[0].Code}",
           CraftWalkClass.Followed,
-          Distinct(edge.Inputs.Select(i => Pattern(all, i.Code))),
+          Distinct(edge.Inputs.Select(i => Pattern(all, i.Code, cache))),
           edge.Output,
           false
         );
@@ -212,20 +212,22 @@ internal static class CraftWalkEdges
   // The loaded codes a pattern matches; a `{state}` placeholder matches any state.
   private static WalkNeed Pattern(
     IReadOnlyList<CollectibleObject> all,
-    string pattern
-  ) =>
-    new(
+    string pattern,
+    Dictionary<string, WalkNeed> cache
+  )
+  {
+    string key = "pattern|" + pattern;
+    if (cache.TryGetValue(key, out WalkNeed? known))
+      return known;
+    var wanted = new AssetLocation(Placeholder.Replace(pattern, "*"));
+    return cache[key] = new WalkNeed(
       pattern,
       [
-        .. all.Where(c =>
-            WildcardUtil.Match(
-              new AssetLocation(Placeholder.Replace(pattern, "*")),
-              c.Code
-            )
-          )
+        .. all.Where(c => WildcardUtil.Match(wanted, c.Code))
           .Select(c => c.Code.ToString()),
       ]
     );
+  }
 
   internal static WalkNeed Need(
     CraftingRecipeIngredient ingredient,

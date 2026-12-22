@@ -176,9 +176,13 @@ public class CellSplitTests
       controlId == "piece" ? Boxes : [];
   }
 
+  private const string Whole =
+    """ "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1 }]""";
+
   private static (Bench Block, Holder Entity, BlockPos Pos) Standing(
     TestWorld world,
-    BlockPos pos
+    BlockPos pos,
+    string? boxes = null
   )
   {
     Bench block = TestBlocks.Configure(new Bench(), "test:bench", 71);
@@ -186,7 +190,7 @@ public class CellSplitTests
       new JObject
       {
         ["fillerOffsets"] = JArray.Parse(
-          """[{ "x": 1, "y": 0, "z": 0, "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1 }] }]"""
+          $$"""[{ "x": 1, "y": 0, "z": 0, {{boxes ?? Whole}} }]"""
         ),
         ["principalCell"] = JObject.Parse(
           """{ "collisionBoxes": [{ "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1 }] }"""
@@ -266,6 +270,85 @@ public class CellSplitTests
 
     Assert.Equal([pos], FreeCellReach.OwnersOf(pos.AddCopy(2, 0, 0)));
     Assert.Empty(FreeCellReach.OwnersOf(pos.AddCopy(1, 0, 0)));
+    FreeCellReach.Forget(pos);
+  }
+
+  private const string Tall =
+    """{ "x1": 0.25, "y1": 0, "z1": 0.25, "x2": 0.75, "y2": 1.5, "z2": 0.75 }""";
+
+  // Fails when Refresh passes over a filler cell whose own boxes reach past it (mutant: CellBoxes.Overhang without
+  // the kind of box the row names).
+  [Theory]
+  [InlineData($$""" "collisionBoxes": [{{Tall}}]""")]
+  [InlineData($$"""{{Whole}}, "selectionBoxes": [{{Tall}}]""")]
+  [InlineData(
+    $$"""{{Whole}}, "controls": [{ "id": "piece", "box": {{Tall}} }]"""
+  )]
+  [InlineData(
+    $$"""{{Whole}}, "doors": [{ "control": "piece", "shut": [{{Tall}}], "open": [] }]"""
+  )]
+  public void Refresh_indexes_a_filler_box_that_reaches_past_its_cell(
+    string boxes
+  )
+  {
+    using var world = new TestWorld();
+    (Bench _, _, BlockPos pos) = Standing(world, new(30700, 5, 0), boxes);
+    BlockPos second = pos.AddCopy(1, 0, 0);
+
+    FreeCellReach.Refresh(world.Accessor, pos);
+
+    Assert.Equal([second], FreeCellReach.OwnersOf(second.UpCopy()));
+    FreeCellReach.Forget(pos);
+  }
+
+  // Fails when an open leaf that reaches past its filler's cell is not counted (mutant: CellBoxes.Overhang without
+  // DoorLeaf.Open).
+  [Fact]
+  public void A_door_whose_open_leaf_reaches_past_its_cell_overhangs()
+  {
+    Cuboidf[] inside = [new(0f, 0f, 0f, 1f, 1f, 0.1f)];
+    Cuboidf[] past = [new(0f, 0f, 0f, 0.1f, 1f, 1.5f)];
+
+    Assert.True(
+      new CellBoxes(
+        Doors: [new DoorLeaf("door", inside, past, [], true)]
+      ).Overhang
+    );
+    Assert.False(
+      new CellBoxes(
+        Doors: [new DoorLeaf("door", inside, inside, [], true)]
+      ).Overhang
+    );
+  }
+
+  // Fails when Refresh passes over a block that stands in a row's cell in place of its filler (mutant: the block is
+  // not asked for).
+  [Fact]
+  public void Refresh_reads_the_boxes_of_a_block_standing_in_a_filler_cell()
+  {
+    using var world = new TestWorld();
+    (Bench _, _, BlockPos pos) = Standing(world, new(30800, 5, 0));
+    BlockPos second = pos.AddCopy(1, 0, 0);
+    world.Place(second, TestBlocks.Configure(new Capped(), "test:capped", 70));
+
+    FreeCellReach.Refresh(world.Accessor, pos);
+
+    Assert.Equal([second], FreeCellReach.OwnersOf(second.UpCopy()));
+    FreeCellReach.Forget(pos);
+  }
+
+  // Fails when Refresh reads the boxes of a filler whose row keeps to its cell (mutant: every row cell is read).
+  [Fact]
+  public void Refresh_does_not_read_a_filler_that_keeps_to_its_cell()
+  {
+    using var world = new TestWorld();
+    (Bench _, _, BlockPos pos) = Standing(world, new(30900, 5, 0));
+    BlockPos second = pos.AddCopy(1, 0, 0);
+    world.Accessor.ClearReceivedCalls();
+
+    FreeCellReach.Refresh(world.Accessor, pos);
+
+    world.Accessor.DidNotReceive().GetBlockEntity(second);
     FreeCellReach.Forget(pos);
   }
 
