@@ -224,7 +224,7 @@ public class TestWorldCallRecordTests {
     return shelf;
   }
 
-  // Each of the four holds on NSubstitute's own lists too.
+  // Each of the five holds on NSubstitute's own lists too.
   // Fails when a matcher's value is kept under the arguments of the configuring call.
   [Theory]
   [InlineData(false)]
@@ -266,7 +266,7 @@ public class TestWorldCallRecordTests {
     Assert.Equal(3, shelf.Row("ab").Count);
   }
 
-  // Fails when an older matcher's value is answered before a newer one kept by arguments.
+  // Fails when an older matcher's value is answered before a newer matcher's.
   [Theory]
   [InlineData(false)]
   [InlineData(true)]
@@ -278,6 +278,24 @@ public class TestWorldCallRecordTests {
 
     Assert.Equal(4, shelf.Row("ab").Count);
     Assert.Equal(3, shelf.Row("ac").Count);
+  }
+
+  // Fails when an older matcher's value is answered before a newer one kept by arguments.
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void A_newer_value_made_for_a_call_answers_an_older_matcher(
+    bool byMethod
+  ) {
+    IShelf shelf = Shelf(byMethod);
+    bool open = true;
+    shelf.Row(Arg.Is<string>(_ => open)).Count.Returns(3);
+    open = false;
+    IShelf made = shelf.Row("ab");
+
+    open = true;
+
+    Assert.Same(made, shelf.Row("ab"));
   }
 
   // Fails when a value no missed call awaits is dropped.
