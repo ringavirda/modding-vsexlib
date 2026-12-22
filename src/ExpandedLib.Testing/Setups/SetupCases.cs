@@ -243,6 +243,7 @@ public static class SetupCases
     var printed = new SortedDictionary<string, SortedSet<string>>(
       StringComparer.Ordinal
     );
+    var judged = new StatusLaw.Judged();
     using SetupScene scene = SetupScene.Build(
       row.Variant == null ? file : file.ForVariant(row.Variant),
       [.. file.Mods.Select(options.ModFolder)],
@@ -252,7 +253,7 @@ public static class SetupCases
       options.Status
         ? built =>
           status.UnionWith(
-            StatusLaw.Read(built.World, built.Player.Player, printed)
+            StatusLaw.Read(built.World, built.Player.Player, printed, judged)
           )
         : null
     );

@@ -860,7 +860,14 @@ public sealed partial class SetupScene : IDisposable
 
   private int _refusalMark;
 
-  private void RunSteps() => RunSteps(Model.Steps);
+  // Calls the substitutes every tick reads through record while a setup runs; no step reads that record.
+  private const int CallsKept = 1_000;
+
+  private void RunSteps()
+  {
+    World.KeepCalls(CallsKept);
+    RunSteps(Model.Steps);
+  }
 
   private void JoinLines()
   {
