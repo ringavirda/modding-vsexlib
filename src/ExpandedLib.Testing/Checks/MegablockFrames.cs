@@ -233,6 +233,9 @@ public static class MegablockFrames {
     );
   }
 
+  /// <summary>The gap in voxels below which a point lies in a box.</summary>
+  private const float Touching = 0.05f;
+
   private sealed record Outcome(
     List<string> Past,
     HashSet<int> Used,
@@ -270,13 +273,14 @@ public static class MegablockFrames {
     List<(float[] Lo, float[] Hi)> boxes = DeclaredBoxes(principal, angle);
     float limit = overhang * 16f;
 
+    int last = 0;
     var worst = new Dictionary<(Vec3i Cell, string Path), float>();
     foreach (ShapeExtents.DrawnElement element in elements.Where(e => e.Leaf)) {
       float[] mid = Spun(element.Middle, spin);
       foreach (float[] point in element.Points) {
         float[] p = Spun(point, spin);
-        float gap = Gap(p, boxes);
-        if (gap < 0.05f)
+        float gap = Gap(p, boxes, ref last);
+        if (gap < Touching)
           continue;
         var cell = new Vec3i(
           CellOf(p[0], mid[0]),
@@ -348,15 +352,33 @@ public static class MegablockFrames {
     return [(float)x, voxel[1] - 8, (float)z];
   }
 
-  private static float Gap(float[] p, List<(float[] Lo, float[] Hi)> boxes) {
-    float best = float.PositiveInfinity;
-    foreach ((float[] lo, float[] hi) in boxes) {
-      float g = 0;
-      for (int axis = 0; axis < 3; axis++)
-        g = Math.Max(g, Math.Max(lo[axis] - p[axis], p[axis] - hi[axis]));
+  /// <summary>How far <paramref name="p"/> lies outside the nearest of <paramref name="boxes"/>, in voxels
+  /// along the worst axis; the first gap below <see cref="Touching"/> found when it lies in one.</summary>
+  /// <param name="last">The index of the box searched first; set to the box a touching point lies in.</param>
+  private static float Gap(
+    float[] p,
+    List<(float[] Lo, float[] Hi)> boxes,
+    ref int last
+  ) {
+    float best = GapOf(p, boxes[last]);
+    if (best < Touching)
+      return best;
+    for (int i = 0; i < boxes.Count; i++) {
+      float g = GapOf(p, boxes[i]);
+      if (g < Touching) {
+        last = i;
+        return g;
+      }
       best = Math.Min(best, g);
     }
     return best;
+  }
+
+  private static float GapOf(float[] p, (float[] Lo, float[] Hi) box) {
+    float g = 0;
+    for (int axis = 0; axis < 3; axis++)
+      g = Math.Max(g, Math.Max(box.Lo[axis] - p[axis], p[axis] - box.Hi[axis]));
+    return g;
   }
 
   /// <summary>The declared boxes in voxels from the principal cell's centre: the principal's whole cell, then
