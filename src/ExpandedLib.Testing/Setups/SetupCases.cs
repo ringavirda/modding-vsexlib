@@ -143,6 +143,10 @@ public sealed class SetupRunOptions
   /// in a tick order is not written or compared. Default null, no goldens.</summary>
   public string? InfoKeys { get; init; }
 
+  /// <summary>The control ids a block's code draws with no row in a control table, which
+  /// <see cref="SetupStarts"/> takes as existing. Default none.</summary>
+  public IReadOnlySet<string>? DrawnControls { get; init; }
+
   /// <summary>Receives each <c>stand-in</c> line the case's placers print, or null to drop them.</summary>
   public Action<string>? Output { get; init; }
 }

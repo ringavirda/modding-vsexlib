@@ -224,6 +224,31 @@ public class ItemViewsLongHoldTests {
     Assert.True(HeldDirection(tp, new Vec3d(0, 1, 0)).Y > 0.5);
   }
 
+  // Fails when a long block whose up axis is its middle extent stays on its side: up lies level in the hand, drawn on
+  // x or on z.
+  [Theory]
+  [InlineData(64, 16, 8)]
+  [InlineData(8, 16, 64)]
+  [InlineData(64, 16, 16)]
+  public void A_long_block_that_would_lie_level_is_rolled_upright(
+    double x,
+    double y,
+    double z
+  ) {
+    CollectibleViews.ViewBox box = Boxed(Cuboid(0, 0, 0, x, y, z));
+    Lay lay = ItemViews.LongLay(ItemViewKind.Multicell, box, null);
+    ModelTransform tp = ItemViews.LongHand(lay, box, out _, out _);
+    Assert.True(HeldDirection(tp, new Vec3d(0, 1, 0)).Y > 0.5);
+  }
+
+  // Fails when a block that is not long is rolled: its held pose is solved on the same lay.
+  [Fact]
+  public void A_block_that_is_not_long_keeps_its_lay() {
+    CollectibleViews.ViewBox box = Boxed(Cuboid(0, 0, 0, 32, 24, 16));
+    Lay lay = ItemViews.LongLay(ItemViewKind.Multicell, box, null);
+    Assert.Equal(1, Math.Abs(lay.Axes[1].Y));
+  }
+
   // Fails when a band edge falls in the wrong band: a length up to 24 voxels is the 1-cell carry, over 24 up to 40 the
   // 2-cell, over 40 the 3-cell (the upper edge read without its tolerance).
   [Theory]

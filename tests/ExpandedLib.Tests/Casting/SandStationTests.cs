@@ -1000,13 +1000,11 @@ public class SandStationTests : IDisposable {
       .Service.Received()
       .Get(
         "exlib:sandstation-core",
-        Arg.Is<object[]>(a => (string)a[0] == new ItemStack(core).GetName())
-      );
-    TestLang
-      .Service.Received()
-      .Get(
-        "exlib:sandstation-uncored",
-        Arg.Is<object[]>(a => (string)a[0] == "2, 3")
+        Arg.Is<object[]>(a =>
+          (string)a[0] == new ItemStack(core).GetName()
+          && (int)a[1] == 1
+          && (int)a[2] == 3
+        )
       );
   }
 }
