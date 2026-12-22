@@ -224,8 +224,7 @@ public abstract class BlockEntityMultiblockStructure
     EnsureStructureLoaded();
     if (_structure?.TransformedOffsets is not { } offsets)
       return false;
-    HashSet<(int X, int Y, int Z)> owned = _ownedOffsets ??=
-    [
+    HashSet<(int X, int Y, int Z)> owned = _ownedOffsets ??= [
       .. offsets.Select(o => (o.X, o.Y, o.Z)),
     ];
     return owned.Contains(

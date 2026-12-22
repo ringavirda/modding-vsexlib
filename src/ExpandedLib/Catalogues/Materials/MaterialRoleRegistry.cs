@@ -75,10 +75,7 @@ public static class MaterialRoleRegistry {
   /// <summary>True when <paramref name="loc"/> has role <paramref name="role"/>, by exact code or path
   /// prefix.</summary>
   public static bool IsRole(string role, AssetLocation loc) {
-    if (
-      loc == null
-      || !_byRole.TryGetValue(role, out List<Grant>? list)
-    )
+    if (loc == null || !_byRole.TryGetValue(role, out List<Grant>? list))
       return false;
     foreach (Grant grant in list)
       if (Matches(grant, loc))
@@ -97,10 +94,7 @@ public static class MaterialRoleRegistry {
     AssetLocation loc,
     float fallback = 1f
   ) {
-    if (
-      loc != null
-      && _byRole.TryGetValue(role, out List<Grant>? list)
-    ) {
+    if (loc != null && _byRole.TryGetValue(role, out List<Grant>? list)) {
       foreach (Grant grant in list)
         if (Matches(grant, loc) && grant.Def.Value.HasValue)
           return grant.Def.Value.Value;
