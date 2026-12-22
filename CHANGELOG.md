@@ -85,6 +85,7 @@ see the git history.
 
 ### Fixed
 
+- **Jobs of withheld releases**: a job is left out as a grid recipe is when a code contributor adds it, when a step's tool or offhand is withheld, and on a server's client; a wildcard input keeps the `allowedVariants` the release ships. Contributed process and machining jobs follow the same rule.
 - **A recipe with a `diagram` is no longer reported for a 5x5 grid** (ExpandedLib): the recipe check held another mod's workbench recipes to the hand's 3x3 and logged `grid 5x5 is larger than 3x3`; they craft as before.
 - **A list in a config file replaces the coded one** (ExpandedLib): it was appended to the list the config class initialises, at every load.
 - **A mold pattern whose `cavity` entries differ from `pieces` is reported at load** (ExpandedLib.Industry): the entry, or its `right`, is refused with the station and both numbers. A flat list of boxes under one piece drew only the first box; several boxes of one piece go in one inner list.

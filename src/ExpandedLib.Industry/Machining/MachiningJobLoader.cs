@@ -81,7 +81,7 @@ internal sealed class MachiningJobLoader
     return ok;
   }
 
-  private static bool NamesWithheld(MachiningJob job) =>
+  internal static bool NamesWithheld(MachiningJob job) =>
     ExDefinitions.NamesOnlyWithheld(job.Input)
     || ExDefinitions.NamesOnlyWithheld(job.Output)
     || (job.Fixture != null && ExDefinitions.NamesOnlyWithheld(job.Fixture))
