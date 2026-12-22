@@ -7,12 +7,75 @@ using System.Reflection.Emit;
 using ExpandedLib.Blocks;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using Vintagestory.GameContent.Mechanics;
 
 namespace ExpandedLib.Testing;
 
 /// <summary>Golden-file oracle for a block entity's save shape: <see cref="Of"/> reads back the keys
 /// a fresh instance writes, and <see cref="AssertGolden"/> checks that list against a committed golden.</summary>
 public static class TreeKeys {
+  /// <summary>The keys a block entity of <paramref name="type"/> with no saved state writes, the
+  /// behaviours its blocks declare included: the union over a probe block with no behaviour and, for
+  /// each distinct behaviour declaration among the blocks of <paramref name="declared"/> that name
+  /// the class, an entity on such a block with those behaviours created and initialised.</summary>
+  /// <param name="type">A block entity class with a public parameterless constructor.</param>
+  /// <param name="declared">A world loaded with the mods' blocks and classes
+  /// (<see cref="TestWorld.LoadAsGame"/>); a type none of its blocks names writes only its own
+  /// keys. A <c>MechanicalPowerMod</c> is registered and started in it when it holds none.</param>
+  /// <returns>As <see cref="Of"/> returns them.</returns>
+  [CheckHelper(
+    "lists the keys a block entity and its declared behaviours write"
+  )]
+  public static IReadOnlyList<string> OfDeclared(Type type, TestWorld declared) {
+    BlockEntity bare = Create(
+      type,
+      TestBlocks.Configure(new Block(), "exlib:probe", 1)
+    );
+    new TestWorld().Attach(bare);
+    var keys = new SortedSet<string>(Of(bare), StringComparer.Ordinal);
+    if (declared.Mods.GetModSystem<MechanicalPowerMod>() == null) {
+      var power = new MechanicalPowerMod();
+      declared.Mods.Register(power);
+      power.Start(declared.Api);
+    }
+    foreach (Block block in Declarations(type, declared)) {
+      BlockEntity be = Create(type, block);
+      declared.Attach(be);
+      be.CreateBehaviors(block, declared.World);
+      foreach (BlockEntityBehavior behaviour in be.Behaviors)
+        behaviour.Initialize(declared.Api, behaviour.properties);
+      keys.UnionWith(Of(be));
+    }
+    return [.. keys];
+  }
+
+  private static BlockEntity Create(Type type, Block block) {
+    var be = (BlockEntity)Activator.CreateInstance(type)!;
+    be.Pos = new BlockPos(0, 1, 0);
+    be.Block = block;
+    return be;
+  }
+
+  // The first block by code of each distinct behaviour declaration on a block naming the type.
+  private static IEnumerable<Block> Declarations(
+    Type type,
+    TestWorld declared
+  ) =>
+    declared
+      .World.Blocks.Where(b =>
+        b is { Code: not null, EntityClass: not null }
+        && b.BlockEntityBehaviors is { Length: > 0 }
+        && declared.Api.ClassRegistry.GetBlockEntity(b.EntityClass) == type
+      )
+      .OrderBy(b => b.Code.ToString(), StringComparer.Ordinal)
+      .DistinctBy(b =>
+        string.Join(
+          "\n",
+          b.BlockEntityBehaviors.Select(d => $"{d.Name} {d.properties}")
+        )
+      );
+
   /// <summary>The keys <paramref name="be"/> writes into <c>ToTreeAttributes</c>, sorted, each
   /// qualified with its attribute type ("temp:float"); a nested tree's keys are listed as
   /// "parent/child".</summary>
@@ -56,13 +119,39 @@ public static class TreeKeys {
   public static void AssertGolden(BlockEntity be, string domain) =>
     AssertGolden(be, domain, DefinitionGoldens.WriteRequested);
 
+  /// <summary>Asserts that <see cref="OfDeclared"/> of <paramref name="type"/> matches the same
+  /// golden <see cref="AssertGolden(BlockEntity, string)"/> reads.</summary>
+  /// <param name="type">As <see cref="OfDeclared"/> takes it.</param>
+  /// <param name="declared">As <see cref="OfDeclared"/> takes it.</param>
+  /// <param name="domain">The mod whose golden folder is read.</param>
+  public static void AssertGolden(
+    Type type,
+    TestWorld declared,
+    string domain
+  ) =>
+    Compare(
+      type.Name,
+      OfDeclared(type, declared),
+      domain,
+      DefinitionGoldens.WriteRequested
+    );
+
   // write: rewrite the golden from the current keys and return without comparing.
-  internal static void AssertGolden(BlockEntity be, string domain, bool write) {
-    string className = be.GetType().Name;
+  internal static void AssertGolden(
+    BlockEntity be,
+    string domain,
+    bool write
+  ) => Compare(be.GetType().Name, Of(be), domain, write);
+
+  private static void Compare(
+    string className,
+    IReadOnlyList<string> actual,
+    string domain,
+    bool write
+  ) {
     string file = DefinitionGoldens.SolutionRelative(
       $"mods/{domain}/tests/goldens/{domain}/treekeys/{className}.txt"
     );
-    IReadOnlyList<string> actual = Of(be);
 
     if (write) {
       Directory.CreateDirectory(Path.GetDirectoryName(file)!);

@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using ExpandedLib.Rendering;
+using System.Security.Cryptography;
 using ExpandedLib.Definitions;
+using ExpandedLib.Rendering;
 using ExpandedLib.Structures;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -74,8 +76,8 @@ public sealed partial class TestWorld {
   /// from, and each started mod system's <c>AssetsFinalize</c> in the game's execute order.</summary>
   /// <remarks>Loads as <see cref="LoadAssets(IReadOnlyList{string}, string)"/> does, which also empties every
   /// per-world registry (<see cref="Registries.ExWorldState"/>) for the whole test process; a test
-  /// assembly that seeds one re-seeds it after the call. The load mirrors about 200 MB of art. A
-  /// system's <c>AssetsFinalize</c> that throws ends the load with its exception.</remarks>
+  /// assembly that seeds one re-seeds it after the call. Shapes and textures are read from
+  /// their files when they are first asked for. A system's <c>AssetsFinalize</c> that throws ends the load with its exception.</remarks>
   /// <param name="modPaths">Mod folders in load order, as <see cref="LoadAssets(string, string)"/>
   /// takes one; an empty list loads survival alone.</param>
   /// <param name="gamePath">As <see cref="LoadAssets(string, string)"/> takes it.</param>
@@ -257,13 +259,29 @@ public sealed partial class TestWorld {
           system.AssetsFinalize(loaderApi);
       }
     } finally {
-      for (int i = started.Count - 1; i >= 0; i--)
-        started[i].Dispose();
       LoadedSystems = started;
       skips.AddRange(Log.Errors.Select(e => ("(load errors)", e)));
       VanillaSkips = skips;
+      DisposeStarted(started);
     }
     return this;
+  }
+
+  /// <summary>Disposes <paramref name="started"/> from the last system to the first. One that throws does
+  /// not keep the others from releasing what their <c>Start</c> took of the process, a Harmony hold among
+  /// it.</summary>
+  /// <exception cref="AggregateException">One or more systems threw; thrown after every system has been
+  /// disposed.</exception>
+  internal static void DisposeStarted(IReadOnlyList<ModSystem> started) {
+    List<Exception> thrown = [];
+    for (int i = started.Count - 1; i >= 0; i--)
+      try {
+        started[i].Dispose();
+      } catch (Exception e) {
+        thrown.Add(e);
+      }
+    if (thrown.Count > 0)
+      throw new AggregateException(thrown);
   }
 
   /// <summary>The systems in the order the game calls their <c>AssetsFinalize</c>: ascending
@@ -648,35 +666,64 @@ public sealed partial class TestWorld {
     IReadOnlyCollection<string> codes,
     List<(string File, string Reason)> skips
   ) {
-    List<AssetLocation> added = [];
-    List<IAsset> assets = MirrorTypeFiles(add, survival, codes, skips, added);
-    HashSet<string> decor = [];
-    foreach (IAsset asset in assets)
-      foreach (
-        JToken token in JToken
-          .Parse(asset.ToText())
-          .SelectTokens("$..[?(@.name == 'ArtPigment')]..decorBlockCodes[*]")
-      )
-        if (token is JValue { Value: string decorCode })
-          decor.Add(decorCode);
+    HashSet<AssetLocation> added = [];
+    HashSet<string> decor =
+    [
+      .. MirrorTypeFiles(add, survival, codes, skips, added)
+        .SelectMany(f => f.Decor),
+    ];
     MirrorTypeFiles(add, survival, decor, [], added);
-    return added;
+    return [.. added];
   }
 
-  private static List<IAsset> MirrorTypeFiles(
+  // What a type file declares: its code, or why it is a skip, and the codes its ArtPigment behaviours name.
+  private sealed record TypeFile(string? Code, string? Skip, string[] Decor);
+
+  // By the hash of the file's bytes, so a file that changes between two loads is read again.
+  private static readonly ConcurrentDictionary<string, TypeFile> TypeFiles =
+    new();
+
+  private static TypeFile TypeFileOf(IAsset asset) =>
+    TypeFiles.GetOrAdd(
+      Convert.ToHexString(SHA256.HashData(asset.Data)),
+      _ => {
+        JObject file;
+        try {
+          file = JObject.Parse(asset.ToText());
+        } catch (JsonException e) {
+          return new TypeFile(null, e.Message, []);
+        }
+        if (file["code"] is not JValue { Value: string code })
+          return new TypeFile(null, "no code", []);
+        return new TypeFile(
+          code,
+          null,
+          [
+            .. file.SelectTokens(
+                "$..[?(@.name == 'ArtPigment')]..decorBlockCodes[*]"
+              )
+              .OfType<JValue>()
+              .Select(v => v.Value)
+              .OfType<string>(),
+          ]
+        );
+      }
+    );
+
+  private static List<TypeFile> MirrorTypeFiles(
     Action<AssetLocation, IAsset> add,
     IAssetOrigin survival,
     IReadOnlyCollection<string> codes,
     List<(string File, string Reason)> skips,
-    List<AssetLocation> added
+    HashSet<AssetLocation> added
   ) {
     string[] wanted =
     [
       .. codes.Select(c => c.StartsWith("game:") ? c[5..] : c),
     ];
-    List<IAsset> assets = [];
+    List<TypeFile> files = [];
     if (wanted.Length == 0)
-      return assets;
+      return files;
     foreach (
       AssetCategory category in (AssetCategory[])
         [AssetCategory.blocktypes, AssetCategory.itemtypes]
@@ -684,24 +731,18 @@ public sealed partial class TestWorld {
       foreach (IAsset asset in survival.GetAssets(category, shouldLoad: true)) {
         if (added.Contains(asset.Location))
           continue;
-        JObject file;
-        try {
-          file = JObject.Parse(asset.ToText());
-        } catch (JsonException e) {
-          skips.Add((asset.Location.ToString(), e.Message));
-          continue;
-        }
-        if (file["code"] is not JValue { Value: string code }) {
-          skips.Add((asset.Location.ToString(), "no code"));
+        TypeFile file = TypeFileOf(asset);
+        if (file.Code is not { } code) {
+          skips.Add((asset.Location.ToString(), file.Skip!));
           continue;
         }
         if (wanted.Any(w => MayDefine(code, w))) {
           add(asset.Location, asset);
           added.Add(asset.Location);
-          assets.Add(asset);
+          files.Add(file);
         }
       }
-    return assets;
+    return files;
   }
 
   private static bool MayDefine(string code, string wanted) {
@@ -740,13 +781,13 @@ public sealed partial class TestWorld {
   }
 
   /// <summary>Passes to <paramref name="add"/> every shape and texture asset of
-  /// <paramref name="origin"/>.</summary>
+  /// <paramref name="origin"/>, listed only: the manager reads each from its file when it is asked for.</summary>
   private static void MirrorArt(
     Action<AssetLocation, IAsset> add,
     IAssetOrigin origin
   ) {
     foreach (AssetCategory cat in ArtCategories)
-      foreach (IAsset a in origin.GetAssets(cat, shouldLoad: true))
+      foreach (IAsset a in origin.GetAssets(cat, shouldLoad: false))
         add(a.Location, a);
   }
 
