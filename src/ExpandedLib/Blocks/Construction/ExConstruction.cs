@@ -215,7 +215,7 @@ public class ExRightClickConstruction {
           ("offHandTool", stage.OffHandTool),
         }
       )
-        if (pattern != null && ToolCollectibles(pattern).Count == 0)
+        if (pattern != null && ToolCollectibles(pattern).Length == 0)
           api.Logger.Error(
             $"{codeForErrorLogging}: stage {i} {key} '{pattern}' matches no item."
           );
@@ -397,22 +397,8 @@ public class ExRightClickConstruction {
         : WildcardUtil.Match(pattern, held.Collectible.Code.ToString())
     );
 
-  private List<CollectibleObject> ToolCollectibles(string pattern) =>
-    ToolCollectibles(api.World, pattern);
-
-  private static List<CollectibleObject> ToolCollectibles(
-    IWorldAccessor world,
-    string pattern
-  ) {
-    var tools = new List<CollectibleObject>();
-    foreach (CollectibleObject collectible in world.Collectibles)
-      if (
-        collectible?.Code != null
-        && WildcardUtil.Match(pattern, collectible.Code.ToString())
-      )
-        tools.Add(collectible);
-    return tools;
-  }
+  private CollectibleObject[] ToolCollectibles(string pattern) =>
+    ConstructionHints.Tools(api.World, pattern);
 
   private void RefuseTool(EntityAgent byEntity, string pattern) =>
     Refuse(
@@ -458,8 +444,8 @@ public class ExRightClickConstruction {
       $"{(domain == "game" ? "exlib" : domain)}:construction-toolkind-{kind}";
     if (Lang.HasTranslation(key))
       return Lang.Get(key);
-    List<CollectibleObject> tools = ToolCollectibles(world, pattern);
-    return tools.Count == 0 ? pattern : new ItemStack(tools[0]).GetName();
+    CollectibleObject[] tools = ConstructionHints.Tools(world, pattern);
+    return tools.Length == 0 ? pattern : new ItemStack(tools[0]).GetName();
   }
 
   // An ingredient not yet resolved has no match type, so its code decides.
@@ -551,7 +537,9 @@ public class ExRightClickConstruction {
   ) =>
     stage.OffHandTool != null ? ToolKindName(world, stage.OffHandTool)
     : stage.Tool != null
-    && ToolCollectibles(world, stage.Tool).Any(c => c.Tool == EnumTool.Chisel)
+    && ConstructionHints
+      .Tools(world, stage.Tool)
+      .Any(c => c.Tool == EnumTool.Chisel)
       ? ToolKindName(world, HammerPattern)
     : null;
 
@@ -920,7 +908,7 @@ public class ExRightClickConstruction {
         : ToolCollectibles(stage.Tool).Any(c => c.Tool == EnumTool.Chisel)
           ? api
             .World.Collectibles.Where(c => c?.Tool == EnumTool.Hammer)
-            .ToList()
+            .ToArray()
         : []
       ).Select(t => new ItemStack(t)).ToArray();
       if (stage.OffHandTool != null || offHand.Length > 0)
