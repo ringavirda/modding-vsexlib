@@ -13,6 +13,7 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Util;
+using Vintagestory.GameContent;
 
 namespace ExpandedLib.Testing;
 
@@ -24,16 +25,18 @@ public sealed partial class SetupScene
   /// <param name="loaded">A scene over a world that holds every code the file names.</param>
   /// <param name="stages">The setup an <c>after</c> id names, or null for none.</param>
   /// <param name="drawn">The control ids block code draws, which no table lists.</param>
+  /// <param name="lang">The English lines of the load.</param>
   /// <returns>Every fault, in file order; empty when the case can start.</returns>
   internal static IReadOnlyList<string> StartFaults(
     SetupFile file,
     SetupScene loaded,
     System.Func<string, SetupFileModel?> stages,
-    IReadOnlySet<string> drawn
+    IReadOnlySet<string> drawn,
+    ITranslationService lang
   )
   {
     using var scene = new SetupScene(file, loaded.Scene);
-    return new PreflightWalk(scene, stages).Starts(drawn);
+    return new PreflightWalk(scene, stages).Starts(drawn, lang);
   }
 
   private sealed partial class PreflightWalk
@@ -59,6 +62,9 @@ public sealed partial class SetupScene
     // More than any setup draws of one code: a source whose count only the run can tell.
     private const int Plenty = 1_000_000;
 
+    // What a chisel breaks out of a set cell; the walk does not know the metal.
+    private const string Bits = "*:metalbit-*";
+
     private readonly Dictionary<
       (int X, int Y, int Z),
       (Block Block, bool Principal)
@@ -69,11 +75,26 @@ public sealed partial class SetupScene
     > _controls = [];
     private readonly HashSet<string> _moving = [];
     private IReadOnlySet<string> _drawn = new HashSet<string>();
+    private readonly HashSet<string> _made = [];
+    private readonly HashSet<(int X, int Y, int Z)> _chiselled = [];
+    private readonly Dictionary<
+      (int X, int Y, int Z),
+      (int X, int Y, int Z)
+    > _principals = [];
+
+    // The stack last laid on each block by its principal's cell, or the piece it was since seen to hold.
+    private readonly Dictionary<(int X, int Y, int Z), string> _worked = [];
+    private readonly Dictionary<(int X, int Y, int Z), int> _built = [];
+    private ITranslationService? _lang;
     private bool _starts;
 
-    public IReadOnlyList<string> Starts(IReadOnlySet<string> drawn)
+    public IReadOnlyList<string> Starts(
+      IReadOnlySet<string> drawn,
+      ITranslationService lang
+    )
     {
       _drawn = drawn;
+      _lang = lang;
       _starts = true;
       if (!Note(() => scene._config.Apply(Model.Config)))
         scene._config.Restore();
@@ -96,15 +117,81 @@ public sealed partial class SetupScene
     private void Fault(string where, string text) =>
       _problems.Add($"{where}: {text}");
 
-    // A stack a step finds in the pack, a hand or on the ground came out of play the walk does not see.
+    // Stacks that come out of play the walk does not run. A code the pack has held stays counted, so its
+    // short is still a fault.
     private void Seen(SetupStep step)
     {
-      if (step.Kind == "call" && step.Body["args"] is JArray { Count: 1 } args)
-        if ((string)step.Body["method"]! == "Smith")
-          scene._pack?.Give((string)args[0]!, Plenty);
+      if (step.Body is not JObject body)
+        return;
       if (step.Kind is "pickup" or "select" or "expect")
-        if ((string?)step.Body["code"] is { } code && !code.Contains('*'))
-          scene._pack?.Give(code, Plenty);
+        if ((string?)body["code"] is { } code && !code.Contains('*'))
+          Made(code, Plenty);
+      if (Resolved(step, "at") is not { } at)
+        return;
+      (int X, int Y, int Z) cell = (at.X, at.Y, at.Z);
+      (int X, int Y, int Z) owner = _principals.GetValueOrDefault(cell, cell);
+      if (
+        step.Kind is "interact" or "use"
+        && (string?)body["with"]?["stack"] is { } held
+      )
+      {
+        _worked[owner] = held;
+        if (IsChisel(held))
+          _chiselled.Add(cell);
+      }
+      if (step.Kind != "expect" || body["equals"] is not JValue { Value: { } equal })
+        return;
+      if (
+        equal is false
+        && (string?)body["member"] == "Solidified"
+        && _chiselled.Contains(cell)
+      )
+        Made(Bits, Plenty);
+      if (
+        equal is string piece
+        && _worked.TryGetValue(owner, out string? laid)
+        && laid != piece
+        && Code.IsMatch(piece)
+        && Exists(piece)
+      )
+      {
+        _worked[owner] = piece;
+        scene._pack?.Give(piece, 1);
+      }
+    }
+
+    private void Made(string code, int count)
+    {
+      if (scene._pack is not { } pack)
+        return;
+      if (pack.Knows(code) && !_made.Contains(code))
+        return;
+      _made.Add(code);
+      pack.Give(code, count);
+    }
+
+    private bool IsChisel(string? code) =>
+      code != null
+      && scene.World.World.GetItem(new AssetLocation(code))?.Tool
+        == EnumTool.Chisel;
+
+    private void Smithed(SetupStep step)
+    {
+      if (step.Body["args"] is not JArray { Count: 1 } args)
+        return;
+      string output = (string)args[0]!;
+      int[] counts =
+      [
+        .. scene
+          .World.Api.GetSmithingRecipes()
+          .Select(r => r.Output.ResolvedItemstack)
+          .Where(s => s?.Collectible.Code.ToString() == output)
+          .Select(s => s!.StackSize),
+      ];
+      if (counts.Length == 0)
+        Fault(step.Path, $"no smithing recipe makes {output}.");
+      else if (step.Gives.All(g => g.Code != output))
+        scene._pack?.Give(output, counts.Max());
     }
 
     private void PackCodes()
@@ -164,8 +251,9 @@ public sealed partial class SetupScene
             ?.Name ?? "";
         if (key is "lang" or "fails")
         {
-          if (!Lang.HasTranslation(text, false))
-            Fault(where, $"\"{text}\" is no lang key of the load.");
+          string line = key == "lang" ? text : "game:placefailure-" + text;
+          if (!_lang!.HasTranslation(line, false))
+            Fault(where, $"\"{line}\" is no lang key of the load.");
         }
         else if (!NoCode.Contains(key) && Code.IsMatch(text))
           Registered(text, where);
@@ -264,6 +352,8 @@ public sealed partial class SetupScene
 
     private void Own(Block block, BlockPos at)
     {
+      _built.Remove((at.X, at.Y, at.Z));
+      _worked.Remove((at.X, at.Y, at.Z));
       if (block is IFillerHost host)
         foreach (
           FillerCell cell in SetupStructureCheck.Footprint(
@@ -273,8 +363,16 @@ public sealed partial class SetupScene
             AngleOf(block)
           )
         )
+        {
           _owners[(cell.Pos.X, cell.Pos.Y, cell.Pos.Z)] = (block, false);
+          _principals[(cell.Pos.X, cell.Pos.Y, cell.Pos.Z)] = (
+            at.X,
+            at.Y,
+            at.Z
+          );
+        }
       _owners[(at.X, at.Y, at.Z)] = (block, true);
+      _principals[(at.X, at.Y, at.Z)] = (at.X, at.Y, at.Z);
       Controls(block, at);
     }
 
@@ -391,16 +489,93 @@ public sealed partial class SetupScene
         {
           throw scene.Fail(where, e.Message);
         }
+        (int X, int Y, int Z) cell = (at.X, at.Y, at.Z);
+        // A stack clicked onto it may have paid any of the stages left.
+        if (_worked.ContainsKey(cell))
+          return;
+        int from = _built.GetValueOrDefault(cell) + 1;
+        _built[cell] = Math.Max(target, from - 1);
+        for (int i = from; i <= target; i++)
+          StageTools(where, stages[i], i, at);
         scene.DrawStages(
           where,
           stages,
-          1,
+          from,
           Describe(at),
           at,
           target,
           materials
         );
       });
+
+    private void StageTools(
+      string where,
+      ExConstructionStage stage,
+      int index,
+      BlockPos at
+    ) =>
+      Note(() =>
+      {
+        IWorldAccessor world = scene.World.World;
+        try
+        {
+          ItemStack? tool =
+            stage.Tool == null
+              ? null
+              : SetupTools.Held(world, stage.Tool, scene._pack, out _);
+          SetupTools.OffHand(world, stage, tool, scene._pack, out _);
+        }
+        catch (InvalidOperationException e)
+        {
+          throw scene.Fail(
+            where,
+            $"stage {index} of {Describe(at)}: {e.Message}"
+          );
+        }
+      });
+
+    // The anchor's own stages, then those of every part the file stood in its layout. The blocks the
+    // step raises itself are left to the run.
+    private void Structure(
+      string where,
+      BlockEntityMultiblockStructure anchor,
+      BlockPos at,
+      JToken? body
+    )
+    {
+      if (anchor.GetBehavior<ExRightClickConstructable>() is { } own)
+      {
+        Stages(where, anchor, at, body);
+        if (
+          body?["to"] is { Type: JTokenType.Integer } to
+          && (int)to < StageCount(own) - 1
+        )
+          return;
+      }
+      anchor.Pos = at.Copy();
+      anchor.ApplyStructureRotation();
+      foreach (
+        BlockPos cell in SetupStructureCells
+          .Of(
+            anchor,
+            (JObject)anchor.Block.Attributes.Token,
+            anchor.LayoutAngle
+          )
+          .Select(c => c.Pos)
+          .Where(c => !c.Equals(at))
+          .Distinct()
+      )
+        if (
+          _blocks.TryGetValue((cell.X, cell.Y, cell.Z), out Block? block)
+          && scene.World.NewBlockEntityFor(block) is { } part
+          && part.GetBehavior<ExRightClickConstructable>() != null
+        )
+          Stages(where, part, cell, null);
+    }
+
+    private static int StageCount(ExRightClickConstructable part) =>
+      part.properties["stages"].AsObject<ExConstructionStage[]>(null)?.Length
+      ?? 0;
 
     private void Member(
       (Block Block, bool Principal)? owner,
@@ -432,12 +607,11 @@ public sealed partial class SetupScene
         OwnerAt(Resolved(step, "at")) is { Principal: true } own
           ? scene.World.NewBlockEntityFor(own.Block)
           : null;
-      if (be != null && behaviour == null)
+      if (be != null && SmithingStandIn.Takes(be, method))
+        Smithed(step);
+      else if (be != null && behaviour == null)
       {
-        if (
-          !SmithingStandIn.Takes(be, name)
-          && !StartMembers.Calls(be.GetType(), name, args)
-        )
+        if (!StartMembers.Calls(be.GetType(), name, args))
           Fault(
             step.Path,
             $"{be.GetType().Name} has no public method {name} taking {args} arguments."

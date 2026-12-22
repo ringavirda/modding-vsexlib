@@ -7,6 +7,7 @@ using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Machines;
 using ExpandedLib.Scenarios;
+using ExpandedLib.Structures;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -298,7 +299,11 @@ public sealed partial class SetupScene
       if (be == null)
         return;
       if (SetupStructureCheck.IsMultiblock(block, be))
+      {
         _unknown = true;
+        if (_starts)
+          Structure(where, (BlockEntityMultiblockStructure)be, at, body);
+      }
       else if (be.GetBehavior<ExRightClickConstructable>() == null)
         Note(() =>
           throw scene.Fail(

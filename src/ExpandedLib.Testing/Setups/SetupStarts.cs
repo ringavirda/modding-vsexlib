@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using ExpandedLib.Scenarios;
 using Newtonsoft.Json.Linq;
+using Vintagestory.API.Config;
 
 namespace ExpandedLib.Testing;
 
@@ -17,9 +18,15 @@ public sealed class SetupStarts : IDisposable
 {
   private readonly SetupScene _loaded;
   private readonly SetupRunOptions _options;
+  private readonly ITranslationService _lang;
 
-  private SetupStarts(SetupScene loaded, SetupRunOptions options)
+  private SetupStarts(
+    SetupScene loaded,
+    SetupRunOptions options,
+    ITranslationService lang
+  )
   {
+    _lang = lang;
     _loaded = loaded;
     _options = options;
   }
@@ -75,14 +82,16 @@ public sealed class SetupStarts : IDisposable
       ["seconds"] = 10,
       ["record"] = new JObject(),
     };
+    string[] folders = [.. mods.Select(options.ModFolder)];
     return new SetupStarts(
       SetupScene.Build(
         SetupFile.Parse(all.ToString(), "start-check"),
-        [.. mods.Select(options.ModFolder)],
+        folders,
         options.AfterLoad,
         options.BeforeLoad
       ),
-      options
+      options,
+      RealLang.English(folders)
     );
   }
 
@@ -128,7 +137,8 @@ public sealed class SetupStarts : IDisposable
       file,
       _loaded,
       id => SetupCases.StageOf(id, path, _options),
-      _options.DrawnControls ?? new HashSet<string>()
+      _options.DrawnControls ?? new HashSet<string>(),
+      _lang
     );
 
   private static IEnumerable<string> Files(string folder) =>

@@ -155,11 +155,6 @@ public class SetupStartsTests : IDisposable
 
   [Theory]
   [InlineData(
-    "\"code\": \"setupstart:press-n\"",
-    "\"code\": \"setupstart:press-s\"",
-    "steps[0]: \"setupstart:press-s\" is not registered by the load."
-  )]
-  [InlineData(
     "\"gathered\": {",
     "\"gathered\": {\"setupcraft:gone\": 1, ",
     "pack: \"setupcraft:gone\" is not registered by the load."
@@ -187,7 +182,7 @@ public class SetupStartsTests : IDisposable
   [InlineData(
     "\"control\": \"lever\"",
     "\"control\": \"crank\"",
-    "setupstart:press-n has no control \"crank\"; its controls are lever, hatch."
+    "setupstart:press-n has no control \"crank\"; its controls are lever, hatch, wheel."
   )]
   [InlineData(
     "\"cell\": [1, 0, 0]",
@@ -235,16 +230,28 @@ public class SetupStartsTests : IDisposable
     "\"setupcraft:pin\": 1",
     "the pack holds 0 of setupcraft:stud; the step takes 1."
   )]
-  [InlineData(
-    "\"gathered\"",
-    "\"after\": {\"exlib/setups/gone\": 1}, \"gathered\"",
-    "\"exlib/setups/gone\" names no setup."
-  )]
   public void A_stale_name_is_the_one_fault(
     string from,
     string to,
     string fault
   ) => One(fault, Faults(Planted(from, to)));
+
+  [Theory]
+  [InlineData(
+    "\"code\": \"setupstart:press-n\"",
+    "\"code\": \"setupstart:press-s\"",
+    "steps[0]: \"setupstart:press-s\" is not registered by the load."
+  )]
+  [InlineData(
+    "\"gathered\"",
+    "\"after\": {\"exlib/setups/gone\": 1}, \"gathered\"",
+    "\"exlib/setups/gone\" names no setup."
+  )]
+  public void A_stale_name_others_hang_on_is_the_first_fault(
+    string from,
+    string to,
+    string fault
+  ) => Assert.Contains(fault, Faults(Planted(from, to))[0]);
 
   [Fact]
   public void A_craft_at_a_bench_a_placer_places_is_read_off_its_orders()
@@ -280,15 +287,23 @@ public class SetupStartsTests : IDisposable
       )
     );
 
-  [Theory]
-  [InlineData("{\"select\": {\"code\": \"setupcraft:plate\"}}")]
-  [InlineData(
-    "{\"call\": {\"at\": {\"of\": \"press\"}, \"method\": \"Smith\", \"args\": [\"setupcraft:plate\"]}}"
-  )]
-  public void A_stack_only_play_counts_hides_its_short(string step) =>
+  private const string Select =
+    "{\"select\": {\"code\": \"setupcraft:plate\"}}, {\"complete\"";
+
+  [Fact]
+  public void A_selected_stack_the_pack_never_held_came_out_of_play() =>
     None(Faults(
+        Planted("\"setupcraft:plate\": 4,", "").Replace("{\"complete\"", Select)
+      )
+    );
+
+  [Fact]
+  public void A_selected_stack_the_pack_held_keeps_its_short() =>
+    One(
+      "the pack holds 1 of setupcraft:plate; the step takes 2.",
+      Faults(
         Planted("\"setupcraft:plate\": 4", "\"setupcraft:plate\": 3")
-          .Replace("{\"craft\"", step + ", {\"craft\"")
+          .Replace("{\"complete\"", Select)
       )
     );
 
