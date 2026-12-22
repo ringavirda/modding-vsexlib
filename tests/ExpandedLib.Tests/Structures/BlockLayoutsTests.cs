@@ -581,6 +581,59 @@ public class BlockLayoutsTests
     Assert.Single((JArray)resolved["attributes"]!["fillerOffsets"]!);
   }
 
+  // Fails when the second type's layout is read against the stages the first one wrote its elements into.
+  [Fact]
+  public void Definition_resolves_two_layouts_that_draw_a_shared_stage_alike()
+  {
+    string low =
+      """{ "schema": 1, "cells": [{ "at": [0, 1, 0] }], "stages": [{ "name": "bed", "elements": ["Bed"] }] }""";
+    string high =
+      """{ "schema": 1, "cells": [{ "at": [0, 2, 0] }], "stages": [{ "name": "bed", "elements": ["Bed"] }] }""";
+    ExBlockDef def = ExBlockDef
+      .Create("layouttest", "flask")
+      .LayoutByType("*-low-*", Named(low))
+      .LayoutByType("*-high-*", Named(high))
+      .Construction(c => c.Stage("bed", _ => { }));
+
+    JObject resolved = DefinitionLayouts.Resolved(def);
+
+    Assert.Equal(["Bed"], Drawn(resolved["entityBehaviors"]!));
+    Assert.Equal(
+      2,
+      (int)
+        resolved["attributesByType"]!["*-high-*"]!["fillerOffsets"]!.Single()[
+          "y"
+        ]!
+    );
+  }
+
+  // Fails when Fill overwrites the elements another type's layout gave the stage instead of refusing them.
+  [Fact]
+  [PlantedDefect(
+    typeof(DefinitionLayouts),
+    nameof(DefinitionLayouts.Resolved)
+  )]
+  public void Definition_refuses_two_layouts_that_draw_one_stage_differently()
+  {
+    string deep =
+      """{ "schema": 1, "cells": [{ "at": [0, 1, 0] }], "stages": [{ "name": "bed", "elements": ["Bed", "Deep"] }] }""";
+    string flat =
+      """{ "schema": 1, "cells": [{ "at": [0, 1, 0] }], "stages": [{ "name": "bed", "elements": ["Bed"] }] }""";
+    ExBlockDef def = ExBlockDef
+      .Create("layouttest", "flask")
+      .LayoutByType("*-deep-*", Named(deep))
+      .LayoutByType("*-flat-*", Named(flat))
+      .Construction(c => c.Stage("bed", _ => { }));
+
+    var refused = Assert.Throws<InvalidOperationException>(() =>
+      DefinitionLayouts.Resolved(def)
+    );
+    Assert.Equal(
+      "The layouts of two types give stage 'bed' different addElements.",
+      refused.Message
+    );
+  }
+
   // Fails when the JSON of a definition is read without its layout, or is written into.
   [Fact]
   public void Definition_json_resolves_as_its_definition_does()

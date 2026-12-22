@@ -323,6 +323,9 @@ public static class StructureBreaks
   /// <returns>0 when <paramref name="def"/> is not in scope (<see cref="InScope(ExBlockDef)"/>) or the sample
   /// does not take its type.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="def"/> is null.</exception>
+  [CheckHelper(
+    "the breaks a definition asks for, which PartsFor holds a part to; Run reports the failures"
+  )]
   public static int CaseBound(ExBlockDef def, BreakSample? sample = null)
   {
     ArgumentNullException.ThrowIfNull(def);
@@ -359,6 +362,9 @@ public static class StructureBreaks
   /// <exception cref="ArgumentNullException"><paramref name="def"/> or <paramref name="sample"/> is
   /// null.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="cap"/> is below 1.</exception>
+  [CheckHelper(
+    "the parts a definition is broken in under a cap; Run reports the failures"
+  )]
   public static int PartsFor(ExBlockDef def, BreakSample sample, int cap)
   {
     ArgumentNullException.ThrowIfNull(def);

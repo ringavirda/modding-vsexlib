@@ -47,6 +47,13 @@ public static class DefinitionLayouts {
     )
       if (Stages(row.Value) is { } own)
         ownStages[row.Name] = own;
+    // The stages as the definition names them: Resolve refuses elements an earlier layout wrote into them.
+    var named = ownStages
+      .Values.Append(sharedStages)
+      .OfType<JArray>()
+      .ToDictionary(s => s, s => (JArray)s.DeepClone());
+    JArray? Named(JArray? stages) =>
+      stages == null ? null : (JArray)named[stages].DeepClone();
     if (json["attributesByType"] is JObject byType)
       foreach (JProperty type in byType.Properties()) {
         if (type.Value is not JObject own)
@@ -61,19 +68,17 @@ public static class DefinitionLayouts {
         )
           Write(
             own,
-            BlockLayouts.Resolve(whole, (JArray?)stages?.DeepClone()),
+            BlockLayouts.Resolve(whole, Named(stages)),
             stages
           );
       }
     if (shared != null && BlockLayouts.ReferenceOf(shared) != null) {
-      var named = (JArray?)
-        (sharedStages ?? ownStages.Values.FirstOrDefault())?.DeepClone();
-      BlockLayouts.Tables tables = BlockLayouts.Resolve(shared, named);
+      BlockLayouts.Tables tables = BlockLayouts.Resolve(
+        shared,
+        Named(sharedStages ?? ownStages.Values.FirstOrDefault())
+      );
       foreach (JArray own in ownStages.Values.Where(o => o != sharedStages))
-        WriteStages(
-          BlockLayouts.Resolve(shared, (JArray?)own.DeepClone()).Asset!,
-          own
-        );
+        WriteStages(BlockLayouts.Resolve(shared, Named(own)).Asset!, own);
       Write(shared, tables, sharedStages);
     }
     return json;
