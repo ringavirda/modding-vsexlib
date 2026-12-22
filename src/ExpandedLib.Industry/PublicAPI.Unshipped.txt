@@ -990,6 +990,8 @@ ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.get -> float
 ExpandedLib.Industry.MechanicalPower.MpRunReading.SpeedRadS.init -> void
 ExpandedLib.Industry.MechanicalPower.MpRunReading.Step.get -> long
 ExpandedLib.Industry.MechanicalPower.MpRunReading.Step.init -> void
+ExpandedLib.Industry.MechanicalPower.MpRunReading.TurnedRad.get -> double
+ExpandedLib.Industry.MechanicalPower.MpRunReading.TurnedRad.init -> void
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading.MpSegmentReading() -> void
 ExpandedLib.Industry.MechanicalPower.MpSegmentReading.MpSegmentReading(float TorqueNm, float RatingNm, float Strain, float SpeedRadS, ExpandedLib.Industry.MechanicalPower.MpShaftSize Size) -> void

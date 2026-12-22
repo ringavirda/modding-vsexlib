@@ -46,6 +46,13 @@ public readonly record struct MpRunReading(
   public double AngleRad { get; init; }
 
   /// <summary>
+  /// Radians the node has turned, signed: it moves only as the node turns, where <see cref="AngleRad"/> also changes at once when a slipping
+  /// link locks and the node takes the angle of the run it joins. Equal to <see cref="AngleRad"/> until the first such change; 0 on <see cref="None"/>.
+  /// A machine that measures work by turning reads the difference of two values.
+  /// </summary>
+  public double TurnedRad { get; init; }
+
+  /// <summary>
   /// Torque in N*m, zero or more, at the node's own speed that every node of the run's group opposes its drive with: loads, standing torque and mesh loss, the node's own included. 0 on <see cref="None"/>.
   /// </summary>
   public float LoadNm { get; init; }

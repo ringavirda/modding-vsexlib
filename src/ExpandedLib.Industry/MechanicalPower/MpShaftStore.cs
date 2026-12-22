@@ -35,6 +35,7 @@ internal sealed partial class MpShaftStore {
   private float[] _drive = new float[16];
   private float[] _driveSlope = new float[16];
   private float[] _driveRest = new float[16];
+  private double[] _turned = new double[16];
   private float[] _load = new float[16];
   private float[] _declared = new float[16];
   private bool[] _declares = new bool[16];
@@ -131,6 +132,7 @@ internal sealed partial class MpShaftStore {
       Array.Resize(ref _driveSlope, size);
       Array.Resize(ref _driveRest, size);
       Array.Resize(ref _load, size);
+      Array.Resize(ref _turned, size);
       Array.Resize(ref _declared, size);
       Array.Resize(ref _declares, size);
       Array.Resize(ref _loadSlope, size);
@@ -148,6 +150,7 @@ internal sealed partial class MpShaftStore {
     _standing[node] = MathF.Max(0f, standingNm);
     _ratio[node] = ratio;
     _efficiency[node] = 1f;
+    _turned[node] = ratio * Angle(group);
     return node;
   }
 
@@ -482,6 +485,7 @@ internal sealed partial class MpShaftStore {
     _driveSlope[node] = source._driveSlope[i];
     _driveRest[node] = source._driveRest[i];
     _load[node] = source._load[i];
+    _turned[node] = source._turned[i];
     _declared[node] = source._declared[i];
     _declares[node] = source._declares[i];
     _loadSlope[node] = source._loadSlope[i];
@@ -576,6 +580,9 @@ internal sealed partial class MpShaftStore {
   /// <summary>Angle of the node in rad, signed and unwrapped: its ratio times its group's angle.</summary>
   public double NodeAngle(int node) => _ratio[node] * Angle(_group[node]);
 
+  /// <summary>Radians the node has turned, signed, summed over its steps from the angle it joined at: <see cref="NodeAngle"/> without the change it takes when its group joins another.</summary>
+  public double NodeTurned(int node) => _turned[node];
+
   /// <summary>Kinetic energy of the group in J: half its reflected inertia times the squared speed.</summary>
   public float StoredEnergy(int group) {
     float inertia = 0f;
@@ -654,6 +661,10 @@ internal sealed partial class MpShaftStore {
       if (double.IsNaN(_turn[g]))
         _turn[g] = 0d;
       _turn[g] += 0.5 * (_previous[g] + _speed[g]) * dt;
+    }
+    for (int i = 0; i < _nodes; i++) {
+      int g = _group[i];
+      _turned[i] += 0.5 * (_previous[g] + _speed[g]) * _ratio[i] * dt;
     }
   }
 
