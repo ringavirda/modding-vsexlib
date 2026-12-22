@@ -13,16 +13,22 @@ namespace ExpandedLib.Testing.Live;
 /// blocks and with <c>@terrain</c> the terrain heights and provinces (see <see cref="WorldProbe"/>).
 /// <c>/exmod probe reading &lt;x&gt; &lt;z&gt;...</c> loads the column at each block position and writes the
 /// prospecting pick's density readings to <c>&lt;dataPath&gt;/probe/readings-&lt;seed&gt;-&lt;time&gt;.json</c>.
+/// <c>/exmod probe counts</c> loads every saved chunk column and writes what the world holds to
+/// <c>&lt;dataPath&gt;/probe/worldcounts.json</c> (see <see cref="WorldCensus"/>); the
+/// <c>[probe] counts done:</c> log line names it.
 /// </summary>
 [SubCommandRegister(Side = EnumAppSide.Server)]
 [EditorBrowsable(EditorBrowsableState.Never)]
-public sealed class ProbeSubCommand : IExSubCommand {
+public sealed class ProbeSubCommand : IExSubCommand
+{
   private WorldProbe? _probe;
   private ProbeReadings? _readings;
+  private WorldCensus? _census;
 
   public string ParentName => "exmod";
 
-  public void Register(ICoreAPI api, Mod mod, IChatCommand parent) {
+  public void Register(ICoreAPI api, Mod mod, IChatCommand parent)
+  {
     var server = (ICoreServerAPI)api;
     parent
       .BeginSubCommand("probe")
@@ -38,13 +44,34 @@ public sealed class ProbeSubCommand : IExSubCommand {
       .WithArgs(api.ChatCommands.Parsers.OptionalAll("positions"))
       .HandleWith(args => Reading(server, args))
       .EndSubCommand()
+      .BeginSubCommand("counts")
+      .WithDescription("Counts what the saved world holds.")
+      .HandleWith(_ => Counts(server))
+      .EndSubCommand()
       .EndSubCommand();
+  }
+
+  private TextCommandResult Counts(ICoreServerAPI api)
+  {
+    if (_census is { Active: true })
+      return TextCommandResult.Error("A counts run is already in progress.");
+    try
+    {
+      _census = new WorldCensus(api);
+    }
+    catch (System.Exception e)
+    {
+      api.Logger.Error("[probe] counts failed: {0}", e);
+      return TextCommandResult.Error(e.Message);
+    }
+    return TextCommandResult.Success("Counts started.");
   }
 
   private TextCommandResult Reading(
     ICoreServerAPI api,
     TextCommandCallingArgs args
-  ) {
+  )
+  {
     if (_readings is { Active: true })
       return TextCommandResult.Error("A readings run is already in progress.");
     var positions = ProbeReadings.ParsePositions(
@@ -53,15 +80,19 @@ public sealed class ProbeSubCommand : IExSubCommand {
     );
     if (positions == null)
       return TextCommandResult.Error(error);
-    try {
+    try
+    {
       _readings = new ProbeReadings(api, positions);
-    } catch (System.InvalidOperationException e) {
+    }
+    catch (System.InvalidOperationException e)
+    {
       return TextCommandResult.Error(e.Message);
     }
     return TextCommandResult.Success("Readings started.");
   }
 
-  private TextCommandResult Run(ICoreServerAPI api, TextCommandCallingArgs args) {
+  private TextCommandResult Run(ICoreServerAPI api, TextCommandCallingArgs args)
+  {
     if (_probe is { Active: true })
       return TextCommandResult.Error("A probe run is already in progress.");
     ProbeRequest? request = ProbeRequest.Parse(

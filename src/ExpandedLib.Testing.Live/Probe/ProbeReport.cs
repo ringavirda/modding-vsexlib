@@ -22,7 +22,8 @@ internal sealed record ProbeFiles(
 );
 
 /// <summary>The JSON a probe run writes under <c>&lt;dataPath&gt;/probe</c>.</summary>
-internal static class ProbeReport {
+internal static class ProbeReport
+{
   /// <summary>The report: <c>seed</c>, <c>spawn</c> (x, y, z of the default spawn, null when not given),
   /// <c>columns</c>, <c>seconds</c>, <c>columnsPerSecond</c> (0 when no time passed), <c>codes</c>, the
   /// per-code <c>totals</c> and one <c>tiles</c> entry per tile with its column corners, seconds and
@@ -36,12 +37,14 @@ internal static class ProbeReport {
     IReadOnlyList<string> codes,
     IReadOnlyList<ProbeTileResult> tiles,
     ProbeFiles? files = null
-  ) {
+  )
+  {
     int columns = tiles.Sum(t => t.Tile.Columns);
     var totals = new JObject();
     foreach (string code in codes)
       totals[code] = tiles.Sum(t => t.Counts.GetValueOrDefault(code));
-    var report = new JObject {
+    var report = new JObject
+    {
       ["seed"] = seed,
       ["spawn"] = spawn == null ? null : new JArray(spawn),
       ["columns"] = columns,
@@ -54,7 +57,8 @@ internal static class ProbeReport {
       ["terrainFile"] = files?.TerrainName,
       ["provinces"] = new JArray(files?.Provinces ?? []),
       ["tiles"] = new JArray(
-        tiles.Select(t => new JObject {
+        tiles.Select(t => new JObject
+        {
           ["minColumnX"] = t.Tile.MinColumnX,
           ["minColumnZ"] = t.Tile.MinColumnZ,
           ["maxColumnX"] = t.Tile.MaxColumnX,

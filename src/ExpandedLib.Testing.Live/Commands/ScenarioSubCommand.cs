@@ -12,13 +12,15 @@ namespace ExpandedLib.Testing.Live;
 /// </summary>
 [SubCommandRegister(Side = EnumAppSide.Server)]
 [EditorBrowsable(EditorBrowsableState.Never)]
-public sealed class ScenarioSubCommand : IExSubCommand {
+public sealed class ScenarioSubCommand : IExSubCommand
+{
   private ScenarioRunner? _runner;
   private ClimateHold? _climate;
 
   public string ParentName => "exmod";
 
-  public void Register(ICoreAPI api, Mod mod, IChatCommand parent) {
+  public void Register(ICoreAPI api, Mod mod, IChatCommand parent)
+  {
     var server = (ICoreServerAPI)api;
     parent
       .BeginSubCommand("scenario")
@@ -32,7 +34,8 @@ public sealed class ScenarioSubCommand : IExSubCommand {
       .EndSubCommand();
   }
 
-  private TextCommandResult Run(ICoreServerAPI api, TextCommandCallingArgs args) {
+  private TextCommandResult Run(ICoreServerAPI api, TextCommandCallingArgs args)
+  {
     if (_runner is { Active: true })
       return TextCommandResult.Error("A scenario run is already in progress.");
     string[] words = ((string?)args[0] ?? "").Split(
