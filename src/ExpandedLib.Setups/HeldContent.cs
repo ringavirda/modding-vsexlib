@@ -6,8 +6,7 @@ using Vintagestory.GameContent;
 namespace ExpandedLib.Scenarios;
 
 /// <summary>Fills the liquid container a scenario or setup stack names, for both runners.</summary>
-internal static class HeldContent
-{
+internal static class HeldContent {
   /// <summary>Pours <paramref name="litres"/> of the liquid item <paramref name="contentCode"/> into
   /// <paramref name="container"/>.</summary>
   /// <param name="world">The world that resolves the liquid item.</param>
@@ -20,8 +19,7 @@ internal static class HeldContent
     ItemStack container,
     string contentCode,
     float? litres
-  )
-  {
+  ) {
     if (container.Collectible is not BlockLiquidContainerBase vessel)
       return $"\"{container.Collectible.Code}\" is not a liquid container, so it holds no \"content\".";
     Item? liquid = world.GetItem(new AssetLocation(contentCode));

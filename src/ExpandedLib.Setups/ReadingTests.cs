@@ -9,8 +9,7 @@ namespace ExpandedLib.Scenarios;
 /// <summary>A test over readings: <c>equals</c>, <c>matches</c>, <c>min</c> and <c>max</c>
 /// on one reading, a reading that is itself true or false, or <c>all</c>, <c>any</c> and
 /// <c>not</c> over tests.</summary>
-internal abstract class ReadingTest
-{
+internal abstract class ReadingTest {
   /// <summary>The readings the test reads directly, its bounds included.</summary>
   public abstract IEnumerable<Reading> Readings { get; }
 
@@ -28,16 +27,14 @@ internal sealed class CompareTest(
   Regex? matches,
   Reading? min,
   Reading? max
-) : ReadingTest
-{
+) : ReadingTest {
   /// <summary>How far apart two floats may be and still be equal.</summary>
   public const float Tolerance = 1e-4f;
 
   public override IEnumerable<Reading> Readings =>
     new[] { subject, min, max }.OfType<Reading>();
 
-  public override bool Holds(ReadingContext ctx)
-  {
+  public override bool Holds(ReadingContext ctx) {
     object value = subject.Read(ctx);
     if (equals != null && !Same(value, equals))
       return false;
@@ -61,8 +58,7 @@ internal sealed class CompareTest(
 
 /// <summary>A reading that reads true or false, as <c>block</c> and a bare <c>network</c>
 /// do.</summary>
-internal sealed class TruthTest(Reading reading) : ReadingTest
-{
+internal sealed class TruthTest(Reading reading) : ReadingTest {
   public override IEnumerable<Reading> Readings => [reading];
 
   public override bool Holds(ReadingContext ctx) =>
@@ -77,14 +73,12 @@ internal sealed class TruthTest(Reading reading) : ReadingTest
 }
 
 internal sealed class CombinedTest(string op, IReadOnlyList<ReadingTest> tests)
-  : ReadingTest
-{
+  : ReadingTest {
   public override IEnumerable<Reading> Readings =>
     tests.SelectMany(t => t.Readings);
 
   public override bool Holds(ReadingContext ctx) =>
-    op switch
-    {
+    op switch {
       "all" => tests.All(t => t.Holds(ctx)),
       "any" => tests.Any(t => t.Holds(ctx)),
       _ => !tests[0].Holds(ctx),
@@ -95,8 +89,7 @@ internal sealed class CombinedTest(string op, IReadOnlyList<ReadingTest> tests)
 }
 
 /// <summary>Parses tests (setups.md, Readings): a reading's keys beside its test keys.</summary>
-internal static class ReadingTests
-{
+internal static class ReadingTests {
   private static readonly string[] TestKeys =
   [
     "equals",
@@ -110,11 +103,9 @@ internal static class ReadingTests
     JToken? token,
     SetupJson.Where where,
     ReadingScope scope
-  )
-  {
+  ) {
     JObject node = SetupJson.Object(token, where);
-    foreach (string op in new[] { "all", "any", "not" })
-    {
+    foreach (string op in new[] { "all", "any", "not" }) {
       if (node[op] == null)
         continue;
       SetupJson.RefuseUnknown(node, where, op);
@@ -128,15 +119,11 @@ internal static class ReadingTests
     foreach (string key in TestKeys)
       reading.Remove(key);
     Regex? matches = null;
-    if (node["matches"] != null)
-    {
+    if (node["matches"] != null) {
       string pattern = SetupJson.String(node["matches"], where.In("matches"));
-      try
-      {
+      try {
         matches = new Regex(pattern, RegexOptions.CultureInvariant);
-      }
-      catch (ArgumentException e)
-      {
+      } catch (ArgumentException e) {
         throw where.In("matches").Fail(e.Message);
       }
     }

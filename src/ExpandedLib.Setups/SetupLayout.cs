@@ -11,8 +11,7 @@ using Vintagestory.API.MathTools;
 namespace ExpandedLib.Scenarios;
 
 /// <summary>The five kinds of legend entry (setups.md, The legend).</summary>
-internal enum LayoutEntryKind
-{
+internal enum LayoutEntryKind {
   Block,
   Run,
   Cells,
@@ -61,8 +60,7 @@ internal sealed record LayoutRun(
 /// A setup file's drawing (setups.md, The layout): entries in legend order, cells in reading order,
 /// runs with their joins and path order. Rule 2 faces and family shapes are the harness reader's.
 /// </summary>
-internal sealed class SetupLayout
-{
+internal sealed class SetupLayout {
   private static readonly Regex PipeStraight = new(
     "^(?<domain>[^:]+):pipe-straight-[neswud]+-(?<material>.+)$",
     RegexOptions.CultureInvariant
@@ -94,8 +92,7 @@ internal sealed class SetupLayout
     Dictionary<(int X, int Y, int Z), char> drawn,
     SetupJson.Where where,
     bool checkPorts = true
-  )
-  {
+  ) {
     Origin = origin;
     Entries = entries;
     _where = where;
@@ -141,12 +138,10 @@ internal sealed class SetupLayout
     JObject layout,
     SetupJson.Where where,
     IEnumerable<(JObject Layers, SetupJson.Where Where)> variantLayers
-  )
-  {
+  ) {
     SetupJson.RefuseUnknown(layout, where, "origin", "legend", "layers");
     (int X, int Z) origin = (0, 0);
-    if (layout["origin"] != null)
-    {
+    if (layout["origin"] != null) {
       SetupJson.Where ow = where.In("origin");
       JArray o = SetupJson.Array(layout["origin"], ow);
       if (o.Count != 2)
@@ -159,13 +154,11 @@ internal sealed class SetupLayout
 
     var legend = new SymbolLegend<LayoutEntry>(DuplicatePolicy.Throw);
     var entries = new List<LayoutEntry>();
-    if (layout["legend"] != null)
-    {
+    if (layout["legend"] != null) {
       SetupJson.Where lw = where.In("legend");
       foreach (
         JProperty p in SetupJson.Object(layout["legend"], lw).Properties()
-      )
-      {
+      ) {
         SetupJson.Where ew = lw.In(p.Name);
         if (p.Name.Length != 1 || !IsGlyph(p.Name[0]))
           throw ew.Fail(
@@ -201,19 +194,16 @@ internal sealed class SetupLayout
   /// Ids that are not this layout's entries are left to the steps.
   /// </summary>
   /// <exception cref="SetupFileException">The drawing breaks a rule of setups.md, What the reader refuses.</exception>
-  public SetupLayout ForVariant(JObject variant, SetupJson.Where where)
-  {
+  public SetupLayout ForVariant(JObject variant, SetupJson.Where where) {
     var drawn = new Dictionary<(int X, int Y, int Z), char>(_drawn);
-    if (variant["layers"] != null)
-    {
+    if (variant["layers"] != null) {
       SetupJson.Where lw = where.In("layers");
       var legend = new SymbolLegend<LayoutEntry>(DuplicatePolicy.Replace);
       foreach (LayoutEntry e in Entries)
         legend.Map(e.Glyph, e);
       CellGrid overlay = Draw(variant["layers"], Origin, legend, lw);
       foreach (LayoutCell c in overlay.Cells)
-        switch (c.Symbol)
-        {
+        switch (c.Symbol) {
           case ' ':
             break;
           case '.':
@@ -250,8 +240,7 @@ internal sealed class SetupLayout
   /// (the results of <see cref="ForVariant"/>) draws.
   /// </summary>
   /// <exception cref="SetupFileException">An entry with an id is drawn in no drawing.</exception>
-  public void RequireDrawn(IEnumerable<SetupLayout> variants)
-  {
+  public void RequireDrawn(IEnumerable<SetupLayout> variants) {
     SetupLayout[] drawings = [this, .. variants];
     foreach (LayoutEntry e in Entries.Where(e => e.Id != null))
       if (!drawings.Any(d => d.Cells.Any(c => c.Symbol == e.Glyph)))
@@ -261,8 +250,7 @@ internal sealed class SetupLayout
           );
   }
 
-  private SetupLayout Replacing(string id, JObject body, SetupJson.Where where)
-  {
+  private SetupLayout Replacing(string id, JObject body, SetupJson.Where where) {
     LayoutEntry? old = Entries.FirstOrDefault(e => e.Id == id);
     if (old == null)
       return this;
@@ -281,8 +269,7 @@ internal sealed class SetupLayout
     );
   }
 
-  private SetupLayout Without(IReadOnlyList<string> ids)
-  {
+  private SetupLayout Without(IReadOnlyList<string> ids) {
     var gone = new HashSet<char>(
       Entries
         .Where(e =>
@@ -311,22 +298,19 @@ internal sealed class SetupLayout
     (int X, int Z) origin,
     SymbolLegend<LayoutEntry> legend,
     SetupJson.Where where
-  )
-  {
+  ) {
     var grid = new CellGrid(
       GridPlane.Horizontal,
       origin.X,
       origin.Z,
-      new GridOptions(SpaceAdvancesColumn: true, Empty: '\0')
-      {
+      new GridOptions(SpaceAdvancesColumn: true, Empty: '\0') {
         KeepBlankRows = true,
       }
     );
     if (layers == null)
       return grid;
     int? previous = null;
-    foreach (JProperty layer in SetupJson.Object(layers, where).Properties())
-    {
+    foreach (JProperty layer in SetupJson.Object(layers, where).Properties()) {
       SetupJson.Where lw = where.In(layer.Name);
       if (
         !int.TryParse(
@@ -344,12 +328,10 @@ internal sealed class SetupLayout
       previous = y;
       JArray rows = SetupJson.Array(layer.Value, lw);
       var lines = new List<string>();
-      for (int r = 0; r < rows.Count; r++)
-      {
+      for (int r = 0; r < rows.Count; r++) {
         SetupJson.Where rw = lw.At(r);
         string row = SetupJson.String(rows[r], rw);
-        for (int c = 0; c < row.Length; c++)
-        {
+        for (int c = 0; c < row.Length; c++) {
           char ch = row[c];
           if (ch == '\t')
             throw rw.Fail($"column {c} holds a tab.");
@@ -375,8 +357,7 @@ internal sealed class SetupLayout
     char glyph,
     JToken token,
     SetupJson.Where where
-  )
-  {
+  ) {
     JObject e = SetupJson.Object(token, where);
     string[] kinds = ["run", "cells", "port", "open"];
     string[] named = [.. kinds.Where(k => e[k] != null)];
@@ -391,8 +372,7 @@ internal sealed class SetupLayout
         ? throw where.Fail($"needs \"{key}\".")
         : SetupJson.String(e[key], where.In(key));
     var none = new List<LayoutApart>();
-    if (named.Length == 0)
-    {
+    if (named.Length == 0) {
       if (e["code"] == null)
         throw where.Fail("is no block, run, cells, port or open entry.");
       SetupJson.RefuseUnknown(
@@ -417,8 +397,7 @@ internal sealed class SetupLayout
         e
       );
     }
-    switch (named[0])
-    {
+    switch (named[0]) {
       case "cells":
       case "port":
         SetupJson.RefuseUnknown(e, where, named[0]);
@@ -467,10 +446,8 @@ internal sealed class SetupLayout
     string code,
     JToken? family,
     SetupJson.Where where
-  )
-  {
-    if (family == null)
-    {
+  ) {
+    if (family == null) {
       Match t = PipeStraightTier.Match(code);
       if (t.Success)
         return
@@ -500,8 +477,7 @@ internal sealed class SetupLayout
     SetupJson.Where where,
     Func<string, string> required,
     Func<string, string?> opt
-  )
-  {
+  ) {
     SetupJson.RefuseUnknown(
       e,
       where,
@@ -517,12 +493,10 @@ internal sealed class SetupLayout
     IReadOnlyList<string>? family = RunFamily(code, e["family"], where);
 
     var apart = new List<LayoutApart>();
-    if (e["apart"] != null)
-    {
+    if (e["apart"] != null) {
       SetupJson.Where aw = where.In("apart");
       JArray list = SetupJson.Array(e["apart"], aw);
-      for (int i = 0; i < list.Count; i++)
-      {
+      for (int i = 0; i < list.Count; i++) {
         SetupJson.Where iw = aw.At(i);
         JObject item = SetupJson.Object(list[i], iw);
         SetupJson.RefuseUnknown(item, iw, "at", "face");
@@ -554,8 +528,7 @@ internal sealed class SetupLayout
   private static (int X, int Y, int Z) Cell(
     JToken? token,
     SetupJson.Where where
-  )
-  {
+  ) {
     JArray a = SetupJson.Array(token, where);
     if (a.Count != 3)
       throw where.Fail("expected [x, y, z].");
@@ -567,8 +540,7 @@ internal sealed class SetupLayout
   }
 
   internal static BlockFacing? FaceOf(string letter) =>
-    letter switch
-    {
+    letter switch {
       "n" => BlockFacing.NORTH,
       "e" => BlockFacing.EAST,
       "s" => BlockFacing.SOUTH,
@@ -592,17 +564,14 @@ internal sealed class SetupLayout
   private LayoutEntry? EntryAt((int X, int Y, int Z) p) =>
     _drawn.TryGetValue(p, out char g) ? _byGlyph[g] : null;
 
-  private void Validate()
-  {
+  private void Validate() {
     var blockIds = new HashSet<string>(
       Entries
         .Where(e => e.Kind == LayoutEntryKind.Block && e.Id != null)
         .Select(e => e.Id!)
     );
-    foreach (LayoutEntry e in Entries)
-    {
-      if (e.Id != null)
-      {
+    foreach (LayoutEntry e in Entries) {
+      if (e.Id != null) {
         var at = Cells.Where(c => c.Symbol == e.Glyph).ToList();
         if (at.Count > 1)
           throw LegendWhere(e)
@@ -614,8 +583,7 @@ internal sealed class SetupLayout
         throw LegendWhere(e)
           .Fail($"\"{e.Target}\" is the id of no block entry.");
     }
-    foreach (LayoutCell c in Cells.Where(_ => _checkPorts))
-    {
+    foreach (LayoutCell c in Cells.Where(_ => _checkPorts)) {
       LayoutEntry e = EntryOf(c);
       if (e.Kind is not (LayoutEntryKind.Port or LayoutEntryKind.Open))
         continue;
@@ -631,15 +599,13 @@ internal sealed class SetupLayout
     }
   }
 
-  private List<LayoutRun> BuildRuns()
-  {
+  private List<LayoutRun> BuildRuns() {
     var runs = new List<LayoutRun>();
     foreach (
       IGrouping<string, LayoutEntry> group in Entries
         .Where(e => e.Kind == LayoutEntryKind.Run)
         .GroupBy(e => e.Run!)
-    )
-    {
+    ) {
       var glyphs = new HashSet<char>(group.Select(e => e.Glyph));
       List<LayoutCell> cells = [.. Cells.Where(c => glyphs.Contains(c.Symbol))];
       if (cells.Count == 0)
@@ -663,15 +629,13 @@ internal sealed class SetupLayout
     string run,
     List<LayoutEntry> entries,
     List<LayoutCell> cells
-  )
-  {
+  ) {
     var inRun = new HashSet<(int X, int Y, int Z)>(
       cells.Select(c => (c.X, c.Y, c.Z))
     );
     var blocked = new HashSet<((int X, int Y, int Z), BlockFacing)>();
     foreach (LayoutEntry entry in entries)
-      for (int i = 0; i < entry.Apart.Count; i++)
-      {
+      for (int i = 0; i < entry.Apart.Count; i++) {
         LayoutApart a = entry.Apart[i];
         SetupJson.Where aw = LegendWhere(entry).In("apart").At(i);
         var at = (a.X, a.Y, a.Z);
@@ -689,8 +653,7 @@ internal sealed class SetupLayout
       }
 
     var joins = new Dictionary<(int X, int Y, int Z), List<BlockFacing>>();
-    foreach (LayoutCell c in cells)
-    {
+    foreach (LayoutCell c in cells) {
       var p = (c.X, c.Y, c.Z);
       joins[p] =
       [
@@ -702,19 +665,15 @@ internal sealed class SetupLayout
 
     (int X, int Y, int Z) start = (cells[0].X, cells[0].Y, cells[0].Z);
     LayoutEntry first = entries[0];
-    if (first.From != null)
-    {
+    if (first.From != null) {
       if (!inRun.Contains(first.From.Value))
         throw LegendWhere(first)
           .In("from")
           .Fail($"{Describe(first.From.Value)} is no cell of run \"{run}\".");
       start = first.From.Value;
-    }
-    else
-    {
+    } else {
       foreach (LayoutCell c in cells)
-        if (joins[(c.X, c.Y, c.Z)].Count == 1)
-        {
+        if (joins[(c.X, c.Y, c.Z)].Count == 1) {
           start = (c.X, c.Y, c.Z);
           break;
         }
@@ -722,20 +681,17 @@ internal sealed class SetupLayout
 
     var order = new List<(int X, int Y, int Z)>();
     var seen = new HashSet<(int X, int Y, int Z)>();
-    void Visit((int X, int Y, int Z) p)
-    {
+    void Visit((int X, int Y, int Z) p) {
       seen.Add(p);
       order.Add(p);
-      foreach (BlockFacing f in joins[p])
-      {
+      foreach (BlockFacing f in joins[p]) {
         var q = Step(p, f);
         if (!seen.Contains(q))
           Visit(q);
       }
     }
     Visit(start);
-    if (order.Count != cells.Count)
-    {
+    if (order.Count != cells.Count) {
       var lost = cells.First(c => !seen.Contains((c.X, c.Y, c.Z)));
       throw _where.Fail(
         $"run \"{run}\" is not one connected piece: {Describe((lost.X, lost.Y, lost.Z))} does not join {Describe(start)}."

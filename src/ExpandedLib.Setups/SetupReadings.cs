@@ -19,8 +19,7 @@ internal sealed class SetupReadingException(string message)
 
 /// <summary>When a reading is asked: once after the build (<see cref="Start"/>), before a
 /// second's ticks, after them, or over a finished recording.</summary>
-internal enum ReadingPhase
-{
+internal enum ReadingPhase {
   Start,
   Before,
   After,
@@ -32,8 +31,7 @@ internal enum ReadingPhase
 internal sealed class ReadingContext(
   ISetupWorld? world,
   SetupRecording? recording = null
-)
-{
+) {
   public ISetupWorld World =>
     world ?? throw new SetupReadingException("This reading needs a world.");
 
@@ -47,22 +45,19 @@ internal sealed class ReadingContext(
 
 /// <summary>A value read off the world (setups.md, Readings): a float, a bool or a string,
 /// an enum read as its member's name.</summary>
-internal abstract class Reading
-{
+internal abstract class Reading {
   public virtual IEnumerable<Reading> Children => [];
 
   public abstract object Read(ReadingContext ctx);
 
   /// <summary>Takes what a reading keeps from the finished build, children first.</summary>
-  public virtual void Start(ReadingContext ctx)
-  {
+  public virtual void Start(ReadingContext ctx) {
     foreach (Reading child in Children)
       child.Start(ctx);
   }
 
   /// <summary>Takes what a reading keeps from before a second's ticks, children first.</summary>
-  public virtual void Before(ReadingContext ctx)
-  {
+  public virtual void Before(ReadingContext ctx) {
     foreach (Reading child in Children)
       child.Before(ctx);
   }
@@ -77,11 +72,9 @@ internal abstract class Reading
 }
 
 /// <summary>How a reading's raw value becomes a float, a bool or a string.</summary>
-internal static class SetupValues
-{
+internal static class SetupValues {
   public static object Normalize(object? value) =>
-    value switch
-    {
+    value switch {
       null => "",
       bool b => b,
       string s => s,
@@ -115,8 +108,7 @@ internal static class SetupValues
       : throw new SetupReadingException($"\"{Text(value)}\" is no number.");
 
   public static string Text(object value) =>
-    value switch
-    {
+    value switch {
       bool b => b ? "true" : "false",
       float f => f.ToString("R", CultureInfo.InvariantCulture),
       _ => value.ToString() ?? "",
@@ -125,8 +117,7 @@ internal static class SetupValues
 
 /// <summary>Walks a dotted member path over fields, properties and world-taking methods,
 /// public or not.</summary>
-internal static class SetupMembers
-{
+internal static class SetupMembers {
   private const BindingFlags Instance =
     BindingFlags.Instance
     | BindingFlags.Public
@@ -139,8 +130,7 @@ internal static class SetupMembers
   /// <summary>The type <paramref name="segment"/> reads as on <paramref name="type"/>, as declared, or null when the
   /// type has no such member.</summary>
   public static Type? Declared(Type type, string segment) =>
-    Find(type, segment) switch
-    {
+    Find(type, segment) switch {
       FieldInfo f => f.FieldType,
       PropertyInfo p => p.PropertyType,
       MethodInfo m => m.ReturnType,
@@ -154,11 +144,9 @@ internal static class SetupMembers
     IReadOnlyList<string> path,
     IWorldAccessor? world,
     BlockPos? cell = null
-  )
-  {
+  ) {
     object? at = root;
-    for (int i = 0; i < path.Count; i++)
-    {
+    for (int i = 0; i < path.Count; i++) {
       if (at == null)
         throw new SetupReadingException(
           $"\"{string.Join('.', path.Take(i))}\" is null."
@@ -168,8 +156,7 @@ internal static class SetupMembers
         ?? throw new SetupReadingException(
           $"{at.GetType().Name} has no member \"{path[i]}\"."
         );
-      at = member switch
-      {
+      at = member switch {
         FieldInfo f => f.GetValue(at),
         PropertyInfo p => p.GetValue(at),
         MethodInfo m => m.Invoke(at, Arguments(m, world, cell)),
@@ -183,8 +170,7 @@ internal static class SetupMembers
     MethodInfo method,
     IWorldAccessor? world,
     BlockPos? cell
-  )
-  {
+  ) {
     if (world == null)
       throw new SetupReadingException($"{method.Name}() needs a world.");
     return
@@ -203,14 +189,11 @@ internal static class SetupMembers
     ];
   }
 
-  private static MemberInfo? Find(Type type, string segment)
-  {
+  private static MemberInfo? Find(Type type, string segment) {
     bool call = segment.EndsWith("()", StringComparison.Ordinal);
     string name = call ? segment[..^2] : segment;
-    for (Type? t = type; t != null; t = t.BaseType)
-    {
-      if (call)
-      {
+    for (Type? t = type; t != null; t = t.BaseType) {
+      if (call) {
         MethodInfo? method = t.GetMethods(Instance)
           .FirstOrDefault(m =>
             m.Name == name
@@ -239,14 +222,12 @@ internal static class SetupMembers
 
 /// <summary><c>{ at, member: path, or? }</c>: a member of the block entity at the cell.</summary>
 internal sealed class MemberReading(SetupPosition at, string path, object? or)
-  : Reading
-{
+  : Reading {
   private readonly string[] _path = path.Split('.');
 
   public SetupPosition At => at;
 
-  public override object Read(ReadingContext ctx)
-  {
+  public override object Read(ReadingContext ctx) {
     BlockPos pos = at.Resolve(ctx.World);
     BlockEntity? be = ctx.World.BlockEntityAt(pos);
     if (be == null)
@@ -258,8 +239,7 @@ internal sealed class MemberReading(SetupPosition at, string path, object? or)
       _path.Length > 1
         ? be.Behaviors?.FirstOrDefault(b => b.GetType().Name == _path[0])
         : null;
-    if (behavior != null)
-    {
+    if (behavior != null) {
       root = behavior;
       path = _path[1..];
     }
@@ -279,10 +259,8 @@ internal sealed class MemberReading(SetupPosition at, string path, object? or)
 /// <summary><c>{ at, tree: key, or? }</c>: a key of the block entity's saved tree, walked by dots into the trees it
 /// holds. A key of the saved tree that itself has dots is read before the walk.</summary>
 internal sealed class TreeReading(SetupPosition at, string key, object? or)
-  : Reading
-{
-  public override object Read(ReadingContext ctx)
-  {
+  : Reading {
+  public override object Read(ReadingContext ctx) {
     BlockPos pos = at.Resolve(ctx.World);
     BlockEntity? be = ctx.World.BlockEntityAt(pos);
     if (be == null)
@@ -299,8 +277,7 @@ internal sealed class TreeReading(SetupPosition at, string key, object? or)
     return SetupValues.Normalize(value.GetValue());
   }
 
-  private static IAttribute? Walk(IAttribute root, string[] path)
-  {
+  private static IAttribute? Walk(IAttribute root, string[] path) {
     IAttribute? value = root;
     foreach (string segment in path)
       value = (value as ITreeAttribute)?[segment];
@@ -311,12 +288,10 @@ internal sealed class TreeReading(SetupPosition at, string key, object? or)
 }
 
 /// <summary><c>{ at, block: wildcard }</c>: whether the cell's block matches.</summary>
-internal sealed class BlockReading(SetupPosition at, string wildcard) : Reading
-{
+internal sealed class BlockReading(SetupPosition at, string wildcard) : Reading {
   private readonly AssetLocation _wildcard = new(wildcard);
 
-  public override object Read(ReadingContext ctx)
-  {
+  public override object Read(ReadingContext ctx) {
     Block block = ctx.World.BlockAt(at.Resolve(ctx.World));
     return block.Code != null && WildcardUtil.Match(_wildcard, block.Code);
   }
@@ -328,16 +303,13 @@ internal sealed class BlockReading(SetupPosition at, string wildcard) : Reading
 /// reads whether the piece is fixed, <c>joint</c> the count of fasteners a block that is not a
 /// network node holds for its one joint, and a face letter the count of fasteners the joint made on
 /// that face holds; a count is 0 for no fastener.</summary>
-internal sealed class AsmReading(SetupPosition at, string what) : Reading
-{
-  public override object Read(ReadingContext ctx)
-  {
+internal sealed class AsmReading(SetupPosition at, string what) : Reading {
+  public override object Read(ReadingContext ctx) {
     BlockPos pos = at.Resolve(ctx.World);
     BEBehaviorAssembled record =
       ctx.World.BlockEntityAt(pos)?.GetBehavior<BEBehaviorAssembled>()
       ?? throw new SetupReadingException($"No hand assembly record at {pos}.");
-    return what switch
-    {
+    return what switch {
       "fixed" => record.Fixed,
       "joint" => (float)(record.Joint?.StackSize ?? 0),
       _ => (float)(
@@ -356,12 +328,10 @@ internal sealed class NetworkReading(
   string type,
   string? member,
   object? or
-) : Reading
-{
+) : Reading {
   private readonly string[]? _path = member?.Split('.');
 
-  public override object Read(ReadingContext ctx)
-  {
+  public override object Read(ReadingContext ctx) {
     BlockPos pos = at.Resolve(ctx.World);
     object? network = ctx.World.NetworkAt(pos, type);
     if (_path == null)
@@ -387,14 +357,12 @@ internal sealed class NetworkReading(
 
 /// <summary><c>{ static: "Type.Member" }</c>: a static field, property or constant, read
 /// once.</summary>
-internal sealed class StaticReading(string name) : Reading
-{
+internal sealed class StaticReading(string name) : Reading {
   private object? _value;
 
   public override object Read(ReadingContext ctx) => _value ??= Load();
 
-  private object Load()
-  {
+  private object Load() {
     int dot = name.LastIndexOf('.');
     if (dot <= 0)
       throw new SetupReadingException($"\"{name}\" is not Type.Member.");
@@ -425,8 +393,7 @@ internal sealed class StaticReading(string name) : Reading
 }
 
 /// <summary><c>{ value: v }</c>: a literal.</summary>
-internal sealed class ValueReading(object value) : Reading
-{
+internal sealed class ValueReading(object value) : Reading {
   public object Value => value;
 
   public override object Read(ReadingContext ctx) => value;
@@ -437,15 +404,12 @@ internal sealed class ValueReading(object value) : Reading
 /// <summary><c>sum</c>, <c>product</c>, <c>quotient</c> and <c>abs</c>, in single
 /// precision.</summary>
 internal sealed class ArithmeticReading(string op, IReadOnlyList<Reading> terms)
-  : Reading
-{
+  : Reading {
   public override IEnumerable<Reading> Children => terms;
 
-  public override object Read(ReadingContext ctx)
-  {
+  public override object Read(ReadingContext ctx) {
     float[] v = [.. terms.Select(t => t.Number(ctx))];
-    switch (op)
-    {
+    switch (op) {
       case "sum":
         return v.Sum();
       case "product":
@@ -469,8 +433,7 @@ internal sealed class WhenReading(
   IReadOnlyList<ReadingTest> tests,
   Reading then,
   Reading otherwise
-) : Reading
-{
+) : Reading {
   public override IEnumerable<Reading> Children =>
     tests.SelectMany(t => t.Readings).Append(then).Append(otherwise);
 
@@ -484,13 +447,11 @@ internal sealed class WordsReading(
   IReadOnlyList<(ReadingTest Test, string Word)> rules,
   Reading last,
   bool lower
-) : Reading
-{
+) : Reading {
   public override IEnumerable<Reading> Children =>
     rules.SelectMany(r => r.Test.Readings).Append(last);
 
-  public override object Read(ReadingContext ctx)
-  {
+  public override object Read(ReadingContext ctx) {
     foreach (var (test, word) in rules)
       if (test.Holds(ctx))
         return word;
@@ -502,23 +463,20 @@ internal sealed class WordsReading(
 /// <summary><c>delta</c> and <c>rise</c>: the reading less its value at the last sample, at
 /// second 0 less its value after the build; a <c>rise</c> below that value reads as
 /// itself.</summary>
-internal sealed class ChangeReading(Reading inner, bool rise) : Reading
-{
+internal sealed class ChangeReading(Reading inner, bool rise) : Reading {
   private float _last;
   private int _second = -1;
   private float _change;
 
   public override IEnumerable<Reading> Children => [inner];
 
-  public override void Start(ReadingContext ctx)
-  {
+  public override void Start(ReadingContext ctx) {
     base.Start(ctx);
     _last = inner.Number(ctx);
     _second = -1;
   }
 
-  public override object Read(ReadingContext ctx)
-  {
+  public override object Read(ReadingContext ctx) {
     if (ctx.Second == _second)
       return _change;
     float now = inner.Number(ctx);
@@ -533,22 +491,19 @@ internal sealed class ChangeReading(Reading inner, bool rise) : Reading
 }
 
 /// <summary><c>{ before: r }</c>: the reading taken before the second's ticks.</summary>
-internal sealed class BeforeReading(Reading inner) : Reading
-{
+internal sealed class BeforeReading(Reading inner) : Reading {
   private object? _value;
   private int _second = -2;
 
   public override IEnumerable<Reading> Children => [inner];
 
-  public override void Before(ReadingContext ctx)
-  {
+  public override void Before(ReadingContext ctx) {
     base.Before(ctx);
     _value = inner.Read(ctx);
     _second = ctx.Second;
   }
 
-  public override object Read(ReadingContext ctx)
-  {
+  public override object Read(ReadingContext ctx) {
     if (ctx.Phase == ReadingPhase.Start)
       return inner.Read(ctx);
     return _second == ctx.Second && _value != null
@@ -562,8 +517,7 @@ internal sealed class BeforeReading(Reading inner) : Reading
 }
 
 /// <summary><c>{ series: "id.name" }</c>: a recorded series at the checked second.</summary>
-internal sealed class SeriesReading(string id, string name) : Reading
-{
+internal sealed class SeriesReading(string id, string name) : Reading {
   public string Id => id;
 
   public string Name => name;
@@ -578,12 +532,9 @@ internal sealed class SeriesReading(string id, string name) : Reading
 }
 
 /// <summary>Whether every cell the named runs laid still holds a block.</summary>
-internal sealed class IntactReading(IReadOnlyList<string> runs) : Reading
-{
-  public override object Read(ReadingContext ctx)
-  {
-    foreach (string run in runs)
-    {
+internal sealed class IntactReading(IReadOnlyList<string> runs) : Reading {
+  public override object Read(ReadingContext ctx) {
+    foreach (string run in runs) {
       SetupPlacement placed =
         ctx.World.Placed(run)
         ?? throw new SetupReadingException($"\"{run}\" has placed nothing.");
@@ -598,22 +549,19 @@ internal sealed class IntactReading(IReadOnlyList<string> runs) : Reading
 
 /// <summary>A check's reading of the world, read each second of the run and kept, then
 /// read back per second when the check runs.</summary>
-internal sealed class SampledReading(Reading inner) : Reading
-{
+internal sealed class SampledReading(Reading inner) : Reading {
   private readonly List<object> _values = [];
 
   public override IEnumerable<Reading> Children => [inner];
 
-  public override void Start(ReadingContext ctx)
-  {
+  public override void Start(ReadingContext ctx) {
     _values.Clear();
     base.Start(ctx);
   }
 
   /// <summary>Reads and keeps second <see cref="ReadingContext.Second"/>'s value; seconds are
   /// sampled in order from 0.</summary>
-  public void Sample(ReadingContext ctx)
-  {
+  public void Sample(ReadingContext ctx) {
     if (ctx.Second != _values.Count)
       throw new InvalidOperationException(
         $"{Describe} sampled at {ctx.Second} after {_values.Count} samples."
@@ -643,8 +591,7 @@ internal sealed record ReadingScope(
 );
 
 /// <summary>Parses the reading forms of setups.md, Readings.</summary>
-internal static class SetupReadings
-{
+internal static class SetupReadings {
   private static readonly string[] Forms =
   [
     "member",
@@ -673,8 +620,7 @@ internal static class SetupReadings
     JToken? token,
     SetupJson.Where where,
     ReadingScope scope
-  )
-  {
+  ) {
     Reading reading = ParseForm(token, where, scope);
     return
       scope.InCheck
@@ -692,8 +638,7 @@ internal static class SetupReadings
     JToken? token,
     SetupJson.Where where,
     ReadingScope scope
-  )
-  {
+  ) {
     if (token is JValue)
       return new ValueReading(SetupJson.Literal(token, where));
     JObject node = SetupJson.Object(token, where);
@@ -711,10 +656,8 @@ internal static class SetupReadings
       throw where.Fail($"\"{form}\" is read in record only.");
     if (form == "series" && !scope.InCheck)
       throw where.Fail("\"series\" is read in checks only.");
-    switch (form)
-    {
-      case "member":
-      {
+    switch (form) {
+      case "member": {
         SetupJson.RefuseUnknown(node, where, "at", "member", "or");
         return new MemberReading(
           At(node, where, scope),
@@ -722,8 +665,7 @@ internal static class SetupReadings
           Or(node, where)
         );
       }
-      case "tree":
-      {
+      case "tree": {
         SetupJson.RefuseUnknown(node, where, "at", "tree", "or");
         return new TreeReading(
           At(node, where, scope),
@@ -731,16 +673,14 @@ internal static class SetupReadings
           Or(node, where)
         );
       }
-      case "block":
-      {
+      case "block": {
         SetupJson.RefuseUnknown(node, where, "at", "block");
         return new BlockReading(
           At(node, where, scope),
           SetupJson.String(node["block"], where.In("block"))
         );
       }
-      case "asm":
-      {
+      case "asm": {
         SetupJson.RefuseUnknown(node, where, "at", "asm");
         string what = SetupJson.String(node["asm"], where.In("asm"));
         if (
@@ -754,8 +694,7 @@ internal static class SetupReadings
             );
         return new AsmReading(At(node, where, scope), what);
       }
-      case "network":
-      {
+      case "network": {
         SetupJson.RefuseUnknown(node, where, "at", "network", "member", "or");
         string? member =
           node["member"] == null
@@ -770,46 +709,40 @@ internal static class SetupReadings
           Or(node, where)
         );
       }
-      case "static":
-      {
+      case "static": {
         SetupJson.RefuseUnknown(node, where, "static");
         return new StaticReading(
           SetupJson.String(node["static"], where.In("static"))
         );
       }
-      case "value":
-      {
+      case "value": {
         SetupJson.RefuseUnknown(node, where, "value");
         return new ValueReading(
           SetupJson.Literal(node["value"], where.In("value"))
         );
       }
-      case "sum" or "product":
-      {
+      case "sum" or "product": {
         SetupJson.RefuseUnknown(node, where, form);
         return new ArithmeticReading(
           form,
           Many(node[form], where.In(form), scope)
         );
       }
-      case "quotient":
-      {
+      case "quotient": {
         SetupJson.RefuseUnknown(node, where, form);
         IReadOnlyList<Reading> terms = Many(node[form], where.In(form), scope);
         if (terms.Count != 2)
           throw where.In(form).Fail("takes two readings.");
         return new ArithmeticReading(form, terms);
       }
-      case "abs":
-      {
+      case "abs": {
         SetupJson.RefuseUnknown(node, where, form);
         return new ArithmeticReading(
           form,
           [Parse(node[form], where.In(form), scope)]
         );
       }
-      case "when":
-      {
+      case "when": {
         SetupJson.RefuseUnknown(node, where, "when", "then", "else");
         if (node["then"] == null)
           throw where.Fail("\"when\" takes a \"then\".");
@@ -823,21 +756,18 @@ internal static class SetupReadings
       }
       case "words":
         return Words(node, where, scope);
-      case "delta" or "rise":
-      {
+      case "delta" or "rise": {
         SetupJson.RefuseUnknown(node, where, form);
         return new ChangeReading(
           Parse(node[form], where.In(form), scope),
           rise: form == "rise"
         );
       }
-      case "before":
-      {
+      case "before": {
         SetupJson.RefuseUnknown(node, where, form);
         return new BeforeReading(Parse(node[form], where.In(form), scope));
       }
-      default:
-      {
+      default: {
         SetupJson.RefuseUnknown(node, where, "series");
         string series = SetupJson.String(node["series"], where.In("series"));
         int dot = series.IndexOf('.');
@@ -854,15 +784,13 @@ internal static class SetupReadings
     JObject node,
     SetupJson.Where where,
     ReadingScope scope
-  )
-  {
+  ) {
     SetupJson.RefuseUnknown(node, where, "words");
     JArray entries = SetupJson.Array(node["words"], where.In("words"));
     if (entries.Count == 0)
       throw where.In("words").Fail("takes a last word.");
     var rules = new List<(ReadingTest, string)>();
-    for (int i = 0; i < entries.Count - 1; i++)
-    {
+    for (int i = 0; i < entries.Count - 1; i++) {
       SetupJson.Where at = where.In("words").At(i);
       JObject rule = SetupJson.Object(entries[i], at);
       SetupJson.RefuseUnknown(rule, at, "when", "word");
@@ -876,8 +804,7 @@ internal static class SetupReadings
     SetupJson.Where lastAt = where.In("words").At(entries.Count - 1);
     JToken last = entries[^1];
     bool lower = false;
-    if (last is JObject o && o["lower"] != null)
-    {
+    if (last is JObject o && o["lower"] != null) {
       lower = SetupJson.Bool(o["lower"], lastAt.In("lower"));
       last = (JObject)o.DeepClone();
       ((JObject)last).Remove("lower");
@@ -900,8 +827,7 @@ internal static class SetupReadings
     JObject node,
     SetupJson.Where where,
     ReadingScope scope
-  )
-  {
+  ) {
     if (node["at"] == null)
       return scope.DefaultAt ?? throw where.Fail("takes an \"at\".");
     SetupPosition at = SetupPosition.Parse(node["at"], where.In("at"));

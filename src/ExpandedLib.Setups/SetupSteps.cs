@@ -6,8 +6,7 @@ namespace ExpandedLib.Scenarios;
 
 /// <summary>The ids a file names outside their declarations, gathered as it parses and
 /// resolved once every declaration is known.</summary>
-internal sealed class SetupReferences
-{
+internal sealed class SetupReferences {
   private readonly List<(string Id, SetupJson.Where Where)> _placements = [];
   private readonly List<(
     SeriesReading Reading,
@@ -22,8 +21,7 @@ internal sealed class SetupReferences
     SetupJson.Where Where
   )> SeriesNamed => _series;
 
-  public void Position(SetupPosition position, SetupJson.Where where)
-  {
+  public void Position(SetupPosition position, SetupJson.Where where) {
     if (position.Of != null)
       _placements.Add((position.Of, where));
   }
@@ -46,8 +44,7 @@ internal sealed class SetupStep(
   IReadOnlyList<ReadingTest> tests,
   IReadOnlyList<(string Code, int Count)>? draws = null,
   IReadOnlyList<(string Code, int Count)>? gives = null
-)
-{
+) {
   public string Kind => kind;
 
   /// <summary>The step's object under its kind; a bare number for <c>wait</c>.</summary>
@@ -79,10 +76,8 @@ internal sealed class SetupStep(
 }
 
 /// <summary>Parses steps (scenarios.md, Steps, with the kinds setups.md adds).</summary>
-internal static class SetupSteps
-{
-  private static readonly Dictionary<string, string[]> Keys = new()
-  {
+internal static class SetupSteps {
+  private static readonly Dictionary<string, string[]> Keys = new() {
     ["place"] =
     [
       "id",
@@ -208,8 +203,7 @@ internal static class SetupSteps
     ["pickup"] = ["at", "code", "offHand"],
   };
 
-  private static readonly Dictionary<string, string[]> Required = new()
-  {
+  private static readonly Dictionary<string, string[]> Required = new() {
     ["place"] = ["code", "at"],
     ["complete"] = ["of"],
     ["run"] = ["code", "from", "to"],
@@ -250,8 +244,7 @@ internal static class SetupSteps
         .Select((t, i) => Parse(t, where.At(i), references, refused)),
     ];
 
-  private static void ValidateAim(JToken hit, SetupJson.Where at)
-  {
+  private static void ValidateAim(JToken hit, SetupJson.Where at) {
     JArray cell = SetupJson.Array(hit, at);
     if (cell.Count != 3)
       throw at.Fail("is block units, x, y and z.");
@@ -259,13 +252,11 @@ internal static class SetupSteps
       SetupJson.Number(cell[i], at.At(i));
   }
 
-  private static void ValidateHit(JToken hit, SetupJson.Where at)
-  {
+  private static void ValidateHit(JToken hit, SetupJson.Where at) {
     JArray cell = SetupJson.Array(hit, at);
     if (cell.Count != 3)
       throw at.Fail("is three sixteenths, x, y and z.");
-    for (int i = 0; i < 3; i++)
-    {
+    for (int i = 0; i < 3; i++) {
       double v = SetupJson.Number(cell[i], at.At(i));
       if (!(v >= 0 && v <= 16))
         throw at.At(i).Fail($"{v} is outside 0 to 16.");
@@ -279,8 +270,7 @@ internal static class SetupSteps
     SetupJson.Where where,
     SetupReferences references,
     params string[] refused
-  )
-  {
+  ) {
     JObject node = SetupJson.Object(token, where);
     string[] kinds =
     [
@@ -312,8 +302,7 @@ internal static class SetupSteps
       throw where.Fail($"\"{kind}\" is not a step here.");
     var at = new SetupJson.Where(where.File, $"{where.Path} ({kind})");
     JToken body = node[kind]!;
-    if (kind == "wait" && body is JValue)
-    {
+    if (kind == "wait" && body is JValue) {
       if (SetupJson.Number(body, at) < 0)
         throw at.Fail("waits no negative time.");
       return new SetupStep(kind, body, null, where.Path, [], [], draws, gives);
@@ -324,8 +313,7 @@ internal static class SetupSteps
       if (o[key] == null)
         throw at.Fail($"takes \"{key}\".");
     string? id = null;
-    if (o["id"] != null)
-    {
+    if (o["id"] != null) {
       id = SetupJson.String(o["id"], at.In("id"));
       if (!SetupJson.IsId(id))
         throw at.In("id")
@@ -337,15 +325,13 @@ internal static class SetupSteps
       SetupJson.Bool(o["keep"], at.In("keep"));
     if (kind is "use" or "fit" or "takeoff" && o["hit"] != null)
       ValidateHit(o["hit"]!, at.In("hit"));
-    if (kind == "interact" && o["hit"] != null)
-    {
+    if (kind == "interact" && o["hit"] != null) {
       if (o["control"] == null)
         throw at.In("hit")
           .Fail("aims at a control's box and needs \"control\".");
       ValidateAim(o["hit"]!, at.In("hit"));
     }
-    if (kind == "interact" && o["aim"] != null)
-    {
+    if (kind == "interact" && o["aim"] != null) {
       string aim = SetupJson.String(o["aim"], at.In("aim"));
       if (aim is not ("direct" or "ray"))
         throw at.In("aim").Fail($"\"{aim}\" is not \"direct\" or \"ray\".");
@@ -412,8 +398,7 @@ internal static class SetupSteps
         var (v, i) in SetupJson
           .Array(open, at.In("open"))
           .Select((v, i) => (v, i))
-      )
-      {
+      ) {
         SetupJson.Where w = at.In("open").At(i);
         JObject face = SetupJson.Object(v, w);
         SetupJson.RefuseUnknown(face, w, "at", "face");
@@ -430,8 +415,7 @@ internal static class SetupSteps
       references
     );
     var tests = new List<ReadingTest>();
-    if (kind is "wait" or "repeat")
-    {
+    if (kind is "wait" or "repeat") {
       if (o["until"] != null)
         tests.AddRange(
           ReadingTests.ParseList(o["until"], at.In("until"), scope)
@@ -457,8 +441,7 @@ internal static class SetupSteps
     return new SetupStep(kind, o, id, where.Path, steps, tests, draws, gives);
   }
 
-  private static void ValidateCraft(JObject o, SetupJson.Where at)
-  {
+  private static void ValidateCraft(JObject o, SetupJson.Where at) {
     SetupJson.String(o["output"], at.In("output"));
     if (o["recipe"] != null)
       SetupJson.String(o["recipe"], at.In("recipe"));

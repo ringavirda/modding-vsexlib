@@ -5,8 +5,7 @@ using Newtonsoft.Json.Linq;
 
 namespace ExpandedLib.Scenarios;
 
-internal enum SetupCheckKind
-{
+internal enum SetupCheckKind {
   Never,
   Always,
   Steady,
@@ -21,8 +20,7 @@ internal sealed record SetupCheckFailure(
   string Says,
   int Second,
   string Readings
-)
-{
+) {
   public override string ToString() =>
     Second < 0
       ? $"check {Id} ({Says}) fails: {Readings}"
@@ -30,10 +28,8 @@ internal sealed record SetupCheckFailure(
 }
 
 /// <summary>One entry of <c>checks</c> (setups.md, Checks).</summary>
-internal sealed class SetupCheck
-{
-  private SetupCheck(string id, string says, SetupCheckKind kind)
-  {
+internal sealed class SetupCheck {
+  private SetupCheck(string id, string says, SetupCheckKind kind) {
     Id = id;
     Says = says;
     Kind = kind;
@@ -75,8 +71,7 @@ internal sealed class SetupCheck
     JToken? token,
     SetupJson.Where where,
     SetupReferences references
-  )
-  {
+  ) {
     JObject node = SetupJson.Object(token, where);
     SetupJson.RefuseUnknown(
       node,
@@ -131,17 +126,14 @@ internal sealed class SetupCheck
     );
     bool steadyWindow = window == "steady";
     bool allOrders = orders == "all";
-    switch (kind)
-    {
-      case "never" or "always":
-      {
+    switch (kind) {
+      case "never" or "always": {
         ReadingTest test = ReadingTests.Parse(node[kind], at, scope);
         return new SetupCheck(
           id,
           says,
           kind == "never" ? SetupCheckKind.Never : SetupCheckKind.Always
-        )
-        {
+        ) {
           SteadyWindow = steadyWindow,
           AllOrders = allOrders,
           Test = test,
@@ -151,22 +143,18 @@ internal sealed class SetupCheck
           ],
         };
       }
-      case "steady":
-      {
+      case "steady": {
         string series = SetupJson.String(node[kind], at);
-        return new SetupCheck(id, says, SetupCheckKind.Steady)
-        {
+        return new SetupCheck(id, says, SetupCheckKind.Steady) {
           SteadyWindow = steadyWindow,
           AllOrders = allOrders,
           Series = series == "*" ? null : SeriesNamed(series, at, scope),
         };
       }
-      case "mean":
-      {
+      case "mean": {
         JObject mean = SetupJson.Object(node[kind], at);
         SetupJson.RefuseUnknown(mean, at, "series", "equals", "within");
-        return new SetupCheck(id, says, SetupCheckKind.Mean)
-        {
+        return new SetupCheck(id, says, SetupCheckKind.Mean) {
           SteadyWindow = steadyWindow,
           AllOrders = allOrders,
           Series = SeriesNamed(
@@ -178,14 +166,12 @@ internal sealed class SetupCheck
           MeanWithin = (float)SetupJson.Number(mean["within"], at.In("within")),
         };
       }
-      default:
-      {
+      default: {
         IReadOnlyList<string> runs = SetupJson.Strings(node[kind], at);
         if (runs.Count == 0)
           throw at.Fail("names no run.");
         var intact = new SampledReading(new IntactReading(runs));
-        return new SetupCheck(id, says, SetupCheckKind.Intact)
-        {
+        return new SetupCheck(id, says, SetupCheckKind.Intact) {
           SteadyWindow = steadyWindow,
           AllOrders = allOrders,
           Runs = runs,
@@ -206,27 +192,22 @@ internal sealed class SetupCheck
 
   /// <summary>Runs the check over a finished <paramref name="recording"/> whose
   /// <see cref="Sampled"/> readings were sampled every second; null when it holds.</summary>
-  public SetupCheckFailure? Run(SetupRecording recording)
-  {
-    var ctx = new ReadingContext(null, recording)
-    {
+  public SetupCheckFailure? Run(SetupRecording recording) {
+    var ctx = new ReadingContext(null, recording) {
       Phase = ReadingPhase.Check,
     };
     int from = SteadyWindow ? recording.SteadyFrom : 0;
     int to = SteadyWindow ? recording.SteadyTo : recording.Seconds;
-    switch (Kind)
-    {
+    switch (Kind) {
       case SetupCheckKind.Never or SetupCheckKind.Always:
-        for (int t = from; t < to; t++)
-        {
+        for (int t = from; t < to; t++) {
           ctx.Second = t;
           if (Test!.Holds(ctx) == (Kind == SetupCheckKind.Never))
             return new SetupCheckFailure(Id, Says, t, Test.Describe(ctx));
         }
         return null;
       case SetupCheckKind.Intact:
-        for (int t = from; t < to; t++)
-        {
+        for (int t = from; t < to; t++) {
           ctx.Second = t;
           if (_intact!.Read(ctx) is false)
             return new SetupCheckFailure(
@@ -237,8 +218,7 @@ internal sealed class SetupCheck
             );
         }
         return null;
-      case SetupCheckKind.Steady:
-      {
+      case SetupCheckKind.Steady: {
         IReadOnlyList<string> unsteady = recording.Unsteady();
         string[] failing =
         [
@@ -255,8 +235,7 @@ internal sealed class SetupCheck
             "unsteady " + string.Join(", ", failing)
           );
       }
-      default:
-      {
+      default: {
         double mean = recording.SteadyMean(Series!.Id, Series.Name);
         return Math.Abs(mean - MeanEquals) <= MeanWithin
           ? null

@@ -8,8 +8,7 @@ namespace ExpandedLib.Scenarios;
 
 /// <summary>The world a setup's readings and positions are read against: the harness's fake
 /// world or a live server's.</summary>
-internal interface ISetupWorld
-{
+internal interface ISetupWorld {
   /// <summary>Handed to a member method whose parameters take an <see cref="IWorldAccessor"/>
   /// or an <see cref="IBlockAccessor"/>.</summary>
   IWorldAccessor World { get; }

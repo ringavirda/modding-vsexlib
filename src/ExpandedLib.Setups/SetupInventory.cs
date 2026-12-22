@@ -5,8 +5,7 @@ using Vintagestory.API.Config;
 namespace ExpandedLib.Scenarios;
 
 /// <summary>The player inventory work the <c>fillInventory</c> step does in both setup runners.</summary>
-internal static class SetupInventory
-{
+internal static class SetupInventory {
   /// <summary>The numbered hotbar slots, from 0; the skill and off hand slots follow them.</summary>
   public const int HotbarSlots = 10;
 
@@ -20,8 +19,7 @@ internal static class SetupInventory
   /// <param name="item">The item or block each stack holds; its <see cref="CollectibleObject.MaxStackSize"/>
   /// sets the stack size.</param>
   /// <returns>The number of slots filled.</returns>
-  public static int Fill(IPlayer player, CollectibleObject item)
-  {
+  public static int Fill(IPlayer player, CollectibleObject item) {
     IPlayerInventoryManager manager = player.InventoryManager;
     var slots = new List<ItemSlot>();
     if (
@@ -38,8 +36,7 @@ internal static class SetupInventory
     )
       slots.AddRange(pack);
     int filled = 0;
-    foreach (ItemSlot slot in slots)
-    {
+    foreach (ItemSlot slot in slots) {
       var stack = new ItemStack(item, item.MaxStackSize);
       if (slot.Inventory != null && !slot.CanHold(new DummySlot(stack)))
         continue;

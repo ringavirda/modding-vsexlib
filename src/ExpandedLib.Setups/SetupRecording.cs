@@ -16,8 +16,7 @@ internal sealed class SetupRecordingMismatchException(string message)
   : Exception(message);
 
 /// <summary>Decimal places a recorded number keeps, by what it measures.</summary>
-internal static class SetupDigits
-{
+internal static class SetupDigits {
   /// <summary>A volume in litres or units, or a rate of either per second.</summary>
   public const int Volume = 2;
 
@@ -32,8 +31,7 @@ internal static class SetupDigits
 
   /// <summary>The places a machine value or constant in <paramref name="unit"/> keeps.</summary>
   public static int Of(string unit) =>
-    unit switch
-    {
+    unit switch {
       "L" or "l/s" => Volume,
       "atm" => Pressure,
       "C" => Temperature,
@@ -42,8 +40,7 @@ internal static class SetupDigits
 
   /// <summary><paramref name="value"/> rounded to <paramref name="digits"/> places away from
   /// zero, invariant culture, negative zero written as zero.</summary>
-  public static string Fixed(float value, int digits)
-  {
+  public static string Fixed(float value, int digits) {
     double rounded = Math.Round(
       (double)value,
       digits,
@@ -60,8 +57,7 @@ internal static class SetupDigits
 /// pressure, temperature and volume, each machine's state and values. A series writes
 /// <c>[second, value]</c> when the value rounded to <see cref="SetupDigits"/> places changes.
 /// </summary>
-internal sealed class SetupRecording
-{
+internal sealed class SetupRecording {
   /// <summary>Largest file <see cref="Save"/> writes, in bytes.</summary>
   public const int MaxBytes = 1024 * 1024;
 
@@ -101,8 +97,7 @@ internal sealed class SetupRecording
     IReadOnlyList<(string Mod, string Version)> mods,
     int seconds,
     (int From, int To)? steady = null
-  )
-  {
+  ) {
     if (seconds < 3)
       throw new ArgumentOutOfRangeException(nameof(seconds));
     (int from, int to) = steady ?? (seconds - seconds / 3, seconds);
@@ -123,8 +118,7 @@ internal sealed class SetupRecording
     ISetupWorld world,
     string game,
     IReadOnlyList<(string Mod, string Version)> mods
-  )
-  {
+  ) {
     var recording = new SetupRecording(
       file.RecordName,
       game,
@@ -132,16 +126,14 @@ internal sealed class SetupRecording
       file.Seconds,
       file.Steady
     );
-    foreach (RecordedRunSpec run in file.Record.Runs)
-    {
+    foreach (RecordedRunSpec run in file.Record.Runs) {
       BlockPos at = run.At.Resolve(world);
       if (run.Entered == null)
         recording.Run(run.Id, at);
       else
         recording.MoltenRun(run.Id, at, run.Entered);
     }
-    foreach (RecordedMachineSpec spec in file.Record.Machines)
-    {
+    foreach (RecordedMachineSpec spec in file.Record.Machines) {
       RecordedMachine machine = recording
         .Machine(spec.Id, spec.Code)
         .State(spec.State);
@@ -155,8 +147,7 @@ internal sealed class SetupRecording
 
   /// <summary>Records the pipe run owning <paramref name="pos"/> as <paramref name="id"/>. A
   /// second with no network or no state there reads as an empty medium and zeros.</summary>
-  public RecordedRun Run(string id, BlockPos pos)
-  {
+  public RecordedRun Run(string id, BlockPos pos) {
     var run = new RecordedRun(id, pos);
     _runs.Add(run);
     return run;
@@ -165,8 +156,7 @@ internal sealed class SetupRecording
   /// <summary>Records the molten run owning <paramref name="pos"/> as <paramref name="id"/>,
   /// written after the pipe runs; its flow is the <c>rise</c> of <paramref name="entered"/>, the
   /// units that have entered the run.</summary>
-  public RecordedMoltenRun MoltenRun(string id, BlockPos pos, Reading entered)
-  {
+  public RecordedMoltenRun MoltenRun(string id, BlockPos pos, Reading entered) {
     var run = new RecordedMoltenRun(
       id,
       pos,
@@ -177,8 +167,7 @@ internal sealed class SetupRecording
   }
 
   /// <summary>Records a machine as <paramref name="id"/>, placed as <paramref name="code"/>.</summary>
-  public RecordedMachine Machine(string id, string code)
-  {
+  public RecordedMachine Machine(string id, string code) {
     var machine = new RecordedMachine(id, code);
     _machines.Add(machine);
     return machine;
@@ -192,8 +181,7 @@ internal sealed class SetupRecording
   /// <summary>Reads what the recording keeps from the finished build: the baselines of
   /// <c>delta</c> and <c>rise</c>, and the constants.</summary>
   /// <exception cref="SetupReadingException">A run's cell is on no network of its type.</exception>
-  public void Start(ReadingContext ctx)
-  {
+  public void Start(ReadingContext ctx) {
     ctx.Phase = ReadingPhase.Start;
     ctx.Second = -1;
     foreach (RecordedRun run in _runs)
@@ -209,8 +197,7 @@ internal sealed class SetupRecording
 
   /// <summary>Reads the <c>before</c> readings of second <paramref name="second"/>, before its
   /// ticks.</summary>
-  public void Before(int second, ReadingContext ctx)
-  {
+  public void Before(int second, ReadingContext ctx) {
     ctx.Phase = ReadingPhase.Before;
     ctx.Second = second;
     foreach (Reading reading in Readings)
@@ -219,8 +206,7 @@ internal sealed class SetupRecording
 
   /// <summary>Reads every run and machine as second <paramref name="second"/>, after its ticks.
   /// Seconds are sampled in order from 0, after <see cref="Start"/>.</summary>
-  public void Sample(int second, ReadingContext ctx)
-  {
+  public void Sample(int second, ReadingContext ctx) {
     if (!_started)
       throw new InvalidOperationException($"Sample({second}) before Start.");
     if (second != _samples)
@@ -248,8 +234,7 @@ internal sealed class SetupRecording
   /// <summary>The rounded value <c>{id}.{name}</c> held at <paramref name="second"/>: a float, or
   /// a string for a word.</summary>
   /// <exception cref="SetupReadingException">No such series, or the second is not recorded.</exception>
-  public object ValueAt(string id, string name, int second)
-  {
+  public object ValueAt(string id, string name, int second) {
     Series series =
       Find(id, name)
       ?? throw new SetupReadingException($"No series {id}.{name} is recorded.");
@@ -259,8 +244,7 @@ internal sealed class SetupRecording
   }
 
   /// <summary>The time-weighted mean of <c>{id}.{name}</c> over the steady window.</summary>
-  public double SteadyMean(string id, string name)
-  {
+  public double SteadyMean(string id, string name) {
     RequireComplete();
     return (
       Find(id, name)
@@ -276,8 +260,7 @@ internal sealed class SetupRecording
   /// <summary>The steady figure of every series, keyed <c>{id}.{series}</c>: a number is the
   /// time-weighted mean over the steady window, a word the one held longest in it (the
   /// earliest on a tie).</summary>
-  public IReadOnlyDictionary<string, object> Steady()
-  {
+  public IReadOnlyDictionary<string, object> Steady() {
     RequireComplete();
     var steady = new Dictionary<string, object>();
     foreach (var (owner, series) in AllSeries())
@@ -288,8 +271,7 @@ internal sealed class SetupRecording
   /// <summary>The series, keyed <c>{id}.{series}</c>, that are not steady: a number whose
   /// means over the two halves of the steady window differ by more than 5% of the larger
   /// (0.05 when that is below 1), a word not the longest held in both halves.</summary>
-  public IReadOnlyList<string> Unsteady()
-  {
+  public IReadOnlyList<string> Unsteady() {
     RequireComplete();
     return
     [
@@ -327,8 +309,7 @@ internal sealed class SetupRecording
     bool write,
     bool partial = false,
     bool gate = false
-  )
-  {
+  ) {
     Moved = null;
     string text = partial ? TextSoFar() : Text();
     if (Encoding.UTF8.GetByteCount(text) > MaxBytes)
@@ -339,8 +320,7 @@ internal sealed class SetupRecording
     string received = Path.Combine(folder, _setup + ".received.json");
     string moved = Path.Combine(folder, _setup + ".moved.txt");
     Directory.CreateDirectory(folder);
-    if (write || !File.Exists(committed))
-    {
+    if (write || !File.Exists(committed)) {
       Replace(committed, text);
       File.Delete(received);
       File.Delete(moved);
@@ -348,8 +328,7 @@ internal sealed class SetupRecording
     }
     string was = File.ReadAllText(committed);
     List<string> differences = Differences(was, text);
-    if (differences.Count == 0)
-    {
+    if (differences.Count == 0) {
       File.Delete(received);
       File.Delete(moved);
       return text;
@@ -370,15 +349,13 @@ internal sealed class SetupRecording
   /// <paramref name="committed"/>, one entry each naming the line and the text around the first
   /// differing character; empty when the two texts are equal.
   /// </summary>
-  public static List<string> Differences(string committed, string recorded)
-  {
+  public static List<string> Differences(string committed, string recorded) {
     var differences = new List<string>();
     if (committed == recorded)
       return differences;
     string[] was = committed.Split('\n');
     string[] now = recorded.Split('\n');
-    for (int i = 0; i < Math.Max(was.Length, now.Length); i++)
-    {
+    for (int i = 0; i < Math.Max(was.Length, now.Length); i++) {
       string? a = i < was.Length ? was[i] : null;
       string? b = i < now.Length ? now[i] : null;
       if (a == b)
@@ -403,8 +380,7 @@ internal sealed class SetupRecording
     string record,
     string committed,
     string received
-  )
-  {
+  ) {
     using JsonDocument was = JsonDocument.Parse(committed);
     using JsonDocument now = JsonDocument.Parse(received);
     JsonElement a = was.RootElement;
@@ -419,36 +395,33 @@ internal sealed class SetupRecording
     string old = "absent";
     string recorded = "absent";
     foreach (string section in new[] { "runs", "machines" })
-    foreach (string owner in Keys(Member(a, section), Member(b, section)))
-    {
-      JsonElement? seriesA = Member(
-        Member(Member(a, section), owner),
-        "series"
-      );
-      JsonElement? seriesB = Member(
-        Member(Member(b, section), owner),
-        "series"
-      );
-      foreach (string name in Keys(seriesA, seriesB))
-      {
-        JsonElement? changesA = Member(seriesA, name);
-        JsonElement? changesB = Member(seriesB, name);
-        for (int second = 0; second < seconds; second++)
-        {
-          string? x = Held(changesA, second);
-          string? y = Held(changesB, second);
-          if (x == y)
-            continue;
-          samples++;
-          if (second >= earliest)
-            continue;
-          earliest = second;
-          figure = $"{section}.{owner}.{name}@{second}";
-          old = x ?? "absent";
-          recorded = y ?? "absent";
+      foreach (string owner in Keys(Member(a, section), Member(b, section))) {
+        JsonElement? seriesA = Member(
+          Member(Member(a, section), owner),
+          "series"
+        );
+        JsonElement? seriesB = Member(
+          Member(Member(b, section), owner),
+          "series"
+        );
+        foreach (string name in Keys(seriesA, seriesB)) {
+          JsonElement? changesA = Member(seriesA, name);
+          JsonElement? changesB = Member(seriesB, name);
+          for (int second = 0; second < seconds; second++) {
+            string? x = Held(changesA, second);
+            string? y = Held(changesB, second);
+            if (x == y)
+              continue;
+            samples++;
+            if (second >= earliest)
+              continue;
+            earliest = second;
+            figure = $"{section}.{owner}.{name}@{second}";
+            old = x ?? "absent";
+            recorded = y ?? "absent";
+          }
         }
       }
-    }
     if (samples == 0)
       (figure, old, recorded) = FirstLeaf("", a, b) ?? ("text", old, recorded);
     return string.Join(
@@ -467,8 +440,7 @@ internal sealed class SetupRecording
       ? value
       : null;
 
-  private static IEnumerable<string> Keys(JsonElement? a, JsonElement? b)
-  {
+  private static IEnumerable<string> Keys(JsonElement? a, JsonElement? b) {
     var seen = new HashSet<string>();
     foreach (JsonElement? e in new[] { a, b })
       if (e is { ValueKind: JsonValueKind.Object } o)
@@ -477,12 +449,10 @@ internal sealed class SetupRecording
             yield return p.Name;
   }
 
-  private static string? Held(JsonElement? changes, int second)
-  {
+  private static string? Held(JsonElement? changes, int second) {
     string? held = null;
     if (changes is { ValueKind: JsonValueKind.Array } list)
-      foreach (JsonElement change in list.EnumerateArray())
-      {
+      foreach (JsonElement change in list.EnumerateArray()) {
         if (change[0].GetInt32() > second)
           break;
         held = Compact(change[1]);
@@ -497,8 +467,7 @@ internal sealed class SetupRecording
     string path,
     JsonElement? a,
     JsonElement? b
-  )
-  {
+  ) {
     if (a == null && b == null)
       return null;
     if (a == null || b == null || a.Value.ValueKind != b.Value.ValueKind)
@@ -516,8 +485,7 @@ internal sealed class SetupRecording
             path == "" ? key : path + "." + key,
             Member(x, key),
             Member(y, key)
-          ) is
-          { } found
+          ) is { } found
         )
           return found;
     if (x.ValueKind == JsonValueKind.Array)
@@ -527,8 +495,7 @@ internal sealed class SetupRecording
             path + "." + i.ToString(CultureInfo.InvariantCulture),
             i < x.GetArrayLength() ? x[i] : null,
             i < y.GetArrayLength() ? y[i] : null
-          ) is
-          { } found
+          ) is { } found
         )
           return found;
     if (
@@ -540,8 +507,7 @@ internal sealed class SetupRecording
   }
 
   /// <summary>Up to 40 characters either side of <paramref name="at"/>, or "absent".</summary>
-  private static string Around(string? line, int at)
-  {
+  private static string Around(string? line, int at) {
     if (line == null)
       return "absent";
     int from = Math.Max(0, at - 40);
@@ -551,8 +517,7 @@ internal sealed class SetupRecording
       + (to < line.Length ? "..." : "");
   }
 
-  private void RequireComplete()
-  {
+  private void RequireComplete() {
     if (_samples != Seconds)
       throw new InvalidOperationException(
         $"{_setup} has {_samples} of {Seconds} samples."
@@ -567,8 +532,7 @@ internal sealed class SetupRecording
 
   /// <summary>The recording's text, as <see cref="Save"/> writes it.</summary>
   /// <exception cref="InvalidOperationException">The recording is incomplete.</exception>
-  public string Text()
-  {
+  public string Text() {
     RequireComplete();
     return Render(Seconds, SteadyFrom, SteadyTo);
   }
@@ -576,8 +540,7 @@ internal sealed class SetupRecording
   /// <summary>The text of a run that ended early: the seconds sampled, with the default steady
   /// window of that length.</summary>
   /// <exception cref="InvalidOperationException">Fewer than 3 seconds were sampled.</exception>
-  public string TextSoFar()
-  {
+  public string TextSoFar() {
     if (_samples < 3)
       throw new InvalidOperationException(
         $"{_setup} has {_samples} samples, under the 3 a recording needs."
@@ -585,8 +548,7 @@ internal sealed class SetupRecording
     return Render(_samples, _samples - _samples / 3, _samples);
   }
 
-  private string Render(int seconds, int steadyFrom, int steadyTo)
-  {
+  private string Render(int seconds, int steadyFrom, int steadyTo) {
     var text = new StringBuilder();
     text.Append("{\"schema\":1,\"setup\":").Append(Quote(_setup));
     text.Append(",\"game\":").Append(Quote(_game));
@@ -676,8 +638,7 @@ internal sealed class SetupRecording
 
   internal static string Quote(string value) => JsonSerializer.Serialize(value);
 
-  private static void Replace(string path, string text)
-  {
+  private static void Replace(string path, string text) {
     if (File.Exists(path) && File.ReadAllText(path) == text)
       return;
     string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -691,8 +652,7 @@ internal sealed class SetupRecording
   /// A run whose flow is in <c>u/s</c> is a molten run.
   /// </summary>
   /// <exception cref="InvalidOperationException">The text is not a schema 1 recording.</exception>
-  public static SetupRecording Parse(string text)
-  {
+  public static SetupRecording Parse(string text) {
     using JsonDocument document = JsonDocument.Parse(text);
     JsonElement root = document.RootElement;
     if (root.GetProperty("schema").GetInt32() != 1)
@@ -710,8 +670,7 @@ internal sealed class SetupRecording
       seconds,
       (steady[0].GetInt32(), steady[1].GetInt32())
     );
-    foreach (JsonProperty run in root.GetProperty("runs").EnumerateObject())
-    {
+    foreach (JsonProperty run in root.GetProperty("runs").EnumerateObject()) {
       JsonElement at = run.Value.GetProperty("at");
       var pos = new BlockPos(
         at[0].GetInt32(),
@@ -727,8 +686,7 @@ internal sealed class SetupRecording
     }
     foreach (
       JsonProperty entry in root.GetProperty("machines").EnumerateObject()
-    )
-    {
+    ) {
       RecordedMachine machine = recording.Machine(
         entry.Name,
         entry.Value.GetProperty("code").GetString()!
@@ -773,21 +731,19 @@ internal sealed class SetupRecording
     return recording;
   }
 
-  private static void ReadSeries(JsonElement series, IEnumerable<Series> all)
-  {
+  private static void ReadSeries(JsonElement series, IEnumerable<Series> all) {
     foreach (Series s in all)
-    foreach (JsonElement change in series.GetProperty(s.Name).EnumerateArray())
-      s.Add(
-        change[0].GetInt32(),
-        change[1].ValueKind == JsonValueKind.String
-          ? change[1].GetString()!
-          : change[1].GetRawText()
-      );
+      foreach (JsonElement change in series.GetProperty(s.Name).EnumerateArray())
+        s.Add(
+          change[0].GetInt32(),
+          change[1].ValueKind == JsonValueKind.String
+            ? change[1].GetString()!
+            : change[1].GetRawText()
+        );
   }
 
   /// <summary>One recorded quantity: its change list and how it is rounded.</summary>
-  internal sealed class Series
-  {
+  internal sealed class Series {
     private readonly List<(int Second, string Text, double Number)> _changes =
     [];
     private readonly bool _word;
@@ -797,8 +753,7 @@ internal sealed class SetupRecording
 
     public string? Unit { get; }
 
-    private Series(string name, string? unit, int digits, bool word)
-    {
+    private Series(string name, string? unit, int digits, bool word) {
       Name = name;
       Unit = unit;
       _digits = digits;
@@ -813,8 +768,7 @@ internal sealed class SetupRecording
     public void Add(int second, float value) =>
       Add(second, SetupDigits.Fixed(value, _digits));
 
-    public void Add(int second, string text)
-    {
+    public void Add(int second, string text) {
       if (_changes.Count > 0 && _changes[^1].Text == text)
         return;
       double number = _word
@@ -823,21 +777,18 @@ internal sealed class SetupRecording
       _changes.Add((second, text, number));
     }
 
-    private (string Text, double Number) At(int second)
-    {
+    private (string Text, double Number) At(int second) {
       var change = _changes.Last(c => c.Second <= second);
       return (change.Text, change.Number);
     }
 
     /// <summary>The rounded value at <paramref name="second"/>: a float, or a string for a word.</summary>
-    public object ValueAt(int second)
-    {
+    public object ValueAt(int second) {
       var (text, number) = At(second);
       return _word ? text : (float)number;
     }
 
-    public double Mean(int from, int to)
-    {
+    public double Mean(int from, int to) {
       double sum = 0d;
       for (int t = from; t < to; t++)
         sum += At(t).Number;
@@ -864,8 +815,7 @@ internal sealed class SetupRecording
     private string SteadyText(int from, int to) =>
       SetupDigits.Fixed((float)Mean(from, to), _digits);
 
-    public bool IsSteady(int from, int to)
-    {
+    public bool IsSteady(int from, int to) {
       int mid = from + (to - from) / 2;
       if (_word)
         return Longest(from, mid) == Longest(mid, to);
@@ -896,8 +846,7 @@ internal sealed class SetupRecording
   }
 
   /// <summary>A pipe run read by a cell it passes through, from its network's state.</summary>
-  internal sealed class RecordedRun
-  {
+  internal sealed class RecordedRun {
     private readonly BlockPos _pos;
     private readonly Series _medium = Series.Word("medium");
     private readonly Series _flow = Series.Number(
@@ -923,8 +872,7 @@ internal sealed class SetupRecording
 
     public string Id { get; }
 
-    public RecordedRun(string id, BlockPos pos)
-    {
+    public RecordedRun(string id, BlockPos pos) {
       _pos = pos.Copy();
       Id = id;
     }
@@ -932,16 +880,14 @@ internal sealed class SetupRecording
     public IEnumerable<Series> All =>
       [_medium, _flow, _pressure, _temperature, _volume];
 
-    public void RequireNetwork(ISetupWorld world)
-    {
+    public void RequireNetwork(ISetupWorld world) {
       if (world.NetworkAt(_pos, "pipe") == null)
         throw new SetupReadingException(
           $"Run {Id} at {_pos} is on no pipe network."
         );
     }
 
-    public void Sample(int second, ISetupWorld world)
-    {
+    public void Sample(int second, ISetupWorld world) {
       object? network = world.NetworkAt(_pos, "pipe");
       object? state =
         network == null ? null : SetupMembers.Walk(network, ["State"], null);
@@ -987,8 +933,7 @@ internal sealed class SetupRecording
   /// the metal standing in it, <c>molten-iron</c>), the units entering it per second, the
   /// hottest standing metal and the units standing in its cells.
   /// </summary>
-  internal sealed class RecordedMoltenRun
-  {
+  internal sealed class RecordedMoltenRun {
     private readonly BlockPos _pos;
     private readonly Series _medium = Series.Word("medium");
     private readonly Series _flow = Series.Number(
@@ -1012,8 +957,7 @@ internal sealed class SetupRecording
     /// <summary>The run's flow: the rise of the units that have entered it.</summary>
     public Reading Entered { get; }
 
-    public RecordedMoltenRun(string id, BlockPos pos, Reading entered)
-    {
+    public RecordedMoltenRun(string id, BlockPos pos, Reading entered) {
       _pos = pos.Copy();
       Entered = entered;
       Id = id;
@@ -1021,16 +965,14 @@ internal sealed class SetupRecording
 
     public IEnumerable<Series> All => [_medium, _flow, _temperature, _volume];
 
-    public void RequireNetwork(ISetupWorld world)
-    {
+    public void RequireNetwork(ISetupWorld world) {
       if (world.NetworkAt(_pos, "molten") == null)
         throw new SetupReadingException(
           $"Run {Id} at {_pos} is on no molten network."
         );
     }
 
-    public void Sample(int second, ReadingContext ctx)
-    {
+    public void Sample(int second, ReadingContext ctx) {
       List<MoltenCellReading> holding =
       [
         .. Cells(ctx.World).Where(c => c.Amount > 0),
@@ -1082,8 +1024,7 @@ internal sealed class SetupRecording
   }
 
   /// <summary>A machine: a state word, named values read each second, and constants.</summary>
-  internal sealed class RecordedMachine
-  {
+  internal sealed class RecordedMachine {
     private readonly Series _state = Series.Word("state");
     private readonly List<(Series Series, Reading Read)> _values = [];
     private readonly List<(
@@ -1098,8 +1039,7 @@ internal sealed class SetupRecording
 
     public string Code { get; }
 
-    public RecordedMachine(string id, string code)
-    {
+    public RecordedMachine(string id, string code) {
       Id = id;
       Code = code;
     }
@@ -1114,43 +1054,37 @@ internal sealed class SetupRecording
         .Concat(_constants.Select(c => c.Read));
 
     /// <summary>Sets the reading whose string form is the machine's state each second.</summary>
-    public RecordedMachine State(Reading read)
-    {
+    public RecordedMachine State(Reading read) {
       _readState = read;
       return this;
     }
 
     /// <summary>Records <paramref name="read"/> each second as <paramref name="name"/>, in
     /// <paramref name="unit"/>, which sets its rounding (<see cref="SetupDigits.Of"/>).</summary>
-    public RecordedMachine Value(string name, string unit, Reading read)
-    {
+    public RecordedMachine Value(string name, string unit, Reading read) {
       _values.Add((Series.Number(name, unit, SetupDigits.Of(unit)), read));
       return this;
     }
 
     /// <summary>Records a figure read once before second 0, written beside the series.</summary>
-    public RecordedMachine Constant(string name, string unit, Reading read)
-    {
+    public RecordedMachine Constant(string name, string unit, Reading read) {
       _constants.Add((name, unit, read));
       return this;
     }
 
-    public RecordedMachine Constant(string name, string unit, float value)
-    {
+    public RecordedMachine Constant(string name, string unit, float value) {
       _constants.Add((name, unit, new ValueReading(value)));
       _constantValues.Add(value);
       return this;
     }
 
-    public void ReadConstants(ReadingContext ctx)
-    {
+    public void ReadConstants(ReadingContext ctx) {
       _constantValues.Clear();
       foreach (var (_, _, read) in _constants)
         _constantValues.Add(read.Number(ctx));
     }
 
-    public void Sample(int second, ReadingContext ctx)
-    {
+    public void Sample(int second, ReadingContext ctx) {
       _state.Add(
         second,
         SetupValues.Text(

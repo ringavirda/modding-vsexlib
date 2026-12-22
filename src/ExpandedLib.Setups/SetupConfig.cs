@@ -9,8 +9,7 @@ namespace ExpandedLib.Scenarios;
 /// <summary>A case's <c>config</c> written through the registers in
 /// <see cref="ExConfigProfiles"/>, and set back when the case ends.</summary>
 /// <param name="file">The setup file's name, which starts every failure message.</param>
-internal sealed class SetupConfig(string file)
-{
+internal sealed class SetupConfig(string file) {
   private readonly List<(
     IExConfigAccess Access,
     string Name,
@@ -22,10 +21,8 @@ internal sealed class SetupConfig(string file)
   /// <exception cref="InvalidOperationException">A mod has no register, a register holds no
   /// such value or refuses it. The values written before it stay written until
   /// <see cref="Restore"/>.</exception>
-  public void Apply(IReadOnlyList<SetupConfigValue> values)
-  {
-    foreach (SetupConfigValue value in values)
-    {
+  public void Apply(IReadOnlyList<SetupConfigValue> values) {
+    foreach (SetupConfigValue value in values) {
       string where = $"config.{value.Mod}.{value.Key}";
       if (!ExConfigProfiles.TryGet(value.Mod, out IExConfigAccess access))
         throw Fail(where, $"\"{value.Mod}\" has no config register.");
@@ -39,8 +36,7 @@ internal sealed class SetupConfig(string file)
   }
 
   /// <summary>Sets every written value back, last first. Does nothing when none is held.</summary>
-  public void Restore()
-  {
+  public void Restore() {
     for (int i = _held.Count - 1; i >= 0; i--)
       _held[i].Access.Set(_held[i].Name, _held[i].Old);
     _held.Clear();
