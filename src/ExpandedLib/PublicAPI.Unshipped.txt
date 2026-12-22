@@ -1816,10 +1816,6 @@ static ExpandedLib.Rendering.ShapeSurfaces.For(Vintagestory.API.Common.AssetLoca
 *REMOVED*ExpandedLib.ExlibConfig.PipeGasCoolPerSecond.set -> void
 *REMOVED*ExpandedLib.ExlibConfig.PipeOverpressureSeconds.get -> float
 *REMOVED*ExpandedLib.ExlibConfig.PipeOverpressureSeconds.set -> void
-*REMOVED*static ExpandedLib.ExlibValues.EvaporationLitresPerDay.get -> float
-*REMOVED*static ExpandedLib.ExlibValues.GasLeakRate.get -> float
-*REMOVED*static ExpandedLib.ExlibValues.LiquidLeakRate.get -> float
-*REMOVED*static ExpandedLib.ExlibValues.LitresPerPipe.get -> float
 *REMOVED*static ExpandedLib.ExlibValues.MetalGlowMinTemp.get -> float
 *REMOVED*static ExpandedLib.ExlibValues.MetalHardenedThreshold.get -> float
 *REMOVED*static ExpandedLib.ExlibValues.MetalLiquidThreshold.get -> float
