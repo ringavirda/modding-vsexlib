@@ -1,3 +1,4 @@
+using ExpandedLib.Rendering;
 using ExpandedLib.Bills;
 using ExpandedLib.Blocks;
 using ExpandedLib.Catalogues;
@@ -60,6 +61,7 @@ public static class ExWorldState {
     FreeCellReach.ResetForWorld();
     ControlBoxes.ResetForWorld();
     LayoutTexts.ResetForWorld();
+    ShapeSurfaces.ResetForWorld();
 
     ExLiquids.ResetForWorld();
     MaterialRoleRegistry.ResetForWorld();
