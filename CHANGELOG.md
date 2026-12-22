@@ -64,6 +64,8 @@ see the git history.
 
 ### Changed
 
+- **Faster start** (ExpandedLib): filling the item views of dependent mods, which a server and a client each do while loading a world, takes about a quarter of the time. The views are unchanged.
+- **`TestWorld.LoadAsGame`** (ExpandedLib.Testing): reads each shape and texture from its file when it is first asked for, not every one during the load.
 - **A setup's `complete` with a `to` below the last stage leaves a multiblock's layout alone** (ExpandedLib.Testing, ExpandedLib.Testing.Live): only the construction stages up to `to` are paid; no cell is raised and no completion is asked.
 - **`HandbookSync` is gone** (ExpandedLib.Testing): handbook prose is authored in the page files, with no HTML source and no lang key to sync; `HandbookFiles` takes its place.
 - **`FlowPipeClass.Riveted` and `BlockPipe.RivetedTier`** (ExpandedLib.Industry): the plated pipe class and tier are renamed riveted, tier value `riveted`; `Plated` and `PlatedTier` are gone, and the `PlatedPipes` sample is `RivetedPipes`. A friction factor of 0.025 is unchanged.

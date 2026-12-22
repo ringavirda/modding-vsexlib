@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using ExpandedLib.Testing;
+using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Xunit;
 using Xunit.Abstractions;
@@ -103,6 +104,60 @@ public class WholeVanillaLoadTests(ITestOutputHelper output) {
       added,
       a => a.Path.EndsWith("caveart.json", StringComparison.Ordinal)
     );
+  }
+
+  // Fails when what a type file declares is kept by its path, or by its length and write time.
+  [Fact]
+  public void A_type_file_that_changes_between_two_loads_is_read_again() {
+    string origin = Directory.CreateTempSubdirectory("typefiles").FullName;
+    try {
+      string file = Path.Combine(origin, "blocktypes", "one.json");
+      Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+      var written = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+      int Mirrored(string code) {
+        File.WriteAllText(file, $"{{ \"code\": \"{code}\" }}");
+        File.SetLastWriteTimeUtc(file, written);
+        return TestWorld.MirrorVanillaTypes(origin, ["game:first"], []).Count;
+      }
+
+      Assert.Equal(1, Mirrored("first"));
+      Assert.Equal(0, Mirrored("other"));
+      Assert.Equal(1, Mirrored("first"));
+    } finally {
+      Directory.Delete(origin, true);
+    }
+  }
+
+  // Fails when a load hands out the assets of the load before it.
+  [Fact]
+  public void A_changed_world_leaves_the_next_load_clean() {
+    var at = new AssetLocation("game:itemtypes/resource/ingot.json");
+    var iron = new AssetLocation("game:ingot-iron");
+    byte[] shipped = File.ReadAllBytes(
+      Path.Combine(
+        VsAssemblyResolver.InstallPath!,
+        "assets",
+        "survival",
+        at.Path
+      )
+    );
+    string attributes;
+    using (var changed = new TestWorld()) {
+      changed.LoadAssets([], null, ["game:ingot-iron"]);
+      Item item = changed.World.GetItem(iron);
+      attributes = item.Attributes.ToString();
+      ((JObject)item.Attributes.Token)["changed"] = true;
+      item.MaxStackSize = 1;
+      Array.Clear(((ICoreAPI)changed.Api).Assets.TryGet(at).Data);
+    }
+
+    using var next = new TestWorld();
+    next.LoadAssets([], null, ["game:ingot-iron"]);
+
+    Assert.Equal(shipped, ((ICoreAPI)next.Api).Assets.TryGet(at).Data);
+    Item loaded = next.World.GetItem(iron);
+    Assert.Equal(attributes, loaded.Attributes.ToString());
+    Assert.NotEqual(1, loaded.MaxStackSize);
   }
 
   // Fails when MayDefine's star branch matches nothing.
