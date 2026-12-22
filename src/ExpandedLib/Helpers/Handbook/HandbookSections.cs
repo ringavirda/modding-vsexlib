@@ -71,6 +71,7 @@ internal static class HandbookSections
     }
     Add(sections, Guide(capi, block));
     Add(sections, Operating(capi, block));
+    Add(sections, Makes(capi, block, JobRegistry.Shared));
     Add(sections, MpLinks?.Invoke(capi, block));
     Add(sections, HandbookStructures.PartOf(capi, block));
     Add(sections, BuiltInPlace(capi.World, block));
@@ -297,6 +298,35 @@ internal static class HandbookSections
   /// hotkeys joined to the mouse button, then the action text. Null when the block has no
   /// implementation or it returns no interaction. A line whose rendered text equals an earlier
   /// one is dropped.</summary>
+  /// <summary>The Makes section of a machine's page: one line per job the block works, its made part then the piece
+  /// it is made from, each opening its page; null for a block that works no job.</summary>
+  internal static HandbookSection? Makes(
+    ICoreClientAPI capi,
+    Block block,
+    JobRegistry jobs
+  )
+  {
+    var lines = new List<HandbookPart[]>();
+    foreach (Job job in jobs.WorkedBy(block))
+    {
+      ResolvedJob resolved = jobs.Resolved(job, capi.World);
+      if (
+        resolved.Output.ResolvedItemStack is not { } made
+        || resolved.Piece.ResolvedItemStack is not { } piece
+      )
+        continue;
+      lines.Add([
+        new StackPart(
+          [made],
+          Lang.Get(ExlibLang.HandbookMakesLine, made.GetName(), piece.GetName())
+        ),
+      ]);
+    }
+    return lines.Count == 0
+      ? null
+      : new HandbookSection(ExlibLang.HandbookMakes, [.. lines]);
+  }
+
   internal static HandbookSection? Operating(ICoreClientAPI capi, Block block)
   {
     HandbookControl[]? help = block

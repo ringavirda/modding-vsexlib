@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Reflection;
+using ExpandedLib.Catalogues;
 using ExpandedLib.Helpers;
 using ExpandedLib.Migrations;
 using ExpandedLib.Networks;
@@ -350,6 +351,48 @@ public class ExmodCommandTests {
 
     Assert.Equal(EnumCommandStatus.Success, result.Status);
     Assert.Contains("command-verify-summary", result.StatusMessage);
+  }
+
+  // Fails when a catalogue's load errors are not kept past the log, are counted or listed under another domain, are
+  // held twice when both sides load the same file, or outlive their world.
+  [Fact]
+  public void Verify_lists_the_load_problems_of_the_domain_asked_for() {
+    var world = new TestWorld();
+    world.Mods.Add("stub", "1.0.0");
+    world.Mods.Add("other", "1.0.0");
+    LoadProblems.ResetForWorld();
+    var log = new RecordingLogger();
+    log.Expect(EnumLogType.Error, "[exlib]");
+    log.Expect(EnumLogType.Warning, "load problems");
+    world.Log.Expect(EnumLogType.Error, "[exlib]");
+    string[] errors =
+    [
+      "stub:config/jobs/a.json: id: is missing",
+      "stub:config/jobs/b.json: inputs: is missing",
+      "other:config/jobs/c.json: id: is missing",
+      "skipping a def with no code",
+    ];
+    for (int side = 0; side < 2; side++)
+      new CatalogueLoadReport("jobs", 4, 0, errors).Log(log);
+
+    Assert.Equal(errors[..2], LoadProblems.Of("stub"));
+    Assert.Equal([errors[3]], LoadProblems.Of("exlib"));
+    TextCommandResult result = VerifySubCommand.Dispatch(
+      world.Api,
+      "stub",
+      "en"
+    );
+    Assert.Equal(EnumCommandStatus.Error, result.Status);
+    Assert.Equal(errors[..2], result.StatusMessage.Split('\n')[1..]);
+
+    LoadProblems.LogCounts(log);
+    Assert.Equal(
+      "[exlib] load problems: exlib 1, other 1, stub 2; list them with /exmod verify <domain>",
+      Assert.Single(log.Warnings)
+    );
+
+    ExWorldState.ResetOnLoad(world.Api);
+    Assert.Empty(LoadProblems.Of(null));
   }
 
   #endregion

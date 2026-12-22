@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExpandedLib.Catalogues;
 using ExpandedLib.Checks;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -49,10 +50,11 @@ internal sealed class VerifySubCommand : IExSubCommand {
           )
         );
     }
-    IReadOnlyList<CheckResult> results = ExlibChecks.Verify(
-      new AssetCheckSource(api),
-      domain
-    );
+    IReadOnlyList<CheckResult> results =
+    [
+      LoadProblems.Check(domain),
+      .. ExlibChecks.Verify(new AssetCheckSource(api), domain),
+    ];
 
     // Logged in full regardless of what the chat window can show.
     ExlibChecks.Log(api.Logger, results);

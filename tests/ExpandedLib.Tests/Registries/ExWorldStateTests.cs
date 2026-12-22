@@ -74,6 +74,12 @@ public class ExWorldStateTests {
       "a thread's flag set for one SetBlock of a creative take-off and cleared in its finally",
     ["ExpandedLib.Catalogues.BayOccupancyLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.BayOccupancyLoader.ItemKeys"] = SchemaKeys,
+    ["ExpandedLib.Catalogues.CraftStepsWork.WorkKeys"] = SchemaKeys,
+    ["ExpandedLib.Catalogues.JobRegistry.<Shared>k__BackingField._resolved"] =
+      "each world's resolved job stacks, weakly keyed by the world and emptied whenever the jobs change",
+    ["ExpandedLib.Catalogues.JobRegistry.<Shared>k__BackingField._schemas"] =
+      "the work schemas, the library's own defined at construction and kept for the process",
+    ["ExpandedLib.Catalogues.CraftStepsWork.StepKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessJobLoader.RootKeys"] = SchemaKeys,
     ["ExpandedLib.Catalogues.ProcessJobLoader.JobKeys"] = SchemaKeys,
     ["ExpandedLib.Industry.Casting.CastingStationLoader.RootKeys"] = SchemaKeys,

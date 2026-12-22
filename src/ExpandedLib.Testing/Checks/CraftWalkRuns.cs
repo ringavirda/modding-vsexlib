@@ -59,11 +59,24 @@ internal static class CraftWalkRuns
     var cache = new Dictionary<string, WalkNeed>(StringComparer.Ordinal);
     for (int i = 0; i < edges.Count; i++)
     {
-      if (
-        round[i] == 0
-        || edges[i].Grid is not { } recipe
-        || owns?.Invoke(edges[i].Output) == false
-      )
+      if (round[i] == 0 || owns?.Invoke(edges[i].Output) == false)
+        continue;
+      if (edges[i].Kind == "job")
+      {
+        executed[i] = RunJob(
+          scene,
+          edges[i],
+          stations,
+          all,
+          cache,
+          reached,
+          round[i],
+          found,
+          crafted
+        );
+        continue;
+      }
+      if (edges[i].Grid is not { } recipe)
         continue;
       WalkEdge edge = edges[i];
       bool inHand = hand.Any(o => o.Grid == recipe);
@@ -151,6 +164,54 @@ internal static class CraftWalkRuns
       }
     }
     return executed;
+  }
+
+  // A job of the shared job format is crafted at the placed station whose order names the job and makes its part.
+  private static bool RunJob(
+    SetupScene scene,
+    WalkEdge edge,
+    List<Station> stations,
+    IReadOnlyList<CollectibleObject> all,
+    Dictionary<string, WalkNeed> cache,
+    Dictionary<string, int> reached,
+    int round,
+    List<(string Key, string Line)> found,
+    List<CraftWalk.CraftedEdge> crafted
+  )
+  {
+    foreach (Station station in stations)
+      if (
+        station.Orders.FirstOrDefault(o =>
+          o.Grid == null
+          && o.Recipe == edge.Name
+          && o.Product.Collectible.Code.ToString() == edge.Output
+        ) is
+        { } order
+      )
+        try
+        {
+          scene.CraftOnce(
+            edge.Name,
+            station.Entity,
+            order,
+            Bill(order, all, cache, reached, round)
+          );
+          crafted.Add(
+            new CraftWalk.CraftedEdge(edge.Output, edge.Name, station.Name)
+          );
+          return true;
+        }
+        catch (InvalidOperationException e)
+        {
+          found.Add(
+            (edge.Output, $"{edge.Output} | station refuses: {e.Message}")
+          );
+          return false;
+        }
+    found.Add(
+      (edge.Output, $"{edge.Output} | no placed station holds {edge.Name}")
+    );
+    return false;
   }
 
   private static bool Holds(

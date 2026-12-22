@@ -74,6 +74,16 @@
       PackagePath="build/schemas/"
     />
     <None
+      Include="../../build/schemas/jobmachines.1.json"
+      Pack="true"
+      PackagePath="build/schemas/"
+    />
+    <None
+      Include="../../build/schemas/jobs.1.json"
+      Pack="true"
+      PackagePath="build/schemas/"
+    />
+    <None
       Include="../../build/LegacyUsings.cs"
       Pack="true"
       PackagePath="build/"

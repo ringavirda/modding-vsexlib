@@ -28,15 +28,7 @@ public static class MPAnim {
   /// <summary>Maps a network rotation angle <c>0..2*pi</c> onto a cyclic animation frame
   /// <c>0..totalFrames</c>.</summary>
   public static float FrameFromAngle(float angleRad, int totalFrames) {
-    if (totalFrames <= 1)
-      return 0f;
-    float frame = GameMath.Mod(
-      angleRad / GameMath.TWOPI * totalFrames,
-      totalFrames
-    );
-    // A ratio landing on a wrap boundary can round up to exactly totalFrames, one past the clip's
-    // last valid index; fold it back to 0.
-    return frame < totalFrames ? frame : 0f;
+    return DrivePose.Frame(angleRad, totalFrames);
   }
 
   /// <summary>The turn sense of a part drawn turning about its local axis whose positive end the
@@ -44,11 +36,7 @@ public static class MPAnim {
   /// turn the part with a vanilla axle on that face. Returns +1 on east, south and down, -1 on west,
   /// north and up, the sign <see cref="BEBehaviorMPFillerPort.DrivenAngleRad"/> applies.</summary>
   public static int FaceSign(BlockFacing face) =>
-    face.Axis switch {
-      EnumAxis.X => face.Normali.X,
-      EnumAxis.Y => -face.Normali.Y,
-      _ => face.Normali.Z,
-    };
+    DrivePose.FaceSign(face.Normali.X, face.Normali.Y, face.Normali.Z);
 
   /// <summary>Pins the running <paramref name="animCode"/> clip's frame to
   /// <paramref name="angleRad"/>. Call once per render frame. A block on an "mpshaft" run reads the angle
