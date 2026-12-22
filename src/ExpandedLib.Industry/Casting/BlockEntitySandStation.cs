@@ -1108,7 +1108,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
         surface,
         level is { } stands
           ? GameMath.Clamp(
-            (FillingSurfaces.Stand(FillingSurfaces.Feed, stands) - box.Y1) / (box.Y2 - box.Y1),
+            (FillingSurfaces.Stand(FillingSurfaces.Feed, stands) - box.Y1)
+              / (box.Y2 - box.Y1),
             0f,
             1f
           )
@@ -1254,7 +1255,8 @@ public class BlockEntitySandStation : ExBlockEntity, ILiquidMetalSink {
       if (spec.Mould == MouldKind.Closed && PartedAt is { } parted)
         level = Math.Min(level, parted);
       renderer.FillRatio = GameMath.Clamp(
-        (FillingSurfaces.Stand(FillingSurfaces.Piece, level) - floor) / (top - floor),
+        (FillingSurfaces.Stand(FillingSurfaces.Piece, level) - floor)
+          / (top - floor),
         0f,
         1f
       );

@@ -316,7 +316,9 @@ public sealed record MoldSpec(
 
     MoldSpec? right = null;
     if (node["right"].Exists || twin != null) {
-      JToken? changes = node["right"].Exists ? node["right"].Token : new JObject();
+      JToken? changes = node["right"].Exists
+        ? node["right"].Token
+        : new JObject();
       if (
         (changes as JObject)
           ?.Properties()

@@ -68,7 +68,9 @@ internal static class SandStationCheck {
       .SelectMany(c =>
         c!.Attributes[MoldSpec.AttributeKey]["stations"].AsArray() ?? []
       )
-      .Select(s => (Size: s["size"].AsString(""), Shape: s["shape"].AsString("")))
+      .Select(s =>
+        (Size: s["size"].AsString(""), Shape: s["shape"].AsString(""))
+      )
       .Where(s => !string.IsNullOrWhiteSpace(s.Shape))
       .Distinct();
     foreach ((string size, string shape) in entries) {
@@ -89,14 +91,12 @@ internal static class SandStationCheck {
       ) {
         foreach ((string texture, string element) in drawn.Textures)
           if (
-            standing[size].FirstOrDefault(b => !HasTexture(b, texture)) is
-            { } bare
+            standing[size].FirstOrDefault(b => !HasTexture(b, texture)) is { } bare
           )
             yield return $"{drawn.File}: element '{element}' takes the texture '{texture}', which {bare.Code} has not; it has {string.Join(", ", (bare.Textures?.Keys ?? []).Order().Select(k => $"'{k}'"))}";
         foreach ((string part, Cuboidf box) in MetalOf(drawn))
           if (
-            standing[size].FirstOrDefault(b => !StandsInside(b, box)) is
-            { } outside
+            standing[size].FirstOrDefault(b => !StandsInside(b, box)) is { } outside
           )
             yield return FormattableString.Invariant(
               $"{drawn.File}: {part} from {box.X1}, {box.Y1}, {box.Z1} to {box.X2}, {box.Y2}, {box.Z2} stands outside the cells of {outside.Code}"
@@ -117,8 +117,9 @@ internal static class SandStationCheck {
     FillingShape filling
   ) =>
     filling
-      .Pieces.SelectMany((boxes, n) =>
-        boxes.Select(b => ($"'{FillingShape.MetalGroup}/Piece{n + 1}'", b))
+      .Pieces.SelectMany(
+        (boxes, n) =>
+          boxes.Select(b => ($"'{FillingShape.MetalGroup}/Piece{n + 1}'", b))
       )
       .Concat(
         filling.Feeds.SelectMany(f =>
@@ -148,12 +149,7 @@ internal static class SandStationCheck {
       box.X2 / 16f,
       box.Y2 / 16f,
       box.Z2 / 16f
-    ).RotatedCopy(
-      0f,
-      block.Shape?.rotateY ?? 0f,
-      0f,
-      new Vec3d(0.5, 0.5, 0.5)
-    );
+    ).RotatedCopy(0f, block.Shape?.rotateY ?? 0f, 0f, new Vec3d(0.5, 0.5, 0.5));
     for (int x = Low(placed.X1); x <= High(placed.X2); x++)
       for (int y = Low(placed.Y1); y <= High(placed.Y2); y++)
         for (int z = Low(placed.Z1); z <= High(placed.Z2); z++)

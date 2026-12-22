@@ -28,7 +28,10 @@ public static class TestFillings {
         FillingShapes.RightOf(shape),
         right == null
           ? null
-          : Metal(Take(right, "cavity") ?? cavity, Take(right, "feeds") ?? feeds)
+          : Metal(
+            Take(right, "cavity") ?? cavity,
+            Take(right, "feeds") ?? feeds
+          )
       );
     }
     return mold;
@@ -45,11 +48,7 @@ public static class TestFillings {
     var at = new AssetLocation(shape);
     if (
       File.Exists(
-        Path.Combine(
-          RepoPaths.Assets(at.Domain),
-          "shapes",
-          at.Path + ".json"
-        )
+        Path.Combine(RepoPaths.Assets(at.Domain), "shapes", at.Path + ".json")
       )
     )
       throw new InvalidOperationException(

@@ -31,16 +31,16 @@ internal static class CastingTestData {
     new(
       TestFillings.Declare(
         JToken.Parse(
-        $$"""
-        {
-          "output": { "type": "item", "code": "game:ingot-iron" },
-          "units": 100,
-          "stations": [
-            { "size": "{{station}}", "shape": "test:casting/piece", "pieces": 1,
-              "cavity": [ { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1 } ]{{extra}} }
-          ]
-        }
-        """
+          $$"""
+          {
+            "output": { "type": "item", "code": "game:ingot-iron" },
+            "units": 100,
+            "stations": [
+              { "size": "{{station}}", "shape": "test:casting/piece", "pieces": 1,
+                "cavity": [ { "x1": 0, "y1": 0, "z1": 0, "x2": 1, "y2": 1, "z2": 1 } ]{{extra}} }
+            ]
+          }
+          """
         )
       )
     );

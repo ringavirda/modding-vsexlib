@@ -386,9 +386,7 @@ public class SandStationLoadCheckTests : IDisposable {
     world.Register(FlaskBlock());
     world.RegisterItem("test:pattern-plate").Attributes = Pattern().Attributes;
     var asset = Substitute.For<IAsset>();
-    asset
-      .ToText()
-      .Returns(Filling(InTheNorthCell));
+    asset.ToText().Returns(Filling(InTheNorthCell));
     world
       .Api.Assets.TryGet(
         Arg.Is<AssetLocation>(l => l.Path == "shapes/casting/plate.json"),

@@ -104,9 +104,7 @@ public class FillingShapeTests {
 
   [Fact]
   public void A_shape_without_the_group_has_no_pieces() =>
-    Assert.Empty(
-      Read("""{ "elements": [ { "name": "Sand1" } ] }""").Pieces
-    );
+    Assert.Empty(Read("""{ "elements": [ { "name": "Sand1" } ] }""").Pieces);
 
   // Fails when the rule the message states is not checked.
   [Theory]

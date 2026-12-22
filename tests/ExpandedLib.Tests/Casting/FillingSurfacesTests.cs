@@ -19,7 +19,8 @@ public class FillingSurfacesTests : IDisposable {
     FillingSurfaces.ResetForWorld();
   }
 
-  private static string Shipped => ShapeSurfaces.Fallback!(FillingSurfaces.File)!;
+  private static string Shipped =>
+    ShapeSurfaces.Fallback!(FillingSurfaces.File)!;
 
   private static string? Load(string? text) {
     var world = new TestWorld();
