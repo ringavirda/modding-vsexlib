@@ -130,7 +130,10 @@ public class GridRecipeShapeCheckTests {
     );
 
   private static string Square(int size, bool diagram) {
-    string pattern = string.Join(",", Enumerable.Repeat(new string('P', size), size));
+    string pattern = string.Join(
+      ",",
+      Enumerable.Repeat(new string('P', size), size)
+    );
     string attributes = diagram
       ? """ "attributes": { "diagram": "stub:diagram-frame" },"""
       : "";
