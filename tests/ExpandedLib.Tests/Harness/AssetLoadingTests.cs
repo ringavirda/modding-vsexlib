@@ -1,5 +1,6 @@
 // TwinTubBlower and BurdenMaker build only for the current game version.
 #if GAME_GE_1_22
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -299,6 +300,34 @@ public class AssetLoadingTests
     Assert.NotEqual(2.5f, rivetedPipe.BurstPressure);
     Assert.Empty(second.Log.Warnings);
     Assert.Empty(second.Log.Errors);
+  }
+
+  private sealed class DisposalSystem(Exception? thrown) : ModSystem {
+    public bool Disposed { get; private set; }
+
+    public override void Dispose() {
+      Disposed = true;
+      if (thrown != null)
+        throw thrown;
+    }
+  }
+
+  // Fails when a system whose Dispose throws keeps the ones started before it from being disposed (mutant: the
+  // catch in TestWorld.DisposeStarted rethrows): exlib's Harmony hold then outlives the load.
+  [Fact]
+  public void A_system_that_throws_on_dispose_leaves_none_undisposed()
+  {
+    var boom = new InvalidOperationException("dispose");
+    var first = new DisposalSystem(null);
+    var last = new DisposalSystem(boom);
+
+    AggregateException thrown = Assert.Throws<AggregateException>(() =>
+      TestWorld.DisposeStarted([first, last])
+    );
+
+    Assert.Same(boom, Assert.Single(thrown.InnerExceptions));
+    Assert.True(first.Disposed);
+    Assert.True(last.Disposed);
   }
 
   // Fails when a vanilla load leaves the thread pool without a logger. The logger is process-wide

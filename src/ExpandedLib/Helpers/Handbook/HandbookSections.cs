@@ -49,7 +49,7 @@ internal static class HandbookSections
 
   private static readonly ConditionalWeakTable<
     ICoreClientAPI,
-    Dictionary<string, string>
+    Dictionary<string, List<(string Domain, string Title)>>
   > TextPageTitles = new();
 
   /// <summary>Builds the Drives or Driven by section of a block; set by the Industry module, which
@@ -362,15 +362,19 @@ internal static class HandbookSections
   }
 
   /// <summary>The Guide line: a link to the text page named by the block's
-  /// <c>attributes.handbook.page</c>, titled as the page is. Null when the block names none or no
+  /// <c>attributes.handbook.page</c>, titled as the page of that code in the block's own domain is,
+  /// else as the first such page in asset location order. Null when the block names none or no
   /// loaded text page has that code.</summary>
   internal static HandbookSection? Guide(ICoreClientAPI capi, Block block)
   {
     string? code = block.Attributes?["handbook"]?["page"]?.AsString();
     if (string.IsNullOrEmpty(code))
       return null;
-    if (!TextPages(capi).TryGetValue(code, out string? title))
+    if (!TextPages(capi).TryGetValue(code, out var titles))
       return null;
+    string title =
+      titles.FirstOrDefault(t => t.Domain == block.Code.Domain).Title
+      ?? titles[0].Title;
 
     string[] parts = Lang.Get(ExlibLang.HandbookGuide, Slot).Split(Slot, 2);
     var line = new List<HandbookPart>();
@@ -387,20 +391,31 @@ internal static class HandbookSections
     );
   }
 
-  private static Dictionary<string, string> TextPages(ICoreClientAPI capi) =>
+  private static Dictionary<string, List<(string Domain, string Title)>> TextPages(
+    ICoreClientAPI capi
+  ) =>
     TextPageTitles.GetValue(
       capi,
       c =>
       {
-        var titles = new Dictionary<string, string>();
+        var titles =
+          new Dictionary<string, List<(string Domain, string Title)>>();
         var pages = c.Assets?.GetMany<GuiHandbookTextPage>(
           c.Logger,
           TextPagesPath
         );
         if (pages != null)
-          foreach (GuiHandbookTextPage page in pages.Values)
+          foreach (
+            (AssetLocation location, GuiHandbookTextPage page) in pages.OrderBy(
+              pair => pair.Key.ToString()
+            )
+          )
             if (page?.pageCode != null && page.Title != null)
-              titles[page.pageCode] = page.Title;
+            {
+              if (!titles.TryGetValue(page.pageCode, out var list))
+                titles[page.pageCode] = list = [];
+              list.Add((location.Domain, page.Title));
+            }
         return titles;
       }
     );

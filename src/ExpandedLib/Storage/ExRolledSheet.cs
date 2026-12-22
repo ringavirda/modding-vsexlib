@@ -1,3 +1,4 @@
+using ExpandedLib.Helpers;
 using ExpandedLib.Registries;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -52,7 +53,7 @@ public class ExRolledSheet(CollectibleObject collObj)
       .Create(_shape, collObj.Code.Domain)
       .WithPathPrefixOnce("shapes/")
       .WithPathAppendixOnce(".json");
-    Shape? shape = capi.Assets.TryGet(location)?.ToObject<Shape>();
+    Shape? shape = ExMeshCache.LoadShape(capi, location);
     if (shape == null)
       return null;
     var textures = new ContainedTextureSource(

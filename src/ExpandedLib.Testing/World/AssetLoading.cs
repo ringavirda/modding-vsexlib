@@ -256,13 +256,29 @@ public sealed partial class TestWorld {
           system.AssetsFinalize(loaderApi);
       }
     } finally {
-      for (int i = started.Count - 1; i >= 0; i--)
-        started[i].Dispose();
       LoadedSystems = started;
       skips.AddRange(Log.Errors.Select(e => ("(load errors)", e)));
       VanillaSkips = skips;
+      DisposeStarted(started);
     }
     return this;
+  }
+
+  /// <summary>Disposes <paramref name="started"/> from the last system to the first. One that throws does
+  /// not keep the others from releasing what their <c>Start</c> took of the process, a Harmony hold among
+  /// it.</summary>
+  /// <exception cref="AggregateException">One or more systems threw; thrown after every system has been
+  /// disposed.</exception>
+  internal static void DisposeStarted(IReadOnlyList<ModSystem> started) {
+    List<Exception> thrown = [];
+    for (int i = started.Count - 1; i >= 0; i--)
+      try {
+        started[i].Dispose();
+      } catch (Exception e) {
+        thrown.Add(e);
+      }
+    if (thrown.Count > 0)
+      throw new AggregateException(thrown);
   }
 
   /// <summary>The systems in the order the game calls their <c>AssetsFinalize</c>: ascending
