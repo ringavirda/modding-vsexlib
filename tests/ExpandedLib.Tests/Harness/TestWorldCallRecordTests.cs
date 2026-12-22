@@ -159,6 +159,80 @@ public class TestWorldCallRecordTests {
     Assert.Contains("System.Object", error.Message);
   }
 
+  // Fails when made-up values are kept by method only, or in one list as NSubstitute keeps them: the entity
+  // query's value of every earlier cell is then compared with each later one.
+  [Fact]
+  public void Asking_to_place_at_many_cells_compares_no_more_for_the_last_than_the_first() {
+    using var world = new TestWorld();
+    IPlayer player = world.Player("placer").Player;
+    Block block = TestBlocks.Configure(new Block(), "test:placed", 905);
+    block.CollisionBoxes = [new Cuboidf(0f, 0f, 0f, 1f, 1f, 1f)];
+    long Ask(int from, int count) {
+      long before = CountsComparisons.Made;
+      for (int x = from; x < from + count; x++) {
+        string refusal = "";
+        var at = new CountsComparisons(x);
+        Assert.True(
+          block.CanPlaceBlock(
+            world.World,
+            player,
+            new BlockSelection { Position = at, Face = BlockFacing.UP },
+            ref refusal
+          ),
+          refusal
+        );
+        Assert.True(
+          world.World.Claims.TryAccess(
+            player,
+            at,
+            EnumBlockAccessFlags.BuildOrBreak
+          )
+        );
+      }
+      return CountsComparisons.Made - before;
+    }
+
+    long first = Ask(0, 1000);
+    Ask(1000, 3000);
+
+    Assert.InRange(Ask(4000, 1000), 0, first + 1000);
+    Entity[] made = world.World.GetIntersectingEntities(
+      Cell,
+      block.CollisionBoxes,
+      null
+    );
+    Assert.Same(
+      made,
+      world.World.GetIntersectingEntities(
+        Cell.Copy(),
+        block.CollisionBoxes,
+        null
+      )
+    );
+  }
+
+  // Fails when a value is kept for a call that did not ask for one.
+  [Fact]
+  public void A_made_up_value_nobody_awaits_is_refused() =>
+    Assert.Throws<InvalidOperationException>(() =>
+      new MadeUpResults().SetResult(
+        Substitute.For<ICallSpecification>(),
+        new ReturnValue(1)
+      )
+    );
+
+  private sealed class CountsComparisons(int x) : BlockPos(x, 64, 0) {
+    [ThreadStatic]
+    internal static long Made;
+
+    public override bool Equals(object? obj) {
+      Made++;
+      return base.Equals(obj);
+    }
+
+    public override int GetHashCode() => base.GetHashCode();
+  }
+
   // Fails under "Delete without its found guard": removing a dropped call then throws.
   [Fact]
   public void Deleting_a_dropped_call_does_nothing() {

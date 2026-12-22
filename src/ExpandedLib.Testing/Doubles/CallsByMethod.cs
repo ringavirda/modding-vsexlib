@@ -5,16 +5,16 @@ using NSubstitute.Core;
 
 namespace ExpandedLib.Testing;
 
-/// <summary>Has a substitute keep its configured results, made-up values and call actions by method,
-/// where NSubstitute matches every call against all of them.</summary>
+/// <summary>Has a substitute keep its configured results and call actions by method and its made-up values
+/// by arguments too, where NSubstitute matches every call against all of them.</summary>
 internal static class CallsByMethod {
   /// <summary>What the calls of <paramref name="method"/> are kept under: the method, or for a generic
   /// one its name, since a specification may fit other type arguments than its own.</summary>
   internal static object KeyOf(MethodInfo method) =>
     method.IsGenericMethod ? method.Name : method;
 
-  /// <summary>Gives <paramref name="substitute"/> an <see cref="IndexedCallResults"/> for its results and
-  /// one for its made-up values, and <see cref="IndexedCallActions"/>. What was configured before is
+  /// <summary>Gives <paramref name="substitute"/> <see cref="IndexedCallResults"/>,
+  /// <see cref="IndexedCallActions"/> and <see cref="MadeUpResults"/>. What was configured before is
   /// dropped.</summary>
   /// <param name="substitute">An NSubstitute substitute.</param>
   /// <exception cref="InvalidOperationException">NSubstitute's internals no longer hold what this
@@ -34,7 +34,7 @@ internal static class CallsByMethod {
     var infos = new CallInfoFactory();
     var results = new IndexedCallResults(infos);
     var actions = new IndexedCallActions(infos);
-    Replace(state, state.AutoValuesCallResults, new IndexedCallResults(infos));
+    Replace(state, state.AutoValuesCallResults, new MadeUpResults());
     Replace(configure, state.CallResults, results);
     Replace(state, state.CallResults, results);
     Replace(configure, state.CallActions, actions);
