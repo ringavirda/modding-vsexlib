@@ -75,7 +75,8 @@ public sealed partial class SetupScene
 
   private void DrawStages(
     string where,
-    ExRightClickConstruction construction,
+    ExConstructionStage[] stages,
+    int from,
     string pin,
     BlockPos cell,
     int target,
@@ -84,13 +85,13 @@ public sealed partial class SetupScene
   {
     if (_pack is not { DrawsBlocks: true } || _pack.TookStanding(cell))
       return;
-    for (int i = construction.CurrentCompletedStage + 1; i <= target; i++)
+    for (int i = from; i <= target; i++)
     {
       foreach (
         string? tool in new[]
         {
-          construction.Stages[i].Tool,
-          construction.Stages[i].OffHandTool,
+          stages[i].Tool,
+          stages[i].OffHandTool,
         }
       )
         if (
@@ -102,7 +103,7 @@ public sealed partial class SetupScene
             $"the pack holds no {tool} for stage {i} of {pin}."
           );
       foreach (
-        ExConstructionIngredient need in construction.Stages[i].RequireStacks
+        ExConstructionIngredient need in stages[i].RequireStacks
           ?? []
       )
         Draw(

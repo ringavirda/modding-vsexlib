@@ -595,7 +595,15 @@ public sealed partial class SetupScene : IDisposable
     {
       throw Fail(where, e.Message);
     }
-    DrawStages(where, rcc, Describe(pos), pos, target, variants);
+    DrawStages(
+      where,
+      rcc.Stages,
+      rcc.CurrentCompletedStage + 1,
+      Describe(pos),
+      pos,
+      target,
+      variants
+    );
     while (rcc.CurrentCompletedStage < target)
     {
       int stage = rcc.CurrentCompletedStage + 1;

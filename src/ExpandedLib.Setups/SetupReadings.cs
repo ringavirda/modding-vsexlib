@@ -127,6 +127,16 @@ internal static class SetupMembers {
   public static bool Has(Type type, string segment) =>
     Find(type, segment) != null;
 
+  /// <summary>The type <paramref name="segment"/> reads as on <paramref name="type"/>, as declared, or null when the
+  /// type has no such member.</summary>
+  public static Type? Declared(Type type, string segment) =>
+    Find(type, segment) switch {
+      FieldInfo f => f.FieldType,
+      PropertyInfo p => p.PropertyType,
+      MethodInfo m => m.ReturnType,
+      _ => null,
+    };
+
   /// <exception cref="SetupReadingException">A segment names a member the type lacks, or a
   /// segment before the last reads null.</exception>
   public static object? Walk(
@@ -214,6 +224,8 @@ internal static class SetupMembers {
 internal sealed class MemberReading(SetupPosition at, string path, object? or)
   : Reading {
   private readonly string[] _path = path.Split('.');
+
+  public SetupPosition At => at;
 
   public override object Read(ReadingContext ctx) {
     BlockPos pos = at.Resolve(ctx.World);

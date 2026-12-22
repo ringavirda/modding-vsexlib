@@ -24,7 +24,7 @@ public sealed partial class SetupScene
     walk.Run();
   }
 
-  private sealed class PreflightWalk(
+  private sealed partial class PreflightWalk(
     SetupScene scene,
     System.Func<string, SetupFileModel?>? stages
   )
@@ -49,20 +49,7 @@ public sealed partial class SetupScene
 
     public void Run()
     {
-      SetupPack? real = scene._pack;
-      scene._pack =
-        Model.Pack == null
-          ? null
-          : SetupPack.Start(Model, stages ?? (_ => null));
-      try
-      {
-        Layout();
-        Steps(Model.Steps);
-      }
-      finally
-      {
-        scene._pack = real;
-      }
+      Walk();
       if (_problems.Count == 1)
         throw new InvalidOperationException(
           $"{scene._file.Name}: {_problems[0]}"
@@ -72,6 +59,26 @@ public sealed partial class SetupScene
           $"{scene._file.Name}: {_problems.Count} problems before any step ran:\n"
             + string.Join("\n", _problems.Select(p => "  " + p))
         );
+    }
+
+    private void Walk()
+    {
+      SetupPack? real = scene._pack;
+      scene._pack =
+        Model.Pack == null
+          ? null
+          : SetupPack.Start(Model, stages ?? (_ => null));
+      try
+      {
+        Layout();
+        Steps(Model.Steps);
+        if (_starts)
+          Steps(Model.During.SelectMany(d => d.Steps));
+      }
+      finally
+      {
+        scene._pack = real;
+      }
     }
 
     private bool Note(Action check)
@@ -87,7 +94,9 @@ public sealed partial class SetupScene
         string text = e.Message.StartsWith(prefix, StringComparison.Ordinal)
           ? e.Message[prefix.Length..]
           : e.Message;
-        if (!(_unknown && LedgerShort.IsMatch(text)))
+        if (
+          !LedgerShort.IsMatch(text) || _starts || !_unknown
+        )
           _problems.Add(text);
         return false;
       }
@@ -113,10 +122,16 @@ public sealed partial class SetupScene
     private void Stand(string? id, BlockPos at, Block block)
     {
       _blocks[(at.X, at.Y, at.Z)] = block;
+      if (_starts)
+        Own(block, at);
       if (id == null)
         return;
       _ids[id] = at;
-      _placed[id] = new SetupPlacement(at, [at]);
+      _placed[id] = new SetupPlacement(
+        at,
+        [at],
+        _starts ? StartFrame(block, at) : null
+      );
     }
 
     private void Layout()
@@ -171,6 +186,8 @@ public sealed partial class SetupScene
       {
         foreach (var (code, count) in step.Draws)
           Note(() => scene.Draw(step.Path, code, count));
+        if (_starts)
+          Names(step);
         switch (step.Kind)
         {
           case "place":
@@ -184,7 +201,7 @@ public sealed partial class SetupScene
               _ids.TryGetValue((string)step.Body["of"]!, out BlockPos? at)
               && _blocks.TryGetValue((at.X, at.Y, at.Z), out Block? done)
             )
-              CompleteAt(step.Path, done, at);
+              CompleteAt(step.Path, done, at, step.Body);
             break;
           case "insert":
             Note(() =>
@@ -209,8 +226,13 @@ public sealed partial class SetupScene
           case "call":
           case "run":
           case "ignite":
+            _unknown = true;
+            break;
           case "repeat":
             _unknown = true;
+            if (_starts)
+              for (int n = (int?)step.Body["times"] ?? 1; n > 0; n--)
+                Steps(step.Steps);
             break;
         }
         foreach (var (code, count) in step.Gives)
@@ -260,7 +282,12 @@ public sealed partial class SetupScene
         );
     }
 
-    private void CompleteAt(string where, Block block, BlockPos at)
+    private void CompleteAt(
+      string where,
+      Block block,
+      BlockPos at,
+      JToken? body = null
+    )
     {
       if (SetupPlacers.For(block.Code.ToString()) != null)
         return;
@@ -276,6 +303,8 @@ public sealed partial class SetupScene
             $"{block.Code} at {Describe(at)} is neither a multiblock nor a construction, so it has nothing to complete."
           )
         );
+      else if (_starts)
+        Stages(where, be, at, body);
     }
 
     private void Hold(SetupStep step)
@@ -360,7 +389,7 @@ public sealed partial class SetupScene
         if (
           at == null
           || !_blocks.TryGetValue((at.X, at.Y, at.Z), out Block? block)
-          || SetupPlacers.For(block.Code.ToString()) != null
+          || (!_starts && SetupPlacers.For(block.Code.ToString()) != null)
         )
         {
           _unknown = true;
