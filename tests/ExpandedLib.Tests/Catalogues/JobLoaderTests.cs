@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ExpandedLib.Bills;
 using ExpandedLib.Catalogues;
 using ExpandedLib.Testing;
 using Newtonsoft.Json.Linq;
@@ -199,6 +200,50 @@ public sealed class JobLoaderTests
   {
     Assert.Contains(right, Press);
     Assert.Equal($"{PressFile}: {says}", Load(press: Press.Replace(right, wrong)).Errors[0]);
+  }
+
+  // Fails when a machine's 'pieces' is not read, or no longer bounds what a job takes.
+  [Theory]
+  [InlineData(2, null)]
+  [InlineData(3, "inputs: hand steps work one item or block, a quantity of 1 to 2")]
+  public void A_machine_says_how_many_pieces_a_job_may_take(int quantity, string? says)
+  {
+    var registry = new JobRegistry();
+    List<string> errors = JobLoader.Load(
+      [(PressFile, Press.Replace("\"power\": 40", "\"pieces\": 2"))],
+      [("fanblower:config/jobs/press/disc.json", Disc.Replace("\"code\": \"game:metalplate-*\"", $"\"code\": \"game:metalplate-*\", \"quantity\": {quantity}"))],
+      out _,
+      registry
+    );
+
+    Assert.Equal(says == null ? [] : [$"fanblower:config/jobs/press/disc.json: {says}"], errors);
+  }
+
+  // Fails when a pose, a turn or boxes on a machine that seats nothing are taken without a word.
+  [Theory]
+  [InlineData("\"turned\": true", "turned")]
+  [InlineData("\"boxes\": { \"blank\": [[0, 0, 0, 1, 1, 1]] }", "boxes")]
+  [InlineData("\"pose\": { \"origin\": [0, 0, 0], \"rotation\": [0, 0, 0] }", "pose")]
+  public void A_machine_without_seats_refuses_what_draws_the_piece(string show, string field)
+  {
+    string bare = Press.Replace("\"bed\": { \"origin\": [8, 16, 8], \"rotation\": [0, 90, 0], \"clamp\": \"Ram\", \"boxes\": [[0, 16, 0, 16, 18, 16]] }", "");
+    List<string> errors = JobLoader.Load(
+      [(PressFile, bare)],
+      [("fanblower:config/jobs/press/disc.json", Disc.Replace("\"seat\": \"bed\"", show))],
+      out _,
+      new JobRegistry()
+    );
+
+    Assert.Equal([$"fanblower:config/jobs/press/disc.json: show.{field}: fanblower:press has no seats, so it does not read it"], errors);
+  }
+
+  // Fails when a saved ledger pick by the bare station of the old grid recipe no longer matches the job's way.
+  [Fact]
+  public void A_saved_pick_by_the_old_station_key_still_names_the_way()
+  {
+    BillEdge edge = new("fanblower:fanboss", 1, BillDepartment.Bench, [new BillInput("fanblower:castfanboss", 1)], [], "iiex:workbench-vice", JobBillSource.Source, Job: "fanblower:workbench-vice/fanboss");
+
+    Assert.Equal("workbench-vice|fanblower:castfanboss", edge.Way);
   }
 
   // Fails when a machine that names an undefined work schema takes jobs without a word.

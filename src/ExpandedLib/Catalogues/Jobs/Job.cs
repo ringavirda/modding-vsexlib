@@ -77,6 +77,13 @@ public sealed record JobShow(
   string? Tooling = null,
   string? Filling = null
 ) {
+  /// <summary>The first field set of those that draw the piece in a seat; null for none.</summary>
+  internal string? Drawn =>
+    Pose != null ? "pose"
+    : Turned ? "turned"
+    : BlankBoxes != null || OutputBoxes != null ? "boxes"
+    : null;
+
   /// <summary>The show of a job that declares none.</summary>
   public static JobShow None { get; } = new();
 }

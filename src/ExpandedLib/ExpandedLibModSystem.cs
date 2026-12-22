@@ -186,6 +186,7 @@ public class ExpandedLibModSystem : ModSystem {
       api.Event.ServerRunPhase(
         EnumServerRunPhase.GameReady,
         () => {
+          LoadProblems.LogCounts(api.Logger);
           if (ExlibValues.RunChecksOnLoad)
             Checks.ExlibChecks.Log(api.Logger, Checks.ExlibChecks.All(api));
         }

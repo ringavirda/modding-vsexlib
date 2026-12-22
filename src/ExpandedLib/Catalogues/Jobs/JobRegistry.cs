@@ -130,7 +130,7 @@ public sealed class JobRegistry {
       return new(job, "machine", $"{machine.Key} names work schema '{machine.Work}', which is not defined ({string.Join(", ", _schemas.Keys)})");
     if (Held(job).FirstOrDefault(f => !schema.Reads.Contains(f)) is { } unread)
       return new(job, unread, $"{machine.Key} does not read it; it reads {string.Join(", ", schema.Reads)}");
-    if (!schema.Check(job, out string? field, out string? error))
+    if (!schema.Check(job, machine, out string? field, out string? error))
       return new(job, field ?? "work", error ?? "refused");
     if (((string[])[job.Id, .. job.Aliases]).FirstOrDefault(_byKey.ContainsKey) is { } taken)
       return new(job, taken == job.Id ? "id" : "aliases", $"'{taken}' already names job {_byKey[taken].Id}; the first declaration stands");

@@ -216,6 +216,7 @@
           "minLength": 1
         },
         "stroke": {
+          "description": "Travel of the machine's moving part, voxels; the machine's own when absent.",
           "type": "number",
           "minimum": 0
         },

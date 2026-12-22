@@ -20,10 +20,11 @@ public interface IJobWorkSchema {
 
   /// <summary>Checks a job's work block.</summary>
   /// <param name="job">The job, its envelope already checked.</param>
+  /// <param name="machine">The job's machine, whose <see cref="JobMachine.Data"/> the schema may read.</param>
   /// <param name="field">The field at fault, as a path from the file's root; null when it is accepted.</param>
   /// <param name="error">Why the block is refused; null when it is accepted.</param>
   /// <returns>True when the block is valid for this schema.</returns>
-  bool Check(Job job, out string? field, out string? error);
+  bool Check(Job job, JobMachine machine, out string? field, out string? error);
 
   /// <summary>How many steps the job's work takes, for the process lines; 0 when the work has no steps.</summary>
   int Steps(Job job);
@@ -45,6 +46,10 @@ public sealed class CraftStepsWork(CraftSequenceRegistry? sequences = null)
   : IJobWorkSchema {
   /// <summary>The schema's <see cref="Id"/>.</summary>
   public const string SchemaId = "craftsteps";
+
+  /// <summary>The key of a machine's <see cref="JobMachine.Data"/> with the most pieces one job may take, all of one
+  /// input; 1 when absent.</summary>
+  public const string PiecesKey = "pieces";
 
   private static readonly HashSet<string> WorkKeys = ["steps", "chips", "teeth"];
   private static readonly HashSet<string> StepKeys =
@@ -71,14 +76,17 @@ public sealed class CraftStepsWork(CraftSequenceRegistry? sequences = null)
     ["show.seat", "show.pose", "show.turned", "show.boxes", "show.help"];
 
   /// <inheritdoc />
-  public bool Check(Job job, out string? field, out string? error) {
-    (field, error) = Fault(job);
+  public bool Check(Job job, JobMachine machine, out string? field, out string? error) {
+    (field, error) = Fault(job, machine);
     return error == null;
   }
 
-  private static (string? Field, string? Error) Fault(Job job) {
-    if (job.Inputs is not [{ IsMetal: false, Quantity: 1 }])
-      return ("inputs", "hand steps work one item or block, a quantity of 1");
+  private static (string? Field, string? Error) Fault(Job job, JobMachine machine) {
+    int most = machine.Data?[PiecesKey].AsInt(1) ?? 1;
+    if (job.Inputs is not [{ IsMetal: false } piece] || piece.Quantity > most)
+      return ("inputs", $"hand steps work one item or block, a quantity of {(most > 1 ? "1 to " : "")}{most}");
+    if (machine.Seats.Count == 0 && job.Show.Drawn is { } drawn)
+      return ($"show.{drawn}", $"{machine.Key} has no seats, so it does not read it");
     if (job.Outputs is not [{ IsMetal: false }])
       return ("outputs", "hand steps make one item or block");
     if (Array.FindIndex(job.Byproducts, b => b.IsMetal) is >= 0 and var shed)

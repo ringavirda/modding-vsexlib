@@ -16,8 +16,9 @@ public sealed record CatalogueLoadReport(
   IReadOnlyList<string> Errors
 ) {
   /// <summary>Writes one Notification line summarising the load, then one Error line per entry of
-  /// <see cref="Errors"/>.</summary>
+  /// <see cref="Errors"/>, which <c>/exmod verify</c> lists until the next world loads.</summary>
   public void Log(ILogger logger) {
+    LoadProblems.Add(this);
     logger.Notification(
       "[exlib] {0}: {1} file(s), {2} entr(ies), {3} error(s)",
       Catalogue,

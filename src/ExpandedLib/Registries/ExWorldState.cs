@@ -67,6 +67,7 @@ public static class ExWorldState {
     ProcessJobRegistry.ResetForWorld();
     CraftSequenceRegistry.ResetForWorld();
     JobRegistry.ResetForWorld();
+    LoadProblems.ResetForWorld();
     ProcessText.ResetForWorld();
     BayOccupancyRegistry.ResetForWorld();
     CollectibleViews.ResetForWorld();

@@ -88,7 +88,7 @@
       "$ref": "#/$defs/names"
     },
     "data": {
-      "description": "The machine's own values for its work schema.",
+      "description": "The machine's own values for its work schema; craftsteps reads 'pieces', the most pieces a job may take, 1 when absent.",
       "type": "object"
     }
   },
