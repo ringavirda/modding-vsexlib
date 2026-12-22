@@ -184,6 +184,7 @@ public abstract class BlockEntityMultiblockStructure
     _codeByNumber = null;
     _cellsAccepting = null;
     _cellsWithRole = null;
+    _ownedOffsets = null;
     _currentAngle = angle;
     _structureInitAngle = angle + initAngleOffset;
     _facings = MultiblockFacings.FromAttributes(Block.Attributes);
@@ -216,20 +217,19 @@ public abstract class BlockEntityMultiblockStructure
       UpdateStructureRotation();
   }
 
+  private HashSet<(int X, int Y, int Z)>? _ownedOffsets;
+
   /// <summary>Whether <paramref name="worldCell"/> is one of the cells this structure occupies at its placed rotation.</summary>
   public bool OwnsCell(BlockPos worldCell) {
     EnsureStructureLoaded();
-    var offsets = _structure?.TransformedOffsets;
-    if (offsets == null)
+    if (_structure?.TransformedOffsets is not { } offsets)
       return false;
-    foreach (var o in offsets)
-      if (
-        Pos.X + o.X == worldCell.X
-        && Pos.Y + o.Y == worldCell.Y
-        && Pos.Z + o.Z == worldCell.Z
-      )
-        return true;
-    return false;
+    HashSet<(int X, int Y, int Z)> owned = _ownedOffsets ??= [
+      .. offsets.Select(o => (o.X, o.Y, o.Z)),
+    ];
+    return owned.Contains(
+      (worldCell.X - Pos.X, worldCell.Y - Pos.Y, worldCell.Z - Pos.Z)
+    );
   }
 
   private static readonly BlockPos[] _noCells = [];

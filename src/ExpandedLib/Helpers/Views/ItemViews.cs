@@ -36,14 +36,21 @@ public static class ItemViews {
     CollectibleObject collectible
   ) => Compute(api, collectible, true);
 
-  // allowLong false keeps an item off the long carries, held on its kind's clips.
+  // allowLong false keeps an item off the long carries, held on its kind's clips. A caller of many collectibles
+  // passes one index for them all.
   internal static ItemViewSet? Compute(
     ICoreAPI api,
     CollectibleObject collectible,
-    bool allowLong
+    bool allowLong,
+    ViewIndex? index = null
   ) {
     bool hidden = HiddenHold(collectible);
-    ItemViewSet? views = ComputeHeld(api, collectible, allowLong);
+    ItemViewSet? views = ComputeHeld(
+      api,
+      collectible,
+      allowLong,
+      index ?? new ViewIndex(api)
+    );
     return hidden && views != null ? Hide(views) : views;
   }
 
@@ -70,17 +77,18 @@ public static class ItemViews {
   private static ItemViewSet? ComputeHeld(
     ICoreAPI api,
     CollectibleObject collectible,
-    bool allowLong
+    bool allowLong,
+    ViewIndex index
   ) {
     if (OptedOut(collectible))
       return null;
-    ItemViewKind? kind = KindOf(api, collectible);
-    ViewBox? box = BoxOf(api, collectible);
+    ItemViewKind? kind = KindOf(api, collectible, index);
+    ViewBox? box = BoxOf(api, collectible, index);
     if (collectible is Block block) {
       if (
         kind != null
         && box != null
-        && VanillaShape(api, block) is { } blockTwin
+        && VanillaShape(api, block, index) is { } blockTwin
       )
         return ShippedBlock(blockTwin, kind.Value, box);
       return
@@ -98,7 +106,7 @@ public static class ItemViews {
       return Workpiece(api);
     if (kind == null || box == null)
       return null;
-    if (VanillaShape(api, item) is { } twin)
+    if (VanillaShape(api, item, index) is { } twin)
       return Shipped(api, item, twin, box);
 
     if (kind == ItemViewKind.Pile)
@@ -377,62 +385,34 @@ public static class ItemViews {
 
   // The game item that draws the same shape as a mod item with no itemViews key other than held; the first by
   // ordinal code. A game item has none.
-  internal static Item? VanillaShape(ICoreAPI api, Item item) {
-    if (
-      item.Code?.Domain == "game"
-      || item.Shape?.Base == null
-      || DeclaresViews(item)
-    )
-      return null;
-    string[] keep = item.Shape.SelectiveElements ?? [];
-    return api
-      .World.Items.Where(i =>
-        i?.Code?.Domain == "game"
-        && i.Shape?.Base != null
-        && i.Shape.Base.Equals(item.Shape.Base)
-        && keep.SequenceEqual(i.Shape.SelectiveElements ?? [])
-      )
-      .OrderBy(i => i.Code.ToString(), StringComparer.Ordinal)
-      .FirstOrDefault();
-  }
+  internal static Item? VanillaShape(
+    ICoreAPI api,
+    Item item,
+    ViewIndex? index = null
+  ) =>
+    item.Code?.Domain == "game"
+    || item.Shape?.Base == null
+    || DeclaresViews(item)
+      ? null
+      : (index ?? new ViewIndex(api)).GameItem(item.Shape);
 
-  // The game block that draws a mod block's shape, an exact base before one ending in * (see SameShape), then by
-  // ordinal code. A game block has none, nor has one drawing a generic shape under game:block/basic/.
-  internal static Block? VanillaShape(ICoreAPI api, Block block) {
-    if (
-      block.Code?.Domain == "game"
-      || block.Shape?.Base == null
-      || block.Shape.Base.Domain == "game"
-        && block.Shape.Base.Path.StartsWith(
-          "block/basic/",
-          StringComparison.Ordinal
-        )
-      || DeclaresViews(block)
-    )
-      return null;
-    string[] keep = block.Shape.SelectiveElements ?? [];
-    return api
-      .World.Blocks.Where(b =>
-        b?.Code?.Domain == "game"
-        && b.Shape?.Base != null
-        && SameShape(b.Shape.Base, block.Shape.Base)
-        && keep.SequenceEqual(b.Shape.SelectiveElements ?? [])
+  // The game block that draws a mod block's shape, as ViewIndex.GameBlock picks it. A game block has none, nor has
+  // one drawing a generic shape under game:block/basic/.
+  internal static Block? VanillaShape(
+    ICoreAPI api,
+    Block block,
+    ViewIndex? index = null
+  ) =>
+    block.Code?.Domain == "game"
+    || block.Shape?.Base == null
+    || block.Shape.Base.Domain == "game"
+      && block.Shape.Base.Path.StartsWith(
+        "block/basic/",
+        StringComparison.Ordinal
       )
-      .OrderBy(b => b.Shape.Base.Equals(block.Shape.Base) ? 0 : 1)
-      .ThenBy(b => b.Code.ToString(), StringComparer.Ordinal)
-      .FirstOrDefault();
-  }
-
-  // A game base ending in * matches a mod base in its directory that starts with the text before the star.
-  private static bool SameShape(AssetLocation game, AssetLocation mod) {
-    if (game.Equals(mod))
-      return true;
-    if (game.Domain != mod.Domain || !game.Path.EndsWith('*'))
-      return false;
-    string prefix = game.Path[..^1];
-    return mod.Path.StartsWith(prefix, StringComparison.Ordinal)
-      && mod.Path.IndexOf('/', prefix.Length) < 0;
-  }
+    || DeclaresViews(block)
+      ? null
+      : (index ?? new ViewIndex(api)).GameBlock(block.Shape);
 
   private static bool DeclaresViews(CollectibleObject item) =>
     item.Attributes?["itemViews"]?.Token is JObject views
@@ -684,9 +664,13 @@ public static class ItemViews {
     );
   }
 
+  // The height of the block's up axis in the carry, of one, under which it lies level.
+  private const double LevelUp = 0.5;
+
   /// <summary>The lay a long item's hand is solved on: oriented to its tip when it has one, else to its working end
-  /// for a longtool or tool, else the unoriented lay of a bar or bulk item, and a block's with its longest axis turned end for
-  /// end where the turn onto the carry would leave the block's up axis pointing down.</summary>
+  /// for a longtool or tool, else the unoriented lay of a bar or bulk item. A long block the turn onto the carry would lay
+  /// with its up axis level has its two shorter axes swapped where that stands it up, and a block whose up axis would
+  /// point down has its longest axis turned end for end.</summary>
   /// <param name="kind">The kind of the item; a block's is a block kind.</param>
   /// <param name="box">The drawn box.</param>
   /// <param name="tip">The working end as a sign and an axis letter ("+y"), or null.</param>
@@ -698,9 +682,16 @@ public static class ItemViews {
       kind is ItemViewKind.Longtool or ItemViewKind.Tool,
       null
     );
-    return kind == ItemViewKind.Multicell && LongUpOf(LongTurn(lay)).Y < 0
-      ? lay.FlipLongest()
-      : lay;
+    if (kind != ItemViewKind.Multicell)
+      return lay;
+    double up = LongUpOf(LongTurn(lay)).Y;
+    if (Math.Abs(up) < LevelUp && IsLong(kind, box.Extents())) {
+      Lay rolled = lay.Roll();
+      double over = LongUpOf(LongTurn(rolled)).Y;
+      if (Math.Abs(over) >= LevelUp)
+        (lay, up) = (rolled, over);
+    }
+    return up < 0 ? lay.FlipLongest() : lay;
   }
 
   /// <summary>The two-handed hold of a long item: its longest axis level along the seraph's left-right, resting on the

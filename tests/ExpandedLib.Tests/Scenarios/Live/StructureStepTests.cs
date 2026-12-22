@@ -453,7 +453,8 @@ public class StructureStepTests {
       constructable,
       "rcc",
       new ExRightClickConstruction {
-        Stages = [
+        Stages =
+        [
           .. Enumerable.Range(0, stages).Select(_ => new ExConstructionStage()),
         ],
       }
