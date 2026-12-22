@@ -43,6 +43,7 @@ public class RenderFrameTimeGuards {
 
   // Fails when a handler reads its frame time bare, or through a Dt that is not ClientFrame's.
   [Fact]
+  [PlantedDefect(typeof(RenderFrameTime), nameof(RenderFrameTime.Unguarded))]
   public void A_handler_reading_its_time_bare_is_reported() {
     string file = Path.GetTempFileName();
     try {
