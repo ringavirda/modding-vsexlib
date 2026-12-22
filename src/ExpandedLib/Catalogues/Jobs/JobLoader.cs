@@ -145,14 +145,14 @@ public static class JobLoader {
     return errors;
   }
 
-  // Each domain keeps the place the asset manager gives it; inside a domain the files go by path, so a mod orders its
-  // jobs by their file names.
+  // Each domain keeps the place the asset manager gives it; inside a domain the files go by path without the extension,
+  // so boss.json stands before boss-eye.json.
   private static List<(string, string)> Read(ICoreAPI api, string path) =>
     [
       .. api
         .Assets.GetMany(path)
         .GroupBy(a => a.Location.Domain)
-        .SelectMany(d => d.OrderBy(a => a.Location.Path, StringComparer.Ordinal))
+        .SelectMany(d => d.OrderBy(a => a.Location.Path[..a.Location.Path.LastIndexOf('.')], StringComparer.Ordinal))
         .Select(a => (a.Location.ToString(), a.ToText())),
     ];
 

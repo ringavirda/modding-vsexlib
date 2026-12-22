@@ -38,6 +38,7 @@ public sealed class ProcessText {
     ProcessJobTextSource.SourceId,
     "exlib:machiningjobs",
     "exlib:craftsequences",
+    JobTextSource.SourceId,
     "exlib:recipediagrams",
   ];
 
