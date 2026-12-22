@@ -724,17 +724,33 @@ public abstract class BlockEntityMachineTool
   }
 
   private MachineToolSpec? ToolSpec() =>
-    MachineTool.TryParse(
-      Inventory[ToolSlot]
-        .Itemstack
-        ?.Collectible
-        ?.Attributes
-        ?[MachineTool.AttributeKey],
+    FittedTool is { } tool
+    && MachineTool.TryParse(
+      tool.Collectible.Attributes?[MachineTool.AttributeKey],
       out MachineToolSpec spec,
       out _
     )
       ? spec
       : null;
+
+  /// <summary>The tool seat: <see cref="ToolSlot"/>, fitted by a stack whose machine-tool attribute parses. The cut,
+  /// the block info and the drawing all read it, so a stack that is no tool is neither worked with nor drawn.</summary>
+  protected ToolMount Tooling { get; } =
+    new(
+      ToolSlot,
+      stack =>
+        MachineTool.TryParse(
+          stack.Collectible.Attributes?[MachineTool.AttributeKey],
+          out MachineToolSpec _,
+          out _
+        )
+    );
+
+  /// <summary>The fitted tool, or null when the tool slot is empty or holds no tool.</summary>
+  public ItemStack? FittedTool => Tooling.Fitted(Inventory);
+
+  /// <summary>Whether a tool is fitted; what the cut, the info and the drawing all go by.</summary>
+  public bool HasTool => Tooling.IsFitted(Inventory);
 
   private MachineCutVerdict Evaluate(
     MachiningJob? job,
@@ -1193,7 +1209,7 @@ public abstract class BlockEntityMachineTool
     if (!_driven || !Inventory[WorkSlot].Empty || Kind is not { } kind)
       return null;
     List<string> wants = ["exlib:machine-tool-wait-piece"];
-    if (Inventory[ToolSlot].Empty)
+    if (!HasTool)
       wants.Add("exlib:machine-tool-wait-tool");
     if (kind.Feed == MachineFeed.Held)
       wants.Add("exlib:machine-tool-wait-hold");

@@ -82,8 +82,15 @@ const ExpandedLib.Catalogues.CraftSequenceSet.CurrentSchema = 1 -> int
 const ExpandedLib.Catalogues.CraftSequenceTextSource.SourceId = "exlib:craftsequences" -> string!
 const ExpandedLib.Catalogues.CraftStep.DefaultSeconds = 1 -> float
 const ExpandedLib.Catalogues.CraftStep.Vice = "vice" -> string!
+const ExpandedLib.Catalogues.CraftStepsWork.PiecesKey = "pieces" -> string!
+const ExpandedLib.Catalogues.CraftStepsWork.SchemaId = "craftsteps" -> string!
 const ExpandedLib.Catalogues.CraftToolDefault.DefaultStrike = 0.3 -> float
 const ExpandedLib.Catalogues.CraftToolDefault.DefaultStroke = 1.05 -> float
+const ExpandedLib.Catalogues.Job.CurrentSchema = 1 -> int
+const ExpandedLib.Catalogues.JobLoader.JobPath = "config/jobs/" -> string!
+const ExpandedLib.Catalogues.JobLoader.MachinePath = "config/jobmachines/" -> string!
+const ExpandedLib.Catalogues.JobStack.Metal = "metal" -> string!
+const ExpandedLib.Catalogues.JobTextSource.SourceId = "exlib:jobs" -> string!
 const ExpandedLib.Catalogues.ProcessJobSet.CurrentSchema = 3 -> int
 const ExpandedLib.Catalogues.ProcessJobTextSource.SourceId = "exlib:processjobs" -> string!
 const ExpandedLib.Catalogues.ProcessText.ActionLines = 3 -> int
@@ -289,7 +296,6 @@ const ExpandedLib.ExlibLang.PrefHidelargeOn = "exlib:pref-hidelarge-on" -> strin
 const ExpandedLib.ExlibLang.ProcesstextActionBuilt = "exlib:processtext-action-built" -> string!
 const ExpandedLib.ExlibLang.ProcesstextActionCraftCastanvilHorn = "exlib:processtext-action-craft-castanvil-horn" -> string!
 const ExpandedLib.ExlibLang.ProcesstextActionCraftWorkbench = "exlib:processtext-action-craft-workbench" -> string!
-const ExpandedLib.ExlibLang.ProcesstextActionCraftWorkbenchVice = "exlib:processtext-action-craft-workbench-vice" -> string!
 const ExpandedLib.ExlibLang.ProcesstextActionDiagram = "exlib:processtext-action-diagram" -> string!
 const ExpandedLib.ExlibLang.ProcesstextActionJobShear = "exlib:processtext-action-job-shear" -> string!
 const ExpandedLib.ExlibLang.ProcesstextActionLine = "exlib:processtext-action-line" -> string!
@@ -331,7 +337,6 @@ const ExpandedLib.ExlibLang.ProcesstextMachineRiveter = "exlib:processtext-machi
 const ExpandedLib.ExlibLang.ProcesstextMachineShaper = "exlib:processtext-machine-shaper" -> string!
 const ExpandedLib.ExlibLang.ProcesstextMachineShear = "exlib:processtext-machine-shear" -> string!
 const ExpandedLib.ExlibLang.ProcesstextMachineWorkbench = "exlib:processtext-machine-workbench" -> string!
-const ExpandedLib.ExlibLang.ProcesstextMachineWorkbenchVice = "exlib:processtext-machine-workbench-vice" -> string!
 const ExpandedLib.ExlibLang.ProcesstextMadefrom = "exlib:processtext-madefrom" -> string!
 const ExpandedLib.ExlibLang.ProcesstextMore = "exlib:processtext-more" -> string!
 const ExpandedLib.ExlibLang.ProcesstextOne = "exlib:processtext-one" -> string!
@@ -525,7 +530,7 @@ ExpandedLib.Bills.BillDepartment.Puddling = 6 -> ExpandedLib.Bills.BillDepartmen
 ExpandedLib.Bills.BillDepartment.Smithy = 4 -> ExpandedLib.Bills.BillDepartment
 ExpandedLib.Bills.BillDepartment.Stores = 10 -> ExpandedLib.Bills.BillDepartment
 ExpandedLib.Bills.BillEdge
-ExpandedLib.Bills.BillEdge.BillEdge(string! Output, int Yield, ExpandedLib.Bills.BillDepartment Department, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Inputs, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Byproducts, string! Station, string! Source, double Seconds = 0, Vintagestory.API.Common.GridRecipe? Grid = null, ExpandedLib.Catalogues.CraftSequence? Sequence = null, System.Func<int, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>!>? Describe = null) -> void
+ExpandedLib.Bills.BillEdge.BillEdge(string! Output, int Yield, ExpandedLib.Bills.BillDepartment Department, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Inputs, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>! Byproducts, string! Station, string! Source, double Seconds = 0, Vintagestory.API.Common.GridRecipe? Grid = null, ExpandedLib.Catalogues.CraftSequence? Sequence = null, System.Func<int, System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillNote!>!>? Describe = null, string? Job = null) -> void
 ExpandedLib.Bills.BillEdge.Byproducts.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>!
 ExpandedLib.Bills.BillEdge.Byproducts.init -> void
 ExpandedLib.Bills.BillEdge.Department.get -> ExpandedLib.Bills.BillDepartment
@@ -536,6 +541,8 @@ ExpandedLib.Bills.BillEdge.Grid.get -> Vintagestory.API.Common.GridRecipe?
 ExpandedLib.Bills.BillEdge.Grid.init -> void
 ExpandedLib.Bills.BillEdge.Inputs.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Bills.BillInput!>!
 ExpandedLib.Bills.BillEdge.Inputs.init -> void
+ExpandedLib.Bills.BillEdge.Job.get -> string?
+ExpandedLib.Bills.BillEdge.Job.init -> void
 ExpandedLib.Bills.BillEdge.Output.get -> string!
 ExpandedLib.Bills.BillEdge.Output.init -> void
 ExpandedLib.Bills.BillEdge.Seconds.get -> double
@@ -950,6 +957,13 @@ ExpandedLib.Catalogues.CraftStep.Tool.get -> string?
 ExpandedLib.Catalogues.CraftStep.Tool.init -> void
 ExpandedLib.Catalogues.CraftStep.Uses.get -> string![]!
 ExpandedLib.Catalogues.CraftStep.Uses.init -> void
+ExpandedLib.Catalogues.CraftStepsWork
+ExpandedLib.Catalogues.CraftStepsWork.Accept(ExpandedLib.Catalogues.JobMachine! machine, System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.Job!>! jobs) -> void
+ExpandedLib.Catalogues.CraftStepsWork.Check(ExpandedLib.Catalogues.Job! job, ExpandedLib.Catalogues.JobMachine! machine, out string? field, out string? error) -> bool
+ExpandedLib.Catalogues.CraftStepsWork.CraftStepsWork(ExpandedLib.Catalogues.CraftSequenceRegistry? sequences = null) -> void
+ExpandedLib.Catalogues.CraftStepsWork.Id.get -> string!
+ExpandedLib.Catalogues.CraftStepsWork.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Catalogues.CraftStepsWork.Steps(ExpandedLib.Catalogues.Job! job) -> int
 ExpandedLib.Catalogues.CraftToolDefault
 ExpandedLib.Catalogues.CraftToolDefault.Animation.get -> string?
 ExpandedLib.Catalogues.CraftToolDefault.Animation.init -> void
@@ -962,12 +976,158 @@ ExpandedLib.Catalogues.CraftToolDefault.Stroke.get -> float
 ExpandedLib.Catalogues.CraftToolDefault.Stroke.init -> void
 ExpandedLib.Catalogues.CraftToolDefault.Tool.get -> string!
 ExpandedLib.Catalogues.CraftToolDefault.Tool.init -> void
+ExpandedLib.Catalogues.IJobWorkSchema
+ExpandedLib.Catalogues.IJobWorkSchema.Accept(ExpandedLib.Catalogues.JobMachine! machine, System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.Job!>! jobs) -> void
+ExpandedLib.Catalogues.IJobWorkSchema.Check(ExpandedLib.Catalogues.Job! job, ExpandedLib.Catalogues.JobMachine! machine, out string? field, out string? error) -> bool
+ExpandedLib.Catalogues.IJobWorkSchema.Id.get -> string!
+ExpandedLib.Catalogues.IJobWorkSchema.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExpandedLib.Catalogues.IJobWorkSchema.Steps(ExpandedLib.Catalogues.Job! job) -> int
 ExpandedLib.Catalogues.IProcessTextSource
 ExpandedLib.Catalogues.IProcessTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
 ExpandedLib.Catalogues.IProcessTextSource.Id.get -> string!
 ExpandedLib.Catalogues.IProgressReader
 ExpandedLib.Catalogues.IProgressReader.Claims(Vintagestory.API.Common.CollectibleObject! collectible) -> bool
 ExpandedLib.Catalogues.IProgressReader.TryRead(Vintagestory.API.Common.ItemStack! stack, out ExpandedLib.Catalogues.ProgressState? state) -> bool
+ExpandedLib.Catalogues.Job
+ExpandedLib.Catalogues.Job.Aliases.get -> string![]!
+ExpandedLib.Catalogues.Job.Aliases.init -> void
+ExpandedLib.Catalogues.Job.Answers(string? key) -> bool
+ExpandedLib.Catalogues.Job.Byproducts.get -> ExpandedLib.Catalogues.JobStack![]!
+ExpandedLib.Catalogues.Job.Byproducts.init -> void
+ExpandedLib.Catalogues.Job.Id.get -> string!
+ExpandedLib.Catalogues.Job.Id.init -> void
+ExpandedLib.Catalogues.Job.Inputs.get -> ExpandedLib.Catalogues.JobStack![]!
+ExpandedLib.Catalogues.Job.Inputs.init -> void
+ExpandedLib.Catalogues.Job.Job(string! Id, string! Machine, ExpandedLib.Catalogues.JobStack![]! Inputs, ExpandedLib.Catalogues.JobStack![]! Outputs, ExpandedLib.Catalogues.JobStack![]! Byproducts, ExpandedLib.Catalogues.JobNeeds! Needs, ExpandedLib.Catalogues.JobShow! Show, Vintagestory.API.Datastructures.JsonObject? Work, string![]! Aliases, string? Name = null) -> void
+ExpandedLib.Catalogues.Job.Machine.get -> string!
+ExpandedLib.Catalogues.Job.Machine.init -> void
+ExpandedLib.Catalogues.Job.Name.get -> string?
+ExpandedLib.Catalogues.Job.Name.init -> void
+ExpandedLib.Catalogues.Job.Needs.get -> ExpandedLib.Catalogues.JobNeeds!
+ExpandedLib.Catalogues.Job.Needs.init -> void
+ExpandedLib.Catalogues.Job.Outputs.get -> ExpandedLib.Catalogues.JobStack![]!
+ExpandedLib.Catalogues.Job.Outputs.init -> void
+ExpandedLib.Catalogues.Job.Piece.get -> ExpandedLib.Catalogues.JobStack!
+ExpandedLib.Catalogues.Job.Product.get -> ExpandedLib.Catalogues.JobStack!
+ExpandedLib.Catalogues.Job.Show.get -> ExpandedLib.Catalogues.JobShow!
+ExpandedLib.Catalogues.Job.Show.init -> void
+ExpandedLib.Catalogues.Job.Work.get -> Vintagestory.API.Datastructures.JsonObject?
+ExpandedLib.Catalogues.Job.Work.init -> void
+ExpandedLib.Catalogues.JobLoader
+ExpandedLib.Catalogues.JobMachine
+ExpandedLib.Catalogues.JobMachine.Action.get -> string!
+ExpandedLib.Catalogues.JobMachine.Action.init -> void
+ExpandedLib.Catalogues.JobMachine.Blocks.get -> string![]!
+ExpandedLib.Catalogues.JobMachine.Blocks.init -> void
+ExpandedLib.Catalogues.JobMachine.Data.get -> Vintagestory.API.Datastructures.JsonObject?
+ExpandedLib.Catalogues.JobMachine.Data.init -> void
+ExpandedLib.Catalogues.JobMachine.Department.get -> string!
+ExpandedLib.Catalogues.JobMachine.Department.init -> void
+ExpandedLib.Catalogues.JobMachine.IsWorkedBy(Vintagestory.API.Common.CollectibleObject? block) -> bool
+ExpandedLib.Catalogues.JobMachine.JobMachine(string! Key, string! Name, string! Action, string![]! Blocks, string! Work, string! Department, System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Catalogues.JobSeat!>! Seats, string![]! Parts, Vintagestory.API.Datastructures.JsonObject? Data = null) -> void
+ExpandedLib.Catalogues.JobMachine.Key.get -> string!
+ExpandedLib.Catalogues.JobMachine.Key.init -> void
+ExpandedLib.Catalogues.JobMachine.Name.get -> string!
+ExpandedLib.Catalogues.JobMachine.Name.init -> void
+ExpandedLib.Catalogues.JobMachine.Parts.get -> string![]!
+ExpandedLib.Catalogues.JobMachine.Parts.init -> void
+ExpandedLib.Catalogues.JobMachine.Seats.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExpandedLib.Catalogues.JobSeat!>!
+ExpandedLib.Catalogues.JobMachine.Seats.init -> void
+ExpandedLib.Catalogues.JobMachine.Work.get -> string!
+ExpandedLib.Catalogues.JobMachine.Work.init -> void
+ExpandedLib.Catalogues.JobNeeds
+ExpandedLib.Catalogues.JobNeeds.JobNeeds(string? Tool = null, int Tier = 0, float Torque = 0, float Temperature = 0) -> void
+ExpandedLib.Catalogues.JobNeeds.Temperature.get -> float
+ExpandedLib.Catalogues.JobNeeds.Temperature.init -> void
+ExpandedLib.Catalogues.JobNeeds.Tier.get -> int
+ExpandedLib.Catalogues.JobNeeds.Tier.init -> void
+ExpandedLib.Catalogues.JobNeeds.Tool.get -> string?
+ExpandedLib.Catalogues.JobNeeds.Tool.init -> void
+ExpandedLib.Catalogues.JobNeeds.Torque.get -> float
+ExpandedLib.Catalogues.JobNeeds.Torque.init -> void
+ExpandedLib.Catalogues.JobPose
+ExpandedLib.Catalogues.JobPose.JobPose(float[]! Origin, float[]! Rotation, float[]? Output) -> void
+ExpandedLib.Catalogues.JobPose.Origin.get -> float[]!
+ExpandedLib.Catalogues.JobPose.Origin.init -> void
+ExpandedLib.Catalogues.JobPose.Output.get -> float[]?
+ExpandedLib.Catalogues.JobPose.Output.init -> void
+ExpandedLib.Catalogues.JobPose.Rotation.get -> float[]!
+ExpandedLib.Catalogues.JobPose.Rotation.init -> void
+ExpandedLib.Catalogues.JobProblem
+ExpandedLib.Catalogues.JobProblem.Field.get -> string!
+ExpandedLib.Catalogues.JobProblem.Field.init -> void
+ExpandedLib.Catalogues.JobProblem.Job.get -> ExpandedLib.Catalogues.Job!
+ExpandedLib.Catalogues.JobProblem.Job.init -> void
+ExpandedLib.Catalogues.JobProblem.JobProblem(ExpandedLib.Catalogues.Job! Job, string! Field, string! Text) -> void
+ExpandedLib.Catalogues.JobProblem.Text.get -> string!
+ExpandedLib.Catalogues.JobProblem.Text.init -> void
+ExpandedLib.Catalogues.JobRegistry
+ExpandedLib.Catalogues.JobRegistry.Clear() -> void
+ExpandedLib.Catalogues.JobRegistry.Contribute(System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.Job!>! jobs) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.JobProblem!>!
+ExpandedLib.Catalogues.JobRegistry.DefineMachine(ExpandedLib.Catalogues.JobMachine! machine) -> string?
+ExpandedLib.Catalogues.JobRegistry.DefineSchema(ExpandedLib.Catalogues.IJobWorkSchema! schema) -> void
+ExpandedLib.Catalogues.JobRegistry.Find(string? key) -> ExpandedLib.Catalogues.Job?
+ExpandedLib.Catalogues.JobRegistry.JobRegistry() -> void
+ExpandedLib.Catalogues.JobRegistry.Jobs.get -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.Job!>!
+ExpandedLib.Catalogues.JobRegistry.JobsOf(string? machine) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.Job!>!
+ExpandedLib.Catalogues.JobRegistry.Machine(string? key) -> ExpandedLib.Catalogues.JobMachine?
+ExpandedLib.Catalogues.JobRegistry.Machines.get -> System.Collections.Generic.IReadOnlyCollection<ExpandedLib.Catalogues.JobMachine!>!
+ExpandedLib.Catalogues.JobRegistry.Resolved(ExpandedLib.Catalogues.Job! job, Vintagestory.API.Common.IWorldAccessor! world) -> ExpandedLib.Catalogues.ResolvedJob!
+ExpandedLib.Catalogues.JobRegistry.Schema(string? id) -> ExpandedLib.Catalogues.IJobWorkSchema?
+ExpandedLib.Catalogues.JobRegistry.Taking(string! machine, Vintagestory.API.Common.ItemStack? piece, Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.ResolvedJob!>!
+ExpandedLib.Catalogues.JobRegistry.WorkedBy(Vintagestory.API.Common.CollectibleObject? block) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Catalogues.Job!>!
+ExpandedLib.Catalogues.JobSeat
+ExpandedLib.Catalogues.JobSeat.Boxes.get -> float[]![]?
+ExpandedLib.Catalogues.JobSeat.Boxes.init -> void
+ExpandedLib.Catalogues.JobSeat.Clamp.get -> string?
+ExpandedLib.Catalogues.JobSeat.Clamp.init -> void
+ExpandedLib.Catalogues.JobSeat.JobSeat(float[]? Origin = null, float[]? Rotation = null, string? Clamp = null, float[]![]? Boxes = null) -> void
+ExpandedLib.Catalogues.JobSeat.Origin.get -> float[]?
+ExpandedLib.Catalogues.JobSeat.Origin.init -> void
+ExpandedLib.Catalogues.JobSeat.Rotation.get -> float[]?
+ExpandedLib.Catalogues.JobSeat.Rotation.init -> void
+ExpandedLib.Catalogues.JobShow
+ExpandedLib.Catalogues.JobShow.BlankBoxes.get -> float[]![]?
+ExpandedLib.Catalogues.JobShow.BlankBoxes.init -> void
+ExpandedLib.Catalogues.JobShow.Carrier.get -> string?
+ExpandedLib.Catalogues.JobShow.Carrier.init -> void
+ExpandedLib.Catalogues.JobShow.Clip.get -> string?
+ExpandedLib.Catalogues.JobShow.Clip.init -> void
+ExpandedLib.Catalogues.JobShow.Filling.get -> string?
+ExpandedLib.Catalogues.JobShow.Filling.init -> void
+ExpandedLib.Catalogues.JobShow.Help.get -> string?
+ExpandedLib.Catalogues.JobShow.Help.init -> void
+ExpandedLib.Catalogues.JobShow.JobShow(string? Seat = null, ExpandedLib.Catalogues.JobPose? Pose = null, bool Turned = false, float[]![]? BlankBoxes = null, float[]![]? OutputBoxes = null, string? Help = null, string? Carrier = null, string? Clip = null, float Stroke = 0, string? Tooling = null, string? Filling = null) -> void
+ExpandedLib.Catalogues.JobShow.OutputBoxes.get -> float[]![]?
+ExpandedLib.Catalogues.JobShow.OutputBoxes.init -> void
+ExpandedLib.Catalogues.JobShow.Pose.get -> ExpandedLib.Catalogues.JobPose?
+ExpandedLib.Catalogues.JobShow.Pose.init -> void
+ExpandedLib.Catalogues.JobShow.Seat.get -> string?
+ExpandedLib.Catalogues.JobShow.Seat.init -> void
+ExpandedLib.Catalogues.JobShow.Stroke.get -> float
+ExpandedLib.Catalogues.JobShow.Stroke.init -> void
+ExpandedLib.Catalogues.JobShow.Tooling.get -> string?
+ExpandedLib.Catalogues.JobShow.Tooling.init -> void
+ExpandedLib.Catalogues.JobShow.Turned.get -> bool
+ExpandedLib.Catalogues.JobShow.Turned.init -> void
+ExpandedLib.Catalogues.JobStack
+ExpandedLib.Catalogues.JobStack.AllowedVariants.get -> string![]?
+ExpandedLib.Catalogues.JobStack.AllowedVariants.init -> void
+ExpandedLib.Catalogues.JobStack.Code.get -> string!
+ExpandedLib.Catalogues.JobStack.Code.init -> void
+ExpandedLib.Catalogues.JobStack.IsMetal.get -> bool
+ExpandedLib.Catalogues.JobStack.JobStack(string! Type, string! Code, int Quantity = 1, string? Name = null, string![]? AllowedVariants = null) -> void
+ExpandedLib.Catalogues.JobStack.Name.get -> string?
+ExpandedLib.Catalogues.JobStack.Name.init -> void
+ExpandedLib.Catalogues.JobStack.Quantity.get -> int
+ExpandedLib.Catalogues.JobStack.Quantity.init -> void
+ExpandedLib.Catalogues.JobStack.ToIngredient() -> Vintagestory.API.Common.CraftingRecipeIngredient!
+ExpandedLib.Catalogues.JobStack.Type.get -> string!
+ExpandedLib.Catalogues.JobStack.Type.init -> void
+ExpandedLib.Catalogues.JobTextSource
+ExpandedLib.Catalogues.JobTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
+ExpandedLib.Catalogues.JobTextSource.Id.get -> string!
+ExpandedLib.Catalogues.JobTextSource.JobTextSource(ExpandedLib.Catalogues.JobRegistry? jobs = null) -> void
 ExpandedLib.Catalogues.ProcessDetail
 ExpandedLib.Catalogues.ProcessDetail.Args.get -> string![]!
 ExpandedLib.Catalogues.ProcessDetail.Args.init -> void
@@ -1074,6 +1234,20 @@ ExpandedLib.Catalogues.RecipeDiagramTextSource
 ExpandedLib.Catalogues.RecipeDiagramTextSource.Edges(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IEnumerable<ExpandedLib.Catalogues.ProcessEdge!>!
 ExpandedLib.Catalogues.RecipeDiagramTextSource.Id.get -> string!
 ExpandedLib.Catalogues.RecipeDiagramTextSource.RecipeDiagramTextSource() -> void
+ExpandedLib.Catalogues.ResolvedJob
+ExpandedLib.Catalogues.ResolvedJob.Byproducts.get -> Vintagestory.API.Common.CraftingRecipeIngredient![]!
+ExpandedLib.Catalogues.ResolvedJob.Byproducts.init -> void
+ExpandedLib.Catalogues.ResolvedJob.Inputs.get -> Vintagestory.API.Common.CraftingRecipeIngredient![]!
+ExpandedLib.Catalogues.ResolvedJob.Inputs.init -> void
+ExpandedLib.Catalogues.ResolvedJob.Job.get -> ExpandedLib.Catalogues.Job!
+ExpandedLib.Catalogues.ResolvedJob.Job.init -> void
+ExpandedLib.Catalogues.ResolvedJob.Makes(Vintagestory.API.Common.ItemStack? stack) -> bool
+ExpandedLib.Catalogues.ResolvedJob.Output.get -> Vintagestory.API.Common.CraftingRecipeIngredient!
+ExpandedLib.Catalogues.ResolvedJob.Outputs.get -> Vintagestory.API.Common.CraftingRecipeIngredient![]!
+ExpandedLib.Catalogues.ResolvedJob.Outputs.init -> void
+ExpandedLib.Catalogues.ResolvedJob.Piece.get -> Vintagestory.API.Common.CraftingRecipeIngredient!
+ExpandedLib.Catalogues.ResolvedJob.ResolvedJob(ExpandedLib.Catalogues.Job! Job, Vintagestory.API.Common.CraftingRecipeIngredient![]! Inputs, Vintagestory.API.Common.CraftingRecipeIngredient![]! Outputs, Vintagestory.API.Common.CraftingRecipeIngredient![]! Byproducts) -> void
+ExpandedLib.Catalogues.ResolvedJob.Takes(Vintagestory.API.Common.ItemStack? stack) -> bool
 ExpandedLib.Catalogues.WorkProgress
 ExpandedLib.Checks.GatheredSources
 ExpandedLib.Checks.GatheredSources.Source
@@ -1350,6 +1524,16 @@ ExpandedLib.Machines.ICraftEffects.Strike(string! sound) -> void
 ExpandedLib.Machines.ICraftStation
 ExpandedLib.Machines.ICraftStation.Orders(Vintagestory.API.Common.IWorldAccessor! world) -> System.Collections.Generic.IReadOnlyList<ExpandedLib.Machines.CraftOrder!>!
 ExpandedLib.Machines.RecipeDiagram
+ExpandedLib.Machines.ToolMount
+ExpandedLib.Machines.ToolMount.Drawn<T>(Vintagestory.API.Common.IInventory! inventory, System.Func<Vintagestory.API.Common.ItemStack!, System.Collections.Generic.IEnumerable<T>!>! draw) -> System.Collections.Generic.IReadOnlyList<T>!
+ExpandedLib.Machines.ToolMount.Fits(Vintagestory.API.Common.ItemStack? stack) -> bool
+ExpandedLib.Machines.ToolMount.Fitted(Vintagestory.API.Common.IInventory! inventory) -> Vintagestory.API.Common.ItemStack?
+ExpandedLib.Machines.ToolMount.HiddenUnlessFitted(Vintagestory.API.Common.IInventory! inventory, System.Collections.Generic.IEnumerable<string!>! elements) -> System.Collections.Generic.IEnumerable<string!>!
+ExpandedLib.Machines.ToolMount.Holds(Vintagestory.API.Common.IInventory! inventory) -> bool
+ExpandedLib.Machines.ToolMount.HoldsMisfit(Vintagestory.API.Common.IInventory! inventory) -> bool
+ExpandedLib.Machines.ToolMount.IsFitted(Vintagestory.API.Common.IInventory! inventory) -> bool
+ExpandedLib.Machines.ToolMount.Slot.get -> int
+ExpandedLib.Machines.ToolMount.ToolMount(int slot, System.Func<Vintagestory.API.Common.ItemStack!, bool>! fits) -> void
 ExpandedLib.Networks.BlockBehaviorExNetworkPlacement
 ExpandedLib.Networks.BlockBehaviorExNetworkPlacement.Accepts(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer? byPlayer, Vintagestory.API.MathTools.BlockPos! pos, ref string! failureCode) -> bool
 ExpandedLib.Networks.BlockBehaviorExNetworkPlacement.BlockBehaviorExNetworkPlacement(Vintagestory.API.Common.Block! block) -> void
@@ -1752,6 +1936,8 @@ ExpandedLib.Structures.LayoutStage.Removes.get -> System.Collections.Generic.IRe
 ExpandedLib.Structures.LayoutStage.Removes.init -> void
 ExpandedLib.WorldGen.SeamWorldGen
 ExpandedLib.WorldGen.SeamWorldGen.SeamWorldGen() -> void
+const ExpandedLib.ExlibLang.HandbookMakes = "exlib:handbook-makes" -> string!
+const ExpandedLib.ExlibLang.HandbookMakesLine = "exlib:handbook-makes-line" -> string!
 override ExpandedLib.Assembling.BEBehaviorAssembled.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
 override ExpandedLib.Assembling.BEBehaviorAssembled.OnLoadCollectibleMappings(Vintagestory.API.Common.IWorldAccessor! worldForNewMappings, System.Collections.Generic.Dictionary<int, Vintagestory.API.Common.AssetLocation!>! oldBlockIdMapping, System.Collections.Generic.Dictionary<int, Vintagestory.API.Common.AssetLocation!>! oldItemIdMapping, int schematicSeed, bool resolveImports) -> void
 override ExpandedLib.Assembling.BEBehaviorAssembled.OnStoreCollectibleMappings(System.Collections.Generic.Dictionary<int, Vintagestory.API.Common.AssetLocation!>! blockIdMapping, System.Collections.Generic.Dictionary<int, Vintagestory.API.Common.AssetLocation!>! itemIdMapping) -> void
@@ -1882,7 +2068,19 @@ static ExpandedLib.Catalogues.CraftSequenceLoader.Read(Vintagestory.API.Common.I
 static ExpandedLib.Catalogues.CraftSequenceRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
 static ExpandedLib.Catalogues.CraftSequenceRegistry.Shared.get -> ExpandedLib.Catalogues.CraftSequenceRegistry!
 static ExpandedLib.Catalogues.CraftSequenceSet.TryParse(Vintagestory.API.Datastructures.JsonObject? node, out ExpandedLib.Catalogues.CraftSequenceSet? set, out string? error) -> bool
+static ExpandedLib.Catalogues.CraftSequenceSet.TryParseSequence(string! machine, string! recipe, Vintagestory.API.Datastructures.JsonObject! sequenceNode, out ExpandedLib.Catalogues.CraftSequence? sequence, out string? error) -> bool
+static ExpandedLib.Catalogues.CraftStepsWork.Sequence(ExpandedLib.Catalogues.Job! job, string! key, out ExpandedLib.Catalogues.CraftSequence? sequence, out string? error) -> bool
 static ExpandedLib.Catalogues.CraftToolDefault.Hammer.get -> ExpandedLib.Catalogues.CraftToolDefault!
+static ExpandedLib.Catalogues.JobLoader.Load(System.Collections.Generic.IEnumerable<(string! Source, string! Json)>! machineFiles, System.Collections.Generic.IEnumerable<(string! Source, string! Json)>! jobFiles, out int accepted, ExpandedLib.Catalogues.JobRegistry? registry = null, System.Func<string!, bool>? hasMod = null) -> System.Collections.Generic.List<string!>!
+static ExpandedLib.Catalogues.JobLoader.Load(Vintagestory.API.Common.ICoreAPI! api) -> ExpandedLib.Catalogues.CatalogueLoadReport!
+static ExpandedLib.Catalogues.JobLoader.TryParseJob(Vintagestory.API.Datastructures.JsonObject! node, string! domain, out ExpandedLib.Catalogues.Job? job, out string? error) -> bool
+static ExpandedLib.Catalogues.JobLoader.TryParseMachine(Vintagestory.API.Datastructures.JsonObject! node, string! domain, out ExpandedLib.Catalogues.JobMachine? machine, out string? error) -> bool
+static ExpandedLib.Catalogues.JobNeeds.None.get -> ExpandedLib.Catalogues.JobNeeds!
+static ExpandedLib.Catalogues.JobRegistry.Contributors.get -> ExpandedLib.Catalogues.CatalogueContributors!
+static ExpandedLib.Catalogues.JobRegistry.Shared.get -> ExpandedLib.Catalogues.JobRegistry!
+static ExpandedLib.Catalogues.JobShow.None.get -> ExpandedLib.Catalogues.JobShow!
+static ExpandedLib.Catalogues.JobTextSource.Edge(ExpandedLib.Catalogues.Job! job, ExpandedLib.Catalogues.JobMachine! machine, string! piece, int steps) -> ExpandedLib.Catalogues.ProcessEdge!
+static ExpandedLib.Catalogues.JobTextSource.Pieces(ExpandedLib.Catalogues.JobStack! piece) -> System.Collections.Generic.IEnumerable<string!>!
 static ExpandedLib.Catalogues.ProcessText.ActionKey(string! verb, string! machine) -> string!
 static ExpandedLib.Catalogues.ProcessText.Shared.get -> ExpandedLib.Catalogues.ProcessText!
 static ExpandedLib.Catalogues.ProcessText.StationKey(string! machine) -> string!

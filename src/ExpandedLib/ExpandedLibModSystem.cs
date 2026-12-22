@@ -69,6 +69,7 @@ public class ExpandedLibModSystem : ModSystem {
     ProcessText.Shared.Register(new ConstructionTextSource());
 #if GAME_GE_1_22
     ProcessText.Shared.Register(new CraftSequenceTextSource());
+    ProcessText.Shared.Register(new JobTextSource());
     ProcessText.Shared.Register(new RecipeDiagramTextSource());
 #endif
 
@@ -126,6 +127,9 @@ public class ExpandedLibModSystem : ModSystem {
 
     // The labour behind each bench recipe, by machine.
     CraftSequenceLoader.Load(api).Log(api.Logger);
+
+    // Every machine's jobs in the shared envelope; after the sequences, which the hand-step jobs join.
+    JobLoader.Load(api).Log(api.Logger);
 
     // What each store's items occupy; also each store's whitelist.
     BayOccupancyLoader.Load(api).Log(api.Logger);
@@ -187,6 +191,7 @@ public class ExpandedLibModSystem : ModSystem {
       api.Event.ServerRunPhase(
         EnumServerRunPhase.GameReady,
         () => {
+          LoadProblems.LogCounts(api.Logger);
           if (ExlibValues.RunChecksOnLoad)
             Checks.ExlibChecks.Log(api.Logger, Checks.ExlibChecks.All(api));
         }
