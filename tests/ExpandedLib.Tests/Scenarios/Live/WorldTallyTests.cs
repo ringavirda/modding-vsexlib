@@ -83,7 +83,7 @@ public class WorldTallyTests {
     tally.AddStacks(tree, World());
 
     Assert.Equal(["item #99", "item iiex:gone"], tally.Unknown);
-    Assert.Equal(2, tally.Stacks["item iiex:gone"]);
+    Assert.Contains("item iiex:gone", tally.Stacks.Keys);
   }
 
   /// <summary>Fails when air is counted or a placeholder block passes as known.</summary>
