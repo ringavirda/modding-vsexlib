@@ -1,9 +1,10 @@
 using System.Collections.Generic;
+using ExpandedLib.Catalogues;
 using ExpandedLib.Definitions;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 
-namespace ExpandedLib.Catalogues;
+namespace ExpandedLib.Industry.Machining;
 
 /// <summary>A machine tool as its <c>machinetool</c> attribute declares it.</summary>
 /// <param name="Tier">Hardness tier, 0 or more.</param>

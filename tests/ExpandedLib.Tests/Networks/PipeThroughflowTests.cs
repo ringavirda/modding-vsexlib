@@ -1,4 +1,5 @@
 using ExpandedLib.Helpers;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -156,7 +157,7 @@ public class PipeThroughflowTests {
 
     PipeNetworkState state = Run(w).State!;
     Assert.Equal(1.0065f, state.Pressure, 4);
-    Assert.Equal(1.0065f * 3 * ExlibValues.LitresPerPipe, state.Volume, 2);
+    Assert.Equal(1.0065f * 3 * IndustryValues.LitresPerPipe, state.Volume, 2);
     // The readout smooths one tick of 156 L/s at 0.3 from rest.
     Assert.Equal(0.3f * 156f, state.FlowRate, 1);
   }

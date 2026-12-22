@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.MechanicalPower;
 using ExpandedLib.Networks;
 using ExpandedLib.Testing;
@@ -382,7 +383,7 @@ public class MpLinkSlipTests {
     Run(w)
       .RestoreState(
         NodeKey.Centre(A),
-        new MpShaftRunState(ExlibValues.MpBeltRatedRadS, 1e6f)
+        new MpShaftRunState(IndustryValues.MpBeltRatedRadS, 1e6f)
       );
     Tick(w);
     Tick(w);
@@ -506,7 +507,7 @@ public class MpLinkSlipTests {
     Run(w)
       .RestoreState(
         NodeKey.Centre(A),
-        new MpShaftRunState(ExlibValues.MpBeltRatedRadS, 1e6f)
+        new MpShaftRunState(IndustryValues.MpBeltRatedRadS, 1e6f)
       );
     Tick(w);
     Tick(w);

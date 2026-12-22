@@ -5,6 +5,7 @@ using System.Linq;
 using ExpandedLib.Assembling;
 using ExpandedLib.Blocks;
 using ExpandedLib.Helpers;
+using ExpandedLib.Industry;
 using ExpandedLib.Industry.Pipes;
 using ExpandedLib.Networks;
 using ExpandedLib.Scenarios;
@@ -774,13 +775,13 @@ public class HandAssemblyCapTests
   {
     var scene = CapScene.Lumped(bolts: 10);
     Assert.Equal(
-      2 * (ExlibValues.LitresPerPipe - ExlibValues.GasLeakRate),
+      2 * (IndustryValues.LitresPerPipe - IndustryValues.GasLeakRate),
       scene.Ticked(),
       3
     );
 
     Assert.Null(scene.Fit(BlockFacing.UP));
-    Assert.Equal(2 * ExlibValues.LitresPerPipe, scene.Ticked(), 3);
+    Assert.Equal(2 * IndustryValues.LitresPerPipe, scene.Ticked(), 3);
     BlockPos above = scene.JoinAbove();
     Assert.NotSame(scene.World.NetworkAt(Cell), scene.World.NetworkAt(above));
     scene.Rotate(BlockFacing.UP);
@@ -1131,7 +1132,7 @@ public class HandAssemblyCapTests
       net.RestoreState(
         new PipeNetworkState
         {
-          Volume = 2 * ExlibValues.LitresPerPipe,
+          Volume = 2 * IndustryValues.LitresPerPipe,
           MediumType = "Steam",
         }
       );

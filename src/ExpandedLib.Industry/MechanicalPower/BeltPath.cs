@@ -68,7 +68,7 @@ public static class BeltPath {
     if (AxisCoord(a.Cell, a.Axis) != AxisCoord(b.Cell, b.Axis))
       return Plane;
     double distance = Distance(a, b);
-    if (distance > ExlibValues.MpBeltReachBlocks)
+    if (distance > IndustryValues.MpBeltReachBlocks)
       return Reach;
     if (distance <= Radius(a) + Radius(b))
       return Overlap;
