@@ -609,10 +609,7 @@ public class BlockLayoutsTests
 
   // Fails when Fill overwrites the elements another type's layout gave the stage instead of refusing them.
   [Fact]
-  [PlantedDefect(
-    typeof(DefinitionLayouts),
-    nameof(DefinitionLayouts.Resolved)
-  )]
+  [PlantedDefect(typeof(DefinitionLayouts), nameof(DefinitionLayouts.Resolved))]
   public void Definition_refuses_two_layouts_that_draw_one_stage_differently()
   {
     string deep =

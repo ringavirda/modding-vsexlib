@@ -66,11 +66,7 @@ public static class DefinitionLayouts {
           BlockLayouts.ReferenceOf(whole) != null
           && (own["layout"] ?? own["fillerOffsets"]) != null
         )
-          Write(
-            own,
-            BlockLayouts.Resolve(whole, Named(stages)),
-            stages
-          );
+          Write(own, BlockLayouts.Resolve(whole, Named(stages)), stages);
       }
     if (shared != null && BlockLayouts.ReferenceOf(shared) != null) {
       BlockLayouts.Tables tables = BlockLayouts.Resolve(
