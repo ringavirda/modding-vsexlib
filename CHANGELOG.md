@@ -9,6 +9,8 @@ see the git history.
 
 ### Added
 
+- **`FillingShape`, `FillingShapes`** (ExpandedLib.Industry) and **`TestFillings`** (ExpandedLib.Testing): the metal of a filling, read from the group `Metal` of its shape; `TestFillings.Declare` stands boxes a test types as such a shape.
+- **Fillings are checked at load** (ExpandedLib.Industry): a filling without its `-right` twin on a block with `feedSides`, a texture code the station's block has not and metal outside the block's cells are each logged as `invalid filling`.
 - **Setup `live` key** (ExpandedLib.Setups): a setup or scenario file may say why it needs a live server (`player break`, `reload`, `engine order` or `playthrough`); `exmod test live` runs the files that do.
 - **Handbook page files** (ExpandedLib, ExpandedLib.Testing): a text page's content is read from `assets/<domain>/handbook/<language>/<page>.vtml`, `<page>` the file name of its `config/handbook` descriptor, in the player's language or else English. A page code two domains give is logged as an error and the first is kept; a block's Guide line is titled by the page of its own domain. `HandbookFiles` lists a repository's page files and reports a page missing in a language, a file with no descriptor and a link to a missing page.
 - **`ExBlockDef.HandLaid` and `HandAssemblySpec.Laid`** (ExpandedLib): a laid part is set by hand assembly with the tool alone, spending the part and one use of the tool and no fastener. It is never taken off, a wrench neither turns it nor wears on it, and a change of a neighbour neither turns it nor breaks it unsupported; `HandAssemblySpec.Of` now reads a spec that names no fastener (empty `Fastener`, `PerJoint` 0). A node beside a non-member block its `IsValidNonNetworkConnection` names counts that arm as joined. The trowel has a noun in `handassembly-tool-trowel`, and the Russian and Ukrainian tool lines no longer agree in gender with it.
@@ -65,6 +67,16 @@ see the git history.
 
 ### Changed
 
+- **A pattern's `mold` holds no boxes** (ExpandedLib.Industry): `cavity` and `feeds` are refused, in a station entry and in its `right`, and the metal stands in the filling's shape under a top-level group `Metal`.
+
+  | Before, in the pattern | Now, in the filling's shape |
+  |---|---|
+  | `"cavity": [{ "x1": 3, "y1": 2, "z1": 5, "x2": 4, "y2": 3, "z2": 11 }]` | `{ "name": "Piece1", "from": [3, 2, 5], "to": [4, 3, 11] }` |
+  | `"cavity": [[ box, box ]]` | `Piece1` and `Piece1_b` |
+  | `{ "kind": "tap", "boxes": [[7, 12, 12, 9, 14, 14]] }` | `{ "name": "Tap", "from": [7, 12, 12], "to": [9, 14, 14] }` |
+  | `{ "kind": "gate", "into": 2, "boxes": [...] }` | `Gate1Into2` |
+  | `"right": { "cavity": [...], "feeds": [...] }` | the `Metal` of the `-right` shape |
+
 - **Breaking:** the pipe network, molten network, mechanical-energy network and iron grade tunables are no longer on `ExlibConfig` and `ExlibValues`: they are on `IndustryConfig` and `IndustryValues` (ExpandedLib.Industry), in the `exlib.industry` section of `ex_values.json`, edited with `/exmod config exlib.industry`. A value in the `exlib` section moves there at load. `ExlibValues.LitresPerPipe`, `GasLeakRate`, `LiquidLeakRate` and `EvaporationLitresPerDay` stay, obsolete, and answer from the new section.
 - **Untouched config values follow updates** (ExpandedLib): each config section records under `$defaults` the default every value was written beside, and on the server a value still equal to it takes the running build's default; a changed value stays. `ExConfigRegisterAttribute.MovedKeysFrom` and `ResetUnrecorded`, on `ExConfigRegister<T>` too, move values from another section and reset a section that carries no record.
 - **Breaking:** `ItemDie`, `MachineTool`, `MachineToolSpec` and `MachineToolWear` are in `ExpandedLib.Industry` under the namespace `ExpandedLib.Industry.Machining`. Item attributes are unchanged.
@@ -85,7 +97,7 @@ see the git history.
 
 - **A recipe with a `diagram` is no longer reported for a 5x5 grid** (ExpandedLib): the recipe check held another mod's workbench recipes to the hand's 3x3 and logged `grid 5x5 is larger than 3x3`; they craft as before.
 - **A list in a config file replaces the coded one** (ExpandedLib): it was appended to the list the config class initialises, at every load.
-- **A mold pattern whose `cavity` entries differ from `pieces` is reported at load** (ExpandedLib.Industry): the entry, or its `right`, is refused with the station and both numbers. A flat list of boxes under one piece drew only the first box; several boxes of one piece go in one inner list.
+- **A mold pattern whose filling holds another number of pieces than `pieces` is reported at load** (ExpandedLib.Industry): the entry, or its `right`, is refused with the station and both numbers.
 - **Looking at an unfinished construction no longer searches every item and block for its tool** (ExpandedLib): the collectibles a stage's `tool` or `offHandTool` pattern matches are found once per world.
 - **A molten surface steps down to a lower one in its own block** (ExpandedLib.Industry): `MoltenSurfaceRenderer` draws the face of metal down to a lower surface of another renderer of the same block as it does across the block's edge, wherever the lower one reaches or runs past the higher one's edge. `SetSolids` names the solid boxes of the block; a face inside one is not drawn.
 - **A bill no longer lists a batch's surplus as "Left over".** The crafts' extra pieces leave every bill, and a byproduct a craft also yields reads "Also makes: ..." (`BillLineKind.Leftover` is now `BillLineKind.Byproduct`, lang `bill-byproduct`); `BillLine.Needed` holds what the bill needs of a work line's code.
