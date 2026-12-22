@@ -56,6 +56,7 @@ public static class ExlibChecks {
   private static readonly List<Declaration> _produced = [];
 
   private static readonly List<Gather> _gathered = [];
+  private static readonly List<Drafting> _drafting = [];
 
   private static readonly List<Runner> _runners = [];
 
@@ -100,6 +101,12 @@ public static class ExlibChecks {
     public override int GetHashCode() =>
       HashCode.Combine(Domain, Code, Source, At);
   }
+
+  /// <summary>One drawing table a mod declared with <see cref="Drafts"/>.</summary>
+  internal sealed record Drafting(string At, IReadOnlyList<string> From);
+
+  /// <summary>The attribute of a collectible the drawing table drafts.</summary>
+  internal const string DesignAttribute = "design";
 
   /// <summary>One pattern a mod declared with <see cref="Gathered"/>.</summary>
   internal sealed record Gather(string Domain, string Pattern, string How);
@@ -304,6 +311,30 @@ public static class ExlibChecks {
       _produced.Add(declaration);
   }
 
+  /// <summary>Declares that the block <paramref name="at"/> drafts every collectible with a
+  /// <c>design</c> attribute, in every domain, from the codes in <paramref name="from"/>. The craft
+  /// walk of the collectible's domain fires it once <paramref name="at"/> and every <paramref
+  /// name="from"/> code are reached. Call it from a mod's <c>Start</c>; a world starting to load
+  /// drops every declaration.</summary>
+  /// <param name="at">A domain-qualified block code or wildcard for the table's block.</param>
+  /// <param name="from">One or more domain-qualified input codes or wildcards.</param>
+  /// <exception cref="ArgumentException">An argument is null or empty, or <paramref
+  /// name="from"/> holds no input.</exception>
+  /// <remarks>The same declaration given twice is kept once.</remarks>
+  public static void Drafts(string at, params string[] from) {
+    if (from is not { Length: > 0 })
+      throw new ArgumentException(
+        "a declaration names at least one input",
+        nameof(from)
+      );
+    Require(
+      "a declaration names its block and every input",
+      [(at, nameof(at)), .. from.Select(f => (f, nameof(from)))]
+    );
+    if (!_drafting.Any(d => d.At == at && d.From.SequenceEqual(from)))
+      _drafting.Add(new Drafting(at, [.. from]));
+  }
+
   /// <summary>Declares that a player takes <paramref name="pattern"/> from the world with no
   /// recipe, as <see cref="GatheredSources"/> lists vanilla's: a mod's worldgen ore or a loose
   /// stone it places. <see cref="ObtainabilityCheck"/> counts every loaded block and item it
@@ -411,6 +442,10 @@ public static class ExlibChecks {
   /// order.</summary>
   internal static IReadOnlyList<Declaration> Produced() => _produced;
 
+  /// <summary>Every <see cref="Drafts"/> declaration of the current world, in call
+  /// order.</summary>
+  internal static IReadOnlyList<Drafting> Drafted() => _drafting;
+
   /// <summary>Every <see cref="Gathered"/> declaration of the current world, in call
   /// order.</summary>
   internal static IReadOnlyList<Gather> GatheredDeclared() => _gathered;
@@ -419,12 +454,14 @@ public static class ExlibChecks {
   internal static IReadOnlyList<Runner> Runners() => _runners;
 
   /// <summary>Drops every exemption and every <see cref="Produces"/>, <see cref="Gathered"/>,
-  /// <see cref="Runs"/> and <see cref="CraftingGrid"/> declaration; run when a world starts loading.</summary>
+  /// <see cref="Drafts"/>, <see cref="Runs"/> and <see cref="CraftingGrid"/> declaration; run when a world
+  /// starts loading.</summary>
   internal static void ClearDeclarations() {
     _grids.Clear();
     _exemptions.Clear();
     _produced.Clear();
     _gathered.Clear();
+    _drafting.Clear();
     _runners.Clear();
   }
 

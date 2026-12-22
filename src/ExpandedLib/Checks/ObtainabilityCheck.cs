@@ -139,7 +139,7 @@ public static class ObtainabilityCheck {
       foreach (LoadedOutput output in outputs)
         Add(output.Type, output.Code, $"recipe {output.Registry}");
       foreach (CollectibleObject c in loaded) {
-        if (c.Attributes?["design"].Exists == true)
+        if (c.Attributes?[ExlibChecks.DesignAttribute].Exists == true)
           Add(c.ItemClass, c.Code, "the design table");
         Add(c.CombustibleProps?.SmeltedStack, $"smelting of {c.Code}");
         Add(c.CrushingProps?.CrushedStack, $"crushing of {c.Code}");
