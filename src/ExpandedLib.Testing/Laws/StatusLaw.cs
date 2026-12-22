@@ -199,16 +199,67 @@ public static partial class StatusLaw {
     TestWorld world,
     IPlayer player,
     IDictionary<string, SortedSet<string>>? printed = null
+  ) => Read(world, player, printed, null);
+
+  /// <summary>What each cell printed when it was last judged: the code of the block that wrote the text and the
+  /// text, by the cell the text is read at and the code of the block looked at.</summary>
+  internal sealed class Judged
+    : Dictionary<(BlockPos Read, string Code), (string Writer, string Text)>;
+
+  /// <summary>As <see cref="Read(TestWorld, IPlayer, IDictionary{string, SortedSet{string}}?)"/>, leaving out what
+  /// <paramref name="judged"/> says was judged before.</summary>
+  /// <remarks>Every block entity's text is read, a filler's once with its principal's: the filler answers with
+  /// that text alone.</remarks>
+  /// <param name="world">A world holding a setup's placed blocks.</param>
+  /// <param name="player">The player the info is read for.</param>
+  /// <param name="printed">As in the public read; the keys of a state left out were added when it was judged.</param>
+  /// <param name="judged">The states judged before, to which this adds; the same instance goes with the same
+  /// <paramref name="printed"/> and one loaded language. Null judges every state.</param>
+  internal static IReadOnlyList<string> Read(
+    TestWorld world,
+    IPlayer player,
+    IDictionary<string, SortedSet<string>>? printed,
+    Judged? judged
   ) {
     var findings = new List<string>();
+    var texts = new Dictionary<BlockPos, string?>();
+    var seen = new HashSet<(BlockPos, string)>();
     foreach ((BlockPos at, BlockEntity entity) in world.BlockEntities.ToArray()) {
       Block block = world.World.BlockAccessor.GetBlock(at);
-      string? text = block.GetPlacedBlockInfo(world.World, at, player);
-      if (text != null)
-        Judge(world, block, entity, "in setup", text, findings, false, printed);
+      BlockPos read = TextCell(world, block, at);
+      string code = block.Code.ToString();
+      if (judged != null && !seen.Add((read, code)))
+        continue;
+      if (!texts.TryGetValue(read, out string? text))
+        texts[read] = text = block.GetPlacedBlockInfo(world.World, at, player);
+      if (text == null)
+        continue;
+      if (judged != null) {
+        var state = (
+          world.World.BlockAccessor.GetBlock(read).Code.ToString(),
+          text
+        );
+        if (judged.TryGetValue((read, code), out var last) && last == state)
+          continue;
+        judged[(read.Copy(), code)] = state;
+      }
+      Judge(world, block, entity, "in setup", text, findings, false, printed);
     }
     return findings;
   }
+
+  /// <summary>The cell whose block writes the text <paramref name="block"/> prints: its principal's for a filler
+  /// that hands the read on, else <paramref name="at"/>.</summary>
+  private static BlockPos TextCell(TestWorld world, Block block, BlockPos at) =>
+    block.GetType() == typeof(BlockStructureFiller)
+    && ((BlockStructureFiller)block).TryGetPrincipal(
+      world.World,
+      at,
+      out BlockPos principal,
+      out _
+    )
+      ? principal
+      : at;
 
   private static void Judge(
     TestWorld world,
