@@ -68,6 +68,14 @@ public class BoxflaskCastingTests {
     );
   }
 
+  // Fails when boxflask.json drops the "sand" texture the filling is drawn with.
+  [Fact]
+  public void The_filling_takes_only_textures_the_box_flask_has() {
+    using TestWorld world = Load();
+
+    Assert.Empty(world.Log.Errors.Where(e => e.Contains("invalid filling")));
+  }
+
   [Fact]
   public void Sand_pattern_pour_and_shake_out_give_four_sash_weights_and_no_scrap() {
     using TestWorld world = Load();

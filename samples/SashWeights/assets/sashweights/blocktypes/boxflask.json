@@ -9,6 +9,9 @@
   "textures": {
     "planks": {
       "base": "game:block/wood/planks/oak1"
+    },
+    "sand": {
+      "base": "game:block/stone/sand/andesite"
     }
   },
   "creativeinventory": {
