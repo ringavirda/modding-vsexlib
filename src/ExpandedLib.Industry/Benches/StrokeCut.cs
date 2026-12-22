@@ -49,8 +49,9 @@ public static class StrokeCut {
   ) {
     if (advanceRad <= 0f)
       return 0f;
-    float from = MathF.Max(startRad, strokeRad / 2f - arcRad);
-    float to = MathF.Min(startRad + advanceRad, strokeRad / 2f);
+    // Measured from the start of the advance: a run near rest advances less than a float of the stroke's angle resolves.
+    float from = MathF.Max(0f, strokeRad / 2f - arcRad - startRad);
+    float to = MathF.Min(advanceRad, strokeRad / 2f - startRad);
     return MathF.Max(0f, to - from) / advanceRad;
   }
 }

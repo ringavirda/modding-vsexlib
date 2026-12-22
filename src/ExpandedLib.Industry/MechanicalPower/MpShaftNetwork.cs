@@ -117,6 +117,7 @@ internal sealed class MpShaftNetwork(BlockNetworkModSystem system)
         DrawnSpeedRadS = Store.NodeSpeed(node),
         Step = _steps,
         AngleRad = Store.NodeAngle(node),
+        TurnedRad = Store.NodeTurned(node),
         SettlingSpeedRadS = Store.NodeSettling(node),
         LoadNm = Store.OpposingTorque(node),
       }
