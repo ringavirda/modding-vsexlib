@@ -31,10 +31,13 @@ public sealed class MachiningJobRegistry {
   /// Merges <paramref name="set"/>. Returns one human-readable message per job whose (step, input) another
   /// job already claims, with the same fixture or with either fixture-less, and a different output or count;
   /// an identical redeclaration is a no-op. Jobs on one (step, input) with different fixtures all stand.
+  /// A job the shipped release withholds is left out without a message.
   /// </summary>
   public IReadOnlyList<string> Contribute(MachiningJobSet set) {
     var conflicts = new List<string>();
     foreach (MachiningJob job in set.Jobs) {
+      if (MachiningJobLoader.NamesWithheld(job))
+        continue;
       MachiningJob? held = _jobs.FirstOrDefault(j =>
         j.Matches(job.Step, job.Input)
         && (

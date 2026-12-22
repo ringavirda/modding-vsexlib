@@ -84,6 +84,8 @@ public class ExpandedLibModSystem : ModSystem {
     if (ExWorldState.ResetsOnLoad(api)) {
       LayoutTexts.Load(api);
       ShapeSurfaces.Load(api);
+      if (api.Side == EnumAppSide.Client)
+        Definitions.ExDefinitions.RecordDrops();
     }
   }
 

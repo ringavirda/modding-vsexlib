@@ -114,17 +114,25 @@ internal sealed class ExRecipeDrops {
     foreach (JObject reference in References(entry)) {
       if ((string?)reference["code"] is not { } code)
         continue;
-      if (OnlyWithheld(code))
+      var listed = reference["allowedVariants"] as JArray;
+      List<string>? allowed = listed?.Select(v => (string?)v ?? "").ToList();
+      if (Withholds(code, allowed))
         return true;
-      if (reference["allowedVariants"] is not JArray { Count: > 0 } allowed)
-        continue;
-      foreach (JToken value in allowed.ToList())
-        if (OnlyWithheld(Placeholder.Replace(code, (string?)value ?? "")))
-          value.Remove();
-      if (allowed.Count == 0)
-        return true;
+      if (allowed != null && allowed.Count < listed!.Count)
+        listed.ReplaceAll(allowed);
     }
     return false;
+  }
+
+  // Whether one reference of `code` names only withheld codes, with `allowed` the values its
+  // wildcard is limited to; removes the withheld ones from `allowed`.
+  internal bool Withholds(string code, List<string>? allowed) {
+    if (OnlyWithheld(code))
+      return true;
+    if (allowed is not { Count: > 0 })
+      return false;
+    allowed.RemoveAll(v => OnlyWithheld(Placeholder.Replace(code, v)));
+    return allowed.Count == 0;
   }
 
   private static IEnumerable<JObject> References(JToken entry) {

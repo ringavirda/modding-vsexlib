@@ -174,6 +174,12 @@ public sealed class CraftStepsWork(CraftSequenceRegistry? sequences = null)
     );
   }
 
+  // The tool and offhand codes of the steps of a job's work block; empty for another kind of work.
+  internal static IEnumerable<string?> Tools(Job job) =>
+    (job.Work?.Token?["steps"] as JArray ?? [])
+      .OfType<JObject>()
+      .SelectMany(s => new[] { (string?)s["tool"], (string?)s["offhand"] });
+
   /// <summary>The craft sequence a job's work stands for, filed under <paramref name="key"/>.</summary>
   /// <param name="job">The job.</param>
   /// <param name="key">The key the sequence is filed under: the job's id or an alias.</param>
