@@ -251,6 +251,17 @@ public sealed record MoldSpec(
       error = "missing 'cavity' boxes";
       return false;
     }
+    if (cavityNodes.Length != pieces) {
+      int count = cavityNodes.Length;
+      error =
+        $"station '{kind.Code}': 'cavity' has {count} {(count == 1 ? "entry" : "entries")} for {pieces} {(pieces == 1 ? "piece" : "pieces")}: "
+        + (
+          count > pieces
+            ? "several boxes of one piece go in one inner list"
+            : "each piece needs an entry of its own"
+        );
+      return false;
+    }
     var pieceBoxes = new List<Cuboidf[]>(cavityNodes.Length);
     foreach (JsonObject entry in cavityNodes) {
       JsonObject[] nodes = entry.IsArray() ? entry.AsArray() : [entry];
