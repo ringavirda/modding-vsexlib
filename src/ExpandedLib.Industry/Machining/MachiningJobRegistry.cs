@@ -28,11 +28,11 @@ public sealed class MachiningJobRegistry {
   private readonly List<MachiningJob> _jobs = [];
 
   /// <summary>
-  /// Merges <paramref name="set"/>. Returns one human-readable message per job whose (step, input) another
-  /// job already claims, with the same fixture or with either fixture-less, and a different output or count;
-  /// an identical redeclaration is a no-op. Jobs on one (step, input) with different fixtures all stand.
-  /// A job the shipped release withholds is left out without a message.
+  /// Merges <paramref name="set"/>. An identical redeclaration is a no-op, and jobs on one (step, input) with
+  /// different fixtures all stand. A job the shipped release withholds is left out without a message.
   /// </summary>
+  /// <returns>One human-readable message per job whose (step, input) another job already claims, with the same fixture
+  /// or with either fixture-less, and a different output or count.</returns>
   public IReadOnlyList<string> Contribute(MachiningJobSet set) {
     var conflicts = new List<string>();
     foreach (MachiningJob job in set.Jobs) {

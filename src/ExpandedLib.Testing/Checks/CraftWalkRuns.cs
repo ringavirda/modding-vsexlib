@@ -19,8 +19,33 @@ internal static class CraftWalkRuns
   private sealed record Station(
     string Name,
     BlockEntity Entity,
-    IReadOnlyList<CraftOrder> Orders
+    OrderIndex Orders
   );
+
+  // Finds the first order of a list that holds a recipe or a job.
+  private sealed class OrderIndex
+  {
+    private readonly Dictionary<GridRecipe, CraftOrder> _byGrid = [];
+    private readonly List<CraftOrder> _named = [];
+
+    public OrderIndex(IReadOnlyList<CraftOrder> orders)
+    {
+      foreach (CraftOrder order in orders)
+        if (order.Grid is { } grid)
+          _byGrid.TryAdd(grid, order);
+        else
+          _named.Add(order);
+    }
+
+    public CraftOrder? Of(GridRecipe recipe) =>
+      _byGrid.GetValueOrDefault(recipe);
+
+    public CraftOrder? Named(WalkEdge edge) =>
+      _named.FirstOrDefault(o =>
+        o.Recipe == edge.Name
+        && o.Product.Collectible.Code.ToString() == edge.Output
+      );
+  }
 
   /// <summary>Crafts every fired grid edge once and appends a failure for each craft the matcher
   /// or the station refuses, for each set member, sequenced recipe or diagram recipe the hand grid
@@ -54,7 +79,7 @@ internal static class CraftWalkRuns
     if (edges.Any(e => CraftBills.Liquid(e.Grid) != null))
       foreach (var vessel in all.OfType<BlockLiquidContainerTopOpened>())
         GameStatics.Load(vessel, world.Api);
-    IReadOnlyList<CraftOrder> hand = HandGrid.Orders(world.World);
+    var hand = new OrderIndex(HandGrid.Orders(world.World));
     List<Station> stations = Place(scene, world, domain, all);
     var cache = new Dictionary<string, WalkNeed>(StringComparer.Ordinal);
     for (int i = 0; i < edges.Count; i++)
@@ -79,10 +104,10 @@ internal static class CraftWalkRuns
       if (edges[i].Grid is not { } recipe)
         continue;
       WalkEdge edge = edges[i];
-      bool inHand = hand.Any(o => o.Grid == recipe);
+      bool inHand = hand.Of(recipe) != null;
       string? diagram = RecipeDiagram.Of(recipe);
       bool gated = edge.Sequence != null || diagram != null;
-      if (gated && hand.FirstOrDefault(o => o.Grid == recipe) is { } handOrder)
+      if (gated && hand.Of(recipe) is { } handOrder)
         try
         {
           scene.CraftOnce(
@@ -111,11 +136,11 @@ internal static class CraftWalkRuns
       CraftOrder? order = null;
       Station? at = null;
       if (edge.Class == CraftWalkClass.HandGrid)
-        order = hand.FirstOrDefault(o => o.Grid == recipe);
+        order = hand.Of(recipe);
       else
         foreach (Station station in stations)
           if (
-            station.Orders.FirstOrDefault(o => Holds(o, recipe, edge)) is
+            (station.Orders.Of(recipe) ?? station.Orders.Named(edge)) is
             { } held
           )
           {
@@ -180,14 +205,7 @@ internal static class CraftWalkRuns
   )
   {
     foreach (Station station in stations)
-      if (
-        station.Orders.FirstOrDefault(o =>
-          o.Grid == null
-          && o.Recipe == edge.Name
-          && o.Product.Collectible.Code.ToString() == edge.Output
-        ) is
-        { } order
-      )
+      if (station.Orders.Named(edge) is { } order)
         try
         {
           scene.CraftOnce(
@@ -213,18 +231,6 @@ internal static class CraftWalkRuns
     );
     return false;
   }
-
-  private static bool Holds(
-    CraftOrder order,
-    GridRecipe recipe,
-    WalkEdge edge
-  ) =>
-    order.Grid == recipe
-    || (
-      order.Grid == null
-      && order.Recipe == edge.Name
-      && order.Product.Collectible.Code.ToString() == edge.Output
-    );
 
   /// <summary>Places one of each block of the domain that has a block entity, a cell of its own
   /// apiece, and keeps those whose entity is a craft station. A station whose entity carries
@@ -264,7 +270,7 @@ internal static class CraftWalkRuns
           new Station(
             block.Code.ToString(),
             (BlockEntity)craft,
-            craft.Orders(world.World)
+            new OrderIndex(craft.Orders(world.World))
           )
         );
       }

@@ -77,7 +77,6 @@ public static class FreeCellReach {
     Block? block = accessor.GetBlock(principal);
     if (block == null || block.Id == 0)
       return;
-    BlockEntity? entity = accessor.GetBlockEntity(principal);
     (int X, int Y, int Z) key = Key(principal);
     bool scan = refresh || CellSplitBlocks.Gives(block);
     lock (Gate)
@@ -86,6 +85,7 @@ public static class FreeCellReach {
         if (!refresh && was.BlockId == block.Id && was.Angle == AngleOf(block))
           return;
       }
+    BlockEntity? entity = accessor.GetBlockEntity(principal);
     if (
       !scan
       && !ControlBoxes.HasReaches(block)
@@ -99,9 +99,17 @@ public static class FreeCellReach {
       .. ControlBoxes.ExtraReachesOf(block, entity, principal),
     ];
     if (scan) {
-      AddOverhangs(accessor, principal, found);
-      foreach (BlockPos cell in ControlBoxes.RowCellsOf(block, principal))
-        AddOverhangs(accessor, cell, found);
+      AddOverhangs(block, accessor, principal, found);
+      foreach (
+        (BlockPos cell, bool overhangs) in ControlBoxes.RowCellsOf(
+          block,
+          principal
+        )
+      ) {
+        Block standing = accessor.GetBlock(cell);
+        if (overhangs || standing is not BlockStructureFiller)
+          AddOverhangs(standing, accessor, cell, found);
+      }
     }
     (BlockPos Owner, BlockPos Reached)[] pairs = [.. found];
     lock (Gate) {
@@ -113,11 +121,11 @@ public static class FreeCellReach {
   }
 
   private static void AddOverhangs(
+    Block block,
     IBlockAccessor accessor,
     BlockPos owner,
     List<(BlockPos Owner, BlockPos Reached)> found
   ) {
-    Block block = accessor.GetBlock(owner);
     if (block.Id == 0)
       return;
     foreach (Cuboidf box in block.GetSelectionBoxes(accessor, owner) ?? [])

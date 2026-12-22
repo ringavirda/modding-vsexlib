@@ -200,6 +200,8 @@ const ExpandedLib.ExlibLang.HandbookBuiltinplaceTotal = "exlib:handbook-builtinp
 const ExpandedLib.ExlibLang.HandbookDrivenby = "exlib:handbook-drivenby" -> string!
 const ExpandedLib.ExlibLang.HandbookDrives = "exlib:handbook-drives" -> string!
 const ExpandedLib.ExlibLang.HandbookGuide = "exlib:handbook-guide" -> string!
+const ExpandedLib.ExlibLang.HandbookMakes = "exlib:handbook-makes" -> string!
+const ExpandedLib.ExlibLang.HandbookMakesLine = "exlib:handbook-makes-line" -> string!
 const ExpandedLib.ExlibLang.HandbookOperating = "exlib:handbook-operating" -> string!
 const ExpandedLib.ExlibLang.HandbookOperatingControl = "exlib:handbook-operating-control" -> string!
 const ExpandedLib.ExlibLang.HandbookOperatingHotkey = "exlib:handbook-operating-hotkey" -> string!
@@ -1534,6 +1536,9 @@ ExpandedLib.Machines.ToolMount.HoldsMisfit(Vintagestory.API.Common.IInventory! i
 ExpandedLib.Machines.ToolMount.IsFitted(Vintagestory.API.Common.IInventory! inventory) -> bool
 ExpandedLib.Machines.ToolMount.Slot.get -> int
 ExpandedLib.Machines.ToolMount.ToolMount(int slot, System.Func<Vintagestory.API.Common.ItemStack!, bool>! fits) -> void
+ExpandedLib.Migrations.IBlockToItemMigration
+ExpandedLib.Migrations.IBlockToItemMigration.GetRemaps(Vintagestory.API.Server.ICoreServerAPI! api) -> System.Collections.Generic.IEnumerable<(Vintagestory.API.Common.AssetLocation! oldBlock, Vintagestory.API.Common.AssetLocation! newItem, int itemsPerBlock)>!
+ExpandedLib.Migrations.IBlockToItemMigration.Name.get -> string!
 ExpandedLib.Networks.BlockBehaviorExNetworkPlacement
 ExpandedLib.Networks.BlockBehaviorExNetworkPlacement.Accepts(Vintagestory.API.Common.IWorldAccessor! world, Vintagestory.API.Common.IPlayer? byPlayer, Vintagestory.API.MathTools.BlockPos! pos, ref string! failureCode) -> bool
 ExpandedLib.Networks.BlockBehaviorExNetworkPlacement.BlockBehaviorExNetworkPlacement(Vintagestory.API.Common.Block! block) -> void
@@ -1936,8 +1941,6 @@ ExpandedLib.Structures.LayoutStage.Removes.get -> System.Collections.Generic.IRe
 ExpandedLib.Structures.LayoutStage.Removes.init -> void
 ExpandedLib.WorldGen.SeamWorldGen
 ExpandedLib.WorldGen.SeamWorldGen.SeamWorldGen() -> void
-const ExpandedLib.ExlibLang.HandbookMakes = "exlib:handbook-makes" -> string!
-const ExpandedLib.ExlibLang.HandbookMakesLine = "exlib:handbook-makes-line" -> string!
 override ExpandedLib.Assembling.BEBehaviorAssembled.FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute! tree, Vintagestory.API.Common.IWorldAccessor! worldAccessForResolve) -> void
 override ExpandedLib.Assembling.BEBehaviorAssembled.OnLoadCollectibleMappings(Vintagestory.API.Common.IWorldAccessor! worldForNewMappings, System.Collections.Generic.Dictionary<int, Vintagestory.API.Common.AssetLocation!>! oldBlockIdMapping, System.Collections.Generic.Dictionary<int, Vintagestory.API.Common.AssetLocation!>! oldItemIdMapping, int schematicSeed, bool resolveImports) -> void
 override ExpandedLib.Assembling.BEBehaviorAssembled.OnStoreCollectibleMappings(System.Collections.Generic.Dictionary<int, Vintagestory.API.Common.AssetLocation!>! blockIdMapping, System.Collections.Generic.Dictionary<int, Vintagestory.API.Common.AssetLocation!>! itemIdMapping) -> void
