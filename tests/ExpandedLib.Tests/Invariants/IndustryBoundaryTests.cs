@@ -96,6 +96,7 @@ public class IndustryBoundaryTests {
     "ExpandedLib.Helpers",
     "ExpandedLib.Legacy",
     "ExpandedLib.WorldGen",
+    "ExpandedLib.Rendering",
     "ExpandedLib.Recording",
     "ExpandedLib.DevTools",
   ];
